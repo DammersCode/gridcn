@@ -353,6 +353,8 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       rangeEmpty: "0 of 0",
       rangeGroups: (from, to, totalGroups) => `${fmt(from)}–${fmt(to)} of ${fmt(totalGroups)} ${totalGroups === 1 ? "group" : "groups"}`,
       pageSizeGroupsAriaLabel: "Groups per page",
+      rangeRoots: (from, to, totalRoots) => `${fmt(from)}–${fmt(to)} of ${fmt(totalRoots)} top-level ${totalRoots === 1 ? "row" : "rows"}`,
+      pageSizeRootsAriaLabel: "Top-level rows per page",
       rangeUnknown: (page) => `Page ${fmt(page)}`,
     },
     statusBar: {

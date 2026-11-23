@@ -414,6 +414,10 @@ export type DataGridPaginationLabels = {
   rangeGroups: (from: number, to: number, totalGroups: number) => string;
   /** aria-label of the page-size select of a grouped grid. */
   pageSizeGroupsAriaLabel: string;
+  /** Footer range label of a tree, e.g. "1–10 of 42 top-level rows": a page holds roots with their open rows. */
+  rangeRoots: (from: number, to: number, totalRoots: number) => string;
+  /** aria-label of the page-size select of a tree. */
+  pageSizeRootsAriaLabel: string;
   /** Footer range label when the server sends no row count, e.g. "Page 3". */
   rangeUnknown: (page: number) => string;
 };

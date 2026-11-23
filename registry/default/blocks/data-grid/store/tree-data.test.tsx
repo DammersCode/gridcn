@@ -1,0 +1,344 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { StoreApi } from "zustand/vanilla";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { DataGridBody, DataGridHeader, DataGridRoot, type ColumnDef } from "../data-grid";
+import type { ExpandedState } from "../group-types";
+import { createDataGridStore } from "./create-store";
+import { DataGridProvider } from ".";
+import { useDataGridStoreApi } from "./provider";
+import { fullViewOf } from "./compute";
+import { COLLAPSED, EXPANDED } from "./group-state";
+import { leafCountOf, leafViewOf } from "./group-readers";
+import { pageUnitsOf, viewPositionAt, viewShapeOf } from "./view-shape";
+import { rowIdAtViewRow } from "./view-rows";
+import type { DataGridStoreState, InternalSyncProps } from "./types";
+
+type Row = { id: string; parent: string | null; name: string; n: number };
+
+const columns: ColumnDef<Row, unknown>[] = [
+  { id: "name", header: "Name", accessorKey: "name", type: "text" },
+  { id: "n", header: "N", accessorKey: "n", type: "number" },
+];
+
+const seed = (): Row[] => [
+  { id: "a", parent: null, name: "Alpha", n: 3 },
+  { id: "a1", parent: "a", name: "Apple", n: 2 },
+  { id: "a2", parent: "a", name: "Avocado", n: 1 },
+  { id: "a1x", parent: "a1", name: "Axe", n: 9 },
+  { id: "b", parent: null, name: "Beta", n: 1 },
+  { id: "b1", parent: "b", name: "Banana", n: 5 },
+  { id: "c", parent: "", name: "Cherry", n: 2 },
+];
+
+const getParentId = (row: Row) => row.parent;
+
+function make(props: Partial<InternalSyncProps> = {}) {
+  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, getParentId, ...props } as unknown as InternalSyncProps);
+  const state = () => store.getState();
+  const ids = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
+  const rowOf = (id: string) => ids().indexOf(id);
+  return { store, state, actions: state().actions, ids, rowOf };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("a tree grid", () => {
+  it("starts with the roots, each parent closed, and places every row", () => {
+    const { state, ids } = make();
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(state().viewIndex.every((entry) => entry >= 0)).toBe(true);
+    expect([0, 1, 2].map((row) => viewPositionAt(state(), row))).toEqual([
+      { level: 1, posInSet: 1, setSize: 3 },
+      { level: 1, posInSet: 2, setSize: 3 },
+      { level: 1, posInSet: 3, setSize: 3 },
+    ]);
+    const shape = viewShapeOf(state())!;
+    expect([0, 1, 2].map((row) => [shape.expandable(state(), row), shape.expanded(state(), row)])).toEqual([[true, false], [true, false], [false, false]]);
+    expect(state().groupLayout).toBeNull();
+  });
+
+  it("opens a parent through toggleGroup with its row id and emits once", () => {
+    const onExpandedChange = vi.fn();
+    const { state, actions, ids } = make({ onExpandedChange });
+    act(() => actions.toggleGroup("a"));
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    expect(onExpandedChange).toHaveBeenCalledTimes(1);
+    expect(onExpandedChange).toHaveBeenCalledWith({ mode: "collapsed", ids: ["a"] });
+    expect(viewPositionAt(state(), 1)).toEqual({ level: 2, posInSet: 1, setSize: 2 });
+    expect(viewShapeOf(state())!.expanded(state(), 0)).toBe(true);
+  });
+
+  it("leaves a toggle on a row without children alone", () => {
+    const onExpandedChange = vi.fn();
+    const { state, actions } = make({ onExpandedChange });
+    act(() => actions.toggleGroup("c"));
+    expect(onExpandedChange).not.toHaveBeenCalled();
+    expect(state().expanded).toEqual(COLLAPSED);
+  });
+
+  it("opens and closes every parent at once and emits once each", () => {
+    const onExpandedChange = vi.fn();
+    const { actions, ids } = make({ onExpandedChange });
+    act(() => void actions.expandAll());
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
+    act(() => void actions.collapseAll());
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(onExpandedChange.mock.calls).toEqual([[EXPANDED], [COLLAPSED]]);
+    act(() => actions.setExpanded({ mode: "expanded", ids: ["a1"] }));
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "b1", "c"]);
+  });
+
+  it("moves the cursor to the parent that a collapse closes over it", () => {
+    const { state, actions, rowOf } = make({ defaultExpanded: EXPANDED });
+    act(() => actions.selectCellAt({ row: rowOf("a1x"), col: 1 }));
+    act(() => actions.toggleGroup("a1"));
+    expect(state().activeCell).toEqual({ row: rowOf("a1"), col: 1 });
+    act(() => actions.setExpanded(EXPANDED));
+    act(() => actions.selectCellAt({ row: rowOf("a1x"), col: 1 }));
+    act(() => void actions.collapseAll());
+    expect(state().activeCell).toEqual({ row: rowOf("a"), col: 1 });
+  });
+
+  it("pages by root subtrees and counts the roots of a page in its set size", () => {
+    const { state, actions, ids } = make({ defaultExpanded: EXPANDED, defaultPageSize: 1 } as Partial<InternalSyncProps>);
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2"]);
+    expect(pageUnitsOf(fullViewOf(state().viewIndex))).toBe(3);
+    act(() => actions.setPage(2));
+    expect(ids()).toEqual(["b", "b1"]);
+    expect(viewPositionAt(state(), 0)).toEqual({ level: 1, posInSet: 1, setSize: 1 });
+    expect(viewPositionAt(state(), 1)).toEqual({ level: 2, posInSet: 1, setSize: 1 });
+    expect(viewShapeOf(state())!.parentViewRow(state().viewIndex, 1)).toBe(0);
+    act(() => actions.toggleGroup("b"));
+    expect(ids()).toEqual(["b"]);
+  });
+
+  it("keeps the ancestors of a filter match and opens them without changing expanded", () => {
+    const { state, actions, ids } = make();
+    act(() => actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    expect(ids()).toEqual(["a", "a1", "a1x"]);
+    expect(state().expanded).toEqual(COLLAPSED);
+    expect(leafCountOf(state())).toBe(3);
+    act(() => actions.setFilters([]));
+    expect(ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("sorts each sibling list and keeps the hierarchy", () => {
+    const { actions, ids } = make({ defaultExpanded: EXPANDED });
+    act(() => actions.setSorts([{ columnId: "n", direction: "asc" }]));
+    expect(ids()).toEqual(["b", "b1", "c", "a", "a2", "a1", "a1x"]);
+  });
+
+  it('keeps the data order of siblings under sortMode="server"', () => {
+    const { actions, ids } = make({ defaultExpanded: EXPANDED, sortMode: "server" });
+    act(() => actions.setSorts([{ columnId: "n", direction: "asc" }]));
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
+  });
+
+  it('keeps every row under filterMode="server" and opens the parents while a filter is set', () => {
+    const { actions, ids } = make({ filterMode: "server" });
+    act(() => actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
+    act(() => actions.setFilters([]));
+    expect(ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("counts the rows under closed parents as rows of the result", () => {
+    const { state } = make();
+    expect(leafViewOf(state())).toHaveLength(7);
+    expect(leafCountOf(state())).toBe(7);
+  });
+
+  it("refuses reorderRows: the parents own the order", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, actions } = make();
+    const data = state().data;
+    expect(actions.reorderRows(0, 2)).toBe(false);
+    expect(state().data).toBe(data);
+  });
+
+  it("deletes exactly the given rows and their children become roots", () => {
+    const { state, actions, ids } = make();
+    act(() => void actions.deleteRows(["a"]));
+    expect(state().data.map((row) => (row as Row).id)).toEqual(["a1", "a2", "a1x", "b", "b1", "c"]);
+    expect(ids()).toEqual(["a1", "a2", "b", "c"]);
+  });
+
+  it("ignores getParentId while groupBy is set and warns once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, ids } = make({ defaultGroupBy: ["name"] });
+    expect(state().groupLayout).not.toBeNull();
+    expect(ids()[0]!.startsWith("__group:")).toBe(true);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("getParentId and groupBy exclude each other"))).toHaveLength(1);
+  });
+
+  it("shows the rows flat with totalRowCount and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, ids } = make({ totalRowCount: 7 });
+    expect(ids()).toHaveLength(7);
+    expect(viewShapeOf(state())).toBeNull();
+    expect(warn.mock.calls.some(([message]) => String(message).includes("getParentId needs every row on the client"))).toBe(true);
+  });
+});
+
+describe("a parent id that a write changes", () => {
+  type Parented = Row & { parentId: string | null };
+  const parentColumns: ColumnDef<Parented, unknown>[] = [
+    { id: "name", header: "Name", accessorKey: "name", type: "text" },
+    { id: "parentId", header: "Parent", accessorKey: "parentId" },
+  ];
+  const parented = () => seed().map((row) => ({ ...row, parentId: row.parent }));
+  const makeParented = () => {
+    const store = createDataGridStore({ defaultData: parented(), columns: parentColumns, getRowId: (row: Parented) => row.id, getParentId: (row: Parented) => row.parentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
+    const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
+    return { state: () => store.getState(), ids };
+  };
+
+  it("rebuilds the tree on an immediate stream patch", () => {
+    const { state, ids } = makeParented();
+    act(() => void state().actions.updateCells([{ rowId: "c", columnId: "parentId", value: "b" }], { source: "stream", reorder: "immediate" }));
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
+    expect(viewPositionAt(state(), 6)).toEqual({ level: 2, posInSet: 2, setSize: 2 });
+  });
+
+  it("leaves the view stale on a default stream patch and moves the row on reconcileView", () => {
+    const { state, ids } = makeParented();
+    act(() => void state().actions.updateCells([{ rowId: "b1", columnId: "parentId", value: null }], { source: "stream" }));
+    expect(state().viewStale).toBe(true);
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
+    act(() => state().actions.reconcileView());
+    expect(viewPositionAt(state(), ids().indexOf("b1"))).toEqual({ level: 1, posInSet: 3, setSize: 4 });
+  });
+
+  it("leaves the view stale after an edit of the parent id, and not after an edit of another column", () => {
+    const { state } = makeParented();
+    act(() => state().actions.commitCellValue({ rowId: "a2", columnId: "name" }, "Apricot"));
+    expect(state().viewStale).toBe(false);
+    act(() => state().actions.commitCellValue({ rowId: "a2", columnId: "parentId" }, "b"));
+    expect(state().viewStale).toBe(true);
+  });
+});
+
+describe("a controlled tree", () => {
+  type Controlled = { expanded?: ExpandedState; getParentId?: (row: Row) => string | null };
+
+  function mount(initial: Controlled, onExpandedChange?: (next: ExpandedState) => void) {
+    let store!: StoreApi<DataGridStoreState>;
+    const data = seed();
+    const Probe = () => {
+      store = useDataGridStoreApi();
+      return null;
+    };
+    const tree = (props: Controlled) => (
+      <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} getParentId={(row: Row) => row.parent} {...props} onExpandedChange={onExpandedChange}>
+        <Probe />
+      </DataGridProvider>
+    );
+    const view = render(tree(initial));
+    const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
+    return { store: () => store.getState(), ids, rerender: (next: Controlled) => act(() => view.rerender(tree(next))) };
+  }
+
+  it("keeps the view across renders with an inline getParentId", () => {
+    const { store, rerender } = mount({ expanded: COLLAPSED });
+    const view = store().viewIndex;
+    rerender({ expanded: COLLAPSED });
+    rerender({ expanded: { mode: "collapsed", ids: [] } });
+    expect(store().viewIndex).toBe(view);
+  });
+
+  it("applies a gesture at once and takes the echo as no change", () => {
+    const emitted: ExpandedState[] = [];
+    const { store, ids, rerender } = mount({ expanded: COLLAPSED }, (next) => emitted.push(next));
+    act(() => store().actions.toggleGroup("a"));
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    const view = store().viewIndex;
+    rerender({ expanded: emitted[0]! });
+    expect(store().viewIndex).toBe(view);
+    expect(emitted).toHaveLength(1);
+  });
+
+  it("applies a foreign expanded value and a new getParentId", () => {
+    const { ids, rerender } = mount({ expanded: COLLAPSED });
+    rerender({ expanded: { mode: "collapsed", ids: ["b"] } });
+    expect(ids()).toEqual(["a", "b", "b1", "c"]);
+    rerender({ expanded: { mode: "collapsed", ids: ["b"] }, getParentId: () => null });
+    expect(ids()).toHaveLength(7);
+  });
+});
+
+describe("keys in a tree", () => {
+  let state: () => DataGridStoreState = () => {
+    throw new Error("not mounted");
+  };
+  function Probe(): null {
+    const api = useDataGridStoreApi();
+    state = () => api.getState();
+    return null;
+  }
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 800 });
+  });
+
+  function mount(props: Record<string, unknown> = {}) {
+    render(
+      <DataGridProvider columns={columns} defaultData={seed()} getRowId={(row: Row) => row.id} getParentId={getParentId} {...props}>
+        <Probe />
+        <DataGridRoot aria-label="Fruit">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    act(() => state().actions.selectCellAt({ col: 0, row: 0 }));
+    return screen.getByRole("treegrid");
+  }
+  const press = (grid: HTMLElement, key: string) => fireEvent.keyDown(grid, { key });
+  const ids = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
+
+  it("describes the rows through ARIA", () => {
+    mount({ defaultExpanded: EXPANDED });
+    const rows = [...document.querySelectorAll('[role="row"][data-grid-row-index]')];
+    expect(rows.map((row) => [row.getAttribute("aria-level"), row.getAttribute("aria-posinset"), row.getAttribute("aria-setsize")])).toEqual([
+      ["1", "1", "3"],
+      ["2", "1", "2"],
+      ["3", "1", "1"],
+      ["2", "2", "2"],
+      ["1", "2", "3"],
+      ["2", "1", "1"],
+      ["1", "3", "3"],
+    ]);
+  });
+
+  it("opens with ArrowRight, moves to the parent and closes with ArrowLeft in the tree column", () => {
+    const grid = mount();
+    press(grid, "ArrowRight");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    expect(state().activeCell).toEqual({ col: 0, row: 0 });
+    press(grid, "ArrowRight");
+    expect(state().activeCell).toEqual({ col: 1, row: 0 });
+    press(grid, "ArrowLeft");
+    act(() => state().actions.selectCellAt({ col: 0, row: 2 }));
+    press(grid, "ArrowLeft");
+    expect(state().activeCell).toEqual({ col: 0, row: 0 });
+    press(grid, "ArrowLeft");
+    expect(ids()).toEqual(["a", "b", "c"]);
+    press(grid, "ArrowLeft");
+    expect(state().activeCell).toEqual({ col: 0, row: 0 });
+  });
+
+  it("acts on the column that treeColumn names and leaves Enter to the cell", () => {
+    const grid = mount({ treeColumn: "n" });
+    press(grid, "ArrowRight");
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(state().activeCell).toEqual({ col: 1, row: 0 });
+    press(grid, "ArrowRight");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+  });
+});

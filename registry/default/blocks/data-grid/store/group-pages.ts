@@ -1,1 +1,1 @@
-export { groupedPageSpan, pageOfFullRow, pageUnitsOf } from "./view-shape";
+export { groupedPageSpan, pageOfFullRow, pageUnitsOf, viewShapeOf } from "./view-shape";

@@ -28,13 +28,12 @@ import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isCellEditorEvent, markPortaledPointerDown, wasPortaledPointerDown } from "./portaled-events";
 import { type RowRangeGesture } from "../selection/row-range-gesture";
 import { getInternalActions } from "../store/internal-actions";
-import { groupRowExpandable, stepColumn } from "../store/group-positions";
-import { groupIndexAt } from "../store/view-rows";
+import { stepColumn } from "../store/group-positions";
 import { isComposingKey } from "./is-composing-key";
 import { createLongPressTimer, isDoubleTap, isTap, movedBeyondSlop, type TapSample } from "./touch-gestures";
 import { dispatchGridAction, hasActivateCell, hasCellSelection } from "./dispatch-grid-action";
 import { pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
-import { GROUP_ROW_ACTIONS, isFromEditorInput } from "./event-ownership";
+import { GROUP_ROW_ACTIONS, isFromEditorInput, offersHierarchyAction } from "./event-ownership";
 
 export { dispatchGridAction, jumpToDataBoundary, type JumpDirection } from "./dispatch-grid-action";
 export { pointerToCoord, type InteractionLayout } from "./pointer-geometry";
@@ -433,10 +432,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
       const commands = state.commands;
       // An innermost pivot row never opens, so Enter falls to `edit`, which it refuses, and the arrows move.
-      const groupIndex = state.activeCell === null ? undefined : groupIndexAt(state.viewIndex, state.activeCell.row);
-      const groupNode = groupIndex === undefined ? undefined : state.groupLayout?.rows[groupIndex];
-      const onGroupRow = groupNode !== undefined && groupRowExpandable(state, groupNode);
-      const offered = (a: GridAction) => (onGroupRow || !GROUP_ROW_ACTIONS.has(a)) && commands?.[a]?.scope !== "editing";
+      const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a)) && commands?.[a]?.scope !== "editing";
       // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
       const action =
         matchKeymap(keymapEvent, keymap, isMacRef.current, offered) ??

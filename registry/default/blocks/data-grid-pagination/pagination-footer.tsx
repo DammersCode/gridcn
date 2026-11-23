@@ -124,7 +124,7 @@ export function DataGridPaginationRange(): ReactNode {
   const from = totalRowCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, totalRowCount);
 
-  return <span className="text-xs tabular-nums text-muted-foreground">{totalRowCount === 0 ? labels.rangeEmpty : (unit === "groups" ? labels.rangeGroups : labels.range)(from, to, totalRowCount)}</span>;
+  return <span className="text-xs tabular-nums text-muted-foreground">{totalRowCount === 0 ? labels.rangeEmpty : (unit === "groups" ? labels.rangeGroups : unit === "roots" ? labels.rangeRoots : labels.range)(from, to, totalRowCount)}</span>;
 }
 
 /** The rows-per-page `Select`. */
@@ -135,7 +135,7 @@ export function DataGridPaginationPageSize(): ReactNode {
 
   return (
     <Select value={String(pageSize)} onValueChange={(value) => onPageSizeChange(Number(value))}>
-      <SelectTrigger className="h-8 w-fit" aria-label={unit === "groups" ? labels.pageSizeGroupsAriaLabel : labels.pageSizeAriaLabel}>
+      <SelectTrigger className="h-8 w-fit" aria-label={unit === "groups" ? labels.pageSizeGroupsAriaLabel : unit === "roots" ? labels.pageSizeRootsAriaLabel : labels.pageSizeAriaLabel}>
         {/* explicit label lookup: SelectValue only resolves a mounted SelectItem's label, which the popup content isn't until first opened. */}
         <SelectValue>{(value: string) => labels.pageSizeOption(Number(value))}</SelectValue>
       </SelectTrigger>

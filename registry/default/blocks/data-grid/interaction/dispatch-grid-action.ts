@@ -17,9 +17,10 @@ import { reportRowActionSkipped } from "../store/row-action-skip";
 import { COLUMN_WIDTH_STEP, shownColumnWidth } from "../columns/column-step";
 import { rowOperationTargets } from "../store/row-operation-targets";
 import { isReorderMarkerMode } from "../rows/marker-width";
-import { dataIndexAt } from "../store/view-rows";
+import { dataIndexAt, groupIndexAt } from "../store/view-rows";
 import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
-import { groupRowMetaAt } from "../store/group-positions";
+import { viewShapeOf } from "../store/view-shape";
+import { offersHierarchyAction } from "./event-ownership";
 
 const warnedMissingTriggers = new WeakMap<object, Set<string>>();
 
@@ -408,12 +409,17 @@ export function dispatchGridAction(args: {
     case "toggleGroupRow":
     case "expandGroupRow":
     case "collapseGroupRow": {
-      const group = state.activeCell ? groupRowMetaAt(state, state.activeCell.row) : null;
-      if (!group) break;
+      const active = state.activeCell;
+      const shape = viewShapeOf(state);
+      const key = active && shape?.keyAt(state.viewIndex, active.row);
+      if (!active || !shape || !key || !offersHierarchyAction(state, action)) break;
       preventDefault();
-      const changesState = action === "toggleGroupRow" || (action === "expandGroupRow") !== group.expanded;
-      if (changesState) actions.toggleGroup(group.node.id);
-      else dispatchGridAction({ ...args, action: action === "expandGroupRow" ? "moveRight" : "moveLeft" });
+      const onGroupRow = groupIndexAt(state.viewIndex, active.row) !== undefined;
+      const opens = onGroupRow || shape.expandable(state, active.row);
+      const parent = onGroupRow ? -1 : shape.parentViewRow(state.viewIndex, active.row);
+      if (opens && (action === "toggleGroupRow" || (action === "expandGroupRow") !== shape.expanded(state, active.row))) actions.toggleGroup(key);
+      else if (action === "collapseGroupRow" && parent !== -1) moveAndScroll({ dx: 0, dy: parent - active.row });
+      else if (action !== "toggleGroupRow") dispatchGridAction({ ...args, action: action === "expandGroupRow" ? "moveRight" : "moveLeft" });
       break;
     }
     case "openCellMenu": {

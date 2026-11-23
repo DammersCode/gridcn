@@ -1,19 +1,22 @@
 import { leavesOfTree, type GroupTree } from "../sort-filter/build-group-view";
 import type { GroupNode } from "../group-types";
 import { fullViewOf } from "./compute";
+import { treeLeavesOf } from "./tree-view-dispatch";
 import type { DataGridStoreState } from "./types";
 
 type GroupedState = Pick<DataGridStoreState, "viewIndex" | "groupLayout">;
 
-/** Every data row of the result in view order: the rows of collapsed groups included, group rows left out. The view itself when the grid does not group. */
+/** Every data row of the result in view order: the rows of collapsed groups and of closed tree parents included, group rows left out. The view itself when the grid does not group. */
 export function leafViewOf(s: GroupedState): readonly number[] {
   const tree = s.groupLayout?.tree as GroupTree | undefined;
-  return tree ? leavesOfTree(tree) : fullViewOf(s.viewIndex);
+  if (tree) return leavesOfTree(tree);
+  const full = fullViewOf(s.viewIndex);
+  return treeLeavesOf(full) ?? full;
 }
 
-/** The number of data rows in the result, collapsed groups included. */
+/** The number of data rows in the result, collapsed groups and closed tree parents included. */
 export function leafCountOf(s: GroupedState): number {
-  return s.groupLayout ? s.groupLayout.leafCount : fullViewOf(s.viewIndex).length;
+  return s.groupLayout ? s.groupLayout.leafCount : leafViewOf(s).length;
 }
 
 /** The group rows of the view, in view order of their first appearance; empty when the grid does not group. */
