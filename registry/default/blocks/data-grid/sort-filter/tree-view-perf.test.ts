@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { buildTreeIndex } from "../store/tree-index";
+import { buildViewIndex, type CellAccessor } from "./build-view-index";
+import { buildTreeSiblings, flattenTree } from "./build-tree-view";
+
+const ROW_COUNT = 100_000;
+const PARENT_COUNT = 10_000;
+
+type Row = { id: string; parent: string | null; name: string };
+
+const rows: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({
+  id: `r${i}`,
+  parent: i < PARENT_COUNT ? null : `r${i % PARENT_COUNT}`,
+  name: `name ${(i * 7919) % ROW_COUNT}`,
+}));
+
+const accessor: CellAccessor = { getText: (index, columnId) => rows[index]![columnId as keyof Row] ?? "" };
+const idToIndex = new Map(rows.map((r, i) => [r.id, i]));
+const tree = buildTreeIndex(rows, { idToIndex, getParentId: (row) => row.parent, warnOnce: () => {} });
+const sorts = [{ columnId: "name", direction: "asc" as const }];
+const rowId = (i: number) => rows[i]!.id;
+
+describe("tree view at 100k rows, 10k parents", () => {
+  const flatMs = bestMs(() => buildViewIndex(ROW_COUNT, accessor, { sorts, filters: [] }), 3);
+  const siblings = buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] });
+
+  it("builds within 1.3 same-run flat builds", ({ annotate }) => {
+    const treeMs = bestMs(() => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] }), { mode: "expanded", ids: [] }, rowId), 3);
+    const limit = budget({ floor: 50, cap: 4000, k: 1.3, reference: flatMs });
+    annotate(`tree ${treeMs.toFixed(1)} ms, flat ${flatMs.toFixed(1)} ms, budget ${limit.toFixed(0)} ms`);
+    expect(treeMs).toBeLessThan(limit);
+  }, 60_000);
+
+  it("toggles one parent within 8 ms", () => {
+    const toggled = { mode: "collapsed" as const, ids: ["r1"] };
+    const ms = bestMs(() => flattenTree(siblings, toggled, rowId), 10);
+    expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference: flatMs }));
+  });
+
+  it("expands all within 12 ms", () => {
+    const ms = bestMs(() => flattenTree(siblings, { mode: "expanded", ids: [] }, rowId), 10);
+    expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference: flatMs }));
+  });
+});

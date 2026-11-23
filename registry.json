@@ -783,6 +783,11 @@
                "target": "components/data-grid/aggregate.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/sort-filter/build-tree-view.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/sort-filter/build-tree-view.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/sort-filter/build-group-view.ts",
                "type": "registry:component",
                "target": "components/data-grid/sort-filter/build-group-view.ts"
