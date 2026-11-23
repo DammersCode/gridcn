@@ -462,7 +462,7 @@ const GRID_PROPS = "/docs/components-props/data-grid-props";
 const COLUMN_DEF = "/docs/components-props/column-def";
 const PROP_SOURCES = [
   { title: "Provider props", id: "provider-props", file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps", fallback: `${GRID_PROPS}#all-props`, used: "DataGrid, DataGridProvider", accept: (e) => e.url !== COLUMN_DEF && !(e.url === GRID_PROPS && ["root-props", "imperative-handle"].includes(e.section)) },
-  { title: "Root props", id: "root-props", file: `${BLOCKS}/data-grid/root.tsx`, type: "DataGridRootProps", fallback: `${GRID_PROPS}#root-props`, used: "DataGrid, DataGridRoot", accept: (e) => e.url === GRID_PROPS && e.section === "root-props" },
+  { title: "Root props", id: "root-props", file: `${BLOCKS}/data-grid/root-props.ts`, type: "DataGridRootProps", fallback: `${GRID_PROPS}#root-props`, used: "DataGrid, DataGridRoot", accept: (e) => e.url === GRID_PROPS && e.section === "root-props" },
   { title: "Column fields", id: "column-fields", file: `${BLOCKS}/data-grid/types.ts`, type: "ColumnDef", fallback: `${COLUMN_DEF}#fields`, used: "ColumnDef", accept: (e) => e.url === COLUMN_DEF },
 ];
 

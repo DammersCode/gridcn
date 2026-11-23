@@ -14,7 +14,8 @@ import {
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { computeHeaderRows } from "./columns/column-groups";
 import { cn } from "@/lib/utils";
-import type { DensityMode, GetCellClassName, GetRowClassName } from "./types";
+import type { GetCellClassName, GetRowClassName } from "./types";
+import type { DataGridRootProps, EmptyStateReason } from "./root-props";
 import {
   useDataGridActions,
   useDataGridInternalActions,
@@ -37,16 +38,8 @@ import { useColumnWindow } from "./virtualization/use-column-window";
 import { useRowHover } from "./virtualization/use-row-hover";
 import { dispatchGridAction, useGridInteraction, type InteractionLayout } from "./interaction/use-grid-interaction";
 import { useGridClipboard } from "./clipboard/use-grid-clipboard";
-import {
-  useColumnLayout,
-  DataGridRootContext,
-  type HeaderFilterRenderer,
-  type HeaderMenuRenderer,
-  type MarkerCellRenderer,
-  type MarkerHeaderRenderer,
-  type GroupLabelRenderer,
-} from "./layout-context";
-import { MAX_RENDERED_ROWS } from "./virtualization/use-row-window";
+import { useColumnLayout, DataGridRootContext } from "./layout-context";
+import { useContentHeight } from "./virtualization/use-content-height";
 import { resolveHeaderHeight, resolveRowHeight } from "./rows/density";
 import { useScrolledEdges } from "./virtualization/use-scrolled-edges";
 import { tuckUnderBand, usePinShadowEdges } from "./virtualization/use-pin-shadow-edges";
@@ -69,143 +62,6 @@ const SCROLL_SHADOW = `var(--grid-scroll-shadow, ${PIN_SHADOW})`;
 const SHADOW_SIZE = "var(--grid-shadow-size, 8px)";
 const shadowColor = (pinned: boolean) => (pinned ? PIN_SHADOW : SCROLL_SHADOW);
 const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties;
-
-/** Why the empty state shows: no rows in the data at all, or rows exist but none are in view (a server filter or search that returned no rows counts as `"filtered"`). */
-export type EmptyStateReason = "no-data" | "filtered";
-
-/** Function form of {@link DataGridRootProps.emptyState} — receives why the view is empty. */
-export type EmptyStateRenderer = (ctx: { reason: EmptyStateReason }) => ReactNode;
-
-/** Which built-in loading presentation the slot is replacing: the skeleton (zero rows in view) or the header bar (rows present). */
-export type LoadingStateReason = "no-data" | "rows-present";
-
-/** Context of the function form of {@link DataGridRootProps.errorState}. */
-export type ErrorStateContext = { error: unknown; retry: (() => void) | undefined };
-
-/** Function form of {@link DataGridRootProps.errorState}. */
-export type ErrorStateRenderer = (ctx: ErrorStateContext) => ReactNode;
-
-/** Function form of {@link DataGridRootProps.loadingState} — receives which built-in presentation the node replaces. */
-export type LoadingStateRenderer = (ctx: { reason: LoadingStateReason }) => ReactNode;
-
-/** Props for {@link DataGridRoot}. `TData` (default `unknown`) types the callback props below — annotate explicitly (e.g. `DataGridRoot<Person>`), there's no `data` prop here to infer it from. */
-export type DataGridRootProps<TData = unknown> = {
-  className?: string;
-  /** Accessible name of the grid. Set it, or `aria-labelledby`: a grid takes no name from a labelled ancestor. */
-  "aria-label"?: string;
-  /** Id of the element that names the grid. */
-  "aria-labelledby"?: string;
-  /** Explicit row height (px); overrides `density` when set. */
-  rowHeight?: number;
-  /** Marker track width (px); overrides the width of the `rowMarkers` mode. Ignored with `rowMarkers="none"`. */
-  markerWidth?: number;
-  /** Row-height preset: compact 28 / default 36 / comfortable 44. Ignored when `rowHeight` is set. */
-  density?: DensityMode;
-  /** Sticky header track height (px) of one header row. Default follows `density`: 32, 36, or 40. */
-  headerHeight?: number;
-  /** Extra unpinned columns rendered beyond the visible viewport on each side. Default 1. */
-  columnOverscan?: number;
-  /**
-   * Layout direction. Omitted, the grid reads the direction it inherits from the page (the `dir`
-   * attribute on an ancestor, or the document default) at mount and again whenever a `dir`
-   * attribute in the document changes — so a grid inside `<html dir="rtl">` is right-to-left with
-   * no prop at all. Pass this to force one direction independent of the page.
-   *
-   * `"rtl"` mirrors column order, pinned bands, pointer hit-testing, drag gestures, and the
-   * chrome's popup placement. Arrow keys move VISUALLY: ArrowRight goes to the next column on the
-   * screen, which is the previous column index. `Tab` keeps its reading order.
-   */
-  direction?: GridDirection;
-  /**
-   * Rendered centered in place of the body when there are zero rows in view. Accepts a node or a
-   * function receiving `{ reason }` — `"no-data"` when the data array is empty, `"filtered"` when
-   * rows exist but none are in view, or when `data` is empty under `filterMode="server"` with an
-   * active filter or quick search. Never shown while `loading` is true or `error` is set.
-   */
-  emptyState?: ReactNode | EmptyStateRenderer;
-  /**
-   * Presentational loading flag: zero rows renders viewport-filling
-   * skeleton rows instead of the empty state; rows present keeps them visible and adds a slim
-   * indeterminate bar under the header. Purely presentational — no data-fetch orchestration of its
-   * own (that's scroll mode's job for per-block skeletons). Default `false`.
-   */
-  loading?: boolean;
-  /**
-   * Replaces the built-in loading presentation while `loading` is true: the viewport-filling
-   * skeleton (zero rows in view) or the slim indeterminate bar under the header (rows present).
-   * Rendered positioned directly under the header at full width, in place of the built-in it
-   * replaces. The node owns its own accessibility — the built-ins' progressbar semantics do not
-   * apply to it.
-   */
-  loadingState?: ReactNode | LoadingStateRenderer;
-  /**
-   * A failed load. Any value but `undefined` and `null` shows the error state: with zero rows a centered
-   * message with a Retry button, with rows a slim alert bar under the header that keeps the rows visible.
-   * The text is `labels.grid.errorState`; the error itself is never rendered. Presentational only: pair it
-   * with `onRetry` (the server-rows hook passes both through `gridProps`).
-   */
-  error?: unknown;
-  /** Called by the Retry button of the built-in error state. Without it the button is not shown. */
-  onRetry?: () => void;
-  /** Replaces the built-in error state. A node, or a function receiving `{ error, retry }`. When a focused control inside it unmounts with the bar, focus returns to the grid. */
-  errorState?: ReactNode | ErrorStateRenderer;
-  /**
-   * Per-column header menu slot: rendered inline-end in each header cell as a ghost chevron
-   * trigger, only when provided. The context-menu add-on's `DataGridHeaderDropdown` is the
-   * intended renderer, reusing the same items as the header right-click menu.
-   */
-  renderHeaderMenu?: HeaderMenuRenderer;
-  /**
-   * Per-column header filter slot: rendered inline-end in each header cell, only for columns that offer a
-   * set filter (`isAnyOf` or `isNoneOf`) and are not `filterable: false`. The toolbar add-on's
-   * `DataGridHeaderFilter` is the intended renderer.
-   */
-  renderHeaderFilter?: HeaderFilterRenderer;
-  /**
-   * Custom row-marker cell renderer: replaces the built-in row number/checkbox content inside the
-   * marker column. Requires a non-`'none'` `rowMarkers` mode (the mode still drives the track width,
-   * and the cell's own press/drag row-selection gesture stays on the wrapper); an interactive element
-   * inside the rendered node owns its own events. See {@link MarkerCellRenderer}. Pass a stable identity.
-   */
-  renderMarker?: MarkerCellRenderer;
-  /** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. See {@link MarkerHeaderRenderer}. Pass a stable identity. */
-  renderMarkerHeader?: MarkerHeaderRenderer;
-  /** Renders the content of a group row label; the default is "column: key (count)". Pass a stable identity. */
-  renderGroupLabel?: GroupLabelRenderer;
-  /** Row class hook, merged via `cn()` after the built-in row classes. An inline function is fine — see {@link GetRowClassName}. */
-  getRowClassName?: GetRowClassName<TData>;
-  /** Cell class hook, merged via `cn()` after the built-in cell classes. An inline function is fine — see {@link GetCellClassName}. */
-  getCellClassName?: GetCellClassName<TData>;
-  /** Composition parts: header + body, or your own. The `DataGrid` wrapper defaults to header + body when omitted. */
-  children?: ReactNode;
-};
-
-/** Every `DataGridRootProps` key the `DataGrid` wrapper keeps for the root; the rest (the sync props plus `store`) goes to the provider. */
-export const DATA_GRID_ROOT_PROP_KEYS = [
-  "className",
-  "aria-label",
-  "aria-labelledby",
-  "rowHeight",
-  "markerWidth",
-  "density",
-  "headerHeight",
-  "columnOverscan",
-  "direction",
-  "emptyState",
-  "loading",
-  "loadingState",
-  "error",
-  "onRetry",
-  "errorState",
-  "renderHeaderMenu",
-  "renderHeaderFilter",
-  "renderMarker",
-  "renderMarkerHeader",
-  "renderGroupLabel",
-  "getRowClassName",
-  "getCellClassName",
-  "children",
-] as const satisfies readonly (keyof DataGridRootProps)[];
 
 /**
  * The scroll container: a plain `overflow:auto` div (real scroll element, native scrollbar) with
@@ -464,21 +320,15 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     return columnWindowIndices;
   }, [columnWindowIndices, offWindowActiveColumn, visibleColumns.length]);
 
-  // Full scroll extent includes both pinned bands: the top band sits above row 0 (part of
-  // effectiveHeaderHeight already), the bottom band needs its own extra room reserved past the
-  // last data row so the native scrollbar's range still covers exactly the data rows plus both bands.
-  const contentHeight = effectiveHeaderHeight + rowCount * rowHeight + pinnedBottomHeight;
-
-  // loading+empty: enough skeleton rows to fill the viewport below the header, plus
-  // one so a partial row is visible at the bottom edge like the real virtualized body would show.
-  const showLoadingSkeleton = loading && rowCount === 0 && !hasError;
-  const skeletonRowCount = showLoadingSkeleton
-    ? Math.max(1, Math.ceil((dimensions.clientHeight - effectiveHeaderHeight) / rowHeight) + 1)
-    : 0;
-  const showLoadingBar = loading && rowCount > 0;
-
-  const [unbounded, setUnbounded] = useState(false);
-  if (!unbounded && dimensions.clientHeight / rowHeight > MAX_RENDERED_ROWS) setUnbounded(true);
+  const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useContentHeight({
+    effectiveHeaderHeight,
+    pinnedBottomHeight,
+    rowCount,
+    rowHeight,
+    clientHeight: dimensions.clientHeight,
+    loading,
+    hasError,
+  });
 
   const rootStyle: CSSProperties = {
     ...(unbounded && { maxHeight: "var(--data-grid-fallback-height, 100dvh)" }),
