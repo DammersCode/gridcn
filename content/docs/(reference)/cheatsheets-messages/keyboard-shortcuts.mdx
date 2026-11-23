@@ -133,6 +133,7 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | Action | Keys | Keymap name | Page |
 | --- | --- | --- | --- |
 | Open the shortcuts dialog | `?` with `useDataGridKeybindings` in `plugins` | `openKeybindings` | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
+| Open or close a tree row | In the tree column, `ArrowRight` opens a parent, and `ArrowLeft` closes it or moves to the parent row | `expandGroupRow`, `collapseGroupRow` | [Tree data](/docs/rows-pages-menus/tree-data#keys) |
 | Open the cell menu | `Shift+F10` with `DataGridContextMenu` mounted, on Windows and Linux | none | [Context menu](/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items) |
 | Focus the toolbar search | `Mod+F` with `DataGridSearch` mounted, while focus is in the grid or its toolbar. With `data-grid-find-replace` mounted, `Mod+F` in the grid opens Find, and the toolbar search loses `Mod+F`. Set `focusSearch` in `keymap` to bind another key to the search | `focusSearch` | [Quick search](/docs/sort-filter-search/quick-search) |
 | Use the find panel | `Mod+F` focuses the find field. `Enter` goes to the next match and `Shift+Enter` to the previous one. `Mod+Enter` in the replace field replaces every match. `Escape` closes the panel | none | [Find and replace](/docs/sort-filter-search/find-replace) |

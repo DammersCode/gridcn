@@ -171,6 +171,8 @@ The other parts are `DataGridPaginationPageSize` and `DataGridPaginationPages`. 
 
 While `groupBy` is set, a page holds `pageSize` top-level groups with the rows opened under them. `pager.unit` is `"groups"`, and the footer reads `labels.pagination.rangeGroups`. A change of `groupBy` returns to page 1. See [Row grouping](/docs/rows-pages-menus/row-grouping#pages).
 
+In a tree, a page holds `pageSize` top-level rows with the rows opened under them. `pager.unit` is `"roots"`, and the footer reads `labels.pagination.rangeRoots`. See [Tree data](/docs/rows-pages-menus/tree-data#pages).
+
 ## Server mode
 
 For server data, use `useDataGridServerRows`. It fetches each page and returns the `pager`. If you fetch with your own code, `useDataGridServerPager({ page, pageSize, totalRowCount, hasMore, onPageChange })` builds the pager and returns `{ pager }`. [Load rows by page](/docs/server-pagination/load-rows-page) owns the detail. [Keep pages in URL](/docs/server-pagination/keep-pages-url) covers a page in the address bar.

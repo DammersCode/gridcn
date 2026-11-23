@@ -4929,6 +4929,29 @@
       ]
     },
     {
+      "name": "data-grid-tree-data-demo",
+      "type": "registry:example",
+      "title": "Data Grid Tree Data Demo",
+      "description": "A file tree of 10,110 rows through getParentId, with a name filter that keeps each match with its folders, sorted siblings, expand all and collapse all buttons, and the open or close item in the cell menu.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-context-menu",
+        "button",
+        "input"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-tree-data-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-tree-data-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-pivot-demo",
       "type": "registry:example",
       "title": "Data Grid Pivot Demo",

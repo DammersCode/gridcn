@@ -144,7 +144,7 @@ A term row links to the page that explains it.
 | start side, end side | The two ends of the inline axis. The start side is the `pin: "start"` zone, the end side the `pin: "end"` zone. In a left-to-right page start is left and end is right, in a right-to-left page the reverse. | [Column order and pinning](/docs/columns/column-order-pinning) |
 | tap | A touch press that lifts within 10 px and under 500 ms. A tap selects. Two taps on one cell edit. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | tombstone | The record of a deleted comment: an id, an address, and a version, with no text. It blocks an older upsert for 10 minutes. | [Comments options](/docs/add-options/server/comments-options#apply-remote-verdict) |
-| tree row | A data row that `getParentId` places under a parent row. It keeps its data index, so editing, selection, and the clipboard treat it as any data row. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
+| tree row | A data row that `getParentId` places under a parent row. It keeps its data index, so editing, selection, and the clipboard treat it as any data row. | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `typeToReplace` | Typing over a cell replaces its value. | [Keyboard shortcuts](/docs/cheatsheets-messages/keyboard-shortcuts) |
 | unresolved comment | A comment with `resolved: false`. A cell with one unresolved comment counts as unresolved. | [Add comments to cells](/docs/rows-pages-menus/add-comments#markers) |
 | validated change | What `query.validateChange` returns: the writes with scoped `where`s, and the refusals. | [Validate server saves](/docs/save-server/validate-server-saves#checks) |
@@ -360,6 +360,7 @@ A search word in this table opens the page that answers it.
 | `checkbox selection` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `checked row ids` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `checked rows across pages` | [Select server rows](/docs/rows-live-data/select-server-rows) |
+| `child rows` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `childKind` | [Group server rows](/docs/data-modes/group-server-rows) |
 | `cjk enter key` | [isComposingKey](/docs/types-hooks/is-composing-key) |
 | `client pagination` | [Client pagination](/docs/rows-pages-menus/client-pagination) |
@@ -537,6 +538,7 @@ A search word in this table opens the page that answers it.
 | `generated column` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
 | `generics` | [TypeScript generics](/docs/types-hooks/typescript-generics) |
 | `getCellMenuItems` | [Context menu items example](/docs/row-examples/context-menu-items-example) |
+| `getParentId` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `getrowid` | [DataGrid props](/docs/components-props/data-grid-props) |
 | `getting started` | [Install gridcn](/docs/learning-path/install-gridcn) |
 | `github issues` | [Version policy and changelog](/docs/support-upgrades/version-policy-changelog) |
@@ -552,12 +554,14 @@ A search word in this table opens the page that answers it.
 | `grouping` | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | `groupPath` | [Group server rows](/docs/data-modes/group-server-rows) |
 | `gzip size` | [Bundle size](/docs/performance/bundle-cost) |
+| `hasChildren` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `header cell` | [Column headers and groups](/docs/columns/column-headers-groups) |
 | `header menu` | [Context menu](/docs/rows-pages-menus/context-menu) |
 | `header menu items` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
 | `held set` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
 | `hello world` | [Render your first grid](/docs/learning-path/render-your-first-grid) |
 | `hide columns` | [Column visibility](/docs/columns/column-visibility) |
+| `hierarchy` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `highlight a range` | [Plugin overlays](/docs/plugins/plugin-overlays) |
 | `highlight cell` | [Style overrides](/docs/theme-style-language/style-overrides) |
 | `highlight matches` | [Quick search](/docs/sort-filter-search/quick-search) |
@@ -693,6 +697,7 @@ A search word in this table opens the page that answers it.
 | `paging` | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `paging cursor` | [Page queries by cursor](/docs/scroll-mode/page-queries-cursor) |
 | `paint over cells` | [Plugin overlays](/docs/plugins/plugin-overlays) |
+| `parent row` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `parseFile` | [Control the import](/docs/import-export/control-import) |
 | `partial save` | [Handle refused saves](/docs/save-server/handle-refused-saves) |
 | `past due` | [Style overrides](/docs/theme-style-language/style-overrides) |
@@ -789,6 +794,7 @@ A search word in this table opens the page that answers it.
 | `restyle the grid` | [Styling model](/docs/concepts/styling-model) |
 | `retry failed fetch` | [Recover from load errors](/docs/scroll-mode/recover-load-errors) |
 | `revalidateIntervalMs` | [Tune page loading](/docs/server-pagination/tune-page-loading) |
+| `reveal` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `revert edit` | [Undo and redo](/docs/clipboard-undo/undo-redo) |
 | `review comments` | [Add comments to cells](/docs/rows-pages-menus/add-comments) |
 | `right align` | [Style overrides](/docs/theme-style-language/style-overrides) |
@@ -955,8 +961,11 @@ A search word in this table opens the page that answers it.
 | `translate the ui` | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
 | `translation` | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
 | `translation keys` | [Labels](/docs/components-props/labels) |
-| `tree data` | [Feature matrix](/docs/fit-features/feature-matrix) |
+| `tree` | [Tree data](/docs/rows-pages-menus/tree-data) |
+| `tree grid` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `tree shaking` | [Bundle size](/docs/performance/bundle-cost) |
+| `treeColumn` | [Tree data](/docs/rows-pages-menus/tree-data) |
+| `treegrid` | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `trim menu items` | [Context menu items example](/docs/row-examples/context-menu-items-example) |
 | `tsv` | [Clipboard](/docs/clipboard-undo/clipboard) |
 | `two people` | [Handle refused saves](/docs/save-server/handle-refused-saves) |

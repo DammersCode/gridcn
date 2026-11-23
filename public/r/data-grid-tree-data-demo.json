@@ -1,0 +1,25 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-tree-data-demo",
+  "title": "Data Grid Tree Data Demo",
+  "author": "gridcn",
+  "description": "A file tree of 10,110 rows through getParentId, with a name filter that keeps each match with its folders, sorted siblings, expand all and collapse all buttons, and the open or close item in the cell menu.",
+  "registryDependencies": [
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-context-menu",
+    "button",
+    "input"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-tree-data-demo.tsx",
+      "content": "\"use client\";\n\nimport { useMemo, type ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport { Input } from \"@/components/ui/input\";\nimport {\n  DataGridBody,\n  DataGridHeader,\n  DataGridProvider,\n  DataGridRoot,\n  defineColumns,\n  useDataGridActions,\n} from \"@/registry/default/components/data-grid/data-grid\";\nimport { DataGridContextMenu } from \"@/registry/default/components/data-grid-context-menu/data-grid-context-menu\";\n\ntype FileRow = { id: string; parent: string | null; name: string; kind: \"Folder\" | \"File\"; size: number | null; owner: string };\n\nconst OWNERS = [\"Ada\", \"Grace\", \"Linus\", \"Margaret\", \"Ken\"];\nconst EXTENSIONS = [\"ts\", \"tsx\", \"md\", \"json\", \"css\", \"png\", \"svg\", \"txt\", \"yml\"];\n\n/** 10 top folders with 10 folders each, 10 more in each of those, and 9 files in every innermost folder: 10,110 rows. */\nfunction generateFiles(): FileRow[] {\n  const rows: FileRow[] = [];\n  const folder = (id: string, parent: string | null, name: string) => rows.push({ id, parent, name, kind: \"Folder\", size: null, owner: OWNERS[rows.length % OWNERS.length]! });\n  for (let a = 0; a < 10; a++) {\n    const top = `f${a}`;\n    folder(top, null, `project-${a + 1}`);\n    for (let b = 0; b < 10; b++) {\n      const mid = `${top}.${b}`;\n      folder(mid, top, `module-${b + 1}`);\n      for (let c = 0; c < 10; c++) {\n        const leaf = `${mid}.${c}`;\n        folder(leaf, mid, `part-${c + 1}`);\n        for (let d = 0; d < EXTENSIONS.length; d++) {\n          rows.push({ id: `${leaf}.${d}`, parent: leaf, name: `file-${a}${b}${c}${d}.${EXTENSIONS[d]}`, kind: \"File\", size: ((a * 7919 + b * 104729 + c * 1299709 + d * 15485863) % 90_000) + 120, owner: OWNERS[(a + b + c + d) % OWNERS.length]! });\n        }\n      }\n    }\n  }\n  return rows;\n}\n\nconst columns = defineColumns<FileRow>()([\n  { id: \"name\", header: \"Name\", accessorKey: \"name\", type: \"text\", width: 220, flex: 1 },\n  { id: \"kind\", header: \"Kind\", accessorKey: \"kind\", type: \"select\", options: { choices: [\"Folder\", \"File\"] }, width: 90 },\n  { id: \"size\", header: \"Size (bytes)\", accessorKey: \"size\", type: \"number\", width: 110 },\n  { id: \"owner\", header: \"Owner\", accessorKey: \"owner\", type: \"select\", options: { choices: OWNERS }, width: 100 },\n] as const);\n\nconst getRowId = (row: FileRow) => row.id;\nconst getParentId = (row: FileRow) => row.parent;\n\nfunction TreeControls(): ReactNode {\n  const actions = useDataGridActions();\n  return (\n    <div className=\"flex flex-wrap gap-2\">\n      <Input\n        className=\"w-56\"\n        aria-label=\"Filter by name\"\n        placeholder=\"Filter by name, e.g. 4321\"\n        onChange={(event) => {\n          const text = event.target.value.trim();\n          actions.setFilters(text ? [{ columnId: \"name\", operator: \"contains\", value: text }] : []);\n        }}\n      />\n      <Button size=\"sm\" variant=\"outline\" onClick={() => actions.expandAll()}>\n        Expand all\n      </Button>\n      <Button size=\"sm\" variant=\"outline\" onClick={() => actions.collapseAll()}>\n        Collapse all\n      </Button>\n    </div>\n  );\n}\n\n/** A file tree of 10,110 rows. A filter keeps each match with its folders and opens them; a sort orders the rows inside each folder. */\nexport default function DataGridTreeDataDemo(): ReactNode {\n  const rows = useMemo(() => generateFiles(), []);\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} getParentId={getParentId} headerClickBehavior=\"sort\">\n        <TreeControls />\n        <div className=\"h-[380px] overflow-hidden rounded-md border border-border\">\n          <DataGridContextMenu className=\"flex h-full flex-col\">\n            <DataGridRoot aria-label=\"Project files\" className=\"h-full rounded-[inherit] border-none\">\n              <DataGridHeader />\n              <DataGridBody />\n            </DataGridRoot>\n          </DataGridContextMenu>\n        </div>\n      </DataGridProvider>\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-tree-data-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}
