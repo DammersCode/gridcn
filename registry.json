@@ -308,6 +308,11 @@
                "target": "components/data-grid/interaction/portaled-events.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/interaction/event-ownership.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/interaction/event-ownership.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/interaction/editing-cell-type.ts",
                "type": "registry:component",
                "target": "components/data-grid/interaction/editing-cell-type.ts"
@@ -446,6 +451,11 @@
                "path": "registry/default/blocks/data-grid/root.tsx",
                "type": "registry:component",
                "target": "components/data-grid/root.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/root-props.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/root-props.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/row-element-registry.ts",
@@ -1081,6 +1091,11 @@
                "path": "registry/default/blocks/data-grid/virtualization/use-row-window.ts",
                "type": "registry:component",
                "target": "components/data-grid/virtualization/use-row-window.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/virtualization/use-content-height.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/virtualization/use-content-height.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/virtualization/use-scroll-snapshot.ts",

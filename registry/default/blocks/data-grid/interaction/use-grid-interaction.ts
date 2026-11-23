@@ -34,16 +34,12 @@ import { isComposingKey } from "./is-composing-key";
 import { createLongPressTimer, isDoubleTap, isTap, movedBeyondSlop, type TapSample } from "./touch-gestures";
 import { dispatchGridAction, hasActivateCell, hasCellSelection } from "./dispatch-grid-action";
 import { pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
+import { GROUP_ROW_ACTIONS, isFromEditorInput } from "./event-ownership";
 
 export { dispatchGridAction, jumpToDataBoundary, type JumpDirection } from "./dispatch-grid-action";
 export { pointerToCoord, type InteractionLayout } from "./pointer-geometry";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
-
-const GROUP_ROW_ACTIONS: ReadonlySet<GridAction> = new Set(["toggleGroupRow", "expandGroupRow", "collapseGroupRow"]);
-
-const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
-  (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 /** A Tab bound to a move at the first or last column leaves the grid, so a remapped Tab never traps the keyboard. */
 function leavesGridOnTab(action: GridAction, key: string, state: DataGridStoreState): boolean {
@@ -386,16 +382,8 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       if (lastKeyEvent.current === event.nativeEvent) return;
       lastKeyEvent.current = event.nativeEvent;
 
-      // A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger keeps only Enter and Space for its click.
       const target = event.target as HTMLElement | null;
-      const fromEditorInput =
-        target !== null &&
-        target !== event.currentTarget &&
-        (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) ||
-          target.isContentEditable ||
-          target.closest(gridAttrSelector("cellEditor")) !== null ||
-          (isActivationKey(event) && target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, [data-grid-group-toggle]`) !== null) ||
-          !event.currentTarget.contains(target));
+      const fromEditorInput = isFromEditorInput(event);
 
       const state = storeApi.getState();
       const editing = state.editing;

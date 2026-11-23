@@ -1,6 +1,5 @@
 {
   "registry/default/blocks/data-grid/interaction/use-grid-interaction.ts": 911,
-  "registry/default/blocks/data-grid/root.tsx": 822,
   "registry/default/blocks/data-grid/store/compute.ts": 1111,
   "registry/default/blocks/data-grid/store/create-store.ts": 1759,
   "registry/default/blocks/data-grid/store/data-write.ts": 1476,

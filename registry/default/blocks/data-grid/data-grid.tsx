@@ -14,12 +14,14 @@ import {
   type OwnedStoreProps,
 } from "./store";
 import { apiHandleOf } from "./store/api";
-import { DataGridRoot, type DataGridRootProps } from "./root";
+import { DataGridRoot } from "./root";
+import type { DataGridRootProps } from "./root-props";
 import { DataGridHeader, type HeaderCellRenderer } from "./header";
 import { DataGridBody } from "./body";
 
 /** Public entry point — the only module consumers/docs should import from. */
-export { DataGridRoot, type DataGridRootProps, type EmptyStateReason, type EmptyStateRenderer, type LoadingStateReason, type LoadingStateRenderer, type ErrorStateContext, type ErrorStateRenderer } from "./root";
+export { DataGridRoot } from "./root";
+export type { DataGridRootProps, EmptyStateReason, EmptyStateRenderer, LoadingStateReason, LoadingStateRenderer, ErrorStateContext, ErrorStateRenderer } from "./root-props";
 export { DataGridHeader, type DataGridHeaderProps, type HeaderCellRenderCtx, type HeaderCellRenderer } from "./header";
 export { DataGridBody, type DataGridBodyProps } from "./body";
 /** The per-cell renderer — `data-grid-pinned-rows`'s `DataGridPinnedRow` reuses this in `pinned` mode for identical cell-type rendering/alignment as data rows. */
