@@ -1128,6 +1128,11 @@
                "target": "components/data-grid/virtualization/use-row-window.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/virtualization/row-geometry.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/virtualization/row-geometry.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/virtualization/use-content-height.ts",
                "type": "registry:component",
                "target": "components/data-grid/virtualization/use-content-height.ts"
