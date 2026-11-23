@@ -93,6 +93,12 @@ describe("buildTreeIndex", () => {
     expect(getParentId).toHaveBeenCalledTimes(2);
   });
 
+  it("makes a row whose parent is unloaded a root", () => {
+    const rows: (Row | undefined)[] = [undefined, { id: "k", parent: "hole" }];
+    const index = buildTreeIndex(rows, { idToIndex: new Map([["hole", 0], ["k", 1]]), getParentId: (r) => r.parent, warnOnce: vi.fn() });
+    expect(Array.from(index.roots)).toEqual([0, 1]);
+  });
+
   it("lets the first row win a duplicate id", () => {
     const { index } = build([{ id: "d" }, { id: "d" }, { id: "k", parent: "d" }]);
     expect(index.parentIndex[2]).toBe(0);

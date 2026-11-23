@@ -18,8 +18,8 @@ function build(rows: readonly (Row | undefined)[], expanded: ExpandedState, opti
   const idToIndex = new Map<string, number>();
   rows.forEach((row, i) => row && !idToIndex.has(row.id) && idToIndex.set(row.id, i));
   const tree = buildTreeIndex(rows, { idToIndex, getParentId: (row) => row.parent, warnOnce: () => {} });
-  const view = buildTreeView(rows, accessorFor(rows), tree, { sorts: [], filters: [], ...options, expanded, rowId: (i) => rows[i]!.id });
-  return { view, ids: view.viewIndex.map((i) => rows[i]!.id) };
+  const view = buildTreeView(rows, accessorFor(rows), tree, { sorts: [], filters: [], ...options, expanded, rowId: (i) => rows[i]?.id ?? "" });
+  return { view, ids: view.viewIndex.map((i) => rows[i]?.id ?? "hole") };
 }
 
 const row = (id: string, parent: string | null, name = id, rank = 0): Row => ({ id, parent, name, rank });
@@ -95,7 +95,7 @@ describe("buildTreeView", () => {
     expect(view.level).toHaveLength(0);
   });
 
-  it("keeps every loaded row under a server filter and reveals the path", () => {
+  it("keeps every loaded row under a server filter", () => {
     const filters: FilterSpec[] = [{ columnId: "name", operator: "equals", value: "nope" }];
     const { ids } = build(rows, COLLAPSED, { filters, filterMode: "server" });
     expect(ids).toEqual(["a", "a1", "a2", "b", "b1", "b1x"]);
@@ -105,9 +105,34 @@ describe("buildTreeView", () => {
     expect(build(rows, EXPANDED, { sorts: [] }).ids).toEqual(["a", "a1", "a2", "b", "b1", "b1x"]);
   });
 
-  it("skips unloaded rows", () => {
+  it("shows an unloaded row as a root and a client filter drops it", () => {
     const holes: (Row | undefined)[] = [row("a", null), undefined, row("a2", "a")];
-    expect(build(holes, EXPANDED).ids).toEqual(["a", "a2"]);
+    expect(build(holes, EXPANDED).ids).toEqual(["a", "a2", "hole"]);
+    expect(build(holes, EXPANDED, { filters: [{ columnId: "name", operator: "equals", value: "a2" }] }).ids).toEqual(["a", "a2"]);
+  });
+
+  it("reveals the path under a server filter that viewFilters left empty", () => {
+    const { view, ids } = build(rows, COLLAPSED, { filters: [], filterActive: true, filterMode: "server" });
+    expect(ids).toEqual(["a", "a1", "a2", "b", "b1", "b1x"]);
+    expect([...view.expanded]).toEqual([1, 0, 0, 1, 1, 0]);
+  });
+
+  it("leaves a matching parent without a matching child as a leaf", () => {
+    const { view, ids } = build(rows, COLLAPSED, { filters: [{ columnId: "name", operator: "equals", value: "a-root" }] });
+    expect(ids).toEqual(["b"]);
+    expect([...view.expandable]).toEqual([0]);
+  });
+
+  it("puts empty values last in a sibling sort", () => {
+    const tied = [row("r", null), row("x", "r", ""), row("y", "r", "alpha"), row("z", "r", "beta")];
+    expect(build(tied, EXPANDED, { sorts: [{ columnId: "name", direction: "asc" }] }).ids).toEqual(["r", "y", "z", "x"]);
+  });
+
+  it("lets the first row win a duplicate id and turns a cycle into roots", () => {
+    const dup = [row("a", null), row("a", null), row("k", "a")];
+    expect(build(dup, EXPANDED).ids).toEqual(["a", "k", "a"]);
+    const cycle = [row("x", "y"), row("y", "x")];
+    expect(build(cycle, EXPANDED).ids).toEqual(["x", "y"]);
   });
 
   it("flattens a deep chain without recursion", () => {

@@ -32,13 +32,13 @@ describe("tree view at 100k rows, 10k parents", () => {
     expect(treeMs).toBeLessThan(limit);
   }, 60_000);
 
-  it("toggles one parent within 8 ms", () => {
+  it("toggles one parent within the budget (floor 8 ms, same-run reference)", () => {
     const toggled = { mode: "collapsed" as const, ids: ["r1"] };
     const ms = bestMs(() => flattenTree(siblings, toggled, rowId), 10);
     expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference: flatMs }));
   });
 
-  it("expands all within 12 ms", () => {
+  it("expands all within the budget (floor 12 ms, same-run reference)", () => {
     const ms = bestMs(() => flattenTree(siblings, { mode: "expanded", ids: [] }, rowId), 10);
     expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference: flatMs }));
   });

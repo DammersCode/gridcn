@@ -12,15 +12,17 @@ import { buildViewIndex, type CellAccessor } from "./build-view-index";
 export type TreeSiblings = {
   readonly start: Int32Array;
   readonly list: Int32Array;
-  /** Whether a filter narrowed the rows; its kept parents render open. */
+  /** Whether a filter is active; its kept parents render open. */
   readonly revealed: boolean;
 };
 
 export type TreeSiblingsOptions = {
   /** Server-sorted views pass `[]` (siblings keep data order); read `viewSorts`, not the raw sort state. */
   sorts: readonly SortSpec[];
-  /** Read `viewFilters`. */
+  /** Read `viewFilters`: it is empty under a server filter. */
   filters: readonly FilterNode[];
+  /** True when any filter is set, also under a server filter. Defaults to `filters.length > 0`. */
+  filterActive?: boolean;
   filterJoin?: FilterJoinOperator;
   /** `"server"` keeps every loaded row: the server sends the matches plus their ancestors. */
   filterMode?: "client" | "server";
@@ -28,16 +30,15 @@ export type TreeSiblingsOptions = {
 
 /**
  * Filter, add the ancestors of every match, then order each sibling list among itself with the
- * view's stable multi-column comparator. An unloaded (`undefined`) row is skipped.
- * shortcut: the sort covers every row, not only the kept ones; upgrade to a subset sort if a narrow filter on a huge tree gets slow.
+ * view's stable multi-column comparator. An unloaded (`undefined`) row is a root; a client filter drops it.
  */
 export function buildTreeSiblings(rows: readonly unknown[], accessor: CellAccessor, tree: TreeIndex, options: TreeSiblingsOptions): TreeSiblings {
   const n = rows.length;
   const { parentIndex } = tree;
-  const revealed = options.filters.length > 0;
+  const revealed = options.filterActive ?? options.filters.length > 0;
   const kept = new Uint8Array(n);
 
-  if (revealed && options.filterMode !== "server") {
+  if (options.filters.length > 0 && options.filterMode !== "server") {
     const matches = buildViewIndex(n, accessor, { sorts: [], filters: options.filters, filterJoin: options.filterJoin });
     for (const row of matches) if (rows[row] !== undefined) kept[row] = 1;
     for (const row of matches) {
@@ -45,9 +46,10 @@ export function buildTreeSiblings(rows: readonly unknown[], accessor: CellAccess
       for (let ancestor = parentIndex[row]!; ancestor !== -1 && kept[ancestor] === 0; ancestor = parentIndex[ancestor]!) kept[ancestor] = 1;
     }
   } else {
-    for (let i = 0; i < n; i++) if (rows[i] !== undefined) kept[i] = 1;
+    kept.fill(1);
   }
 
+  // shortcut: the sort covers every row, not only the kept ones; upgrade to a subset sort if a narrow filter on a huge tree gets slow.
   const order = options.sorts.length > 0 ? buildViewIndex(n, accessor, { sorts: [...options.sorts], filters: [] }) : null;
   const at = (position: number) => (order ? order[position]! : position);
 

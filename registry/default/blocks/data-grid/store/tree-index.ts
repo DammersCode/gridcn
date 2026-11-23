@@ -18,7 +18,7 @@ export interface TreeIndexOptions<TData> {
 
 export const childrenOf = (tree: TreeIndex, index: number): Int32Array => tree.childList.subarray(tree.childStart[index], tree.childStart[index + 1]);
 
-/** A parent id with no row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent and a cycle warn: a missing parent is normal after a delete or a streamed child. */
+/** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent and a cycle warn: a missing parent is normal after a delete or a streamed child. */
 export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], options: TreeIndexOptions<TData>): TreeIndex {
   const { idToIndex, getParentId, warnOnce } = options;
   const n = rows.length;
@@ -31,7 +31,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     const parentId = getParentId(row, i);
     if (parentId == null || parentId === "") continue;
     const parent = idToIndex.get(parentId);
-    if (parent === undefined) continue;
+    if (parent === undefined || rows[parent] === undefined) continue;
     if (parent === i) misuse = true;
     else parentIndex[i] = parent;
   }
