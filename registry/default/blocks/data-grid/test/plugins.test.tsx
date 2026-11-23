@@ -886,7 +886,6 @@ describe("fill plugin commands (mod+D / mod+R)", () => {
         storeApi: store!,
         scrollRef: { current: null },
         scrollCellIntoView: vi.fn(),
-        rowHeight: 36,
         preventDefault,
       });
     });

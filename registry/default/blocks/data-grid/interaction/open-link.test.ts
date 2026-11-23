@@ -40,7 +40,6 @@ function dispatch(args: { action: GridAction; activeCell?: { col: number; row: n
     }),
     scrollRef: { current: null },
     scrollCellIntoView: vi.fn(),
-    rowHeight: 36,
     preventDefault,
   });
   return { preventDefault };
@@ -89,7 +88,6 @@ describe("openLink", () => {
       } as unknown as StoreApi<DataGridStoreState>,
       scrollRef: { current: null },
       scrollCellIntoView: vi.fn(),
-      rowHeight: 36,
       preventDefault: vi.fn(),
     });
     expect(openSpy).not.toHaveBeenCalled();
@@ -114,7 +112,6 @@ describe("openLink", () => {
       } as unknown as StoreApi<DataGridStoreState>,
       scrollRef: { current: null },
       scrollCellIntoView: vi.fn(),
-      rowHeight: 36,
       preventDefault: vi.fn(),
     });
     expect(openSpy).not.toHaveBeenCalled();

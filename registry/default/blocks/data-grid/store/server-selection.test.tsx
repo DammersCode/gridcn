@@ -54,7 +54,6 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
           storeApi: api!,
           scrollRef: { current: null },
           scrollCellIntoView: () => {},
-          rowHeight: 36,
           preventDefault: () => {},
         }),
       ),

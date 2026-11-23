@@ -14,6 +14,7 @@ import {
   type AnyColumnDef,
 } from "./store";
 import { useRowWindow } from "./virtualization/use-row-window";
+import { GRID_ORIGIN_MARGIN_ROWS, rowTrackTemplate } from "./virtualization/row-tracks";
 import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
 import { useDataGridRootContext, type RenderedColumn } from "./layout-context";
 import { DataGridRow, DataGridTreeRow } from "./row";
@@ -92,8 +93,6 @@ export type DataGridBodyProps = {
   className?: string;
 };
 
-const GRID_ORIGIN_MARGIN_ROWS = 96;
-
 /** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const {
@@ -121,6 +120,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowCount = useDataGridRowCount();
   const activeCell = useDataGridActiveCell();
   const hasViewShape = useDataGridSelector((s) => viewShapeOf(s) !== null);
+  // Null without getRowHeight, so a uniform geometry change never re-renders the body.
+  const variableGeometry = useDataGridSelector((s) => (s.rowGeometry.uniform === null ? s.rowGeometry : null));
   // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
   // the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
@@ -129,14 +130,16 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     rowHeight,
     dataRowTop: effectiveHeaderHeight,
     bottomInset: pinnedBottomHeight,
+    rowGeometry: variableGeometry ?? undefined,
   });
 
+  // Variable heights warn from the store at a lower cap.
   const warnedHeightLimitRef = useRef(false);
   useEffect(() => {
-    if (warnedHeightLimitRef.current || !isDev() || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
+    if (warnedHeightLimitRef.current || !isDev() || variableGeometry !== null || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
     warnedHeightLimitRef.current = true;
     warnHeightLimit(rowCount, rowHeight);
-  }, [rowCount, rowHeight]);
+  }, [rowCount, rowHeight, variableGeometry]);
 
   // Fires post-commit, never during render — DataGridBody already re-renders every window tick
   // regardless (it calls useRowWindow directly), so this adds no extra subscription and can't
@@ -227,7 +230,9 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
 
   // An active row just above the origin extends the origin down to it; the canvas translate absorbs that.
   const gridOrigin = activeCell ? Math.max(Math.min(trailingOrigin, activeCell.row), trailingOrigin - GRID_ORIGIN_MARGIN_ROWS) : trailingOrigin;
-  const effectiveWindowTop = windowTop - (start - gridOrigin) * rowHeight;
+  const effectiveWindowTop = variableGeometry ? variableGeometry.offsetOf(gridOrigin) : windowTop - (start - gridOrigin) * rowHeight;
+  // A parked active row borrows the off-screen track of its clamped line.
+  const rowTracks = useMemo(() => (variableGeometry ? rowTrackTemplate(variableGeometry, gridOrigin) : undefined), [variableGeometry, gridOrigin]);
   // Firefox clamps grid lines to 10,000, so a far off-window active row parks at an off-screen line
   // at least a margin away from the window instead of its true one.
   const lastGridLine = end - gridOrigin + GRID_ORIGIN_MARGIN_ROWS;
@@ -323,6 +328,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     insetInlineStart: 0,
     display: "grid",
     gridTemplateColumns: template,
+    ...(rowTracks !== undefined && { gridTemplateRows: rowTracks }),
     gridAutoRows: `${rowHeight}px`,
     // Horizontal only: the vertical offset is the imperative `translate`,
     // because a per-tick change of an inherited custom property restyles every cell.

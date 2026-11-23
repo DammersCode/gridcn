@@ -8,6 +8,7 @@ import { cellTypes } from "../cell-types/cell-types";
 import { DataGridProvider, useDataGridActions, useDataGridActiveCell, useDataGridSelection, useDataGridStoreApi } from "../store";
 import { jumpToDataBoundary, pointerToCoord, useGridInteraction, type InteractionLayout } from "./use-grid-interaction";
 import type { DataGridStoreState } from "../store";
+import { uniformGeometry } from "../virtualization/row-geometry";
 
 type Row = { id: string; name: string; qty: number | null; flag?: boolean };
 
@@ -107,7 +108,7 @@ describe("jumpToDataBoundary", () => {
 const LAYOUT: InteractionLayout = {
   trackLefts: [0, 150],
   trackRights: [150, 300],
-  rowHeight: 36,
+  rowGeometry: uniformGeometry(1_000_000, 36),
   dataRowTop: 36,
   pinnedBottomHeight: 0,
   pinnedLeftWidth: 0,
@@ -780,7 +781,7 @@ describe("pointerToCoord pinned-column hit-testing", () => {
     // col 0 pinned-left (100px), col 1/2 unpinned (100px each), col 3 pinned-right (100px)
     trackLefts: [0, 100, 200, 300],
     trackRights: [100, 200, 300, 400],
-    rowHeight: 36,
+    rowGeometry: uniformGeometry(1_000_000, 36),
     dataRowTop: 36,
     pinnedBottomHeight: 0,
     pinnedLeftWidth: 100,

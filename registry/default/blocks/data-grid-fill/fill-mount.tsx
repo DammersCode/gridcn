@@ -2,14 +2,15 @@
 
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useDataGridReadOnly } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridRootContext, type InteractionLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useDataGridRootContext, useDataGridSelector, type InteractionLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useFillHandle, type UseFillHandleOptions } from "./use-fill-handle";
 import type { FillStoreApi } from "./fill-store";
 
 /** Reconstructs the `InteractionLayout` `useGridInteraction`/pointer math needs from the shared root context — `DataGridRoot` computes the same shape internally (root.tsx's own `interactionLayout`) but doesn't expose it directly, since only this mount (and root itself) need it. */
 function useInteractionLayoutFromContext(): InteractionLayout {
   const ctx = useDataGridRootContext();
-  const { layout, rowHeight, headerHeight, pinnedTopHeight, pinnedBottomHeight } = ctx;
+  const { layout, headerHeight, pinnedTopHeight, pinnedBottomHeight } = ctx;
+  const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
   return useMemo(() => {
     // the marker column (when present) is always pinned-left before every data column — same
     // derivation as root.tsx's own interactionLayout memo.
@@ -22,14 +23,14 @@ function useInteractionLayoutFromContext(): InteractionLayout {
     return {
       trackLefts: layout.trackLefts,
       trackRights: layout.trackRights,
-      rowHeight,
+      rowGeometry,
       dataRowTop: headerHeight + pinnedTopHeight,
       pinnedBottomHeight,
       pinnedLeftWidth,
       pinnedRightWidth,
       pins: layout.pins,
     };
-  }, [layout, rowHeight, headerHeight, pinnedTopHeight, pinnedBottomHeight]);
+  }, [layout, rowGeometry, headerHeight, pinnedTopHeight, pinnedBottomHeight]);
 }
 
 /** Props for {@link FillMount} — everything `useFillHandle` needs except `scrollRef`/`layout` (read from context here, only available inside `DataGridRoot`'s own subtree). */

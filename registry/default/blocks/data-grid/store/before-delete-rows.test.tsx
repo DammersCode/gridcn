@@ -94,7 +94,6 @@ describe("onBeforeDeleteRows", () => {
         storeApi: m.store(),
         scrollRef: { current: null },
         scrollCellIntoView: () => {},
-        rowHeight: 36,
         preventDefault: () => {},
       }),
     );

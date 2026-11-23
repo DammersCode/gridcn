@@ -49,7 +49,6 @@ function dispatch(args: { action: string; commands?: DataGridStoreState["command
     }),
     scrollRef: { current: null },
     scrollCellIntoView: vi.fn(),
-    rowHeight: 36,
     preventDefault,
   });
   return { actions, preventDefault };
@@ -127,7 +126,6 @@ describe("dispatchGridAction missing header trigger warning", () => {
         storeApi,
         scrollRef: { current: { querySelector: () => null } as unknown as HTMLElement },
         scrollCellIntoView: vi.fn(),
-        rowHeight: 36,
         preventDefault: vi.fn(),
       });
     run();

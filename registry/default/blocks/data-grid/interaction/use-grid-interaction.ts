@@ -410,7 +410,6 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           storeApi,
           scrollRef,
           scrollCellIntoView: scrollActiveCellIntoView,
-          rowHeight: layoutRef.current.rowHeight,
           triggerKey: isPrintableKey(keymapEvent, isMacRef.current) ? keymapEvent.key : undefined,
           preventDefault: () => event.preventDefault(),
           headerColumnId: target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"],
@@ -635,7 +634,6 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           storeApi,
           scrollRef,
           scrollCellIntoView: scrollActiveCellIntoView,
-          rowHeight: layoutRef.current.rowHeight,
           preventDefault: () => event.preventDefault(),
         });
         return;

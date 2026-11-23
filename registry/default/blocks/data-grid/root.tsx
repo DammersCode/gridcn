@@ -130,6 +130,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const headerRowCount = headerRows.length + 1;
   const headerHeight = headerRowHeight * headerRowCount;
   const rowCount = useDataGridRowCount();
+  const rowGeometry = useDataGridStore((s) => s.rowGeometry);
   const dataLength = useDataGridStore((s) => s.data.length);
   const gatesPending = useDataGridStore((s) => (s.gatesPending.size === 0 ? "" : Array.from(s.gatesPending).join(" ")));
   const hierarchical = useDataGridStore((s) => viewShapeOf(s) !== null);
@@ -191,7 +192,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     return {
       trackLefts: lefts,
       trackRights: rights,
-      rowHeight,
+      rowGeometry,
       dataRowTop: effectiveHeaderHeight,
       pinnedBottomHeight,
       pinnedLeftWidth,
@@ -199,7 +200,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       pins,
       direction,
     };
-  }, [lefts, rights, rowHeight, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction]);
+  }, [lefts, rights, rowGeometry, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction]);
   const hasPinnedLeft = interactionLayout.pinnedLeftWidth > 0;
   const hasPinnedRight = interactionLayout.pinnedRightWidth > 0;
   const interaction = useGridInteraction({
@@ -214,6 +215,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const warnSecondRoot = useSecondRootWarning();
   const actions = useDataGridActions();
   const internalActions = useDataGridInternalActions();
+  // Before paint: group rows, holes, and invalid heights take this height in the geometry.
+  useLayoutEffect(() => internalActions._setRowHeight(rowHeight), [internalActions, rowHeight]);
   useEffect(() => {
     warnSecondRoot(storeApi.getState().scrollToCellImpl !== null);
     internalActions._registerScrollToCell(interaction.scrollCellIntoView);
@@ -244,13 +247,12 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         storeApi,
         scrollRef,
         scrollCellIntoView: interaction.scrollCellIntoView,
-        rowHeight,
         triggerKey: event?.triggerKey,
         preventDefault: event?.preventDefault ?? (() => {}),
       });
     });
     return () => internalActions._registerRunShortcut(null);
-  }, [internalActions, actions, storeApi, interaction.scrollCellIntoView, rowHeight]);
+  }, [internalActions, actions, storeApi, interaction.scrollCellIntoView]);
 
   // Registers the autosize measure context (fonts, mounted row window, header-menu flag) so
   // store actions can size columns with canvas `measureText` without their own DOM query;
@@ -293,7 +295,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   useViewportElement(scrollRef, viewportRef);
   // Imperative data-scrolled-start/end writer (for the pinned-edge shadows) — no React re-render per tick.
   useScrolledEdges(scrollRef, viewportRef);
-  useRowHover(scrollRef, rowHeight);
+  useRowHover(scrollRef, rowGeometry);
   // Measures the pin-shadow's real anchor from the boundary header cell's own rendered edge,
   // instead of a JS-summed width total that can drift a subpixel from CSS Grid's own track
   // rounding (see the hook's doc comment) — no React re-render, imperative CSS var write.
@@ -326,6 +328,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     pinnedBottomHeight,
     rowCount,
     rowHeight,
+    rowGeometry,
     clientHeight: dimensions.clientHeight,
     loading,
     hasError,
