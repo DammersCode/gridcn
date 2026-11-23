@@ -22,8 +22,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(mode: "scroll" | "pages") {
-  const server = fakeTreeServer(treeRowsOf(4));
+function setup(mode: "scroll" | "pages", options: { rows?: TreeRow[]; expanded?: string[]; extra?: Record<string, unknown> } = {}) {
+  const server = fakeTreeServer(options.rows ?? treeRowsOf(4));
   const onSave = async (change: DataChange<TreeRow>): Promise<SaveAck<TreeRow>> => {
     for (const op of change.ops) {
       if (op.type !== "update") continue;
@@ -43,8 +43,9 @@ function setup(mode: "scroll" | "pages") {
       fetchRows: server.fetchRows as never,
       getParentId: (row: TreeRow) => row.parent,
       hasChildren: server.hasChildren,
-      defaultExpanded: { mode: "collapsed", ids: ["r0", "r2"] },
+      defaultExpanded: { mode: "collapsed", ids: options.expanded ?? ["r0", "r2"] },
       onSave,
+      ...options.extra,
     } as never) as unknown as UseDataGridServerRowsResult<TreeRow>;
     return (
       <DataGridProvider {...hook.gridProps} columns={columns}>
@@ -82,5 +83,26 @@ describe("a server tree after a save", () => {
     await waitFor(() => expect(t.hook().loading).toBe(false));
     expect(t.server.parentsOf(t.server.calls.slice(before))).toEqual(["r0"]);
     expect(t.hook().gridProps.data[2]?.name).toBe("renamed");
+  });
+
+  it("shows a parent once after a save moves it, kept from an evicted block, under another open parent", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const node = (id: string, parent: string | null): TreeRow => ({ id, name: id, n: 0, parent });
+    const rows = [...Array.from({ length: 200 }, (_, i) => node(`r${i}`, null)), node("r0.c0", "r0"), node("r40.c0", "r40")];
+    const t = setup("scroll", { rows, expanded: ["r0", "r40"], extra: { maxLoadedRows: 40 } });
+    act(() => t.hook().gridProps.onRenderedRowsChange?.({ start: 0, end: 4 }));
+    await waitFor(() => expect(t.ids().slice(0, 2)).toEqual(["r0", "r0.c0"]));
+    act(() => t.hook().gridProps.onRenderedRowsChange?.({ start: 41, end: 44 }));
+    await waitFor(() => expect(t.ids().slice(41, 43)).toEqual(["r40", "r40.c0"]));
+    for (const start of [100, 140, 180]) {
+      act(() => t.hook().gridProps.onRenderedRowsChange?.({ start, end: start + 4 }));
+      await waitFor(() => expect(t.ids()[start + 2]).toBeDefined());
+    }
+    expect(t.ids()[40]).toBeUndefined();
+    act(() => t.hook().gridProps.onRenderedRowsChange?.({ start: 0, end: 4 }));
+    act(() => void t.store().actions.applyCellUpdates([{ viewRowIndex: 41, columnId: "parent", value: "r0" }], "edit"));
+    await waitFor(() => expect(t.ids().slice(0, 4)).toEqual(["r0", "r40", "r40.c0", "r0.c0"]));
+    const ids = t.ids();
+    expect(ids.filter((id, at) => id !== undefined && ids.indexOf(id) !== at)).toEqual([]);
   });
 });

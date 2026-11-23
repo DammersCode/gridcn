@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { COLLAPSED, expandedTest, groupIdOf, holeRowId, isDev, normalizeExpanded, pivotSorts, type ExpandedState, type ServerGroupLayout, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { blockOf, createGroupStore, evictBlock, evictPivotCells, landGroups, landPivotGroups, landRows, layoutView, listFor, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
+import { blockOf, createGroupStore, evictBlock, evictPivotCells, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
 import { assertRowIdsNotReserved, readGroupsAnswer } from "./read-groups-answer";
@@ -11,7 +11,7 @@ import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerRowsRequest, ty
 import { unionIds, useRefreshGuard } from "./refresh-guard";
 import { groupSaveScope } from "./group-save-scope";
 import { useSaveRefresh, type SaveRefreshPolicy, type SaveRefreshReport } from "./save-refresh";
-import { checkTreeShift, clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, treeCountWithout, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
+import { checkTreeShift, clearKeptElsewhere, clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, treeCountWithout, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, positiveInteger } from "./scroll-core";
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
@@ -260,11 +260,13 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (rows <= limit) return;
     const protectedIds = evictionProtected();
     loaded.sort((a, b) => a.stamp - b.stamp);
+    const shown = store.tree ? wantedBlocks(store) : null;
     for (const { list, block, stamp } of loaded) {
       if (rows <= limit || stamp >= getEngine().tick - 1) break;
       const start = block * store.blockSize;
       const held = protectedIds && list.entries.slice(start, start + store.blockSize).some((row) => row !== undefined && protectedIds.has(idOf(row as TData, start)));
-      if (held) continue;
+      // A tree shows several lists in view at once; evicting one of them would refetch it in a loop.
+      if (held || shown?.has(`${list.id}|${block}`)) continue;
       evictBlock(store, list, block);
       rows -= store.blockSize;
       getEngine().idIndex = null;
@@ -287,6 +289,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     const { heldEdits } = getEngine();
     const guarded = unionIds(unionIds(unionIds(flight.ids, savedSince(flight.mark)), protectedRows()), heldEdits.size > 0 ? heldEdits : null);
     const count = typeof read.totalRowCount === "number" ? read.totalRowCount : store.tree ? treeCountWithout(list, range.start, range.end - range.start, read.rows.length, warn) : undefined;
+    if (store.tree) clearKeptElsewhere(store, list, read.rows, range.start);
     if (store.tree && checkTreeShift(store, list, flight.block, read.rows) === "failed") return new TypeError("fetchRows answered tree rows that shifted twice since the last reload; make the row order of each list total");
     const { displaced } = getEngine();
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
@@ -482,7 +485,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   };
 
   const loading = view.loading;
-  const apiRef = useRef({ seedStore: noop, pump: noop, pumpSoon: noopFlag, publish: noop, reset: noop, refreshFor: noopReason, refreshForSaves: noopReport, staleGroupBlocks: noop, retry: noop, applyUpdates: noopChange, evictRange: noopRange });
+  const apiRef = useRef({ seedStore: noop, pump: noop, pumpSoon: noopFlag, publish: noop, reset: noop, refreshFor: noopReason, refreshForSaves: noopReport, staleGroupBlocks: noop, retry: noopRetry, applyUpdates: noopChange, evictRange: noopRange });
   const { request: requestReshape, cancel: cancelReshape } = useReshape({ delay: active ? options.reshapeDelayMs : false, ordered: spec.sorts.length + spec.filters.length > 0, run: () => apiRef.current.refreshFor("refresh"), busy: loading, resetKey: requestKey, warn });
   const restartClock = useRevalidation({ interval: active ? options.revalidateIntervalMs : undefined, onTick: () => apiRef.current.refreshFor("refresh"), busy: loading, resetKey: requestKey });
 
@@ -503,6 +506,8 @@ export function useGroupBlocks<TData, TCursor = never>(
       const keep = wantedBlocks(store);
       for (const list of store.lists.values()) {
         list.conflicts = 0;
+        // An empty child list is stale after a refresh, so the parent's hasChildren answer counts again.
+        if (store.tree && list.parentId !== undefined && list.count === 0 && store.lists.delete(list.id)) continue;
         for (const block of Array.from(list.blocks.keys())) {
           const key = `${list.id}|${block}`;
           if (list.kind === "groups" || keep.has(key)) engine.stale.add(key);
@@ -525,11 +530,11 @@ export function useGroupBlocks<TData, TCursor = never>(
     pump();
   };
 
-  const retryFailed = () => {
+  const retryFailed = (listId?: string) => {
     const engine = getEngine();
-    const reopened = reopenFailedParents(live.current.expanded, engine.failed);
+    const reopened = listId === undefined ? reopenFailedParents(live.current.expanded, engine.failed) : null;
     if (reopened) live.current.setExpanded(reopened);
-    engine.failed.clear();
+    for (const [key, failure] of engine.failed) if (listId === undefined || failure.listId === listId) engine.failed.delete(key);
     syncError();
     engine.reason = "retry";
     pump();
@@ -674,6 +679,7 @@ export function useGroupBlocks<TData, TCursor = never>(
 
   const refresh = useCallback(() => apiRef.current.refreshFor("refresh"), []);
   const retry = useCallback(() => apiRef.current.retry(), []);
+  const retryTreeList = useCallback((rowId: string) => apiRef.current.retry(treeListId(rowId)), []);
   const reshape = useCallback(() => requestReshape("soon"), [requestReshape]);
   useEffect(() => {
     setReshapeListener(requestReshape);
@@ -706,7 +712,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   const getRowId = useCallback((row: TData, index: number) => (row === undefined ? holeRowId(index) : live.current.options.getRowId(row, index)), []);
   const pivotable = (spec.aggregates?.length ?? 0) > 0 && groupBy.length <= MAX_PIVOT_LEVELS;
   const treeShown = treeMode && (view.laidFor ?? groupBy).length === 0;
-  const groupLayout = useMemo<ServerGroupLayout>(() => ({ rows: view.slots, leafCount: view.leafCount, ...(view.pivotHold?.layout ? { pivot: view.pivotHold.layout } : null), ...(pivotable ? null : { pivotable: false as const }), ...(treeShown ? { tree: view.tree ?? EMPTY_TREE } : null) }), [view, pivotable, treeShown]);
+  const groupLayout = useMemo<ServerGroupLayout>(() => ({ rows: view.slots, leafCount: view.leafCount, ...(view.pivotHold?.layout ? { pivot: view.pivotHold.layout } : null), ...(pivotable ? null : { pivotable: false as const }), ...(treeShown ? { tree: { ...(view.tree ?? EMPTY_TREE), retry: retryTreeList } } : null) }), [view, pivotable, treeShown, retryTreeList]);
 
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
@@ -773,6 +779,7 @@ const noopReason = (_reason: FetchReason) => {};
 const noopReport = (_report: SaveRefreshReport) => {};
 const noopChange = (_change: DataChange<never>) => {};
 const noopRange = (_range: RowRange) => {};
+const noopRetry = (_listId?: string) => {};
 
 function firstViewRow<TData>(view: GroupView<TData>, list: GroupList<TData>, offset: number): number {
   for (let row = 0; row < view.owners.length; row++) if (view.owners[row] === list && view.offsets[row] === offset) return row;

@@ -35,9 +35,10 @@ export function fakeTreeServer(rows: TreeRow[], options: { hold?: (request: Serv
     if (options.hold?.(request)) return new Promise((resolve, reject) => parked.push({ request, resolve, reject }));
     return Promise.resolve(answer(request));
   });
-  /** Answers the parked requests: with the contract's answer, or with `error` as a rejection. */
-  const release = (error?: unknown) => {
-    for (const gate of parked.splice(0)) {
+  /** Answers the parked requests that `only` picks: with the contract's answer, or with `error` as a rejection. */
+  const release = (error?: unknown, only: (request: ServerRowsRequest<never>) => boolean = () => true) => {
+    for (const gate of parked.filter((entry) => only(entry.request))) {
+      parked.splice(parked.indexOf(gate), 1);
       if (error === undefined) gate.resolve(answer(gate.request));
       else gate.reject(error);
     }
