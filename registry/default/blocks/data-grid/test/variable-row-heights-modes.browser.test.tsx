@@ -156,6 +156,7 @@ describe("variable row heights across grid modes", () => {
 
   it("keeps the scroll still on arrow keys inside a row taller than the viewport", async () => {
     await mount({ getRowHeight: (_row: Row, i: number) => (i === 3 ? 600 : heightOf(i)) });
+    const dataTop = boxOf(rowAt(0)).top;
     await userEvent.click(cellAt(3, "c0"));
     const tops: number[] = [];
     for (const key of ["{ArrowRight}", "{ArrowRight}", "{ArrowLeft}", "{ArrowRight}", "{ArrowLeft}"]) {
@@ -164,13 +165,25 @@ describe("variable row heights across grid modes", () => {
       tops.push(gridElement().scrollTop);
     }
     expect(new Set(tops).size).toBe(1);
-    expect(boxOf(rowAt(3)).top).toBeLessThanOrEqual(boxOf(rowAt(3)).bottom);
+    // The data viewport lies inside the tall row.
+    expect(boxOf(rowAt(3)).top).toBeLessThanOrEqual(dataTop + 1);
+    expect(boxOf(rowAt(3)).bottom).toBeGreaterThanOrEqual(gridElement().clientHeight - 1);
   });
 
-  it("pages down to the row the bottom edge of the data viewport cuts", async () => {
-    await mount({}, 20_000);
+  it("pages down to the row the top edge of the pinned-bottom band cuts", async () => {
+    // The band moves the data viewport bottom across a row boundary, so paging by the whole client height lands one row further.
+    function Pinned() {
+      const { plugin } = useDataGridPinnedRows({ bottomRows: [makeRows(1)[0]] });
+      return (
+        <div style={{ height: 400, width: 800 }}>
+          <DataGrid data={makeRows(20_000)} columns={columns} getRowId={(r: Row) => r.id} getRowHeight={getRowHeight} plugins={[plugin]} className="h-100 w-200" />
+        </div>
+      );
+    }
+    await render(<Pinned />);
+    await expect.poll(() => mountedRows().length).toBeGreaterThan(0);
     await userEvent.click(cellAt(0, "c1"));
-    const bottom = gridElement().clientHeight;
+    const bottom = boxOf(gridElement().querySelector<HTMLElement>('[data-grid-pinned-row-band="bottom"] [role="row"]')!).top;
     const cut = byViewIndex().find((row) => boxOf(row).top <= bottom && boxOf(row).bottom > bottom)!;
     await userEvent.keyboard("{PageDown}");
     await settle();
@@ -198,5 +211,20 @@ describe("variable row heights across grid modes", () => {
     const after = gridElement().querySelector<HTMLElement>(`[role="row"][data-grid-row-index="${index}"]`)!;
     expect(Math.abs(boxOf(after).top - before.top)).toBeLessThan(0.02);
     expect(grid.scrollTop).toBeCloseTo(before.scrollTop - (heightOf(5) - 20), 0);
+  });
+
+  it("keeps an api.scrollTo when a row above the old first visible row grows in the same task", async () => {
+    let grown = false;
+    const apiRef = { current: null as DataGridApi<Row> | null };
+    await mount({ ref: apiRef, getRowHeight: (_row: Row, i: number) => (grown && i === 5 ? 300 : heightOf(i)) }, 20_000);
+    await scrollToPx(50_000);
+    apiRef.current!.scrollTo({ rowId: "row-15000", columnId: "c0" });
+    grown = true;
+    apiRef.current!.actions.refreshRowHeights();
+    await settle();
+    const target = rowAt(15_000);
+    expect(target).not.toBeNull();
+    expect(boxOf(target).top).toBeGreaterThanOrEqual(-1);
+    expect(boxOf(target).bottom).toBeLessThanOrEqual(gridElement().clientHeight + 1);
   });
 });
