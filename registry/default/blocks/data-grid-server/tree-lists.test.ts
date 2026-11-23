@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { createGroupStore, evictBlock, landRows, listFor, type GroupStore } from "./group-lists";
-import { childHint, clearOpenFailures, closeFailedParent, layoutTreeView, MAX_PARENT_ID_LENGTH, MAX_TREE_DEPTH, reopenFailedParents, treeListFor, treeSaveLists, type TreeLayoutOptions } from "./tree-lists";
+import { checkTreeShift, childHint, clearOpenFailures, closeFailedParent, layoutTreeView, MAX_PARENT_ID_LENGTH, MAX_TREE_DEPTH, reopenFailedParents, treeListFor, treeSaveLists, type TreeLayoutOptions } from "./tree-lists";
 
 type Row = { id: string; kids?: number; parent?: string | null };
 
-const storeOf = (): GroupStore<Row> => createGroupStore<Row>([], 10, false, { idOf: (row) => row.id });
+const storeOf = (): GroupStore<Row> => createGroupStore<Row>([], 10, false, { idOf: (row) => row.id, isOpen: () => true });
 const land = (store: GroupStore<Row>, parentId: string | null, rows: Row[], count = rows.length) => landRows(store, parentId === null ? listFor(store, [], null) : treeListFor(store, parentId), 0, rows, count, 1, () => false);
 const options = (overrides: Partial<TreeLayoutOptions<Row>> = {}): TreeLayoutOptions<Row> => ({ isOpen: () => true, statusOf: () => undefined, hasChildren: (row) => row.kids, openAll: false, warn: vi.fn(), ...overrides });
 const ids = (store: GroupStore<Row>, overrides?: Partial<TreeLayoutOptions<Row>>) => layoutTreeView(store, options(overrides)).data.map((row) => row?.id);
@@ -48,8 +48,19 @@ describe("tree lists", () => {
     land(store, null, [{ id: "a", kids: 1 }]);
     land(store, "a", [{ id: "b", kids: 1 }]);
     land(store, "b", [{ id: "a", kids: 1 }, { id: "c" }]);
-    expect(ids(store, { warn })).toEqual(["a", "b", "c"]);
+    const laid = layoutTreeView(store, options({ warn }));
+    expect(laid.data.map((row) => row?.id)).toEqual(["a", "b", "c"]);
+    expect([laid.tree.posInSet[2], laid.tree.setSize[2]]).toEqual([1, 1]);
     expect(warn.mock.calls.filter(([kind]) => kind === "tree-cycle")).toHaveLength(1);
+  });
+
+  it("counts the children of a parent: the landed count, the hasChildren number, or -1 for true", () => {
+    const store = storeOf();
+    land(store, null, [{ id: "a", kids: 2 }, { id: "b", kids: 3 }, { id: "c" }]);
+    land(store, "a", [{ id: "a1" }, { id: "a2" }, { id: "a3" }]);
+    const hasChildren = (row: Row) => (row.id === "c" ? true : row.kids);
+    const laid = layoutTreeView(store, options({ hasChildren, isOpen: () => false }));
+    expect([...laid.tree.childCount]).toEqual([3, 3, -1]);
   });
 
   it("lays a deep chain out without recursion and stops opening at the depth cap", () => {
@@ -97,6 +108,34 @@ describe("tree lists", () => {
     land(store, "a", [{ id: "a1" }]);
     evictBlock(store, listFor(store, [], null), 0);
     expect(ids(store)).toEqual(["a", "a1", undefined]);
+  });
+
+  it("unpins a closed parent on eviction and drops its list once the list's last block goes", () => {
+    const open = new Set(["a"]);
+    const store = createGroupStore<Row>([], 10, false, { idOf: (row) => row.id, isOpen: (id) => open.has(id) });
+    land(store, null, [{ id: "a", kids: 1 }, { id: "b", kids: 1 }]);
+    land(store, "a", [{ id: "a1" }]);
+    land(store, "b", [{ id: "b1" }]);
+    evictBlock(store, treeListFor(store, "b"), 0);
+    expect(store.lists.has("tree:b")).toBe(false);
+    open.delete("a");
+    evictBlock(store, listFor(store, [], null), 0);
+    expect(listFor(store, [], null).entries[0]).toBeUndefined();
+    evictBlock(store, treeListFor(store, "a"), 0);
+    expect(store.lists.has("tree:a")).toBe(false);
+  });
+
+  it("drops the other blocks of a list when a row lands at another offset, and fails on a second shift", () => {
+    const store = createGroupStore<Row>([], 2, false, { idOf: (row) => row.id, isOpen: () => true });
+    const top = listFor(store, [], null);
+    landRows(store, top, 0, [{ id: "a" }, { id: "b" }], 4, 1, () => false);
+    const shifted = [{ id: "b" }, { id: "c" }];
+    expect(checkTreeShift(store, top, 1, shifted)).toBe("ok");
+    expect([...top.blocks.keys()]).toEqual([]);
+    landRows(store, top, 1, shifted, 4, 2, () => false);
+    landRows(store, top, 0, [{ id: "x" }, { id: "a" }], 4, 3, () => false);
+    expect(top.entries.map((row) => (row as Row | undefined)?.id)).toEqual(["x", "a", "b", "c"]);
+    expect(checkTreeShift(store, top, 0, [{ id: "c" }, { id: "x" }])).toBe("failed");
   });
 
   it("reloads the lists of both parents and their holders for a write that names another parent", () => {

@@ -227,7 +227,7 @@ Decisions:
 4. **Lists.** The group store (`data-grid-server/group-lists.ts`, `GroupStore.lists`) keys each list by
    a string id, but its lists carry a `path` of column and key segments, and `listFor` derives the
    list kind from the path length against `groupBy` and the child id from `groupBy[path.length]`. A
-   tree list uses the id `tree:<parentId>` (roots: `tree:`) and a parent id in place of the path, so
+   tree list uses the id `tree:<parentId>` (roots: `""`, the id of the top group list) and a parent id in place of the path, so
    step 3c generalizes those three places (`listFor`, the child id in `layoutView`, the kind) rather
    than reusing them untouched; the blocks, held blocks, and block budget do not depend on the path.
    Tree and `groupBy` exclude each other, so no list holds both. A parent is a data row (editable),

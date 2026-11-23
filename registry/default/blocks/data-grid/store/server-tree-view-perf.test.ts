@@ -15,6 +15,7 @@ function layout(): ServerTreeLayout {
     expandable: new Uint8Array(ROWS),
     expanded: new Uint8Array(ROWS),
     parentViewRow: new Int32Array(ROWS).fill(-1),
+    childCount: new Int32Array(ROWS),
     status: new Array(ROWS),
   };
 }

@@ -181,7 +181,7 @@ describe("a server tree in scroll mode", () => {
     expect([...t.tree().level.subarray(40, 44)]).toEqual([1, 2, 2, 1]);
   };
 
-  it("keeps an open parent and its child rows when the held-row budget evicts their blocks", async () => {
+  it("keeps an open parent loaded and its children as placeholder rows when the held-row budget evicts their blocks", async () => {
     const server = fakeTreeServer(treeRowsOf(200, 2));
     const t = mount(server, { defaultExpanded: open("r40"), maxLoadedRows: 40 });
     await openFar(t);
@@ -192,7 +192,7 @@ describe("a server tree in scroll mode", () => {
     expectParentKept(t, 202);
   });
 
-  it("keeps an open parent and its child rows when refresh unloads the blocks out of view", async () => {
+  it("keeps an open parent loaded and its children as placeholder rows when refresh unloads the blocks out of view", async () => {
     const server = fakeTreeServer(treeRowsOf(60, 2));
     const t = mount(server, { defaultExpanded: open("r40") });
     await openFar(t);
@@ -220,6 +220,24 @@ describe("a server tree in scroll mode", () => {
     t.show(0, 10);
     await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1"]));
     expect(warn.mock.calls.filter(([message]) => String(message).includes("names another parent"))).toHaveLength(1);
+  });
+
+  it("counts the rows it received for an answer without totalRowCount, after one warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer(treeRowsOf(4));
+    const fetchRows = (request: Parameters<typeof server.fetchRows>[0]) => server.fetchRows(request).then(({ rows }) => ({ rows }));
+    const t = mount(server, { fetchRows, defaultExpanded: open("r0") });
+    t.show(0, 10);
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1", "r2", "r3"]));
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("without totalRowCount"))).toHaveLength(1);
+  });
+
+  it("opens every parent the server returns while a search is set", async () => {
+    const server = fakeTreeServer(treeRowsOf(4));
+    const t = mount(server, { defaultSpec: { searchText: "root" } });
+    t.show(0, 10);
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c0.g0", "r0.c0.g1", "r0.c1", "r0.c2", "r1", "r2", "r2.c0", "r2.c1", "r2.c2", "r3"]));
+    expect(t.view().expanded).toEqual(open());
   });
 
   it("refuses mode expanded as the group engine does: every parent stays closed", async () => {

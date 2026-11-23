@@ -3,7 +3,8 @@ import { getCellValue } from "../columns/column-helpers";
 import { treeColumnIndex } from "../interaction/event-ownership";
 import type { CellType } from "../types";
 import { fullViewOf } from "./compute";
-import { nextAnnouncement } from "./announcements";
+import { groupAnnouncementLabel, newlyFailedGroup, nextAnnouncement } from "./announcements";
+import { serverTreeChildCount } from "./server-tree-view";
 import { treeChildCount } from "./tree-view-dispatch";
 import type { AnyColumnDef, DataGridStoreState, LiveAnnouncement } from "./types";
 
@@ -28,11 +29,28 @@ export function treeRowLabel(s: TreeLabelState, row: unknown): string {
   return treeRowText(getCellValue<unknown, typeof column>(row, column), column, s.cellTypes[column.type ?? "text"], s.labels.grouping.empty);
 }
 
-/** The polite announcement of a tree parent that opened or closed: its name and its kept child count; `null` outside a tree view. */
-export function treeToggleAnnouncement(s: DataGridStoreState, rowId: string, opened: boolean): LiveAnnouncement | null {
-  const count = treeChildCount(fullViewOf(s.viewIndex), rowId);
-  if (count === null) return null;
+const rowLabelOf = (s: DataGridStoreState, rowId: string) => {
   const dataIndex = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId).get(rowId);
-  const label = treeRowLabel(s, dataIndex === undefined ? undefined : s.data[dataIndex]);
-  return nextAnnouncement(s.liveAnnouncement, opened ? "groupExpanded" : "groupCollapsed", count, false, label);
+  return treeRowLabel(s, dataIndex === undefined ? undefined : s.data[dataIndex]);
+};
+
+/** The polite announcement of a tree parent that opened or closed: its name and its child count (-1 while unknown); `null` outside a tree view. */
+export function treeToggleAnnouncement(s: DataGridStoreState, rowId: string, opened: boolean): LiveAnnouncement | null {
+  const full = fullViewOf(s.viewIndex);
+  const count = treeChildCount(full, rowId) ?? serverTreeChildCount(full, rowId);
+  if (count === null) return null;
+  return nextAnnouncement(s.liveAnnouncement, opened ? "groupExpanded" : "groupCollapsed", count, false, rowLabelOf(s, rowId));
+}
+
+/** The name of the first server group or server tree parent whose rows failed to load since `prev`. */
+export function newlyFailedLabel(state: DataGridStoreState, prev: DataGridStoreState): string | undefined {
+  const group = newlyFailedGroup(state, prev);
+  if (group) return groupAnnouncementLabel(state, group);
+  const tree = state.groupMode === "server" ? state.serverGroupLayout?.tree : undefined;
+  const before = prev.serverGroupLayout?.tree;
+  if (!tree || tree === before) return undefined;
+  const failedBefore = new Set<string>();
+  before?.status.forEach((status, row) => status === "failed" && prev.data[row] !== undefined && failedBefore.add(prev.getRowId(prev.data[row], row)));
+  const row = tree.status.findIndex((status, at) => status === "failed" && state.data[at] !== undefined && !failedBefore.has(state.getRowId(state.data[at], at)));
+  return row === -1 ? undefined : treeRowLabel(state, state.data[row]);
 }

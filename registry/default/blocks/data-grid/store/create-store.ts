@@ -130,7 +130,8 @@ import { planColumnOrder } from "./column-order";
 import { plainSeed } from "./function-seed";
 import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
-import { groupAnnouncementLabel, loadedRowCount, newlyFailedGroup, nextAnnouncement } from "./announcements";
+import { loadedRowCount, nextAnnouncement } from "./announcements";
+import { newlyFailedLabel } from "./tree-label";
 import { allMatchingCheckedCount } from "./selected-rows";
 import { dataIndexAt, dataIndexOf, groupLayoutOfView, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
@@ -1713,8 +1714,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     },
     };
   });
-  // Handed to the plugin onDataChange observers (writeThenEmit); after creation, so the handle's
-  // eager state read resolves.
+  // Set after creation, so the plugin handle's eager state read resolves.
   dataWrite.pluginApi = apiHandleOf(store);
   // Filter and sort settle the view in the same write as the spec change. Speak only when the rows or the sort order changed.
   const sortKey = (s: DataGridStoreState) => JSON.stringify(s.sortState);
@@ -1723,9 +1723,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   store.subscribe((state, prev) => {
     if (state.saveStatus !== prev.saveStatus) streamQueue.release(state.saveStatus);
     if (state.totalRowCount !== undefined && !warnsUnhandledSpecAtMount) warnUnhandledServerSpec(state, prev, warnStoreOnce);
-    const failedGroup = newlyFailedGroup(state, prev);
-    if (failedGroup) {
-      store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "groupFailed", 0, false, groupAnnouncementLabel(state, failedGroup)) });
+    const failedLabel = newlyFailedLabel(state, prev);
+    if (failedLabel !== undefined) {
+      store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "groupFailed", 0, false, failedLabel) });
       return;
     }
     if (state.viewStale && !prev.viewStale && Date.now() - staleAnnouncedAt >= VIEW_STALE_ANNOUNCEMENT_INTERVAL_MS) {

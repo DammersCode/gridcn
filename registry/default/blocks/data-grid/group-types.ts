@@ -98,6 +98,8 @@ export type ServerTreeLayout = {
   readonly expandable: Uint8Array;
   readonly expanded: Uint8Array;
   readonly parentViewRow: Int32Array;
+  /** The children of a parent row as the server counts them; -1 while only `hasChildren: true` is known. */
+  readonly childCount: Int32Array;
   /** The child list of a parent row while it loads or after it failed. */
   readonly status: readonly ("loading" | "failed" | undefined)[];
 };

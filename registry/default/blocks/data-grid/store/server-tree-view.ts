@@ -1,5 +1,6 @@
 import type { ServerTreeLayout } from "../group-types";
 import type { RowIndexCache } from "./row-index";
+import type { DataGridStoreState } from "./types";
 import { treeViewShape } from "./tree-shape";
 import { registerViewShape } from "./view-shape";
 
@@ -18,8 +19,8 @@ const builtByView = new WeakMap<readonly number[], { layout: ServerTreeLayout; i
 
 /** Why `layout` cannot describe `length` rows, or `null` when it can. */
 function invalidReason(layout: ServerTreeLayout, length: number): string | null {
-  const { level, posInSet, setSize, expandable, expanded, parentViewRow, status } = layout;
-  if ([level, posInSet, setSize, expandable, expanded, parentViewRow, status].some((array) => array?.length !== length)) return "every array needs one entry per row of data";
+  const { level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status } = layout;
+  if ([level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status].some((array) => array?.length !== length)) return "every array needs one entry per row of data";
   for (let row = 0; row < length; row++) {
     const parent = parentViewRow[row]!;
     const depth = level[row]!;
@@ -29,10 +30,7 @@ function invalidReason(layout: ServerTreeLayout, length: number): string | null 
   return null;
 }
 
-/**
- * The view of a server tree: `data` is in view order, so each view row is its own data index. The core builds no tree;
- * it registers the layout's hierarchy as the view shape. `null` leaves the rows flat after a development warning.
- */
+/** The server tree view of `data`, which the hook laid out in view order; `null` leaves the rows flat. */
 export function computeServerTreeView(data: readonly unknown[], input: ServerTreeInput): number[] | null {
   const { layout } = input;
   const cached = builtByLayout.get(layout);
@@ -57,4 +55,22 @@ export function serverTreeRowHasChildren(full: readonly number[], rowId: string)
   if (!built) return null;
   const row = built.idToIndex.get(rowId);
   return row !== undefined && built.layout.expandable[row] === 1;
+}
+
+/** The children of the row `rowId` of the server tree view `full`, -1 while unknown; `null` when `full` is no server tree view. */
+export function serverTreeChildCount(full: readonly number[], rowId: string): number | null {
+  const built = builtByView.get(full);
+  if (!built) return null;
+  const row = built.idToIndex.get(rowId);
+  return row === undefined ? 0 : built.layout.childCount[row]!;
+}
+
+/** The child list status of `viewRow` in the server tree view `full`. */
+export function serverTreeStatusAt(full: readonly number[], viewRow: number): "loading" | "failed" | undefined {
+  return builtByView.get(full)?.layout.status[viewRow];
+}
+
+/** Whether every tree parent shows open whatever `expanded` says: under a filter, and under a search of a server tree. */
+export function treeParentsHeldOpen(s: Pick<DataGridStoreState, "filterState" | "searchText" | "groupMode" | "serverGroupLayout">): boolean {
+  return s.filterState.length > 0 || (s.groupMode === "server" && s.serverGroupLayout?.tree !== undefined && s.searchText.trim() !== "");
 }

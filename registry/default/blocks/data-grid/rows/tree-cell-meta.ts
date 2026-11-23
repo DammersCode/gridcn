@@ -2,6 +2,8 @@ import { useShallow } from "zustand/react/shallow";
 import { treeColumnIndex } from "../interaction/event-ownership";
 import { useDataGridStore } from "../store/provider";
 import type { DataGridStoreState } from "../store/types";
+import { fullViewOf } from "../store/compute";
+import { serverTreeStatusAt, treeParentsHeldOpen } from "../store/server-tree-view";
 import { viewShapeOf } from "../store/view-shape";
 
 /** What the tree column cell of one view row shows. */
@@ -11,8 +13,10 @@ export type TreeCellMeta = {
   level: number;
   /** `null` on a row without children. */
   expanded: boolean | null;
-  /** True while a filter holds the parent open, so a toggle would show no change. */
+  /** True while a filter or a server search holds the parent open, so a toggle would show no change. */
   held: boolean;
+  /** The child list of a server tree parent while it loads or after it failed. */
+  status?: "loading" | "failed";
 };
 
 /** The tree cell meta of `viewRow`; `null` outside a tree view. */
@@ -21,11 +25,13 @@ export function treeCellMetaAt(s: DataGridStoreState, viewRow: number): TreeCell
   const shape = viewShapeOf(s);
   if (!shape) return null;
   const expandable = shape.expandable(s, viewRow);
+  const status = serverTreeStatusAt(fullViewOf(s.viewIndex), viewRow);
   return {
     col: treeColumnIndex(s),
     level: shape.position(s, viewRow)?.level ?? 1,
     expanded: expandable ? shape.expanded(s, viewRow) : null,
-    held: expandable && s.filterState.length > 0,
+    held: expandable && treeParentsHeldOpen(s),
+    ...(status ? { status } : null),
   };
 }
 
