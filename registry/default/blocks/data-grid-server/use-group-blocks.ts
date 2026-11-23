@@ -325,10 +325,10 @@ export function useGroupBlocks<TData, TCursor = never>(
   };
 
   const landTreeRows = (list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number) => {
-    const { getParentId } = live.current.options;
-    const foreign = getParentId && rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null));
-    if (foreign) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent");
     if (list.id === "") getEngine().store!.leafCount = list.count;
+    const { getParentId } = live.current.options;
+    if (!isDev() || !getParentId) return;
+    if (rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent");
   };
 
   const fetchBlock = (list: GroupList<TData>, block: number) => {
