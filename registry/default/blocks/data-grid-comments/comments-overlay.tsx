@@ -15,13 +15,13 @@ type Marker = { key: string; rowId: string; columnId: string; viewRow: number; c
 
 type MarkerProps = {
   marker: Marker;
-  windowStart: number;
+  rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
   pinStyle: CSSProperties | undefined;
   onOpen: (rowId: string, columnId: string) => void;
 };
 
-const CommentMarker = memo(function CommentMarker({ marker, windowStart, colOffset, pinStyle, onOpen }: MarkerProps) {
+const CommentMarker = memo(function CommentMarker({ marker, rowTracks, colOffset, pinStyle, onOpen }: MarkerProps) {
   return (
     <div
       data-grid-comment-marker-cell=""
@@ -33,8 +33,7 @@ const CommentMarker = memo(function CommentMarker({ marker, windowStart, colOffs
         inset: 0,
         gridColumnStart: marker.col + colOffset,
         gridColumnEnd: marker.col + colOffset + 1,
-        gridRowStart: marker.viewRow - windowStart + 1,
-        gridRowEnd: marker.viewRow - windowStart + 2,
+        ...rowTracks({ x: marker.col, y: marker.viewRow, width: 1, height: 1 })[0],
         // one step above the active cell it marks, so a pinned cell still covers an unpinned marker
         zIndex: (pinStyle ? GRID_LAYER.activePinnedCell : GRID_LAYER.activeCell) + 1,
         ...(pinStyle ? { inset: undefined, ...pinStyle } : {}),
@@ -98,7 +97,7 @@ function computeMarkers(
 /** The Overlay component of the plugin, closed over the engine. */
 export function createCommentsOverlay(engine: CommentEngine, getOptions: () => UseDataGridCommentsOptions): ComponentType<OverlayPluginCtx> {
   function CommentsOverlay(ctx: OverlayPluginCtx): ReactNode {
-    const { windowStart, clampRowStart, clampRowEnd, colOffset, pinTrack, splitRectByPinZones } = ctx;
+    const { rowTracks, clampRowStart, clampRowEnd, colOffset, pinTrack, splitRectByPinZones } = ctx;
     const revision = useStore(engine.store.ui, (s) => s.revision);
     const visibleColumns = useDataGridVisibleColumns();
     const rowIds = useDataGridSelector<unknown, readonly (string | undefined)[]>(
@@ -133,7 +132,7 @@ export function createCommentsOverlay(engine: CommentEngine, getOptions: () => U
             <CommentMarker
               key={marker.key}
               marker={marker}
-              windowStart={windowStart}
+              rowTracks={rowTracks}
               colOffset={colOffset}
               pinStyle={"pinStyle" in segment ? segment.pinStyle : undefined}
               onOpen={onOpen}

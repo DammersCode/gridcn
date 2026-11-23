@@ -21,6 +21,7 @@ import { groupLabelSpan } from "./store/group-positions";
 import { groupIndexAt } from "./store/view-rows";
 import type { SelectionPointer } from "./store/types";
 import { GRID_ATTR } from "./data-attributes";
+import { detailBelow, rowTracksOf, splitRectAtDetails, type RowTrack } from "./virtualization/overlay-runs";
 
 /** Per-real-column-index pin/track data an overlay segment needs to reproduce a pinned cell's own offset. */
 export type PinTrackData = {
@@ -171,7 +172,7 @@ function outlineOverLabels(rect: GridRect, span: number, labelPinned: boolean, i
 const RANGE_PAINT = { both: "border border-primary/40 bg-primary/10", fill: "bg-primary/10", outline: "border border-primary/40" } as const;
 
 /** One selection-range overlay, grid-line placed, window-relative; pinned segments add their zone's counter-offset + elevated z-index (above pinned cells). */
-function RangeOverlay({ rect, windowStart, colOffset, pinStyle, paint = "both", trim }: { rect: GridRect; windowStart: number; colOffset: number; pinStyle?: CSSProperties; paint?: keyof typeof RANGE_PAINT; trim?: readonly OutlineTrim[] }) {
+function RangeOverlay({ rect, windowStart, colOffset, pinStyle, paint = "both", trim, detail = 0 }: { rect: GridRect; windowStart: number; colOffset: number; pinStyle?: CSSProperties; paint?: keyof typeof RANGE_PAINT; trim?: readonly OutlineTrim[]; detail?: number }) {
   return (
     <div
       data-grid-selection-overlay=""
@@ -188,6 +189,7 @@ function RangeOverlay({ rect, windowStart, colOffset, pinStyle, paint = "both", 
         gridRowStart: rect.y - windowStart + 1,
         gridRowEnd: rect.y + rect.height - windowStart + 1,
         ...(pinStyle ? { inset: undefined, ...pinStyle, zIndex: GRID_LAYER.pinnedOverlaySegment } : {}),
+        ...(detail > 0 && { marginBlockEnd: detail }),
       }}
     />
   );
@@ -200,12 +202,14 @@ function SelectionHandle({
   windowStart,
   colOffset,
   pinStyle,
+  detail,
 }: {
   corner: "start" | "end";
   coord: ViewCoord;
   windowStart: number;
   colOffset: number;
   pinStyle?: CSSProperties;
+  detail: number;
 }) {
   return (
     <div
@@ -218,6 +222,7 @@ function SelectionHandle({
         gridRowEnd: coord.row - windowStart + 2,
         zIndex: pinStyle ? GRID_LAYER.pinnedOverlaySegment : GRID_LAYER.activeCell,
         ...pinStyle,
+        ...(detail > 0 && { marginBlockEnd: detail }),
       }}
     >
       <span
@@ -262,7 +267,7 @@ export type DataGridOverlaysProps = {
  * "clamp to rendered window, split by pin zone, place by grid line" pipeline.
  */
 export type OverlayPluginCtx = {
-  /** Grid line origin of the rows canvas. Place with `rect.y - windowStart + 1`; clamp only with `clampRowStart` and `clampRowEnd`. Trails the first rendered row by up to 288 rows. */
+  /** Grid line origin of the rows canvas: `rowTracks` places from it. Clamp only with `clampRowStart` and `clampRowEnd`. Trails the first rendered row by up to 288 rows. */
   windowStart: number;
   clampRowStart: number;
   clampRowEnd: number;
@@ -275,6 +280,12 @@ export type OverlayPluginCtx = {
   columnIndexOf: (columnId: string) => number;
   splitRectByPinZones: typeof splitRectByPinZones;
   clampRectToWindow: typeof clampRectToWindow;
+  /**
+   * The grid-row placement of `rect`: one {@link RowTrack} per run of data rows, cut after each open detail row, whose
+   * `marginBlockEnd` leaves that detail out. Spread each into the style of one painted part; a track holds a data row and
+   * its open detail row, so a part placed by `windowStart` alone paints over the detail.
+   */
+  rowTracks: (rect: GridRect) => RowTrack[];
 };
 
 /** True when any column is pinned — segmentation is a no-op (and skippable) otherwise. */
@@ -307,6 +318,8 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
   }, [visibleColumns]);
   const editing = useDataGridEditing();
   const pinned = hasAnyPin(pinTrack) ? pinTrack : undefined;
+  const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
+  const rowTracks = useMemo(() => (rect: GridRect) => rowTracksOf(rect, rowGeometry, windowStart), [rowGeometry, windowStart]);
 
   const viewIndex = useDataGridSelector((s) => (s.groupLayout === null ? null : s.viewIndex));
   const labelSpan = viewIndex === null ? 0 : Math.min(groupLabelSpan(visibleColumns), visibleColumns.length);
@@ -318,10 +331,10 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
   const labelPinned = pinned !== undefined && pinned.pins.slice(0, labelSpan).some((pin) => pin !== undefined);
 
   /** A rect over a group label outlines each label whole and fills outside the labels. */
-  const rectOverlays = (rect: GridRect, key: string): ReactNode[] => {
+  const pieceOverlays = (rect: GridRect, key: string): ReactNode[] => {
     const fills = labelSpan > 0 ? fillOutsideLabels(rect, labelSpan, isGroupRow) : null;
     const place = (piece: GridRect, pieceKey: string, paint: keyof typeof RANGE_PAINT, trim?: readonly OutlineTrim[]) =>
-      segment(piece).map((seg, j) => <RangeOverlay key={`${pieceKey}-${j}`} rect={seg.rect} windowStart={windowStart} colOffset={colOffset} pinStyle={seg.pinStyle} paint={paint} trim={trim} />);
+      segment(piece).map((seg, j) => <RangeOverlay key={`${pieceKey}-${j}`} rect={seg.rect} windowStart={windowStart} colOffset={colOffset} pinStyle={seg.pinStyle} paint={paint} trim={trim} detail={detailBelow(seg.rect, rowGeometry)} />);
     if (!fills) return place(rect, key, "both");
     const outline = outlineOverLabels(rect, labelSpan, labelPinned, isGroupRow).flatMap((piece, o) =>
       piece.label
@@ -330,6 +343,9 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
     );
     return [...outline, ...fills.flatMap((fill, f) => place(fill, `${key}-fill-${f}`, "fill"))];
   };
+  /** A rect over open detail rows paints one piece per run of data rows, each ending at its data bottom. */
+  const rectOverlays = (rect: GridRect, key: string): ReactNode[] =>
+    splitRectAtDetails(rect, rowGeometry)?.flatMap((piece, p) => pieceOverlays(piece, `${key}-${p}`)) ?? pieceOverlays(rect, key);
 
   const rangeRects: GridRect[] = [];
   if (selection.current) {
@@ -377,6 +393,7 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
     activeCell && activeCell.row >= windowStart && activeCell.row < clampedRowEnd ? activeCell : null;
   // An active group label draws its own ring, so a pinned column scrolled over the label covers the ring too.
   const ringCell = activeInWindow && !(activeInWindow.col < labelSpan && isGroupRow(activeInWindow.row)) ? activeInWindow : null;
+  const ringDetail = ringCell ? rowGeometry.detailOf(ringCell.row) : 0;
   const activePinStyle = ringCell && pinned ? pinned.pins[ringCell.col] && pinnedInsetStyle(
     pinned.pins[ringCell.col],
     ringCell.col,
@@ -411,6 +428,7 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
             columnIndexOf={columnIndexOf}
             splitRectByPinZones={splitRectByPinZones}
             clampRectToWindow={clampRectToWindow}
+            rowTracks={rowTracks}
           />
         ))}
       {handleCorners.map(({ corner, coord, onLabel }) => {
@@ -424,6 +442,7 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
             windowStart={windowStart}
             colOffset={colOffset}
             pinStyle={pin ? pinnedInsetStyle(pin, coord.col) : undefined}
+            detail={rowGeometry.detailOf(coord.row)}
           />
         );
       })}
@@ -444,6 +463,7 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
             // band and buries the latter under its own cell.
             zIndex: activePinStyle ? GRID_LAYER.activePinnedCell : GRID_LAYER.activeCell,
             ...(activePinStyle ?? { position: "absolute", inset: 0 }),
+            ...(ringDetail > 0 && { marginBlockEnd: ringDetail }),
           }}
         />
       )}
