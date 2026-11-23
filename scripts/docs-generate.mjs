@@ -275,7 +275,7 @@ function featureMatrix() {
     rows.push([feature, "Not built", "none", "Gap", "Gap", "none", "none", "none"]);
   }
   return [
-    frontmatter({ title: "Feature matrix", description: "See which features are core or add-on, whether each works with client and server data, and where its guide is.", type: "cheatsheet", icon: "Table", aliases: ["tree data", "aggregation", "since version"] }),
+    frontmatter({ title: "Feature matrix", description: "See which features are core or add-on, whether each works with client and server data, and where its guide is.", type: "cheatsheet", icon: "Table", aliases: ["aggregation", "since version"] }),
     MARKER,
     "",
     "Core features ship in `data-grid`. An add-on feature needs the item in the Item column. Client covers a local array and client pagination. Server covers server pages, scroll mode, server sort, and server filter. A Gap cell is a known gap. A Partial cell has a gap in some of its modes. The [data mode support](/docs/data-modes/data-mode-support) page names each gap.",
@@ -370,6 +370,7 @@ function keyboardShortcuts() {
     "",
     table(["Action", "Keys", "Keymap name", "Page"], [
       ["Open the shortcuts dialog", `${code(openKeybindings ?? "")} with ${code("useDataGridKeybindings")} in ${code("plugins")}`, code("openKeybindings"), link("/docs/selection-shortcuts/shortcut-remapping")],
+      ["Open or close a tree row", `In the tree column, ${code("ArrowRight")} opens a parent, and ${code("ArrowLeft")} closes it or moves to the parent row`, `${code("expandGroupRow")}, ${code("collapseGroupRow")}`, link("/docs/rows-pages-menus/tree-data#keys")],
       ["Open the cell menu", `${code("Shift+F10")} with ${code("DataGridContextMenu")} mounted, on Windows and Linux`, "none", link("/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items")],
       ["Focus the toolbar search", `${code("Mod+F")} with ${code("DataGridSearch")} mounted, while focus is in the grid or its toolbar. With ${code("data-grid-find-replace")} mounted, ${code("Mod+F")} in the grid opens Find, and the toolbar search loses ${code("Mod+F")}. Set ${code("focusSearch")} in ${code("keymap")} to bind another key to the search`, code("focusSearch"), link("/docs/sort-filter-search/quick-search")],
       ["Use the find panel", `${code("Mod+F")} focuses the find field. ${code("Enter")} goes to the next match and ${code("Shift+Enter")} to the previous one. ${code("Mod+Enter")} in the replace field replaces every match. ${code("Escape")} closes the panel`, "none", link("/docs/sort-filter-search/find-replace")],
