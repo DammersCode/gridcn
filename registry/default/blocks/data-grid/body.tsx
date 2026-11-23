@@ -120,17 +120,20 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowCount = useDataGridRowCount();
   const activeCell = useDataGridActiveCell();
   const hasViewShape = useDataGridSelector((s) => viewShapeOf(s) !== null);
-  // Null while the rows are uniform (no getRowHeight, no open detail row in view), so a uniform geometry change never re-renders the body.
-  const variableGeometry = useDataGridSelector((s) => (s.rowGeometry.uniform === null ? s.rowGeometry : null));
+  // A uniform geometry changes identity only with the row count or row height, which re-render the body anyway.
+  const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
+  // Null while the rows are uniform (no getRowHeight, no open detail row in view).
+  const variableGeometry = rowGeometry.uniform === null ? rowGeometry : null;
   // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
   // the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
+  // The uniform geometry goes in too, so the scroll anchor holds when the rows turn variable or uniform.
   const { start, end, windowTop, measured, element: scrollElement } = useRowWindow(scrollRef, {
     rowCount,
     rowHeight,
     dataRowTop: effectiveHeaderHeight,
     bottomInset: pinnedBottomHeight,
-    rowGeometry: variableGeometry ?? undefined,
+    rowGeometry,
   });
 
   // Variable heights warn from the store at a lower cap.
