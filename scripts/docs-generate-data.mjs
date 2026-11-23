@@ -321,6 +321,7 @@ export const ACTION_PAGES = {
   selectAllMatching: "/docs/rows-live-data/select-server-rows",
   setPage: "/docs/rows-pages-menus/client-pagination",
   setPageSize: "/docs/rows-pages-menus/client-pagination",
+  refreshRowHeights: "/docs/types-hooks/store-hooks#handle",
   clearSelection: "/docs/selection-shortcuts/checked-rows",
   clearSaveStatus: "/docs/save-server/save-edits",
   replaceRowId: "/docs/save-server/save-edits",

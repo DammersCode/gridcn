@@ -57,6 +57,7 @@ Props of DataGrid, DataGridProvider.
 | `filterState` | The filter tree, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-filterstate) |
 | `gateTimeoutMs` | Aborts an async gate that has not settled after this many ms. Default: off. | [Gate cancellation and timeouts](/docs/editing-cells/cancel-async-gates#gate-timeout) |
 | `getParentId` | The id of the parent row of `row`. `null`, `undefined`, and `""` make it a root. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `getRowHeight` | The height in px of a data row. Tree rows use it too, while group rows and unloaded rows take `rowHeight`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `getRowId` | Stable, unique id of a row. | [DataGrid props](/docs/components-props/data-grid-props#rows-and-ids) |
 | `groupBy` | Controlled group columns, outermost first. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `groupLayout` | The group rows of a server grid, laid out by the server hook. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |

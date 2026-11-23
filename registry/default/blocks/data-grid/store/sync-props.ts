@@ -65,6 +65,7 @@ import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collat
 import type { DataWriteContext } from "./data-write";
 import type { RowValidation } from "./row-validation";
 import type { RowIndexCache } from "./row-index";
+import type { RowHeights } from "./row-heights";
 
 /**
  * Resolves the `cellTypes` prop against the built-ins: entries merge OVER the built-ins, and a
@@ -184,6 +185,7 @@ export type SyncPhaseDeps = {
   computeVisibleColumns: (columns: readonly AnyColumnDef[], order: string[] | null, hidden: readonly string[], pivot: PivotView | null, groupBy: readonly string[]) => ReturnType<typeof computeVisibleColumnsBase>;
   pivotOf: (held: ServerPivotLayout | undefined, columns: readonly AnyColumnDef[], labels: DataGridStoreState["labels"]) => PivotView | null;
   normalizeColumnLayout: (columns: readonly AnyColumnDef[], parts: ColumnLayoutParts, hidden: string[]) => ReturnType<typeof normalizeColumnLayoutBase>;
+  rowHeights: RowHeights;
 };
 
 export type FollowView = (
@@ -196,7 +198,7 @@ export type FollowView = (
 ) => Partial<DataGridStoreState>;
 
 export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], get: StoreApi<DataGridStoreState>["getState"], api: StoreApi<DataGridStoreState>, memory: SyncMemory, deps: SyncPhaseDeps) {
-  const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout } = deps;
+  const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout, rowHeights } = deps;
   return {
     syncConfig(props: InternalSyncProps): void {
       if (props.commands && !memory.warnedCommandShadow && isDev()) {
@@ -357,6 +359,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         // An inline `getParentId` is a new function every render too; keep the old one while it places every sampled row alike.
         const keepsParents = !foreignData && props.getParentId !== undefined && s.getParentId !== undefined && (props.getParentId === s.getParentId || !sampledRowIdsDiffer(nextData, s.getParentId, props.getParentId));
         const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
+        const heightsStale = rowHeights.adopt(props.getRowHeight);
         if (idsSwapped && !memory.warnedGetRowIdSwap && isDev()) {
           memory.warnedGetRowIdSwap = true;
           warnDev(
@@ -550,7 +553,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           s.expanded !== nextGroup.expanded ||
           s.pivotColumnIds !== nextPivotColumnIds ||
           s.pivotControlled !== (props.pivot !== undefined);
-        if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && layoutApply === null && selectionApply === null && !flagsChanged) return s;
+        if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && !heightsStale && layoutApply === null && selectionApply === null && !flagsChanged) return s;
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
         const followed =

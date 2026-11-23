@@ -40,6 +40,7 @@ import type { SearchMatch } from "../sort-filter";
 import type { ExtendDirection, SelectLineOptions } from "../selection";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
+import type { RowHeightsInternalActions, RowHeightsState } from "./row-heights";
 import type { GateAbortReason, GateContext, GateName, GateTracker } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 import type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsVerdict } from "./update-cells-types";
@@ -351,6 +352,12 @@ export type DataGridSyncProps<TData = unknown> = {
    * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Ignored while `groupBy` is set.
    */
   getParentId?: (row: TData, dataRowIndex: number) => string | null | undefined;
+  /**
+   * The height in px of a data row; tree rows use it too, while group rows and unloaded rows take `rowHeight`. A result that is not a
+   * finite number >= 1 takes `rowHeight`. An inline function is fine: a new function re-reads every row only when one of 32 sampled
+   * rows changes height, so call `refreshRowHeights()` after a change to other rows.
+   */
+  getRowHeight?: (row: TData, dataRowIndex: number) => number;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
   treeColumn?: string;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
@@ -677,8 +684,8 @@ export type DataGridStoreState = Omit<
   | "selection"
   | "columnLayout"
   | "readOnly"
-  | "keymap"
-> & GroupStoreState & {
+  | "keymap" | "getRowHeight"
+> & GroupStoreState & RowHeightsState & {
   /** Always defined: controlled mode mirrors the `data` prop every sync; uncontrolled mode seeds from `defaultData` once and the store owns it thereafter (mutated in place by the commit actions). */
   data: readonly unknown[];
   /** Whether `data` is controlled (the `data` prop was defined on the last `_syncProps`/init) — see `data`'s doc comment and `defaultData`. Mirrors the `sortControlled`-style pattern below. */
@@ -1212,10 +1219,12 @@ export type DataGridActions = {
    * Updated cells of `validationMode: "warn"` columns that fail their sync `validate` land in `cellErrors` in the same write.
    */
   commitChange(change: DataChange<unknown>): void;
+  /** Reads every row height from `getRowHeight` again; call it after a height changes without a new row object or a sampled row. */
+  refreshRowHeights(): void;
 };
 
 /** @internal The `_`-prefixed store actions that the core and add-on wiring call; `useDataGridActions` never returns them. */
-export type DataGridInternalActions = {
+export type DataGridInternalActions = RowHeightsInternalActions & {
   /** @internal Asks `onBeforeEditStart` for an `activate` cell (a checkbox), then commits `activate(value, options)`; a validator rejection reaches `onValidationError` with source `"edit"`, then `onEditEnd` reports `commit` or `rejected`. */
   _activateCellAt(coord: ViewCoord): void;
   /** @internal Arms a row range gesture at `index` without writing the rows channel, so a checkbox press can turn into a range drag while a stationary click keeps its own toggle. No-op when `enableRowSelection` is false. */
