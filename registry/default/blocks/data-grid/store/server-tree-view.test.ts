@@ -25,7 +25,7 @@ const tree = (overrides: Partial<ServerTreeLayout> = {}): ServerTreeLayout => ({
   expanded: Uint8Array.from([1, 0, 0, 0, 0]),
   parentViewRow: Int32Array.from([-1, 0, 0, -1, -1]),
   childCount: Int32Array.from([2, 0, -1, 0, 0]),
-  status: [undefined, undefined, "failed", undefined, undefined],
+  status: [undefined, undefined, undefined, undefined, undefined],
   ...overrides,
 });
 
@@ -88,14 +88,20 @@ describe("server tree view", () => {
     expect(state().liveAnnouncement).toMatchObject({ kind: "groupExpanded", count: -1, label: "c" });
   });
 
-  it("announces a parent whose child list newly failed, once", () => {
+  it("announces a closed parent whose child list newly failed, once", () => {
     const { store, state } = make();
-    const failed = layout(tree({ status: [undefined, undefined, "failed", "failed", undefined] }));
-    store.setState({ serverGroupLayout: failed });
-    expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "d" });
+    const failed = () => layout(tree({ status: [undefined, undefined, "failed", undefined, undefined] }));
+    store.setState({ serverGroupLayout: failed() });
+    expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "c" });
     const seq = state().liveAnnouncement!.seq;
-    store.setState({ serverGroupLayout: layout(tree({ status: [undefined, undefined, "failed", "failed", undefined] })) });
+    store.setState({ serverGroupLayout: failed() });
     expect(state().liveAnnouncement!.seq).toBe(seq);
+  });
+
+  it("keeps a failed parent toggleable under a server search, so its toggle retries", () => {
+    const { state } = make({ searchText: "x", groupLayout: layout(tree({ status: [undefined, undefined, "failed", undefined, undefined] })) });
+    expect(treeCellMetaAt(state(), 0)?.held).toBe(true);
+    expect(treeCellMetaAt(state(), 2)).toMatchObject({ held: false, expanded: false, status: "failed" });
   });
 
   it("gives the tree cell the status of its parent's child list", () => {

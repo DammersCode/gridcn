@@ -215,8 +215,10 @@ export type DataGridGroupingLabels = {
   collapse: (label: string) => string;
   expandAll: string;
   collapseAll: string;
-  /** Announcement when the rows of a server group fail to load; `label` is the group's label. */
+  /** Announcement when the rows of a server group or the children of a server tree parent fail to load; `label` names the group or the parent. */
   loadFailed: (label: string) => string;
+  /** Accessible name of the toggle on a server tree parent whose children failed to load; pressing it asks again. */
+  retryLoad: (label: string) => string;
   /** Label of the group that holds the rows without a value. */
   empty: string;
   /** Name of a group in announcements, such as "Role: Admin"; `column` is the column label, `label` the group label. */

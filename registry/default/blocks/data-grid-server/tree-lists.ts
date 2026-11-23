@@ -1,6 +1,6 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ExpandedState, ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
+import { blockOf, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
 import { MAX_ROW_COUNT } from "./read-answer";
 
 /** Longest parent id a tree request carries; a row with a longer id never opens. */
@@ -117,7 +117,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     const hint = childList?.count ?? hintOf(options, row!, warn);
     const count = Math.abs(hint);
     const opens = count > 0 && openable(id, stack.length, warn);
-    const shown = opens && (openAll || isOpen(id)) ? statusOf(treeListId(id)) : undefined;
+    const shown = opens ? statusOf(treeListId(id)) : undefined;
     const open = opens && (openAll || isOpen(id)) && !(shown === "failed" && !childList?.blocks.size);
     expandable.push(opens ? 1 : 0);
     expanded.push(open ? 1 : 0);
@@ -217,10 +217,10 @@ export function clearOpenFailures(failed: Failures, isOpen: (rowId: string) => b
 /** Whether the spec holds every tree parent open: the server answers a filter or a search with the path to each match. */
 export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; searchText?: string }) => spec.filters.length > 0 || (spec.searchText ?? "").trim() !== "";
 
-/** The row count of a tree answer without `totalRowCount`: the rows the list holds so far. */
-export function treeCountWithout<TData>(list: GroupList<TData>, start: number, landed: number, warn: (kind: string, message: string) => void): number {
+/** The row count of a tree answer without `totalRowCount`: a short answer ends the list, a full one keeps one placeholder row past it. */
+export function treeCountWithout<TData>(list: GroupList<TData>, start: number, asked: number, landed: number, warn: (kind: string, message: string) => void): number {
   warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");
-  return Math.max(list.count ?? 0, start + landed);
+  return landed < asked ? start + landed : Math.max(list.count ?? 0, start + landed + 1);
 }
 
 /** Drops the other blocks of `list` when a landed row sits at another offset there; `"failed"` on a second shift since the last reload. */
@@ -235,14 +235,25 @@ export function checkTreeShift<TData>(store: GroupStore<TData>, list: GroupList<
     }
   }
   const start = block * size;
-  const shifted = rows.some((row, index) => {
-    const at = row === undefined ? undefined : elsewhere.get(tree!.idOf(row, start + index));
-    return at !== undefined && at !== start + index;
-  });
+  const landed = new Map<string, number>();
+  rows.forEach((row, index) => row !== undefined && landed.set(tree!.idOf(row, start + index), start + index));
+  // An open parent kept from an evicted block is stale once its id lands at another offset.
+  for (let offset = 0; offset < list.entries.length; offset++) {
+    const row = list.entries[offset] as TData | undefined;
+    if (row === undefined || list.blocks.has(blockOf(offset, size))) continue;
+    const at = landed.get(tree!.idOf(row, offset));
+    if (at !== undefined && at !== offset) list.entries[offset] = undefined;
+  }
+  const shifted = [...landed].some(([id, at]) => elsewhere.has(id) && elsewhere.get(id) !== at);
   if (!shifted) return "ok";
   if (list.conflicts >= 1) return "failed";
   list.conflicts++;
   list.entries = [];
   list.blocks = new Map();
   return "ok";
+}
+
+/** Drops the child lists of closed parents that never loaded a block; reopening asks for them again. */
+export function dropClosedEmptyLists<TData>(store: GroupStore<TData>, inFlight: (listId: string) => boolean): void {
+  for (const list of store.lists.values()) if (list.parentId !== undefined && list.blocks.size === 0 && !store.tree?.isOpen(list.parentId) && !inFlight(list.id)) store.lists.delete(list.id);
 }

@@ -243,6 +243,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       expandedUncounted: (label) => `${label} expanded`,
       collapsed: (label) => `${label} collapsed`,
       loadFailed: (label) => `${label} failed to load`,
+      retryLoad: (label) => `Retry loading ${label}`,
       tooManyOpen: "Too many groups are open. Close one first.",
     },
     pivot: {

@@ -12,14 +12,14 @@ import { warnDev } from "../is-dev";
 import { allRowsSelectedState } from "../store/hooks";
 import { apiHandleOf } from "../store/api";
 import { getInternalActions } from "../store/internal-actions";
-import { holeRowId } from "../store/compute";
+import { fullViewOf, holeRowId } from "../store/compute";
 import { reportRowActionSkipped } from "../store/row-action-skip";
 import { COLUMN_WIDTH_STEP, shownColumnWidth } from "../columns/column-step";
 import { rowOperationTargets } from "../store/row-operation-targets";
 import { isReorderMarkerMode } from "../rows/marker-width";
 import { dataIndexAt, groupIndexAt } from "../store/view-rows";
 import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
-import { treeParentsHeldOpen } from "../store/server-tree-view";
+import { treeRowHeldOpen } from "../store/server-tree-view";
 import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
@@ -419,7 +419,7 @@ export function dispatchGridAction(args: {
       preventDefault();
       const onGroupRow = groupIndexAt(state.viewIndex, active.row) !== undefined;
       // A held-open tree parent shows no toggle, so the keys move instead.
-      const opens = onGroupRow || (shape.expandable(state, active.row) && !treeParentsHeldOpen(state));
+      const opens = onGroupRow || (shape.expandable(state, active.row) && !treeRowHeldOpen(state, fullViewOf(state.viewIndex), active.row));
       const parent = onGroupRow ? -1 : shape.parentViewRow(state.viewIndex, active.row);
       if (opens && (action === "toggleGroupRow" || (action === "expandGroupRow") !== shape.expanded(state, active.row))) actions.toggleGroup(key);
       else if (action === "collapseGroupRow" && parent !== -1) moveAndScroll({ dx: 0, dy: parent - active.row });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { createGroupStore, evictBlock, landRows, listFor, type GroupStore } from "./group-lists";
-import { checkTreeShift, childHint, clearOpenFailures, closeFailedParent, layoutTreeView, MAX_PARENT_ID_LENGTH, MAX_TREE_DEPTH, reopenFailedParents, treeListFor, treeSaveLists, type TreeLayoutOptions } from "./tree-lists";
+import { checkTreeShift, childHint, clearOpenFailures, dropClosedEmptyLists, closeFailedParent, layoutTreeView, MAX_PARENT_ID_LENGTH, MAX_TREE_DEPTH, reopenFailedParents, treeListFor, treeSaveLists, type TreeLayoutOptions } from "./tree-lists";
 
 type Row = { id: string; kids?: number; parent?: string | null };
 
@@ -123,6 +123,31 @@ describe("tree lists", () => {
     expect(listFor(store, [], null).entries[0]).toBeUndefined();
     evictBlock(store, treeListFor(store, "a"), 0);
     expect(store.lists.has("tree:a")).toBe(false);
+  });
+
+  it("drops the never-loaded list of a closed parent unless a request for it is in flight", () => {
+    const open = new Set(["a"]);
+    const store = createGroupStore<Row>([], 10, false, { idOf: (row) => row.id, isOpen: (id) => open.has(id) });
+    for (const id of ["a", "b", "c"]) treeListFor(store, id);
+    land(store, "c", [{ id: "c1" }]);
+    dropClosedEmptyLists(store, (listId) => listId === "tree:b");
+    expect([...store.lists.keys()].sort()).toEqual(["tree:a", "tree:b", "tree:c"]);
+    dropClosedEmptyLists(store, () => false);
+    expect([...store.lists.keys()].sort()).toEqual(["tree:a", "tree:c"]);
+  });
+
+  it("clears an open parent kept from an evicted block when its id lands at another offset", () => {
+    const store = createGroupStore<Row>([], 2, false, { idOf: (row) => row.id, isOpen: () => true });
+    const top = listFor(store, [], null);
+    landRows(store, top, 0, [{ id: "a" }, { id: "p", kids: 1 }], 4, 1, () => false);
+    land(store, "p", [{ id: "p1" }]);
+    evictBlock(store, top, 0);
+    expect(top.entries[1]).toEqual({ id: "p", kids: 1 });
+    const moved = [{ id: "b" }, { id: "p", kids: 1 }];
+    expect(checkTreeShift(store, top, 1, moved)).toBe("ok");
+    landRows(store, top, 1, moved, 4, 2, () => false);
+    expect(ids(store).filter((id) => id === "p")).toHaveLength(1);
+    expect(ids(store).filter((id) => id === "p1")).toHaveLength(1);
   });
 
   it("drops the other blocks of a list when a row lands at another offset, and fails on a second shift", () => {
