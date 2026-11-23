@@ -70,6 +70,11 @@ export function serverTreeStatusAt(full: readonly number[], viewRow: number): "l
   return builtByView.get(full)?.layout.status[viewRow];
 }
 
+/** Whether the parent at `viewRow` of the full view `full` is held open; a server tree parent whose list failed stays toggleable, so its toggle retries. */
+export function treeRowHeldOpen(s: Pick<DataGridStoreState, "filterState" | "searchText" | "groupMode" | "serverGroupLayout">, full: readonly number[], viewRow: number): boolean {
+  return treeParentsHeldOpen(s) && serverTreeStatusAt(full, viewRow) !== "failed";
+}
+
 /** Whether every tree parent shows open whatever `expanded` says: under a filter, and under a search of a server tree. */
 export function treeParentsHeldOpen(s: Pick<DataGridStoreState, "filterState" | "searchText" | "groupMode" | "serverGroupLayout">): boolean {
   return s.filterState.length > 0 || (s.groupMode === "server" && s.serverGroupLayout?.tree !== undefined && s.searchText.trim() !== "");
