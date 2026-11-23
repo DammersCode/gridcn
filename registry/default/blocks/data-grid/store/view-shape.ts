@@ -58,7 +58,8 @@ export function viewPositionAt(s: ViewShapeState, viewRow: number): { level: num
 
 /**
  * The view row in `nextView` of the nearest parent above the row `prevViewRow` of `prevView` that `nextView` still shows, or -1.
- * For a data row whose own parent stays open, -1: the row only left, and the caller clamps. A parent that closed takes the row.
+ * For a data row whose own parent stays open, -1: the row only left, and the caller clamps. A tree parent that closed takes the row;
+ * a group row that closed keeps the clamp, because a group collapse anchors the cursor in its own action.
  */
 export function viewRowOfSurvivingParent(prevView: readonly number[], prevViewRow: number, nextView: readonly number[]): number {
   const shape = viewShapeOfView(prevView);
@@ -71,7 +72,10 @@ export function viewRowOfSurvivingParent(prevView: readonly number[], prevViewRo
     return key === undefined ? -1 : nextShape.viewRowOfKey(nextView, key);
   };
   const parent = header === prevViewRow ? -1 : survives(header);
-  if (parent !== -1) return parent + 1 < nextView.length && nextShape.parentViewRow(nextView, parent + 1) === parent ? -1 : parent;
+  if (parent !== -1) {
+    const open = parent + 1 < nextView.length && nextShape.parentViewRow(nextView, parent + 1) === parent;
+    return open || groupIndexAt(prevView, header) !== undefined ? -1 : parent;
+  }
   for (let row = shape.parentViewRow(prevView, header); row !== -1; row = shape.parentViewRow(prevView, row)) {
     const next = survives(row);
     if (next !== -1) return next;

@@ -415,7 +415,8 @@ export function dispatchGridAction(args: {
       if (!active || !shape || !key || !offersHierarchyAction(state, action)) break;
       preventDefault();
       const onGroupRow = groupIndexAt(state.viewIndex, active.row) !== undefined;
-      const opens = onGroupRow || shape.expandable(state, active.row);
+      // A filter holds every kept tree parent open, so the keys move instead of toggling an expanded state that shows no change.
+      const opens = onGroupRow || (shape.expandable(state, active.row) && state.filterState.length === 0);
       const parent = onGroupRow ? -1 : shape.parentViewRow(state.viewIndex, active.row);
       if (opens && (action === "toggleGroupRow" || (action === "expandGroupRow") !== shape.expanded(state, active.row))) actions.toggleGroup(key);
       else if (action === "collapseGroupRow" && parent !== -1) moveAndScroll({ dx: 0, dy: parent - active.row });

@@ -33,7 +33,7 @@ import { getCellValue } from "../columns/column-helpers";
 import { clampColumnWidth } from "../columns/resolve-column-width";
 import { selectCell } from "../selection/selection-ops";
 import { keepsCheckedRows } from "./hidden-checked-rows";
-import { carryViewShape, groupedPageSpan } from "./view-shape";
+import { carryViewShape, groupedPageSpan, viewShapeOfView } from "./view-shape";
 import { dataIndexOf, recordKeyAt, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { computeGroupedView, type GroupingInput } from "./group-view";
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
@@ -786,7 +786,7 @@ export function computeViewIndex(
   // Quick-search never narrows viewIndex — it only highlights/navigates.
   const next = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, { sorts: sortState, filters: filterState }));
   const prevFull = prevViewIndex ? fullViewOf(prevViewIndex) : undefined;
-  const full = prevFull && sameElements(next, prevFull) ? (prevFull as number[]) : next;
+  const full = prevFull && !viewShapeOfView(prevFull) && sameElements(next, prevFull) ? (prevFull as number[]) : next;
   return windowView(full, window, prevViewIndex);
 }
 

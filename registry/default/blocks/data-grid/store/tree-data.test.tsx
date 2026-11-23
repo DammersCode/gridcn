@@ -261,6 +261,32 @@ describe("a controlled tree", () => {
     expect(emitted).toHaveLength(1);
   });
 
+  it("drops the tree shape when getParentId goes away, also for rows already in parent-first order", () => {
+    let store!: StoreApi<DataGridStoreState>;
+    const ordered: Row[] = [
+      { id: "p", parent: null, name: "P", n: 1 },
+      { id: "q", parent: "p", name: "Q", n: 2 },
+      { id: "r", parent: null, name: "R", n: 3 },
+    ];
+    const Probe = () => {
+      store = useDataGridStoreApi();
+      return null;
+    };
+    const tree = (props: Record<string, unknown>) => (
+      <DataGridProvider data={ordered} columns={columns} getRowId={(row: Row) => row.id} expanded={EXPANDED} {...props}>
+        <Probe />
+      </DataGridProvider>
+    );
+    const view = render(tree({ getParentId }));
+    expect(viewShapeOf(store.getState())).not.toBeNull();
+    act(() => view.rerender(tree({})));
+    expect(viewShapeOf(store.getState())).toBeNull();
+    act(() => view.rerender(tree({ getParentId })));
+    expect(viewShapeOf(store.getState())).not.toBeNull();
+    act(() => view.rerender(tree({ getParentId, totalRowCount: 3 })));
+    expect(viewShapeOf(store.getState())).toBeNull();
+  });
+
   it("applies a foreign expanded value and a new getParentId", () => {
     const { ids, rerender } = mount({ expanded: COLLAPSED });
     rerender({ expanded: { mode: "collapsed", ids: ["b"] } });
@@ -330,6 +356,21 @@ describe("keys in a tree", () => {
     expect(ids()).toEqual(["a", "b", "c"]);
     press(grid, "ArrowLeft");
     expect(state().activeCell).toEqual({ col: 0, row: 0 });
+  });
+
+  it("moves to the parent under a filter instead of closing a parent the filter holds open", () => {
+    const onExpandedChange = vi.fn();
+    const grid = mount({ onExpandedChange });
+    act(() => state().actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    expect(ids()).toEqual(["a", "a1", "a1x"]);
+    act(() => state().actions.selectCellAt({ col: 0, row: 1 }));
+    press(grid, "ArrowLeft");
+    expect(state().activeCell).toEqual({ col: 0, row: 0 });
+    press(grid, "ArrowLeft");
+    expect(state().activeCell).toEqual({ col: 0, row: 0 });
+    expect(ids()).toEqual(["a", "a1", "a1x"]);
+    expect(state().expanded).toEqual(COLLAPSED);
+    expect(onExpandedChange).not.toHaveBeenCalled();
   });
 
   it("acts on the column that treeColumn names and leaves Enter to the cell", () => {
