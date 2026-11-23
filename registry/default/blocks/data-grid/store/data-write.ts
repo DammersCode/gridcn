@@ -49,7 +49,7 @@ import { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRow
 export { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRows };
 import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataIndex, touchesViewInputs, type RowIndexCache } from "./row-index";
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
-import { refreshedGroups, viewInputSorts } from "./group-patch";
+import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, viewInputSorts } from "./group-patch";
 import { groupingOf } from "./group-view";
 import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
@@ -244,7 +244,7 @@ function flushEmits(ctx: DataWriteContext): void {
  */
 export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[], pending: readonly number[] | null): number[] {
   const prevFull = fullViewOf(s.viewIndex);
-  const incremental = pending && s.groupLayout === null
+  const incremental = pending && s.groupLayout === null && !s.getParentId
     ? incrementalViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), prevFull, pending, s.cellTypes, s.sortLocale)
     : null;
   if (incremental) return windowView(sameElements(incremental, prevFull) ? prevFull : incremental, viewWindowOf(s), s.viewIndex);
@@ -260,7 +260,7 @@ export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[]
  */
 export function reconcileAfterWrite(s: DataGridStoreState, nextData: readonly unknown[], ops: readonly DataOp<unknown>[]): Partial<DataGridStoreState> {
   const written = writtenCells(ops);
-  const touches = touchesViewInputs(written, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin));
+  const touches = touchesViewInputs(written, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin)) || movesTreeCells(s, nextData, written);
   const viewStale = s.viewStale || touches;
   // A pivot rebuild follows a write that moves a row between groups or keys; refreshing first would paint a frame that matches neither state.
   const groups = touches && s.groupLayout?.pivot ? {} : refreshedGroups(s, nextData, null, written);
@@ -434,7 +434,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (ctx.reshape) ctx.reshape("urgent");
       else stale = clearStaleRows(ctx);
     }
-    if (s.pageSize === null && s.groupLayout === null && viewSorts(s.sortMode, s.sortState).length === 0 && viewFilters(s.filterMode, s.filterState, s.filterJoin).length === 0) {
+    if (s.pageSize === null && s.groupLayout === null && !s.getParentId && viewSorts(s.sortMode, s.sortState).length === 0 && viewFilters(s.filterMode, s.filterState, s.filterJoin).length === 0) {
       resetDeferredRows(ctx);
       set({ viewStale: stale.staleRowIds.size > 0, staleRowIds: stale.staleRowIds });
       return;
@@ -797,8 +797,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (s.readOnly || s.serverHeld) return s.readOnly ? "readOnly" : "server-held";
     if (serverOwnsGroups(s)) return "server-groups";
     // A server sort owns the order too: the next fetch would put the moved rows back.
-    if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
-      warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
+    if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0 || s.getParentId !== undefined) {
+      warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort, a filter, or getParentId is active (the view order is owned by them)");
       return "view-ordered";
     }
     return null;
@@ -945,7 +945,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const applied = batch.ops.reduce((n, op) => (op.type === "update" ? n + (op.cells?.length ?? 0) : n), 0);
 
     // Under a client pivot no row shows, so a write that moves a row between groups or keys rebuilds at the next frame.
-    const reorder = resolveReorder(options?.reorder ?? (s.groupLayout?.pivot ? "frame" : undefined), patches, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin));
+    const reorder = treeReorder(s, nextData, batch.touchedRows, options?.reorder, resolveReorder(options?.reorder ?? (s.groupLayout?.pivot ? "frame" : undefined), patches, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin)));
     ctx.rowIndexCache.rebase(nextData);
     ctx.lastEmittedData = nextData;
     const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options?.reorder ?? "defer") !== "never");
@@ -978,7 +978,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     }
     // A tick that cannot touch a sort or filter input leaves a settled, search-free view where it is.
     const settled = !s.viewStale && ctx.deferredRows?.size === 0 && s.searchText.trim() === "";
-    if (settled && !marks.touched && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin))) {
+    if (settled && !marks.touched && !movesTreeRows(s, nextData, batch.touchedRows) && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin))) {
       writeThenEmit(ctx, s, nextData, change, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches) }));
       emitStreamRejections(patches, batch.rejected, options?.source);
       return { applied, skipped: batch.skipped, pending: false };

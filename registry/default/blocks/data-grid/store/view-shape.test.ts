@@ -101,7 +101,7 @@ describe("the view shape of row grouping", () => {
 });
 
 describe("a registered view shape", () => {
-  const stub: ViewShape = { position: () => ({ level: 1, posInSet: 1, setSize: 1 }), expandable: () => false, expanded: () => false, parentViewRow: () => -1, pageStarts: () => [0, 3] };
+  const stub: ViewShape = { position: () => ({ level: 1, posInSet: 1, setSize: 1 }), expandable: () => false, expanded: () => false, parentViewRow: () => -1, pageStarts: () => [0, 3], keyAt: () => undefined, viewRowOfKey: () => -1 };
   const flat = [0, 1, 2, 3, 4];
   registerViewShape(flat, stub);
 

@@ -34,7 +34,7 @@ import { clampColumnWidth } from "../columns/resolve-column-width";
 import { selectCell } from "../selection/selection-ops";
 import { keepsCheckedRows } from "./hidden-checked-rows";
 import { carryViewShape, groupedPageSpan } from "./view-shape";
-import { dataIndexOf, recordKeyAt, registerGroupLayout, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
+import { dataIndexOf, recordKeyAt, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { computeGroupedView, type GroupingInput } from "./group-view";
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCase } from "../cell-types/capabilities";
@@ -782,10 +782,7 @@ export function computeViewIndex(
 ): number[] {
   const accessor = textAccessorFor(allColumns, data, cellTypes);
   const grouped = grouping && withSortLocale(sortLocale, () => computeGroupedView({ data, columns: allColumns, accessor, sortState, filterState, cellTypes, grouping }));
-  if (grouped) {
-    registerGroupLayout(grouped.viewIndex, grouped.layout);
-    return windowView(grouped.viewIndex, window, prevViewIndex);
-  }
+  if (grouped) return windowView(grouped, window, prevViewIndex);
   // Quick-search never narrows viewIndex — it only highlights/navigates.
   const next = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, { sorts: sortState, filters: filterState }));
   const prevFull = prevViewIndex ? fullViewOf(prevViewIndex) : undefined;
@@ -833,7 +830,7 @@ export function windowView(full: number[], window: ViewWindow, prev?: readonly n
   if (prev && FULL_VIEW.get(prev) === full && sameElements(slice, prev)) return prev as number[];
   FULL_VIEW.set(slice, full);
   PAGE_START.set(slice, start);
-  carryViewShape(full, slice);
+  carryViewShape(full, slice, start);
   return slice;
 }
 

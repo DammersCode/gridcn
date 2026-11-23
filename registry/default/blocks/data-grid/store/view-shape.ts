@@ -1,6 +1,6 @@
 import type { ExpandedState, GroupLayout } from "../group-types";
 import { groupViewShape } from "./group-positions";
-import { groupIndexAt, groupLayoutOfView, recordKeyAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
+import { groupIndexAt, groupLayoutOfView, registerGroupLayout } from "./view-rows";
 
 /** What a view shape reads from the store next to the view. */
 export type ViewShapeState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
@@ -15,6 +15,12 @@ export type ViewShape = {
   parentViewRow(view: ArrayLike<number>, viewRow: number): number;
   /** The view rows of a full view where a page unit begins; `null` pages by rows. */
   pageStarts(view: readonly number[]): readonly number[] | null;
+  /** What the parent row at `viewRow` stands for across rebuilds: a group id, or the row id of a data row; `undefined` for a missing row. */
+  keyAt(view: ArrayLike<number>, viewRow: number): string | undefined;
+  /** The view row of `view` whose {@link ViewShape.keyAt} is `key`, or -1. */
+  viewRowOfKey(view: readonly number[], key: string): number;
+  /** The shape of the page `start..end` of the full view; omitted when the shape reads every answer from the view it gets. */
+  slice?(start: number, end: number): ViewShape;
 };
 
 const shapesByView = new WeakMap<object, ViewShape>();
@@ -37,12 +43,12 @@ export function viewShapeOfView(view: ArrayLike<number>): ViewShape | null {
   return shapesByView.get(view) ?? (groupLayoutOfView(view) ? groupViewShape : null);
 }
 
-/** Gives a page `slice` of `full` the hierarchy of `full`. */
-export function carryViewShape(full: readonly number[], slice: readonly number[]): void {
+/** Gives the page `slice` of `full`, which starts at row `start` of `full`, the hierarchy of `full`. */
+export function carryViewShape(full: readonly number[], slice: readonly number[], start: number): void {
   const layout = groupLayoutOfView(full);
   if (layout) registerGroupLayout(slice, layout);
   const shape = shapesByView.get(full);
-  if (shape) shapesByView.set(slice, shape);
+  if (shape) shapesByView.set(slice, shape.slice?.(start, start + slice.length) ?? shape);
 }
 
 /** Level, position in set, and set size of `viewRow`; `null` for a flat view or a row the shape does not place. */
@@ -51,17 +57,21 @@ export function viewPositionAt(s: ViewShapeState, viewRow: number): { level: num
 }
 
 /**
- * The view row in `nextView` of the nearest group above the row `prevViewRow` of `prevView` that `nextView` still shows, or -1.
- * For a data row whose own group stays, -1: the row only left, and the caller clamps.
- * shortcut: parents are group rows (negative entries keyed by group id); a shape whose parents are data rows needs a key reader here.
+ * The view row in `nextView` of the nearest parent above the row `prevViewRow` of `prevView` that `nextView` still shows, or -1.
+ * For a data row whose own parent stays open, -1: the row only left, and the caller clamps. A parent that closed takes the row.
  */
 export function viewRowOfSurvivingParent(prevView: readonly number[], prevViewRow: number, nextView: readonly number[]): number {
   const shape = viewShapeOfView(prevView);
-  if (!shape) return -1;
+  const nextShape = viewShapeOfView(nextView);
+  if (!shape || !nextShape) return -1;
   const header = groupIndexAt(prevView, prevViewRow) === undefined ? shape.parentViewRow(prevView, prevViewRow) : prevViewRow;
   if (header === -1) return -1;
-  const survives = (viewRow: number) => viewRowOfGroupId(nextView, recordKeyAt(prevView, viewRow) as string);
-  if (header !== prevViewRow && survives(header) !== -1) return -1;
+  const survives = (viewRow: number) => {
+    const key = shape.keyAt(prevView, viewRow);
+    return key === undefined ? -1 : nextShape.viewRowOfKey(nextView, key);
+  };
+  const parent = header === prevViewRow ? -1 : survives(header);
+  if (parent !== -1) return parent + 1 < nextView.length && nextShape.parentViewRow(nextView, parent + 1) === parent ? -1 : parent;
   for (let row = shape.parentViewRow(prevView, header); row !== -1; row = shape.parentViewRow(prevView, row)) {
     const next = survives(row);
     if (next !== -1) return next;

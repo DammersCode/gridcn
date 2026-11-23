@@ -2,7 +2,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ExpandedState, PivotSpec } from "../group-types";
 import { selectCell } from "../selection";
 import { flattenGroupTree, groupIdsOfRow, type GroupTree } from "../sort-filter/build-group-view";
-import { computeSearchMatches, computeViewIndex, viewFilters, viewSorts, viewWindowOf, windowView } from "./compute";
+import { computeSearchMatches, computeViewIndex, fullViewOf, viewFilters, viewSorts, viewWindowOf, windowView } from "./compute";
 import { emitAfterWrites, resetDeferredRows, type DataWriteContext } from "./data-write";
 import { groupAnnouncementLabel, nextAnnouncement } from "./announcements";
 import { EXPANDED, COLLAPSED, expandedTest, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
@@ -11,6 +11,7 @@ import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-syn
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
+import { reflattenTreeView, treeRowHasChildren } from "./tree-view-dispatch";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
@@ -58,7 +59,10 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
 
   const reopen = (s: DataGridStoreState, expanded: ExpandedState): Partial<DataGridStoreState> => {
     const tree = s.groupLayout?.tree as GroupTree | undefined;
-    if (!tree) return { expanded };
+    if (!tree) {
+      const treeView = reflattenTreeView(fullViewOf(s.viewIndex), expanded);
+      return treeView ? { expanded, ...patchFor(s, windowView(treeView, viewWindowOf(s), s.viewIndex)) } : { expanded };
+    }
     const { viewIndex: full, layout } = flattenGroupTree(tree, expanded);
     registerGroupLayout(full, layout);
     const viewIndex = windowView(full, viewWindowOf(s), s.viewIndex);
@@ -128,6 +132,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
       const s = get();
       const node = s.groupLayout?.rows.find((row) => row.id === groupId);
       if (s.pivot && !(node && groupRowExpandable(s, node))) return;
+      if (!node && treeRowHasChildren(fullViewOf(s.viewIndex), groupId) === false) return;
       const opens = !expandedTest(s.expanded)(groupId);
       const next = toggleExpanded(s.expanded, groupId);
       if (next === s.expanded) {

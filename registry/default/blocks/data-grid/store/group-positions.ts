@@ -2,7 +2,7 @@ import type { ExpandedState, GroupLayout, GroupNode } from "../group-types";
 import type { AnyColumnDef } from "./types";
 import { expandedTest } from "./group-state";
 import type { ViewShape } from "./view-shape";
-import { dataIndexAt, groupIndexAt, groupLayoutOfView } from "./view-rows";
+import { dataIndexAt, groupIndexAt, groupLayoutOfView, viewRowOfGroupId } from "./view-rows";
 
 /** Where a view row sits in the tree of a grouped view: `level` and `posInSet` count from 1, like `aria-level` and `aria-posinset`. */
 export type GroupPosition = { level: number; posInSet: number; setSize: number };
@@ -167,4 +167,9 @@ export const groupViewShape: ViewShape = {
   expanded: (s, viewRow) => groupRowMetaAt(s, viewRow)?.expanded ?? false,
   parentViewRow: groupParentViewRow,
   pageStarts: topGroupStarts,
+  keyAt: (view, viewRow) => {
+    const at = groupIndexAt(view, viewRow);
+    return at === undefined ? undefined : groupLayoutOfView(view)?.rows[at]?.id;
+  },
+  viewRowOfKey: viewRowOfGroupId,
 };

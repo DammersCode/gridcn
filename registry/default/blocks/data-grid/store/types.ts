@@ -42,8 +42,8 @@ import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { GateAbortReason, GateContext, GateName, GateTracker } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
-import type { UpdateCellsOptions, UpdateCellsVerdict } from "./update-cells-types";
-export type { UpdateCellsOptions, UpdateCellsReorder, UpdateCellsSkip, UpdateCellsVerdict } from "./update-cells-types";
+import type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsVerdict } from "./update-cells-types";
+export type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsReorder, UpdateCellsSkip, UpdateCellsVerdict } from "./update-cells-types";
 import type { RowSaveStatus, SaveAck, SaveConflictContext, SaveContext, SaveRejectedContext, SaveResolution } from "./write-ack";
 export type { RowSaveStatus, SaveAck, SaveConflictContext, SaveContext, SaveRejectedContext, SaveRejection, SaveResolution } from "./write-ack";
 
@@ -346,6 +346,13 @@ export type DataGridSyncProps<TData = unknown> = {
   groupLayout?: ServerGroupLayout;
   /** Fires after the user (or `toggleGroup`, `expandAll`, `collapseAll`) changes the open groups. */
   onExpandedChange?: (next: ExpandedState) => void;
+  /**
+   * The id of the parent row of `row`; `null`, `undefined`, and `""` make it a root. Set, the view is a tree: a filter keeps the
+   * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Ignored while `groupBy` or `pivot` is set.
+   */
+  getParentId?: (row: TData, dataRowIndex: number) => string | null | undefined;
+  /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
+  treeColumn?: string;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
   filterState?: FilterNode[];
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */
@@ -616,31 +623,6 @@ export function toInternalSyncProps<TData>(props: DataGridSyncProps<TData>): Int
 
 /** Options passed to selectRow/selectColumn actions; mirrors lib/selection's SelectLineOptions. */
 export type SelectLineActionOptions = SelectLineOptions;
-
-/**
- * One targeted cell write for {@link DataGridActions.updateCells}, addressed by STABLE ROW ID —
- * never a view or data index. A streaming producer cannot know view coordinates under an active
- * sort, and row ids are already what {@link DataOp} uses, so history survives sort/filter.
- *
- * `TColumnId` defaults to `string` — the store's own untyped shape, which the actions keep (one
- * runtime engine serves every row type). Instantiate it with the union of your columns' `id`s
- * (e.g. `(typeof columns)[number]["id"]` from `defineColumns`'s const output) when building a
- * typed patch list: a typo'd column id then fails to compile instead of skipping at runtime.
- */
-export type CellPatch<TColumnId extends string = string> = {
-  /** The row's `getRowId()` value. An id not present in `data` is skipped. */
-  rowId: string;
-  /** Any column id, including a hidden one. An unknown id is skipped. */
-  columnId: TColumnId;
-  value: unknown;
-};
-
-/** One whole-row update for {@link DataGridActions.updateRows}: a partial row shallow-merged per column id. `TColumnId` follows {@link CellPatch}. */
-export type RowPatch<TColumnId extends string = string> = {
-  rowId: string;
-  /** Column id -> new value. Each entry is applied exactly as the matching {@link CellPatch} would be. */
-  changes: Readonly<Partial<Record<TColumnId, unknown>>>;
-};
 
 /** One rowId+columnId target, addressed the same STABLE-ROW-ID way as {@link CellPatch} (no `value` — used only to name a cell for {@link DataGridActions.setCellErrors}/{@link DataGridActions.clearCellErrors}). */
 export type CellErrorTarget = {
@@ -1080,13 +1062,13 @@ export type DataGridActions = {
   toggleGroupBy(columnId: string): void;
   /** Sets the pivot column, or turns the pivot off with `undefined`. */
   setPivot(next: PivotSpec | undefined): void;
-  /** Sets the open groups. */
+  /** Sets the open groups, or the open parents of a tree. */
   setExpanded(next: ExpandedState): void;
-  /** Opens a closed group and closes an open one. */
+  /** Opens a closed group and closes an open one; for a tree, takes the row id of a parent. */
   toggleGroup(groupId: string): void;
-  /** Opens every group. */
+  /** Opens every group, or every parent of a tree. */
   expandAll(): GroupActionResult;
-  /** Closes every group. */
+  /** Closes every group, or every parent of a tree. */
   collapseAll(): GroupActionResult;
   setFilters(filters: FilterNode[]): void;
   /** Sets how the top-level filters combine and emits `onFilterJoinChange`; a controlled grid only emits. */
@@ -1347,7 +1329,7 @@ export type RowActionName = "insertRows" | "duplicateRows" | "deleteRows" | "mov
 export type RowActionResult = { ok: true } | { ok: false; reason: RowActionSkipReason };
 
 export type { SyncInputs } from "./sync-inputs";
-export { syncInputsEqual } from "./sync-inputs";
+export { syncInputsEqual, treeSyncInputs } from "./sync-inputs";
 
 export type { CommitResult, RowEdit } from "./commit";
 

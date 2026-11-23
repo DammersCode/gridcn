@@ -57,7 +57,7 @@ import { mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePlugi
 import { resolveSelectionState, selectionStatesEqual, type ResolveWarnFlag } from "./selection-state";
 import { pivotWidthsOf, withoutGeneratedWidths, type PivotView } from "./pivot-view";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
-import { syncInputsEqual } from "./types";
+import { syncInputsEqual, treeSyncInputs } from "./types";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
 import type { DataWriteContext } from "./data-write";
 import type { RowValidation } from "./row-validation";
@@ -98,8 +98,8 @@ const DEV_ROW_ID_SCAN_LIMIT = 10_000;
 /** Whether two `getRowId` functions disagree on a sample of loaded rows: 32 evenly spaced ones, every row up to 10,000 in development (lazy holes are skipped). */
 export function sampledRowIdsDiffer(
   data: readonly unknown[],
-  before: (row: unknown, index: number) => string,
-  after: (row: unknown, index: number) => string,
+  before: (row: unknown, index: number) => unknown,
+  after: (row: unknown, index: number) => unknown,
 ): boolean {
   const differs = (index: number) => data[index] !== undefined && before(data[index], index) !== after(data[index], index);
   if (isDev() && data.length <= DEV_ROW_ID_SCAN_LIMIT) {
@@ -292,6 +292,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           onGroupByChange: props.onGroupByChange,
           onPivotChange: props.onPivotChange,
           onExpandedChange: props.onExpandedChange,
+          treeColumn: props.treeColumn,
           groupingEnabled: s.groupingEnabled || props.onGroupByChange !== undefined,
           onFilterChange: props.onFilterChange,
           onFilterJoinChange: props.onFilterJoinChange,
@@ -350,6 +351,9 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         // An inline `getRowId` is a new function every render; keep the old one unless the ids differ or the data is foreign.
         const idsSwapped = !foreignData && props.getRowId !== s.getRowId && sampledRowIdsDiffer(nextData, s.getRowId, props.getRowId);
         const nextGetRowId = foreignData || idsSwapped ? props.getRowId : s.getRowId;
+        // An inline `getParentId` is a new function every render too; keep the old one while it places every sampled row alike.
+        const keepsParents = !foreignData && props.getParentId !== undefined && s.getParentId !== undefined && !sampledRowIdsDiffer(nextData, s.getParentId, props.getParentId);
+        const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
         if (idsSwapped && !memory.warnedGetRowIdSwap && isDev()) {
           memory.warnedGetRowIdSwap = true;
           warnDev(
@@ -424,6 +428,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           groupMode: nextGroupMode,
           serverGroupLayout: nextServerLayout,
           pivotColumnIds: nextPivotColumnIds,
+          ...treeSyncInputs(nextGetParentId, nextFilterState),
         };
         // An echo skips the recompute only when `data` is the only input that moved.
         const dataOnly = syncInputsEqual({ ...nextSyncInputs, data: memory.lastSyncInputs.data }, memory.lastSyncInputs);
@@ -434,7 +439,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const appendedLayout = !unchanged && dataOnly && foreignData ? appendedPivotLayout(s, nextData, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin)) : null;
         const nextViewIndex = unchanged || appendedLayout
           ? s.viewIndex
-          : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout }));
+          : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState }));
         const nextPivot = unchanged ? s.pivot : pivotOf(heldSetOf({ groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, groupLayout: groupLayoutOfView(nextViewIndex) }), nextColumns, s.labels);
         const nextVisibleColumns = unchanged ? s.visibleColumns : computeVisibleColumns(nextColumns, s.columnOrder, nextHiddenColumns, nextPivot, nextGroup.groupBy);
         // Controlled columnLayout (decision 8): the same echo/structural-equal rule as selection,
@@ -537,7 +542,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           s.expanded !== nextGroup.expanded ||
           s.pivotColumnIds !== nextPivotColumnIds ||
           s.pivotControlled !== (props.pivot !== undefined);
-        if (unchanged && nextGetRowId === s.getRowId && layoutApply === null && selectionApply === null && !flagsChanged) return s;
+        if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && layoutApply === null && selectionApply === null && !flagsChanged) return s;
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
         const followed =
@@ -549,6 +554,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         return {
           data: nextData,
           getRowId: nextGetRowId,
+          getParentId: nextGetParentId,
           cellErrors: nextCellErrors,
           columns: finalColumns,
           hiddenColumns: layoutApply?.hiddenColumns ?? nextHiddenColumns,

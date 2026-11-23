@@ -9,7 +9,8 @@ import { buildPivot, MAX_PIVOT_CELLS } from "../sort-filter/build-pivot";
 import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { buildServerGroupView } from "./server-group-view";
-import { groupLayoutOfView } from "./view-rows";
+import { computeTreeView, treeGroupingOf, type TreeInput } from "./tree-view-dispatch";
+import { groupLayoutOfView, registerGroupLayout } from "./view-rows";
 
 /** What a grouped rebuild reads: the group columns, which groups are open, and where to warn. */
 export type GroupingInput = {
@@ -20,9 +21,11 @@ export type GroupingInput = {
   server?: { layout: ServerGroupLayout | null };
   /** Set for a client pivot: the pivot column, its values, and the held set of the last build, whose `columns` a build with equal ids keeps. */
   pivot?: { columnId: string; values: readonly ServerAggregate[]; previous: ServerPivotLayout | undefined };
+  /** Set while `getParentId` builds a tree; `groupBy` is then empty. */
+  tree?: TreeInput;
 };
 
-type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout">;
+type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState">;
 
 const warners = new WeakMap<object, (key: string, message: string) => void>();
 
@@ -46,6 +49,9 @@ export function groupModeOf(props: { groupMode?: "client" | "server"; groupLayou
 
 /** The grouping a rebuild applies; `null` for a grid that does not group, and for a result the client cannot group (a window of a larger result, rows sorted by the server). */
 export function groupingOf(s: GroupingState): GroupingInput | null {
+  const groups = s.groupBy.length > 0 || s.pivotColumnIds.length > 0;
+  if (s.getParentId && groups) warnerOf(s.dataWrite)("tree with groups", "getParentId and groupBy exclude each other: while groupBy or pivot is set the grid ignores getParentId");
+  if (s.getParentId && !groups) return treeGroupingOf(s, warnerOf(s.dataWrite));
   if (s.groupBy.length === 0) {
     if (s.pivotColumnIds.length > 0) warnerOf(s.dataWrite)("pivot without groupBy", "pivot needs groupBy: the grid ignores the pivot until groupBy names a column");
     return null;
@@ -128,11 +134,7 @@ export function groupBuildInput(
   };
 }
 
-/**
- * The grouped view of `data`: the leaf order of the filters and the sorts beside the group columns, bucketed by `grouping`.
- * `null` when a row is unloaded (a lazy source), which leaves the grid ungrouped.
- */
-export function computeGroupedView(args: {
+type GroupedViewArgs = {
   data: readonly unknown[];
   columns: readonly AnyColumnDef[];
   accessor: CellAccessor;
@@ -140,7 +142,22 @@ export function computeGroupedView(args: {
   filterState: readonly FilterNode[];
   cellTypes?: Record<string, CellType>;
   grouping: GroupingInput;
-}): GroupedView | null {
+};
+
+/** The full view of a grouped or tree grid with its hierarchy registered; `null` leaves the rows flat. */
+export function computeGroupedView(args: GroupedViewArgs): number[] | null {
+  const { grouping } = args;
+  if (grouping.tree) return computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.expanded, grouping.tree);
+  const grouped = groupedViewOf(args);
+  if (grouped) registerGroupLayout(grouped.viewIndex, grouped.layout);
+  return grouped?.viewIndex ?? null;
+}
+
+/**
+ * The grouped view of `data`: the leaf order of the filters and the sorts beside the group columns, bucketed by `grouping`.
+ * `null` when a row is unloaded (a lazy source), which leaves the grid ungrouped.
+ */
+function groupedViewOf(args: GroupedViewArgs): GroupedView | null {
   const { data, columns, accessor, sortState, filterState, cellTypes, grouping } = args;
   if (grouping.server) return serverGroupedView(data.length, grouping);
   if (grouping.pivot) return pivotGroupedView(args, grouping.pivot);
@@ -151,7 +168,7 @@ export function computeGroupedView(args: {
 }
 
 // The rows of a pivot never show, so their order is the data order: no sort reorders the sums.
-function pivotGroupedView(args: Parameters<typeof computeGroupedView>[0], pivot: NonNullable<GroupingInput["pivot"]>): GroupedView | null {
+function pivotGroupedView(args: GroupedViewArgs, pivot: NonNullable<GroupingInput["pivot"]>): GroupedView | null {
   const { data, columns, accessor, sortState, filterState, cellTypes, grouping } = args;
   const leaves = buildViewIndex(data.length, accessor, { sorts: [], filters: filterState });
   const input = groupBuildInput(data, columns, accessor, cellTypes, grouping, sortState, leaves);

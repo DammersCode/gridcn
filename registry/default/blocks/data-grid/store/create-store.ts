@@ -99,16 +99,7 @@ import { resolveEditTarget } from "./commit";
 import { apiHandleOf } from "./api";
 import { isThenable } from "./async-gate";
 import { createRowValidation } from "./row-validation";
-import {
-  createSyncPhase,
-  endAllMatching,
-  filterSpecKey,
-  resolveCellTypes,
-  resolveSortLocale,
-  sortSpecKey,
-  type ProvidedCellTypes,
-  type SyncMemory,
-} from "./sync-props";
+import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
 import { createGateTracker, EMPTY_GATES_PENDING, type GateRun } from "./gate-signal";
 import { EMPTY_SAVE_STATUS } from "./write-ack";
 import {
@@ -133,7 +124,7 @@ import {
   selectionStatesEqual,
   type ResolveWarnFlag,
 } from "./selection-state";
-import type { AnyColumnDef, CellPatch, DataGridInternalActions, DataGridStoreState, InternalSyncProps, SyncInputs, UpdateCellsOptions } from "./types";
+import { treeSyncInputs, type AnyColumnDef, type CellPatch, type DataGridInternalActions, type DataGridStoreState, type InternalSyncProps, type SyncInputs, type UpdateCellsOptions } from "./types";
 import { createStreamQueue } from "./stream-queue";
 import { planColumnOrder } from "./column-order";
 import { plainSeed } from "./function-seed";
@@ -333,6 +324,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       groupMode: initGroupMode,
       serverGroupLayout: init.groupLayout ?? null,
       pivotColumnIds: initPivotColumnIds,
+      ...treeSyncInputs(init.getParentId, initFilterState),
     } satisfies SyncInputs,
     group: initGroupMemory(init),
     lastPropsColumnGroups: init.columnGroups,
@@ -697,7 +689,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   if (init.checkedRowsLifetime === "across-filters" && init.totalRowCount === undefined && (initSortMode === "server" || initFilterMode === "server")) {
     warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
-  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null });
+  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState });
   const initViewIndex = computeViewIndex(initData, effectiveLayout.columns, viewSorts(initSortMode, initSortState), viewFilters(initFilterMode, initFilterState, initFilterJoin), undefined, initCellTypes, initPageSize === null ? null : { page: initPage, pageSize: initPageSize }, initSortLocale, initGrouping);
   const initPivot = pivotOf(heldSetOf({ groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, groupLayout: groupLayoutOfView(initViewIndex) }), effectiveLayout.columns, initLabels);
   const visibleColumns = computeVisibleColumns(effectiveLayout.columns, effectiveLayout.columnOrder, effectiveLayout.hiddenColumns, initPivot, initGroupBy);
@@ -1591,7 +1583,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.filterControlled) {
           set((s2) => {
             const page = resetPage && !s2.pageControlled ? 1 : s2.page;
-            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, withIds), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf(s2));
+            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, withIds), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf({ ...s2, filterState: withIds }));
             resetDeferredRows(dataWrite);
             return {
               page,

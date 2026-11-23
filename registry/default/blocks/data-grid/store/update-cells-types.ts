@@ -75,3 +75,28 @@ export type UpdateCellsVerdict = {
   /** Present when `pending`: resolves with the final verdict, or with nothing applied when a newer write superseded the batch. */
   settled?: Promise<UpdateCellsVerdict>;
 };
+
+/**
+ * One targeted cell write for {@link DataGridActions.updateCells}, addressed by STABLE ROW ID —
+ * never a view or data index. A streaming producer cannot know view coordinates under an active
+ * sort, and row ids are already what {@link DataOp} uses, so history survives sort/filter.
+ *
+ * `TColumnId` defaults to `string` — the store's own untyped shape, which the actions keep (one
+ * runtime engine serves every row type). Instantiate it with the union of your columns' `id`s
+ * (e.g. `(typeof columns)[number]["id"]` from `defineColumns`'s const output) when building a
+ * typed patch list: a typo'd column id then fails to compile instead of skipping at runtime.
+ */
+export type CellPatch<TColumnId extends string = string> = {
+  /** The row's `getRowId()` value. An id not present in `data` is skipped. */
+  rowId: string;
+  /** Any column id, including a hidden one. An unknown id is skipped. */
+  columnId: TColumnId;
+  value: unknown;
+};
+
+/** One whole-row update for {@link DataGridActions.updateRows}: a partial row shallow-merged per column id. `TColumnId` follows {@link CellPatch}. */
+export type RowPatch<TColumnId extends string = string> = {
+  rowId: string;
+  /** Column id -> new value. Each entry is applied exactly as the matching {@link CellPatch} would be. */
+  changes: Readonly<Partial<Record<TColumnId, unknown>>>;
+};

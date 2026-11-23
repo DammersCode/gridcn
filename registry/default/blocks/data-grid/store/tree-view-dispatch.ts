@@ -1,0 +1,75 @@
+import type { ExpandedState } from "../group-types";
+import type { FilterNode, SortSpec } from "../types";
+import type { CellAccessor } from "../sort-filter/build-view-index";
+import { buildTreeSiblings, flattenTree, type TreeSiblings } from "../sort-filter/build-tree-view";
+import { EXPANDED, NO_GROUPS } from "./group-state";
+import type { RowIndexCache } from "./row-index";
+import { buildTreeIndex } from "./tree-index";
+import { treeViewShape } from "./tree-shape";
+import type { DataGridStoreState } from "./types";
+import { registerViewShape } from "./view-shape";
+
+/** What a tree rebuild reads besides the rows, the sorts, and the filters. */
+export type TreeInput = {
+  getParentId: (row: unknown, index: number) => string | null | undefined;
+  getRowId: (row: unknown, index: number) => string;
+  rowIndexCache: RowIndexCache;
+  /** True while any filter is set, also under `filterMode="server"`: the kept parents then render open. */
+  filterActive: boolean;
+  warn: (key: string, message: string) => void;
+};
+
+type TreeGroupingState = Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "dataWrite">;
+
+/** The tree a rebuild applies; `null` without `getParentId`, and for a window of a larger result. */
+export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message: string) => void) {
+  const { getParentId } = s;
+  if (!getParentId) return null;
+  if (s.totalRowCount !== undefined) {
+    warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat");
+    return null;
+  }
+  const tree: TreeInput = { getParentId, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, filterActive: s.filterState.length > 0, warn };
+  return { groupBy: NO_GROUPS, expanded: s.expanded, warn, tree };
+}
+
+type TreeBuild = { siblings: TreeSiblings; rowId: (dataIndex: number) => string; idToIndex: ReadonlyMap<string, number>; leaves?: number[] };
+
+const buildsByView = new WeakMap<readonly number[], TreeBuild>();
+
+function flattenAndRegister(build: TreeBuild, expanded: ExpandedState): number[] {
+  const tree = flattenTree(build.siblings, expanded, build.rowId);
+  buildsByView.set(tree.viewIndex, build);
+  registerViewShape(tree.viewIndex, treeViewShape(tree, build.rowId, build.idToIndex));
+  return tree.viewIndex;
+}
+
+/** The full tree view of `data`: filter with the ancestors of each match, sort each sibling list, flatten under `expanded`. */
+export function computeTreeView(data: readonly unknown[], accessor: CellAccessor, sorts: readonly SortSpec[], filters: readonly FilterNode[], expanded: ExpandedState, input: TreeInput): number[] {
+  const idToIndex = input.rowIndexCache.resolve(data, input.getRowId);
+  const index = buildTreeIndex(data, { idToIndex, getParentId: input.getParentId, warnOnce: input.warn });
+  const siblings = buildTreeSiblings(data, accessor, index, { sorts, filters, filterActive: input.filterActive });
+  return flattenAndRegister({ siblings, rowId: (dataIndex) => input.getRowId(data[dataIndex], dataIndex), idToIndex }, expanded);
+}
+
+/** The tree view `full` flattened again under `expanded` with its sibling lists; `null` when `full` is no tree view. */
+export function reflattenTreeView(full: readonly number[], expanded: ExpandedState): number[] | null {
+  const build = buildsByView.get(full);
+  return build ? flattenAndRegister(build, expanded) : null;
+}
+
+/** Whether the row `rowId` of the tree view `full` has a kept child; `null` when `full` is no tree view. */
+export function treeRowHasChildren(full: readonly number[], rowId: string): boolean | null {
+  const build = buildsByView.get(full);
+  if (!build) return null;
+  const dataIndex = build.idToIndex.get(rowId);
+  return dataIndex !== undefined && build.siblings.start[dataIndex + 1]! > build.siblings.start[dataIndex]!;
+}
+
+/** Every row the tree view `full` keeps, in view order with each parent open; `null` when `full` is no tree view. */
+export function treeLeavesOf(full: readonly number[]): readonly number[] | null {
+  const build = buildsByView.get(full);
+  if (!build) return null;
+  build.leaves ??= flattenTree(build.siblings, EXPANDED, build.rowId).viewIndex;
+  return build.leaves;
+}

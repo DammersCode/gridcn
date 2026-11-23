@@ -6,7 +6,7 @@ import { makeFilterPredicate } from "../sort-filter/incremental-view-index";
 import { fullViewOf, textAccessorFor, viewSorts } from "./compute";
 import { groupKeyOf, groupKeyText } from "./group-state";
 import { aggregateSpecs } from "./group-view";
-import type { DataGridStoreState } from "./types";
+import type { DataGridStoreState, UpdateCellsReorder } from "./types";
 import { registerGroupLayout } from "./view-rows";
 
 /**
@@ -110,4 +110,26 @@ export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly un
   registerGroupLayout(s.viewIndex, next);
   registerGroupLayout(fullViewOf(s.viewIndex), next);
   return next;
+}
+
+/** Whether a write from `data` to `nextData` gave a row of `rows` (data indexes) another parent in a tree grid. */
+export function movesTreeRows(s: Pick<DataGridStoreState, "getParentId" | "data">, nextData: readonly unknown[], rows: Iterable<number>): boolean {
+  const { getParentId } = s;
+  if (!getParentId) return false;
+  const parentOf = (data: readonly unknown[], index: number) => (data[index] === undefined ? null : getParentId(data[index], index) || null);
+  for (const index of rows) if (parentOf(s.data, index) !== parentOf(nextData, index)) return true;
+  return false;
+}
+
+/** {@link movesTreeRows} for written cells addressed by row id. */
+export function movesTreeCells(s: Pick<DataGridStoreState, "getParentId" | "data" | "getRowId" | "dataWrite">, nextData: readonly unknown[], cells: readonly { rowId: string }[]): boolean {
+  if (!s.getParentId || cells.length === 0) return false;
+  const ids = s.dataWrite.rowIndexCache.resolve(nextData, s.getRowId);
+  return movesTreeRows(s, nextData, cells.flatMap((cell) => ids.get(cell.rowId) ?? []));
+}
+
+/** The reorder of an `updateCells` batch in a tree grid: a batch that moves a row to another parent reorders as asked, even when no sort or filter reads it. */
+export function treeReorder(s: Pick<DataGridStoreState, "getParentId" | "data">, nextData: readonly unknown[], rows: readonly number[], requested: UpdateCellsReorder | undefined, resolved: UpdateCellsReorder): UpdateCellsReorder {
+  if (resolved !== "never" || requested === "never" || !movesTreeRows(s, nextData, rows)) return resolved;
+  return requested ?? "defer";
 }

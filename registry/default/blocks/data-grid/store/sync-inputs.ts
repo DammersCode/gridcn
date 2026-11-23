@@ -29,6 +29,9 @@ export type SyncInputs = {
   groupMode: "client" | "server";
   serverGroupLayout: ServerGroupLayout | null;
   pivotColumnIds: readonly string[];
+  getParentId: ((row: unknown, index: number) => string | null | undefined) | undefined;
+  /** Whether a tree grid has a filter: a server filter reveals the kept parents, while its view filters stay empty. */
+  treeFilterActive: boolean;
 };
 
 export function syncInputsEqual(a: SyncInputs, b: SyncInputs): boolean {
@@ -48,6 +51,13 @@ export function syncInputsEqual(a: SyncInputs, b: SyncInputs): boolean {
     a.expanded === b.expanded &&
     a.groupMode === b.groupMode &&
     a.serverGroupLayout === b.serverGroupLayout &&
-    a.pivotColumnIds === b.pivotColumnIds
+    a.pivotColumnIds === b.pivotColumnIds &&
+    a.getParentId === b.getParentId &&
+    a.treeFilterActive === b.treeFilterActive
   );
+}
+
+/** The tree fields of {@link SyncInputs}. */
+export function treeSyncInputs(getParentId: SyncInputs["getParentId"], filterState: readonly unknown[]): Pick<SyncInputs, "getParentId" | "treeFilterActive"> {
+  return { getParentId, treeFilterActive: getParentId !== undefined && filterState.length > 0 };
 }
