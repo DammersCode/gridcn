@@ -57,16 +57,31 @@ describe("useRowWindow with variable row heights", () => {
     expect(el.scrollTop).toBe(40_136);
   });
 
-  it("anchors from the position before the commit when the browser already clamped the shorter content", () => {
-    const el = makeScrollElement(40_136, 360);
+  const mountAt = (scrollTop: number, rowGeometry: RowGeometry) => {
+    const el = makeScrollElement(scrollTop, 360);
     const ref = { current: el };
-    const { rerender } = renderHook(({ rowGeometry }) => useRowWindow(ref, { rowCount: ROW_COUNT, rowHeight: 36, dataRowTop: HEADER_HEIGHT, rowGeometry }), {
-      initialProps: { rowGeometry: alternating(ROW_COUNT, 100) },
-    });
-    // The browser clamp of the shorter content lands before any scroll event reaches the store.
-    el.scrollTop = 40_036;
-    rerender({ rowGeometry: alternating() });
-    expect(el.scrollTop).toBe(40_036);
+    const view = renderHook(({ rowGeometry: g }) => useRowWindow(ref, { rowCount: ROW_COUNT, rowHeight: 36, dataRowTop: HEADER_HEIGHT, rowGeometry: g }), { initialProps: { rowGeometry } });
+    return { el, rerender: (next: RowGeometry) => view.rerender({ rowGeometry: next }) };
+  };
+  // The largest scrollTop of a geometry in the 360 px viewport.
+  const maxTopOf = (g: RowGeometry) => HEADER_HEIGHT + g.total - 360;
+
+  it("anchors from the last scroll event when the browser already clamped the scroll at the end of shorter content", () => {
+    const tall = alternating(ROW_COUNT, 100);
+    const short = alternating();
+    const { el, rerender } = mountAt(maxTopOf(tall), tall);
+    // The browser clamps the live position to the shorter content before any scroll event reaches the store.
+    el.scrollTop = maxTopOf(short);
+    rerender(short);
+    expect(el.scrollTop).toBe(maxTopOf(short));
+  });
+
+  it("anchors from a direct scroll write that no scroll event reported yet", () => {
+    const { el, rerender } = mountAt(40_036, alternating());
+    // A scroll-into-view write in the same task as the height change.
+    el.scrollTop = 200_036;
+    rerender(alternating(ROW_COUNT, 100));
+    expect(el.scrollTop).toBe(200_136);
   });
 });
 

@@ -85,6 +85,20 @@ describe("browser height limit warning", () => {
     expect(heightWarnings(warn)).toHaveLength(0);
   });
 
+  it("logs exactly one height warning for variable heights over the limit", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <DataGrid defaultData={makeRows(300_000)} columns={columns} getRowId={(row) => row.id} getRowHeight={() => 90}>
+        <DataGridRoot>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGrid>,
+    );
+    expect(heightWarnings(warn)).toHaveLength(1);
+    expect(String(heightWarnings(warn)[0]?.[0])).toContain("with getRowHeight");
+  });
+
   it("stays silent in production", () => {
     vi.stubEnv("NODE_ENV", "production");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

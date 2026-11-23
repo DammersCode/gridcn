@@ -2,8 +2,9 @@ import type { RowGeometry } from "./row-geometry";
 
 /**
  * The scrollTop that keeps the first visible view row at its screen position across a geometry
- * change; null when nothing moves or both geometries are uniform. `scrollTop` is the position
- * before the change, which is also the data-row offset at the top of the visible rows.
+ * change; null when nothing moves, when both geometries are uniform, or when either is missing,
+ * so turning `getRowHeight` on or off never anchors. `scrollTop` is the position before the
+ * change, which equals the data-row offset at the top of the visible rows.
  */
 export function anchoredScrollTop(previous: RowGeometry | undefined, next: RowGeometry | undefined, scrollTop: number): number | null {
   if (!previous || !next || previous === next || (previous.uniform !== null && next.uniform !== null)) return null;

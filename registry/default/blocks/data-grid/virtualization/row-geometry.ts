@@ -23,7 +23,7 @@ export type VariableGeometryOptions = {
 
 export const MAX_ROW_HEIGHT_PX = 10_000;
 
-/** Content height above which rows past the browser's element height limit are unreachable. */
+/** Content height above which some rows are unreachable: below Firefox's element height limit of about 17.9 million px, with margin. */
 export const BROWSER_HEIGHT_CAP_PX = 15_000_000;
 
 export function exceedsBrowserCap(total: number): boolean {
@@ -38,7 +38,7 @@ export function uniformGeometry(count: number, rowHeight: number): RowGeometry {
     uniform: rowHeight,
     offsetOf: (viewRow) => viewRow * rowHeight,
     heightOf: () => rowHeight,
-    // `row > 0` is false for NaN, so a NaN `y` or a zero `rowHeight` at y = 0 gives row 0.
+    // `row > 0` is false for NaN, so a NaN `y` gives row 0.
     indexAt: rowHeight > 0 ? (y) => {
       const row = Math.floor(y / rowHeight);
       return row > 0 ? Math.max(0, Math.min(count - 1, row)) : 0;
