@@ -28,7 +28,7 @@ import { cellTypes as defaultCellTypes } from "./cell-types/cell-types";
 import { resolveColumnValidate } from "./cell-types/capabilities";
 import { useAsyncValidate } from "./interaction/use-async-validate";
 import { EditingCellTypeContext } from "./interaction/editing-cell-type";
-import { isPortaledEvent } from "./interaction/portaled-events";
+import { isCellEditorEvent, isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import { DataGridTreeLead } from "./rows/tree-toggle";
@@ -123,7 +123,7 @@ export function keepsFocusOutsideGrid(doc: Document): boolean {
 // tree from outside the cell's div.
 function isEditorEvent(event: { currentTarget: Element; target: EventTarget | null }): boolean {
   const el = event.target as HTMLElement | null;
-  return isPortaledEvent(event) || (el !== null && el.closest(`${gridAttrSelector("cellEditor")}, input, textarea, select, [contenteditable]`) !== null);
+  return isCellEditorEvent(event) || (el !== null && el.closest("input, textarea, select, [contenteditable]") !== null);
 }
 
 // The grid scroller clips the inline error line: flip it above the cell at the bottom edge and
@@ -244,6 +244,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   );
   const onClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (isForeignEvent(event)) return;
       interaction.onCellClick(coord, event);
       // A tree toggle press opens or closes the row; the consumer never sees it as a cell click.
       if ((event.target as Element).closest("[data-grid-tree-toggle]")) return;

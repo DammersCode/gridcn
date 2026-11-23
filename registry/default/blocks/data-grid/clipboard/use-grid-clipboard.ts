@@ -6,7 +6,7 @@ import { getCellValue } from "../columns/column-helpers";
 import { isDev } from "../is-dev";
 import { forEachMember, runsLength } from "../selection/compact-selection";
 import { gridAttrSelector } from "../data-attributes";
-import { closestGridRoot } from "../interaction/closest-grid-root";
+import { isOwnEvent } from "../interaction/event-ownership";
 import { serializeCells } from "./serialize-cells";
 import { parseClipboard } from "./parse-clipboard";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
@@ -619,12 +619,12 @@ export function pasteText(
 
 /**
  * Whether the listening grid root owns a clipboard event: its origin (read through shadow roots)
- * sits in this grid, not in a nested grid, and is not an editable element a cell renders.
+ * sits in this grid, not in a nested grid or a detail, and is not an editable element a cell renders.
  */
 function ownsClipboardEvent(event: ClipboardEvent): boolean {
   const origin = event.composedPath()[0] ?? null;
   const target = origin instanceof Element ? origin : origin instanceof Node ? origin.parentElement : null;
-  if (!target || closestGridRoot(target) !== event.currentTarget) return false;
+  if (!target || !isOwnEvent({ target }, event.currentTarget as Element | null)) return false;
   if (!(target instanceof HTMLElement)) return true;
   const editable = /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable;
   return !editable || target.closest(gridAttrSelector("cellEditor")) !== null;

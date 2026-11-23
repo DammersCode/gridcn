@@ -8,7 +8,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isPivotColumn, pluginCellMenuItems, rowAtViewRow, rowIdAtViewRow, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, GRID_ROLE_SELECTOR, closestGridRoot, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, pluginCellMenuItems, rowAtViewRow, rowIdAtViewRow, useDataGridInstanceId, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { resolveContextMenuTarget, type ContextMenuTarget } from "./resolve-context-menu-target";
 import { isCellInSelection } from "./selection-queries";
 import {
@@ -135,6 +135,7 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
   const { className, children, getCellMenuItems, getHeaderMenuItems } = props;
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
+  const instanceId = useDataGridInstanceId();
   const [target, setTarget] = useState<MenuTarget | null>(null);
   const targetRef = useRef<MenuTarget | null>(null);
   // Lives here (not in the menu content) because the content portals and unmounts on close —
@@ -152,14 +153,15 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
 
   const onContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLDivElement> & { preventBaseUIHandler: () => void }) => {
-      // Portaled popups (find panel, filter popover) bubble contextmenu through the React tree; they and any text-entry target keep the browser menu.
-      const outsideGrid = !event.currentTarget.contains(event.target as Node);
+      // Portaled popups (find panel, filter popover), nested grids, and the grid's details keep the browser menu, as does any text-entry target.
+      const root = closestGridRoot(event.target as Node);
+      const foreign = root?.getAttribute(GRID_ATTR.instance) !== instanceId || !isOwnEvent(event, root);
       // Base UI's trigger also cancels the native menu in a document listener, so the event stops at the React root.
       const leaveToBrowser = () => {
         event.preventBaseUIHandler();
         event.nativeEvent.stopPropagation();
       };
-      if (outsideGrid || (event.target instanceof Element && event.target.closest(TEXT_ENTRY_SELECTOR) !== null)) {
+      if (foreign || (event.target instanceof Element && event.target.closest(TEXT_ENTRY_SELECTOR) !== null)) {
         leaveToBrowser();
         return;
       }
@@ -191,7 +193,7 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
         actions.selectCellAt({ row: next.row, col: next.col });
       }
     },
-    [actions, getHeaderMenuItems, storeApi],
+    [actions, getHeaderMenuItems, instanceId, storeApi],
   );
 
   const onOpenChange = useCallback((open: boolean, eventDetails: ContextMenuPrimitive.Root.ChangeEventDetails) => {

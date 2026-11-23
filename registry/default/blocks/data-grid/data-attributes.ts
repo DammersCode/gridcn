@@ -129,6 +129,8 @@ export const GRID_ATTR = {
   toolbar: "data-grid-toolbar",
   /** root.tsx and data-grid-toolbar/toolbar.tsx: this provider instance's id (a React `useId` value); scopes `data-grid-toolbar/search.tsx`'s mod+F capture to this grid, never a sibling grid. */
   instance: "data-grid-instance",
+  /** The panel of an open detail row; its value is the owning grid's instance id, and that grid ignores every event from inside it. */
+  detail: "data-grid-detail",
   /** data-grid-toolbar/columns-menu.tsx: the show/hide-columns dropdown menu content. */
   columnsMenu: "data-grid-columns-menu",
   /** data-grid-toolbar/filter-menu.tsx: the active-filter-count badge on the filter trigger button. */
@@ -178,6 +180,7 @@ export type GridAttrValue = {
   [GRID_ATTR.resizing]: "true";
   [GRID_ATTR.searchMatch]: "true";
   [GRID_ATTR.pinnedRow]: "true";
+  [GRID_ATTR.detail]: string;
 };
 
 /** Builds a `[data-grid-marker-cell]` / `[data-grid-pin-shadow="start"]` CSS-attribute-selector string for `querySelector`/`closest`. */

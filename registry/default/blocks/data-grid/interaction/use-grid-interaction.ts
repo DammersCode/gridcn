@@ -25,7 +25,7 @@ import {
   visualArrowKey,
 } from "../virtualization/direction";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
-import { isCellEditorEvent, markPortaledPointerDown, wasPortaledPointerDown } from "./portaled-events";
+import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown, wasPortaledPointerDown } from "./portaled-events";
 import { type RowRangeGesture } from "../selection/row-range-gesture";
 import { getInternalActions } from "../store/internal-actions";
 import { stepColumn } from "../store/group-positions";
@@ -375,7 +375,8 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   const lastKeyEvent = useRef<Event | null>(null);
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
-      if (isComposingKey(event)) return;
+      // A key from a nested grid or this grid's detail is theirs; portaled editor keys go on to the edit checks below.
+      if (isComposingKey(event) || isForeignEvent(event)) return;
       if (!MODIFIER_KEYS.has(event.key)) markSelectionPointer("keyboard");
       // Base UI mounts its popup container through a React portal, so React dispatches a popup keydown twice.
       if (lastKeyEvent.current === event.nativeEvent) return;
@@ -618,8 +619,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       if (
         (!pressed || pressed.col !== coord.col || pressed.row !== coord.row) &&
         !storeApi.getState().editing &&
-        event.currentTarget.contains(event.target as Node) &&
-        !(event.target as HTMLElement).closest(gridAttrSelector("cellEditor"))
+        !isCellEditorEvent(event)
       ) {
         actions.selectCellAt(coord);
       }
@@ -800,7 +800,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   const onRootPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
       const handle = (event.target as HTMLElement).closest<HTMLElement>(gridAttrSelector("selectionHandle"));
-      if (handle) {
+      if (handle && !isForeignEvent(event)) {
         beginSelectionHandleDrag(handle.getAttribute(GRID_ATTR.selectionHandle) === "start" ? "start" : "end", event);
         return;
       }
