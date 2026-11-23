@@ -43,12 +43,17 @@ export function isOwnEvent<TEvent extends { target: EventTarget | null }>(event:
   const target = event.target instanceof Node ? event.target : null;
   if (root === null || target === null) return false;
   const instanceId = root.getAttribute(GRID_ATTR.instance);
-  const detail = instanceId === null ? null : closestComposed(target, gridAttrSelector("detail", instanceId));
-  if (detail !== null && root.contains(detail)) return options.allowedKeys?.(event) === true;
+  if (instanceId !== null) {
+    const selector = gridAttrSelector("detail", instanceId);
+    // instance ids repeat across separate React roots, so the detail must also sit directly in this root
+    for (let detail = closestComposed(target, selector); detail !== null; detail = closestComposed(detail.parentNode, selector)) {
+      if (closestGridRoot(detail) === root) return options.allowedKeys?.(event) === true;
+    }
+  }
   return closestGridRoot(target) === root;
 }
 
-const isActivationKey =(event: ReactKeyboardEvent<HTMLElement>) =>
+const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
   (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 /** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger keeps only Enter and Space for its click. */

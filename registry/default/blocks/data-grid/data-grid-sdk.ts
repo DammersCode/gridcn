@@ -42,7 +42,6 @@ export { OverlayRect, type OverlayRectProps } from "./overlay-rect";
 export { safeSetPointerCapture } from "./interaction/safe-set-pointer-capture";
 export { pointerToCoord, type InteractionLayout } from "./interaction/use-grid-interaction";
 export { useDataGridContainer } from "./interaction/use-data-grid-container";
-export { closestGridRoot } from "./interaction/closest-grid-root";
 export { isOwnEvent, type OwnEventOptions } from "./interaction/event-ownership";
 
 export {

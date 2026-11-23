@@ -636,7 +636,7 @@ function ownsClipboardEvent(event: ClipboardEvent): boolean {
  * multiple grids on one page each own their own clipboard traffic, gated on focus being inside the
  * grid via roving tabindex; inactive while a cell is being edited (the editor owns its own
  * clipboard then), for events from an input or `contenteditable` that a cell renders, and for
- * events from a grid nested in a cell.
+ * events from a nested grid or from the grid's detail element.
  */
 export function useGridClipboard(options: UseGridClipboardOptions): void {
   const { rootRef, sanitizeFormulas } = options;

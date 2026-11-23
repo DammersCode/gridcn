@@ -1,9 +1,12 @@
 import { userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
 import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataGridApi } from "../data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
-import { GRID_ATTR, closestGridRoot, useDataGridInstanceId } from "../data-grid-sdk";
+import { GRID_ATTR, useDataGridInstanceId } from "../data-grid-sdk";
+import { closestGridRoot } from "../interaction/closest-grid-root";
 import type { DataChange } from "../types";
 import "@/app/global.css";
 
@@ -11,7 +14,20 @@ type Row = { id: string; name: string; note: string };
 
 const rows = (prefix: string): Row[] => [0, 1, 2].map((i) => ({ id: `${prefix}-${i}`, name: `${prefix} ${i}`, note: `note ${i}` }));
 
-const innerColumns = defineColumns<Row>()([{ id: "inner", header: "Inner", accessorKey: "name", type: "text" }]);
+// A detail element of the nested grid, carrying the nested grid's own instance id.
+function NestedDetailFixture() {
+  const instanceId = useDataGridInstanceId();
+  return (
+    <div {...{ [GRID_ATTR.detail]: instanceId }}>
+      <input data-testid="nested-detail-input" aria-label="Nested detail input" className="w-16" />
+    </div>
+  );
+}
+
+const innerColumns = defineColumns<Row>()([
+  { id: "inner", header: "Inner", accessorKey: "name", type: "text", width: 120 },
+  { id: "extra", header: "Extra", accessorKey: "note", type: "text", width: 120, renderCell: ({ rowId }) => (rowId === "inner-0" ? <NestedDetailFixture /> : null) },
+]);
 
 function mockDataChangeFn() {
   return vi.fn<(next: readonly Row[], change: DataChange<Row>) => void>();
@@ -30,6 +46,7 @@ async function renderHost() {
           widget
         </div>
         <input data-testid="detail-input" aria-label="Detail input" />
+        <div data-testid="detail-editable" aria-label="Detail editable" contentEditable suppressContentEditableWarning />
         <DataGrid
           ref={(api) => {
             apis.nested = api;
@@ -101,13 +118,17 @@ describe("event ownership of a detail element and a nested grid", () => {
     expect(spies.host).not.toHaveBeenCalled();
   });
 
-  it("keys typed in an input in the detail stay in the input", async () => {
+  it("Delete and cut in a contenteditable in the detail never clear the host selection", async () => {
     const { spies, hostState } = await renderHost();
-    const input = document.querySelector<HTMLInputElement>('[data-testid="detail-input"]')!;
-    input.focus();
-    await userEvent.keyboard("abc{ArrowDown}{Backspace}{Enter}");
+    const editable = document.querySelector<HTMLElement>('[data-testid="detail-editable"]')!;
+    editable.focus();
+    await userEvent.keyboard("abc{ArrowDown}{Delete}{Backspace}{Enter}");
+    const cut = new ClipboardEvent("cut", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
+    editable.dispatchEvent(cut);
+    await new Promise((r) => setTimeout(r, 0));
 
-    expect(input.value).toBe("ab");
+    expect(editable.textContent).toContain("ab");
+    expect(cut.clipboardData!.getData("text/plain")).toBe("");
     expect(hostState().activeCell).toEqual({ row: 1, col: 0 });
     expect(hostState().editing).toBeNull();
     expect(spies.host).not.toHaveBeenCalled();
@@ -120,10 +141,14 @@ describe("event ownership of a detail element and a nested grid", () => {
     const pasted = new DataTransfer();
     pasted.setData("text/plain", "Pasted");
     widget.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: pasted }));
+    const cut = new ClipboardEvent("cut", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
+    widget.dispatchEvent(cut);
     await new Promise((r) => setTimeout(r, 0));
 
     expect(copy.clipboardData!.getData("text/plain")).toBe("");
     expect(copy.defaultPrevented).toBe(false);
+    expect(cut.clipboardData!.getData("text/plain")).toBe("");
+    expect(cut.defaultPrevented).toBe(false);
     expect(spies.host).not.toHaveBeenCalled();
   });
 
@@ -159,5 +184,89 @@ describe("event ownership of a detail element and a nested grid", () => {
     await userEvent.keyboard("{Delete}");
     expect(spies.host).toHaveBeenCalledTimes(1);
     expect(spies.nested).not.toHaveBeenCalled();
+  });
+
+  it("a touch context menu keeps its native menu in the detail and in a nested grid's detail, but not on a host cell", async () => {
+    const { hostCell } = await renderHost();
+    const touchMenu = () => new PointerEvent("contextmenu", { bubbles: true, cancelable: true, pointerType: "touch" });
+    const inDetail = touchMenu();
+    document.querySelector('[data-testid="detail-input"]')!.dispatchEvent(inDetail);
+    const nestedInput = document.querySelector('[data-testid="nested-detail-input"]')!;
+    const reachedNestedInput = vi.fn();
+    nestedInput.addEventListener("contextmenu", reachedNestedInput);
+    const inNestedDetail = touchMenu();
+    nestedInput.dispatchEvent(inNestedDetail);
+    const onHostCell = touchMenu();
+    hostCell(2).dispatchEvent(onHostCell);
+
+    expect(inDetail.defaultPrevented).toBe(false);
+    expect(inNestedDetail.defaultPrevented).toBe(false);
+    expect(reachedNestedInput).toHaveBeenCalledTimes(1);
+    expect(onHostCell.defaultPrevented).toBe(true);
+  });
+});
+
+describe("event ownership when a nested grid in a separate React root repeats the host's instance id", () => {
+  it("leaves the nested grid's keys and context menu to it", async () => {
+    const hostApi = { current: null as DataGridApi<Row> | null };
+    const nestedApi = { current: null as DataGridApi<Row> | null };
+
+    function SeparateRoot() {
+      const ref = useRef<HTMLDivElement>(null);
+      useEffect(() => {
+        const root = createRoot(ref.current!);
+        root.render(
+          <DataGrid
+            ref={(api) => {
+              nestedApi.current = api;
+            }}
+            data={rows("inner")}
+            columns={innerColumns}
+            getRowId={(r) => r.id}
+            className="h-[140px]"
+          />,
+        );
+        return () => queueMicrotask(() => root.unmount());
+      }, []);
+      return <div ref={ref} className="w-full" />;
+    }
+
+    const columns = defineColumns<Row>()([
+      { id: "name", header: "Name", accessorKey: "name", type: "text", width: 140 },
+      { id: "note", header: "Note", accessorKey: "note", type: "text", width: 320, renderCell: ({ rowId }) => (rowId === "host-0" ? <SeparateRoot /> : null) },
+    ]);
+    await render(
+      <DataGridProvider
+        ref={(api) => {
+          hostApi.current = api;
+        }}
+        data={rows("host")}
+        columns={columns}
+        getRowId={(r) => r.id}
+      >
+        <DataGridContextMenu>
+          <DataGridRoot className="h-[700px]" rowHeight={200}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    await expect.poll(() => hostApi.current !== null && nestedApi.current !== null).toBe(true);
+    const [hostRoot, nestedRoot] = document.querySelectorAll(`[${GRID_ATTR.instance}]`);
+    nestedRoot!.setAttribute(GRID_ATTR.instance, hostRoot!.getAttribute(GRID_ATTR.instance)!);
+    const hostCell = [...hostRoot!.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="name"]')].find((cell) => cell.textContent === "host 1")!;
+    const nestedCell = [...nestedRoot!.querySelectorAll<HTMLElement>('[role="gridcell"]')].find((cell) => cell.textContent === "inner 0")!;
+    await userEvent.click(hostCell);
+    await expect.poll(() => hostApi.current!.store.getState().activeCell).toEqual({ row: 1, col: 0 });
+
+    await userEvent.click(nestedCell);
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => nestedApi.current!.store.getState().activeCell).toEqual({ row: 1, col: 0 });
+    rightClick(nestedCell);
+    await new Promise((r) => setTimeout(r, 100));
+
+    expect(hostApi.current!.store.getState().activeCell).toEqual({ row: 1, col: 0 });
+    expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
   });
 });

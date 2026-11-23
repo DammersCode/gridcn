@@ -285,6 +285,17 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     });
     expect(innerRun).toHaveBeenCalledTimes(1);
     expect(outerRun).not.toHaveBeenCalled();
+
+    const outerGrid = screen.getAllByRole("grid")[0]!;
+    const outerEvent = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
+    act(() => {
+      outerGrid.dispatchEvent(outerEvent);
+    });
+    act(() => {
+      outerGrid.dispatchEvent(outerEvent);
+    });
+    expect(outerRun).toHaveBeenCalledTimes(1);
+    expect(innerRun).toHaveBeenCalledTimes(1);
   });
 
   it("a commands entry named typeToReplace dev-warns the shadow and takes over an explicit binding", () => {

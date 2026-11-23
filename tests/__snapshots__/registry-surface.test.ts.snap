@@ -118,7 +118,6 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "buildRollback",
   "candidateRowIds",
   "cellLayer",
-  "closestGridRoot",
   "columnLabelText",
   "combineRects",
   "computeVisibleColumns",
