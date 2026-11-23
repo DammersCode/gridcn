@@ -8,7 +8,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, GRID_ROLE_SELECTOR, closestGridRoot, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, pluginCellMenuItems, rowAtViewRow, rowIdAtViewRow, useDataGridInstanceId, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, pluginCellMenuItems, rowAtViewRow, rowIdAtViewRow, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { resolveContextMenuTarget, type ContextMenuTarget } from "./resolve-context-menu-target";
 import { isCellInSelection } from "./selection-queries";
 import {
@@ -27,7 +27,8 @@ import { useHasCreateRow, useHasDuplicateRow } from "./has-row-op";
 type CellTarget = Extract<ContextMenuTarget, { kind: "cell" }> & { rowId: string; group?: true };
 type MenuTarget = CellTarget | Extract<ContextMenuTarget, { kind: "header" }>;
 
-const TEXT_ENTRY_SELECTOR = `input, textarea, select, [contenteditable]:not([contenteditable="false"]), ${gridAttrSelector("cellEditor")}`;
+const GRID_ROOT_SELECTOR = `:is(${GRID_ROLE_SELECTOR})${gridAttrSelector("instance")}`;
+const TEXT_ENTRY_SELECTOR =`input, textarea, select, [contenteditable]:not([contenteditable="false"]), ${gridAttrSelector("cellEditor")}`;
 
 function rowIdsOfViewRows(state: DataGridReadState, viewRows: readonly number[]): string[] {
   const ids: string[] = [];
@@ -135,7 +136,6 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
   const { className, children, getCellMenuItems, getHeaderMenuItems } = props;
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
-  const instanceId = useDataGridInstanceId();
   const [target, setTarget] = useState<MenuTarget | null>(null);
   const targetRef = useRef<MenuTarget | null>(null);
   // Lives here (not in the menu content) because the content portals and unmounts on close —
@@ -154,8 +154,8 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
   const onContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLDivElement> & { preventBaseUIHandler: () => void }) => {
       // Portaled popups (find panel, filter popover), nested grids, and the grid's details keep the browser menu, as does any text-entry target.
-      const root = closestGridRoot(event.target as Node);
-      const foreign = root?.getAttribute(GRID_ATTR.instance) !== instanceId || !isOwnEvent(event, root);
+      // the first grid root in the trigger is this grid's; a nested grid's root comes after it in tree order
+      const foreign = !isOwnEvent(event, event.currentTarget.querySelector(GRID_ROOT_SELECTOR));
       // Base UI's trigger also cancels the native menu in a document listener, so the event stops at the React root.
       const leaveToBrowser = () => {
         event.preventBaseUIHandler();
@@ -193,7 +193,7 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
         actions.selectCellAt({ row: next.row, col: next.col });
       }
     },
-    [actions, getHeaderMenuItems, instanceId, storeApi],
+    [actions, getHeaderMenuItems, storeApi],
   );
 
   const onOpenChange = useCallback((open: boolean, eventDetails: ContextMenuPrimitive.Root.ChangeEventDetails) => {
