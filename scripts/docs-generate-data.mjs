@@ -84,6 +84,7 @@ export const FEATURE_SINCE = {
   "1.2.0": ["find-replace", "filter-values", "column-groups", "touch"],
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
+  Unreleased: ["tree-data"],
 };
 
 const F = (guide, reference, item) => ({ item, guide, reference });
@@ -98,6 +99,7 @@ export const FEATURES = {
   "row-ids": F(["/docs/learning-path/define-columns"], ["/docs/components-props/data-grid-props#rows-and-ids"]),
   counts: F(["/docs/server-pagination/load-rows-page"], ["/docs/contracts/server-rows-contract"]),
   grouping: F(["/docs/data-modes/data-mode-support#parity-grouping", "Data mode support"], ["/docs/data-modes/data-mode-support"]),
+  "tree-data": F(["/docs/data-modes/data-mode-support#parity-tree-data", "Data mode support"], ["/docs/data-modes/data-mode-support"]),
   "server-pivot": F(["/docs/rows-pages-menus/pivot"], ["/docs/components-props/data-grid-props#all-props"]),
   "pinned-rows": F(["/docs/rows-pages-menus/pinned-rows"], ["/docs/add-options/rows-pages-menus/pinned-rows-options"], "data-grid-pinned-rows"),
   "server-aggregate": F(["/docs/data-modes/show-server-totals"], ["/docs/add-options/rows-pages-menus/pinned-rows-options"], "data-grid-pinned-rows"),

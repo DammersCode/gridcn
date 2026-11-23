@@ -56,6 +56,7 @@ Props of DataGrid, DataGridProvider.
 | `filterMode` | Who filters: `"client"` filters `data`, `"server"` only tracks the filters. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-filtermode) |
 | `filterState` | The filter tree, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-filterstate) |
 | `gateTimeoutMs` | Aborts an async gate that has not settled after this many ms. Default: off. | [Gate cancellation and timeouts](/docs/editing-cells/cancel-async-gates#gate-timeout) |
+| `getParentId` | The id of the parent row of `row`. `null`, `undefined`, and `""` make it a root. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `getRowId` | Stable, unique id of a row. | [DataGrid props](/docs/components-props/data-grid-props#rows-and-ids) |
 | `groupBy` | Controlled group columns, outermost first. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `groupLayout` | The group rows of a server grid, laid out by the server hook. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
@@ -84,6 +85,7 @@ Props of DataGrid, DataGridProvider.
 | `sortMode` | Who sorts: `"client"` sorts `data`, `"server"` only tracks the sort. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortmode) |
 | `sortState` | The sort, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortstate) |
 | `totalRowCount` | Declares that `data` is a window of a larger result of this many rows. `null` means the size is unknown. | [Server rows contract](/docs/contracts/server-rows-contract) |
+| `treeColumn` | The column whose cells show the indent and the expand toggle of a tree. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `validateRow` | Validates a whole row once after a write gesture commits. The row already has every cell of the gesture applied. | [Row validation and async checks](/docs/editing-cells/validate-rows-cross-field) |
 
 ## Root props [#root-props]

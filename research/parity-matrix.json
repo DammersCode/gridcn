@@ -637,6 +637,67 @@
       }
     },
     {
+      "id": "tree-data",
+      "feature": "Tree data",
+      "options": [
+        "getParentId",
+        "treeColumn"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "gap",
+          "track": "3c",
+          "note": "Under totalRowCount (useDataGridServerRows) the grid shows the rows flat with a development warning; server children follow."
+        },
+        "Z": {
+          "status": "gap",
+          "track": "3c",
+          "note": "Under totalRowCount (useDataGridServerRows) the grid shows the rows flat with a development warning; server children follow."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx"
+          ]
+        }
+      }
+    },
+    {
       "id": "server-pivot",
       "feature": "Pivot",
       "options": [

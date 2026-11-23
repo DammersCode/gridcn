@@ -22,7 +22,7 @@ A grid feature can behave differently on a local array, on server pages and on s
 
 ## Matrix
 
-<ParityLegend statuses={["supported","n/a"]} />
+<ParityLegend statuses={["supported","gap","n/a"]} />
 
 <div className="max-w-full overflow-x-auto">
 {/* lint-ok: generated matrix */}
@@ -135,6 +135,17 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+    </tr>
+    <tr id="parity-tree-data">
+      <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal">Tree data</th>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="gap" note={"Under totalRowCount (useDataGridServerRows) the grid shows the rows flat with a development warning; server children follow."} /></td>
+      <td className="text-center"><ParityCell status="gap" note={"Under totalRowCount (useDataGridServerRows) the grid shows the rows flat with a development warning; server children follow."} /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
@@ -707,6 +718,10 @@ On the server, `query.selection` counts the rows of a `DataGridSelectedRows` val
 ### Row count
 
 A development warning names `totalRowCount` above the loaded rows under a client sort or filter. It never fires when `sortMode` and `filterMode` are both server.
+
+### Tree data
+
+**PS, Z**: Gap (3c): Under totalRowCount (useDataGridServerRows) the grid shows the rows flat with a development warning. Server children follow.
 
 ### Pivot
 
