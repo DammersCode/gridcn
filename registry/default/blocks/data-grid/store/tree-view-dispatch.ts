@@ -4,7 +4,7 @@ import type { CellAccessor } from "../sort-filter/build-view-index";
 import { buildTreeSiblings, flattenTree, type TreeSiblings } from "../sort-filter/build-tree-view";
 import { EXPANDED, NO_GROUPS } from "./group-state";
 import type { RowIndexCache } from "./row-index";
-import { serverTreeRowHasChildren, type ServerTreeInput } from "./server-tree-view";
+import { serverTreeRowHasChildren } from "./server-tree-view";
 import { buildTreeIndex, type TreeIndex } from "./tree-index";
 import { treeViewShape } from "./tree-shape";
 import type { DataGridStoreState } from "./types";

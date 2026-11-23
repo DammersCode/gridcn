@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { COLLAPSED, expandedTest, groupIdOf, holeRowId, isDev, normalizeExpanded, pivotSorts, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { COLLAPSED, expandedTest, groupIdOf, holeRowId, isDev, normalizeExpanded, pivotSorts, type ExpandedState, type ServerGroupLayout, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, createGroupStore, evictBlock, evictPivotCells, landGroups, landPivotGroups, landRows, layoutView, listFor, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
@@ -11,6 +11,7 @@ import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerRowsRequest, ty
 import { unionIds, useRefreshGuard } from "./refresh-guard";
 import { groupSaveScope } from "./group-save-scope";
 import { useSaveRefresh, type SaveRefreshPolicy, type SaveRefreshReport } from "./save-refresh";
+import { clearOpenFailures, closeFailedParent, layoutTreeView, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, positiveInteger } from "./scroll-core";
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
@@ -25,14 +26,15 @@ const MAX_PIVOT_BLOCK_SIZE = 200;
 const MAX_PIVOT_LEVELS = 4;
 const NO_GROUPS: readonly string[] = [];
 
-/** The open groups of a grouped server source. */
-export type UseDataGridServerRowsGroupOptions = {
-  /** Controls the open groups; pair it with `onExpandedChange`. Only `mode: "collapsed"` applies: the server lists the children of an open group, so every other group stays closed. */
+/** The open groups of a grouped server source, and the open parents of a tree. */
+export type UseDataGridServerRowsGroupOptions<TData = unknown> = {
+  /** Controls the open groups or tree parents; pair it with `onExpandedChange`. Only `mode: "collapsed"` applies: the server lists the children of an open group or parent, so every other one stays closed. */
   expanded?: ExpandedState;
   /** Seeds the open groups once. Default: every group closed. */
   defaultExpanded?: ExpandedState;
   onExpandedChange?: (next: ExpandedState) => void;
-} & ServerPivotOptions;
+} & ServerPivotOptions &
+  UseDataGridServerRowsTreeOptions<TData>;
 
 type Flight = { list: GroupList<never>; block: number; controller: AbortController; ids: ReadonlySet<string> | null; mark: number };
 type Failure = { listId: string; error: unknown };
@@ -63,6 +65,7 @@ type Engine<TData> = ReturnType<typeof createEngine<TData>>;
 type ViewState<TData> = GroupView<TData> & { loading: boolean; groupCount: number | null; pivotHold?: PivotHold; laidFor?: readonly string[]; held?: true };
 
 const emptyView = <TData,>(): ViewState<TData> => ({ data: [], slots: [], owners: [], offsets: [], leafCount: 0, holes: 0, loading: false, groupCount: null });
+const EMPTY_TREE: ServerTreeLayout = { level: new Int32Array(0), posInSet: new Int32Array(0), setSize: new Int32Array(0), expandable: new Uint8Array(0), expanded: new Uint8Array(0), parentViewRow: new Int32Array(0), status: [] };
 
 const pivotOf = <TData,>(store: GroupStore<TData>) => (store.pivot?.layout ? { pivotHold: store.pivot } : null);
 
@@ -99,10 +102,10 @@ function requestSpecOf(spec: ServerSpec, pivot: string | null): ServerSpec {
 }
 
 /** Whether the options opt in to grouping; read once per hook, so the choice holds for its life. */
-export function groupsEnabled(options: { spec?: { groupBy?: unknown }; defaultSpec?: unknown; expanded?: unknown; defaultExpanded?: unknown; onExpandedChange?: unknown }): boolean {
+export function groupsEnabled(options: { spec?: { groupBy?: unknown }; defaultSpec?: unknown; expanded?: unknown; defaultExpanded?: unknown; onExpandedChange?: unknown; hasChildren?: unknown; getParentId?: unknown }): boolean {
   const seed = options.defaultSpec;
   const seeded = typeof seed === "object" && seed !== null && (seed as { groupBy?: unknown }).groupBy !== undefined;
-  return options.spec?.groupBy !== undefined || seeded || options.expanded !== undefined || options.defaultExpanded !== undefined || options.onExpandedChange !== undefined;
+  return options.spec?.groupBy !== undefined || seeded || options.expanded !== undefined || options.defaultExpanded !== undefined || options.onExpandedChange !== undefined || treeEnabled(options);
 }
 
 /**
@@ -117,6 +120,8 @@ export function useGroupBlocks<TData, TCursor = never>(
 ) {
   const { spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot: pivotSpec, onPivotChange } = specState;
   const groupBy = spec.groupBy ?? NO_GROUPS;
+  const [treeMode] = useState(() => treeEnabled(options));
+  const treeStore = treeMode && groupBy.length === 0;
   const pivot = pivotColumnOf(spec);
   // Under pivot a page is one block, so the pager, the window, and the requests all count pages of the clamped size.
   const pivotSizes = useMemo(() => pivotPageSizes(pagesIn?.pageSizeOptions), [pagesIn?.pageSizeOptions]);
@@ -135,13 +140,13 @@ export function useGroupBlocks<TData, TCursor = never>(
   });
   const [error, setError] = useState<unknown>(null);
   const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, streamUpdateRow, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true });
-  const { pager, plugins: pagerPlugins } = useGroupPager(pages, view.groupCount);
+  const { pager, plugins: pagerPlugins } = useGroupPager(pages, view.groupCount, treeStore ? "roots" : "groups");
   const seedRef = useRef(seed);
 
   const pivotHold = view.pivotHold;
-  const live = useRef({ options, spec, requestSpec, pivot, pivotHold, expanded, groupBy, active, pages, engineKey });
+  const live = useRef({ options, spec, requestSpec, pivot, pivotHold, expanded, groupBy, active, pages, engineKey, treeStore, setExpanded });
   useLayoutEffect(() => {
-    live.current = { options, spec, requestSpec, pivot, pivotHold, expanded, groupBy, active, pages, engineKey };
+    live.current = { options, spec, requestSpec, pivot, pivotHold, expanded, groupBy, active, pages, engineKey, treeStore, setExpanded };
   });
   const engineRef = useRef<Engine<TData> | null>(null);
   const getEngine = useCallback((): Engine<TData> => {
@@ -193,7 +198,11 @@ export function useGroupBlocks<TData, TCursor = never>(
     const states = new Map<string, "loading" | "failed">();
     for (const { listId } of getEngine().failed.values()) states.set(listId, "failed");
     for (const { list } of getEngine().flight.values()) if (!states.has(list.id)) states.set(list.id, "loading");
-    const laid = layoutView(store, expandedTest(live.current.expanded), (id) => states.get(id), pageWindowOf(livePages(store)), { onCapped: () => warn("view-cap", `the open groups hold more than ${MAX_ROW_COUNT} view rows; the view stops at ${MAX_ROW_COUNT}. Collapse a group or add a filter`) });
+    const onCapped = () => warn("view-cap", `the open groups hold more than ${MAX_ROW_COUNT} view rows; the view stops at ${MAX_ROW_COUNT}. Collapse a group or add a filter`);
+    const { spec: shownSpec, options: { hasChildren = () => false } } = live.current;
+    const isOpen = expandedTest(live.current.expanded);
+    const statusOf = (id: string) => states.get(id);
+    const laid = store.tree ? layoutTreeView(store, { isOpen, statusOf, hasChildren, openAll: shownSpec.filters.length > 0 || (shownSpec.searchText ?? "").trim() !== "", topWindow: pageWindowOf(livePages(store)), onCapped, warn }) : layoutView(store, isOpen, statusOf, pageWindowOf(livePages(store)), { onCapped });
     const engine = getEngine();
     // Group rows are `undefined`, so a landing that only fills groups keeps the array and the grid sees no data change.
     const data = engine.view && sameRows(engine.view.data, laid.data) ? engine.view.data : laid.data;
@@ -229,6 +238,8 @@ export function useGroupBlocks<TData, TCursor = never>(
 
   const fail = (key: string, list: GroupList<TData>, error: unknown) => {
     getEngine().failed.set(key, { listId: list.id, error: error ?? new Error("fetchRows rejected") });
+    const closed = closeFailedParent(live.current.expanded, list.id);
+    if (closed) live.current.setExpanded(closed);
     syncError();
     const { onError } = live.current.options;
     if (onError) isolate("onError", () => onError(error));
@@ -275,6 +286,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
     const rows = displaced.size === 0 || guarded === null ? pushed : pushed.map((row, index) => (row !== undefined && guarded.has(idOf(row, range.start + index)) ? ((displaced.get(idOf(row, range.start + index)) as TData | undefined) ?? row) : row));
     landRows(store, list, flight.block, rows, count, stamp, (existing, offset) => guarded?.has(idOf(existing, offset)) === true);
+    if (store.tree) landTreeRows(list, rows, range.start);
     if (getEngine().flight.size === 0) for (const id of displaced.keys()) if (!protectedRows()?.has(id) && !heldEdits.has(id)) displaced.delete(id);
     return null;
   };
@@ -307,15 +319,24 @@ export function useGroupBlocks<TData, TCursor = never>(
     schedulePublish();
   };
 
+  const landTreeRows = (list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number) => {
+    const { getParentId } = live.current.options;
+    const foreign = getParentId && rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null));
+    if (foreign) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent");
+    if (list.id === "") getEngine().store!.leafCount = list.count;
+  };
+
   const fetchBlock = (list: GroupList<TData>, block: number) => {
     const key = `${list.id}|${block}`;
     const size = blockSize();
     const start = block * size;
-    const range = { start, end: list.count === null ? start + size : Math.max(start, Math.min(start + size, list.count)) };
+    // A tree list asks for a whole block: a write that moved a row in grows the list past its last count.
+    const range = { start, end: list.count === null || getEngine().store?.tree ? start + size : Math.max(start, Math.min(start + size, list.count)) };
     const controller = new AbortController();
     const flight: Flight = { list: list as unknown as GroupList<never>, block, controller, ids: savingRows(), mark: saveMark() };
     getEngine().flight.set(key, flight);
-    const base: ServerRowsRequest<TCursor> = { spec: live.current.requestSpec, ...range, cursor: undefined, reason: getEngine().reason, signal: controller.signal, groupPath: list.path, childKind: list.kind };
+    const where = getEngine().store?.tree ? { tree: { parentId: list.parentId ?? null } } : { groupPath: list.path, childKind: list.kind };
+    const base: ServerRowsRequest<TCursor> = { spec: live.current.requestSpec, ...range, cursor: undefined, reason: getEngine().reason, signal: controller.signal, ...where };
     const request = live.current.pages ? { ...base, page: block + 1, pageSize: size } : base;
     const settled = () => getEngine().flight.get(key)?.controller === controller && !controller.signal.aborted;
     new Promise<unknown>((resolve) => resolve(live.current.options.fetchRows(request))).then(
@@ -354,7 +375,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     // The view still shows the held set of the first seed; re-seeding keeps it, so its identity holds across mount and StrictMode.
     const seeded = pending?.key === key ? seedGroupStore<TData>(pending.answer, by, blockSize(), (paging?.page ?? 1) - 1, live.current.spec.aggregates ?? [], columnId ?? undefined, shown, warn) : null;
     if (seeded) return seeded;
-    const store = createGroupStore<TData>(by, blockSize(), columnId !== null);
+    const store = createGroupStore<TData>(by, blockSize(), columnId !== null, live.current.treeStore ? { idOf } : undefined);
     // The shown held set stays until the first answer of the new spec lands, so the header never flips to the source columns.
     if (store.pivot && shown?.layout && live.current.options.enableHold !== false) store.pivot = { ...shown, pending: true };
     return store;
@@ -436,6 +457,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     const total = report.saved + report.rejected + report.failed;
     const scope = report.rejected + report.failed > 0 || total > report.changes.length ? "all" : groupSaveScope(report.changes, live.current.spec);
     if (!store || scope === "all") return refreshFor("save");
+    if (store.tree) return refreshTreeLists(store, report);
     if (scope === "none") return;
     const index = engine.idIndex ?? indexRows(store, idOf);
     engine.idIndex = index;
@@ -484,8 +506,20 @@ export function useGroupBlocks<TData, TCursor = never>(
     schedulePublish();
   };
 
+  const refreshTreeLists = (store: GroupStore<TData>, report: SaveRefreshReport) => {
+    const index = getEngine().idIndex ?? indexRows(store, idOf);
+    getEngine().idIndex = index;
+    const lists = treeSaveLists(report.changes as DataChange<TData>[], index, (row, rowId) => live.current.options.getParentId?.(row, index.get(rowId)?.offset ?? 0) || null);
+    if (lists === "all") return refreshFor("save");
+    getEngine().reason = "save";
+    for (const id of lists) for (const block of store.lists.get(id)?.blocks.keys() ?? []) getEngine().stale.add(`${id}|${block}`);
+    pump();
+  };
+
   const retryFailed = () => {
     const engine = getEngine();
+    const reopened = reopenFailedParents(live.current.expanded, engine.failed);
+    if (reopened) live.current.setExpanded(reopened);
     engine.failed.clear();
     syncError();
     engine.reason = "retry";
@@ -589,6 +623,10 @@ export function useGroupBlocks<TData, TCursor = never>(
   }, [engineKey, active]);
 
   useEffect(() => {
+    if ((options.hasChildren === undefined) !== (options.getParentId === undefined)) warn("tree-half", "a server tree needs both hasChildren and getParentId; with one of them the rows show flat");
+  }, [options.hasChildren, options.getParentId, warn]);
+
+  useEffect(() => {
     if (active && options.source === "sequential") warn("sequential", 'source: "sequential" has no effect while grouped: groups load by offset. Use source: "random" (or omit it) with groupBy.');
   }, [active, options.source, warn]);
 
@@ -617,6 +655,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (!getEngine().store) return;
     if (shownPage.current !== pages?.page && shownRows.current > 0 && live.current.options.enableHold !== false) getEngine().holding = true;
     shownPage.current = pages?.page;
+    clearOpenFailures(getEngine().failed, expandedTest(expanded));
     apiRef.current.publish();
     apiRef.current.pumpSoon(true);
   }, [expanded, pages?.page, getEngine]);
@@ -654,7 +693,8 @@ export function useGroupBlocks<TData, TCursor = never>(
   const plugins = useMountedPlugins(ownPlugins, options.plugins);
   const getRowId = useCallback((row: TData, index: number) => (row === undefined ? holeRowId(index) : live.current.options.getRowId(row, index)), []);
   const pivotable = (spec.aggregates?.length ?? 0) > 0 && groupBy.length <= MAX_PIVOT_LEVELS;
-  const groupLayout = useMemo<ServerGroupLayout>(() => ({ rows: view.slots, leafCount: view.leafCount, ...(view.pivotHold?.layout ? { pivot: view.pivotHold.layout } : null), ...(pivotable ? null : { pivotable: false as const }) }), [view, pivotable]);
+  const treeShown = treeMode && (view.laidFor ?? groupBy).length === 0;
+  const groupLayout = useMemo<ServerGroupLayout>(() => ({ rows: view.slots, leafCount: view.leafCount, ...(view.pivotHold?.layout ? { pivot: view.pivotHold.layout } : null), ...(pivotable ? null : { pivotable: false as const }), ...(treeShown ? { tree: view.tree ?? EMPTY_TREE } : null) }), [view, pivotable, treeShown]);
 
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
@@ -686,8 +726,9 @@ export function useGroupBlocks<TData, TCursor = never>(
       groupMode: "server",
       ...(view.held ? { serverHeld: true as const } : null),
       groupLayout,
+      ...(treeShown ? { getParentId: options.getParentId } : null),
     }),
-    [view, getRowId, onDataChange, onSave, onRenderedRowsChange, spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, plugins, groupBy, onGroupByChange, pivotSpec, onPivotChange, expanded, setExpanded, groupLayout],
+    [view, getRowId, onDataChange, onSave, onRenderedRowsChange, spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, plugins, groupBy, onGroupByChange, pivotSpec, onPivotChange, expanded, setExpanded, groupLayout, treeShown, options.getParentId],
   );
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);

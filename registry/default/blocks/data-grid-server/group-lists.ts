@@ -1,12 +1,14 @@
-import { groupIdOf, groupKeyText, type GroupPathSegment, type ServerAggregate, type ServerGroupSlot, type ServerPivotLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { groupIdOf, groupKeyText, type GroupPathSegment, type ServerAggregate, type ServerGroupSlot, type ServerPivotLayout, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_ROW_COUNT } from "./read-answer";
 import type { ReadGroupsAnswer, ServerGroupRow } from "./read-groups-answer";
 import { readPivotAnswer } from "./read-pivot-answer";
 
-/** The children of one group: its groups of the next level, or its rows. The top level has the id `""`. */
+/** The children of one group: its groups of the next level, or its rows. The top level has the id `""`; a tree child list has the id `tree:<parentId>`. */
 export type GroupList<TData> = {
   id: string;
   path: readonly GroupPathSegment[];
+  /** The parent row of a tree child list. */
+  parentId?: string;
   kind: "groups" | "rows";
   /** `null` until the server answered the top level. */
   count: number | null;
@@ -23,8 +25,11 @@ export type PivotGroupRow = ServerGroupRow & { cells?: Float64Array };
 /** The held set of a pivot store. `pending` makes the next landing set it again. */
 export type PivotHold = { layout: ServerPivotLayout | null; ids: readonly string[]; pending: boolean };
 
-/** Every list of an open or loaded group, by group id. `pivot` is present only under pivot. */
-export type GroupStore<TData> = { groupBy: readonly string[]; blockSize: number; lists: Map<string, GroupList<TData>>; leafCount: number | null; pivot?: PivotHold };
+/** The row ids of a tree store: every list holds rows, and a row opens the list `tree:<row id>`. */
+export type TreeHold<TData> = { idOf: (row: TData, offset: number) => string };
+
+/** Every list of an open or loaded group, by group id. `pivot` is present only under pivot, `tree` only for a tree. */
+export type GroupStore<TData> = { groupBy: readonly string[]; blockSize: number; lists: Map<string, GroupList<TData>>; leafCount: number | null; pivot?: PivotHold; tree?: TreeHold<TData> };
 
 /** The view rows of the open lists, in order, and where each one lives. */
 export type GroupView<TData> = {
@@ -36,9 +41,14 @@ export type GroupView<TData> = {
   offsets: number[];
   leafCount: number;
   holes: number;
+  /** The tree rows of a tree store. */
+  tree?: ServerTreeLayout;
 };
 
-export const createGroupStore = <TData>(groupBy: readonly string[], blockSize: number, pivot = false): GroupStore<TData> => ({ groupBy, blockSize, lists: new Map(), leafCount: null, ...(pivot ? { pivot: { layout: null, ids: [], pending: true } } : null) });
+export const createGroupStore = <TData>(groupBy: readonly string[], blockSize: number, pivot = false, tree?: TreeHold<TData>): GroupStore<TData> => ({ groupBy, blockSize, lists: new Map(), leafCount: null, ...(pivot ? { pivot: { layout: null, ids: [], pending: true } } : null), ...(tree ? { tree } : null) });
+
+/** The id of the tree list that holds the children of the row `parentId`. */
+export const treeListId = (parentId: string) => `tree:${parentId}`;
 
 /** Most pivot cells a store holds: 8,000,000 B of `Float64Array`s, which leaves the group rows room under 16 MB. */
 export const MAX_PIVOT_CELLS = 1_000_000;
@@ -155,13 +165,20 @@ export function evictPivotCells<TData>(store: GroupStore<TData>, keep: (listId: 
   }
 }
 
-/** Unloads a block. Under pivot a group with a child list keeps its row without cells, so its open children keep their view rows. */
+/**
+ * Unloads a block. Under pivot a group with a child list keeps its row without cells, and in a tree a row with a child list
+ * stays, so open children keep their view rows. The block reloads when its rows come into view again.
+ */
 export function evictBlock<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number) {
   if (!list.blocks.delete(block)) return;
   const start = block * store.blockSize;
   const end = Math.min(start + store.blockSize, list.entries.length);
   const parent = store.pivot && list.kind === "groups";
-  for (let offset = start; offset < end; offset++) list.entries[offset] = parent ? shellOf(store, list, list.entries[offset] as PivotGroupRow | undefined) : undefined;
+  for (let offset = start; offset < end; offset++) list.entries[offset] = parent ? shellOf(store, list, list.entries[offset] as PivotGroupRow | undefined) : treeParentOf(store, list.entries[offset] as TData | undefined, offset);
+}
+
+function treeParentOf<TData>(store: GroupStore<TData>, row: TData | undefined, offset: number): TData | undefined {
+  return store.tree && row !== undefined && store.lists.has(treeListId(store.tree.idOf(row, offset))) ? row : undefined;
 }
 
 function shellOf<TData>(store: GroupStore<TData>, list: GroupList<TData>, group: PivotGroupRow | undefined): PivotGroupRow | undefined {

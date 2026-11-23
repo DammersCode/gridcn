@@ -42,14 +42,14 @@ export function seedGroupStore<TData>(answer: unknown, groupBy: readonly string[
   }
 }
 
-/** The pager of a grouped pages source: a page counts top-level groups. Inert (no count) without `pages`. */
-export function useGroupPager(pages: GroupPagesConfig | undefined, groupCount: number | null): { pager: DataGridPaginationControls; plugins: ReturnType<typeof useDataGridServerPager>["gridProps"]["plugins"] } {
+/** The pager of a grouped pages source: a page counts top-level groups, or the roots of a tree. Inert (no count) without `pages`. */
+export function useGroupPager(pages: GroupPagesConfig | undefined, groupCount: number | null, unit: "groups" | "roots" = "groups"): { pager: DataGridPaginationControls; plugins: ReturnType<typeof useDataGridServerPager>["gridProps"]["plugins"] } {
   const { pager, gridProps } = useDataGridServerPager({
     page: pages?.page ?? 1,
     pageSize: pages?.pageSize ?? 1,
     pageSizeOptions: pages?.pageSizeOptions ?? DEFAULT_PAGE_SIZES,
     totalRowCount: pages ? groupCount : null,
-    unit: "groups",
+    unit,
     onPageChange: pages?.onPageChange ?? noop,
     onPageSizeChange: pages?.onPageSizeChange,
   });
