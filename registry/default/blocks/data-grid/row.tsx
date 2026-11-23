@@ -43,7 +43,7 @@ export type DataGridRowProps = {
   classNameRevision?: number;
   /** Forwarded to each cell; see {@link DataGridRowProps.getRowClassName}. */
   getCellClassName?: CellClassNameReader;
-  /** Set only while the rows are grouped: the level, 1-based position, and size of this row inside its group (`aria-level`, `aria-posinset`, `aria-setsize`; the position also numbers the row marker). Plain numbers keep the memoized row stable. */
+  /** Set only while the view has a row hierarchy: the level, 1-based position, and size of this row inside its parent (`aria-level`, `aria-posinset`, `aria-setsize`; the position also numbers the row marker). Plain numbers keep the memoized row stable. */
   groupLevel?: number;
   groupPosInSet?: number;
   groupSetSize?: number;

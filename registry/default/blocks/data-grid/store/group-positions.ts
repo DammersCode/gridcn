@@ -1,7 +1,8 @@
 import type { ExpandedState, GroupLayout, GroupNode } from "../group-types";
 import type { AnyColumnDef } from "./types";
 import { expandedTest } from "./group-state";
-import { dataIndexAt, groupIndexAt } from "./view-rows";
+import type { ViewShape } from "./view-shape";
+import { dataIndexAt, groupIndexAt, groupLayoutOfView } from "./view-rows";
 
 /** Where a view row sits in the tree of a grouped view: `level` and `posInSet` count from 1, like `aria-level` and `aria-posinset`. */
 export type GroupPosition = { level: number; posInSet: number; setSize: number };
@@ -124,3 +125,45 @@ export function groupRowMetaAt(
   return { ...position, node, expanded: expandable && openTest(s.expanded)(node.id), expandable };
 }
 
+
+const startsByView = new WeakMap<readonly number[], number[]>();
+
+/** Where each top-level group row sits in the full grouped `view`; `null` for a view that holds no group rows. */
+export function topGroupStarts(view: readonly number[]): readonly number[] | null {
+  const layout = groupLayoutOfView(view);
+  if (!layout) return null;
+  let starts = startsByView.get(view);
+  if (!starts) {
+    starts = [];
+    for (let row = 0; row < view.length; row++) {
+      const entry = view[row]!;
+      if (entry < 0 && layout.rows[-entry - 1]?.depth === 0) starts.push(row);
+    }
+    startsByView.set(view, starts);
+  }
+  return starts;
+}
+
+/** The nearest group row above `viewRow` that holds it: any group row for a data row, a shallower one for a group row; -1 at the top level. */
+function groupParentViewRow(view: ArrayLike<number>, viewRow: number): number {
+  const rows = groupLayoutOfView(view)?.rows;
+  if (!rows) return -1;
+  const own = groupIndexAt(view, viewRow);
+  const depth = own === undefined ? Infinity : rows[own]!.depth;
+  for (let row = viewRow - 1; row >= 0; row--) {
+    const at = groupIndexAt(view, row);
+    if (at !== undefined && rows[at]!.depth < depth) return row;
+  }
+  return -1;
+}
+
+/** The view shape of row grouping. */
+export const groupViewShape: ViewShape = {
+  level: (s, viewRow) => groupPositionAt(s, viewRow)?.level,
+  posInSet: (s, viewRow) => groupPositionAt(s, viewRow)?.posInSet,
+  setSize: (s, viewRow) => groupPositionAt(s, viewRow)?.setSize,
+  expandable: (s, viewRow) => groupRowMetaAt(s, viewRow)?.expandable ?? false,
+  expanded: (s, viewRow) => groupRowMetaAt(s, viewRow)?.expanded ?? false,
+  parentViewRow: groupParentViewRow,
+  pageStarts: topGroupStarts,
+};

@@ -18,7 +18,7 @@ import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
 import { useDataGridRootContext, type RenderedColumn } from "./layout-context";
 import { DataGridRow } from "./row";
 import { DataGridGroupRow } from "./rows/group-row";
-import { groupPositionAt } from "./store/group-positions";
+import { viewPositionAt } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
 import { DataGridOverlays } from "./overlays";
 import { predictBlockTarget, useRowReorder } from "./rows/use-row-reorder";
@@ -354,7 +354,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               />
             );
           }
-          const position = state === null ? null : groupPositionAt(state, viewRowIndex);
+          const position = state === null ? null : viewPositionAt(state, viewRowIndex);
           return (
             <DataGridRow
               key={key}

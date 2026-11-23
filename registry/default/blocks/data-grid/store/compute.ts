@@ -33,8 +33,8 @@ import { getCellValue } from "../columns/column-helpers";
 import { clampColumnWidth } from "../columns/resolve-column-width";
 import { selectCell } from "../selection/selection-ops";
 import { keepsCheckedRows } from "./hidden-checked-rows";
-import { groupedPageSpan } from "./group-pages";
-import { dataIndexOf, groupLayoutOfView, recordKeyAt, registerGroupLayout, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
+import { carryViewShape, groupedPageSpan } from "./view-shape";
+import { dataIndexOf, recordKeyAt, registerGroupLayout, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { computeGroupedView, type GroupingInput } from "./group-view";
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCase } from "../cell-types/capabilities";
@@ -833,8 +833,7 @@ export function windowView(full: number[], window: ViewWindow, prev?: readonly n
   if (prev && FULL_VIEW.get(prev) === full && sameElements(slice, prev)) return prev as number[];
   FULL_VIEW.set(slice, full);
   PAGE_START.set(slice, start);
-  const layout = groupLayoutOfView(full);
-  if (layout) registerGroupLayout(slice, layout);
+  carryViewShape(full, slice);
   return slice;
 }
 

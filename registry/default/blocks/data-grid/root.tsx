@@ -32,6 +32,7 @@ import {
   useDataGridStoreApi,
   useDataGridVisibleColumns,
 } from "./store";
+import { viewShapeOf } from "./store/view-shape";
 import { useElementDimensions, useViewportElement } from "./virtualization/use-scroll-snapshot";
 import { directionSign, readResolvedDirection, type GridDirection } from "./virtualization/direction";
 import { useColumnWindow } from "./virtualization/use-column-window";
@@ -131,7 +132,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const rowCount = useDataGridRowCount();
   const dataLength = useDataGridStore((s) => s.data.length);
   const gatesPending = useDataGridStore((s) => (s.gatesPending.size === 0 ? "" : Array.from(s.gatesPending).join(" ")));
-  const grouped = useDataGridStore((s) => s.groupLayout !== null);
+  const hierarchical = useDataGridStore((s) => viewShapeOf(s) !== null);
   const serverFiltered = useDataGridStore((s) => s.filterMode === "server" && (s.filterState.length > 0 || s.searchText !== ""));
   const hasError = error !== undefined && error !== null;
   // labels.grid.emptyState is the translatable default; the emptyState prop (node or function) still wins when provided.
@@ -456,7 +457,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     <DataGridRootContext value={contextValue}>
       <div
         ref={scrollRef}
-        role={grouped ? "treegrid" : "grid"}
+        role={hierarchical ? "treegrid" : "grid"}
         aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : gridLabels.gridName)}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={pivotNoteId}
