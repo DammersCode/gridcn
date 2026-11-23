@@ -4,7 +4,7 @@ import type { CellAccessor } from "../sort-filter/build-view-index";
 import { windowView } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import { createRowIndexCache } from "./row-index";
-import { computeTreeView, reflattenTreeView, treeLeavesOf, treeRowHasChildren } from "./tree-view-dispatch";
+import { computeTreeView, keepTreeParents, reflattenTreeView, treeLeavesOf, treeRowHasChildren } from "./tree-view-dispatch";
 import { groupedPageSpan, viewRowOfSurvivingParent, viewShapeOfView } from "./view-shape";
 
 type Row = { id: string; parent: string | null; name: string };
@@ -52,6 +52,31 @@ describe("the cursor remap of a tree view", () => {
 
   it("gives -1 when the next view has no shape", () => {
     expect(viewRowOfSurvivingParent(open, 2, [0, 1, 3])).toBe(-1);
+  });
+});
+
+describe("the tree index of a tree build", () => {
+  it("is built once for a data array, and again only after a write that may move a parent", () => {
+    let calls = 0;
+    const getParentId = (row: unknown) => {
+      calls++;
+      return (row as Row).parent;
+    };
+    const rowIndexCache = createRowIndexCache();
+    const input = { getParentId, getRowId: (row: unknown) => (row as Row).id, rowIndexCache, filterActive: false, warn: () => {} };
+    computeTreeView(rows, accessor, [], [], EXPANDED, input);
+    expect(calls).toBe(rows.length);
+    computeTreeView(rows, accessor, [], [], COLLAPSED, input);
+    expect(calls).toBe(rows.length);
+    const kept = rows.map((row) => ({ ...row }));
+    rowIndexCache.rebase(kept);
+    keepTreeParents(kept, rows);
+    computeTreeView(kept, accessor, [], [], EXPANDED, input);
+    expect(calls).toBe(rows.length);
+    const moved = kept.map((row) => ({ ...row }));
+    rowIndexCache.rebase(moved);
+    computeTreeView(moved, accessor, [], [], EXPANDED, input);
+    expect(calls).toBe(2 * rows.length);
   });
 });
 

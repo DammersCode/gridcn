@@ -348,7 +348,7 @@ export type DataGridSyncProps<TData = unknown> = {
   onExpandedChange?: (next: ExpandedState) => void;
   /**
    * The id of the parent row of `row`; `null`, `undefined`, and `""` make it a root. Set, the view is a tree: a filter keeps the
-   * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Ignored while `groupBy` or `pivot` is set.
+   * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Ignored while `groupBy` is set.
    */
   getParentId?: (row: TData, dataRowIndex: number) => string | null | undefined;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
@@ -1070,6 +1070,8 @@ export type DataGridActions = {
   expandAll(): GroupActionResult;
   /** Closes every group, or every parent of a tree. */
   collapseAll(): GroupActionResult;
+  /** Opens every parent of the tree row `rowId`, so the row enters the view. Does nothing for a row id the tree does not keep, and in a grid without a tree. */
+  reveal(rowId: string): void;
   setFilters(filters: FilterNode[]): void;
   /** Sets how the top-level filters combine and emits `onFilterJoinChange`; a controlled grid only emits. */
   setFilterJoin(join: FilterJoinOperator): void;

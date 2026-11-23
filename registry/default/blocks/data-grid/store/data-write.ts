@@ -1,23 +1,4 @@
-import {
-  cellErrorKey,
-  flashCellKey,
-  clampIndex,
-  clearErrorsForOps,
-  computeSearchMatches,
-  computeViewIndex,
-  incrementalViewIndex,
-  mergeCellErrors,
-  pruneCellErrors,
-  remapRowChannel,
-  selectCellOf,
-  pageStartOf,
-  fullViewOf,
-  viewWindowOf,
-  windowView,
-  sameElements,
-  viewSorts,
-  viewFilters,
-} from "./compute";
+import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, remapRowChannel, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
 import {
   computeCellPatchBatch,
   computeCommit,
@@ -49,7 +30,7 @@ import { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRow
 export { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRows };
 import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataIndex, touchesViewInputs, type RowIndexCache } from "./row-index";
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
-import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, viewInputSorts } from "./group-patch";
+import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
 import { groupingOf } from "./group-view";
 import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
@@ -244,7 +225,7 @@ function flushEmits(ctx: DataWriteContext): void {
  */
 export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[], pending: readonly number[] | null): number[] {
   const prevFull = fullViewOf(s.viewIndex);
-  const incremental = pending && s.groupLayout === null && !s.getParentId
+  const incremental = pending && s.groupLayout === null && !treeViewActive(s)
     ? incrementalViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), prevFull, pending, s.cellTypes, s.sortLocale)
     : null;
   if (incremental) return windowView(sameElements(incremental, prevFull) ? prevFull : incremental, viewWindowOf(s), s.viewIndex);
@@ -434,7 +415,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (ctx.reshape) ctx.reshape("urgent");
       else stale = clearStaleRows(ctx);
     }
-    if (s.pageSize === null && s.groupLayout === null && !s.getParentId && viewSorts(s.sortMode, s.sortState).length === 0 && viewFilters(s.filterMode, s.filterState, s.filterJoin).length === 0) {
+    if (s.pageSize === null && s.groupLayout === null && !treeViewActive(s) && viewSorts(s.sortMode, s.sortState).length === 0 && viewFilters(s.filterMode, s.filterState, s.filterJoin).length === 0) {
       resetDeferredRows(ctx);
       set({ viewStale: stale.staleRowIds.size > 0, staleRowIds: stale.staleRowIds });
       return;
@@ -797,8 +778,12 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (s.readOnly || s.serverHeld) return s.readOnly ? "readOnly" : "server-held";
     if (serverOwnsGroups(s)) return "server-groups";
     // A server sort owns the order too: the next fetch would put the moved rows back.
-    if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0 || s.getParentId !== undefined) {
-      warnGateOnce("reorder view-ordered", s.getParentId === undefined ? "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)" : "reorderRows is a no-op in a tree: getParentId orders the rows by parent");
+    if (treeViewActive(s)) {
+      warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent");
+      return "view-ordered";
+    }
+    if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+      warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
       return "view-ordered";
     }
     return null;

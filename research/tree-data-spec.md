@@ -9,6 +9,7 @@
 - **Focus model.** Cells only (the APG cell-focus variant). `aria-expanded` sits on the tree cell. A `getParentId` result of `null`, `undefined`, or `""` is a root. A parent id that matches no row is a root without a warning: it is normal after a delete or a streamed child. A self-parent and a cycle make their rows roots and warn once per grid. An unloaded row is a root and `getParentId` never reads it. `buildTreeIndex` takes the row index cache (`idToIndex`) and returns flat `Int32Array`s (`parentIndex`, `depth`, `roots`, `childStart`, `childList`).
 - **Server children are in scope.** The out-of-scope lines for server pagination and scroll mode are replaced by a server section (step 3b of the plan). The server group store (`data-grid-server/group-lists.ts`) lacks five things for it: a list that holds group rows or data rows but not both, a parent that is a placeholder and not an editable data row, a path of column and key segments capped at depth 4, no `childCount` or `hasChildren` on row answers, and no parent-id predicate in the query layer. The ORM adapters answer tree children in a later issue.
 - **Breaking changes** land in 3.0, with their own breaking changes page.
+- **Built in step 3 (client).** While a filter is active, ArrowLeft and ArrowRight move the cursor: the filter holds every kept parent open, so a toggle would change `expanded` and nothing on screen. Export, aggregates, "all matching", and the results announcement count the rows under closed parents, as they count the rows of closed groups. A parent that closes over the cursor, or loses its last shown child, takes the cursor; a row that only left keeps the clamp. `reveal(rowId)` opens every parent of a row and emits once. The view shape (`store/tree-shape.ts`) carries the tree; `store/tree-view-dispatch.ts` builds it through `groupingOf`. Under `totalRowCount` the rows show flat with a development warning until step 3c.
 
 ## Goal
 
@@ -131,8 +132,10 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
 ## Performance
 
 - `treeIndex` build: `n` `getParentId` calls plus id lookups through the row-index cache, O(n).
-- View build: sort per sibling list, O(n log n) total; flatten O(n). Sorted child lists are cached on
-  `(data, sortState, filterState, treeIndex)` identity, so a toggle only re-flattens.
+- View build: sort per sibling list, O(n log n) total; flatten O(n). The sibling lists are cached on the
+  view, so a toggle and a controlled `expanded` change only re-flatten. The tree index is cached per `data`
+  array and carries over a write that keeps every parent id, so a sort, a filter, and an `"immediate"`
+  stream patch that changes no parent id skip the `n` `getParentId` calls.
 - Budgets at 100k rows, 10k parents (new `sort-filter/tree-view-perf.test.ts`, measured baseline +
   20 %): full build with one sort ≤ flat `buildViewIndex` × 1.3; expand or collapse ≤ 8 ms;
   `expandAll` ≤ 12 ms.

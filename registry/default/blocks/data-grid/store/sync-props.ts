@@ -22,6 +22,8 @@ import {
   computeSearchMatches,
   computeVisibleColumns as computeVisibleColumnsBase,
   computeViewIndex,
+  fullViewOf,
+  windowView,
   viewSorts,
   viewFilters,
   carryRuntimePins,
@@ -58,6 +60,7 @@ import { resolveSelectionState, selectionStatesEqual, type ResolveWarnFlag } fro
 import { pivotWidthsOf, withoutGeneratedWidths, type PivotView } from "./pivot-view";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
 import { syncInputsEqual, treeSyncInputs } from "./types";
+import { reflattenTreeView } from "./tree-view-dispatch";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
 import type { DataWriteContext } from "./data-write";
 import type { RowValidation } from "./row-validation";
@@ -352,7 +355,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const idsSwapped = !foreignData && props.getRowId !== s.getRowId && sampledRowIdsDiffer(nextData, s.getRowId, props.getRowId);
         const nextGetRowId = foreignData || idsSwapped ? props.getRowId : s.getRowId;
         // An inline `getParentId` is a new function every render too; keep the old one while it places every sampled row alike.
-        const keepsParents = !foreignData && props.getParentId !== undefined && s.getParentId !== undefined && !sampledRowIdsDiffer(nextData, s.getParentId, props.getParentId);
+        const keepsParents = !foreignData && props.getParentId !== undefined && s.getParentId !== undefined && (props.getParentId === s.getParentId || !sampledRowIdsDiffer(nextData, s.getParentId, props.getParentId));
         const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
         if (idsSwapped && !memory.warnedGetRowIdSwap && isDev()) {
           memory.warnedGetRowIdSwap = true;
@@ -432,6 +435,9 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         };
         // An echo skips the recompute only when `data` is the only input that moved.
         const dataOnly = syncInputsEqual({ ...nextSyncInputs, data: memory.lastSyncInputs.data }, memory.lastSyncInputs);
+        // A tree whose controlled `expanded` is the only input that moved flattens its sibling lists again, as a toggle does.
+        const expandedOnly = nextSyncInputs.expanded !== memory.lastSyncInputs.expanded && syncInputsEqual({ ...nextSyncInputs, expanded: memory.lastSyncInputs.expanded }, memory.lastSyncInputs);
+        const reflattened = expandedOnly ? reflattenTreeView(fullViewOf(s.viewIndex), nextGroup.expanded) : null;
         const echoOnly = isEcho && dataOnly;
         const unchanged = syncInputsEqual(nextSyncInputs, memory.lastSyncInputs) || echoOnly;
         memory.lastSyncInputs = nextSyncInputs;
@@ -439,7 +445,9 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const appendedLayout = !unchanged && dataOnly && foreignData ? appendedPivotLayout(s, nextData, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin)) : null;
         const nextViewIndex = unchanged || appendedLayout
           ? s.viewIndex
-          : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState }));
+          : reflattened
+            ? windowView(reflattened, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, s.viewIndex)
+            : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState }));
         const nextPivot = unchanged ? s.pivot : pivotOf(heldSetOf({ groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, groupLayout: groupLayoutOfView(nextViewIndex) }), nextColumns, s.labels);
         const nextVisibleColumns = unchanged ? s.visibleColumns : computeVisibleColumns(nextColumns, s.columnOrder, nextHiddenColumns, nextPivot, nextGroup.groupBy);
         // Controlled columnLayout (decision 8): the same echo/structural-equal rule as selection,

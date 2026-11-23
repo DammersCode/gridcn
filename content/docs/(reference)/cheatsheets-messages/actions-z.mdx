@@ -51,6 +51,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `replaceRowIds` | Swaps the ids of many rows in one write, with one `onDataChange`. | [Save edits](/docs/save-server/save-edits) |
 | `resetColumnLayout` | Restores the widths, order, pins, and hidden columns of the column definitions in one change. | [Save a column layout](/docs/columns/column-layout) |
 | `resetColumnWidth` | Drops the width override of a column, so the column gets its `width` from the definition again. | [Column sizing](/docs/columns/column-sizing) |
+| `reveal` | Opens every parent of the tree row `rowId`, so the row enters the view. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `selectAll` | Runs one step of the select-all shortcut. The first call selects the filled block around the active cell, and a repeat selects every cell. | [Global shortcuts](/docs/selection-shortcuts/global-shortcuts) |
 | `selectAllMatching` | Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. It returns `{ ok: true }`, or `{ ok: false, reason }` and changes nothing. | [Select server rows](/docs/rows-live-data/select-server-rows) |
 | `selectCell` | Selects the cell named by the stable `CellRef` as a single-cell selection. | [Exported types](/docs/types-hooks/exported-types) |

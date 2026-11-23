@@ -11,14 +11,14 @@ import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-syn
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
-import { reflattenTreeView, treeRowHasChildren } from "./tree-view-dispatch";
+import { reflattenTreeView, treeAncestorIds, treeRowHasChildren } from "./tree-view-dispatch";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
 
 const NO_PIVOT: readonly string[] = [];
 
-type GroupActions =Pick<DataGridActions, "setGroupBy" | "toggleGroupBy" | "setPivot" | "setExpanded" | "toggleGroup" | "expandAll" | "collapseAll">;
+type GroupActions = Pick<DataGridActions, "setGroupBy" | "toggleGroupBy" | "setPivot" | "setExpanded" | "toggleGroup" | "expandAll" | "collapseAll" | "reveal">;
 
 type Deps = {
   set: StoreApi<DataGridStoreState>["setState"];
@@ -151,6 +151,13 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     collapseAll() {
       commitExpanded(COLLAPSED);
       return { ok: true };
+    },
+    reveal(rowId) {
+      const s = get();
+      const isOpen = expandedTest(s.expanded);
+      let next = s.expanded;
+      for (const id of treeAncestorIds(fullViewOf(s.viewIndex), rowId) ?? []) if (!isOpen(id)) next = toggleExpanded(next, id);
+      if (next !== s.expanded) commitExpanded(next);
     },
   };
 }

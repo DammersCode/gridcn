@@ -49,13 +49,11 @@ export function groupModeOf(props: { groupMode?: "client" | "server"; groupLayou
 
 /** The grouping a rebuild applies; `null` for a grid that does not group, and for a result the client cannot group (a window of a larger result, rows sorted by the server). */
 export function groupingOf(s: GroupingState): GroupingInput | null {
-  const groups = s.groupBy.length > 0 || s.pivotColumnIds.length > 0;
-  if (s.getParentId && groups) warnerOf(s.dataWrite)("tree with groups", "getParentId and groupBy exclude each other: while groupBy or pivot is set the grid ignores getParentId");
-  if (s.getParentId && !groups) return treeGroupingOf(s, warnerOf(s.dataWrite));
   if (s.groupBy.length === 0) {
     if (s.pivotColumnIds.length > 0) warnerOf(s.dataWrite)("pivot without groupBy", "pivot needs groupBy: the grid ignores the pivot until groupBy names a column");
-    return null;
+    return s.getParentId ? treeGroupingOf(s, warnerOf(s.dataWrite)) : null;
   }
+  if (s.getParentId) warnerOf(s.dataWrite)("tree with groups", "getParentId and groupBy exclude each other: while groupBy is set the grid ignores getParentId");
   const warn = warnerOf(s.dataWrite);
   if (s.groupMode === "server") return { groupBy: s.groupBy, expanded: s.expanded, warn, server: { layout: s.serverGroupLayout } };
   if (s.totalRowCount !== undefined || s.sortMode === "server") {

@@ -9,6 +9,8 @@ import { useDataGridStoreApi } from "./provider";
 import { fullViewOf } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import { leafCountOf, leafViewOf } from "./group-readers";
+import { matchingRowTotal } from "./matching-total";
+import { readSelectedRows } from "./selected-rows";
 import { pageUnitsOf, viewPositionAt, viewShapeOf } from "./view-shape";
 import { rowIdAtViewRow } from "./view-rows";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
@@ -143,6 +145,54 @@ describe("a tree grid", () => {
     expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
     act(() => actions.setFilters([]));
     expect(ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("opens every parent of a row through reveal and emits once", () => {
+    const onExpandedChange = vi.fn();
+    const { state, actions, ids } = make({ onExpandedChange });
+    act(() => actions.reveal("a1x"));
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "c"]);
+    expect(onExpandedChange).toHaveBeenCalledTimes(1);
+    act(() => actions.reveal("a1x"));
+    act(() => actions.reveal("missing"));
+    expect(onExpandedChange).toHaveBeenCalledTimes(1);
+    act(() => actions.setExpanded({ mode: "expanded", ids: ["a", "b"] }));
+    act(() => actions.reveal("b1"));
+    expect(state().expanded).toEqual({ mode: "expanded", ids: ["a"] });
+  });
+
+  it("toggles a parent in a read-only grid: the open parents are view state", () => {
+    const { actions, ids } = make({ readOnly: true });
+    act(() => actions.toggleGroup("a"));
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+  });
+
+  it("drops a checked row from the row channel when a collapse hides it", () => {
+    const { state, actions, rowOf } = make({ defaultExpanded: EXPANDED });
+    act(() => actions.setRowChecked("a1x", true));
+    expect(state().selection.rows.hasIndex(rowOf("a1x"))).toBe(true);
+    act(() => actions.toggleGroup("a1"));
+    expect(state().selection.rows.length).toBe(0);
+  });
+
+  it("counts the rows under closed parents in all matching, unpaged and paged", () => {
+    const unpaged = make({ checkedRowsLifetime: "across-filters" });
+    expect(matchingRowTotal(unpaged.state())).toBe(7);
+    act(() => void unpaged.actions.selectAllMatching());
+    expect(unpaged.state().allMatching).toBe(true);
+    expect(readSelectedRows(unpaged.state()).count).toBe(7);
+    const open = make({ defaultExpanded: EXPANDED });
+    expect(matchingRowTotal(open.state())).toBeUndefined();
+    const paged = make({ defaultExpanded: EXPANDED, defaultPageSize: 1, checkedRowsLifetime: "across-filters" } as Partial<InternalSyncProps>);
+    expect(matchingRowTotal(paged.state())).toBe(7);
+    act(() => paged.actions.toggleGroup("a"));
+    expect(matchingRowTotal(paged.state())).toBe(7);
+  });
+
+  it("builds the tree with a pivot but no groupBy: the pivot needs groupBy", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state } = make({ defaultPivot: { columnIds: ["n"] } });
+    expect(viewShapeOf(state())).not.toBeNull();
   });
 
   it("counts the rows under closed parents as rows of the result", () => {

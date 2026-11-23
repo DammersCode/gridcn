@@ -4,7 +4,7 @@ import type { CellAccessor } from "../sort-filter/build-view-index";
 import { buildTreeSiblings, flattenTree, type TreeSiblings } from "../sort-filter/build-tree-view";
 import { EXPANDED, NO_GROUPS } from "./group-state";
 import type { RowIndexCache } from "./row-index";
-import { buildTreeIndex } from "./tree-index";
+import { buildTreeIndex, type TreeIndex } from "./tree-index";
 import { treeViewShape } from "./tree-shape";
 import type { DataGridStoreState } from "./types";
 import { registerViewShape } from "./view-shape";
@@ -33,7 +33,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
   return { groupBy: NO_GROUPS, expanded: s.expanded, warn, tree };
 }
 
-type TreeBuild = { siblings: TreeSiblings; rowId: (dataIndex: number) => string; idToIndex: ReadonlyMap<string, number>; leaves?: number[] };
+type TreeBuild = { siblings: TreeSiblings; parentIndex: Int32Array; rowId: (dataIndex: number) => string; idToIndex: ReadonlyMap<string, number>; leaves?: number[] };
 
 const buildsByView = new WeakMap<readonly number[], TreeBuild>();
 
@@ -44,12 +44,32 @@ function flattenAndRegister(build: TreeBuild, expanded: ExpandedState): number[]
   return tree.viewIndex;
 }
 
+type BuiltIndex = { index: TreeIndex; idToIndex: ReadonlyMap<string, number>; getParentId: TreeInput["getParentId"] };
+
+const indexByData = new WeakMap<readonly unknown[], BuiltIndex>();
+// A data array whose writes kept every parent id maps to the array its tree index was built from; one hop, so no chain of old arrays stays alive.
+const parentsKeptFrom = new WeakMap<readonly unknown[], readonly unknown[]>();
+
+/** Records that `next` holds the parent ids of `previous`, so the next tree build of `next` reuses the tree index of `previous`. */
+export function keepTreeParents(next: readonly unknown[], previous: readonly unknown[]): void {
+  const root = indexByData.has(previous) ? previous : parentsKeptFrom.get(previous);
+  if (root) parentsKeptFrom.set(next, root);
+}
+
+function treeIndexOf(data: readonly unknown[], idToIndex: ReadonlyMap<string, number>, input: TreeInput): TreeIndex {
+  const kept = indexByData.get(data) ?? indexByData.get(parentsKeptFrom.get(data) ?? data);
+  if (kept && kept.idToIndex === idToIndex && kept.getParentId === input.getParentId) return kept.index;
+  const index = buildTreeIndex(data, { idToIndex, getParentId: input.getParentId, warnOnce: input.warn });
+  indexByData.set(data, { index, idToIndex, getParentId: input.getParentId });
+  return index;
+}
+
 /** The full tree view of `data`: filter with the ancestors of each match, sort each sibling list, flatten under `expanded`. */
 export function computeTreeView(data: readonly unknown[], accessor: CellAccessor, sorts: readonly SortSpec[], filters: readonly FilterNode[], expanded: ExpandedState, input: TreeInput): number[] {
   const idToIndex = input.rowIndexCache.resolve(data, input.getRowId);
-  const index = buildTreeIndex(data, { idToIndex, getParentId: input.getParentId, warnOnce: input.warn });
+  const index = treeIndexOf(data, idToIndex, input);
   const siblings = buildTreeSiblings(data, accessor, index, { sorts, filters, filterActive: input.filterActive });
-  return flattenAndRegister({ siblings, rowId: (dataIndex) => input.getRowId(data[dataIndex], dataIndex), idToIndex }, expanded);
+  return flattenAndRegister({ siblings, parentIndex: index.parentIndex, rowId: (dataIndex) => input.getRowId(data[dataIndex], dataIndex), idToIndex }, expanded);
 }
 
 /** The tree view `full` flattened again under `expanded` with its sibling lists; `null` when `full` is no tree view. */
@@ -72,4 +92,14 @@ export function treeLeavesOf(full: readonly number[]): readonly number[] | null 
   if (!build) return null;
   build.leaves ??= flattenTree(build.siblings, EXPANDED, build.rowId).viewIndex;
   return build.leaves;
+}
+
+/** The row ids of the parents of `rowId` in the tree view `full`, nearest first; `null` when `full` is no tree view or does not hold the row. */
+export function treeAncestorIds(full: readonly number[], rowId: string): string[] | null {
+  const build = buildsByView.get(full);
+  const dataIndex = build?.idToIndex.get(rowId);
+  if (!build || dataIndex === undefined) return null;
+  const ids: string[] = [];
+  for (let parent = build.parentIndex[dataIndex]!; parent !== -1; parent = build.parentIndex[parent]!) ids.push(build.rowId(parent));
+  return ids;
 }

@@ -301,6 +301,7 @@ export const ACTION_PAGES = {
   toggleGroup: "/docs/rows-pages-menus/row-grouping#control",
   expandAll: "/docs/rows-pages-menus/row-grouping#control",
   collapseAll: "/docs/rows-pages-menus/row-grouping#control",
+  reveal: "/docs/types-hooks/store-hooks#handle",
   setActiveCell: "/docs/types-hooks/store-hooks#handle",
   setActiveCellAt: "/docs/types-hooks/store-hooks#handle",
   selectCell: "/docs/types-hooks/exported-types",
