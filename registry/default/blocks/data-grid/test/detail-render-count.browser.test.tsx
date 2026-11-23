@@ -1,0 +1,87 @@
+import { trackRenders } from "./render-counter.test-helper";
+import { userEvent } from "vitest/browser";
+import { describe, expect, it } from "vitest";
+import { render } from "vitest-browser-react";
+import type { ReactNode } from "react";
+import { DataGrid, type DataGridApi } from "../data-grid";
+import { makeRows, type Row } from "./perf-probe.test-helper";
+import { cellAt, gridElement, settle } from "./scroll-origin.test-helper";
+import "@/app/global.css";
+
+const frames = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+const data = makeRows(500);
+const getRowId = (row: Row) => row.id;
+const columns = Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, header: `Col ${i}`, accessorKey: "name" as const, type: "text" as const, width: 150 }));
+
+function Grid({ apiRef, renderDetail }: { apiRef: { current: DataGridApi<Row> | null }; renderDetail: (ctx: { rowId: string }) => ReactNode }) {
+  return (
+    <div style={{ height: 400, width: 700 }}>
+      <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detailHeight={100} renderDetail={renderDetail} className="h-100" />
+    </div>
+  );
+}
+
+describe("render counts of detail rows", () => {
+  it("mounts every cell once with renderDetail, like a grid without it", async () => {
+    const tracker = trackRenders();
+    const apiRef = { current: null as DataGridApi<Row> | null };
+    const mountCells = async (renderDetail?: (ctx: { rowId: string }) => ReactNode) => {
+      tracker.reset();
+      const screen = await render(
+        <div style={{ height: 400, width: 700 }}>
+          <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} renderDetail={renderDetail} className="h-100" />
+        </div>,
+      );
+      await settle();
+      const count = tracker.count("DataGridCellImpl");
+      await screen.unmount();
+      return count;
+    };
+    const plain = await mountCells();
+    expect(plain).toBeGreaterThan(0);
+    expect(await mountCells(({ rowId }) => rowId)).toBe(plain);
+  });
+
+  it("re-renders only the toggled row; scroll and selection never call renderDetail again; a new renderDetail re-renders only the panels", async () => {
+    const tracker = trackRenders();
+    const calls: string[] = [];
+    const renderDetail = ({ rowId }: { rowId: string }) => {
+      calls.push(rowId);
+      return <span>Detail {rowId}</span>;
+    };
+    const apiRef = { current: null as DataGridApi<Row> | null };
+    const screen = await render(<Grid apiRef={apiRef} renderDetail={renderDetail} />);
+    await settle();
+    const api = apiRef.current!;
+    api.actions.toggleDetail("row-1");
+    await frames();
+    api.actions.toggleDetail("row-3");
+    await frames();
+
+    tracker.reset();
+    calls.length = 0;
+    api.actions.toggleDetail("row-2");
+    await frames();
+    expect(tracker.count("DataGridRow")).toBe(1);
+    expect(tracker.count("DataGridCellImpl")).toBe(1);
+    expect(calls).toEqual(["row-2"]);
+
+    tracker.reset();
+    calls.length = 0;
+    await userEvent.click(cellAt(4, "c1"));
+    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}");
+    gridElement().scrollTop = 40;
+    await frames();
+    gridElement().scrollLeft = 30;
+    await frames();
+    expect(calls).toEqual([]);
+    expect(tracker.count("DetailContent")).toBe(0);
+
+    tracker.reset();
+    await screen.rerender(<Grid apiRef={apiRef} renderDetail={(ctx) => renderDetail(ctx)} />);
+    await frames();
+    expect([...calls].sort()).toEqual(["row-1", "row-2", "row-3"]);
+    expect(tracker.count("DataGridRow")).toBe(0);
+    await screen.unmount();
+  });
+});

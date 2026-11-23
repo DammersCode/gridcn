@@ -498,6 +498,16 @@
           "target": "components/data-grid/rows/tree-cell-meta.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/rows/detail-row.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/rows/detail-row.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/rows/detail-toggle.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/rows/detail-toggle.tsx"
+        },
+        {
           "path": "registry/default/blocks/data-grid/rows/group-toggle.tsx",
           "type": "registry:component",
           "target": "components/data-grid/rows/group-toggle.tsx"
@@ -1211,6 +1221,11 @@
           "path": "registry/default/blocks/data-grid/virtualization/use-row-hover.ts",
           "type": "registry:component",
           "target": "components/data-grid/virtualization/use-row-hover.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/virtualization/use-detail-shadow-mask.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/virtualization/use-detail-shadow-mask.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/virtualization/use-scrolled-edges.ts",
@@ -5138,5 +5153,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

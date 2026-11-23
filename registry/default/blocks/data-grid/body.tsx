@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   useDataGridActions,
   useDataGridInternalActions,
@@ -17,8 +17,11 @@ import { useRowWindow } from "./virtualization/use-row-window";
 import { GRID_ORIGIN_MARGIN_ROWS, rowTrackTemplate } from "./virtualization/row-tracks";
 import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
 import { useDataGridRootContext, type RenderedColumn } from "./layout-context";
-import { DataGridRow, DataGridTreeRow } from "./row";
+import { DataGridDetailToggleRow, DataGridDetailToggleTreeRow, DataGridRow, DataGridTreeRow } from "./row";
 import { DataGridGroupRow } from "./rows/group-row";
+import { DataGridDetailRow } from "./rows/detail-row";
+import { useDetailShadowMask } from "./virtualization/use-detail-shadow-mask";
+import type { RowGeometry } from "./virtualization/row-geometry";
 import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
 import { DataGridOverlays } from "./overlays";
@@ -79,6 +82,22 @@ function warnHeightLimit(rowCount: number, rowHeight: number): void {
   );
 }
 
+/**
+ * Gives a data row with an open detail row the data part of its shared track, and every row its `aria-rowindex` among
+ * the data rows and the open detail rows; `countDetails` is false while no detail row renders.
+ */
+function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowIndex: number, ariaRowIndexOffset: number, countDetails: boolean): void {
+  const detail = geometry?.detailOf(viewRowIndex) ?? 0;
+  // An explicit height, not a bottom margin: a parked row with a margin collapses to 0 px.
+  const height = detail > 0 ? `${geometry!.heightOf(viewRowIndex) - detail}px` : "";
+  if (el.style.height !== height) {
+    el.style.height = height;
+    el.style.alignSelf = height && "start";
+  }
+  const ariaRowIndex = String((countDetails && geometry ? geometry.ariaIndexOf(viewRowIndex) : viewRowIndex + 1) + 1 + ariaRowIndexOffset);
+  if (el.getAttribute("aria-rowindex") !== ariaRowIndex) el.setAttribute("aria-rowindex", ariaRowIndex);
+}
+
 /** First child of the rows canvas: its layout effect runs before the row cells', so child effects and measurements see the canvas at its final offset. */
 // The scroll element arrives as a prop: a memoized anchor re-renders when it attaches.
 function CanvasOffsetAnchor({ scrollElement, baseOffset }: { scrollElement: HTMLElement | null; baseOffset: number }): ReactNode {
@@ -97,6 +116,7 @@ export type DataGridBodyProps = {
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const {
     scrollRef,
+    viewportRef,
     renderedColumns,
     rowHeight,
     headerHeight,
@@ -120,18 +140,24 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowCount = useDataGridRowCount();
   const activeCell = useDataGridActiveCell();
   const hasViewShape = useDataGridSelector((s) => viewShapeOf(s) !== null);
-  // Null while the rows are uniform (no getRowHeight, no open detail row in view), so a uniform geometry change never re-renders the body.
-  const variableGeometry = useDataGridSelector((s) => (s.rowGeometry.uniform === null ? s.rowGeometry : null));
+  // A uniform geometry changes identity only with the row count or row height, which re-render the body anyway.
+  const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
+  // Null while the rows are uniform (no getRowHeight, no open detail row in view).
+  const variableGeometry = rowGeometry.uniform === null ? rowGeometry : null;
   // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
   // the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
+  // The uniform geometry goes in too, so the scroll anchor holds when the rows turn variable or uniform.
   const { start, end, windowTop, measured, element: scrollElement } = useRowWindow(scrollRef, {
     rowCount,
     rowHeight,
     dataRowTop: effectiveHeaderHeight,
     bottomInset: pinnedBottomHeight,
-    rowGeometry: variableGeometry ?? undefined,
+    rowGeometry,
   });
+
+  const renderDetail = useDataGridSelector((s) => s.renderDetail);
+  useDetailShadowMask(scrollElement, viewportRef, renderDetail ? variableGeometry : null, effectiveHeaderHeight);
 
   // Variable heights warn from the store at a lower cap.
   const warnedHeightLimitRef = useRef(false);
@@ -299,17 +325,25 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     };
   }, [rowReorder.dragState, gridOrigin]);
 
+  const ariaRowIndexOffset = pinnedTopCount + headerRowCount - 1;
   // Writes gridRowStart straight into each row's DOM node, bypassing React for this value.
   // The body re-renders every window tick anyway, so the write costs nothing extra, and
-  // DataGridRow stays memoized without windowStart in its props.
+  // DataGridRow stays memoized without windowStart in its props. Variable rows also take their
+  // data part and their aria-rowindex here, so a toggle re-renders no row below it.
+  const placedVariableRef = useRef(false);
   useLayoutEffect(() => {
+    // One more pass after the rows turn uniform clears what the variable passes wrote.
+    const placeParts = variableGeometry !== null || placedVariableRef.current;
+    placedVariableRef.current = variableGeometry !== null;
     for (let i = 0; i < viewRowIndices.length; i++) {
       // i < viewRowIndices.length by loop condition
       const viewRowIndex = viewRowIndices[i]!;
       const key = rowIds[i] ?? viewRowIndex;
       const el = rowRegistry.elements.get(key);
+      if (!el) continue;
       const value = String(gridLine(viewRowIndex));
-      if (el && el.style.gridRowStart !== value) el.style.gridRowStart = value;
+      if (el.style.gridRowStart !== value) el.style.gridRowStart = value;
+      if (placeParts) placeDataPart(el, variableGeometry, viewRowIndex, ariaRowIndexOffset, renderDetail !== undefined);
     }
   });
 
@@ -355,16 +389,18 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
                 rowMarkers={rowMarkers}
                 rowRef={rowRegistry.getCallback(key)}
                 getGridLine={rowRegistry.gridLine}
-                ariaRowIndexOffset={pinnedTopCount + headerRowCount - 1}
+                ariaRowIndexOffset={ariaRowIndexOffset}
                 renderGroupLabel={renderGroupLabel}
               />
             );
           }
           const position = state === null ? null : viewPositionAt(state, viewRowIndex);
-          const Row = state !== null && state.groupLayout === null ? DataGridTreeRow : DataGridRow;
+          const tree = state !== null && state.groupLayout === null;
+          const Row = renderDetail ? (tree ? DataGridDetailToggleTreeRow : DataGridDetailToggleRow) : tree ? DataGridTreeRow : DataGridRow;
+          const detailHeight = renderDetail && rowId !== undefined ? (variableGeometry?.detailOf(viewRowIndex) ?? 0) : 0;
           return (
+            <Fragment key={key}>
             <Row
-              key={key}
               viewRowIndex={viewRowIndex}
               rowId={rowId}
               renderedColumns={renderedColumns}
@@ -378,7 +414,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               isRowReorderDragging={rowReorder.dragState?.rows.hasIndex(viewRowIndex) ?? false}
               rowRef={rowRegistry.getCallback(key)}
               getGridLine={rowRegistry.gridLine}
-              ariaRowIndexOffset={pinnedTopCount + headerRowCount - 1}
+              ariaRowIndexOffset={ariaRowIndexOffset}
               getRowClassName={getRowClassName}
               getCellClassName={getCellClassName}
               classNameRevision={classNameRevision}
@@ -386,6 +422,18 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
             />
+            {detailHeight > 0 && (
+              <DataGridDetailRow
+                viewRowIndex={viewRowIndex}
+                rowId={rowId!}
+                gridLine={gridLine(viewRowIndex)}
+                height={detailHeight}
+                ariaRowIndex={variableGeometry!.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
+                colSpan={layout.pins.length}
+                renderDetail={renderDetail!}
+              />
+            )}
+            </Fragment>
           );
         })}
         <DataGridOverlays

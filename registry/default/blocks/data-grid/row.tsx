@@ -10,6 +10,7 @@ import { colRangesContain } from "./selection/selected-col-ranges-for-row";
 import { DataGridCell } from "./cell";
 import { DataGridMarkerCell } from "./rows/marker-cell";
 import { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
+import { useDataGridDetailCellMeta, type DetailCellMeta } from "./rows/detail-toggle";
 import type { GridColumnLayout, MarkerCellRenderer, RenderedColumn } from "./layout-context";
 import type { RowMarkersMode } from "./types";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
@@ -50,6 +51,8 @@ export type DataGridRowProps = {
   groupSetSize?: number;
   /** The tree cell meta of this row; {@link DataGridTreeRow} sets it, so a flat grid pays no subscription for it. */
   tree?: TreeCellMeta | null;
+  /** The detail cell meta of this row; set only in a grid with `renderDetail`. */
+  detail?: DetailCellMeta;
 };
 
 /**
@@ -79,6 +82,7 @@ export const DataGridRow = memo(function DataGridRow({
   groupPosInSet,
   groupSetSize,
   tree,
+  detail,
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   const row = useDataGridRow(viewRowIndex);
@@ -165,6 +169,7 @@ export const DataGridRow = memo(function DataGridRow({
             isFlashing={cellState.flashingCols?.has(index) ?? false}
             cellError={cellState.errorCols?.get(index) ?? null}
             tree={tree?.col === index ? tree : undefined}
+            detail={detail?.col === index ? detail : undefined}
           />
         );
       })}
@@ -175,4 +180,14 @@ export const DataGridRow = memo(function DataGridRow({
 /** A {@link DataGridRow} of a view with a row hierarchy: it adds the one subscription the tree column cell reads. */
 export const DataGridTreeRow = memo(function DataGridTreeRow(props: Omit<DataGridRowProps, "tree">) {
   return <DataGridRow {...props} tree={useDataGridTreeCellMeta(props.viewRowIndex)} />;
+});
+
+/** A {@link DataGridRow} of a grid with `renderDetail`: it adds the one subscription the detail toggle cell reads. */
+export const DataGridDetailToggleRow = memo(function DataGridDetailToggleRow(props: Omit<DataGridRowProps, "detail">) {
+  return <DataGridRow {...props} detail={useDataGridDetailCellMeta(props.viewRowIndex)} />;
+});
+
+/** A {@link DataGridTreeRow} of a grid with `renderDetail`. */
+export const DataGridDetailToggleTreeRow = memo(function DataGridDetailToggleTreeRow(props: Omit<DataGridRowProps, "tree" | "detail">) {
+  return <DataGridRow {...props} tree={useDataGridTreeCellMeta(props.viewRowIndex)} detail={useDataGridDetailCellMeta(props.viewRowIndex)} />;
 });

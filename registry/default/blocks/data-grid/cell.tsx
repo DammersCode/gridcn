@@ -32,6 +32,7 @@ import { isCellEditorEvent, isForeignEvent, isPortaledEvent } from "./interactio
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import { DataGridTreeLead } from "./rows/tree-toggle";
+import { DataGridDetailToggle, type DetailCellMeta } from "./rows/detail-toggle";
 
 /** The "highlight-what-changed" fade pulse `flashCells` plays on the cells it marks; the keyframes `DataGridBody` injects once per grid (self-contained, no app global.css step). Duration reads `--grid-flash-duration` (default 1.2s; `0s` disables the pulse). */
 export const FLASH_ANIMATION = "grid-cell-flash var(--grid-flash-duration, 1.2s) ease-out";
@@ -102,6 +103,8 @@ export type DataGridCellProps = {
   cellError?: string | null;
   /** Set only on the tree column cell of a tree row: its indent and open/close button. */
   tree?: TreeCellMeta;
+  /** Set only on the detail toggle column cell of a grid with `renderDetail`. */
+  detail?: DetailCellMeta;
 };
 
 const SEARCH_MATCH_COLOR =
@@ -167,6 +170,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     isFlashing = false,
     cellError = null,
     tree,
+    detail,
   } = props;
   const { interaction } = useDataGridRootContext();
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
@@ -246,8 +250,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     (event: ReactMouseEvent<HTMLDivElement>) => {
       if (isForeignEvent(event)) return;
       interaction.onCellClick(coord, event);
-      // A tree toggle press opens or closes the row; the consumer never sees it as a cell click.
-      if ((event.target as Element).closest("[data-grid-tree-toggle]")) return;
+      // A tree or detail toggle press opens or closes the row; the consumer never sees it as a cell click.
+      if ((event.target as Element).closest("[data-grid-tree-toggle], [data-grid-detail-toggle]")) return;
       // Pure notification, fired alongside whatever the click already resolved to (select/toggle) —
       // never gated on it. Read off the store at click time (no prop threading), so a callback
       // identity change re-renders no cell. Skeleton/pinned-row cells don't reach here (this handler
@@ -395,7 +399,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       aria-busy={isSkeleton || tree?.status === "loading" || undefined}
       aria-invalid={Boolean(errorMessage) || undefined}
       aria-description={errorMessage || undefined}
-      aria-expanded={tree?.expanded ?? undefined}
+      aria-expanded={tree ? (tree.expanded ?? undefined) : detail?.has ? detail.open : undefined}
       title={isEditing ? errorMessage || undefined : undefined}
       tabIndex={isPinnedRow || isSkeleton ? undefined : isActive ? 0 : -1}
       data-column-id={column.id}
@@ -450,6 +454,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       onFocus={isEditing ? onEditorFocus : undefined}
     >
       {tree && <DataGridTreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
+      {detail && !isSkeleton && <DataGridDetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {isEditing ? (
         content
       ) : (
