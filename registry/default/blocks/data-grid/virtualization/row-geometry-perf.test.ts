@@ -37,16 +37,22 @@ describe("row geometry at 100k rows", () => {
     expect(ms).toBeLessThan(budget({ floor: 1, cap: 10, k: 0.5, reference: referenceMs }));
   });
 
-  it("keeps the uniform path at the cost of the plain arithmetic", () => {
+  it("keeps the uniform path at the cost of the plain arithmetic", ({ annotate }) => {
     const g = uniformGeometry(ROW_COUNT, ROW_HEIGHT);
     const total = ROW_COUNT * ROW_HEIGHT;
     let sink = 0;
     const run = (indexAt: (y: number) => number) => () => {
-      for (let i = 0; i < SAMPLES * 100; i++) sink += indexAt((i * 7919) % total);
+      for (let i = 0; i < SAMPLES * 2000; i++) sink += indexAt((i * 7919) % total);
     };
-    const arithmeticMs = bestMs(run((y) => Math.max(0, Math.min(ROW_COUNT - 1, Math.floor(y / ROW_HEIGHT)))), 10);
-    const uniformMs = bestMs(run(g.indexAt), 10);
+    const arithmetic = run((y) => Math.max(0, Math.min(ROW_COUNT - 1, Math.floor(y / ROW_HEIGHT))));
+    const uniform = run(g.indexAt);
+    arithmetic();
+    uniform();
+    const arithmeticMs = bestMs(arithmetic, 5);
+    const uniformMs = bestMs(uniform, 5);
+    const limit = budget({ floor: 1, cap: 200, k: 1.5, reference: arithmeticMs });
+    annotate(`uniform ${uniformMs.toFixed(2)} ms, arithmetic ${arithmeticMs.toFixed(2)} ms, budget ${limit.toFixed(1)} ms`);
     expect(sink).toBeGreaterThan(0);
-    expect(uniformMs).toBeLessThan(budget({ floor: 1, cap: 20, k: 1.5, reference: arithmeticMs }));
+    expect(uniformMs).toBeLessThan(limit);
   });
 });
