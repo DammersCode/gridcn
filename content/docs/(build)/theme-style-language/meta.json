@@ -5,6 +5,7 @@
     "colors-radius",
     "style-overrides",
     "density-small-screens",
+    "variable-row-heights",
     "loading-state",
     "labels-i18n"
   ]

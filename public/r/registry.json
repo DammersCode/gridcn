@@ -4967,6 +4967,27 @@
       ]
     },
     {
+      "name": "data-grid-variable-heights-demo",
+      "type": "registry:example",
+      "title": "Data Grid Variable Heights Demo",
+      "description": "10,000 tickets whose rows grow with their notes through getRowHeight, with a toggle between all note lines and the first line, and a button that adds a line to the first row.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "button"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-variable-heights-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-variable-heights-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-pivot-demo",
       "type": "registry:example",
       "title": "Data Grid Pivot Demo",
@@ -5067,5 +5088,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

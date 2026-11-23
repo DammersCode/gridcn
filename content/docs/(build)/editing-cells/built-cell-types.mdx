@@ -169,7 +169,7 @@ A `url` cell stores the URL as text and shows it as a link. The link opens in a 
 
 A `longText` cell stores multi-line text as it is. The cell shows one line: the first 500 characters, with line breaks as spaces. The editor is a popover with a textarea that opens over the cell.
 
-The built-in cell types do not wrap text. A cell shows one line that ends with an ellipsis when the text is too long. To show more, set `rowHeight` to a larger value and return an element with `whitespace-normal` and `line-clamp-2` from `renderCell`. See [Density and small screens](/docs/theme-style-language/density-small-screens) and [Display override](/docs/editing-cells/display-override).
+The built-in cell types do not wrap text. A cell shows one line that ends with an ellipsis when the text is too long. To show more, raise the height with `rowHeight` or per row with `getRowHeight`, and return an element with `whitespace-normal` and `line-clamp-2` from `renderCell`. See [Variable row heights](/docs/theme-style-language/variable-row-heights) and [Display override](/docs/editing-cells/display-override).
 
 <kbd>Enter</kbd> commits and moves down. <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> insert a line break. <kbd>Escape</kbd> cancels, and a click outside commits the draft.
 

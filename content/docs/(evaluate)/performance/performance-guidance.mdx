@@ -74,6 +74,8 @@ The `columns` warning reads `columns array identity changed since the last rende
 
 `getRowClassName` and `getCellClassName` can be inline functions. Rows and cells re-render only when the function returns different classes for the rendered rows.
 
+`getRowHeight` can be an inline function. A new function costs 32 sampled calls. If a sampled height differs, the grid reads every row again. See [Variable row heights](/docs/theme-style-language/variable-row-heights#refresh).
+
 Custom cells render for each row that scrolls into view. Keep `renderCell` cheap.
 
 ## Tests that guard scroll speed [#verified-by-a-regression-suite]

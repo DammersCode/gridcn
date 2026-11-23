@@ -73,6 +73,7 @@ export type RegistryItemName =
   | "data-grid-server-selection-demo"
   | "data-grid-row-grouping-demo"
   | "data-grid-tree-data-demo"
+  | "data-grid-variable-heights-demo"
   | "data-grid-pivot-demo"
   | "data-grid-server-grouping-demo"
   | "data-grid-server-pivot-demo"
