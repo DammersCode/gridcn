@@ -200,6 +200,8 @@ export { isGroupRowId, groupIdOf, groupKeyText, MAX_GROUP_LEVELS, COLLAPSED, exp
 export { requestedGroupByOf } from "./store/group-sync";
 export { buildGroupView } from "./sort-filter/build-group-view";
 export { useDataGridGroupRow } from "./store/hooks";
+export { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
+export { treeRowLabel } from "./store/tree-label";
 export { aggregateValues } from "./aggregate";
 export type { AggregateReducer, AggregateSpecs, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, GroupLayout, GroupNode, GroupPathSegment, PivotColumnDescriptor, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout } from "./group-types";
 export { MAX_PIVOT_COLUMNS, pivotColumnId, pivotSorts } from "./pivot-columns";

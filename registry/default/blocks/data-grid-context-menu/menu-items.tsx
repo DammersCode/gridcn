@@ -54,6 +54,7 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
+import { useTreeRowMenuItems } from "./tree-menu-items";
 import { COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Ids of the built-in menu items. */
@@ -225,6 +226,7 @@ export function useDefaultCellMenuItems(args: {
   const selectionPointer = useDataGridSelectionPointer();
   const enableRowDelete = useDataGridSelector((s) => s.enableRowDelete);
   const serverGroups = useDataGridSelector((s) => s.groupMode === "server" && s.groupBy.length > 0);
+  const treeItems = useTreeRowMenuItems(row, rowId);
   const api = useDataGridApi();
   const storeApi = useDataGridStoreApi();
   const insertRow = (position: "above" | "below") => {
@@ -292,6 +294,10 @@ export function useDefaultCellMenuItems(args: {
     specs.push({ id: "duplicate-rows", label: labels.contextMenu.duplicateRows(rows.length), icon: <CopyPlus className="size-4 text-muted-foreground" />, shortcut: keymap.duplicateRow?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, onClick: () => actions.duplicateRowsAt(viewIndexes(rows)) });
   }
   if (enableRowDelete && !serverGroups) specs.push({ id: "delete-rows", label: labels.contextMenu.deleteRows(rows.length), icon: <Trash2 className="size-4" />, shortcut: keymap.deleteRows?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, destructive: true, onClick: () => actions.deleteRowsAt(viewIndexes(rows)) });
+  const last = specs.at(-1);
+  // The tree items bring their own separator.
+  if (treeItems.length > 0 && last && "separator" in last) specs.pop();
+  specs.push(...treeItems);
   return specs;
 }
 

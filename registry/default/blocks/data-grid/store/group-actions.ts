@@ -11,6 +11,7 @@ import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-syn
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
+import { treeToggleAnnouncement } from "./tree-label";
 import { reflattenTreeView, treeAncestorIds, treeRowHasChildren } from "./tree-view-dispatch";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
@@ -140,6 +141,8 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
         return;
       }
       commitExpanded(next);
+      // A filter holds every kept tree parent open, so its toggle shows no change to announce.
+      if (!node && s.filterState.length === 0) set((s2) => treeToggleAnnouncement(s2, groupId, opens));
       if (!node) return;
       set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, opens ? "groupExpanded" : "groupCollapsed", node.count, false, groupAnnouncementLabel(s2, node)) }));
     },

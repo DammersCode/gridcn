@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -14,22 +14,41 @@ export type DataGridGroupToggleProps = {
   expanded: boolean;
 };
 
-/** The open/close button of a group row. Out of the Tab order: Enter, Space, and the arrow keys on the row are its keyboard path. */
-export function DataGridGroupToggle({ groupId, label, expanded }: DataGridGroupToggleProps): ReactNode {
-  const actions = useDataGridActions();
-  const labels = useDataGridLabels();
+type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean; onToggle: () => void } & { [attr: `data-${string}`]: string };
+
+const keepFromCell = (event: ReactPointerEvent | ReactMouseEvent) => event.stopPropagation();
+
+/** The open/close button of a group row or a tree parent. Out of the Tab order: the keys on the active cell are its keyboard path. */
+export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: ExpandToggleProps): ReactNode {
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon-xs"
       tabIndex={-1}
-      data-grid-group-toggle=""
-      aria-label={expanded ? labels.grouping.collapse(label) : labels.grouping.expand(label)}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={() => actions.toggleGroup(groupId)}
+      disabled={disabled}
+      {...data}
+      aria-label={label}
+      onPointerDown={keepFromCell}
+      // Two quick toggles would otherwise reach the cell as a double-click and open its editor.
+      onDoubleClick={keepFromCell}
+      onClick={onToggle}
     >
       <ChevronRight className={cn("transition-transform", expanded ? "rotate-90" : "rtl:rotate-180")} />
     </Button>
+  );
+}
+
+/** The open/close button of a group row. */
+export function DataGridGroupToggle({ groupId, label, expanded }: DataGridGroupToggleProps): ReactNode {
+  const actions = useDataGridActions();
+  const labels = useDataGridLabels();
+  return (
+    <ExpandToggle
+      data-grid-group-toggle=""
+      expanded={expanded}
+      label={expanded ? labels.grouping.collapse(label) : labels.grouping.expand(label)}
+      onToggle={() => actions.toggleGroup(groupId)}
+    />
   );
 }

@@ -16,7 +16,7 @@ import {
 import { useRowWindow } from "./virtualization/use-row-window";
 import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
 import { useDataGridRootContext, type RenderedColumn } from "./layout-context";
-import { DataGridRow } from "./row";
+import { DataGridRow, DataGridTreeRow } from "./row";
 import { DataGridGroupRow } from "./rows/group-row";
 import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
@@ -355,8 +355,9 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
             );
           }
           const position = state === null ? null : viewPositionAt(state, viewRowIndex);
+          const Row = state !== null && state.groupLayout === null ? DataGridTreeRow : DataGridRow;
           return (
-            <DataGridRow
+            <Row
               key={key}
               viewRowIndex={viewRowIndex}
               rowId={rowId}

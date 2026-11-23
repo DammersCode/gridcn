@@ -9,6 +9,7 @@ import { markerContent } from "./rows/marker-width";
 import { colRangesContain } from "./selection/selected-col-ranges-for-row";
 import { DataGridCell } from "./cell";
 import { DataGridMarkerCell } from "./rows/marker-cell";
+import { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
 import type { GridColumnLayout, MarkerCellRenderer, RenderedColumn } from "./layout-context";
 import type { RowMarkersMode } from "./types";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
@@ -47,6 +48,8 @@ export type DataGridRowProps = {
   groupLevel?: number;
   groupPosInSet?: number;
   groupSetSize?: number;
+  /** The tree cell meta of this row; {@link DataGridTreeRow} sets it, so a flat grid pays no subscription for it. */
+  tree?: TreeCellMeta | null;
 };
 
 /**
@@ -75,6 +78,7 @@ export const DataGridRow = memo(function DataGridRow({
   groupLevel,
   groupPosInSet,
   groupSetSize,
+  tree,
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   const row = useDataGridRow(viewRowIndex);
@@ -160,9 +164,15 @@ export const DataGridRow = memo(function DataGridRow({
             isSkeleton={isSkeleton}
             isFlashing={cellState.flashingCols?.has(index) ?? false}
             cellError={cellState.errorCols?.get(index) ?? null}
+            tree={tree?.col === index ? tree : undefined}
           />
         );
       })}
     </div>
   );
+});
+
+/** A {@link DataGridRow} of a view with a row hierarchy: it adds the one subscription the tree column cell reads. */
+export const DataGridTreeRow = memo(function DataGridTreeRow(props: Omit<DataGridRowProps, "tree">) {
+  return <DataGridRow {...props} tree={useDataGridTreeCellMeta(props.viewRowIndex)} />;
 });
