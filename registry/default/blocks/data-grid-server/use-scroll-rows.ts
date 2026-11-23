@@ -6,6 +6,7 @@ import { useScrollBlocks, type UseDataGridServerRowsScrollOptions } from "./scro
 import type { UseDataGridServerRowsScrollResult } from "./scroll-types";
 import { handOffResult, useServerSpec } from "./server-state";
 import { groupsEnabled, useGroupBlocks, type UseDataGridServerRowsGroupOptions } from "./use-group-blocks";
+import { treeEnabled } from "./tree-lists";
 
 function noop() {}
 
@@ -20,8 +21,9 @@ type Options<TData, TCursor> = WithRowId<UseDataGridServerRowsScrollOptions<TDat
  */
 export function useScrollRows<TData, TCursor = never>(options: Options<TData, TCursor>): UseDataGridServerRowsScrollResult<TData> {
   const [grouping] = useState(() => groupsEnabled(options));
+  const [tree] = useState(() => treeEnabled(options));
   const specState = useServerSpec(options, noop, grouping);
-  const grouped = grouping && (specState.spec.groupBy?.length ?? 0) > 0;
+  const grouped = grouping && (tree || (specState.spec.groupBy?.length ?? 0) > 0);
   // A save settles in the engine whose plugins wrote it; the refresh it asks for goes to the engine that answers the spec.
   const refreshFlat = useRef(noop);
   const refreshGroups = useRef(noop);

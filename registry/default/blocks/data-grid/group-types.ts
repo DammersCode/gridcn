@@ -88,6 +88,21 @@ export type ServerPivotLayout = {
 };
 
 /**
+ * The rows of a server tree: entry `k` of every array describes row `k` of `data`. Only the server hook builds it.
+ * `level` and `posInSet` count from 1. `expandable` and `expanded` are 0 or 1. `parentViewRow` is -1 for a root.
+ */
+export type ServerTreeLayout = {
+  readonly level: Int32Array;
+  readonly posInSet: Int32Array;
+  readonly setSize: Int32Array;
+  readonly expandable: Uint8Array;
+  readonly expanded: Uint8Array;
+  readonly parentViewRow: Int32Array;
+  /** The child list of a parent row while it loads or after it failed. */
+  readonly status: readonly ("loading" | "failed" | undefined)[];
+};
+
+/**
  * The group rows of a server grid, in view order. `data` holds one entry per view row, a placeholder at each group row.
  * Only the server hook builds it; the core derives the group ids from the paths.
  */
@@ -97,6 +112,8 @@ export type ServerGroupLayout = {
   readonly leafCount: number;
   /** The held set. Present under pivot. */
   readonly pivot?: ServerPivotLayout;
+  /** The tree rows. Present for a server tree: `groupBy` is empty, `getParentId` is set, and `rows` is empty. */
+  readonly tree?: ServerTreeLayout;
   /** `false` while the source cannot send `spec.pivot` (no aggregates, more than 4 `groupBy` levels); the header menu then hides "Pivot by". */
   readonly pivotable?: false;
 };

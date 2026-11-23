@@ -203,5 +203,5 @@ export { useDataGridGroupRow } from "./store/hooks";
 export { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
 export { treeRowLabel } from "./store/tree-label";
 export { aggregateValues } from "./aggregate";
-export type { AggregateReducer, AggregateSpecs, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, GroupLayout, GroupNode, GroupPathSegment, PivotColumnDescriptor, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout } from "./group-types";
+export type { AggregateReducer, AggregateSpecs, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, GroupLayout, GroupNode, GroupPathSegment, PivotColumnDescriptor, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout, ServerTreeLayout } from "./group-types";
 export { MAX_PIVOT_COLUMNS, pivotColumnId, pivotSorts } from "./pivot-columns";

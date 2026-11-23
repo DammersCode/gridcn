@@ -560,7 +560,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     return true;
   };
   const OK: RowActionResult = { ok: true };
-  const serverOwnsGroups = (s: DataGridStoreState): boolean => s.groupMode === "server" && s.groupLayout !== null;
+  const serverOwnsGroups = (s: DataGridStoreState): boolean => s.groupMode === "server" && (s.groupLayout !== null || s.serverGroupLayout?.tree !== undefined);
   const skippedBy = (action: RowActionName, reason: RowActionSkipReason): RowActionResult => reportRowActionSkipped(get(), action, reason);
   const requestDelete = (requested: number[]): RowActionResult => {
     const s = get();

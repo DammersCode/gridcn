@@ -26,6 +26,11 @@ export type ServerRowsRequest<TCursor = never> = {
   groupPath?: readonly GroupPathSegment[];
   /** Only while `spec.groupBy` is not empty: `"groups"` while `groupPath` is shorter than `groupBy`, else `"rows"`. */
   childKind?: "groups" | "rows";
+  /**
+   * Only for a tree (`hasChildren` and `getParentId` set, `spec.groupBy` empty): the parent whose children this request reads;
+   * `null` reads the roots. Answer with the rows of that one list and its row count. `parentId` is untrusted input of at most 1,024 characters.
+   */
+  tree?: { parentId: string | null };
 };
 
 /** Pages mode adds the page address; `start` is `(page - 1) * pageSize`. */

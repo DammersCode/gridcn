@@ -9,6 +9,7 @@ import { buildPivot, MAX_PIVOT_CELLS } from "../sort-filter/build-pivot";
 import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { buildServerGroupView } from "./server-group-view";
+import { computeServerTreeView, type ServerTreeInput } from "./server-tree-view";
 import { computeTreeView, treeGroupingOf, type TreeInput } from "./tree-view-dispatch";
 import { groupLayoutOfView, registerGroupLayout } from "./view-rows";
 
@@ -23,6 +24,8 @@ export type GroupingInput = {
   pivot?: { columnId: string; values: readonly ServerAggregate[]; previous: ServerPivotLayout | undefined };
   /** Set while `getParentId` builds a tree; `groupBy` is then empty. */
   tree?: TreeInput;
+  /** Set while a server hook lays out a tree; `groupBy` is then empty and no row is bucketed. */
+  serverTree?: ServerTreeInput;
 };
 
 type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState">;
@@ -146,6 +149,7 @@ type GroupedViewArgs = {
 export function computeGroupedView(args: GroupedViewArgs): number[] | null {
   const { grouping } = args;
   if (grouping.tree) return computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.expanded, grouping.tree);
+  if (grouping.serverTree) return computeServerTreeView(args.data, grouping.serverTree);
   const grouped = groupedViewOf(args);
   if (grouped) registerGroupLayout(grouped.viewIndex, grouped.layout);
   return grouped?.viewIndex ?? null;
