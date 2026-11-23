@@ -49,6 +49,14 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 
 The grid does not measure rows. The height comes only from `getRowHeight`. The built-in cell types do not wrap text: a cell shows one line, and a taller row centers it. To show more lines, return the text from `renderCell` with `whitespace-normal` and a `line-clamp` class, as in the sample. No column option wraps text.
 
+{/* props: DataGridSyncProps */}
+
+| Prop | Type | Default |
+| --- | --- | --- |
+| `getRowHeight` | `(row: TData, dataRowIndex: number) => number` | none |
+
+`rowHeight` and `density` set the height of the rows that take `rowHeight`. See [Density and small screens](/docs/theme-style-language/density-small-screens).
+
 ## Rules for the result [#rules]
 
 - The result depends only on the row and its data index. The grid keeps each height until the row changes.
@@ -88,14 +96,14 @@ A sort, a filter, or a client page change keeps the cached heights and only rebu
 ## Scroll position and keys [#scroll-keys]
 
 - When a row above the first visible row changes height, the grid moves the scroll by the difference. The first visible row keeps its place on the screen.
-- <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move to the row one data area away. The data area is the viewport without the header and the pinned row bands.
+- <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by the height of the viewport without the header and the pinned row bands, to the row at that distance.
 - Keyboard moves, `scrollTo`, and a typed edit scroll a row into view. A row taller than the viewport shows its top. Inside that row, arrow keys do not scroll.
 
 ## Server mode [#server-mode]
 
 `getRowHeight` runs in the browser on the loaded rows. The request and the answer do not change.
 
-- In [scroll mode](/docs/scroll-mode/load-rows-while-scrolling), an unloaded row takes `rowHeight`. When its block loads, the row takes its own height, and the scroll position stays still.
+- In [scroll mode](/docs/scroll-mode/load-rows-while-scrolling), an unloaded row takes `rowHeight`. When its block loads, the row takes its own height. A loaded row above the first visible row moves the scroll by the difference, as for any height change.
 - With [server pagination](/docs/server-pagination/load-rows-page), each page change reads the heights of the new page.
 - `sortMode="server"` and `filterMode="server"` change nothing for the heights.
 
@@ -104,14 +112,6 @@ A sort, a filter, or a client page change keeps the cached heights and only rebu
 - If all rows together need more than 15 million px, a development build warns once. Rows past the browser height limit are out of reach. See [Row limits](/docs/performance/row-limits#variable-heights).
 - At 100,000 rows, the tests hold the offset rebuild, the read of every height, and a stream update to thresholds. See [Benchmark results](/docs/performance/benchmark-results#variable-heights).
 - The tests run in Chromium. Test variable row heights in the other browsers that you ship to.
-
-{/* props: DataGridSyncProps */}
-
-| Prop | Type | Default |
-| --- | --- | --- |
-| `getRowHeight` | `(row: TData, dataRowIndex: number) => number` | none |
-
-`rowHeight` and `density` set the height of the rows that take `rowHeight`. See [Density and small screens](/docs/theme-style-language/density-small-screens).
 
 ## Related
 
