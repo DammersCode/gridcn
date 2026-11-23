@@ -19,8 +19,8 @@ const builtByView = new WeakMap<readonly number[], { layout: ServerTreeLayout; i
 
 /** Why `layout` cannot describe `length` rows, or `null` when it can. */
 function invalidReason(layout: ServerTreeLayout, length: number): string | null {
-  const { level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status } = layout;
-  if ([level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status].some((array) => array?.length !== length)) return "every array needs one entry per row of data";
+  const { level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status, failure = childCount } = layout;
+  if ([level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status, failure].some((array) => array?.length !== length)) return "every array needs one entry per row of data";
   for (let row = 0; row < length; row++) {
     const parent = parentViewRow[row]!;
     const depth = level[row]!;
