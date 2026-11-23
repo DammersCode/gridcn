@@ -78,7 +78,7 @@ round trip would add a commit of latency to every slot change for no reader that
 
 ### 4. No hand-maintained lists
 
-- `DataGrid` splits its props with one key list, `DATA_GRID_ROOT_PROP_KEYS` (root.tsx, `as const
+- `DataGrid` splits its props with one key list, `DATA_GRID_ROOT_PROP_KEYS` (root-props.ts, `as const
   satisfies readonly (keyof DataGridRootProps)[]`), and spreads the rest into
   `<DataGridProvider {...syncProps}>` (or `store` alone, decision 5).
 - `useGridStoreCore` drops the 48-name destructure, the 48-name init object, and the 48-entry deps

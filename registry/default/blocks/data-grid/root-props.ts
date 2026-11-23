@@ -21,7 +21,7 @@ export type ErrorStateRenderer = (ctx: ErrorStateContext) => ReactNode;
 /** Function form of {@link DataGridRootProps.loadingState} — receives which built-in presentation the node replaces. */
 export type LoadingStateRenderer = (ctx: { reason: LoadingStateReason }) => ReactNode;
 
-/** Props for {@link DataGridRoot}. `TData` (default `unknown`) types the callback props below — annotate explicitly (e.g. `DataGridRoot<Person>`), there's no `data` prop here to infer it from. */
+/** Props for `DataGridRoot`. `TData` (default `unknown`) types the callback props below — annotate explicitly (e.g. `DataGridRoot<Person>`), there's no `data` prop here to infer it from. */
 export type DataGridRootProps<TData = unknown> = {
   className?: string;
   /** Accessible name of the grid. Set it, or `aria-labelledby`: a grid takes no name from a labelled ancestor. */
