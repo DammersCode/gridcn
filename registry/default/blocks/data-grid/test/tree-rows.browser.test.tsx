@@ -105,7 +105,7 @@ describe("the tree column cell", () => {
     expect(onCellClick).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps Enter and Space for the editor on the active tree cell", async () => {
+  it("keeps Enter for the editor on the active tree cell", async () => {
     await render(<Fixture />);
     await shown();
     await userEvent.click(textOf("Alpha"));

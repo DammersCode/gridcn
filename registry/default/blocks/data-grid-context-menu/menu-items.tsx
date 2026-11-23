@@ -70,6 +70,7 @@ export type BuiltInMenuItemId =
   | "duplicate-rows"
   | "delete-rows"
   | "toggle-group"
+  | "toggle-tree-row"
   | "expand-all"
   | "collapse-all"
   | "group-by"
@@ -93,6 +94,7 @@ export type BuiltInMenuItemId =
   | "sep-rows"
   | "sep-sort"
   | "sep-group"
+  | "sep-tree"
   | "sep-pivot"
   | "sep-autosize"
   | "sep-move";
