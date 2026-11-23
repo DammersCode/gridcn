@@ -60,14 +60,19 @@ describe.each(ALL_MODES)("row heights in mode %s", (mode) => {
     expect(grid.state().rowGeometry).toBe(before);
   });
 
-  it("refills the heights of a new page or a loaded block", async () => {
+  it("refills the heights of a new page, a data swap, or a loaded block", async () => {
     const all = makeRows(8);
     const grid = await mount({}, { rows: all, initialLoad: 4 });
     expectHeightsFollowView(grid);
+    const before = { ids: grid.viewIds().join(), geometry: grid.state().rowGeometry };
     if (mode === "PC") grid.goToPage(2);
-    else if (mode === "PS") grid.replaceData(all.slice(4, 8));
-    else await grid.load(4, 8);
-    await waitFor(() => expect(grid.viewIds()).not.toContain(""));
+    else if (mode === "Z") await grid.load(4, 8);
+    // Uncontrolled local data changes through a row operation.
+    else if (mode === "L") grid.act(() => void grid.state().actions.deleteRows(["r0", "r1", "r2", "r3"]));
+    else grid.replaceData(all.slice(4, 8));
+    await waitFor(() => expect(grid.viewIds().join()).not.toBe(before.ids));
+    expect(grid.viewIds()).not.toContain("");
+    expect(grid.state().rowGeometry).not.toBe(before.geometry);
     expectHeightsFollowView(grid);
   });
 

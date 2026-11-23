@@ -5,8 +5,9 @@ export type RowGeometry = {
   total: number;
   /** The fixed row height, or null when rows differ. */
   uniform: number | null;
-  /** Top edge of `viewRow` in px from data row 0. */
+  /** Top edge of `viewRow` in px from data row 0; a row past the end gives `total` in variable mode. */
   offsetOf(viewRow: number): number;
+  /** Height of `viewRow` in px; a row outside `[0, count)` gives the fallback `rowHeight` in variable mode. */
   heightOf(viewRow: number): number;
   /** View row that contains `y`, clamped to `[0, count - 1]`; 0 when `count` is 0. */
   indexAt(y: number): number;
@@ -16,7 +17,7 @@ export type RowGeometry = {
 export type VariableGeometryOptions = {
   /** Lowest row height in px after rounding. Default 1. */
   floor?: number;
-  /** Called for each height that is not a finite number >= 1; that row takes `rowHeight`. */
+  /** Called for each height that is not a finite number >= 1, except `undefined` (a hole); that row takes `rowHeight`. */
   onInvalidHeight?: (viewRow: number, height: unknown) => void;
 };
 
@@ -37,7 +38,11 @@ export function uniformGeometry(count: number, rowHeight: number): RowGeometry {
     uniform: rowHeight,
     offsetOf: (viewRow) => viewRow * rowHeight,
     heightOf: () => rowHeight,
-    indexAt: (y) => Math.max(0, Math.min(count - 1, Math.floor(y / rowHeight))),
+    // `row > 0` is false for NaN, so a NaN `y` or a zero `rowHeight` at y = 0 gives row 0.
+    indexAt: rowHeight > 0 ? (y) => {
+      const row = Math.floor(y / rowHeight);
+      return row > 0 ? Math.max(0, Math.min(count - 1, row)) : 0;
+    } : () => 0,
   };
 }
 
@@ -71,8 +76,8 @@ export function variableGeometry(
     count,
     total,
     uniform: null,
-    offsetOf: (viewRow) => prefix[viewRow]!,
-    heightOf: (viewRow) => prefix[viewRow + 1]! - prefix[viewRow]!,
+    offsetOf: (viewRow) => (viewRow > 0 ? (viewRow < count ? prefix[viewRow]! : total) : 0),
+    heightOf: (viewRow) => (viewRow >= 0 && viewRow < count ? prefix[viewRow + 1]! - prefix[viewRow]! : fallback),
     indexAt: (y) => {
       if (count === 0 || !(y > 0)) return 0;
       if (y >= total) return count - 1;
