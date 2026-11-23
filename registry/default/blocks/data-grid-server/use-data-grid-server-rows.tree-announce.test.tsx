@@ -58,6 +58,37 @@ describe("a server tree parent whose first child list fails", () => {
     expect(treeCellMetaAt(t.state(), 2)).not.toHaveProperty("status");
   });
 
+  it("announces again when a retry of a failed later block fails before the next frame", async () => {
+    const server = fakeTreeServer(treeRowsOf(4, 25), { hold: (request) => request.tree?.parentId === "r2" && request.start === 20 });
+    let hook!: UseDataGridServerRowsScrollResult<TreeRow>;
+    let store!: StoreApi<DataGridStoreState>;
+    function Probe() {
+      store = useDataGridStoreApi() as unknown as StoreApi<DataGridStoreState>;
+      return null;
+    }
+    function Harness() {
+      hook = useDataGridServerRows<TreeRow>({ mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0, fetchRows: server.fetchRows as never, getParentId: (row) => row.parent, hasChildren: server.hasChildren, defaultExpanded: { mode: "collapsed", ids: ["r2"] } });
+      return (
+        <DataGridProvider {...hook.gridProps} columns={columns}>
+          <DataGridRoot aria-label="Tree">
+            <Probe />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    render(<Harness />);
+    act(() => hook.gridProps.onRenderedRowsChange?.({ start: 0, end: 40 }));
+    await waitFor(() => expect(server.parked).toHaveLength(1));
+    act(() => server.release(new Error("down")));
+    await waitFor(() => expect(store.getState().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "root 2" }));
+    const first = store.getState().liveAnnouncement!.seq;
+    act(() => store.getState().actions.toggleGroup("r2"));
+    await waitFor(() => expect(server.parked).toHaveLength(1));
+    act(() => server.release(new Error("down")));
+    await waitFor(() => expect(store.getState().liveAnnouncement!.seq).toBeGreaterThan(first));
+    expect(store.getState().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "root 2" });
+  });
+
   it("retries through its toggle while a search holds the other parents open", async () => {
     const t = setup({ defaultSpec: { searchText: "root" }, defaultExpanded: undefined });
     act(() => t.hook().gridProps.onRenderedRowsChange?.({ start: 0, end: 12 }));

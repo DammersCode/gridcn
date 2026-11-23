@@ -49,6 +49,48 @@ describe("a server tree after the server changes its lists", () => {
     expect(server.calls.length).toBe(calls);
   });
 
+  it.each([
+    ["in one frame", true],
+    ["in separate frames", false],
+  ])("shrinks a list without totalRowCount to a whole number of blocks when the empty last block lands first, %s", async (_, together) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let parking = false;
+    const server = fakeTreeServer([...roots(2), ...children("r0", 45)], { hold: (request) => parking && request.tree?.parentId === "r0" });
+    const t = mount(server, { fetchRows: withoutTotal(server), defaultExpanded: open("r0") });
+    t.show(0, 60);
+    await waitFor(() => expect(t.ids()).toHaveLength(47));
+    await settle();
+    server.rows.splice(server.rows.findIndex((row) => row.id === "r0.c40"), 5);
+    parking = true;
+    act(() => t.result.current.refresh());
+    await waitFor(() => expect(server.parked).toHaveLength(3));
+    parking = false;
+    await act(async () => server.release(undefined, (request) => request.start === 40));
+    if (!together) await settle();
+    await act(async () => server.release());
+    await settle();
+    t.show(30, 60);
+    await settle();
+    const calls = server.calls.length;
+    await settle();
+    expect(t.ids()).toEqual(["r0", ...children("r0", 40).map((row) => row.id), "r1"]);
+    expect(server.calls.length).toBe(calls);
+  });
+
+  it("loads the tail of a list without totalRowCount that grows back after a shrink", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer([...roots(2), ...children("r0", 45)]);
+    const t = mount(server, { fetchRows: withoutTotal(server), defaultExpanded: open("r0") });
+    t.show(0, 60);
+    await waitFor(() => expect(t.ids()).toHaveLength(47));
+    const removed = server.rows.splice(server.rows.findIndex((row) => row.id === "r0.c22"), 23);
+    act(() => t.result.current.refresh());
+    await waitFor(() => expect(t.ids()).toHaveLength(24));
+    server.rows.push(...removed);
+    act(() => t.result.current.refresh());
+    await waitFor(() => expect(t.ids()).toEqual(["r0", ...children("r0", 45).map((row) => row.id), "r1"]));
+  });
+
   it("shows an open parent once after the server moves it, kept from an evicted block, under another open parent", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const server = fakeTreeServer([...roots(200), ...children("r0", 2), ...children("r40", 2)]);

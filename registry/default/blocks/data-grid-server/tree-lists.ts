@@ -1,6 +1,6 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ExpandedState, ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { blockOf, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
+import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
 import { MAX_ROW_COUNT } from "./read-answer";
 
 /** Longest parent id a tree request carries; a row with a longer id never opens. */
@@ -42,6 +42,8 @@ export function childHint(answer: unknown): number {
 export type TreeLayoutOptions<TData> = {
   isOpen: (rowId: string) => boolean;
   statusOf: (listId: string) => "loading" | "failed" | undefined;
+  /** The sequence number of the latest failure of a list; 0 for none. */
+  failureOf?: (listId: string) => number;
   hasChildren: (row: TData) => unknown;
   /** While a filter or search is set, every parent opens: the server answered it for a matching descendant. */
   openAll: boolean;
@@ -66,6 +68,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
   const parentViewRow: number[] = [];
   const childCount: number[] = [];
   const status: ("loading" | "failed" | undefined)[] = [];
+  const failure: number[] = [];
   const top = store.lists.get("");
   view.leafCount = top?.count ?? 0;
   const ancestors = new Set<string>();
@@ -76,7 +79,6 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     const end = topWindow ? Math.min(top.count, topWindow.end) : top.count;
     stack.push({ list: top, offset: first, end, parentRow: -1, id: null, first, size: Math.max(0, end - first), refused: 0 });
   }
-  const onPath = (row: TData | undefined, offset: number) => row !== undefined && ancestors.has(idOf(row, offset));
   let capped = false;
   while (stack.length > 0) {
     const frame = stack[stack.length - 1]!;
@@ -118,6 +120,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
       expanded.push(0);
       childCount.push(0);
       status.push(undefined);
+      failure.push(0);
       continue;
     }
     const childList = store.lists.get(treeListId(id));
@@ -130,11 +133,19 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     expanded.push(open ? 1 : 0);
     childCount.push(hint < 0 ? -1 : count);
     status.push(shown);
+    failure.push(shown === "failed" ? (options.failureOf?.(treeListId(id)) ?? 0) : 0);
     if (!open) continue;
     const children = childList ?? treeListFor(store, id);
     ancestors.add(id);
     let refused = 0;
-    for (let at = 0; at < count; at++) if (onPath(children.entries[at] as TData | undefined, at)) refused++;
+    const seen = new Set<string>();
+    for (let at = 0; at < count; at++) {
+      const child = children.entries[at] as TData | undefined;
+      const childId = child === undefined ? null : idOf(child, at);
+      if (childId === null) continue;
+      if (ancestors.has(childId) || placed.has(childId) || seen.has(childId)) refused++;
+      else seen.add(childId);
+    }
     stack.push({ list: children, offset: 0, end: count, parentRow: viewRow, id, first: 0, size: count - refused, refused: 0 });
   }
   if (capped) onCapped?.();
@@ -147,6 +158,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     parentViewRow: Int32Array.from(parentViewRow),
     childCount: Int32Array.from(childCount),
     status,
+    failure: Int32Array.from(failure),
   };
   return { ...view, tree };
 }
@@ -224,12 +236,35 @@ export function clearOpenFailures(failed: Failures, isOpen: (rowId: string) => b
 /** Whether the spec holds every tree parent open: the server answers a filter or a search with the path to each match. */
 export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; searchText?: string }) => spec.filters.length > 0 || (spec.searchText ?? "").trim() !== "";
 
-/** The row count of a tree answer without `totalRowCount`: a short answer ends the list, a full one keeps one placeholder row past it. */
-export function treeCountWithout<TData>(list: GroupList<TData>, start: number, asked: number, landed: number, warn: (kind: string, message: string) => void): number {
-  warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");
-  // An empty block past an end that a shorter answer already set confirms that end.
-  if (landed === 0 && list.count !== null && list.count <= start) return list.count;
-  return landed < asked ? start + landed : Math.max(list.count ?? 0, start + landed + 1);
+/** The end of a list from the lengths its blocks answered without a total: the first short block ends it, else one row past the last full block. */
+export function countFromAnswers(answered: ReadonlyMap<number, number>, size: number): number {
+  let firstShort = Infinity;
+  let lastFull = -1;
+  for (const [block, length] of answered) {
+    if (length < size) firstShort = Math.min(firstShort, block);
+    else lastFull = Math.max(lastFull, block);
+  }
+  return firstShort === Infinity ? (lastFull + 1) * size + 1 : firstShort * size + answered.get(firstShort)!;
+}
+
+/** Resets a list for a refresh: the answers of the blocks that are not asked again are stale, so they no longer set its end. */
+export function startRefresh<TData>(list: GroupList<TData>, keep: ReadonlyMap<string, unknown>): void {
+  list.conflicts = 0;
+  for (const block of Array.from(list.answered?.keys() ?? [])) if (!keep.has(`${list.id}|${block}`) || !list.blocks.has(block)) list.answered!.delete(block);
+}
+
+/** Lands a block of a tree list; without `total` the count follows {@link countFromAnswers}, so the landing order never matters. */
+export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[], total: number | undefined, stamp: number, keep: (existing: TData, offset: number) => boolean, warn: (kind: string, message: string) => void): void {
+  let count = total;
+  if (count === undefined) {
+    warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");
+    list.answered ??= new Map();
+    list.answered.set(block, rows.length);
+    count = countFromAnswers(list.answered, store.blockSize);
+  } else list.answered = undefined;
+  landRows(store, list, block, rows, count, stamp, keep);
+  // A block past the end holds no row, so it must not count as loaded.
+  if (block * store.blockSize >= count) list.blocks.delete(block);
 }
 
 /** Clears an open parent kept from an evicted block of another list when it lands in `list`, so its subtree shows once. */
@@ -278,4 +313,11 @@ export function checkTreeShift<TData>(store: GroupStore<TData>, list: GroupList<
 /** Drops the child lists of closed parents that never loaded a block or held no row; reopening asks for them again. */
 export function dropClosedEmptyLists<TData>(store: GroupStore<TData>, inFlight: (listId: string) => boolean): void {
   for (const list of store.lists.values()) if (list.parentId !== undefined && (list.blocks.size === 0 || list.count === 0) && !store.tree?.isOpen(list.parentId) && !inFlight(list.id)) store.lists.delete(list.id);
+}
+
+/** The sequence number of the latest failure of each list in `failed`, as a lookup. */
+export function latestFailures(failed: ReadonlyMap<string, { listId: string; seq: number }>): (listId: string) => number {
+  const latest = new Map<string, number>();
+  for (const { listId, seq } of failed.values()) latest.set(listId, Math.max(latest.get(listId) ?? 0, seq));
+  return (listId) => latest.get(listId) ?? 0;
 }

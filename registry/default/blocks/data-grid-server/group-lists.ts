@@ -9,6 +9,8 @@ export type GroupList<TData> = {
   path: readonly GroupPathSegment[];
   /** The parent row of a tree child list. */
   parentId?: string;
+  /** Rows each block of a tree list answered without a total, by block. */
+  answered?: Map<number, number>;
   kind: "groups" | "rows";
   /** `null` until the server answered the top level. */
   count: number | null;

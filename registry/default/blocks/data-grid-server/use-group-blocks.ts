@@ -11,7 +11,7 @@ import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerRowsRequest, ty
 import { unionIds, useRefreshGuard } from "./refresh-guard";
 import { groupSaveScope } from "./group-save-scope";
 import { useSaveRefresh, type SaveRefreshPolicy, type SaveRefreshReport } from "./save-refresh";
-import { checkTreeShift, clearKeptElsewhere, clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, treeCountWithout, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
+import { checkTreeShift, clearKeptElsewhere, clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, landTreeAnswer, latestFailures, startRefresh, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, positiveInteger } from "./scroll-core";
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
@@ -37,7 +37,7 @@ export type UseDataGridServerRowsGroupOptions<TData = unknown> = {
   UseDataGridServerRowsTreeOptions<TData>;
 
 type Flight = { list: GroupList<never>; block: number; controller: AbortController; ids: ReadonlySet<string> | null; mark: number };
-type Failure = { listId: string; error: unknown };
+type Failure = { listId: string; error: unknown; seq: number };
 function createEngine<TData>() {
   return {
     store: null as GroupStore<TData> | null,
@@ -204,7 +204,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     const onCapped = () => warn("view-cap", `the open groups hold more than ${MAX_ROW_COUNT} view rows; the view stops at ${MAX_ROW_COUNT}. Collapse a group or add a filter`);
     const { spec: shownSpec, isOpen, options: { hasChildren = () => false } } = live.current;
     const statusOf = (id: string) => states.get(id);
-    const laid = store.tree ? layoutTreeView(store, { isOpen, statusOf, hasChildren, openAll: specHoldsParentsOpen(shownSpec), topWindow: pageWindowOf(livePages(store)), onCapped, warn }) : layoutView(store, isOpen, statusOf, pageWindowOf(livePages(store)), { onCapped });
+    const laid = store.tree ? layoutTreeView(store, { isOpen, statusOf, failureOf: latestFailures(getEngine().failed), hasChildren, openAll: specHoldsParentsOpen(shownSpec), topWindow: pageWindowOf(livePages(store)), onCapped, warn }) : layoutView(store, isOpen, statusOf, pageWindowOf(livePages(store)), { onCapped });
     const engine = getEngine();
     // Group rows are `undefined`, so a landing that only fills groups keeps the array and the grid sees no data change.
     const data = engine.view && sameRows(engine.view.data, laid.data) ? engine.view.data : laid.data;
@@ -239,7 +239,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   };
 
   const fail = (key: string, list: GroupList<TData>, error: unknown) => {
-    getEngine().failed.set(key, { listId: list.id, error: error ?? new Error("fetchRows rejected") });
+    getEngine().failed.set(key, { listId: list.id, error: error ?? new Error("fetchRows rejected"), seq: ++getEngine().tick });
     const closed = list.blocks.size === 0 ? closeFailedParent(getEngine().closing ?? live.current.expanded, list.id) : null;
     if (closed) {
       getEngine().closing = closed;
@@ -288,13 +288,15 @@ export function useGroupBlocks<TData, TCursor = never>(
     assertRowIdsNotReserved(read.rows.flatMap((row, index) => (row === undefined ? [] : [idOf(row, range.start + index)])));
     const { heldEdits } = getEngine();
     const guarded = unionIds(unionIds(unionIds(flight.ids, savedSince(flight.mark)), protectedRows()), heldEdits.size > 0 ? heldEdits : null);
-    const count = typeof read.totalRowCount === "number" ? read.totalRowCount : store.tree ? treeCountWithout(list, range.start, range.end - range.start, read.rows.length, warn) : undefined;
+    const count = typeof read.totalRowCount === "number" ? read.totalRowCount : undefined;
     if (store.tree) clearKeptElsewhere(store, list, read.rows, range.start);
     if (store.tree && checkTreeShift(store, list, flight.block, read.rows) === "failed") return new TypeError("fetchRows answered tree rows that shifted twice since the last reload; make the row order of each list total");
     const { displaced } = getEngine();
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
     const rows = displaced.size === 0 || guarded === null ? pushed : pushed.map((row, index) => (row !== undefined && guarded.has(idOf(row, range.start + index)) ? ((displaced.get(idOf(row, range.start + index)) as TData | undefined) ?? row) : row));
-    landRows(store, list, flight.block, rows, count, stamp, (existing, offset) => guarded?.has(idOf(existing, offset)) === true);
+    const keep = (existing: TData, offset: number) => guarded?.has(idOf(existing, offset)) === true;
+    if (store.tree) landTreeAnswer(store, list, flight.block, rows, count, stamp, keep, warn);
+    else landRows(store, list, flight.block, rows, count, stamp, keep);
     if (store.tree) landTreeRows(list, rows, range.start);
     if (getEngine().flight.size === 0) for (const id of displaced.keys()) if (!protectedRows()?.has(id) && !heldEdits.has(id)) displaced.delete(id);
     return null;
@@ -505,7 +507,7 @@ export function useGroupBlocks<TData, TCursor = never>(
       if (store.pivot) store.pivot = { ...store.pivot, pending: true };
       const keep = wantedBlocks(store);
       for (const list of store.lists.values()) {
-        list.conflicts = 0;
+        startRefresh(list, keep);
         // An empty child list is stale after a refresh, so the parent's hasChildren answer counts again.
         if (store.tree && list.parentId !== undefined && list.count === 0 && store.lists.delete(list.id)) continue;
         for (const block of Array.from(list.blocks.keys())) {

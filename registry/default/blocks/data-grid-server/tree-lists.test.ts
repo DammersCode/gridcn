@@ -54,6 +54,19 @@ describe("tree lists", () => {
     expect(warn.mock.calls.filter(([kind]) => kind === "tree-cycle")).toHaveLength(1);
   });
 
+  it("leaves a row shown under an earlier parent out of the set size of a later one", () => {
+    const store = storeOf();
+    land(store, null, [{ id: "A", kids: 2 }, { id: "B", kids: 3 }]);
+    land(store, "A", [{ id: "X" }, { id: "a1" }]);
+    land(store, "B", [{ id: "X" }, { id: "b1" }, { id: "b2" }]);
+    const laid = layoutTreeView(store, options());
+    expect(laid.data.map((row) => row?.id)).toEqual(["A", "X", "a1", "B", "b1", "b2"]);
+    expect([4, 5].map((row) => [laid.tree.posInSet[row], laid.tree.setSize[row]])).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+  });
+
   it("counts the children of a parent: the landed count, the hasChildren number, or -1 for true", () => {
     const store = storeOf();
     land(store, null, [{ id: "a", kids: 2 }, { id: "b", kids: 3 }, { id: "c" }]);
