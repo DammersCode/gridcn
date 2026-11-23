@@ -44,6 +44,19 @@ A unit test builds the view of 100,000 rows in Node, with no rendering. It times
 
 On CI, the sort, the `isAnyOf` and `isNoneOf`, and the combined limits are twice as high. No test pins the mount time of the grid.
 
+## Variable row heights [#variable-heights]
+
+Unit tests time the height work of [`getRowHeight`](/docs/theme-style-language/variable-row-heights) at 100,000 rows. A browser test compares the scroll of mixed rows with one row height:
+
+| Step | Pass when |
+|---|---|
+| Offset rebuild for a new view | Under 3 ms, or 4 times a plain sum loop, at most 30 ms |
+| Read of every height on a data swap, with a trivial `getRowHeight` | Under 15 ms, or 8 times a plain loop that calls it, at most 60 ms |
+| Stream update of 20 rows with unchanged heights | Under 0.1 ms, or 3 times a plain scan of the rows, at most 2 ms |
+| Full swap with mixed 36, 72, and 108 px rows | The ratio to the idle rate is at least 0.06. The full-swap rate is at least 0.9 times that of a grid with one row height. |
+
+Each test measures its plain loop in the same run and takes the higher limit. On CI the fixed limits are twice as high.
+
 ## Sort speed [#sort-speed]
 
 The client sort turns each sort column into one integer key per row and sorts the keys. `scripts/bench-sort.mjs` measured the sort step on one development machine at 100,000 rows. On unsorted input, a number column took 4 to 7 ms. That is 7.7 to 15 times faster than the comparator sort (a sort that calls a compare function for each pair of rows). A text column took 5 to 93 ms, 2 to 9 times faster. A text column with mostly unique strings gains the least.

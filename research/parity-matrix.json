@@ -764,7 +764,8 @@
             "registry/default/blocks/data-grid/store/row-heights.test.ts"
           ]
         }
-      }
+      },
+      "doc": "/docs/theme-style-language/variable-row-heights"
     },
     {
       "id": "server-pivot",
