@@ -87,6 +87,7 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
   openLink: "editing",
   openCellMenu: "editing",
   toggleGroupRow: "navigation",
+  toggleDetail: "navigation",
   expandGroupRow: "navigation",
   collapseGroupRow: "navigation",
 

@@ -176,7 +176,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const init = { ...rawInit, getRowId: holeSafeRowId(rawInit.getRowId) };
   const initLocale = init.locale ?? DEFAULT_LOCALE;
   const warnStoreOnce = createWarnOnce();
-  const rowHeights = createRowHeights(init.getRowHeight, warnStoreOnce);
+  const rowHeights = createRowHeights(init, warnStoreOnce);
   const initColumns = withGridLocale(init.columns, initLocale, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
@@ -703,7 +703,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       carryRows,
       remapEditing,
       endEditSession,
-      renameRowKeys: rowValidation.renameRow,
+      renameRowKeys: (oldId, newId) => { rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
     });
     const { _deleteCellsById, _commitCellEdit, _commitChange, _skipRowAction, _commitActivation, ...otherWriteActions } = dataWriteActions;
     const publicWriteActions = {
@@ -984,7 +984,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     searchControlled: init.searchText !== undefined,
     ...computeSearchMatches(initData, effectiveLayout.columns, initViewIndex, visibleColumns, initSearchText, initCellTypes, initSearchOptions, initLocale),
     viewIndex: initViewIndex,
-    rowGeometry: rowHeights.initial({ viewIndex: initViewIndex, data: initData }),
+    ...rowHeights.initialState({ viewIndex: initViewIndex, data: initData, getRowId: init.getRowId, dataWrite }),
     rowIdentityVersion: 0,
     viewStale: false,
     staleRowIds: NO_STALE_ROWS,
@@ -1009,7 +1009,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     announceResults: init.announceResults ?? false,
     actions: {
       ...createGroupActions({ set, get, dataWrite, followView, memory }),
-      refreshRowHeights: () => rowHeights.refresh(set),
+      ...rowHeights.actions(set, get, dataWrite),
       setActiveCell(ref) {
         if (ref === null) {
           set({ activeCell: null });

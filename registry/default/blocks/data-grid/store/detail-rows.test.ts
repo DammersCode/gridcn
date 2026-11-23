@@ -1,0 +1,214 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ExpandedState } from "../group-types";
+import { dispatchGridAction } from "../interaction/dispatch-grid-action";
+import type { ColumnDef } from "../types";
+import { BROWSER_HEIGHT_CAP_PX, dataHeightOf } from "../virtualization/row-geometry";
+import { createDataGridStore } from "./create-store";
+import { DEFAULT_DETAIL_HEIGHT_PX } from "./detail-rows";
+import { EXPANDED } from "./group-state";
+import { getInternalActions } from "./internal-actions";
+import type { DataGridStoreState, InternalSyncProps } from "./types";
+
+type Row = { id: string; n: number; parent?: string | null; plain?: boolean };
+
+const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "n", header: "N", accessorKey: "n", type: "number" }];
+const makeRows = (count: number): Row[] => Array.from({ length: count }, (_, i) => ({ id: `r${i}`, n: i }));
+const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
+
+function makeStore(props: Record<string, unknown> = {}) {
+  const base = { columns, getRowId: (row: Row) => row.id, defaultData: makeRows(6), ...props };
+  const store = createDataGridStore(base as unknown as InternalSyncProps);
+  const sync = (next: Record<string, unknown> = {}) => getInternalActions(store)._syncProps({ ...base, ...next } as unknown as InternalSyncProps);
+  return { store, sync, state: () => store.getState(), actions: () => getInternalActions(store) };
+}
+
+/** The detail px under each view row. */
+const detailsOf = (s: DataGridStoreState) => Array.from({ length: s.rowGeometry.count }, (_, i) => s.rowGeometry.detailOf(i));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("detail rows in the store", () => {
+  it("stays uniform and builds no Float64Array while no detail row is open", () => {
+    let built = 0;
+    vi.stubGlobal("Float64Array", new Proxy(Float64Array, { construct: (target, args) => (built++, Reflect.construct(target, args)) }));
+    const grid = makeStore({ detailHeight: 100, hasDetail: () => true, defaultDetailExpanded: open("missing") });
+    grid.sync({ detailHeight: () => 100, hasDetail: () => true });
+    grid.actions().toggleDetail("missing");
+    grid.actions().updateCells([{ rowId: "r1", columnId: "n", value: 9 }], { source: "stream" });
+    expect(grid.state().rowGeometry.uniform).toBe(36);
+    expect(built).toBe(0);
+  });
+
+  it("builds no row id map for new inline detail functions while no row id is open", () => {
+    const grid = makeStore({ defaultData: undefined, data: makeRows(6), hasDetail: () => true });
+    const resolve = vi.spyOn(grid.state().dataWrite.rowIndexCache, "resolve");
+    grid.sync({ defaultData: undefined, data: makeRows(6), hasDetail: () => true, detailHeight: () => 90 });
+    grid.sync({ defaultData: undefined, data: makeRows(6), hasDetail: () => true, detailHeight: () => 90 });
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it("keeps a detail row open across an id swap and emits the new id", async () => {
+    const onDetailExpandedChange = vi.fn();
+    const grid = makeStore({ defaultDetailExpanded: open("r1"), onDetailExpandedChange });
+    grid.actions().replaceRowId("r1", { id: "s1", n: 1 });
+    expect(grid.state().detailExpanded).toEqual(open("s1"));
+    expect(grid.state().rowGeometry.detailOf(1)).toBe(DEFAULT_DETAIL_HEIGHT_PX);
+    await Promise.resolve();
+    expect(onDetailExpandedChange.mock.calls).toEqual([[open("s1")]]);
+  });
+
+  it("opens and closes a detail row by toggleDetail and emits each change once", () => {
+    const onDetailExpandedChange = vi.fn();
+    const grid = makeStore({ onDetailExpandedChange });
+    grid.actions().toggleDetail("r1");
+    const g = grid.state().rowGeometry;
+    expect(g.uniform).toBeNull();
+    expect(detailsOf(grid.state())).toEqual([0, DEFAULT_DETAIL_HEIGHT_PX, 0, 0, 0, 0]);
+    expect([g.heightOf(1), dataHeightOf(g, 1), g.offsetOf(2), g.ariaIndexOf(2)]).toEqual([36 + 240, 36, 36 + 276, 4]);
+    expect(onDetailExpandedChange.mock.calls).toEqual([[open("r1")]]);
+    grid.actions().toggleDetail("r1");
+    expect(grid.state().rowGeometry.uniform).toBe(36);
+    expect(onDetailExpandedChange).toHaveBeenLastCalledWith(open());
+    expect(onDetailExpandedChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("toggles in a read-only grid", () => {
+    const grid = makeStore({ readOnly: true });
+    grid.actions().toggleDetail("r2");
+    expect(grid.state().detailExpanded).toEqual(open("r2"));
+  });
+
+  it("reads detailHeight per row, rounds and clamps it, and takes 240 for an invalid result with one warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const heights = [50.6, 1, 1e9, Number.NaN, -1, 80];
+    const grid = makeStore({ detailHeight: (_row: Row, index: number) => heights[index], defaultDetailExpanded: EXPANDED });
+    expect(detailsOf(grid.state())).toEqual([51, 16, 10_000, 240, 240, 80]);
+    grid.actions().refreshRowHeights();
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("detailHeight returned"))).toHaveLength(1);
+  });
+
+  it("gives no detail row to a row whose hasDetail is false, to a group row, or to a hole", () => {
+    const hasDetail = (row: Row) => !row.plain;
+    const rows = makeRows(3).map((row, i) => ({ ...row, plain: i === 1 }));
+    const grid = makeStore({ defaultData: rows, hasDetail, detailHeight: 50, defaultDetailExpanded: EXPANDED });
+    expect(detailsOf(grid.state())).toEqual([50, 0, 50]);
+    const closed = makeStore({ defaultData: rows, hasDetail });
+    closed.actions().toggleDetail("r1");
+    closed.actions().toggleDetail("__group:n=1");
+    expect(closed.state().detailExpanded).toEqual(open());
+
+    const grouped = makeStore({ defaultGroupBy: ["n"], defaultExpanded: EXPANDED, detailHeight: 50, defaultDetailExpanded: EXPANDED });
+    expect(detailsOf(grouped.state())).toEqual([0, 50, 0, 50, 0, 50, 0, 50, 0, 50, 0, 50]);
+
+    const holes = [undefined, { id: "r1", n: 1 }, undefined] as unknown as Row[];
+    const lazy = makeStore({ defaultData: undefined, data: holes, totalRowCount: 3, detailHeight: 50, defaultDetailExpanded: EXPANDED });
+    expect(detailsOf(lazy.state())).toEqual([0, 50, 0]);
+  });
+
+  it("gives a tree row its own detail row", () => {
+    const rows: Row[] = [{ id: "a", n: 0, parent: null }, { id: "b", n: 1, parent: "a" }];
+    const tree = makeStore({ defaultData: rows, getParentId: (row: Row) => row.parent, defaultExpanded: EXPANDED, detailHeight: 50, defaultDetailExpanded: open("b") });
+    expect(detailsOf(tree.state())).toEqual([0, 50]);
+  });
+
+  it("opens every row except the listed ones in mode expanded", () => {
+    const grid = makeStore({ detailHeight: 50, defaultDetailExpanded: { mode: "expanded", ids: ["r0", "r5"] } });
+    expect(detailsOf(grid.state())).toEqual([0, 50, 50, 50, 50, 0]);
+    grid.actions().toggleDetail("r0");
+    expect(grid.state().detailExpanded).toEqual({ mode: "expanded", ids: ["r5"] });
+  });
+
+  it("keeps the open rows by row id through a sort and a filter", () => {
+    const grid = makeStore({ detailHeight: 50, defaultDetailExpanded: open("r1") });
+    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
+    expect(detailsOf(grid.state())).toEqual([0, 0, 0, 0, 50, 0]);
+    grid.actions().setFilters([{ columnId: "n", operator: "gt", value: "2" }]);
+    expect(grid.state().rowGeometry.uniform).toBe(36);
+    grid.actions().setFilters([]);
+    expect(detailsOf(grid.state())).toEqual([0, 0, 0, 0, 50, 0]);
+  });
+
+  it("closes the detail row of a row that leaves data or loses its detail, keeps the others, and emits the pruned state", async () => {
+    const onDetailExpandedChange = vi.fn();
+    const rows = makeRows(4);
+    const grid = makeStore({ defaultData: undefined, data: rows, detailHeight: 50, defaultDetailExpanded: open("r1", "r2", "later"), onDetailExpandedChange });
+    grid.sync({ defaultData: undefined, data: [rows[0], rows[2], rows[3]] });
+    expect(grid.state().detailExpanded).toEqual(open("r2", "later"));
+    await Promise.resolve();
+    expect(onDetailExpandedChange.mock.calls).toEqual([[open("r2", "later")]]);
+    grid.sync({ defaultData: undefined, data: rows });
+    expect(grid.state().detailExpanded).toEqual(open("r2", "later"));
+    // A new function for every row is read on the sampled open ids, so it closes r2 at once.
+    grid.sync({ defaultData: undefined, data: rows, hasDetail: (row: Row) => row.id !== "r2" });
+    expect(grid.state().detailExpanded).toEqual(open("later"));
+    expect(grid.state().rowGeometry.uniform).toBe(36);
+  });
+
+  it("keeps the geometry for a new inline detailHeight with the same results, until refreshRowHeights", () => {
+    const rows = makeRows(100);
+    const inline = (tall: readonly string[]) => (row: Row) => (tall.includes(row.id) ? 80 : 40);
+    const grid = makeStore({ defaultData: rows, detailHeight: inline([]), defaultDetailExpanded: EXPANDED });
+    const before = grid.state();
+    // Row 1 is not among the 32 evenly spaced samples of 100 rows.
+    grid.sync({ detailHeight: inline(["r1"]) });
+    expect(grid.state()).toBe(before);
+    expect(grid.state().rowGeometry.detailOf(1)).toBe(40);
+    grid.actions().refreshRowHeights();
+    expect(grid.state().rowGeometry.detailOf(1)).toBe(80);
+  });
+
+  it("adds the detail rows to the heights of getRowHeight", () => {
+    const grid = makeStore({ getRowHeight: (row: Row) => 20 + row.n * 10, detailHeight: 100, defaultDetailExpanded: open("r0") });
+    const g = grid.state().rowGeometry;
+    expect([g.heightOf(0), dataHeightOf(g, 0), g.heightOf(1)]).toEqual([120, 20, 30]);
+  });
+
+  it("warns once when all open detail rows pass the browser height cap", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const count = Math.ceil(BROWSER_HEIGHT_CAP_PX / 10_000) + 1;
+    const grid = makeStore({ defaultData: makeRows(count), detailHeight: 10_000, defaultDetailExpanded: EXPANDED });
+    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("open detail rows, which is above the browser height limit"))).toHaveLength(1);
+  });
+
+  it("dispatches the toggleDetail action on the active row", () => {
+    const grid = makeStore();
+    const preventDefault = vi.fn();
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault });
+    expect(grid.state().detailExpanded).toEqual(open("r3"));
+    expect(preventDefault).toHaveBeenCalledOnce();
+  });
+});
+
+describe("controlled detailExpanded", () => {
+  it("applies a new prop, keeps a gesture against an unchanged prop, and ignores the echo of an emitted value", () => {
+    const emitted: ExpandedState[] = [];
+    const prop = open("r1");
+    const grid = makeStore({ detailExpanded: prop, onDetailExpandedChange: (next: ExpandedState) => emitted.push(next) });
+    expect(grid.state().detailExpanded).toEqual(open("r1"));
+    grid.actions().toggleDetail("r2");
+    expect(grid.state().detailExpanded).toEqual(open("r1", "r2"));
+    grid.sync({ detailExpanded: prop });
+    expect(grid.state().detailExpanded).toEqual(open("r1", "r2"));
+    const before = grid.state();
+    grid.sync({ detailExpanded: emitted[0] });
+    expect(grid.state()).toBe(before);
+    grid.sync({ detailExpanded: open("r4") });
+    expect(grid.state().detailExpanded).toEqual(open("r4"));
+    const applied = grid.state().detailExpanded;
+    grid.sync({ detailExpanded: open("r4") });
+    expect(grid.state().detailExpanded).toBe(applied);
+  });
+
+  it("drops the controlled flag when the prop goes away", () => {
+    const grid = makeStore({ detailExpanded: open("r1") });
+    expect(grid.state().detailExpandedControlled).toBe(true);
+    grid.sync({ detailExpanded: undefined });
+    expect(grid.state().detailExpandedControlled).toBe(false);
+    expect(grid.state().detailExpanded).toEqual(open("r1"));
+  });
+});

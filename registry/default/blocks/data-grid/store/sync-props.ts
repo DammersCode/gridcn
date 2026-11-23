@@ -298,6 +298,8 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           onPivotChange: props.onPivotChange,
           onExpandedChange: props.onExpandedChange,
           treeColumn: props.treeColumn,
+          onDetailExpandedChange: props.onDetailExpandedChange,
+          detailToggleColumn: props.detailToggleColumn,
           groupingEnabled: s.groupingEnabled || props.onGroupByChange !== undefined,
           onFilterChange: props.onFilterChange,
           onFilterJoinChange: props.onFilterJoinChange,
@@ -359,7 +361,8 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         // An inline `getParentId` is a new function every render too; keep the old one while it places every sampled row alike.
         const keepsParents = !foreignData && props.getParentId !== undefined && s.getParentId !== undefined && (props.getParentId === s.getParentId || !sampledRowIdsDiffer(nextData, s.getParentId, props.getParentId));
         const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
-        const heightsStale = rowHeights.adopt(props.getRowHeight);
+        const heightsStale = rowHeights.adopt(props);
+        const nextDetailExpanded = rowHeights.detail.sync(s.detailExpanded, props.detailExpanded);
         if (idsSwapped && !memory.warnedGetRowIdSwap && isDev()) {
           memory.warnedGetRowIdSwap = true;
           warnDev(
@@ -552,7 +555,9 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           s.requestedGroupBy !== nextRequestedGroupBy ||
           s.expanded !== nextGroup.expanded ||
           s.pivotColumnIds !== nextPivotColumnIds ||
-          s.pivotControlled !== (props.pivot !== undefined);
+          s.pivotControlled !== (props.pivot !== undefined) ||
+          s.detailExpanded !== nextDetailExpanded ||
+          s.detailExpandedControlled !== (props.detailExpanded !== undefined);
         if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && !heightsStale && layoutApply === null && selectionApply === null && !flagsChanged) return s;
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
@@ -610,6 +615,8 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           expandedControlled: nextGroup.expandedControlled,
           pivotColumnIds: nextPivotColumnIds,
           pivotControlled: props.pivot !== undefined,
+          detailExpanded: nextDetailExpanded,
+          detailExpandedControlled: props.detailExpanded !== undefined,
           // A real recompute reconciles a deferred updateCells; an echo or unchanged sync keeps the flag. Stale rows stay until the server delivers them.
           viewStale: !staleChanged && unchanged ? s.viewStale : nextStaleRowIds.size > 0 || (unchanged && s.viewStale && clientViewActive),
           staleRowIds: nextStaleRowIds,

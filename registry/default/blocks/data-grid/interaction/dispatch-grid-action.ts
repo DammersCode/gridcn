@@ -426,6 +426,14 @@ export function dispatchGridAction(args: {
       else if (action !== "toggleGroupRow") dispatchGridAction({ ...args, action: action === "expandGroupRow" ? "moveRight" : "moveLeft" });
       break;
     }
+    case "toggleDetail": {
+      const dataIndex = state.activeCell ? dataIndexAt(state, state.activeCell.row) : undefined;
+      const row = dataIndex === undefined ? undefined : state.data[dataIndex];
+      if (row === undefined) break;
+      preventDefault();
+      actions.toggleDetail(state.getRowId(row, dataIndex!));
+      break;
+    }
     case "openCellMenu": {
       preventDefault();
       if (!state.activeCell) break;
