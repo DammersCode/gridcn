@@ -1161,7 +1161,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     searchControlled: init.searchText !== undefined,
     ...computeSearchMatches(initData, effectiveLayout.columns, initViewIndex, visibleColumns, initSearchText, initCellTypes, initSearchOptions, initLocale),
     viewIndex: initViewIndex,
-    rowGeometry: rowHeights.initial({ viewIndex: initViewIndex, data: initData, rowIdentityVersion: 0 }),
+    rowGeometry: rowHeights.initial({ viewIndex: initViewIndex, data: initData }),
     rowIdentityVersion: 0,
     viewStale: false,
     staleRowIds: NO_STALE_ROWS,

@@ -48,6 +48,8 @@ export function dispatchGridAction(args: {
   storeApi: StoreApi<DataGridStoreState>;
   scrollRef: RefObject<HTMLElement | null>;
   scrollCellIntoView: (coord: ViewCoord) => void;
+  /** Px of the scroll element the header and the pinned bands cover; with variable heights PageUp and PageDown page by the rest. */
+  dataInset?: number;
   /** The printable seed char for `typeToReplace`, when the trigger was a printable key; undefined otherwise. */
   triggerKey?: string;
   preventDefault: () => void;
@@ -56,7 +58,7 @@ export function dispatchGridAction(args: {
   /** Holds the pending animation frame of a deferred action so the caller can cancel it on unmount. */
   pendingFrameRef?: RefObject<number | null>;
 }): void {
-  const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef } = args;
+  const { action, actions, storeApi, scrollRef, scrollCellIntoView, dataInset = 0, triggerKey, preventDefault, headerColumnId, pendingFrameRef } = args;
   const state = storeApi.getState();
   const rowCount = state.viewIndex.length;
   const colCount = state.visibleColumns.length;
@@ -264,7 +266,7 @@ export function dispatchGridAction(args: {
     case "extendRowsToEnd":
     case "extendRowsPageUp":
     case "extendRowsPageDown": {
-      const page = (edge: number, up: boolean) => pageRows(scrollRef.current, state.rowGeometry, edge, up);
+      const page = (edge: number, up: boolean) => pageRows(scrollRef.current, state.rowGeometry, edge, up, dataInset);
       const targetOf: Record<typeof action, (edge: number) => number> = {
         extendRowsToStart: () => 0,
         extendRowsToEnd: () => rowCount - 1,
@@ -278,7 +280,7 @@ export function dispatchGridAction(args: {
     case "pageDown": {
       preventDefault();
       const up = action === "pageUp";
-      const visibleRows = pageRows(scrollRef.current, state.rowGeometry, state.activeCell?.row ?? 0, up);
+      const visibleRows = pageRows(scrollRef.current, state.rowGeometry, state.activeCell?.row ?? 0, up, dataInset);
       moveAndScroll({ dx: 0, dy: up ? -visibleRows : visibleRows });
       break;
     }
@@ -530,14 +532,15 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   return clampToEdge();
 }
 
-/** Rows a PageUp or PageDown step moves from `fromRow`: the rows that fit the viewport, minus four for fixed heights, at least 1; 10 before the scroll element mounts. */
-function pageRows(scrollElement: HTMLElement | null, geometry: RowGeometry, fromRow: number, up: boolean): number {
+/** Rows a PageUp or PageDown step moves from `fromRow`, at least 1: fixed heights fit the viewport minus four rows, variable heights fit the data rows' part of it; 10 before the scroll element mounts. */
+function pageRows(scrollElement: HTMLElement | null, geometry: RowGeometry, fromRow: number, up: boolean, dataInset: number): number {
   if (!scrollElement) return 10;
   const { clientHeight } = scrollElement;
   if (geometry.uniform !== null) return Math.max(1, Math.floor(clientHeight / geometry.uniform) - 4);
   const row = Math.max(0, Math.min(fromRow, geometry.count - 1));
   const from = geometry.offsetOf(row);
-  return Math.max(1, Math.abs(geometry.indexAt(up ? from - clientHeight : from + clientHeight) - row));
+  const page = Math.max(0, clientHeight - dataInset);
+  return Math.max(1, Math.abs(geometry.indexAt(up ? from - page : from + page) - row));
 }
 
 /** Move/extend actions that resolve through {@link MOVE_DELTA} — kept as its own union so the map is total (no `!` needed at the call site). */

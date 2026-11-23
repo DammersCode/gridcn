@@ -9,7 +9,7 @@ import type { FillStoreApi } from "./fill-store";
 /** Reconstructs the `InteractionLayout` `useGridInteraction`/pointer math needs from the shared root context — `DataGridRoot` computes the same shape internally (root.tsx's own `interactionLayout`) but doesn't expose it directly, since only this mount (and root itself) need it. */
 function useInteractionLayoutFromContext(): InteractionLayout {
   const ctx = useDataGridRootContext();
-  const { layout, headerHeight, pinnedTopHeight, pinnedBottomHeight } = ctx;
+  const { layout, headerHeight, pinnedTopHeight, pinnedBottomHeight, direction } = ctx;
   const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
   return useMemo(() => {
     // the marker column (when present) is always pinned-left before every data column — same
@@ -29,8 +29,9 @@ function useInteractionLayoutFromContext(): InteractionLayout {
       pinnedLeftWidth,
       pinnedRightWidth,
       pins: layout.pins,
+      direction,
     };
-  }, [layout, rowGeometry, headerHeight, pinnedTopHeight, pinnedBottomHeight]);
+  }, [layout, rowGeometry, headerHeight, pinnedTopHeight, pinnedBottomHeight, direction]);
 }
 
 /** Props for {@link FillMount} — everything `useFillHandle` needs except `scrollRef`/`layout` (read from context here, only available inside `DataGridRoot`'s own subtree). */

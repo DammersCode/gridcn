@@ -17,6 +17,8 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowGeometr
   const storeApi = useDataGridStoreApi();
   const reevaluateRef = useRef<(() => void) | null>(null);
   const hoveredRef = useRef<HTMLElement | null>(null);
+  // A uniform geometry changes identity with the row count, which the viewIndex check below already covers.
+  const geometryKey = rowGeometry.uniform ?? rowGeometry;
 
   useEffect(() => {
     let frame = 0;
@@ -37,7 +39,7 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowGeometr
       unsubscribe();
       cancelAnimationFrame(frame);
     };
-  }, [storeApi, rowGeometry]);
+  }, [storeApi, geometryKey]);
 
   useEffect(() => {
     const scrollElement = scrollRef.current;

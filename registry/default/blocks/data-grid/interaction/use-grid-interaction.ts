@@ -410,6 +410,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           storeApi,
           scrollRef,
           scrollCellIntoView: scrollActiveCellIntoView,
+          dataInset: layoutRef.current.dataRowTop + layoutRef.current.pinnedBottomHeight,
           triggerKey: isPrintableKey(keymapEvent, isMacRef.current) ? keymapEvent.key : undefined,
           preventDefault: () => event.preventDefault(),
           headerColumnId: target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"],

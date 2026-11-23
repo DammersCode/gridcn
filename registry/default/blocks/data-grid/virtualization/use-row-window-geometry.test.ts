@@ -56,6 +56,18 @@ describe("useRowWindow with variable row heights", () => {
     rerender({ rowGeometry: alternating(ROW_COUNT, 100) });
     expect(el.scrollTop).toBe(40_136);
   });
+
+  it("anchors from the position before the commit when the browser already clamped the shorter content", () => {
+    const el = makeScrollElement(40_136, 360);
+    const ref = { current: el };
+    const { rerender } = renderHook(({ rowGeometry }) => useRowWindow(ref, { rowCount: ROW_COUNT, rowHeight: 36, dataRowTop: HEADER_HEIGHT, rowGeometry }), {
+      initialProps: { rowGeometry: alternating(ROW_COUNT, 100) },
+    });
+    // The browser clamp of the shorter content lands before any scroll event reaches the store.
+    el.scrollTop = 40_036;
+    rerender({ rowGeometry: alternating() });
+    expect(el.scrollTop).toBe(40_036);
+  });
 });
 
 describe("anchoredScrollTop", () => {

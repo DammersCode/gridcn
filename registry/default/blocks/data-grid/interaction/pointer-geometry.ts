@@ -130,7 +130,10 @@ export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord,
   const viewBottom = viewTop + scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
 
   let nextScrollTop: number | null = null;
-  if (cellTop < viewTop) nextScrollTop = cellTop;
+  // A row as tall as the data viewport aligns its top unless the viewport already lies inside it.
+  if (viewBottom > viewTop && cellBottom - cellTop >= viewBottom - viewTop) {
+    if (viewTop < cellTop || viewBottom > cellBottom) nextScrollTop = cellTop;
+  } else if (cellTop < viewTop) nextScrollTop = cellTop;
   else if (cellBottom > viewBottom) nextScrollTop = cellBottom - (scrollElement.clientHeight - dataRowTop - pinnedBottomHeight);
 
   // Inline axis in normalized (positive, inline-start-relative) space, the same space trackLefts

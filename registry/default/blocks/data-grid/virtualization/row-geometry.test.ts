@@ -145,3 +145,18 @@ describe("exceedsBrowserCap", () => {
     expect(exceedsBrowserCap(BROWSER_HEIGHT_CAP_PX + 1)).toBe(true);
   });
 });
+
+describe("readers outside the rows", () => {
+  it("gives row 0 for a NaN y and for a zero rowHeight", () => {
+    expect(uniformGeometry(10, ROW_HEIGHT).indexAt(Number.NaN)).toBe(0);
+    expect(uniformGeometry(10, 0).indexAt(500)).toBe(0);
+    expect(uniformGeometry(0, ROW_HEIGHT).indexAt(500)).toBe(0);
+    expect(variableGeometry(10, () => 40, ROW_HEIGHT).indexAt(Number.NaN)).toBe(0);
+  });
+
+  it("answers finite offsets and heights for rows outside [0, count)", () => {
+    const g = variableGeometry(3, () => 40, ROW_HEIGHT);
+    expect([g.offsetOf(-1), g.offsetOf(3), g.offsetOf(99)]).toEqual([0, 120, 120]);
+    expect([g.heightOf(-1), g.heightOf(3), g.heightOf(Number.NaN)]).toEqual([ROW_HEIGHT, ROW_HEIGHT, ROW_HEIGHT]);
+  });
+});

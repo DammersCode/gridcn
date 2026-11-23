@@ -28,7 +28,7 @@ export type RowWindow = {
 export type UseRowWindowOptions = {
   rowCount: number;
   rowHeight: number;
-  /** Height of the sticky header track plus any pinned-top band; data row `i` starts at `dataRowTop + i * rowHeight`. */
+  /** Height of the sticky header track plus any pinned-top band; data row `i` starts at `dataRowTop + offsetOf(i)`. */
   dataRowTop: number;
   /** Pinned-bottom band height (px) — shrinks the effective viewport bottom so the row window never renders rows the band would cover. 0 when there's no pinned-bottom band. */
   bottomInset?: number;
@@ -129,7 +129,7 @@ function computeWindow(
 /**
  * Computes the virtualized data-row range `[start, end)` to render, driven by an element's live
  * scroll position + size. The header is in-flow inside the scroll container, so data row `i`
- * sits at `dataRowTop + i * rowHeight`.
+ * sits at `dataRowTop + offsetOf(i)` (`i * rowHeight` without a variable `rowGeometry`).
  *
  * Commit timing avoids blank frames: the store listener recomputes the row window and only triggers a re-render when `{start,end}`
  * actually changed (scrolling within the overscan buffer is a no-op). A changed window is queued
@@ -192,7 +192,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
 
   // The browser clamps the scroll at its next layout, after this commit, so the clamp and the canvas offset land here, before paint.
   // Only a shrink acts: an overscroll bounce or a sub-pixel zoom offset past the end leaves the scroll to the browser.
-  // A height change above the first visible row moves the scroll by the same delta in the same write, so that row stays in place.
+  // A height change above the first visible row moves the scroll by the offset delta, so that row stays in place on screen.
   const maxTopRef = useRef<number | null>(null);
   const anchorGeometryRef = useRef(rowGeometry);
   useLayoutEffect(() => {
@@ -203,8 +203,8 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
     const maxTop = maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry }, snapshot.clientHeight);
     const previous = maxTopRef.current;
     maxTopRef.current = maxTop;
-    // The live scrollTop forces a layout, so it is read only for a new geometry.
-    const anchored = previousGeometry === rowGeometry ? null : anchoredScrollTop(previousGeometry, rowGeometry, element.scrollTop);
+    // The store snapshot holds the position before this commit: the live scrollTop may already be clamped to the new, shorter content.
+    const anchored = previousGeometry === rowGeometry ? null : anchoredScrollTop(previousGeometry, rowGeometry, getElementStore(element).getSnapshot().scrollTop);
     if (anchored !== null) {
       const moved = getElementStore(element).writeScrollTop(Math.min(anchored, maxTop));
       setTick((prev) => ({ estimate: prev.estimate, snapshot: moved, token: prev.token + 1 }));
