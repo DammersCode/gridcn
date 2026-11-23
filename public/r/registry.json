@@ -893,6 +893,11 @@
           "target": "components/data-grid/store/view-rows.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/view-shape.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/view-shape.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/known-columns.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/known-columns.ts"
@@ -4979,5 +4984,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

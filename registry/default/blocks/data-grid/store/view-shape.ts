@@ -1,0 +1,104 @@
+import type { ExpandedState, GroupLayout } from "../group-types";
+import { groupViewShape } from "./group-positions";
+import { groupIndexAt, groupLayoutOfView, recordKeyAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
+
+/** What a view shape reads from the store next to the view. */
+export type ViewShapeState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
+
+/** The row hierarchy of a view: ARIA, indent, the cursor remap, and paging read it. Levels and positions count from 1; `undefined` for a row the shape does not place. */
+export type ViewShape = {
+  level(s: ViewShapeState, viewRow: number): number | undefined;
+  posInSet(s: ViewShapeState, viewRow: number): number | undefined;
+  setSize(s: ViewShapeState, viewRow: number): number | undefined;
+  expandable(s: ViewShapeState, viewRow: number): boolean;
+  expanded(s: ViewShapeState, viewRow: number): boolean;
+  /** The view row that holds `viewRow`; -1 at the top level. */
+  parentViewRow(view: ArrayLike<number>, viewRow: number): number;
+  /** The view rows of a full view where a page unit begins; `null` pages by rows. */
+  pageStarts(view: readonly number[]): readonly number[] | null;
+};
+
+const shapesByView = new WeakMap<object, ViewShape>();
+
+/**
+ * Attaches a hierarchy other than row grouping to `view`; a grouped view gets its shape from its group layout.
+ * The tree build registers here and runs inside `withSortLocale` like the flat and grouped builds, or `sortLocale` is ignored.
+ */
+export function registerViewShape(view: readonly number[], shape: ViewShape): void {
+  shapesByView.set(view, shape);
+}
+
+/** The shape of the store's view; `null` for a flat view. */
+export function viewShapeOf(s: { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null }): ViewShape | null {
+  return s.groupLayout ? groupViewShape : (shapesByView.get(s.viewIndex) ?? null);
+}
+
+/** The shape registered on `view`; `null` for a flat view. */
+export function viewShapeOfView(view: ArrayLike<number>): ViewShape | null {
+  return shapesByView.get(view) ?? (groupLayoutOfView(view) ? groupViewShape : null);
+}
+
+/** Gives a page `slice` of `full` the hierarchy of `full`. */
+export function carryViewShape(full: readonly number[], slice: readonly number[]): void {
+  const layout = groupLayoutOfView(full);
+  if (layout) registerGroupLayout(slice, layout);
+  const shape = shapesByView.get(full);
+  if (shape) shapesByView.set(slice, shape);
+}
+
+/** Level, position in set, and set size of `viewRow`; `null` for a flat view or a row the shape does not place. */
+export function viewPositionAt(s: ViewShapeState, viewRow: number): { level: number; posInSet: number; setSize: number } | null {
+  const shape = viewShapeOf(s);
+  const level = shape?.level(s, viewRow);
+  return shape && level !== undefined ? { level, posInSet: shape.posInSet(s, viewRow)!, setSize: shape.setSize(s, viewRow)! } : null;
+}
+
+/**
+ * The view row in `nextView` of the nearest group above the row `prevViewRow` of `prevView` that `nextView` still shows, or -1.
+ * For a data row whose own group stays, -1: the row only left, and the caller clamps.
+ */
+export function viewRowOfSurvivingParent(prevView: readonly number[], prevViewRow: number, nextView: readonly number[]): number {
+  const shape = viewShapeOfView(prevView);
+  if (!shape) return -1;
+  const header = groupIndexAt(prevView, prevViewRow) === undefined ? shape.parentViewRow(prevView, prevViewRow) : prevViewRow;
+  if (header === -1) return -1;
+  const survives = (viewRow: number) => viewRowOfGroupId(nextView, recordKeyAt(prevView, viewRow) as string);
+  if (header !== prevViewRow && survives(header) !== -1) return -1;
+  for (let row = shape.parentViewRow(prevView, header); row !== -1; row = shape.parentViewRow(prevView, row)) {
+    const next = survives(row);
+    if (next !== -1) return next;
+  }
+  return -1;
+}
+
+/** What one page of a paged view counts: page units while the view has page starts, else rows. */
+export function pageUnitsOf(view: readonly number[]): number {
+  return pageStartsOf(view)?.length ?? view.length;
+}
+
+function pageStartsOf(view: readonly number[]): readonly number[] | null {
+  return viewShapeOfView(view)?.pageStarts(view) ?? null;
+}
+
+/** The slice of a full `view` that page `page` shows: `size` page units with the rows opened under them; `null` for a view without page starts. */
+export function groupedPageSpan(view: readonly number[], page: number, size: number): { start: number; end: number } | null {
+  const starts = pageStartsOf(view);
+  if (!starts) return null;
+  const lastPage = Math.max(1, Math.ceil(starts.length / size));
+  const first = (Math.min(Math.max(1, Math.floor(page) || 1), lastPage) - 1) * size;
+  return { start: starts[first] ?? view.length, end: starts[first + size] ?? view.length };
+}
+
+/** The page that shows row `row` of the full `view` at `size` units per page. */
+export function pageOfFullRow(view: readonly number[], row: number, size: number): number {
+  const starts = pageStartsOf(view);
+  if (!starts) return Math.floor(row / size) + 1;
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (starts[mid]! <= row) low = mid;
+    else high = mid - 1;
+  }
+  return Math.floor(low / size) + 1;
+}
