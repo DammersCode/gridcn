@@ -102,6 +102,8 @@ export type ServerTreeLayout = {
   readonly childCount: Int32Array;
   /** The child list of a parent row while it loads or after it failed. */
   readonly status: readonly ("loading" | "failed" | undefined)[];
+  /** Asks again for the failed child list of the open parent `rowId`; its toggle calls it instead of closing the parent. */
+  readonly retry?: (rowId: string) => void;
 };
 
 /**

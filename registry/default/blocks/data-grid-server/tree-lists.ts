@@ -69,6 +69,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
   const top = store.lists.get("");
   view.leafCount = top?.count ?? 0;
   const ancestors = new Set<string>();
+  const placed = new Set<string>();
   const stack: Frame<TData>[] = [];
   if (top?.count) {
     const first = topWindow?.start ?? 0;
@@ -97,6 +98,12 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
       warn("tree-cycle", `the row ${JSON.stringify(id.slice(0, 64))} came back in the list of its own descendant; the grid leaves it out. Make each answer hold the children of the requested parent only`);
       continue;
     }
+    if (id !== null && placed.has(id)) {
+      frame.refused++;
+      warn("tree-duplicate", `the row ${JSON.stringify(id.slice(0, 64))} came back under a second parent; the grid shows it under the first one only. Give each row one parent`);
+      continue;
+    }
+    if (id !== null) placed.add(id);
     const viewRow = view.data.length;
     view.data.push(row);
     view.owners.push(list);
@@ -220,7 +227,22 @@ export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; search
 /** The row count of a tree answer without `totalRowCount`: a short answer ends the list, a full one keeps one placeholder row past it. */
 export function treeCountWithout<TData>(list: GroupList<TData>, start: number, asked: number, landed: number, warn: (kind: string, message: string) => void): number {
   warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");
+  // An empty block past an end that a shorter answer already set confirms that end.
+  if (landed === 0 && list.count !== null && list.count <= start) return list.count;
   return landed < asked ? start + landed : Math.max(list.count ?? 0, start + landed + 1);
+}
+
+/** Clears an open parent kept from an evicted block of another list when it lands in `list`, so its subtree shows once. */
+export function clearKeptElsewhere<TData>(store: GroupStore<TData>, list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number): void {
+  const idOf = store.tree!.idOf;
+  const moved = new Set(rows.flatMap((row, index) => (row !== undefined && store.lists.has(treeListId(idOf(row, start + index))) ? [idOf(row, start + index)] : [])));
+  if (moved.size === 0) return;
+  for (const other of store.lists.values()) {
+    if (other === list) continue;
+    other.entries.forEach((row, offset) => {
+      if (row !== undefined && !other.blocks.has(blockOf(offset, store.blockSize)) && moved.has(idOf(row as TData, offset))) other.entries[offset] = undefined;
+    });
+  }
 }
 
 /** Drops the other blocks of `list` when a landed row sits at another offset there; `"failed"` on a second shift since the last reload. */
@@ -253,7 +275,7 @@ export function checkTreeShift<TData>(store: GroupStore<TData>, list: GroupList<
   return "ok";
 }
 
-/** Drops the child lists of closed parents that never loaded a block; reopening asks for them again. */
+/** Drops the child lists of closed parents that never loaded a block or held no row; reopening asks for them again. */
 export function dropClosedEmptyLists<TData>(store: GroupStore<TData>, inFlight: (listId: string) => boolean): void {
-  for (const list of store.lists.values()) if (list.parentId !== undefined && list.blocks.size === 0 && !store.tree?.isOpen(list.parentId) && !inFlight(list.id)) store.lists.delete(list.id);
+  for (const list of store.lists.values()) if (list.parentId !== undefined && (list.blocks.size === 0 || list.count === 0) && !store.tree?.isOpen(list.parentId) && !inFlight(list.id)) store.lists.delete(list.id);
 }

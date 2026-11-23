@@ -11,7 +11,7 @@ import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-syn
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
-import { treeParentsHeldOpen } from "./server-tree-view";
+import { retryServerTreeParent, treeParentsHeldOpen } from "./server-tree-view";
 import { treeToggleAnnouncement } from "./tree-label";
 import { reflattenTreeView, treeAncestorIds, treeRowHasChildren } from "./tree-view-dispatch";
 import type { FollowView, SyncMemory } from "./sync-props";
@@ -134,7 +134,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
       const s = get();
       const node = s.groupLayout?.rows.find((row) => row.id === groupId);
       if (s.pivot && !(node && groupRowExpandable(s, node))) return;
-      if (!node && treeRowHasChildren(fullViewOf(s.viewIndex), groupId) === false) return;
+      if (!node && (treeRowHasChildren(fullViewOf(s.viewIndex), groupId) === false || retryServerTreeParent(fullViewOf(s.viewIndex), groupId))) return;
       const opens = !expandedTest(s.expanded)(groupId);
       const next = toggleExpanded(s.expanded, groupId);
       if (next === s.expanded) {

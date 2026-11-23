@@ -98,6 +98,31 @@ describe("server tree view", () => {
     expect(state().liveAnnouncement!.seq).toBe(seq);
   });
 
+  it("announces every parent that newly failed in one layout, in one message", () => {
+    const { store, state } = make();
+    store.setState({ serverGroupLayout: layout(tree({ status: ["failed", undefined, "failed", undefined, undefined] })) });
+    expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "a, c" });
+  });
+
+  it("does not announce a failed parent again when it comes back with a page", () => {
+    const { store, state } = make();
+    const before = state().liveAnnouncement;
+    store.setState({ serverGroupLayout: layout(tree()), data: [{ id: "x", parent: null }, { id: "y", parent: null }, { id: "z", parent: null }, { id: "w", parent: null }, undefined] as never });
+    store.setState({ serverGroupLayout: layout(tree({ status: [undefined, undefined, "failed", undefined, undefined] })), data: data() as never });
+    expect(state().liveAnnouncement).toBe(before);
+  });
+
+  it("asks again for the failed list of an open parent through toggleGroup, without closing it", () => {
+    const onExpandedChange = vi.fn();
+    const retry = vi.fn();
+    const { state } = make({ onExpandedChange, groupLayout: layout(tree({ status: ["failed", undefined, undefined, undefined, undefined], retry })) });
+    state().actions.toggleGroup("a");
+    expect(retry).toHaveBeenCalledWith("a");
+    expect(onExpandedChange).not.toHaveBeenCalled();
+    state().actions.toggleGroup("c");
+    expect(onExpandedChange).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a failed parent toggleable under a server search, so its toggle retries", () => {
     const { state } = make({ searchText: "x", groupLayout: layout(tree({ status: [undefined, undefined, "failed", undefined, undefined] })) });
     expect(treeCellMetaAt(state(), 0)?.held).toBe(true);

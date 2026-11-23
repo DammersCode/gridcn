@@ -65,6 +65,15 @@ export function serverTreeChildCount(full: readonly number[], rowId: string): nu
   return row === undefined ? 0 : built.layout.childCount[row]!;
 }
 
+/** Asks again for the failed list of the open parent `rowId` of the server tree view `full`; `false` when it is no such parent. */
+export function retryServerTreeParent(full: readonly number[], rowId: string): boolean {
+  const built = builtByView.get(full);
+  const row = built?.idToIndex.get(rowId);
+  if (!built?.layout.retry || row === undefined || built.layout.status[row] !== "failed" || built.layout.expanded[row] !== 1) return false;
+  built.layout.retry(rowId);
+  return true;
+}
+
 /** The child list status of `viewRow` in the server tree view `full`. */
 export function serverTreeStatusAt(full: readonly number[], viewRow: number): "loading" | "failed" | undefined {
   return builtByView.get(full)?.layout.status[viewRow];

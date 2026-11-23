@@ -1,4 +1,5 @@
 import { createRef, type RefObject } from "react";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
@@ -14,8 +15,8 @@ const columns = defineColumns<TreeRow>()([
 
 type Server = Pick<UseDataGridServerRowsResult<TreeRow>, "gridProps">;
 
-function Harness({ mode, server, api }: { mode: "scroll" | "pages"; server: ReturnType<typeof fakeTreeServer>; api: RefObject<DataGridApi<TreeRow> | null> }) {
-  const options = { ...(mode === "scroll" ? { mode, blockSize: 50, overscan: 0, loadDelayMs: 0 } : { defaultPageSize: 10 }), fetchRows: server.fetchRows, getParentId: (row: TreeRow) => row.parent, hasChildren: server.hasChildren };
+function Harness({ mode, server, api, extra }: { mode: "scroll" | "pages"; server: ReturnType<typeof fakeTreeServer>; api: RefObject<DataGridApi<TreeRow> | null>; extra?: Record<string, unknown> }) {
+  const options = { ...(mode === "scroll" ? { mode, blockSize: 50, overscan: 0, loadDelayMs: 0 } : { defaultPageSize: 10 }), fetchRows: server.fetchRows, getParentId: (row: TreeRow) => row.parent, hasChildren: server.hasChildren, ...extra };
   const hook = useDataGridServerRows<TreeRow>(options as never) as Server;
   return (
     <div style={{ height: 400, width: 400 }}>
@@ -67,6 +68,25 @@ describe.each(["scroll", "pages"] as const)("a server tree in %s mode", (mode) =
     }
     expect(problems).toEqual([]);
     expect(samples.some((sample) => sample.placeholders > 0)).toBe(true);
+    await screen.unmount();
+  });
+});
+
+describe("a server tree parent whose later child block failed", () => {
+  it("asks again through its labelled toggle and stays open", async () => {
+    let failing = true;
+    const server = fakeTreeServer(treeRowsOf(4, 25), { hold: (request) => failing && request.tree?.parentId === "r2" && request.start === 10 });
+    const api = createRef<DataGridApi<TreeRow>>();
+    const screen = await render(<Harness mode="scroll" server={server} api={api} extra={{ blockSize: 10, overscan: 40, defaultExpanded: { mode: "collapsed", ids: ["r2"] } }} />);
+    await expect.poll(() => server.parked.length).toBe(1);
+    server.release(new Error("down"));
+    const retry = page.getByRole("button", { name: "Retry loading root 2" });
+    await expect.element(retry).toBeInTheDocument();
+    failing = false;
+    await userEvent.click(retry);
+    await expect.poll(() => api.current!.store.getState().data.some((row) => (row as TreeRow | undefined)?.id === "r2.c24")).toBe(true);
+    expect(api.current!.store.getState().expanded.ids).toEqual(["r2"]);
+    await expect.element(page.getByRole("button", { name: "Collapse root 2" })).toBeInTheDocument();
     await screen.unmount();
   });
 });
