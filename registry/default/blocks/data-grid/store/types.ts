@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { AutosizeFonts } from "../columns/autosize-columns";
 import type { ColumnGroupModel } from "../columns/column-groups";
@@ -33,14 +33,13 @@ import type {
   SearchOptions,
   SortSpec,
 } from "../types";
-import type { RowBandRenderCtx } from "../layout-context";
-import type { OverlayPluginCtx } from "../overlays";
 import type { DataGridLabels, DeepPartialLabels } from "../labels";
 import type { SearchMatch } from "../sort-filter";
 import type { ExtendDirection, SelectLineOptions } from "../selection";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
+import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 import type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsVerdict } from "./update-cells-types";
@@ -545,37 +544,7 @@ export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-c
 /** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. */
 export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId"> & { getRowId: (row: unknown, index: number) => string };
 
-/** The overlay contribution of one resolved plugin: the component plus its `name` (the React key). */
-export type ResolvedPluginOverlay = { name: string; Overlay: ComponentType<OverlayPluginCtx> };
-
-/** The root-mount contribution of one resolved plugin: the component plus its `name` (the React key). */
-export type ResolvedPluginMount = { name: string; Mount: ComponentType };
-
-/** One band segment of the resolved row bands: one plugin's rows plus its painter. Segments stack in plugin array order (top: header down; bottom: top to bottom). */
-export type ResolvedBandSegment = {
-  name: string;
-  rows: readonly unknown[];
-  render: (ctx: RowBandRenderCtx) => ReactNode;
-};
-
-/** A data-change observer resolved from a plugin's `onDataChange`: runs after the store write and the consumer's `onDataChange`, each in its own try/catch. */
-export type PluginDataChangeObserver = (next: readonly unknown[], change: DataChange<unknown>, ctx: { api: DataGridApi<unknown> }) => void;
-
-/**
- * The `plugins` sync prop resolved into what core consumes, written as ONE store field so the
- * config phase can keep its reference (and the merged `commands`/`keymap` that feed from it)
- * while the list is unchanged. `list` holds the kept plugins: the prop array without plugins
- * another grid holds and without later duplicate names (the prop array itself when it drops none).
- */
-export type ResolvedPlugins = {
-  list: readonly DataGridPlugin[];
-  overlays: readonly ResolvedPluginOverlay[];
-  bands: { top: readonly ResolvedBandSegment[]; bottom: readonly ResolvedBandSegment[] };
-  mounts: readonly ResolvedPluginMount[];
-  observers: readonly PluginDataChangeObserver[];
-  cellMenuItems: readonly NonNullable<DataGridPlugin["cellMenuItems"]>[];
-};
-
+export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
  * `ColumnDef` widened to the store's internal row-agnostic shape (see the erasure comment above).
  * `validate`'s own value type erases to `any` (the third param, not `unknown`) — a union of a
