@@ -11,6 +11,7 @@ import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-syn
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
+import { treeParentsHeldOpen } from "./server-tree-view";
 import { treeToggleAnnouncement } from "./tree-label";
 import { reflattenTreeView, treeAncestorIds, treeRowHasChildren } from "./tree-view-dispatch";
 import type { FollowView, SyncMemory } from "./sync-props";
@@ -141,9 +142,9 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
         return;
       }
       commitExpanded(next);
-      // A filter holds every kept tree parent open, so its toggle shows no change to announce.
+      // A held-open tree parent shows no change to announce.
       if (!node) {
-        const announced = s.filterState.length === 0 ? treeToggleAnnouncement(get(), groupId, opens) : null;
+        const announced = treeParentsHeldOpen(s) ? null : treeToggleAnnouncement(get(), groupId, opens);
         if (announced) set({ liveAnnouncement: announced });
         return;
       }

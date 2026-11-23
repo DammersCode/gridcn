@@ -19,6 +19,7 @@ import { rowOperationTargets } from "../store/row-operation-targets";
 import { isReorderMarkerMode } from "../rows/marker-width";
 import { dataIndexAt, groupIndexAt } from "../store/view-rows";
 import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
+import { treeParentsHeldOpen } from "../store/server-tree-view";
 import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 
@@ -415,8 +416,8 @@ export function dispatchGridAction(args: {
       if (!active || !shape || !key || !offersHierarchyAction(state, action)) break;
       preventDefault();
       const onGroupRow = groupIndexAt(state.viewIndex, active.row) !== undefined;
-      // A filter holds every kept tree parent open, so the keys move instead of toggling an expanded state that shows no change.
-      const opens = onGroupRow || (shape.expandable(state, active.row) && state.filterState.length === 0);
+      // A held-open tree parent shows no toggle, so the keys move instead.
+      const opens = onGroupRow || (shape.expandable(state, active.row) && !treeParentsHeldOpen(state));
       const parent = onGroupRow ? -1 : shape.parentViewRow(state.viewIndex, active.row);
       if (opens && (action === "toggleGroupRow" || (action === "expandGroupRow") !== shape.expanded(state, active.row))) actions.toggleGroup(key);
       else if (action === "collapseGroupRow" && parent !== -1) moveAndScroll({ dx: 0, dy: parent - active.row });

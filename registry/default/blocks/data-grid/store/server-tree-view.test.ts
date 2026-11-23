@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import type { ServerGroupLayout, ServerTreeLayout } from "../group-types";
 import { createDataGridStore } from "./create-store";
+import { dispatchGridAction } from "../interaction/dispatch-grid-action";
+import { treeCellMetaAt } from "../rows/tree-cell-meta";
 import { matchingRowTotal } from "./matching-total";
+import { treeParentsHeldOpen } from "./server-tree-view";
 import { rowIdAtViewRow } from "./view-rows";
 import { viewPositionAt, viewShapeOf } from "./view-shape";
 import type { InternalSyncProps } from "./types";
@@ -21,6 +24,7 @@ const tree = (overrides: Partial<ServerTreeLayout> = {}): ServerTreeLayout => ({
   expandable: Uint8Array.from([1, 0, 1, 0, 0]),
   expanded: Uint8Array.from([1, 0, 0, 0, 0]),
   parentViewRow: Int32Array.from([-1, 0, 0, -1, -1]),
+  childCount: Int32Array.from([2, 0, -1, 0, 0]),
   status: [undefined, undefined, "failed", undefined, undefined],
   ...overrides,
 });
@@ -74,6 +78,53 @@ describe("server tree view", () => {
     expect(onExpandedChange).not.toHaveBeenCalled();
     state().actions.toggleGroup("c");
     expect(onExpandedChange).toHaveBeenLastCalledWith({ mode: "collapsed", ids: ["a", "c"] });
+  });
+
+  it("announces a toggle with the child count, and without a number while only hasChildren: true is known", () => {
+    const { state } = make();
+    state().actions.toggleGroup("a");
+    expect(state().liveAnnouncement).toMatchObject({ kind: "groupCollapsed", count: 2, label: "a" });
+    state().actions.toggleGroup("c");
+    expect(state().liveAnnouncement).toMatchObject({ kind: "groupExpanded", count: -1, label: "c" });
+  });
+
+  it("announces a parent whose child list newly failed, once", () => {
+    const { store, state } = make();
+    const failed = layout(tree({ status: [undefined, undefined, "failed", "failed", undefined] }));
+    store.setState({ serverGroupLayout: failed });
+    expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "d" });
+    const seq = state().liveAnnouncement!.seq;
+    store.setState({ serverGroupLayout: layout(tree({ status: [undefined, undefined, "failed", "failed", undefined] })) });
+    expect(state().liveAnnouncement!.seq).toBe(seq);
+  });
+
+  it("gives the tree cell the status of its parent's child list", () => {
+    const { state } = make({ groupLayout: layout(tree({ status: ["loading", undefined, "failed", undefined, undefined] })) });
+    expect(treeCellMetaAt(state(), 0)).toMatchObject({ expanded: true, status: "loading", held: false });
+    expect(treeCellMetaAt(state(), 2)?.status).toBe("failed");
+    expect(treeCellMetaAt(state(), 1)).not.toHaveProperty("status");
+  });
+
+  it("holds every parent open under a server search, and announces no toggle then", () => {
+    const { state } = make({ searchText: "x" });
+    expect(treeParentsHeldOpen(state())).toBe(true);
+    expect(treeCellMetaAt(state(), 0)?.held).toBe(true);
+    const before = state().liveAnnouncement;
+    state().actions.toggleGroup("a");
+    expect(state().liveAnnouncement).toBe(before);
+    expect(treeParentsHeldOpen({ ...state(), groupMode: "client", serverGroupLayout: null })).toBe(false);
+  });
+
+  it.each([
+    ["no search", "", 1],
+    ["a server search", "x", 0],
+  ])("toggles an open parent with the collapse key under %s", (_, searchText, toggles) => {
+    const { store, state } = make({ searchText });
+    store.setState({ activeCell: { row: 0, col: 0 } });
+    const toggleGroup = vi.fn();
+    const actions = { ...state().actions, toggleGroup };
+    dispatchGridAction({ action: "collapseGroupRow", actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, rowHeight: 32, preventDefault: () => {} } as never);
+    expect(toggleGroup).toHaveBeenCalledTimes(toggles);
   });
 
   it("refuses expandAll, does nothing on reveal, and refuses row moves the server places", () => {

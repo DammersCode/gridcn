@@ -225,6 +225,8 @@ export type DataGridGroupingLabels = {
   rowLabel: (column: string, label: string, count: number) => string;
   /** Polite announcement after a group or tree parent opens; `count` is the rows of the group or the children of the parent. */
   expanded: (label: string, count: number) => string;
+  /** Polite announcement after a server tree parent opens whose child count is not known yet. */
+  expandedUncounted: (label: string) => string;
   /** Polite announcement after a group or tree parent closes. */
   collapsed: (label: string) => string;
   /** Announcement when a group stays closed because 10,000 groups are open already. */

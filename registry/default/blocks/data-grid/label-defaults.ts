@@ -240,6 +240,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       groupName: (column, label) => `${column}: ${label}`,
       rowLabel: (column, label, count) => `${column}: ${label} (${fmt(count)})`,
       expanded: (label, count) => `${label} expanded, ${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"}`,
+      expandedUncounted: (label) => `${label} expanded`,
       collapsed: (label) => `${label} collapsed`,
       loadFailed: (label) => `${label} failed to load`,
       tooManyOpen: "Too many groups are open. Close one first.",

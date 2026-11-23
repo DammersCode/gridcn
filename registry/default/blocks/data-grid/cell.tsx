@@ -391,7 +391,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       role="gridcell"
       aria-colindex={viewColumnIndex + 1}
       aria-selected={isSelected || undefined}
-      aria-busy={isSkeleton || undefined}
+      aria-busy={isSkeleton || tree?.status === "loading" || undefined}
       aria-invalid={Boolean(errorMessage) || undefined}
       aria-description={errorMessage || undefined}
       aria-expanded={tree?.expanded ?? undefined}
