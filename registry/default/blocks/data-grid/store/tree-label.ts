@@ -52,12 +52,13 @@ export function newlyFailedLabel(state: DataGridStoreState, prev: DataGridStoreS
   const failed: number[] = [];
   tree.status.forEach((status, row) => status === "failed" && state.data[row] !== undefined && failed.push(row));
   if (failed.length === 0) return undefined;
-  // A parent counts only if the previous layout showed it unfailed, so a page that comes back does not announce again.
-  const shownBefore = new Map<string, unknown>();
-  before?.status.forEach((status, row) => prev.data[row] !== undefined && shownBefore.set(prev.getRowId(prev.data[row], row), status));
+  // A parent counts only if the previous layout showed it without this failure, so a page that comes back does not announce again.
+  const failureAt = (layout: typeof tree, row: number) => layout.failure?.[row] ?? (layout.status[row] === "failed" ? -1 : 0);
+  const shownBefore = new Map<string, number>();
+  before?.status.forEach((_, row) => prev.data[row] !== undefined && shownBefore.set(prev.getRowId(prev.data[row], row), failureAt(before, row)));
   const labels = failed.filter((row) => {
-    const id = state.getRowId(state.data[row], row);
-    return shownBefore.has(id) && shownBefore.get(id) !== "failed";
+    const seen = shownBefore.get(state.getRowId(state.data[row], row));
+    return seen !== undefined && seen !== failureAt(tree, row);
   });
   return labels.length === 0 ? undefined : labels.map((row) => treeRowLabel(state, state.data[row])).join(", ");
 }
