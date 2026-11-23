@@ -37,10 +37,12 @@ describe("row geometry without getRowHeight", () => {
       grid.actions().setPage(1);
       expect(grid.state().rowGeometry.uniform).toBe(36);
       expect(grid.state().rowGeometry.total).toBe(6 * 36);
+      expect(built).toBe(0);
+      makeStore({ getRowHeight: () => 50 });
+      expect(built).toBeGreaterThan(0);
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(built).toBe(0);
   });
 
   it("keeps the geometry identity across a sync, a write, and a sort that keep the row count", () => {
@@ -183,7 +185,10 @@ describe("row geometry at 100k rows", () => {
     s.rowGeometry = heights.initial(s);
     fn.mockClear();
     let runs = 0;
-    const ms = bestMs(() => heights.derive(s, { viewIndex: runs++ % 2 === 0 ? reversed : view }), 10);
+    const ms = bestMs(() => {
+      const patch = heights.derive(s, { viewIndex: runs++ % 2 === 0 ? reversed : view });
+      expect(patch.rowGeometry).not.toBe(s.rowGeometry);
+    }, 10);
     expect(fn).not.toHaveBeenCalled();
     expect(ms).toBeLessThan(budget({ floor: 3, cap: 30, k: 4, reference: plainPrefixMs }));
   });
