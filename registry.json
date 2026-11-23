@@ -768,6 +768,11 @@
                "target": "components/data-grid/store/hole-view-guard.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/tree-index.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/tree-index.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/group-types.ts",
                "type": "registry:component",
                "target": "components/data-grid/group-types.ts"
