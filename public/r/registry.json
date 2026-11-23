@@ -308,6 +308,11 @@
           "target": "components/data-grid/interaction/portaled-events.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/interaction/event-ownership.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/interaction/event-ownership.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/interaction/editing-cell-type.ts",
           "type": "registry:component",
           "target": "components/data-grid/interaction/editing-cell-type.ts"
@@ -446,6 +451,11 @@
           "path": "registry/default/blocks/data-grid/root.tsx",
           "type": "registry:component",
           "target": "components/data-grid/root.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/root-props.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/root-props.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/row-element-registry.ts",
@@ -768,6 +778,11 @@
           "target": "components/data-grid/store/hole-view-guard.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/tree-index.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/tree-index.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/group-types.ts",
           "type": "registry:component",
           "target": "components/data-grid/group-types.ts"
@@ -776,6 +791,11 @@
           "path": "registry/default/blocks/data-grid/aggregate.ts",
           "type": "registry:component",
           "target": "components/data-grid/aggregate.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/sort-filter/build-tree-view.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/sort-filter/build-tree-view.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/sort-filter/build-group-view.ts",
@@ -1071,6 +1091,11 @@
           "path": "registry/default/blocks/data-grid/virtualization/use-row-window.ts",
           "type": "registry:component",
           "target": "components/data-grid/virtualization/use-row-window.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/virtualization/use-content-height.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/virtualization/use-content-height.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/virtualization/use-scroll-snapshot.ts",
