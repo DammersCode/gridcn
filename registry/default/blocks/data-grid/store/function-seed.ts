@@ -47,6 +47,7 @@ const CONTROLLED_SEEDS = [
   ["defaultGroupBy", "groupBy"],
   ["defaultExpanded", "expanded"],
   ["defaultPivot", "pivot"],
+  ["defaultDetailExpanded", "detailExpanded"],
 ] as const;
 
 function warnIgnoredSeeds(init: InternalSyncProps): void {

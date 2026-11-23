@@ -32,7 +32,7 @@ import { stepColumn } from "../store/group-positions";
 import { isComposingKey } from "./is-composing-key";
 import { createLongPressTimer, isDoubleTap, isTap, movedBeyondSlop, type TapSample } from "./touch-gestures";
 import { dispatchGridAction, hasActivateCell, hasCellSelection } from "./dispatch-grid-action";
-import { pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
+import { pointerToCell, pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
 import { GROUP_ROW_ACTIONS, isFromEditorInput, offersHierarchyAction } from "./event-ownership";
 
 export { dispatchGridAction, jumpToDataBoundary, type JumpDirection } from "./dispatch-grid-action";
@@ -291,9 +291,9 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           const linkPress = linkPressRef.current;
           const scrollElement = scrollRef.current;
           if ((pending || linkPress) && scrollElement) {
-            const coord = pointerToCoord(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length);
-            if (pending && (coord.col !== pending.col || coord.row !== pending.row)) pendingActiveClickRef.current = null;
-            if (linkPress && (coord.col !== linkPress.col || coord.row !== linkPress.row)) linkPressRef.current = null;
+            const coord = pointerToCell(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length);
+            if (pending && (coord?.col !== pending.col || coord.row !== pending.row)) pendingActiveClickRef.current = null;
+            if (linkPress && (coord?.col !== linkPress.col || coord.row !== linkPress.row)) linkPressRef.current = null;
           }
           // the frame loop kills itself when no move has arrived yet (slow press-then-drag) —
           // restart it here or a drag whose first move lands after frame 1 never paints (user QA).
@@ -311,8 +311,8 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
             const pending = pendingActiveClickRef.current;
             pendingActiveClickRef.current = null;
             if (event.type !== "pointercancel" && pending && event.detail < 2) {
-              const coord = pointerToCoord(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length);
-              if (coord.col === pending.col && coord.row === pending.row) {
+              const coord = pointerToCell(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length);
+              if (coord?.col === pending.col && coord.row === pending.row) {
                 const state = storeApi.getState();
                 if (!state.readOnly && hasActivateCell(state, pending)) {
                   getInternalActions(storeApi)._activateCellAt(pending);
@@ -324,7 +324,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           const drag = dragRef.current;
           if (event.type === "pointerup" && drag.mode === "row" && drag.swallowClick) swallowNextClick();
           else if (event.type === "pointerup" && drag.mode === "row" && drag.anchor !== undefined && scrollElement) {
-            const endRow = pointerToCoord(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length).row;
+            const endRow = pointerToCell(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length)?.row;
             if (endRow !== drag.anchor || drag.leftAnchor) swallowNextClick();
           }
           if (event.type === "pointercancel") abandonDrag();

@@ -360,6 +360,18 @@ export type DataGridSyncProps<TData = unknown> = {
   getRowHeight?: (row: TData, dataRowIndex: number) => number;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
   treeColumn?: string;
+  /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A new function re-reads only when a sampled open row differs. Default 240. */
+  detailHeight?: number | ((row: TData, dataRowIndex: number) => number);
+  /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
+  hasDetail?: (row: TData) => boolean;
+  /** The column whose cells show the detail toggle. Default: the first visible column. */
+  detailToggleColumn?: string;
+  /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. A toggle applies at once and emits. */
+  detailExpanded?: ExpandedState;
+  /** Seeds the open detail rows once at store creation. Default: every detail row closed. */
+  defaultDetailExpanded?: ExpandedState;
+  /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows, and after an open row leaves `data` or loses its detail. */
+  onDetailExpandedChange?: (next: ExpandedState) => void;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
   filterState?: FilterNode[];
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */
@@ -654,7 +666,7 @@ export type DataGridStoreState = Omit<
   | "selection"
   | "columnLayout"
   | "readOnly"
-  | "keymap" | "getRowHeight"
+  | "keymap" | "getRowHeight" | "detailHeight" | "hasDetail" | "defaultDetailExpanded"
 > & GroupStoreState & RowHeightsState & {
   /** Always defined: controlled mode mirrors the `data` prop every sync; uncontrolled mode seeds from `defaultData` once and the store owns it thereafter (mutated in place by the commit actions). */
   data: readonly unknown[];
@@ -894,7 +906,7 @@ export type DataGridStoreState = Omit<
 /** `DataGridStoreState` with `data` typed as `readonly TData[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
 export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly TData[] };
 
-type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite";
+type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite";
 
 /** Mutations for a single grid instance, nested under the stable `actions` key. */
 export type DataGridActions = {
@@ -1189,8 +1201,12 @@ export type DataGridActions = {
    * Updated cells of `validationMode: "warn"` columns that fail their sync `validate` land in `cellErrors` in the same write.
    */
   commitChange(change: DataChange<unknown>): void;
-  /** Reads every row height from `getRowHeight` again; call it after a height changes without a new row object or a sampled row. */
+  /** Reads every row height from `getRowHeight` and every detail height from `detailHeight` again; call it after a height changes without a new row object or a sampled row. */
   refreshRowHeights(): void;
+  /** Sets the open detail rows. */
+  setDetailExpanded(next: ExpandedState): void;
+  /** Opens or closes the detail row of `rowId`. Does nothing for a row id not in `data`, a group row, or a row whose `hasDetail` is false. */
+  toggleDetail(rowId: string): void;
 };
 
 export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen";

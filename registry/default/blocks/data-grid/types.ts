@@ -562,6 +562,7 @@ export interface GridActions {
   openCellMenu: true;
   focusSearch: true;
   toggleGroupRow: true; expandGroupRow: true; collapseGroupRow: true;
+  toggleDetail: true;
 }
 
 /** Every named keyboard action — the built-ins of {@link GridActions} plus any the consumer merged in. */

@@ -84,7 +84,7 @@ export const FEATURE_SINCE = {
   "1.2.0": ["find-replace", "filter-values", "column-groups", "touch"],
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
-  Unreleased: ["tree-data", "row-heights"],
+  Unreleased: ["tree-data", "row-heights", "detail"],
 };
 
 const F = (guide, reference, item) => ({ item, guide, reference });
@@ -100,6 +100,7 @@ export const FEATURES = {
   counts: F(["/docs/server-pagination/load-rows-page"], ["/docs/contracts/server-rows-contract"]),
   grouping: F(["/docs/data-modes/data-mode-support#parity-grouping", "Data mode support"], ["/docs/data-modes/data-mode-support"]),
   "tree-data": F(["/docs/rows-pages-menus/tree-data"], ["/docs/components-props/data-grid-props#all-props"]),
+  detail: F(["/docs/recipes-custom-code/open-detail-panel"], ["/docs/components-props/data-grid-props#all-props"]),
   "row-heights": F(["/docs/theme-style-language/variable-row-heights"], ["/docs/components-props/data-grid-props#all-props"]),
   "server-pivot": F(["/docs/rows-pages-menus/pivot"], ["/docs/components-props/data-grid-props#all-props"]),
   "pinned-rows": F(["/docs/rows-pages-menus/pinned-rows"], ["/docs/add-options/rows-pages-menus/pinned-rows-options"], "data-grid-pinned-rows"),
@@ -323,6 +324,8 @@ export const ACTION_PAGES = {
   setPage: "/docs/rows-pages-menus/client-pagination",
   setPageSize: "/docs/rows-pages-menus/client-pagination",
   refreshRowHeights: "/docs/theme-style-language/variable-row-heights#refresh",
+  setDetailExpanded: "/docs/types-hooks/store-hooks#handle",
+  toggleDetail: "/docs/types-hooks/store-hooks#handle",
   clearSelection: "/docs/selection-shortcuts/checked-rows",
   clearSaveStatus: "/docs/save-server/save-edits",
   replaceRowId: "/docs/save-server/save-edits",

@@ -180,9 +180,9 @@ describe("row geometry at 100k rows", () => {
 
   it("rebuilds the prefix for a new view within the geometry budget and reads no height", () => {
     const fn = vi.fn((row: unknown) => ((row as Row).n % 3) * 20 + 40);
-    const heights = createRowHeights(fn, () => {});
+    const heights = createRowHeights({ getRowHeight: fn }, () => {});
     const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;
-    s.rowGeometry = heights.initial(s);
+    Object.assign(s, heights.initialState(s));
     fn.mockClear();
     let runs = 0;
     const ms = bestMs(() => {
@@ -202,9 +202,9 @@ describe("row geometry at 100k rows", () => {
       for (let i = 0; i < ROW_COUNT; i++) prefix[i + 1] = prefix[i]! + fn(rows[i]);
       return prefix;
     }, 10);
-    const heights = createRowHeights(fn, () => {});
+    const heights = createRowHeights({ getRowHeight: fn }, () => {});
     const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;
-    s.rowGeometry = heights.initial(s);
+    Object.assign(s, heights.initialState(s));
     let runs = 0;
     const ms = bestMs(() => {
       runs++;
@@ -218,9 +218,9 @@ describe("row geometry at 100k rows", () => {
 
   it("rebuilds nothing for a 20-row stream tick with unchanged heights within 0.1 ms (same-run reference)", ({ annotate }) => {
     const fn = vi.fn((row: unknown) => ((row as Row).n % 3) * 20 + 40);
-    const heights = createRowHeights(fn, () => {});
+    const heights = createRowHeights({ getRowHeight: fn }, () => {});
     const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;
-    s.rowGeometry = heights.initial(s);
+    Object.assign(s, heights.initialState(s));
     const ticks = [0, 1].map((t) => rows.map((row, i) => (i % 5000 === t ? { ...row } : row)));
     const plainScanMs = bestMs(() => {
       let touched = 0;
@@ -241,9 +241,9 @@ describe("row geometry at 100k rows", () => {
   });
 
   it("does no geometry work for a write that leaves view and data alone", () => {
-    const heights = createRowHeights(undefined, () => {});
+    const heights = createRowHeights({}, () => {});
     const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;
-    s.rowGeometry = heights.initial(s);
+    Object.assign(s, heights.initialState(s));
     const patch = { activeCell: null };
     expect(heights.derive(s, patch)).toBe(patch);
     expect(heights.derive(s, { viewIndex: reversed })).toEqual({ viewIndex: reversed });

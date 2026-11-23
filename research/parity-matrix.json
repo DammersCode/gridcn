@@ -768,6 +768,79 @@
       "doc": "/docs/theme-style-language/variable-row-heights"
     },
     {
+      "id": "detail",
+      "feature": "Detail rows",
+      "options": [
+        "detailHeight",
+        "hasDetail",
+        "detailToggleColumn",
+        "detailExpanded",
+        "defaultDetailExpanded",
+        "onDetailExpandedChange"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ],
+          "note": "A page swap closes the detail rows of the rows it removes."
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ],
+          "note": "An unloaded row has no detail row; a block that unloads closes the detail rows it held."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+          ]
+        }
+      },
+      "doc": "/docs/recipes-custom-code/open-detail-panel"
+    },
+    {
       "id": "server-pivot",
       "feature": "Pivot",
       "options": [

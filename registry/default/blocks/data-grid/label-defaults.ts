@@ -225,6 +225,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
         openLink: "Open link",
         openCellMenu: "Open cell menu",
         toggleGroupRow: "Open or close group",
+        toggleDetail: "Open or close detail row",
         expandGroupRow: "Open group",
         collapseGroupRow: "Close group",
       },
@@ -245,6 +246,12 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       loadFailed: (label) => `${label} failed to load`,
       retryLoad: (label) => `Retry loading ${label}`,
       tooManyOpen: "Too many groups are open. Close one first.",
+    },
+    detail: {
+      expand: (label) => `Expand detail of ${label}`,
+      collapse: (label) => `Collapse detail of ${label}`,
+      panel: (label) => `Detail of ${label}`,
+      loading: "Loading detail",
     },
     pivot: {
       empty: "(empty)",

@@ -818,6 +818,11 @@
                "target": "components/data-grid/store/resolved-plugins.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/detail-rows.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/detail-rows.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/view-follow.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/view-follow.ts"

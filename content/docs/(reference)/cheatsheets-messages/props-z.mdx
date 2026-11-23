@@ -31,6 +31,7 @@ Props of DataGrid, DataGridProvider.
 | `data` | The rows, controlled by your code. | [Data change events](/docs/events-state/data-change-events#prop-data) |
 | `defaultColumnLayout` | The layout, seeded once at mount. | [Column and viewport events](/docs/events-state/column-viewport-events#prop-defaultcolumnlayout) |
 | `defaultData` | The rows, seeded once and then owned by the grid. | [Data change events](/docs/events-state/data-change-events#prop-defaultdata) |
+| `defaultDetailExpanded` | Seeds the open detail rows once at store creation. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `defaultExpanded` | Seeds the open groups once at store creation. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `defaultFilterJoin` | The join of the top-level filters, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultfilterjoin) |
 | `defaultFilterState` | The filters, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultfilterstate) |
@@ -41,6 +42,9 @@ Props of DataGrid, DataGridProvider.
 | `defaultSearchText` | The quick search text, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsearchtext) |
 | `defaultSelection` | The selection, seeded once. | [Selection and cell events](/docs/events-state/selection-cell-events#prop-defaultselection) |
 | `defaultSortState` | The sort, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsortstate) |
+| `detailExpanded` | Controlled open detail rows by row id. Mode `"expanded"` opens every row except `ids`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `detailHeight` | Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]. A result that is not a finite number >= 1 takes 240. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `detailToggleColumn` | The column whose cells show the detail toggle. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `duplicateRow` | Builds the new row for `duplicateRows` from the source row and its new data index. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `enableColumnPinning` | Turns on pinning grid-wide. Default `true`. `false` makes `setColumnPin` do nothing. | [Column order and pinning](/docs/columns/column-order-pinning) |
 | `enableColumnReorder` | Enables drag-to-reorder columns grid-wide. Default `true`. `false` makes `setColumnOrder` do nothing. | [Column order and pinning](/docs/columns/column-order-pinning) |
@@ -62,6 +66,7 @@ Props of DataGrid, DataGridProvider.
 | `groupBy` | Controlled group columns, outermost first. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `groupLayout` | The group rows of a server grid, laid out by the server hook. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `groupMode` | `"server"` shows the group rows of `groupLayout` and never buckets rows. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `hasDetail` | Whether a data row can open a detail row. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `headerClickBehavior` | Sets what a plain header click does. Default `"select"`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `inputDebounceMs` | Sets the wait in ms before a text input commits. It covers the toolbar search, the filter value inputs, the set-filter search, find and replace, and the lookup editor. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `keymap` | Merges over `DEFAULT_KEYMAP` per action. An action mapped to `[]` has no binding. | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |

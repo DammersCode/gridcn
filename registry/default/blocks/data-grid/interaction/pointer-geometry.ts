@@ -1,6 +1,6 @@
 import { type ColumnPin, type ViewCoord } from "../types";
 import { applyInlineScrollDelta, inlineStartX, normalizeScrollLeft, type GridDirection } from "../virtualization/direction";
-import type { RowGeometry } from "../virtualization/row-geometry";
+import { dataHeightOf, type RowGeometry } from "../virtualization/row-geometry";
 
 /** Column/row layout the interaction hook needs to translate pointer px <-> view coords and to scroll a cell into view. */
 export type InteractionLayout = {
@@ -87,7 +87,8 @@ function rowAtY(y: number, geometry: RowGeometry, rowCount: number): number {
 
 /**
  * Maps a pointer event's viewport-relative position to a view-index cell coord using the current
- * scroll offsets. The SDK exports it for add-on authors.
+ * scroll offsets; a pointer over a detail row gives the row it belongs to, so a drag extends to it.
+ * The SDK exports it for add-on authors.
  */
 export function pointerToCoord(
   clientX: number,
@@ -96,6 +97,16 @@ export function pointerToCoord(
   layout: InteractionLayout,
   rowCount: number,
 ): ViewCoord {
+  return pointerTarget(clientX, clientY, scrollElement, layout, rowCount).coord;
+}
+
+/** The cell under the pointer, or null over a detail row: a press there names no cell. */
+export function pointerToCell(clientX: number, clientY: number, scrollElement: HTMLElement, layout: InteractionLayout, rowCount: number): ViewCoord | null {
+  const { coord, inDetail } = pointerTarget(clientX, clientY, scrollElement, layout, rowCount);
+  return inDetail ? null : coord;
+}
+
+function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElement, layout: InteractionLayout, rowCount: number): { coord: ViewCoord; inDetail: boolean } {
   const rect = scrollElement.getBoundingClientRect();
   // The direction seam for all pointer input: past these two lines every x is inline-start-relative
   // and matches the space trackLefts/trackRights/pin widths are already expressed in, so no
@@ -114,7 +125,8 @@ export function pointerToCoord(
     layout.pinnedRightWidth,
   );
   const row = rowAtY(y, layout.rowGeometry, rowCount);
-  return { col, row };
+  const inDetail = layout.rowGeometry.detailOf(row) > 0 && y >= layout.rowGeometry.offsetOf(row) + dataHeightOf(layout.rowGeometry, row);
+  return { coord: { col, row }, inDetail };
 }
 
 /**
@@ -125,12 +137,12 @@ export function pointerToCoord(
 export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout): void {
   const { trackLefts, trackRights, rowGeometry, dataRowTop, pinnedBottomHeight, pinnedLeftWidth, pinnedRightWidth } = layout;
   const cellTop = rowGeometry.offsetOf(coord.row);
-  const cellBottom = cellTop + rowGeometry.heightOf(coord.row);
+  const cellBottom = cellTop + dataHeightOf(rowGeometry, coord.row);
   const viewTop = scrollElement.scrollTop;
   const viewBottom = viewTop + scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
 
   let nextScrollTop: number | null = null;
-  // A row as tall as the data viewport aligns its top unless the viewport already lies inside it.
+  // A row as tall as the data viewport aligns its top unless the viewport already lies inside it; an open detail row below it does not count.
   if (viewBottom > viewTop && cellBottom - cellTop >= viewBottom - viewTop) {
     if (viewTop < cellTop || viewBottom > cellBottom) nextScrollTop = cellTop;
   } else if (cellTop < viewTop) nextScrollTop = cellTop;
