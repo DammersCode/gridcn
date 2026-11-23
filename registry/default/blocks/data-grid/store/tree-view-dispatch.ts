@@ -83,14 +83,14 @@ export function reflattenTreeView(full: readonly number[], expanded: ExpandedSta
 
 /** Whether the row `rowId` of the tree view `full` has a kept child; `null` when `full` is no tree view. */
 export function treeRowHasChildren(full: readonly number[], rowId: string): boolean | null {
-  const count = treeChildCount(full, rowId);
-  return count === null ? null : count > 0;
+  if (!buildsByView.has(full)) return serverTreeRowHasChildren(full, rowId);
+  return (treeChildCount(full, rowId) ?? 0) > 0;
 }
 
 /** The kept children of the row `rowId` in the tree view `full`; `null` when `full` is no tree view. */
 export function treeChildCount(full: readonly number[], rowId: string): number | null {
   const build = buildsByView.get(full);
-  if (!build) return serverTreeRowHasChildren(full, rowId);
+  if (!build) return null;
   const dataIndex = build.idToIndex.get(rowId);
   return dataIndex === undefined ? 0 : build.siblings.start[dataIndex + 1]! - build.siblings.start[dataIndex]!;
 }
