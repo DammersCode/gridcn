@@ -232,6 +232,40 @@ describe("a server tree in scroll mode", () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes("without totalRowCount"))).toHaveLength(1);
   });
 
+  it("loads the next block of a list whose full answer had no totalRowCount", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer(treeRowsOf(2, 25));
+    const fetchRows = (request: Parameters<typeof server.fetchRows>[0]) => server.fetchRows(request).then(({ rows }) => ({ rows }));
+    const t = mount(server, { fetchRows, hasChildren: (row: TreeRow) => server.hasChildren(row) > 0, defaultExpanded: open("r0") });
+    t.show(0, 40);
+    await waitFor(() => expect(t.ids()).toHaveLength(27));
+    await waitFor(() => expect(t.ids().slice(1, 26)).toEqual(Array.from({ length: 25 }, (_, k) => `r0.c${k}`)));
+    expect(t.ids().at(-1)).toBe("r1");
+    expect(server.calls.filter((call) => call.tree?.parentId === "r0").map((call) => call.start)).toEqual([0, 20]);
+  });
+
+  it("drops the rows a short answer without totalRowCount no longer holds", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer(treeRowsOf(2, 5));
+    const fetchRows = (request: Parameters<typeof server.fetchRows>[0]) => server.fetchRows(request).then(({ rows }) => ({ rows }));
+    const t = mount(server, { fetchRows, defaultExpanded: open("r0") });
+    t.show(0, 10);
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r0.c3", "r0.c4", "r1"]));
+    server.rows.splice(server.rows.findIndex((row) => row.id === "r0.c1"), 1);
+    server.rows.splice(server.rows.findIndex((row) => row.id === "r0.c3"), 1);
+    act(() => t.result.current.refresh());
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c2", "r0.c4", "r1"]));
+  });
+
+  it("clears the loading state of a parent whose list request leaves the rendered rows", async () => {
+    const server = fakeTreeServer(treeRowsOf(60, 2), { hold: (request) => request.tree?.parentId === "r0" });
+    const t = mount(server, { defaultExpanded: open("r0") });
+    t.show(0, 4);
+    await waitFor(() => expect(t.tree().status[0]).toBe("loading"));
+    t.show(40, 44);
+    await waitFor(() => expect(t.tree().status[0]).toBeUndefined());
+  });
+
   it("opens every parent the server returns while a search is set", async () => {
     const server = fakeTreeServer(treeRowsOf(4));
     const t = mount(server, { defaultSpec: { searchText: "root" } });

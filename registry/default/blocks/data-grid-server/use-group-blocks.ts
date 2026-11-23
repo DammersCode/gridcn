@@ -11,7 +11,7 @@ import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerRowsRequest, ty
 import { unionIds, useRefreshGuard } from "./refresh-guard";
 import { groupSaveScope } from "./group-save-scope";
 import { useSaveRefresh, type SaveRefreshPolicy, type SaveRefreshReport } from "./save-refresh";
-import { checkTreeShift, clearOpenFailures, closeFailedParent, layoutTreeView, specHoldsParentsOpen, treeCountWithout, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
+import { checkTreeShift, clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, treeCountWithout, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, positiveInteger } from "./scroll-core";
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
@@ -286,7 +286,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     assertRowIdsNotReserved(read.rows.flatMap((row, index) => (row === undefined ? [] : [idOf(row, range.start + index)])));
     const { heldEdits } = getEngine();
     const guarded = unionIds(unionIds(unionIds(flight.ids, savedSince(flight.mark)), protectedRows()), heldEdits.size > 0 ? heldEdits : null);
-    const count = typeof read.totalRowCount === "number" ? read.totalRowCount : store.tree ? treeCountWithout(list, range.start, read.rows.length, warn) : undefined;
+    const count = typeof read.totalRowCount === "number" ? read.totalRowCount : store.tree ? treeCountWithout(list, range.start, range.end - range.start, read.rows.length, warn) : undefined;
     if (store.tree && checkTreeShift(store, list, flight.block, read.rows) === "failed") return new TypeError("fetchRows answered tree rows that shifted twice since the last reload; make the row order of each list total");
     const { displaced } = getEngine();
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
@@ -396,10 +396,12 @@ export function useGroupBlocks<TData, TCursor = never>(
     const store = getEngine().store ?? newStore();
     getEngine().store = store;
     const wanted = wantedBlocks(store);
+    let aborted = false;
     for (const [key, flight] of getEngine().flight) {
       if (wanted.has(key)) continue;
       flight.controller.abort();
       getEngine().flight.delete(key);
+      aborted = true;
     }
     const limit = Math.min(positiveInteger(live.current.options.maxConcurrentFetches, DEFAULT_CONCURRENT, 1), MAX_CONCURRENT);
     const due = [...wanted]
@@ -412,7 +414,8 @@ export function useGroupBlocks<TData, TCursor = never>(
       fetchBlock(entry.list, entry.block);
       started = true;
     }
-    if (started) schedulePublish();
+    // A tree parent shows its list loading, so an aborted list publishes too.
+    if (started || (aborted && store.tree)) schedulePublish();
   };
 
   const pumpSoon = (immediate: boolean) => {
@@ -663,6 +666,8 @@ export function useGroupBlocks<TData, TCursor = never>(
     shownPage.current = pages?.page;
     getEngine().closing = null;
     clearOpenFailures(getEngine().failed, expandedTest(expanded));
+    const { store: shown, flight } = getEngine();
+    if (shown?.tree) dropClosedEmptyLists(shown, (listId) => [...flight.values()].some((entry) => entry.list.id === listId));
     apiRef.current.publish();
     apiRef.current.pumpSoon(true);
   }, [expanded, pages?.page, getEngine]);

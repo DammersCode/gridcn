@@ -30,6 +30,21 @@ describe("a server tree in pages mode", () => {
     expect([...t.result.current.gridProps.groupLayout!.tree!.setSize]).toEqual([2, 2]);
   });
 
+  it("counts the pages from the roots it received when an answer has no totalRowCount", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer(treeRowsOf(5));
+    const fetchRows = (request: Parameters<typeof server.fetchRows>[0]) => server.fetchRows(request).then(({ rows }) => ({ rows }));
+    const t = mount(server, { fetchRows });
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r1"]));
+    expect(t.result.current.pager.pageCount).toBe(2);
+    act(() => t.result.current.pager.onPageChange(2));
+    await waitFor(() => expect(t.ids()).toEqual(["r2", "r3"]));
+    expect(t.result.current.pager.pageCount).toBe(3);
+    act(() => t.result.current.pager.onPageChange(3));
+    await waitFor(() => expect(t.ids()).toEqual(["r4"]));
+    expect(t.result.current.pager.pageCount).toBe(3);
+  });
+
   it("loads the open children beside the page in blocks of pageSize, outside the page count", async () => {
     const server = fakeTreeServer(treeRowsOf(5));
     const t = mount(server, { defaultExpanded: open("r0") });
