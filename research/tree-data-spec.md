@@ -191,6 +191,80 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
 - W6-14 reuses the expanded-state plumbing; W6-15 reuses `viewTree`, the treegrid ARIA, the keys,
   and the toggle.
 
+## Tree children from a server (3b)
+
+Question 3 below is answered: server children are in scope. The prior art agrees on the shape:
+AG Grid sends the group keys of the path with each request and the app marks groups through
+`isServerSideGroup` and `getServerSideGroupKey` ([SSRM tree data](https://www.ag-grid.com/vue-data-grid/server-side-model-tree-data/));
+MUI X has the data source return the rows of one nested level for the `groupKeys` it was sent and
+asks for a child count, `-1` when it is unknown ([server-side tree data](https://mui.com/x/react-data-grid/server-side-data/tree-data/));
+Kendo and Ignite UI render the toggle from a `hasChildren` field that the server computes. None of
+the pages read says how a filter keeps ancestors or how paging counts children; this section decides both.
+
+Decisions:
+
+1. **The hook lays the view out; the core builds no client tree under server children.** As for server
+   groups (`buildServerGroupView`, `layoutView`), the hook hands the core a flat `data` array in view
+   order plus a `ServerTreeLayout`: per view row its parent view row, level, position in set, set size,
+   and child count. The core turns it into the same view shape that the client tree uses and runs no
+   tree build, so an unloaded row inside a child list keeps its place in that list and never becomes a
+   root. A request asks for the children of one parent, and the grid files every row of the answer under
+   that parent. A row whose `getParentId` names another parent gets one development warning; the list wins.
+2. **Request.** `useDataGridServerRows` adds `tree: { parentId: string | null }` to the request that
+   it already sends (`null` asks for the roots). The spec fields (`sort`, `filter`, `search`) apply
+   to every level. `parentId` is bounded to 1,024 characters and is untrusted input on the server.
+   There is no depth limit in the request. The set of open parents is capped by `normalizeExpanded`
+   (10,000), as for groups.
+3. **Answer.** The answer to a tree request is a rows answer, as today: `rows`, the row count of
+   that list, and no new field. Whether a row can open comes from the consumer's `hasChildren(row)`
+   option of the hook: `false` or `undefined` is a leaf, `true` opens with one placeholder row until the
+   list lands, and a number is the child count that sizes the placeholder rows (as `childCount` sizes
+   an unloaded group list today). The flag must reflect the current spec; a list that a filter empties
+   turns its parent into a leaf (decision 5).
+4. **Lists.** The group store (`data-grid-server/group-lists.ts`, `GroupStore.lists`) keys each list by
+   a string id, but its lists carry a `path` of column and key segments, and `listFor` derives the
+   list kind from the path length against `groupBy` and the child id from `groupBy[path.length]`. A
+   tree list uses the id `tree:<parentId>` (roots: `tree:`) and a parent id in place of the path, so
+   step 3c generalizes those three places (`listFor`, the child id in `layoutView`, the kind) rather
+   than reusing them untouched; the blocks, held blocks, and block budget do not depend on the path.
+   Tree and `groupBy` exclude each other, so no list holds both. A parent is a data row (editable),
+   never a placeholder.
+5. **Filter and search.** The server returns, at every level, the rows that match or have a matching
+   descendant. The grid keeps every row that it holds and opens the path: the rule of the client
+   tree under `filterMode="server"`. A list that the filter empties collapses its parent to a leaf.
+   A parent that the server returns because of a matching descendant opens, and its list loads only
+   under decision 12.
+6. **Sorting.** The server orders each list. `sortMode="server"` keeps the answer order; the client
+   never re-sorts a server list.
+7. **Paging.** Scroll mode: the roots load in blocks as the roots of a groups answer do, and each open
+   parent loads its children as blocks of its own list. Server pagination: a page is N roots; the
+   open children of those roots load beside them and do not count toward the page size, and a child
+   list loads in blocks of `pageSize` rows, bounded by the held-block budget of the groups store. The
+   row count and `aria-setsize` come from each list's count.
+8. **Writes.** A row inserted, edited, or deleted in a child list refreshes that list. Moving a row to
+   another parent is a write of the consumer's parent field and refreshes both lists. A parent that is
+   deleted drops its list and refreshes the list above it; the server decides where the children go,
+   because a server grid cannot turn children into roots on its own.
+9. **Errors.** A failed child request keeps the parent collapsed with a retry in its row, and keeps the
+   held rows on screen. It never blanks the grid (AGENTS.md, "Visual stability").
+10. **Query layer.** The ORM adapters do not answer `tree` requests in this series: the column map has
+    no parent-id predicate. A follow-up issue adds `tree` to the query layer and its four adapters.
+    Step 3c adds the refusal with its test: a request with a `tree` key to `parseQuery` answers
+    `unsupported`, so that no child request silently answers the roots.
+11. **Cycles on a server.** A row whose id is already on the ancestor path of its list is refused with
+    one development warning and a test; `tree-index.ts` breaks cycles only for client rows. Lists keyed
+    by parent id and `expanded` by id would otherwise let two lists hold each other and the layout never end.
+12. **Request bound.** `expandAll`, `mode: "expanded"`, a restored view, and decision 5 all open many
+    parents. A child list loads only while its parent is open and its placeholder rows fall inside the
+    rendered rows plus the overscan; every other open parent shows its placeholder rows sized by the
+    count. This is how an open group list loads today (to verify in step 3c before building: read how
+    `expandAll` behaves in the server group hook).
+
+Parity: the `tree-data` matrix row is `supported` in client and in server modes, with the server
+evidence paths named in the matrix. Tests: hook unit tests for the request and the list keys,
+`tests/parity/tree.parity.test.tsx` with a fake server, and a browser frame-timeline test for an
+expand that loads children (no empty body, no header without rows).
+
 ## Open product questions
 
 1. Does a filter match on a parent also show its non-matching children? Recommendation: no; a filter
