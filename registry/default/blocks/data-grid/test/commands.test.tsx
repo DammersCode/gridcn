@@ -241,7 +241,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("handles one native keydown once per grid, so an outer grid still sees a nested grid's key", () => {
+  it("handles one native keydown once per grid, and the outer grid leaves a nested grid's key to it", () => {
     const innerRun = vi.fn();
     const outerRun = vi.fn();
     const innerColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -284,7 +284,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
       innerGrid.dispatchEvent(event);
     });
     expect(innerRun).toHaveBeenCalledTimes(1);
-    expect(outerRun).toHaveBeenCalledTimes(1);
+    expect(outerRun).not.toHaveBeenCalled();
   });
 
   it("a commands entry named typeToReplace dev-warns the shadow and takes over an explicit binding", () => {

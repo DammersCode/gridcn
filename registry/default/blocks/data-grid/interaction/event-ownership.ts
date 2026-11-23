@@ -1,6 +1,7 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { GridAction } from "../types";
-import { gridAttrSelector } from "../data-attributes";
+import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
+import { closestComposed, closestGridRoot } from "./closest-grid-root";
 import { groupRowExpandable } from "../store/group-positions";
 import type { DataGridStoreState } from "../store/types";
 import { groupIndexAt } from "../store/view-rows";
@@ -28,7 +29,26 @@ export function offersHierarchyAction(s: HierarchyState, action: GridAction): bo
   return action !== "toggleGroupRow" && s.groupLayout === null && active.col === treeColumnIndex(s) && viewShapeOf(s) !== null;
 }
 
-const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
+/** Options of {@link isOwnEvent}. */
+export type OwnEventOptions<TEvent> = {
+  /** Lets a key event from inside the grid's own detail element reach the grid when it returns `true`. */
+  allowedKeys?: (event: TEvent) => boolean;
+};
+
+/**
+ * Whether the grid at `root` owns an event: its target sits in this grid, outside a nested grid and outside this
+ * grid's own `data-grid-detail` element. A target outside `root` (portaled content, a detached node) is never owned.
+ */
+export function isOwnEvent<TEvent extends { target: EventTarget | null }>(event: TEvent, root: Element | null, options: OwnEventOptions<TEvent> = {}): boolean {
+  const target = event.target instanceof Node ? event.target : null;
+  if (root === null || target === null) return false;
+  const instanceId = root.getAttribute(GRID_ATTR.instance);
+  const detail = instanceId === null ? null : closestComposed(target, gridAttrSelector("detail", instanceId));
+  if (detail !== null && root.contains(detail)) return options.allowedKeys?.(event) === true;
+  return closestGridRoot(target) === root;
+}
+
+const isActivationKey =(event: ReactKeyboardEvent<HTMLElement>) =>
   (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 /** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger keeps only Enter and Space for its click. */
