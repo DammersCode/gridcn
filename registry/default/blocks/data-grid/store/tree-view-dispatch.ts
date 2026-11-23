@@ -4,6 +4,7 @@ import type { CellAccessor } from "../sort-filter/build-view-index";
 import { buildTreeSiblings, flattenTree, type TreeSiblings } from "../sort-filter/build-tree-view";
 import { EXPANDED, NO_GROUPS } from "./group-state";
 import type { RowIndexCache } from "./row-index";
+import { serverTreeRowHasChildren, type ServerTreeInput } from "./server-tree-view";
 import { buildTreeIndex, type TreeIndex } from "./tree-index";
 import { treeViewShape } from "./tree-shape";
 import type { DataGridStoreState } from "./types";
@@ -19,12 +20,14 @@ export type TreeInput = {
   warn: (key: string, message: string) => void;
 };
 
-type TreeGroupingState = Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "dataWrite">;
+type TreeGroupingState = Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "dataWrite" | "groupMode" | "serverGroupLayout">;
 
-/** The tree a rebuild applies; `null` without `getParentId`, and for a window of a larger result. */
+/** The tree a rebuild applies; `null` without `getParentId`, and for a window of a larger result that no server tree lays out. */
 export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message: string) => void) {
   const { getParentId } = s;
   if (!getParentId) return null;
+  const layout = s.groupMode === "server" ? s.serverGroupLayout?.tree : undefined;
+  if (layout) return { groupBy: NO_GROUPS, expanded: s.expanded, warn, serverTree: { layout, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, warn } };
   if (s.totalRowCount !== undefined) {
     warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat");
     return null;
@@ -81,7 +84,7 @@ export function reflattenTreeView(full: readonly number[], expanded: ExpandedSta
 /** Whether the row `rowId` of the tree view `full` has a kept child; `null` when `full` is no tree view. */
 export function treeRowHasChildren(full: readonly number[], rowId: string): boolean | null {
   const build = buildsByView.get(full);
-  if (!build) return null;
+  if (!build) return serverTreeRowHasChildren(full, rowId);
   const dataIndex = build.idToIndex.get(rowId);
   return dataIndex !== undefined && build.siblings.start[dataIndex + 1]! > build.siblings.start[dataIndex]!;
 }
