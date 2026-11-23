@@ -144,7 +144,10 @@ export function topGroupStarts(view: readonly number[]): readonly number[] | nul
   return starts;
 }
 
-/** The nearest group row above `viewRow` that holds it: any group row for a data row, a shallower one for a group row; -1 at the top level. */
+/**
+ * The nearest group row above `viewRow`: any group row for a data row, a shallower one for a group row; -1 when none is above.
+ * shortcut: a sparse server view gives a row after a closed group that group, as the cursor remap always did; read `parent` of the group index when a reader needs the exact parent.
+ */
 function groupParentViewRow(view: ArrayLike<number>, viewRow: number): number {
   const rows = groupLayoutOfView(view)?.rows;
   if (!rows) return -1;
