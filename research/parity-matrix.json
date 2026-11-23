@@ -799,7 +799,7 @@
             "tests/parity/detail.parity.test.tsx",
             "registry/default/blocks/data-grid/store/detail-rows.test.ts"
           ],
-          "note": "A page swap closes the detail rows of the rows it removes."
+          "note": "A page swap keeps the open ids; a row opens again when its page returns."
         },
         "Z": {
           "status": "supported",
@@ -807,7 +807,7 @@
             "tests/parity/detail.parity.test.tsx",
             "registry/default/blocks/data-grid/store/detail-rows.test.ts"
           ],
-          "note": "An unloaded row has no detail row; a block that unloads closes the detail rows it held."
+          "note": "An unloaded row has no detail row; its open id stays, and the row opens again when its block loads."
         },
         "C": {
           "status": "supported",
@@ -828,7 +828,8 @@
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
             "registry/default/blocks/data-grid/store/detail-rows.test.ts"
-          ]
+          ],
+          "note": "A server filter that drops a row keeps its open id; the row opens again when the filter returns it."
         },
         "API": {
           "status": "supported",

@@ -712,7 +712,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       commitCellEdit: (value: unknown, movement?: { dx: number; dy: number }) => _commitCellEdit(value, movement),
     };
     const internal: DataGridInternalActions = {
-      _setRowHeight: (px) => rowHeights.setRowHeight(px, set),
+      ...rowHeights.internalActions(set, get),
       _deleteCellsById,
       _skipRowAction,
       _commitCellEdit,

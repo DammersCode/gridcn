@@ -48,8 +48,6 @@ export function dispatchGridAction(args: {
   storeApi: StoreApi<DataGridStoreState>;
   scrollRef: RefObject<HTMLElement | null>;
   scrollCellIntoView: (coord: ViewCoord) => void;
-  /** Px of the scroll element the header and the pinned bands cover; with variable heights PageUp and PageDown page by the rest. */
-  dataInset?: number;
   /** The printable seed char for `typeToReplace`, when the trigger was a printable key; undefined otherwise. */
   triggerKey?: string;
   preventDefault: () => void;
@@ -58,7 +56,7 @@ export function dispatchGridAction(args: {
   /** Holds the pending animation frame of a deferred action so the caller can cancel it on unmount. */
   pendingFrameRef?: RefObject<number | null>;
 }): void {
-  const { action, actions, storeApi, scrollRef, scrollCellIntoView, dataInset = 0, triggerKey, preventDefault, headerColumnId, pendingFrameRef } = args;
+  const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef } = args;
   const state = storeApi.getState();
   const rowCount = state.viewIndex.length;
   const colCount = state.visibleColumns.length;
@@ -266,7 +264,7 @@ export function dispatchGridAction(args: {
     case "extendRowsToEnd":
     case "extendRowsPageUp":
     case "extendRowsPageDown": {
-      const page = (edge: number, up: boolean) => pageRows(scrollRef.current, state.rowGeometry, edge, up, dataInset);
+      const page = (edge: number, up: boolean) => pageRows(scrollRef.current, state.rowGeometry, edge, up);
       const targetOf: Record<typeof action, (edge: number) => number> = {
         extendRowsToStart: () => 0,
         extendRowsToEnd: () => rowCount - 1,
@@ -280,7 +278,7 @@ export function dispatchGridAction(args: {
     case "pageDown": {
       preventDefault();
       const up = action === "pageUp";
-      const visibleRows = pageRows(scrollRef.current, state.rowGeometry, state.activeCell?.row ?? 0, up, dataInset);
+      const visibleRows = pageRows(scrollRef.current, state.rowGeometry, state.activeCell?.row ?? 0, up);
       moveAndScroll({ dx: 0, dy: up ? -visibleRows : visibleRows });
       break;
     }
@@ -427,11 +425,10 @@ export function dispatchGridAction(args: {
       break;
     }
     case "toggleDetail": {
-      const dataIndex = state.activeCell ? dataIndexAt(state, state.activeCell.row) : undefined;
-      const row = dataIndex === undefined ? undefined : state.data[dataIndex];
-      if (row === undefined) break;
+      const target = state.activeCell ? getInternalActions(storeApi)._detailAt(state.activeCell.row) : null;
+      if (!target) break;
       preventDefault();
-      actions.toggleDetail(state.getRowId(row, dataIndex!));
+      actions.toggleDetail(target.rowId);
       break;
     }
     case "openCellMenu": {
@@ -540,16 +537,18 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   return clampToEdge();
 }
 
-/** Rows a PageUp or PageDown step moves from `fromRow`, at least 1: fixed heights fit the viewport minus four rows, variable heights fit the data rows' part of it; 10 before the scroll element mounts. */
-function pageRows(scrollElement: HTMLElement | null, geometry: RowGeometry, fromRow: number, up: boolean, dataInset: number): number {
+/** Rows a PageUp or PageDown step moves from `fromRow`, at least 1: the rows that fit the viewport, minus four, for fixed and variable heights alike; 10 before the scroll element mounts. */
+function pageRows(scrollElement: HTMLElement | null, geometry: RowGeometry, fromRow: number, up: boolean): number {
   if (!scrollElement) return 10;
   const { clientHeight } = scrollElement;
-  if (geometry.uniform !== null) return Math.max(1, Math.floor(clientHeight / geometry.uniform) - 4);
+  if (geometry.uniform !== null) return Math.max(1, Math.floor(clientHeight / geometry.uniform) - PAGE_MARGIN_ROWS);
   const row = Math.max(0, Math.min(fromRow, geometry.count - 1));
   const from = geometry.offsetOf(row);
-  const page = Math.max(0, clientHeight - dataInset);
-  return Math.max(1, Math.abs(geometry.indexAt(up ? from - page : from + page) - row));
+  return Math.max(1, Math.abs(geometry.indexAt(up ? from - clientHeight : from + clientHeight) - row) - PAGE_MARGIN_ROWS);
 }
+
+/** Rows a page step keeps back from the rows that fit the viewport: the header, the pinned bands, and some overlap. */
+const PAGE_MARGIN_ROWS = 4;
 
 /** Move/extend actions that resolve through {@link MOVE_DELTA} — kept as its own union so the map is total (no `!` needed at the call site). */
 type MoveAction = "moveUp" | "moveDown" | "moveLeft" | "moveRight" | "moveUpKeepSelection" | "moveDownKeepSelection" | "moveLeftKeepSelection" | "moveRightKeepSelection" | "extendUp" | "extendDown" | "extendLeft" | "extendRight";

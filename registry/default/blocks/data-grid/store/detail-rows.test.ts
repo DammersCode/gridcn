@@ -40,6 +40,21 @@ describe("detail rows in the store", () => {
     grid.actions().updateCells([{ rowId: "r1", columnId: "n", value: 9 }], { source: "stream" });
     expect(grid.state().rowGeometry.uniform).toBe(36);
     expect(built).toBe(0);
+    grid.actions().toggleDetail("r2");
+    expect(grid.state().rowGeometry.uniform).toBeNull();
+    expect(built).toBeGreaterThan(0);
+  });
+
+  it("builds no prefix while the open rows are outside the view, and keeps their ids", () => {
+    let built = 0;
+    vi.stubGlobal("Float64Array", new Proxy(Float64Array, { construct: (target, args) => (built++, Reflect.construct(target, args)) }));
+    const grid = makeStore({ defaultDetailExpanded: open("r1") });
+    built = 0;
+    grid.actions().setFilters([{ columnId: "n", operator: "gt", value: "2" }]);
+    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
+    expect(grid.state().rowGeometry.uniform).toBe(36);
+    expect(built).toBe(0);
+    expect(grid.state().detailExpanded).toEqual(open("r1"));
   });
 
   it("builds no row id map for new inline detail functions while no row id is open", () => {
@@ -50,14 +65,14 @@ describe("detail rows in the store", () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
-  it("keeps a detail row open across an id swap and emits the new id", async () => {
+  it("keeps a detail row open across an id swap without an emit, as tree ids get none", async () => {
     const onDetailExpandedChange = vi.fn();
     const grid = makeStore({ defaultDetailExpanded: open("r1"), onDetailExpandedChange });
     grid.actions().replaceRowId("r1", { id: "s1", n: 1 });
     expect(grid.state().detailExpanded).toEqual(open("s1"));
     expect(grid.state().rowGeometry.detailOf(1)).toBe(DEFAULT_DETAIL_HEIGHT_PX);
     await Promise.resolve();
-    expect(onDetailExpandedChange.mock.calls).toEqual([[open("s1")]]);
+    expect(onDetailExpandedChange).not.toHaveBeenCalled();
   });
 
   it("opens and closes a detail row by toggleDetail and emits each change once", () => {
@@ -131,20 +146,51 @@ describe("detail rows in the store", () => {
     expect(detailsOf(grid.state())).toEqual([0, 0, 0, 0, 50, 0]);
   });
 
-  it("closes the detail row of a row that leaves data or loses its detail, keeps the others, and emits the pruned state", async () => {
+  it("keeps the ids of rows that leave data or lose their detail, without an emit, and opens them when the rows return", async () => {
     const onDetailExpandedChange = vi.fn();
     const rows = makeRows(4);
     const grid = makeStore({ defaultData: undefined, data: rows, detailHeight: 50, defaultDetailExpanded: open("r1", "r2", "later"), onDetailExpandedChange });
     grid.sync({ defaultData: undefined, data: [rows[0], rows[2], rows[3]] });
-    expect(grid.state().detailExpanded).toEqual(open("r2", "later"));
-    await Promise.resolve();
-    expect(onDetailExpandedChange.mock.calls).toEqual([[open("r2", "later")]]);
-    grid.sync({ defaultData: undefined, data: rows });
-    expect(grid.state().detailExpanded).toEqual(open("r2", "later"));
-    // A new function for every row is read on the sampled open ids, so it closes r2 at once.
+    expect(detailsOf(grid.state())).toEqual([0, 50, 0]);
     grid.sync({ defaultData: undefined, data: rows, hasDetail: (row: Row) => row.id !== "r2" });
-    expect(grid.state().detailExpanded).toEqual(open("later"));
-    expect(grid.state().rowGeometry.uniform).toBe(36);
+    expect(detailsOf(grid.state())).toEqual([0, 50, 0, 0]);
+    grid.sync({ defaultData: undefined, data: rows, hasDetail: () => true });
+    expect(detailsOf(grid.state())).toEqual([0, 50, 50, 0]);
+    expect(grid.state().detailExpanded).toEqual(open("r1", "r2", "later"));
+    await Promise.resolve();
+    expect(onDetailExpandedChange).not.toHaveBeenCalled();
+  });
+
+  it("re-reads only the open rows a write replaces", () => {
+    const detailHeight = vi.fn((row: Row) => 50 + row.n);
+    const grid = makeStore({ detailHeight, defaultDetailExpanded: open("r1", "r4") });
+    detailHeight.mockClear();
+    grid.actions().updateCells([{ rowId: "r3", columnId: "n", value: 9 }], { source: "stream" });
+    expect(detailHeight).not.toHaveBeenCalled();
+    grid.actions().updateCells([{ rowId: "r4", columnId: "n", value: 9 }], { source: "stream" });
+    expect(detailHeight.mock.calls.map(([row]) => row.id)).toEqual(["r4"]);
+    expect(grid.state().rowGeometry.detailOf(4)).toBe(59);
+  });
+
+  it("re-lays every open row for a new number, also when the samples would land on holes", () => {
+    const data = Array.from({ length: 1000 }, (_, i) => (i === 500 ? { id: "r500", n: 500 } : undefined)) as unknown as Row[];
+    const grid = makeStore({ defaultData: undefined, data, totalRowCount: 1000, detailHeight: 240, defaultDetailExpanded: EXPANDED });
+    expect(grid.state().rowGeometry.detailOf(500)).toBe(240);
+    grid.sync({ defaultData: undefined, data, totalRowCount: 1000, detailHeight: 400 });
+    expect(grid.state().rowGeometry.detailOf(500)).toBe(400);
+  });
+
+  it("samples a new function past holes and past ids that resolve to no row", () => {
+    const data = Array.from({ length: 1000 }, (_, i) => (i === 3 || i === 500 ? { id: `r${i}`, n: i } : undefined)) as unknown as Row[];
+    const tall = (id: string) => (row: Row) => (row.id === id ? 80 : 40);
+    const grid = makeStore({ defaultData: undefined, data, totalRowCount: 1000, detailHeight: tall(""), defaultDetailExpanded: EXPANDED });
+    grid.sync({ defaultData: undefined, data, totalRowCount: 1000, detailHeight: tall("r500") });
+    expect(grid.state().rowGeometry.detailOf(500)).toBe(80);
+    // 100 unknown ids with r1 at position 50, which no evenly spaced sample of 101 ids hits.
+    const ids = Array.from({ length: 101 }, (_, k) => (k === 50 ? "r1" : `gone${k}`));
+    const collapsed = makeStore({ detailHeight: tall(""), defaultDetailExpanded: open(...ids) });
+    collapsed.sync({ detailHeight: tall("r1") });
+    expect(collapsed.state().rowGeometry.detailOf(1)).toBe(80);
   });
 
   it("keeps the geometry for a new inline detailHeight with the same results, until refreshRowHeights", () => {
@@ -172,6 +218,23 @@ describe("detail rows in the store", () => {
     const grid = makeStore({ defaultData: makeRows(count), detailHeight: 10_000, defaultDetailExpanded: EXPANDED });
     grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
     expect(warn.mock.calls.filter(([message]) => String(message).includes("open detail rows, which is above the browser height limit"))).toHaveLength(1);
+  });
+
+  it("reads the detail row a view row can open for the toggle UI", () => {
+    const grid = makeStore({ detailHeight: 70, hasDetail: (row: Row) => row.n !== 2, defaultDetailExpanded: open("r1") });
+    expect(grid.actions()._detailAt(1)).toEqual({ rowId: "r1", open: true, height: 70 });
+    expect(grid.actions()._detailAt(0)).toEqual({ rowId: "r0", open: false, height: 70 });
+    expect(grid.actions()._detailAt(2)).toBeNull();
+    expect(grid.actions()._detailAt(99)).toBeNull();
+  });
+
+  it("leaves the key alone when the active row has no detail row", () => {
+    const grid = makeStore({ hasDetail: (row: Row) => row.n !== 3 });
+    const preventDefault = vi.fn();
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(grid.state().detailExpanded).toEqual(open());
   });
 
   it("dispatches the toggleDetail action on the active row", () => {

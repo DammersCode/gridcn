@@ -823,6 +823,11 @@
           "target": "components/data-grid/store/detail-rows.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/row-samples.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/row-samples.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/view-follow.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/view-follow.ts"
@@ -5133,5 +5138,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

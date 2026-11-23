@@ -8,7 +8,7 @@ export type InteractionLayout = {
   trackLefts: readonly number[];
   /** Cumulative right edge (px) of each visible column's track, data-space index. */
   trackRights: readonly number[];
-  /** Vertical layout of the data rows: the store's `rowGeometry`. */
+  /** Vertical layout of the data rows and their open detail rows: the store's `rowGeometry`. */
   rowGeometry: RowGeometry;
   /** Offset (px) from the scroll element's top to where data row 0 starts: the sticky header track PLUS any pinned-top row band. NOT the header track alone (that's the root context's `headerHeight`). */
   dataRowTop: number;
@@ -100,7 +100,7 @@ export function pointerToCoord(
   return pointerTarget(clientX, clientY, scrollElement, layout, rowCount).coord;
 }
 
-/** The cell under the pointer, or null over a detail row: a press there names no cell. */
+/** The cell under the pointer, or null over a detail row or below the last row: a press there names no cell. */
 export function pointerToCell(clientX: number, clientY: number, scrollElement: HTMLElement, layout: InteractionLayout, rowCount: number): ViewCoord | null {
   const { coord, inDetail } = pointerTarget(clientX, clientY, scrollElement, layout, rowCount);
   return inDetail ? null : coord;
@@ -125,7 +125,8 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
     layout.pinnedRightWidth,
   );
   const row = rowAtY(y, layout.rowGeometry, rowCount);
-  const inDetail = layout.rowGeometry.detailOf(row) > 0 && y >= layout.rowGeometry.offsetOf(row) + dataHeightOf(layout.rowGeometry, row);
+  const geometry = layout.rowGeometry;
+  const inDetail = y >= geometry.total || y >= geometry.offsetOf(row) + dataHeightOf(geometry, row);
   return { coord: { col, row }, inDetail };
 }
 
