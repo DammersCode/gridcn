@@ -1,5 +1,15 @@
 # Spec: master-detail rows (W6-14, FEAT-11)
 
+## Revision after 2.1 (supersedes the lines it contradicts)
+
+- **Key chord.** `alt+Enter` is bound to `openLink` and `mod+Enter` to `scrollActiveIntoView` (`keyboard/default-keymap.ts`). The detail toggle needs another chord, decided at the keyboard step.
+- **Event ownership.** `onKeyDown` already skips `isContentEditable` (`interaction/use-grid-interaction.ts`), and copy is scoped by `closestGridRoot`. The cited line numbers no longer exist. What still leaks: custom widgets and the keys of a nested grid that bubble to the host. One rule covers it: `closestGridRoot(target)` is this root and the target is not inside this instance's `[data-grid-detail]`.
+- **Overlays.** Fill, presence, and comments place rows themselves; they move onto `OverlayRect` with `rowTracks` so a range across open rows renders one segment per run of data tracks.
+- **Height.** `detailHeight` uses the same sampled identity check and `refreshRowHeights()` as row heights. `"auto"` height stays out: the grid never measures a row, so the estimate-versus-measure loops of other grids cannot happen.
+- **Terms.** `detail row` is the glossary term. The recipe page `open-detail-panel` keeps its title.
+- **Shipping.** Core or add-on is decided at the detail step, once the geometry and overlay seams exist.
+- **Breaking changes** land in 3.0, with their own breaking changes page.
+
 ## Goal
 
 A data row can open a full-width detail panel directly below it (`renderDetail`), with a known

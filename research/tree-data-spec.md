@@ -1,5 +1,15 @@
 # Spec: tree data (W6-12, FEAT-9)
 
+## Revision after 2.1 (supersedes the lines it contradicts)
+
+- **Names.** Tree rows reuse the group names: `expanded`, `defaultExpanded`, `onExpandedChange`, `setExpanded`, `expandAll`, `collapseAll`, `toggleGroup`, and the `ExpandedState` type (`group-types.ts`). `getParentId` and `groupBy` exclude each other, with one development warning. `GLOSSARY.md` defines `expanded state` for both.
+- **Already built for groups.** The root is `role="treegrid"` while grouped (`root.tsx`), rows render `aria-level`, `aria-posinset`, and `aria-setsize` (`row.tsx`, `body.tsx`), ArrowRight and ArrowLeft expand and collapse a group row (`default-keymap.ts`, `dispatch-grid-action.ts`), and `GRID_ROLE_SELECTOR` replaces the `role="grid"` lookups. The selector switch in this spec is not needed. `viewIndex` entries below 0 are group rows; tree rows are data rows and stay at 0 or above.
+- **Moved code.** `computeViewIndex` sits in `store/compute.ts`; the incremental path is `sort-filter/incremental-view-index.ts` and groups skip it at `store/data-write.ts`; the reorder no-op and `remapEditing` moved too. Client pagination pages by top-level groups (`store/group-pages.ts`); a tree pages by root subtrees. The W6-15 prerequisite is reversed: grouping already landed.
+- **Seam.** Tree runs through a small internal "view shape" registered on the view array, as `registerGroupLayout` does (`store/view-rows.ts`): level, position, set size, expandable, expanded, parent view row, page starts. The public `plugins` prop cannot carry it: a plugin cannot write the store, take ArrowLeft or ArrowRight, or change the view build. Issue 108 keeps the public plugin system.
+- **Focus model.** Cells only (the APG cell-focus variant). `aria-expanded` sits on the tree cell. A `getParentId` result of `null`, `undefined`, or `""` is a root.
+- **Server children are in scope.** The out-of-scope lines for server pagination and scroll mode are replaced by a server section (step 3b of the plan). The server group store (`data-grid-server/group-lists.ts`) lacks five things for it: a list that holds group rows or data rows but not both, a parent that is a placeholder and not an editable data row, a path of column and key segments capped at depth 4, no `childCount` or `hasChildren` on row answers, and no parent-id predicate in the query layer. The ORM adapters answer tree children in a later issue.
+- **Breaking changes** land in 3.0, with their own breaking changes page.
+
 ## Goal
 
 Rows form a hierarchy through `getParentId(row)`. The grid shows parents with an indent and an

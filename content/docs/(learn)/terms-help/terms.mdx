@@ -48,11 +48,12 @@ A term row links to the page that explains it.
 | custom operator | A filter operator a column registers in `filter.operators` with an `id`, a `label`, an `input` shape, and an optional `match`. A server vocabulary uses it to name its own filters. | [Filtering](/docs/sort-filter-search/filtering#custom-operators) |
 | data index | A row's position in your `data` array. | [State and view index](/docs/concepts/state-view-index) |
 | data mode | One way the grid gets its rows, such as a local array or server pages. | [Data mode guide](/docs/data-modes) |
+| detail row | The full-width panel that an open row shows below it (`renderDetail`). It is its own `role="row"`, never enters `viewIndex`, the clipboard, or fill. | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
 | drag handle | The control you drag to reorder a row or a sort entry. | [Row order](/docs/rows-pages-menus/row-order) |
 | driver adapter | The Prisma layer that connects the client to a database driver. It is not an ORM adapter. | [Query layer](/docs/data-modes/query-layer) |
 | echo | A record that comes back through `applyRemote`, a fetch answer, or the `comments` prop with the write id of a pending write. It confirms the write. | [Add comments to cells](/docs/rows-pages-menus/add-comments#share-changes) |
 | eviction | Unloading loaded rows back to holes, so a hole renders as a skeleton again. `maxLoadedRows` and `evict()` do it. | [Tune row retention](/docs/scroll-mode/tune-row-retention#max-loaded-rows) |
-| expanded state | `{ mode, ids }`: the row groups that differ from `mode`, named by group id. It decides which groups show their rows. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
+| expanded state | `{ mode, ids }`: the row groups or tree rows that differ from `mode`, named by id. It decides which groups or parents show their rows. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | export source | The function that returns the rows of the whole result for an all-rows export. It gets the `spec` and a `signal`. | [Export the whole result](/docs/import-export/export-whole-result) |
 | filter group | A box of filter nodes that match together. Its join is `and` or `or`. A group holds one more group at most. `not: true` negates it: it matches the rows its children do not match. The top level of `filterState` combines with the filter join. | [Filtering](/docs/sort-filter-search/filtering) |
 | filter join | How the top-level entries of `filterState` combine: `and` or `or`. `filterJoin` sets it. A filter group has its own join. | [Filtering](/docs/sort-filter-search/filtering#filter-join) |
@@ -113,6 +114,7 @@ A term row links to the page that explains it.
 | resume predicate | The OR form that selects the rows after a keyset cursor's row. | [Page queries by cursor](/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes) |
 | revalidation | A `refresh()` that the hook runs on a timer (`revalidateIntervalMs`). | [Refresh server rows](/docs/scroll-mode/refresh-server-rows#revalidate) |
 | row count | The size of the result. `totalRowCount` names it on the pager, the pagination hooks, URL pagination, and the provider prop that the hook's `gridProps` carries. `null` means unknown. | [Load rows by page](/docs/server-pagination/load-rows-page) |
+| row geometry | The height and offset of each view row: `offsetOf`, `heightOf`, `indexAt`, `total`. Without `getRowHeight`, it is plain arithmetic on `rowHeight`. | [Virtualization](/docs/performance/virtualization) |
 | row group | The rows that share one group key under `groupBy`. Not a column group and not a filter group. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | row id | The stable id of a row: its `id` field, or the value that `getRowId` returns. Selection, editing, undo, and redo address rows by it. | [DataGrid props](/docs/components-props/data-grid-props#rows-and-ids) |
 | row marker | The narrow column at the start side that shows a row number, a checkbox, or a drag handle. | [Row markers](/docs/rows-pages-menus/row-markers) |
@@ -142,6 +144,7 @@ A term row links to the page that explains it.
 | start side, end side | The two ends of the inline axis. The start side is the `pin: "start"` zone, the end side the `pin: "end"` zone. In a left-to-right page start is left and end is right, in a right-to-left page the reverse. | [Column order and pinning](/docs/columns/column-order-pinning) |
 | tap | A touch press that lifts within 10 px and under 500 ms. A tap selects. Two taps on one cell edit. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | tombstone | The record of a deleted comment: an id, an address, and a version, with no text. It blocks an older upsert for 10 minutes. | [Comments options](/docs/add-options/server/comments-options#apply-remote-verdict) |
+| tree row | A data row that `getParentId` places under a parent row. It keeps its data index, so editing, selection, and the clipboard treat it as any data row. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | `typeToReplace` | Typing over a cell replaces its value. | [Keyboard shortcuts](/docs/cheatsheets-messages/keyboard-shortcuts) |
 | unresolved comment | A comment with `resolved: false`. A cell with one unresolved comment counts as unresolved. | [Add comments to cells](/docs/rows-pages-menus/add-comments#markers) |
 | validated change | What `query.validateChange` returns: the writes with scoped `where`s, and the refusals. | [Validate server saves](/docs/save-server/validate-server-saves#checks) |
@@ -201,6 +204,8 @@ A word in this table names a term from the first table.
 | `windowed` | virtualization | [Virtualization](/docs/performance/virtualization) |
 | `row window` | virtualization | [Virtualization](/docs/performance/virtualization) |
 | `visible window` | rendered rows | [Column and viewport events](/docs/events-state/column-viewport-events#onrenderedrowschange) |
+| `row metrics` | row geometry | [Virtualization](/docs/performance/virtualization) |
+| `expansion row` | detail row | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
 | `addon` | add-on | [Add-ons A to Z](/docs/fit-features/add-ons-a-z) |
 | `fixed release` | pinned release | [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn) |
 | `gutter` | row marker | [Row markers](/docs/rows-pages-menus/row-markers) |
