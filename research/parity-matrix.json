@@ -659,14 +659,18 @@
           ]
         },
         "PS": {
-          "status": "gap",
-          "track": "3c",
-          "note": "Under totalRowCount (useDataGridServerRows) the grid shows the rows flat with a development warning; server children follow."
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.pages.test.tsx"
+          ]
         },
         "Z": {
-          "status": "gap",
-          "track": "3c",
-          "note": "Under totalRowCount (useDataGridServerRows) the grid shows the rows flat with a development warning; server children follow."
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.scroll.test.tsx"
+          ]
         },
         "C": {
           "status": "supported",

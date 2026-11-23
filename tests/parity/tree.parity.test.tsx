@@ -1,11 +1,16 @@
-import { cleanup } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import type { StoreApi } from "zustand/vanilla";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { DataGridBody } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridBody, DataGridProvider, DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { fakeTreeServer } from "@/registry/default/blocks/data-grid-server/tree-fake-server.test-helper";
+import { useDataGridServerRows, type UseDataGridServerRowsResult } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { fullViewOf } from "@/registry/default/blocks/data-grid/store/compute";
 import { pageUnitsOf } from "@/registry/default/blocks/data-grid/store/group-pages";
 import { EXPANDED } from "@/registry/default/blocks/data-grid/store/group-state";
 import { rowIdAtViewRow } from "@/registry/default/blocks/data-grid/store/view-rows";
-import { mountMode, type ModeId, type MountOptions, type Mounted, type Row } from "./modes";
+import { columns, mountMode, type ModeId, type MountOptions, type Mounted, type Row } from "./modes";
 
 const MOUNT: Partial<Record<ModeId, (options: MountOptions) => Promise<Mounted>>> = {
   L: (options) => mountMode("L", options),
@@ -94,5 +99,81 @@ describe("tree data in mode PC", () => {
     await grid.settle();
     expect(idsOf(grid)).toEqual(["p4", "p4c"]);
     expect(document.querySelector('[role="row"][data-grid-row-index]')?.getAttribute("aria-setsize")).toBe("1");
+  });
+});
+
+type ServerKind = "PS" | "Z";
+
+const SERVER_OPTIONS: Record<ServerKind, Record<string, unknown>> = {
+  PS: { defaultPageSize: 10 },
+  Z: { mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0 },
+};
+
+async function mountServerTree(kind: ServerKind) {
+  const server = fakeTreeServer(rows.map((row) => ({ ...row })));
+  let store!: StoreApi<DataGridStoreState>;
+  let hook!: UseDataGridServerRowsResult<TreeRow>;
+  function Probe() {
+    store = useDataGridStoreApi() as unknown as StoreApi<DataGridStoreState>;
+    return null;
+  }
+  function Harness() {
+    hook = useDataGridServerRows<TreeRow>({
+      ...SERVER_OPTIONS[kind],
+      fetchRows: server.fetchRows as never,
+      getParentId: (row: TreeRow) => row.parent,
+      hasChildren: server.hasChildren,
+      defaultExpanded: { mode: "collapsed", ids: ["r0", "r1", "r3"] },
+    } as never) as unknown as UseDataGridServerRowsResult<TreeRow>;
+    return (
+      <DataGridProvider {...hook.providerProps} columns={columns as never}>
+        <DataGridRoot aria-label="Rows" {...hook.rootProps}>
+          <DataGridBody />
+          <Probe />
+        </DataGridRoot>
+      </DataGridProvider>
+    );
+  }
+  render(<Harness />);
+  await waitFor(() => expect(hook.providerProps.data.length).toBeGreaterThan(0));
+  act(() => hook.providerProps.onRenderedRowsChange?.({ start: 0, end: 12 }));
+  await waitFor(() => expect(hook.providerProps.data.filter((row) => row !== undefined)).toHaveLength(5));
+  const state = () => store.getState();
+  return { server, state, ids: () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row)) };
+}
+
+const SERVER_TITLES: Record<ServerKind, string> = {
+  PS: "tree data in mode PS (a server pages the roots and lists the children)",
+  Z: "tree data in mode Z (a server lists the roots and the children in blocks)",
+};
+
+describe.each((Object.keys(SERVER_TITLES) as ServerKind[]).map((kind) => ({ kind, title: SERVER_TITLES[kind] })))("$title", ({ kind }) => {
+  it("shows each parent before its children and describes the rows through ARIA", async () => {
+    const grid = await mountServerTree(kind);
+    expect(grid.ids()).toEqual(["r0", "r1", "r2", "r3", "r4"]);
+    expect(document.querySelector('[role="treegrid"]')).not.toBeNull();
+    const shown = [...document.querySelectorAll('[role="row"][data-grid-row-index]')];
+    expect(shown.map((row) => row.getAttribute("aria-level"))).toEqual(["1", "2", "3", "1", "2"]);
+    expect(shown.map((row) => row.getAttribute("aria-setsize"))).toEqual(["2", "1", "1", "2", "1"]);
+  });
+
+  it("asks for each open parent's children with tree.parentId", async () => {
+    const grid = await mountServerTree(kind);
+    expect(grid.server.parentsOf(grid.server.calls).sort()).toEqual([null, "r0", "r1", "r3"].sort());
+    expect(grid.server.calls.every((call) => call.groupPath === undefined && call.childKind === undefined)).toBe(true);
+  });
+
+  it("closes a parent through toggleGroup and keeps the other rows", async () => {
+    const grid = await mountServerTree(kind);
+    act(() => grid.state().actions.toggleGroup("r0"));
+    await waitFor(() => expect(grid.ids()).toEqual(["r0", "r3", "r4"]));
+  });
+
+  it("refuses expandAll and keeps the rows", async () => {
+    const grid = await mountServerTree(kind);
+    let verdict: unknown;
+    act(() => void (verdict = grid.state().actions.expandAll()));
+    expect(verdict).toEqual({ ok: false, reason: "server-groups" });
+    expect(grid.ids()).toEqual(["r0", "r1", "r2", "r3", "r4"]);
   });
 });
