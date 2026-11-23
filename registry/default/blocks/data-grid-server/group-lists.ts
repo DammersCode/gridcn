@@ -25,8 +25,8 @@ export type PivotGroupRow = ServerGroupRow & { cells?: Float64Array };
 /** The held set of a pivot store. `pending` makes the next landing set it again. */
 export type PivotHold = { layout: ServerPivotLayout | null; ids: readonly string[]; pending: boolean };
 
-/** The row ids of a tree store: every list holds rows, and a row opens the list `tree:<row id>`. */
-export type TreeHold<TData> = { idOf: (row: TData, offset: number) => string };
+/** The row ids and open parents of a tree store: every list holds rows, and an open row shows the list `tree:<row id>`. */
+export type TreeHold<TData> = { idOf: (row: TData, offset: number) => string; isOpen: (rowId: string) => boolean };
 
 /** Every list of an open or loaded group, by group id. `pivot` is present only under pivot, `tree` only for a tree. */
 export type GroupStore<TData> = { groupBy: readonly string[]; blockSize: number; lists: Map<string, GroupList<TData>>; leafCount: number | null; pivot?: PivotHold; tree?: TreeHold<TData> };
@@ -165,20 +165,21 @@ export function evictPivotCells<TData>(store: GroupStore<TData>, keep: (listId: 
   }
 }
 
-/**
- * Unloads a block. Under pivot a group with a child list keeps its row without cells, and in a tree a row with a child list
- * stays, so open children keep their view rows. The block reloads when its rows come into view again.
- */
+/** Unloads a block; a pivot group or an open tree parent with a child list stays, so its open children keep their view rows. */
 export function evictBlock<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number) {
   if (!list.blocks.delete(block)) return;
   const start = block * store.blockSize;
   const end = Math.min(start + store.blockSize, list.entries.length);
   const parent = store.pivot && list.kind === "groups";
   for (let offset = start; offset < end; offset++) list.entries[offset] = parent ? shellOf(store, list, list.entries[offset] as PivotGroupRow | undefined) : treeParentOf(store, list.entries[offset] as TData | undefined, offset);
+  // A closed parent's list no longer shows, so its last eviction drops it.
+  if (store.tree && list.parentId !== undefined && list.blocks.size === 0 && !store.tree.isOpen(list.parentId)) store.lists.delete(list.id);
 }
 
 function treeParentOf<TData>(store: GroupStore<TData>, row: TData | undefined, offset: number): TData | undefined {
-  return store.tree && row !== undefined && store.lists.has(treeListId(store.tree.idOf(row, offset))) ? row : undefined;
+  if (!store.tree || row === undefined) return undefined;
+  const id = store.tree.idOf(row, offset);
+  return store.tree.isOpen(id) && store.lists.has(treeListId(id)) ? row : undefined;
 }
 
 function shellOf<TData>(store: GroupStore<TData>, list: GroupList<TData>, group: PivotGroupRow | undefined): PivotGroupRow | undefined {

@@ -51,13 +51,9 @@ export type TreeLayoutOptions<TData> = {
   warn: (kind: string, message: string) => void;
 };
 
-type Frame<TData> = { list: GroupList<TData>; offset: number; end: number; parentRow: number; id: string | null };
+type Frame<TData> = { list: GroupList<TData>; offset: number; end: number; parentRow: number; id: string | null; first: number; size: number; refused: number };
 
-/**
- * Lays the open tree lists out as view rows, depth first without recursion. A parent's list that is not loaded shows as
- * placeholder rows sized by `hasChildren`; a failed list without a loaded block leaves its parent closed. A row whose id is already on the path of
- * its list is refused with one warning, so two lists that hold each other cannot make the walk endless.
- */
+/** Lays the open tree lists out as view rows, depth first without recursion; a row already on its own path is left out. */
 export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLayoutOptions<TData>): GroupView<TData> & { tree: ServerTreeLayout } {
   const { isOpen, statusOf, openAll, topWindow, cap = MAX_ROW_COUNT, onCapped, warn } = options;
   const idOf = store.tree!.idOf;
@@ -68,23 +64,23 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
   const expandable: number[] = [];
   const expanded: number[] = [];
   const parentViewRow: number[] = [];
+  const childCount: number[] = [];
   const status: ("loading" | "failed" | undefined)[] = [];
   const top = store.lists.get("");
   view.leafCount = top?.count ?? 0;
   const ancestors = new Set<string>();
   const stack: Frame<TData>[] = [];
-  const sizes: number[] = [];
   if (top?.count) {
-    stack.push({ list: top, offset: topWindow?.start ?? 0, end: topWindow ? Math.min(top.count, topWindow.end) : top.count, parentRow: -1, id: null });
-    sizes.push(topWindow ? Math.max(0, Math.min(top.count, topWindow.end) - topWindow.start) : top.count);
+    const first = topWindow?.start ?? 0;
+    const end = topWindow ? Math.min(top.count, topWindow.end) : top.count;
+    stack.push({ list: top, offset: first, end, parentRow: -1, id: null, first, size: Math.max(0, end - first), refused: 0 });
   }
-  const firstOffset = topWindow?.start ?? 0;
+  const onPath = (row: TData | undefined, offset: number) => row !== undefined && ancestors.has(idOf(row, offset));
   let capped = false;
   while (stack.length > 0) {
     const frame = stack[stack.length - 1]!;
     if (frame.offset >= frame.end) {
       stack.pop();
-      sizes.pop();
       if (frame.id !== null) ancestors.delete(frame.id);
       continue;
     }
@@ -97,6 +93,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     const row = list.entries[offset] as TData | undefined;
     const id = row === undefined ? null : idOf(row, offset);
     if (id !== null && ancestors.has(id)) {
+      frame.refused++;
       warn("tree-cycle", `the row ${JSON.stringify(id.slice(0, 64))} came back in the list of its own descendant; the grid leaves it out. Make each answer hold the children of the requested parent only`);
       continue;
     }
@@ -105,29 +102,33 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     view.owners.push(list);
     view.offsets.push(offset);
     level.push(stack.length);
-    posInSet.push(offset + 1 - (list.id === "" ? firstOffset : 0));
-    setSize.push(sizes[sizes.length - 1]!);
+    posInSet.push(offset + 1 - frame.first - frame.refused);
+    setSize.push(frame.size);
     parentViewRow.push(frame.parentRow);
     if (id === null) {
       view.holes++;
       expandable.push(0);
       expanded.push(0);
+      childCount.push(0);
       status.push(undefined);
       continue;
     }
     const childList = store.lists.get(treeListId(id));
-    const count = childList?.count ?? hintOf(options, row!, warn);
+    const hint = childList?.count ?? hintOf(options, row!, warn);
+    const count = Math.abs(hint);
     const opens = count > 0 && openable(id, stack.length, warn);
     const shown = opens && (openAll || isOpen(id)) ? statusOf(treeListId(id)) : undefined;
     const open = opens && (openAll || isOpen(id)) && !(shown === "failed" && !childList?.blocks.size);
     expandable.push(opens ? 1 : 0);
     expanded.push(open ? 1 : 0);
+    childCount.push(hint < 0 ? -1 : count);
     status.push(shown);
     if (!open) continue;
     const children = childList ?? treeListFor(store, id);
     ancestors.add(id);
-    stack.push({ list: children, offset: 0, end: count, parentRow: viewRow, id });
-    sizes.push(count);
+    let refused = 0;
+    for (let at = 0; at < count; at++) if (onPath(children.entries[at] as TData | undefined, at)) refused++;
+    stack.push({ list: children, offset: 0, end: count, parentRow: viewRow, id, first: 0, size: count - refused, refused: 0 });
   }
   if (capped) onCapped?.();
   const tree: ServerTreeLayout = {
@@ -137,14 +138,17 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     expandable: Uint8Array.from(expandable),
     expanded: Uint8Array.from(expanded),
     parentViewRow: Int32Array.from(parentViewRow),
+    childCount: Int32Array.from(childCount),
     status,
   };
   return { ...view, tree };
 }
 
+/** The placeholder rows of a parent whose list has not landed; negative while `hasChildren` gave no count. */
 function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: TreeLayoutOptions<TData>["warn"]): number {
   try {
-    return childHint(options.hasChildren(row));
+    const answer = options.hasChildren(row);
+    return answer === true ? -1 : childHint(answer);
   } catch (error) {
     warn("has-children", `hasChildren threw, so the row shows as a leaf: ${error instanceof Error ? error.message : "unknown error"}`);
     return 0;
@@ -163,10 +167,7 @@ function openable(id: string, depth: number, warn: TreeLayoutOptions<unknown>["w
   return true;
 }
 
-/**
- * The lists a settled save reloads in a tree: the list of each written row, and when a write names another parent, the
- * lists of both parents and the lists that hold them, whose `hasChildren` can change. `"all"` for a row the store does not hold.
- */
+/** The lists a settled save reloads: each written row's list, and both parents' lists and their holders on a parent change. */
 export function treeSaveLists<TData>(changes: readonly DataChange<TData>[], index: ReadonlyMap<string, { list: GroupList<TData> }>, parentOf: (row: TData, rowId: string) => string | null): Set<string> | "all" {
   const lists = new Set<string>();
   const holder = (rowId: string) => index.get(rowId)?.list.id;
@@ -211,4 +212,37 @@ export function clearOpenFailures(failed: Failures, isOpen: (rowId: string) => b
     const parent = parentOfList(listId);
     if (parent !== null && isOpen(parent)) failed.delete(key);
   }
+}
+
+/** Whether the spec holds every tree parent open: the server answers a filter or a search with the path to each match. */
+export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; searchText?: string }) => spec.filters.length > 0 || (spec.searchText ?? "").trim() !== "";
+
+/** The row count of a tree answer without `totalRowCount`: the rows the list holds so far. */
+export function treeCountWithout<TData>(list: GroupList<TData>, start: number, landed: number, warn: (kind: string, message: string) => void): number {
+  warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");
+  return Math.max(list.count ?? 0, start + landed);
+}
+
+/** Drops the other blocks of `list` when a landed row sits at another offset there; `"failed"` on a second shift since the last reload. */
+export function checkTreeShift<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
+  const { blockSize: size, tree } = store;
+  const elsewhere = new Map<string, number>();
+  for (const other of list.blocks.keys()) {
+    if (other === block) continue;
+    for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
+      const row = list.entries[offset] as TData | undefined;
+      if (row !== undefined) elsewhere.set(tree!.idOf(row, offset), offset);
+    }
+  }
+  const start = block * size;
+  const shifted = rows.some((row, index) => {
+    const at = row === undefined ? undefined : elsewhere.get(tree!.idOf(row, start + index));
+    return at !== undefined && at !== start + index;
+  });
+  if (!shifted) return "ok";
+  if (list.conflicts >= 1) return "failed";
+  list.conflicts++;
+  list.entries = [];
+  list.blocks = new Map();
+  return "ok";
 }

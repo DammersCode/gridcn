@@ -14,7 +14,7 @@ const CHILDREN = 50;
 type Row = { id: string; kids: number };
 
 function treeStore() {
-  const store = createGroupStore<Row>([], BLOCK, false, { idOf: (row) => row.id });
+  const store = createGroupStore<Row>([], BLOCK, false, { idOf: (row) => row.id, isOpen: () => true });
   const top = listFor(store, [], null);
   for (let block = 0; block * BLOCK < LOADED_ROOTS; block++) {
     const rows = Array.from({ length: BLOCK }, (_, i): Row => ({ id: `r${block * BLOCK + i}`, kids: (block * BLOCK + i) % 2 === 0 ? CHILDREN : 0 }));
