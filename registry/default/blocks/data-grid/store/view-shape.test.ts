@@ -26,7 +26,7 @@ function serverView(rows: ReturnType<typeof slot>[]) {
 // EU (Rome: row 2, Oslo closed), then rows outside any group, US closed.
 const sparse = serverView([slot(0, ["EU"], 2), slot(1, ["EU", "Rome"], 1), slot(3, ["EU", "Oslo"], 0), slot(5, ["US"], 1)]);
 
-// The walk over `layout.rows` that the cursor remap ran before the view shape.
+// The oracle: walks `layout.rows` backward.
 function layoutWalkParent(prevView: readonly number[], prevViewRow: number, nextView: readonly number[]): number {
   const rows = groupLayoutOfView(prevView)?.rows;
   if (!rows) return -1;
@@ -101,7 +101,7 @@ describe("the view shape of row grouping", () => {
 });
 
 describe("a registered view shape", () => {
-  const stub: ViewShape = { level: () => 1, posInSet: () => 1, setSize: () => 1, expandable: () => false, expanded: () => false, parentViewRow: () => -1, pageStarts: () => [0, 3] };
+  const stub: ViewShape = { position: () => ({ level: 1, posInSet: 1, setSize: 1 }), expandable: () => false, expanded: () => false, parentViewRow: () => -1, pageStarts: () => [0, 3] };
   const flat = [0, 1, 2, 3, 4];
   registerViewShape(flat, stub);
 

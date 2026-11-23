@@ -5,11 +5,10 @@ import { groupIndexAt, groupLayoutOfView, recordKeyAt, registerGroupLayout, view
 /** What a view shape reads from the store next to the view. */
 export type ViewShapeState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
 
-/** The row hierarchy of a view: ARIA, indent, the cursor remap, and paging read it. Levels and positions count from 1; `undefined` for a row the shape does not place. */
+/** The row hierarchy of a view: ARIA, the cursor remap, and paging read it. Levels and positions count from 1. */
 export type ViewShape = {
-  level(s: ViewShapeState, viewRow: number): number | undefined;
-  posInSet(s: ViewShapeState, viewRow: number): number | undefined;
-  setSize(s: ViewShapeState, viewRow: number): number | undefined;
+  /** Level, position in set, and set size of `viewRow`; `undefined` for a row the shape does not place. One call, so a render pays one lookup per row. */
+  position(s: ViewShapeState, viewRow: number): { level: number; posInSet: number; setSize: number } | undefined;
   expandable(s: ViewShapeState, viewRow: number): boolean;
   expanded(s: ViewShapeState, viewRow: number): boolean;
   /** The view row that holds `viewRow`; -1 at the top level. */
@@ -22,7 +21,7 @@ const shapesByView = new WeakMap<object, ViewShape>();
 
 /**
  * Attaches a hierarchy other than row grouping to `view`; a grouped view gets its shape from its group layout.
- * The tree build registers here and runs inside `withSortLocale` like the flat and grouped builds, or `sortLocale` is ignored.
+ * A registered shape wins over the group layout in every reader. Its view build runs inside `withSortLocale` like the flat and grouped builds, or `sortLocale` is ignored.
  */
 export function registerViewShape(view: readonly number[], shape: ViewShape): void {
   shapesByView.set(view, shape);
@@ -30,7 +29,7 @@ export function registerViewShape(view: readonly number[], shape: ViewShape): vo
 
 /** The shape of the store's view; `null` for a flat view. */
 export function viewShapeOf(s: { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null }): ViewShape | null {
-  return s.groupLayout ? groupViewShape : (shapesByView.get(s.viewIndex) ?? null);
+  return shapesByView.get(s.viewIndex) ?? (s.groupLayout ? groupViewShape : null);
 }
 
 /** The shape registered on `view`; `null` for a flat view. */
@@ -48,14 +47,13 @@ export function carryViewShape(full: readonly number[], slice: readonly number[]
 
 /** Level, position in set, and set size of `viewRow`; `null` for a flat view or a row the shape does not place. */
 export function viewPositionAt(s: ViewShapeState, viewRow: number): { level: number; posInSet: number; setSize: number } | null {
-  const shape = viewShapeOf(s);
-  const level = shape?.level(s, viewRow);
-  return shape && level !== undefined ? { level, posInSet: shape.posInSet(s, viewRow)!, setSize: shape.setSize(s, viewRow)! } : null;
+  return viewShapeOf(s)?.position(s, viewRow) ?? null;
 }
 
 /**
  * The view row in `nextView` of the nearest group above the row `prevViewRow` of `prevView` that `nextView` still shows, or -1.
  * For a data row whose own group stays, -1: the row only left, and the caller clamps.
+ * shortcut: parents are group rows (negative entries keyed by group id); a shape whose parents are data rows needs a key reader here.
  */
 export function viewRowOfSurvivingParent(prevView: readonly number[], prevViewRow: number, nextView: readonly number[]): number {
   const shape = viewShapeOfView(prevView);

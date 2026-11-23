@@ -534,8 +534,8 @@ Paths are relative to `registry/default/blocks/`. Behavior codes:
 | `data-grid/store/group-view.ts:143` | S | Layout patch check. |
 | `data-grid/store/server-group-view.ts:52` | S | Count checks. A pivot row carries `childCount: 0`. |
 | `data-grid/store/server-group-view.ts:66` | S | Copies `childCount`. Also copies `pivotCells`. |
-| `data-grid/store/group-pages.ts:7` | S | Page starts of a grouped view. |
-| `data-grid/store/group-pages.ts:14` | S | The same. |
+| `data-grid/store/group-positions.ts` (`topGroupStarts`) | S | Page starts of a grouped view. |
+| `data-grid/store/view-shape.ts` (`groupedPageSpan`) | S | The same. |
 | `data-grid/store/group-patch.ts:19` | S | Status patch. |
 | `data-grid/store/group-readers.ts:9` | S | `leafViewOf`. |
 | `data-grid/store/group-readers.ts:10` | S | Client tree only. |

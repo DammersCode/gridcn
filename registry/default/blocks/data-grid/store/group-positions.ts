@@ -129,7 +129,7 @@ export function groupRowMetaAt(
 const startsByView = new WeakMap<readonly number[], number[]>();
 
 /** Where each top-level group row sits in the full grouped `view`; `null` for a view that holds no group rows. */
-export function topGroupStarts(view: readonly number[]): readonly number[] | null {
+function topGroupStarts(view: readonly number[]): readonly number[] | null {
   const layout = groupLayoutOfView(view);
   if (!layout) return null;
   let starts = startsByView.get(view);
@@ -146,7 +146,7 @@ export function topGroupStarts(view: readonly number[]): readonly number[] | nul
 
 /**
  * The nearest group row above `viewRow`: any group row for a data row, a shallower one for a group row; -1 when none is above.
- * shortcut: a sparse server view gives a row after a closed group that group, as the cursor remap always did; read `parent` of the group index when a reader needs the exact parent.
+ * shortcut: a sparse server view gives a row after a closed group that group; read `parent` of the group index when a reader needs the exact parent.
  */
 function groupParentViewRow(view: ArrayLike<number>, viewRow: number): number {
   const rows = groupLayoutOfView(view)?.rows;
@@ -162,9 +162,7 @@ function groupParentViewRow(view: ArrayLike<number>, viewRow: number): number {
 
 /** The view shape of row grouping. */
 export const groupViewShape: ViewShape = {
-  level: (s, viewRow) => groupPositionAt(s, viewRow)?.level,
-  posInSet: (s, viewRow) => groupPositionAt(s, viewRow)?.posInSet,
-  setSize: (s, viewRow) => groupPositionAt(s, viewRow)?.setSize,
+  position: (s, viewRow) => groupPositionAt(s, viewRow) ?? undefined,
   expandable: (s, viewRow) => groupRowMetaAt(s, viewRow)?.expandable ?? false,
   expanded: (s, viewRow) => groupRowMetaAt(s, viewRow)?.expanded ?? false,
   parentViewRow: groupParentViewRow,

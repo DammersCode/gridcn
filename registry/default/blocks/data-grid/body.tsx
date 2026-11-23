@@ -18,7 +18,7 @@ import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
 import { useDataGridRootContext, type RenderedColumn } from "./layout-context";
 import { DataGridRow } from "./row";
 import { DataGridGroupRow } from "./rows/group-row";
-import { viewPositionAt } from "./store/view-shape";
+import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
 import { DataGridOverlays } from "./overlays";
 import { predictBlockTarget, useRowReorder } from "./rows/use-row-reorder";
@@ -120,7 +120,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowMarkers = useDataGridRowMarkers();
   const rowCount = useDataGridRowCount();
   const activeCell = useDataGridActiveCell();
-  const groupLayout = useDataGridSelector((s) => s.groupLayout);
+  const hasViewShape = useDataGridSelector((s) => viewShapeOf(s) !== null);
   // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
   // the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
@@ -338,7 +338,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         {viewRowIndices.map((viewRowIndex, i) => {
           const key = rowIds[i] ?? viewRowIndex;
           const rowId = rowIds[i];
-          const state = groupLayout === null ? null : storeApi.getState();
+          const state = hasViewShape ? storeApi.getState() : null;
           if (state !== null && rowId !== undefined && groupIndexAt(state.viewIndex, viewRowIndex) !== undefined) {
             return (
               <DataGridGroupRow
