@@ -1,0 +1,29 @@
+"use client";
+
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { useDataGridActions, useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { rowAtViewRow, rowIdAtViewRow, treeRowLabel, useDataGridStoreApi, useDataGridTreeCellMeta } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { GridMenuItemSpec } from "./menu-items";
+
+/** A separator and the open or close item of a tree parent's cell menu; empty on any other row. */
+export function useTreeRowMenuItems(row: number, rowId: string | undefined): GridMenuItemSpec[] {
+  const actions = useDataGridActions();
+  const labels = useDataGridLabels();
+  const storeApi = useDataGridStoreApi();
+  const tree = useDataGridTreeCellMeta(row);
+  if (!tree || tree.expanded === null) return [];
+  const state = storeApi.getState();
+  const id = rowId ?? rowIdAtViewRow(state, row);
+  if (id === undefined) return [];
+  const name = treeRowLabel(state, rowAtViewRow(state, row));
+  return [
+    { id: "sep-tree", separator: true },
+    {
+      id: "toggle-tree-row",
+      label: tree.expanded ? labels.grouping.collapse(name) : labels.grouping.expand(name),
+      icon: tree.expanded ? <ChevronsDownUp className="size-4 text-muted-foreground" /> : <ChevronsUpDown className="size-4 text-muted-foreground" />,
+      disabled: tree.held,
+      onClick: () => actions.toggleGroup(id),
+    },
+  ];
+}

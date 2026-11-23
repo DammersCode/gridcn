@@ -488,6 +488,16 @@
           "target": "components/data-grid/rows/group-row.tsx"
         },
         {
+          "path": "registry/default/blocks/data-grid/rows/tree-toggle.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/rows/tree-toggle.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/rows/tree-cell-meta.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/rows/tree-cell-meta.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/rows/group-toggle.tsx",
           "type": "registry:component",
           "target": "components/data-grid/rows/group-toggle.tsx"
@@ -786,6 +796,11 @@
           "path": "registry/default/blocks/data-grid/store/tree-shape.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/tree-shape.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/tree-label.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/tree-label.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/store/tree-view-dispatch.ts",
@@ -1532,6 +1547,11 @@
           "path": "registry/default/blocks/data-grid-context-menu/menu-items.tsx",
           "type": "registry:component",
           "target": "components/data-grid-context-menu/menu-items.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-context-menu/tree-menu-items.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid-context-menu/tree-menu-items.tsx"
         },
         {
           "path": "registry/default/blocks/data-grid-context-menu/menu-shortcut.tsx",
