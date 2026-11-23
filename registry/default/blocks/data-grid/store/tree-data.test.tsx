@@ -152,11 +152,12 @@ describe("a tree grid", () => {
   });
 
   it("refuses reorderRows: the parents own the order", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { state, actions } = make();
     const data = state().data;
     expect(actions.reorderRows(0, 2)).toBe(false);
     expect(state().data).toBe(data);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("reorderRows is a no-op in a tree"))).toBe(true);
   });
 
   it("deletes exactly the given rows and their children become roots", () => {

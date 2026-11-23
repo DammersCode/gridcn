@@ -798,7 +798,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (serverOwnsGroups(s)) return "server-groups";
     // A server sort owns the order too: the next fetch would put the moved rows back.
     if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0 || s.getParentId !== undefined) {
-      warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort, a filter, or getParentId is active (the view order is owned by them)");
+      warnGateOnce("reorder view-ordered", s.getParentId === undefined ? "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)" : "reorderRows is a no-op in a tree: getParentId orders the rows by parent");
       return "view-ordered";
     }
     return null;
