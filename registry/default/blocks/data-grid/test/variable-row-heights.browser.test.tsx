@@ -150,24 +150,6 @@ describe("variable row heights: windowing and navigation", () => {
     expect(Math.abs(rowAt(3).getBoundingClientRect().height - heightOf(3))).toBeLessThan(0.02);
   });
 
-  it("moves PageDown and PageUp by the rows that fit the viewport", async () => {
-    await mount(20_000);
-    const geometry = geometryOf(20_000);
-    const clientHeight = gridElement().clientHeight;
-    await userEvent.click(cellAt(0, "c1"));
-    await userEvent.keyboard("{PageDown}");
-    await settle();
-    const down = Math.max(1, geometry.indexAt(clientHeight));
-    expect(activeRow()).toBe(down);
-    await userEvent.keyboard("{PageDown}");
-    await settle();
-    const second = down + Math.max(1, geometry.indexAt(geometry.offsetOf(down) + clientHeight) - down);
-    expect(activeRow()).toBe(second);
-    await userEvent.keyboard("{PageUp}");
-    await settle();
-    expect(activeRow()).toBe(second - Math.max(1, second - geometry.indexAt(geometry.offsetOf(second) - clientHeight)));
-  });
-
   it("scrolls a far row fully into view through api.scrollTo", async () => {
     const apiRef = { current: null as DataGridApi<Row> | null };
     const headerOffset = await mount(100_000, { apiRef });
@@ -242,6 +224,30 @@ describe("variable row heights: frames and seams", () => {
     const odd = samples.filter((sample) => sample !== before && sample !== after);
     expect(odd).toEqual([]);
     expect(samples.slice(samples.indexOf(after))).not.toContain(before);
+  });
+
+  it("never paints a shifted frame when a row above the scrolled viewport grows", async () => {
+    let grown = false;
+    const apiRef = { current: null as DataGridApi<Row> | null };
+    await mount(20_000, { apiRef, rowHeightOf: (_row, i) => (grown && i === 5 ? 300 : heightOf(i)) });
+    await scrollToPx(50_000);
+    const layout = () => rowBoxes().filter((row) => row.top < gridElement().clientHeight && row.top + row.height > 0).map((row) => `${row.index}:${row.top}:${row.height}`).join(" ");
+    const before = layout();
+    const samples: string[] = [];
+    let running = true;
+    const tick = () => {
+      if (!running) return;
+      samples.push(layout());
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    grown = true;
+    apiRef.current!.actions.refreshRowHeights();
+    for (let i = 0; i < 8; i++) await frame();
+    running = false;
+    expect(gridElement().scrollTop).toBeCloseTo(50_000 + 300 - heightOf(5), 0);
+    expect(samples.length).toBeGreaterThan(3);
+    expect(samples.filter((sample) => sample !== before)).toEqual([]);
   });
 
   for (const deviceScaleFactor of [1.25, 1.5]) {

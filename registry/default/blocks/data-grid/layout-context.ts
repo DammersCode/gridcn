@@ -175,6 +175,7 @@ export type DataGridRootContextValue = {
   /** Columns in the current column window, in display order, each tagged with its real index. */
   renderedColumns: readonly RenderedColumn[];
   layout: GridColumnLayout;
+  /** The fixed row height: pinned bands, the skeleton, group rows, and holes. Per-row offsets live in the store's `rowGeometry`; read it with `useDataGridSelector`. */
   rowHeight: number;
   /** The whole sticky header block (every header row, group rows included), NOT including any pinned band. Consumers computing "where data row 0 starts" need `headerHeight + pinnedTopHeight`; body.tsx does this itself for `useRowWindow`/the canvas transform. */
   headerHeight: number;

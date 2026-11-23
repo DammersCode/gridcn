@@ -247,12 +247,13 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         storeApi,
         scrollRef,
         scrollCellIntoView: interaction.scrollCellIntoView,
+        dataInset: effectiveHeaderHeight + pinnedBottomHeight,
         triggerKey: event?.triggerKey,
         preventDefault: event?.preventDefault ?? (() => {}),
       });
     });
     return () => internalActions._registerRunShortcut(null);
-  }, [internalActions, actions, storeApi, interaction.scrollCellIntoView]);
+  }, [internalActions, actions, storeApi, interaction.scrollCellIntoView, effectiveHeaderHeight, pinnedBottomHeight]);
 
   // Registers the autosize measure context (fonts, mounted row window, header-menu flag) so
   // store actions can size columns with canvas `measureText` without their own DOM query;

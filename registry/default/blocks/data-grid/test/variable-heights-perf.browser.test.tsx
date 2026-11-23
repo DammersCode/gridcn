@@ -32,11 +32,12 @@ async function bestRatio(getRowHeight?: (row: Row, i: number) => number) {
 }
 
 describe("variable row heights scroll FPS", () => {
-  it("keeps the full-swap FPS of mixed 36/72/108 px rows near the uniform grid of the same run", { timeout: 240_000 }, async ({ annotate }) => {
+  it("keeps the full-swap FPS of mixed 36/72/108 px rows at least near the uniform grid of the same run", { timeout: 240_000 }, async ({ annotate }) => {
     const uniform = await bestRatio();
     const variable = await bestRatio(mixedHeight);
     await annotate(`uniform ${JSON.stringify(uniform)} variable ${JSON.stringify(variable)}`);
     expect(variable.ratio).toBeGreaterThanOrEqual(0.06);
-    expect(variable.swap).toBeGreaterThanOrEqual(uniform.swap * 0.5);
+    // The variable grid mounts about half the rows of the uniform one (measured 1.5x its full-swap FPS), so a 2x regression drops below this bound.
+    expect(variable.swap).toBeGreaterThanOrEqual(uniform.swap * 0.9);
   });
 });
