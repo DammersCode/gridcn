@@ -372,6 +372,8 @@ export type DataGridSyncProps<TData = unknown> = {
   defaultDetailExpanded?: ExpandedState;
   /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
   onDetailExpandedChange?: (next: ExpandedState) => void;
+  /** Renders the content of an open detail row; the detail toggle and the detail rows show only while it is set. A new function re-renders every open detail row. */
+  renderDetail?: (ctx: { row: TData; rowId: string; viewRowIndex: number; close(): void }) => ReactNode;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
   filterState?: FilterNode[];
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */

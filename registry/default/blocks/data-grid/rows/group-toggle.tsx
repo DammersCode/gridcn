@@ -14,7 +14,7 @@ export type DataGridGroupToggleProps = {
   expanded: boolean;
 };
 
-type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean; onToggle: () => void } & { [attr: `data-${string}`]: string };
+type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean; onToggle: () => void; "aria-expanded"?: boolean; "aria-controls"?: string } & { [attr: `data-${string}`]: string };
 
 const keepFromCell = (event: ReactPointerEvent | ReactMouseEvent) => event.stopPropagation();
 

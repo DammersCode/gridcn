@@ -65,7 +65,7 @@ export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boole
     (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) ||
       target.isContentEditable ||
       target.closest(gridAttrSelector("cellEditor")) !== null ||
-      (isActivationKey(event) && target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, [data-grid-group-toggle], [data-grid-tree-toggle]`) !== null) ||
+      (isActivationKey(event) && target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, [data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]`) !== null) ||
       !event.currentTarget.contains(target))
   );
 }

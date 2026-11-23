@@ -26,6 +26,8 @@ export type RowHeightsInternalActions = {
   _setRowHeight(px: number): void;
   /** @internal The detail row that `viewRow` can open: its row id, open state, and px; null for a hole, a group row, or a row without a detail row. */
   _detailAt(viewRow: number): DetailAt | null;
+  /** @internal Whether a data row can open a detail row by the latest `hasDetail`; false for `undefined`. Cheaper than `_detailAt` for a selector. */
+  _hasDetail(row: unknown): boolean;
 };
 
 /** The per-grid height cache behind `rowGeometry`: heights by data index, read from the latest `getRowHeight`, plus the open detail rows. */
@@ -162,6 +164,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "de
           set(applyGeometry);
         },
         _detailAt: (viewRow) => detail.detailAt(get(), viewRow),
+        _hasDetail: detail.hasDetail,
       };
     },
   };

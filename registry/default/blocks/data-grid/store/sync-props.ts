@@ -300,6 +300,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           treeColumn: props.treeColumn,
           onDetailExpandedChange: props.onDetailExpandedChange,
           detailToggleColumn: props.detailToggleColumn,
+          renderDetail: props.renderDetail,
           groupingEnabled: s.groupingEnabled || props.onGroupByChange !== undefined,
           onFilterChange: props.onFilterChange,
           onFilterJoinChange: props.onFilterJoinChange,

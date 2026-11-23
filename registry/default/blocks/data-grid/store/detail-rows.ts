@@ -145,6 +145,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     rename(oldId: string, newId: string): void {
       renames.set(oldId, newId);
     },
+    /** Whether a loaded data row can open a detail row, by the latest `hasDetail`. */
+    hasDetail: (row: unknown): boolean => row !== undefined && (!has || has(row)),
     /** The detail row that `viewRow` can open, or null for a hole, a group row, or a row whose `hasDetail` is false. */
     detailAt(s: DataGridStoreState, viewRow: number): DetailAt | null {
       const i = dataIndexAt(s, viewRow);
