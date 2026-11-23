@@ -1,0 +1,131 @@
+import type { ComponentType, ReactNode } from "react";
+import type { CellRef, DataChange, GridAction, GridCommand, Keymap, SelectionState } from "./types";
+import type { DataGridActions, DataGridStoreState } from "./store/types";
+import type { DataGridSelectedRows } from "./store/selected-rows";
+import type { RowBandRenderCtx } from "./layout-context";
+import type { OverlayPluginCtx } from "./overlays";
+import type { PluginCellMenuItems } from "./plugin-menu-types";
+
+/**
+ * The imperative handle of one grid: the stable actions object, the read-only store, non-reactive
+ * state reads, and the two DOM gestures (scroll, focus). Obtain it from `<DataGrid ref>`, from
+ * `<DataGridProvider ref>`, or from {@link useDataGridApi} anywhere under the provider.
+ */
+export type DataGridApi<TData> = {
+  /** The same stable object `useDataGridActions` returns (public actions only). */
+  actions: DataGridActions;
+  /** The read-only store view {@link useDataGridStoreApi} returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` is the typed read). */
+  store: DataGridStoreWrapper;
+  /** Scrolls the cell named by the ref into view; a ref that no longer resolves no-ops (dev-warned once per grid). */
+  scrollTo(ref: CellRef): void;
+  /** Focuses the active cell's element, first scrolling an off-window active cell into view; with no active cell it focuses the grid (whose focus onboarding seeds (0,0)). No-ops while an edit session is open — focusing would blur the editor and commit it. */
+  focus(): void;
+  /**
+   * Runs what the key bound to `action` runs, whether or not a key is bound: a `commands` entry with its
+   * `when` and `scope`, else the built-in with its guards (`readOnly`, checked-row targets, `createRow`).
+   * Does nothing before the grid mounts.
+   */
+  runShortcut(action: GridAction): void;
+  /** A non-reactive snapshot of the current selection in stable {@link CellRef} terms. */
+  getSelection(): SelectionState;
+  /** The checked rows for a bulk action, the same value `useDataGridSelectedRows()` returns: the remembered hidden checked rows included, or "all matching except these ids". */
+  getSelectedRows(): DataGridSelectedRows;
+  /** The data row at a view (display) row index — the same read `useDataGridRow` performs, without a subscription. */
+  getRow(viewRowIndex: number): TData | undefined;
+  /**
+   * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
+   * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.
+   */
+  getViewRowIds(options?: { loaded?: boolean }): readonly string[];
+};
+
+/**
+ * The store state as plugins and the `api.store` handle see it: every state field except most of
+ * the consumer's `on*` event callbacks and the core's internal impl slots. Seven callbacks stay:
+ * `onSave`, `onSaveRejected`, `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`,
+ * `onPageChange`, and `onPageSizeChange`. State reads return the
+ * store's live objects (`data`, `selection`, `columns`) — they must not be mutated (no copy is
+ * made; a copy per read would cost O(n) on the hot path).
+ */
+export type DataGridReadState = Omit<
+  DataGridStoreState,
+  | "onDataChange"
+  | "onValidationError"
+  | "onBeforeEditStart"
+  | "onEditEnd"
+  | "onSortChange"
+  | "onFilterChange"
+  | "onFilterJoinChange"
+  | "onSearchTextChange"
+  | "onColumnLayoutChange"
+  | "onColumnResizing"
+  | "onSelectionChange"
+  | "onActiveCellChange"
+  | "onCellDoubleClick"
+  | "onCellContextMenu"
+  | "onCellClick"
+  | "onRenderedRowsChange"
+  | "scrollToCellImpl"
+  | "focusImpl"
+  | "runShortcutImpl"
+  | "focusSearchImpl"
+  | "measureFonts"
+  | "dataWrite"
+>;
+
+/**
+ * The read-only store view behind `DataGridApi.store` and `useDataGridStoreApi`: `getState`, `getInitialState`, and
+ * `subscribe` only — `setState` does not exist on it. The consumer's writable store (the
+ * store-ownership path) is `useDataGridStoreProps`.
+ */
+export type DataGridStoreWrapper = {
+  getState(): DataGridReadState;
+  getInitialState(): DataGridReadState;
+  subscribe(listener: (state: DataGridReadState, prevState: DataGridReadState) => void): () => void;
+};
+
+/**
+ * One entry of the `plugins` prop: an add-on that reaches into the grid. Members are optional;
+ * `name` is the React key of the plugin's components and its identity — unique per grid (when two
+ * plugins share a name, a dev warning fires and the later plugin is ignored). `Overlay` renders into the overlay layer (after the
+ * built-in range layers, before the active-cell ring); `rowBands` contributes to the top/bottom
+ * row bands; `onDataChange` observes every data change AFTER the store write and the consumer's
+ * `onDataChange`; `commands`/`keymap` join the grid's command and keymap merges; `Mount` renders
+ * inside `DataGridRoot` after its children for engine work (pointer handlers, listeners). Array
+ * order is the paint order, the observer order, and the precedence: the first plugin keeps a command name
+ * and a key that a later plugin also takes. A plugin object attaches to ONE grid.
+ */
+export type DataGridPlugin<TData = unknown> = {
+  /** Unique per grid: the React key of the plugin's components and its identity in the store. A later plugin with a taken name is ignored, with all its members. */
+  name: string;
+  /** A component rendered by `DataGridOverlays` with the overlay ctx (window clamp + pin-zone helpers). */
+  Overlay?: ComponentType<OverlayPluginCtx>;
+  /** Row-band contribution: which rows land in which band plus the painter. */
+  rowBands?: PluginRowBands;
+  /** Observes every data change after the store write and the consumer's `onDataChange`; a throwing observer logs and does not stop the others. */
+  onDataChange?(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>): void;
+  /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
+  commands?: Record<string, GridCommand<TData>>;
+  /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */
+  keymap?: Keymap;
+  /** A component rendered inside `DataGridRoot` after its children (no props — read the grid through {@link useDataGridApi}). */
+  Mount?: ComponentType;
+  /** Items this plugin adds to the cell menu, after the built-in items and in plugin order; the consumer's `getCellMenuItems` resolver then sees the set. A throwing function adds no items. */
+  cellMenuItems?: PluginCellMenuItems;
+};
+
+/** The row-band contribution of a {@link DataGridPlugin}. */
+export type PluginRowBands = {
+  /** Rows for the top band (above the first data row); omit for no top band. */
+  top?: readonly unknown[];
+  /** Rows for the bottom band (below the last data row); omit for no bottom band. */
+  bottom?: readonly unknown[];
+  /** Paints this plugin's rows of one band; called as a plain function during the root's render — a band that needs state renders a component inside the returned node. */
+  render(ctx: RowBandRenderCtx): ReactNode;
+};
+
+/** What a {@link DataGridPlugin} `onDataChange` observer receives besides the change. */
+export type DataGridPluginCtx<TData = unknown> = {
+  /** The grid's imperative handle for the grid the change belongs to. */
+  api: DataGridApi<TData>;
+};

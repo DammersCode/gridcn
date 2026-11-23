@@ -1,19 +1,20 @@
-import type { ComponentType, FC, ReactNode } from "react";
+import type { FC, ReactNode } from "react";
 import type { CellValidateContext } from "./validation/validate-context";
 import type { GateContext } from "./store/gate-signal";
 import type { KeyBinding } from "./keyboard/key-syntax";
-import type { AnyColumnDef, DataGridActions, DataGridStoreState } from "./store/types";
-import type { DataGridSelectedRows } from "./store/selected-rows";
-import type { RowBandRenderCtx } from "./layout-context";
-import type { OverlayPluginCtx } from "./overlays";
-import type { PluginCellMenuItems } from "./plugin-menu-types";
 import type { StandardSchemaV1 } from "./standard-schema";
-import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, FilterSpec } from "./filter-spec";
 import type { AggregateReducer } from "./group-types";
+import type { CellEditorProps, CellTypeFilter, ColumnFilter } from "./cell-type-types";
+import type { DataGridApi } from "./plugin-types";
+import type { ColumnPin } from "./column-layout-types";
 
 export type { KeyBinding };
 
 export type { StandardSchemaV1, StandardSchemaV1Issue, StandardSchemaV1Result } from "./standard-schema";
+
+export type { CellEditorProps, CellTypeFilter, CellTypeValueInput, ColumnFilter, FilterValueInputProps } from "./cell-type-types";
+export type { DataGridApi, DataGridPlugin, DataGridPluginCtx, DataGridReadState, DataGridStoreWrapper, PluginRowBands } from "./plugin-types";
+export type { AutosizeOptions, ColumnGroupDef, ColumnLayout, ColumnPin } from "./column-layout-types";
 
 // `keyof TData & string` alone resolves to `never` (not `string`) when TData=unknown — unlike
 // `never`, where `keyof never` is the universal key type `string | number | symbol` — so the
@@ -292,54 +293,6 @@ export type OnCellContextMenu<TData> = (ctx: CellClickCtx<TData, unknown>, event
 type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TValue>): string | undefined };
 
 /**
- * Editor contract: the editor holds its own draft. `commitValue(value, movement?)` validates and applies a value, closes the
- * editor, and moves the active cell. `onChange(value)` stashes a draft that a later `commit(movement?)` applies; a `commit()`
- * with no `onChange` since the editor opened applies the opening value. `cancel()` discards everything.
- */
-export type CellEditorProps<TData, TValue, TOptions = unknown> = {
-  /** The last-COMMITTED value, as it was when the editor opened (seed for your initial draft). NOT your in-progress draft — that lives in your editor's local state. */
-  value: TValue;
-  /** Initial text seed when editing started by typing (type-to-replace); undefined for Enter/F2. */
-  initialText?: string;
-  /** The full data row this cell belongs to. */
-  row: TData;
-  /** The row's `getRowId()` value — stable row identity. */
-  rowId: string;
-  /** The id of the column being edited. */
-  columnId: string;
-  /** The column's `options`, typed through `TOptions` (your declared options type) when the cell type is parameterized with it. */
-  options?: TOptions;
-  // `column`'s own validate erases independently (3rd param `any`) — same reasoning as
-  // CellRenderProps.column above.
-  column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-  /** Stash the current draft. Takes effect on the next `commit` — it never writes the store by itself. */
-  onChange: (value: TValue) => void;
-  /** Validate and apply the last stashed value, close the editor, and move the active cell by the given delta (Enter = {0,1}, blur/click-away = {0,0}). */
-  commit: (movement?: { dx: number; dy: number }) => void;
-  /** `onChange(value)` and `commit(movement)` in one call. */
-  commitValue: (value: TValue, movement?: { dx: number; dy: number }) => void;
-  /** Discard the edit without emitting a change. */
-  cancel: () => void;
-  /**
-   * True while an async Standard Schema `validate` is awaiting its result for THIS commit attempt
-   * (see interaction/use-async-validate.ts) — editing is still open. Built-in editors set their
-   * input `readOnly` (not `disabled` — a disabled input can't receive Escape/blur) while pending;
-   * a custom editor may ignore this or style it differently. Always `false`/`undefined` for the
-   * function form and sync schemas.
-   */
-  pending?: boolean;
-  /**
-   * Increments on every rejected commit attempt (sync or async) for this cell, and resets to 0
-   * when a new edit session starts. A built-in editor's own one-shot commit guard (see
-   * interaction/use-commit-guard.ts) must re-arm on a REJECTION specifically — not on every
-   * `pending` transition to false, which also happens on Escape/cancel right before the editor
-   * unmounts; re-arming there would let the unmount's own blur event fire a second, stale commit
-   * through the now-unguarded path.
-   */
-  rejectionCount?: number;
-};
-
-/**
  * A cell type implements rendering plus the value pipeline that powers copy, paste, fill,
  * delete, and import/export. The pipelines read
  * the value through DIFFERENT surfaces, so one override does not reach all of them:
@@ -400,43 +353,6 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   /** Filter capabilities for this type; each member falls back to the name-derived default when absent. */
   filter?: CellTypeFilter;
 };
-
-/** Which built-in value-input widget the filter row renders for a cell type. */
-export type CellTypeValueInput = "text" | "number" | "date" | "boolean" | "choices";
-
-/**
- * Props of a custom filter value input (a component in `CellTypeFilter.valueInput`). `value` is a
- * string, an `isBetween` pair, or an `isAnyOf` / `isNoneOf` list, depending on `operator`.
- */
-export type FilterValueInputProps = {
-  column: AnyColumnDef;
-  operator: FilterOperator;
-  value: string | [string, string] | string[] | undefined;
-  onValueChange: (value: string | [string, string] | string[]) => void;
-};
-
-/**
- * Filter capabilities a cell type declares instead of the toolbar's name-derived defaults:
- * `operators` beats the type-name operator table, `match` replaces the built-in text matcher
- * (it receives the cell's RAW value and the spec and returns whether the row passes; a throw fails
- * the row; a custom operator uses its own `match`; `isAnyOf` and `isNoneOf` reach it only when the
- * same `filter` lists them in `operators`), `compare` orders cell text against a filter bound for
- * `gt`, `gte`, `lt`, `lte`, and `isBetween` (a NaN result or a throw falls back to the default order
- * for that pair), and `valueInput` picks the filter row's widget: a built-in one by name, or a
- * component that renders for every operator with a value. `ColumnDef.filter` takes the same shape
- * and wins per member.
- */
-export type CellTypeFilter = {
-  operators?: readonly (BuiltInFilterOperator | CustomFilterOperator)[];
-  match?: (value: unknown, filter: FilterSpec) => boolean;
-  compare?: (text: string, bound: string) => number;
-  valueInput?: CellTypeValueInput | ComponentType<FilterValueInputProps>;
-  /** The built-in text and set operators, and the header filter's value list, respect letter case. Default `false`. */
-  matchCase?: boolean;
-};
-
-/** The filter capabilities of one column: the shape of {@link CellTypeFilter}. */
-export type ColumnFilter = CellTypeFilter;
 
 /**
  * `TValidate` defaults to `TValue` for normal authoring (nothing changes for consumers) but is a
@@ -654,130 +570,6 @@ export type GridAction = keyof GridActions;
 /** The dialog sections a custom command's `group` places it in (the same sections the keybindings dialog renders; i18n labels live in `labels.keybindings.categories`). */
 export type CommandGroup = "navigation" | "selection" | "editing" | "clipboardFill" | "history" | "other";
 
-/**
- * The imperative handle of one grid: the stable actions object, the read-only store, non-reactive
- * state reads, and the two DOM gestures (scroll, focus). Obtain it from `<DataGrid ref>`, from
- * `<DataGridProvider ref>`, or from {@link useDataGridApi} anywhere under the provider.
- */
-export type DataGridApi<TData> = {
-  /** The same stable object `useDataGridActions` returns (public actions only). */
-  actions: DataGridActions;
-  /** The read-only store view {@link useDataGridStoreApi} returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` is the typed read). */
-  store: DataGridStoreWrapper;
-  /** Scrolls the cell named by the ref into view; a ref that no longer resolves no-ops (dev-warned once per grid). */
-  scrollTo(ref: CellRef): void;
-  /** Focuses the active cell's element, first scrolling an off-window active cell into view; with no active cell it focuses the grid (whose focus onboarding seeds (0,0)). No-ops while an edit session is open — focusing would blur the editor and commit it. */
-  focus(): void;
-  /**
-   * Runs what the key bound to `action` runs, whether or not a key is bound: a `commands` entry with its
-   * `when` and `scope`, else the built-in with its guards (`readOnly`, checked-row targets, `createRow`).
-   * Does nothing before the grid mounts.
-   */
-  runShortcut(action: GridAction): void;
-  /** A non-reactive snapshot of the current selection in stable {@link CellRef} terms. */
-  getSelection(): SelectionState;
-  /** The checked rows for a bulk action, the same value `useDataGridSelectedRows()` returns: the remembered hidden checked rows included, or "all matching except these ids". */
-  getSelectedRows(): DataGridSelectedRows;
-  /** The data row at a view (display) row index — the same read `useDataGridRow` performs, without a subscription. */
-  getRow(viewRowIndex: number): TData | undefined;
-  /**
-   * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
-   * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.
-   */
-  getViewRowIds(options?: { loaded?: boolean }): readonly string[];
-};
-
-/**
- * The store state as plugins and the `api.store` handle see it: every state field except most of
- * the consumer's `on*` event callbacks and the core's internal impl slots. Seven callbacks stay:
- * `onSave`, `onSaveRejected`, `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`,
- * `onPageChange`, and `onPageSizeChange`. State reads return the
- * store's live objects (`data`, `selection`, `columns`) — they must not be mutated (no copy is
- * made; a copy per read would cost O(n) on the hot path).
- */
-export type DataGridReadState = Omit<
-  DataGridStoreState,
-  | "onDataChange"
-  | "onValidationError"
-  | "onBeforeEditStart"
-  | "onEditEnd"
-  | "onSortChange"
-  | "onFilterChange"
-  | "onFilterJoinChange"
-  | "onSearchTextChange"
-  | "onColumnLayoutChange"
-  | "onColumnResizing"
-  | "onSelectionChange"
-  | "onActiveCellChange"
-  | "onCellDoubleClick"
-  | "onCellContextMenu"
-  | "onCellClick"
-  | "onRenderedRowsChange"
-  | "scrollToCellImpl"
-  | "focusImpl"
-  | "runShortcutImpl"
-  | "focusSearchImpl"
-  | "measureFonts"
-  | "dataWrite"
->;
-
-/**
- * The read-only store view behind `DataGridApi.store` and `useDataGridStoreApi`: `getState`, `getInitialState`, and
- * `subscribe` only — `setState` does not exist on it. The consumer's writable store (the
- * store-ownership path) is `useDataGridStoreProps`.
- */
-export type DataGridStoreWrapper = {
-  getState(): DataGridReadState;
-  getInitialState(): DataGridReadState;
-  subscribe(listener: (state: DataGridReadState, prevState: DataGridReadState) => void): () => void;
-};
-
-/**
- * One entry of the `plugins` prop: an add-on that reaches into the grid. Members are optional;
- * `name` is the React key of the plugin's components and its identity — unique per grid (when two
- * plugins share a name, a dev warning fires and the later plugin is ignored). `Overlay` renders into the overlay layer (after the
- * built-in range layers, before the active-cell ring); `rowBands` contributes to the top/bottom
- * row bands; `onDataChange` observes every data change AFTER the store write and the consumer's
- * `onDataChange`; `commands`/`keymap` join the grid's command and keymap merges; `Mount` renders
- * inside `DataGridRoot` after its children for engine work (pointer handlers, listeners). Array
- * order is the paint order, the observer order, and the precedence: the first plugin keeps a command name
- * and a key that a later plugin also takes. A plugin object attaches to ONE grid.
- */
-export type DataGridPlugin<TData = unknown> = {
-  /** Unique per grid: the React key of the plugin's components and its identity in the store. A later plugin with a taken name is ignored, with all its members. */
-  name: string;
-  /** A component rendered by `DataGridOverlays` with the overlay ctx (window clamp + pin-zone helpers). */
-  Overlay?: ComponentType<OverlayPluginCtx>;
-  /** Row-band contribution: which rows land in which band plus the painter. */
-  rowBands?: PluginRowBands;
-  /** Observes every data change after the store write and the consumer's `onDataChange`; a throwing observer logs and does not stop the others. */
-  onDataChange?(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>): void;
-  /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
-  commands?: Record<string, GridCommand<TData>>;
-  /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */
-  keymap?: Keymap;
-  /** A component rendered inside `DataGridRoot` after its children (no props — read the grid through {@link useDataGridApi}). */
-  Mount?: ComponentType;
-  /** Items this plugin adds to the cell menu, after the built-in items and in plugin order; the consumer's `getCellMenuItems` resolver then sees the set. A throwing function adds no items. */
-  cellMenuItems?: PluginCellMenuItems;
-};
-
-/** The row-band contribution of a {@link DataGridPlugin}. */
-export type PluginRowBands = {
-  /** Rows for the top band (above the first data row); omit for no top band. */
-  top?: readonly unknown[];
-  /** Rows for the bottom band (below the last data row); omit for no bottom band. */
-  bottom?: readonly unknown[];
-  /** Paints this plugin's rows of one band; called as a plain function during the root's render — a band that needs state renders a component inside the returned node. */
-  render(ctx: RowBandRenderCtx): ReactNode;
-};
-
-/** What a {@link DataGridPlugin} `onDataChange` observer receives besides the change. */
-export type DataGridPluginCtx<TData = unknown> = {
-  /** The grid's imperative handle for the grid the change belongs to. */
-  api: DataGridApi<TData>;
-};
-
 /** The context a custom command's `run`/`when` receives, built fresh from the live store at dispatch time. */
 export type GridCommandCtx<TData = unknown> = {
   /** The grid's imperative handle ({@link DataGridApi}) for the grid being dispatched on. */
@@ -908,46 +700,6 @@ export interface GridCellTypes {
     };
   };
 }
-
-/** Which inline side a pinned column sticks to; `"start"` and `"end"` flip in a right-to-left page. */
-export type ColumnPin = "start" | "end";
-
-/**
- * Plain JSON-serializable snapshot of a grid's column layout (widths/order/pins/hidden) — the save
- * payload for `onColumnLayoutChange`/`defaultColumnLayout`. `widths`
- * holds only columns the user has actually resized (a def's own `width` isn't duplicated in here);
- * `order` is always the full current column-id order, not just the moved one.
- */
-export type ColumnLayout = {
-  widths: Record<string, number>;
-  order: string[];
-  pins: Record<string, ColumnPin>;
-  hidden: string[];
-};
-
-/**
- * A shared header above a run of columns. `children` lists column ids and nested groups; a group
- * keeps its columns next to each other under reorder, hide, pin, and restored layouts. A group id
- * is unique across all groups and columns.
- */
-export type ColumnGroupDef = {
-  id: string;
-  header: string | ReactNode;
-  /** Plain text for assistive technology and menus when `header` is a node. */
-  headerText?: string;
-  children: readonly (string | ColumnGroupDef)[];
-  headerClassName?: string;
-};
-
-/** Options for `actions.autosizeColumns` and the `autosizeOnMount` prop. */
-export type AutosizeOptions = {
-  /** Column ids to size; hidden, unknown, or non-resizable ids are skipped (unknown ids dev-warn). Default: every visible resizable column. */
-  columnIds?: readonly string[];
-  /** View rows to sample, evenly strided across the view; the mounted window's rows are always included. Default 1000, clamped to [1, 10000]. */
-  sampleRows?: number;
-  /** Measure the header text (plus its sort-indicator and header-menu affordances) alongside the cells. Default true. */
-  includeHeader?: boolean;
-};
 
 /** Registered cell-type keys (built-in + consumer-augmented). */
 export type CellTypeKey = keyof GridCellTypes;
