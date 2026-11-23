@@ -113,6 +113,7 @@ import {
 } from "./data-write";
 import { NO_STALE_ROWS, clearStaleRows } from "./server-stale";
 import { registerInternalActions } from "./internal-actions";
+import { createRowHeights } from "./row-heights";
 import { claimPluginAttachments, mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList } from "./plugins";
 import { createRowIndexCache, resolveCellRef, viewRowOfDataIndex } from "./row-index";
 import {
@@ -182,6 +183,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const init = { ...rawInit, getRowId: holeSafeRowId(rawInit.getRowId) };
   const initLocale = init.locale ?? DEFAULT_LOCALE;
   const warnStoreOnce = createWarnOnce();
+  const rowHeights = createRowHeights(init.getRowHeight, warnStoreOnce);
   const initColumns = withGridLocale(init.columns, initLocale, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
@@ -713,7 +715,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   }
   let resultsAnnouncementArmed = false;
   const store = createStore<DataGridStoreState>((rawSet, get, api) => {
-    const set = withGroupLayout(rawSet, withClientPivot);
+    const set = withGroupLayout(rawSet, (s, patch) => rowHeights.derive(s, withClientPivot(s, patch)));
     /**
      * Derives the public SelectionState with per-channel caches (decision 4): a range-drag step
      * re-derives the three corner refs only, and the rowIds/columnIds arrays keep their identity
@@ -868,6 +870,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       computeVisibleColumns,
       pivotOf,
       normalizeColumnLayout,
+      rowHeights,
     });
     const dataWriteActions = createDataWriteActions(set, get, {
       ctx: dataWrite,
@@ -886,6 +889,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       commitCellEdit: (value: unknown, movement?: { dx: number; dy: number }) => _commitCellEdit(value, movement),
     };
     const internal: DataGridInternalActions = {
+      _setRowHeight: (px) => rowHeights.setRowHeight(px, set),
       _deleteCellsById,
       _skipRowAction,
       _commitCellEdit,
@@ -1157,6 +1161,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     searchControlled: init.searchText !== undefined,
     ...computeSearchMatches(initData, effectiveLayout.columns, initViewIndex, visibleColumns, initSearchText, initCellTypes, initSearchOptions, initLocale),
     viewIndex: initViewIndex,
+    rowGeometry: rowHeights.initial({ viewIndex: initViewIndex, data: initData, rowIdentityVersion: 0 }),
     rowIdentityVersion: 0,
     viewStale: false,
     staleRowIds: NO_STALE_ROWS,
@@ -1181,6 +1186,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     announceResults: init.announceResults ?? false,
     actions: {
       ...createGroupActions({ set, get, dataWrite, followView, memory }),
+      refreshRowHeights: () => rowHeights.refresh(set),
       setActiveCell(ref) {
         if (ref === null) {
           set({ activeCell: null });

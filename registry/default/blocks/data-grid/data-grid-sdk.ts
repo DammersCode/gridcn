@@ -19,6 +19,7 @@ export { registerServerWiring, type ServerWiring } from "./store/server-wiring";
 import type { DataChange, DataGridStoreWrapper } from "./types";
 
 export type { DataGridReadState, DataGridStoreWrapper } from "./types";
+export type { RowGeometry } from "./virtualization/row-geometry";
 
 export {
   applyInlineScrollDelta,

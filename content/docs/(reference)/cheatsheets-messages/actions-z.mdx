@@ -46,6 +46,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `pushRange` | Adds a new range at a `CellRef`, as a Ctrl or Cmd click does. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `pushRangeAt` | Takes a `ViewCoord` in place of the `CellRef` of `pushRange`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `reconcileView` | Rebuilds the view index that a deferred `updateCells` postponed, and clears `viewStale`. | [Push live values](/docs/rows-live-data/stream-updates) |
+| `refreshRowHeights` | Reads every row height from `getRowHeight` again. Call it after a height changes without a new row object or a sampled row. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `reorderRows` | Moves rows as one block to a view index. Returns whether rows moved. | [Row order](/docs/rows-pages-menus/row-order) |
 | `replaceRowId` | Swaps the id of a row for the id that the server assigned, in one write. | [Save edits](/docs/save-server/save-edits) |
 | `replaceRowIds` | Swaps the ids of many rows in one write, with one `onDataChange`. | [Save edits](/docs/save-server/save-edits) |
