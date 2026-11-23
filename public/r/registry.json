@@ -813,6 +813,41 @@
           "target": "components/data-grid/store/row-heights.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/view-follow.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/view-follow.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/column-layout.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/column-layout.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/text-accessor.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/text-accessor.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/internal-action-types.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/internal-action-types.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/cell-type-types.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/cell-type-types.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/plugin-types.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/plugin-types.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/column-layout-types.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/column-layout-types.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/group-types.ts",
           "type": "registry:component",
           "target": "components/data-grid/group-types.ts"
@@ -5067,5 +5102,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }
