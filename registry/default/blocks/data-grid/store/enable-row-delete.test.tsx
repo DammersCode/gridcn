@@ -25,7 +25,7 @@ function mount(props: Partial<DataGridSyncProps<Row>>) {
 
 const pressDeleteRows = (store: StoreApi<DataGridStoreState>) =>
   act(() =>
-    dispatchGridAction({ action: "deleteRows", actions: store.getState().actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, rowHeight: 36, preventDefault: () => {} }),
+    dispatchGridAction({ action: "deleteRows", actions: store.getState().actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} }),
   );
 
 describe("enableRowDelete", () => {
@@ -60,7 +60,7 @@ describe("openCellMenu", () => {
     const seen = vi.fn();
     cell.addEventListener("contextmenu", seen);
     act(() =>
-      dispatchGridAction({ action: "openCellMenu", actions: store.getState().actions, storeApi: store, scrollRef: { current: scroll }, scrollCellIntoView: () => {}, rowHeight: 36, preventDefault: () => {} }),
+      dispatchGridAction({ action: "openCellMenu", actions: store.getState().actions, storeApi: store, scrollRef: { current: scroll }, scrollCellIntoView: () => {}, preventDefault: () => {} }),
     );
     expect(seen).toHaveBeenCalledTimes(1);
   });

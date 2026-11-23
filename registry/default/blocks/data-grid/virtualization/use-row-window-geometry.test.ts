@@ -1,0 +1,80 @@
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { uniformGeometry, variableGeometry, type RowGeometry } from "./row-geometry";
+import { anchoredScrollTop } from "./scroll-anchor";
+import { MAX_RENDERED_ROWS, useRowWindow } from "./use-row-window";
+
+const HEADER_HEIGHT = 36;
+const ROW_COUNT = 10_000;
+// Rows alternate 20 and 60 px, so every pair of rows is 80 px.
+const alternating = (count = ROW_COUNT, extraFirst = 0) => variableGeometry(count, (i) => (i % 2 === 0 ? 20 : 60) + (i === 0 ? extraFirst : 0), 36);
+
+function makeScrollElement(scrollTop: number, clientHeight: number): HTMLDivElement {
+  const el = document.createElement("div");
+  Object.defineProperty(el, "scrollTop", { value: scrollTop, writable: true, configurable: true });
+  Object.defineProperty(el, "clientHeight", { value: clientHeight, writable: true, configurable: true });
+  document.body.appendChild(el);
+  return el;
+}
+
+const windowAt = (scrollTop: number, rowGeometry: RowGeometry, clientHeight = 360) => {
+  const ref = { current: makeScrollElement(scrollTop, clientHeight) };
+  return renderHook(() => useRowWindow(ref, { rowCount: rowGeometry.count, rowHeight: 36, dataRowTop: HEADER_HEIGHT, rowGeometry })).result.current;
+};
+
+describe("useRowWindow with variable row heights", () => {
+  it("finds the window edges through the prefix offsets and places the window at offsetOf(start)", () => {
+    const geometry = alternating();
+    // offset 40000 is the top of row 1000; the bottom edge 40360 falls in row 1009
+    const window = windowAt(HEADER_HEIGHT + 40_000, geometry);
+    expect(window.start).toBe(999);
+    expect(window.end).toBe(1011);
+    expect(window.windowTop).toBe(geometry.offsetOf(999));
+  });
+
+  it("caps the window at the rendered-row limit for very short rows", () => {
+    const window = windowAt(HEADER_HEIGHT + 5000, variableGeometry(ROW_COUNT, () => 1, 36), 600);
+    expect(window.end - window.start).toBe(MAX_RENDERED_ROWS);
+  });
+
+  it("reaches the last row at the end of the scroll range from the geometry total", () => {
+    const window = windowAt(10_000_000, alternating());
+    expect(window.end).toBe(ROW_COUNT);
+  });
+
+  it("keeps the uniform arithmetic for a uniform geometry", () => {
+    const window = windowAt(HEADER_HEIGHT + 1000 * 36, uniformGeometry(ROW_COUNT, 36));
+    expect(window).toMatchObject({ start: 999, end: 1011, windowTop: 999 * 36 });
+  });
+
+  it("moves the scroll by the height change above the first visible row", () => {
+    const el = makeScrollElement(40_036, 360);
+    const ref = { current: el };
+    const { rerender } = renderHook(({ rowGeometry }) => useRowWindow(ref, { rowCount: ROW_COUNT, rowHeight: 36, dataRowTop: HEADER_HEIGHT, rowGeometry }), {
+      initialProps: { rowGeometry: alternating() },
+    });
+    rerender({ rowGeometry: alternating(ROW_COUNT, 100) });
+    expect(el.scrollTop).toBe(40_136);
+  });
+});
+
+describe("anchoredScrollTop", () => {
+  it("shifts by the offset delta of the first visible row and keeps the offset inside it", () => {
+    expect(anchoredScrollTop(alternating(), alternating(ROW_COUNT, 100), 40_036)).toBe(40_136);
+  });
+
+  it("leaves the scroll alone for a change below the first visible row", () => {
+    const below = variableGeometry(ROW_COUNT, (i) => (i % 2 === 0 ? 20 : 60) + (i === 5000 ? 100 : 0), 36);
+    expect(anchoredScrollTop(alternating(), below, 40_036)).toBeNull();
+  });
+
+  it("leaves the scroll alone between uniform geometries, at the top, and without a previous geometry", () => {
+    expect(anchoredScrollTop(uniformGeometry(ROW_COUNT, 36), uniformGeometry(ROW_COUNT, 28), 5000)).toBeNull();
+    expect(anchoredScrollTop(alternating(), alternating(ROW_COUNT, 100), 0)).toBeNull();
+    expect(anchoredScrollTop(undefined, alternating(), 5000)).toBeNull();
+  });
+
+  it("anchors to the last row when the view shrinks below the first visible row", () => {
+    expect(anchoredScrollTop(alternating(), alternating(10, 100), 40_036)).toBe(alternating(10, 100).total);
+  });
+});

@@ -1,5 +1,6 @@
 import { type ColumnPin, type ViewCoord } from "../types";
 import { applyInlineScrollDelta, inlineStartX, normalizeScrollLeft, type GridDirection } from "../virtualization/direction";
+import type { RowGeometry } from "../virtualization/row-geometry";
 
 /** Column/row layout the interaction hook needs to translate pointer px <-> view coords and to scroll a cell into view. */
 export type InteractionLayout = {
@@ -7,7 +8,8 @@ export type InteractionLayout = {
   trackLefts: readonly number[];
   /** Cumulative right edge (px) of each visible column's track, data-space index. */
   trackRights: readonly number[];
-  rowHeight: number;
+  /** Vertical layout of the data rows: the store's `rowGeometry`. */
+  rowGeometry: RowGeometry;
   /** Offset (px) from the scroll element's top to where data row 0 starts: the sticky header track PLUS any pinned-top row band. NOT the header track alone (that's the root context's `headerHeight`). */
   dataRowTop: number;
   /** Pinned-bottom row band height (px) — the effective viewport bottom is `clientHeight - pinnedBottomHeight`. 0 when there's no pinned-bottom band. */
@@ -79,9 +81,8 @@ function columnAtX(
 }
 
 /** Resolves the view-index row index at content-space `y` (already offset by scrollTop, header-relative). */
-function rowAtY(y: number, rowHeight: number, rowCount: number): number {
-  const row = Math.floor(y / rowHeight);
-  return Math.max(0, Math.min(row, Math.max(0, rowCount - 1)));
+function rowAtY(y: number, geometry: RowGeometry, rowCount: number): number {
+  return Math.max(0, Math.min(geometry.indexAt(y), rowCount - 1));
 }
 
 /**
@@ -112,7 +113,7 @@ export function pointerToCoord(
     scrollElement.clientWidth,
     layout.pinnedRightWidth,
   );
-  const row = rowAtY(y, layout.rowHeight, rowCount);
+  const row = rowAtY(y, layout.rowGeometry, rowCount);
   return { col, row };
 }
 
@@ -122,9 +123,9 @@ export function pointerToCoord(
  * sticky-viewport layer, so only direct `scrollTop`/`scrollLeft` writes are architecturally safe.
  */
 export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout): void {
-  const { trackLefts, trackRights, rowHeight, dataRowTop, pinnedBottomHeight, pinnedLeftWidth, pinnedRightWidth } = layout;
-  const cellTop = coord.row * rowHeight;
-  const cellBottom = cellTop + rowHeight;
+  const { trackLefts, trackRights, rowGeometry, dataRowTop, pinnedBottomHeight, pinnedLeftWidth, pinnedRightWidth } = layout;
+  const cellTop = rowGeometry.offsetOf(coord.row);
+  const cellBottom = cellTop + rowGeometry.heightOf(coord.row);
   const viewTop = scrollElement.scrollTop;
   const viewBottom = viewTop + scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
 

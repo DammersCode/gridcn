@@ -193,6 +193,28 @@ describe("row geometry at 100k rows", () => {
     expect(ms).toBeLessThan(budget({ floor: 3, cap: 30, k: 4, reference: plainPrefixMs }));
   });
 
+  it("fills every height from getRowHeight on a data swap within the budget (floor 15 ms, same-run reference)", ({ annotate }) => {
+    const fn = (row: unknown) => ((row as Row).n % 3) * 20 + 40;
+    const swapped = rows.map((row) => ({ ...row }));
+    const plainFillMs = bestMs(() => {
+      const prefix = new Float64Array(ROW_COUNT + 1);
+      for (let i = 0; i < ROW_COUNT; i++) prefix[i + 1] = prefix[i]! + fn(rows[i]);
+      return prefix;
+    }, 10);
+    const heights = createRowHeights(fn, () => {});
+    const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;
+    s.rowGeometry = heights.initial(s);
+    let runs = 0;
+    const ms = bestMs(() => {
+      runs++;
+      const patch = heights.derive(s, { data: runs % 2 === 0 ? rows : swapped, rowIdentityVersion: runs });
+      expect(patch.rowGeometry).toBeDefined();
+    }, 10);
+    const limit = budget({ floor: 15, cap: 60, k: 8, reference: plainFillMs });
+    annotate(`fill ${ms.toFixed(2)} ms, plain fill ${plainFillMs.toFixed(2)} ms, budget ${limit.toFixed(1)} ms`);
+    expect(ms).toBeLessThan(limit);
+  });
+
   it("does no geometry work for a write that leaves view and data alone", () => {
     const heights = createRowHeights(undefined, () => {});
     const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;

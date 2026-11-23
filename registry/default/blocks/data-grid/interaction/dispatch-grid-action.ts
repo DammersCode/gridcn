@@ -22,6 +22,7 @@ import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
 import { treeParentsHeldOpen } from "../store/server-tree-view";
 import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
+import type { RowGeometry } from "../virtualization/row-geometry";
 
 const warnedMissingTriggers = new WeakMap<object, Set<string>>();
 
@@ -47,8 +48,6 @@ export function dispatchGridAction(args: {
   storeApi: StoreApi<DataGridStoreState>;
   scrollRef: RefObject<HTMLElement | null>;
   scrollCellIntoView: (coord: ViewCoord) => void;
-  /** The grid's resolved data-row height (px) — `pageUp`/`pageDown`'s visible-row math. */
-  rowHeight: number;
   /** The printable seed char for `typeToReplace`, when the trigger was a printable key; undefined otherwise. */
   triggerKey?: string;
   preventDefault: () => void;
@@ -57,7 +56,7 @@ export function dispatchGridAction(args: {
   /** Holds the pending animation frame of a deferred action so the caller can cancel it on unmount. */
   pendingFrameRef?: RefObject<number | null>;
 }): void {
-  const { action, actions, storeApi, scrollRef, scrollCellIntoView, rowHeight, triggerKey, preventDefault, headerColumnId, pendingFrameRef } = args;
+  const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef } = args;
   const state = storeApi.getState();
   const rowCount = state.viewIndex.length;
   const colCount = state.visibleColumns.length;
@@ -265,12 +264,12 @@ export function dispatchGridAction(args: {
     case "extendRowsToEnd":
     case "extendRowsPageUp":
     case "extendRowsPageDown": {
-      const page = visiblePageRows(scrollRef.current, rowHeight);
+      const page = (edge: number, up: boolean) => pageRows(scrollRef.current, state.rowGeometry, edge, up);
       const targetOf: Record<typeof action, (edge: number) => number> = {
         extendRowsToStart: () => 0,
         extendRowsToEnd: () => rowCount - 1,
-        extendRowsPageUp: (edge) => edge - page,
-        extendRowsPageDown: (edge) => edge + page,
+        extendRowsPageUp: (edge) => edge - page(edge, true),
+        extendRowsPageDown: (edge) => edge + page(edge, false),
       };
       if (stepCheckedRows(targetOf[action])) preventDefault();
       break;
@@ -278,8 +277,9 @@ export function dispatchGridAction(args: {
     case "pageUp":
     case "pageDown": {
       preventDefault();
-      const visibleRows = visiblePageRows(scrollRef.current, rowHeight);
-      moveAndScroll({ dx: 0, dy: action === "pageUp" ? -visibleRows : visibleRows });
+      const up = action === "pageUp";
+      const visibleRows = pageRows(scrollRef.current, state.rowGeometry, state.activeCell?.row ?? 0, up);
+      moveAndScroll({ dx: 0, dy: up ? -visibleRows : visibleRows });
       break;
     }
     case "selectRow": {
@@ -530,9 +530,14 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   return clampToEdge();
 }
 
-/** Rows a PageUp or PageDown step moves: the visible rows minus four, 10 before the scroll element mounts. */
-function visiblePageRows(scrollElement: HTMLElement | null, rowHeight: number): number {
-  return scrollElement ? Math.max(1, Math.floor(scrollElement.clientHeight / rowHeight) - 4) : 10;
+/** Rows a PageUp or PageDown step moves from `fromRow`: the rows that fit the viewport, minus four for fixed heights, at least 1; 10 before the scroll element mounts. */
+function pageRows(scrollElement: HTMLElement | null, geometry: RowGeometry, fromRow: number, up: boolean): number {
+  if (!scrollElement) return 10;
+  const { clientHeight } = scrollElement;
+  if (geometry.uniform !== null) return Math.max(1, Math.floor(clientHeight / geometry.uniform) - 4);
+  const row = Math.max(0, Math.min(fromRow, geometry.count - 1));
+  const from = geometry.offsetOf(row);
+  return Math.max(1, Math.abs(geometry.indexAt(up ? from - clientHeight : from + clientHeight) - row));
 }
 
 /** Move/extend actions that resolve through {@link MOVE_DELTA} — kept as its own union so the map is total (no `!` needed at the call site). */

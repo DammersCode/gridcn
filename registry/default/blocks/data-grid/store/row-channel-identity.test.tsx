@@ -236,7 +236,6 @@ describe("the cursor range across a view rebuild", () => {
         storeApi: store,
         scrollRef: { current: null },
         scrollCellIntoView: () => {},
-        rowHeight: 36,
         preventDefault: () => {},
       }),
     );

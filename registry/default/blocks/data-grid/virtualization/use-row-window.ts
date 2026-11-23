@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import type { RowGeometry } from "./row-geometry";
+import { anchoredScrollTop } from "./scroll-anchor";
 import { getElementStore, INITIAL_SNAPSHOT, type ScrollSnapshot } from "./use-scroll-snapshot";
 import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
 
@@ -32,7 +34,14 @@ export type UseRowWindowOptions = {
   bottomInset?: number;
   /** Extra rows rendered beyond the visible viewport on each side. */
   overscan?: number;
+  /** Row offsets when rows differ in height; without it, or when uniform, rows are `rowHeight` apart. */
+  rowGeometry?: RowGeometry;
 };
+
+type WindowOpts = Required<Omit<UseRowWindowOptions, "rowGeometry">> & { rowGeometry: RowGeometry | undefined };
+
+/** The geometry when rows differ in height; null keeps the uniform arithmetic. */
+const variableOf = (geometry: RowGeometry | undefined) => (geometry && geometry.uniform === null ? geometry : null);
 
 /** Hard cap on rendered rows. The root bounds an unbounded-height grid, so only a huge viewport reaches it. */
 export const MAX_RENDERED_ROWS = 200;
@@ -54,18 +63,31 @@ function useServerPass(): boolean {
 }
 
 /** The largest scrollTop the content allows; it matches the content height the root sets. */
-function maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset }: Required<UseRowWindowOptions>, clientHeight: number): number {
-  return Math.max(0, dataRowTop + rowCount * rowHeight + bottomInset - clientHeight);
+function maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, rowGeometry }: WindowOpts, clientHeight: number): number {
+  const rowsHeight = variableOf(rowGeometry)?.total ?? rowCount * rowHeight;
+  return Math.max(0, dataRowTop + rowsHeight + bottomInset - clientHeight);
+}
+
+/** Leading velocity rows and the window edges for rows of different heights: each px distance resolves through `indexAt`. */
+function variableWindow(geometry: RowGeometry, top: number, bottom: number, velocityPx: number, overscan: number, scrollingUp: boolean) {
+  const { indexAt } = geometry;
+  const first = indexAt(top);
+  const last = indexAt(bottom);
+  const reach = Math.min(Math.max(2 * (bottom - top), VELOCITY_OVERSCAN_CAP_PX), velocityPx);
+  const velocityRows = Math.max(0, (scrollingUp ? first - indexAt(top - reach) : indexAt(bottom + reach) - last) - 1);
+  const startOverscan = overscan + (scrollingUp ? velocityRows : 0);
+  const endOverscan = overscan + (scrollingUp ? 0 : velocityRows);
+  return { start: Math.max(0, first - startOverscan), end: last + 1 + endOverscan };
 }
 
 function computeWindow(
   element: HTMLElement | null,
   snapshot: ScrollSnapshot,
-  opts: Required<UseRowWindowOptions>,
+  opts: WindowOpts,
   velocityPx: number,
   previewRows = 0,
 ): RowWindow {
-  const { rowCount, rowHeight, dataRowTop, bottomInset, overscan } = opts;
+  const { rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry } = opts;
   if (!element) {
     return { start: 0, end: Math.min(rowCount, previewRows), windowTop: 0, measured: false, element: null };
   }
@@ -73,6 +95,12 @@ function computeWindow(
   // A shrunken row count leaves the snapshot past the end until the browser clamps the scroll.
   const scrollTop = Math.min(snapshot.scrollTop, maxScrollTop(opts, rawClientHeight));
   const clientHeight = rawClientHeight === 0 ? ZERO_HEIGHT_ROWS * rowHeight : Math.max(0, rawClientHeight - bottomInset);
+  const variable = variableOf(rowGeometry);
+  if (variable) {
+    const edges = variableWindow(variable, scrollTop - dataRowTop, scrollTop + clientHeight - dataRowTop, velocityPx, overscan, deltaTop < 0);
+    const end = Math.min(rowCount, edges.end, edges.start + MAX_RENDERED_ROWS);
+    return { start: edges.start, end: Math.max(edges.start, end), windowTop: variable.offsetOf(edges.start), measured: true, element };
+  }
   // Velocity overscan biases the LEADING edge only (the direction of travel) — the trailing edge
   // a fling is scrolling away from keeps the floor.
   // -1 row: the base `overscan` already covers one row of gap, so sub-row jitter (e.g. a 1px
@@ -121,8 +149,8 @@ function computeWindow(
 export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: UseRowWindowOptions): RowWindow {
   // The canvas transform tracks every scroll pixel, so overscan only needs to
   // cover the gap between a scroll tick and the next window recompute — 1 row is enough.
-  const { rowCount, rowHeight, dataRowTop, bottomInset = 0, overscan = 1 } = opts;
-  const resolvedOpts = { rowCount, rowHeight, dataRowTop, bottomInset, overscan };
+  const { rowCount, rowHeight, dataRowTop, bottomInset = 0, overscan = 1, rowGeometry } = opts;
+  const resolvedOpts = { rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry };
 
   // Tracked in state (a render-time ref read bails the compiler); the watcher below picks up the
   // element on any render after it attaches, so a ref that sets post-mount still heals.
@@ -151,8 +179,8 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
   // must be a declared dep for the React Compiler to preserve the manual memoization.
   const previewRows = useServerPass() ? SERVER_PREVIEW_ROWS : 0;
   const rowWindow = useMemo(
-    () => computeWindow(element, element ? (tick.snapshot ?? INITIAL_SNAPSHOT) : INITIAL_SNAPSHOT, { rowCount, rowHeight, dataRowTop, bottomInset, overscan }, tick.estimate, previewRows),
-    [element, tick, rowCount, rowHeight, dataRowTop, bottomInset, overscan, previewRows],
+    () => computeWindow(element, element ? (tick.snapshot ?? INITIAL_SNAPSHOT) : INITIAL_SNAPSHOT, { rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry }, tick.estimate, previewRows),
+    [element, tick, rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry, previewRows],
   );
 
   // The listener's skip-compare cache: the last committed window, synced post-commit (pre-paint)
@@ -164,13 +192,24 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
 
   // The browser clamps the scroll at its next layout, after this commit, so the clamp and the canvas offset land here, before paint.
   // Only a shrink acts: an overscroll bounce or a sub-pixel zoom offset past the end leaves the scroll to the browser.
+  // A height change above the first visible row moves the scroll by the same delta in the same write, so that row stays in place.
   const maxTopRef = useRef<number | null>(null);
+  const anchorGeometryRef = useRef(rowGeometry);
   useLayoutEffect(() => {
     const snapshot = tick.snapshot;
+    const previousGeometry = anchorGeometryRef.current;
+    anchorGeometryRef.current = rowGeometry;
     if (!element || !snapshot) return;
-    const maxTop = maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, overscan }, snapshot.clientHeight);
+    const maxTop = maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry }, snapshot.clientHeight);
     const previous = maxTopRef.current;
     maxTopRef.current = maxTop;
+    // The live scrollTop forces a layout, so it is read only for a new geometry.
+    const anchored = previousGeometry === rowGeometry ? null : anchoredScrollTop(previousGeometry, rowGeometry, element.scrollTop);
+    if (anchored !== null) {
+      const moved = getElementStore(element).writeScrollTop(Math.min(anchored, maxTop));
+      setTick((prev) => ({ estimate: prev.estimate, snapshot: moved, token: prev.token + 1 }));
+      return;
+    }
     if (previous === null || maxTop >= previous || snapshot.scrollTop <= maxTop + CLAMP_TOLERANCE_PX) return;
     const clamped = getElementStore(element).clampScrollTop(maxTop);
     // The scroll event of the clamp finds the window unchanged, so the snapshot a later growth reads is set here.
@@ -221,7 +260,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
       }
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [element, rowCount, rowHeight, dataRowTop, bottomInset, overscan]);
+  }, [element, rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry]);
 
   return rowWindow;
 }

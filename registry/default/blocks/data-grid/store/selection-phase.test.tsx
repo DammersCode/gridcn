@@ -8,6 +8,7 @@ import { DataGridProvider, type SelectionChangeDetails, type SelectionState } fr
 import { DEFAULT_KEYMAP } from "../keyboard";
 import { useGridInteraction } from "../interaction/use-grid-interaction";
 import type { InteractionLayout } from "../data-grid-sdk";
+import { uniformGeometry } from "../virtualization/row-geometry";
 
 type Row = { id: string; name: string };
 const columns = [{ id: "name", header: "Name", accessorKey: "name" as const }];
@@ -39,7 +40,7 @@ describe("onSelectionChange details.phase", () => {
     const phases: string[] = [];
     const scrollElement = document.createElement("div");
     document.body.appendChild(scrollElement);
-    const layout: InteractionLayout = { trackLefts: [0], trackRights: [150], rowHeight: 36, dataRowTop: 36, pinnedBottomHeight: 0, pinnedLeftWidth: 0, pinnedRightWidth: 0, pins: [undefined] };
+    const layout: InteractionLayout = { trackLefts: [0], trackRights: [150], rowGeometry: uniformGeometry(1_000_000, 36), dataRowTop: 36, pinnedBottomHeight: 0, pinnedLeftWidth: 0, pinnedRightWidth: 0, pins: [undefined] };
     const wrapper = ({ children }: { children: ReactNode }) => (
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} onSelectionChange={(_, details) => phases.push(details.phase)}>
         {children}

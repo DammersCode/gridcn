@@ -43,7 +43,6 @@ function dispatch(store: StoreApi<DataGridStoreState>, action: "deleteRows" | "d
       storeApi: store,
       scrollRef: { current: null },
       scrollCellIntoView: () => {},
-      rowHeight: 36,
       preventDefault: () => {},
     }),
   );
