@@ -31,6 +31,8 @@ export type MountOptions = {
   rootProps?: Record<string, unknown>;
   /** Rows the lazy mode loads at mount; default every row. */
   initialLoad?: number;
+  /** Extra options of the lazy mode's `useDataGridServerRows`, such as `maxLoadedRows`. */
+  serverOptions?: Record<string, unknown>;
   useExtra?: () => Record<string, unknown>;
   /** The writes an `onSave` of the `API` mode answers; default accepts everything. */
   saveAnswer?: (change: DataChange<Row>) => Promise<SaveAck<Row>> | SaveAck<Row>;
@@ -200,6 +202,7 @@ export async function mountMode(mode: ModeId, options: MountOptions = {}): Promi
       overscan: 0,
       refreshAfterSave: false,
       fetchRows: async ({ start, end }) => ({ rows: served.slice(start, end), totalRowCount: served.length }),
+      ...options.serverOptions,
     });
     const { data, onRenderedRowsChange, totalRowCount } = server.providerProps;
     loadRows = (start, end) => onRenderedRowsChange({ start, end });

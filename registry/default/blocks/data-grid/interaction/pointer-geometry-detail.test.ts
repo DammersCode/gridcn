@@ -49,19 +49,40 @@ describe("pointer geometry with an open detail row", () => {
     expect(el.scrollTop).toBe(36);
   });
 
-  it("pages over the full height of a row with an open detail row", () => {
-    const store = createDataGridStore({
-      columns: [{ id: "n", header: "N", accessorKey: "n" }],
-      getRowId: (row: unknown) => (row as { id: string }).id,
-      defaultData: Array.from({ length: 6 }, (_, n) => ({ id: `r${n}`, n })),
-      detailHeight: 100,
-      defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] },
-    } as unknown as InternalSyncProps);
-    getInternalActions(store)._setRowHeight(36);
-    store.getState().actions.setActiveCellAt({ row: 0, col: 0 });
-    // Offsets 0, 136, 172: one viewport of 172 px from row 0 reaches row 2.
-    const scrollRef = { current: scrollElement(172) };
-    dispatchGridAction({ action: "pageDown", actions: store.getState().actions, storeApi: store, scrollRef, scrollCellIntoView: () => {}, preventDefault: vi.fn() });
-    expect(store.getState().activeCell?.row).toBe(2);
+  it("names no cell below the last row, with and without a detail row on it", () => {
+    const el = scrollElement(400);
+    const plain: InteractionLayout = { ...layout, rowGeometry: variableGeometry(2, () => 36, 36) };
+    expect(pointerToCell(150, HEADER + 71, el, plain, 2)).toEqual({ col: 1, row: 1 });
+    expect(pointerToCell(150, HEADER + 72, el, plain, 2)).toBeNull();
+    const lastOpen: InteractionLayout = { ...layout, rowGeometry: variableGeometry(2, () => 36, 36, { detailOf: (i) => (i === 1 ? 100 : 0) }) };
+    expect(pointerToCell(150, HEADER + 71, el, lastOpen, 2)).toEqual({ col: 1, row: 1 });
+    expect(pointerToCell(150, HEADER + 72, el, lastOpen, 2)).toBeNull();
+    expect(pointerToCell(150, HEADER + 172, el, lastOpen, 2)).toBeNull();
+    expect(pointerToCoord(150, HEADER + 172, el, lastOpen, 2)).toEqual({ col: 1, row: 1 });
+  });
+
+  describe("page keys", () => {
+    function pageDownFrom0(props: Record<string, unknown>): number {
+      const store = createDataGridStore({
+        columns: [{ id: "n", header: "N", accessorKey: "n" }],
+        getRowId: (row: unknown) => (row as { id: string }).id,
+        defaultData: Array.from({ length: 20 }, (_, n) => ({ id: `r${n}`, n })),
+        ...props,
+      } as unknown as InternalSyncProps);
+      getInternalActions(store)._setRowHeight(36);
+      store.getState().actions.setActiveCellAt({ row: 0, col: 0 });
+      dispatchGridAction({ action: "pageDown", actions: store.getState().actions, storeApi: store, scrollRef: { current: scrollElement(400) }, scrollCellIntoView: () => {}, preventDefault: vi.fn() });
+      return store.getState().activeCell!.row;
+    }
+
+    it("steps the same rows for fixed heights and for equal variable heights", () => {
+      expect(pageDownFrom0({})).toBe(11 - 4);
+      expect(pageDownFrom0({ getRowHeight: () => 36 })).toBe(11 - 4);
+    });
+
+    it("counts the full height of a row with an open detail row", () => {
+      // Offsets 0, 136, 172, ...: 400 px from row 0 reach row 8, minus the margin of four rows.
+      expect(pageDownFrom0({ detailHeight: 100, defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] } })).toBe(8 - 4);
+    });
   });
 });

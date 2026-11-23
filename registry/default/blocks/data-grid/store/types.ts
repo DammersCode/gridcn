@@ -360,17 +360,17 @@ export type DataGridSyncProps<TData = unknown> = {
   getRowHeight?: (row: TData, dataRowIndex: number) => number;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
   treeColumn?: string;
-  /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A new function re-reads only when a sampled open row differs. Default 240. */
+  /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when a sampled open row differs. Default 240. */
   detailHeight?: number | ((row: TData, dataRowIndex: number) => number);
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
   hasDetail?: (row: TData) => boolean;
   /** The column whose cells show the detail toggle. Default: the first visible column. */
   detailToggleColumn?: string;
-  /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. A toggle applies at once and emits. */
+  /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. An id whose row is not loaded stays and opens with the row. A toggle applies at once and emits. */
   detailExpanded?: ExpandedState;
   /** Seeds the open detail rows once at store creation. Default: every detail row closed. */
   defaultDetailExpanded?: ExpandedState;
-  /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows, and after an open row leaves `data` or loses its detail. */
+  /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
   onDetailExpandedChange?: (next: ExpandedState) => void;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
   filterState?: FilterNode[];

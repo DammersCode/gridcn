@@ -2,7 +2,8 @@ import type { StoreApi } from "zustand/vanilla";
 import { resolveRowHeight } from "../rows/density";
 import { exceedsBrowserCap, MAX_ROW_HEIGHT_PX, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataWriteContext } from "./data-write";
-import { createDetailRows, type DetailRowsState } from "./detail-rows";
+import { createDetailRows, type DetailAt, type DetailRowsState } from "./detail-rows";
+import { sampleDiffers } from "./row-samples";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
 
 type GetRowHeight = (row: unknown, dataRowIndex: number) => number;
@@ -12,7 +13,6 @@ type HeightProps = Pick<InternalSyncProps, "getRowHeight" | "detailHeight" | "ha
 /** Lowest `getRowHeight` result: at 16 px the 200-row window covers a fast scroll in viewports up to about 1080 px, like a uniform 16 px `rowHeight`. */
 export const MIN_VARIABLE_ROW_HEIGHT_PX = 16;
 
-const SAMPLES = 32;
 /** A cached height that takes `rowHeight`: a hole or an invalid `getRowHeight` result. */
 const FALLBACK = 0;
 
@@ -24,6 +24,8 @@ export type RowHeightsState = DetailRowsState & {
 export type RowHeightsInternalActions = {
   /** @internal `DataGridRoot` hands over its resolved `rowHeight`: group rows, holes, and invalid heights take it. */
   _setRowHeight(px: number): void;
+  /** @internal The detail row that `viewRow` can open: its row id, open state, and px; null for a hole, a group row, or a row without a detail row. */
+  _detailAt(viewRow: number): DetailAt | null;
 };
 
 /** The per-grid height cache behind `rowGeometry`: heights by data index, read from the latest `getRowHeight`, plus the open detail rows. */
@@ -68,33 +70,21 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "de
     return changed;
   };
 
-  // A sample in a run of holes moves on to the next loaded row, so a sparse scroll-mode view still samples loaded rows; each index is scanned once.
-  const sampledHeightsDiffer = (cache: Float64Array): boolean => {
-    const n = readFrom.length;
-    let next = 0;
-    for (let k = 0; k < SAMPLES && n > 0; k++) {
-      let i = Math.max(next, Math.round((k * (n - 1)) / (SAMPLES - 1)));
-      while (i < n && readFrom[i] === undefined) i++;
-      if (i >= n) return false;
-      if (read(readFrom[i], i) !== cache[i]) return true;
-      next = i + 1;
-    }
-    return false;
-  };
+  const sampledHeightsDiffer = (cache: Float64Array): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => read(readFrom[i], i) !== cache[i]);
 
-  /** The geometry for `s`, and the open ids after dropping rows that stopped existing or having a detail row (null: none dropped). */
-  const geometryOf = (s: Inputs): { rowGeometry: RowGeometry; pruned: DetailRowsState["detailExpanded"] | null } => {
+  /** The geometry for `s`, and the open ids after an id swap renamed some (null: none renamed). */
+  const geometryOf = (s: Inputs): { rowGeometry: RowGeometry; renamed: DetailRowsState["detailExpanded"] | null } => {
     const prev = s.rowGeometry;
     const view = s.viewIndex;
     const details = detail.openOf(s);
     const open = details.open;
-    const uniform = (shownFrom: readonly number[] | null) => {
+    const uniform = () => {
       heights = null;
       stale = false;
-      builtView = shownFrom;
-      return { rowGeometry: prev && prev.uniform === rowHeight && prev.count === view.length ? prev : uniformGeometry(view.length, rowHeight), pruned: details.pruned };
+      builtView = null;
+      return { rowGeometry: prev && prev.uniform === rowHeight && prev.count === view.length ? prev : uniformGeometry(view.length, rowHeight), renamed: details.renamed };
     };
-    if (!fn && !open) return uniform(null);
+    if (!fn && !open) return uniform();
     let changed = details.changed;
     if (!fn) {
       changed ||= heights !== null;
@@ -106,33 +96,26 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "de
     }
     stale = false;
     readFrom = s.data;
-    // Without getRowHeight a kept geometry is uniform when the view shows none of the open rows.
-    if (!changed && prev && (prev.uniform === null || !fn) && view === builtView) return { rowGeometry: prev, pruned: details.pruned };
+    if (!changed && prev && prev.uniform === null && view === builtView) return { rowGeometry: prev, renamed: details.renamed };
+    const shownDetail = (viewRow: number) => (view[viewRow]! >= 0 ? (open!.px.get(view[viewRow]!) ?? 0) : 0);
+    // Open rows that the view leaves out keep the uniform layout, and no prefix is built for them.
+    if (!fn && !view.some((_, viewRow) => shownDetail(viewRow) > 0)) return uniform();
     builtView = view;
     const cache = heights;
-    let shownDetails = 0;
-    const detailOf = (viewRow: number) => {
-      const px = view[viewRow]! >= 0 ? (open!.px.get(view[viewRow]!) ?? 0) : 0;
-      if (px > 0) shownDetails++;
-      return px;
-    };
     // The cache holds floored heights; group rows and holes take `rowHeight` as it is in uniform mode.
-    const rowGeometry = variableGeometry(view.length, (viewRow) => (cache && view[viewRow]! >= 0 ? cache[view[viewRow]!] || undefined : undefined), rowHeight, { detailOf: open ? detailOf : undefined });
-    // Open rows that the view leaves out keep the uniform layout.
-    if (!fn && shownDetails === 0) return uniform(view);
+    const rowGeometry = variableGeometry(view.length, (viewRow) => (cache && view[viewRow]! >= 0 ? cache[view[viewRow]!] || undefined : undefined), rowHeight, { detailOf: open ? shownDetail : undefined });
     if (exceedsBrowserCap(rowGeometry.total)) {
       warnOnce("row height cap", () => `the rows need ${rowGeometry.total}px of scroll height with getRowHeight or open detail rows, which is above the browser height limit of about 15 million px; rows past it are unreachable by scrolling`);
     }
-    return { rowGeometry, pruned: details.pruned };
+    return { rowGeometry, renamed: details.renamed };
   };
 
   type SetState = StoreApi<DataGridStoreState>["setState"];
-  /** The geometry and the pruned open ids of `s` as a patch, emitting the pruned ids after the write. */
+  /** The geometry of `inputs` as a patch, with the open ids an id swap renamed. */
   const derived = (s: DataGridStoreState, inputs: Inputs): Partial<DataGridStoreState> | null => {
-    const { rowGeometry, pruned } = geometryOf(inputs);
-    if (pruned) detail.emit(s, pruned, null);
-    if (rowGeometry === s.rowGeometry && !pruned) return null;
-    return pruned ? { rowGeometry, detailExpanded: pruned } : { rowGeometry };
+    const { rowGeometry, renamed } = geometryOf(inputs);
+    if (rowGeometry === s.rowGeometry && !renamed) return null;
+    return renamed ? { rowGeometry, detailExpanded: renamed } : { rowGeometry };
   };
   // An unchanged geometry returns the state itself, so the store does not notify.
   const applyGeometry = (s: DataGridStoreState) => derived(s, s) ?? s;
@@ -170,11 +153,16 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "de
         },
       };
     },
-    setRowHeight(px: number, set: SetState): void {
-      if (px === rowHeight) return;
-      rowHeight = px;
-      builtView = null;
-      set(applyGeometry);
+    internalActions(set: SetState, get: StoreApi<DataGridStoreState>["getState"]): RowHeightsInternalActions {
+      return {
+        _setRowHeight(px) {
+          if (px === rowHeight) return;
+          rowHeight = px;
+          builtView = null;
+          set(applyGeometry);
+        },
+        _detailAt: (viewRow) => detail.detailAt(get(), viewRow),
+      };
     },
   };
 }

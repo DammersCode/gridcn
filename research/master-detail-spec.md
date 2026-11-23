@@ -49,7 +49,7 @@ Written against the API after Wave 5, W6-12 (`ExpandedState` and its echo plumbi
    `CellRef`, `SelectionState`, clipboard, and fill never see them. A range across open rows renders
    as one overlay segment per run of data tracks. Rejected: detail rows as navigable view rows —
    every selection, paste, and fill path would need a "not a data row" branch.
-3. **Known height only.** `detailHeight: number | (row) => number`, clamped to [1, 10,000] px;
+3. **Known height only.** `detailHeight: number | (row, dataRowIndex) => number`, rounded and clamped to [16, 10,000] px (the row-height bounds);
    taller content scrolls inside the panel with `overscroll-behavior: contain`. Rejected: measured
    height — W6-13 keeps measured auto-height out.
 4. **Open state reuses `ExpandedState`.** `detailExpanded` takes the W6-12 type and its
@@ -77,7 +77,7 @@ renderDetail?: (ctx: DetailRenderCtx<TData>) => ReactNode;  // pass a stable ref
 export type DetailRenderCtx<TData> = { row: TData; rowId: string; viewRowIndex: number; close(): void };
 
 // DataGridSyncProps
-detailHeight?: number | ((row: TData) => number); // default 240; geometry input (recompute phase)
+detailHeight?: number | ((row: TData, dataRowIndex: number) => number); // default 240; geometry input (recompute phase)
 hasDetail?: (row: TData) => boolean;              // default: every loaded row
 detailToggleColumn?: string;                      // default: first visible column (config phase)
 detailExpanded?: ExpandedState;                   // recompute phase
@@ -96,9 +96,10 @@ ariaIndexOf(viewRow: number): number;     // 1-based offset including open detai
 rowTracks(rect: GridRect): { gridRowStart: number; gridRowEnd: number }[]; // data-track runs
 ```
 
-Store state: `detailOpen: Uint8Array | null` in data-index space, rebuilt from `detailExpanded` and
-the row-id map on a data swap (O(n)), updated in O(1) per toggle. The root's geometry builder reads
-it, so a toggle rebuilds one prefix (O(n)).
+Store state: `detailExpanded: ExpandedState` (normalized, keyed by row id). The px of each open detail row lives in a
+per-grid cache (`store/detail-rows.ts`): a map by data index, read on a toggle or new functions, and only for the rows a
+write replaces. The geometry builder in `store/row-heights.ts` reads it, so a toggle rebuilds one prefix (O(n)). The
+internal `_detailAt(viewRow)` returns `{ rowId, open, height }` or null, for the toggle UI.
 
 ## Behavior
 
@@ -115,7 +116,9 @@ it, so a toggle rebuilds one prefix (O(n)).
 - **Selection and CellRef.** Unchanged. `api.scrollTo(ref)` scrolls the data row into view, not its
   detail.
 - **Sort and filter.** Open state is id-keyed and survives sorting; a filtered-out row's detail
-  returns open with the row. A data swap prunes ids not in `data`.
+  returns open with the row. Ids persist like the tree's `expanded` ids: a row that leaves `data` (a server page swap, an
+  unloaded block, a server filter, `hasDetail` false) keeps its id, and the detail returns open with the row. No data
+  change emits `onDetailExpandedChange`; an id swap carries the id to the new one without an emit.
 - **Editing.** Independent: the host edit session stays open while a detail toggles. A key typed in a
   detail never starts or commits a host edit (decision 5).
 - **Clipboard and fill.** Copy, cut, paste, and fill act on data rows only. Copy inside a detail is the
@@ -123,7 +126,7 @@ it, so a toggle rebuilds one prefix (O(n)).
 - **readOnly.** Toggling stays available (view state). The detail content owns its own read-only
   state; `DetailRenderCtx` carries no write API.
 - **Commands and plugins.** `toggleDetail` dispatches like any built-in; consumers can rebind it.
-  Plugins read `detailOpen` through `DataGridReadState`.
+  Plugins read `detailExpanded` and `rowGeometry.detailOf` through `DataGridReadState`.
 - **Nested grids.** A gridcn inside a detail is supported: own provider and store, own instance id;
   global shortcuts and search capture already scope to the focused grid.
 - **Pinned rows, column groups, tree data.** Bands are unaffected; group headers are unaffected; a
@@ -190,7 +193,7 @@ it, so a toggle rebuilds one prefix (O(n)).
 - Unit `row-geometry-detail.test.ts`: unit heights, `detailOf`, `ariaIndexOf`, `indexAt` inside a
   detail returns its owner; clamps and fallbacks.
 - Unit `master-detail.test.tsx`: toggle emits once; controlled echo; "all open" mode; open state
-  survives sort and filter; data swap prunes ids; `hasDetail` false hides the toggle; read-only grid
+  survives sort and filter; ids persist through a data swap; `hasDetail` false hides the toggle; read-only grid
   still toggles; `toggleDetail` key.
 - Unit isolation: `Delete` in a `contenteditable` inside a detail writes nothing to the host; arrow
   keys inside a nested grid move only the nested cursor; `copy` inside a detail does not copy the

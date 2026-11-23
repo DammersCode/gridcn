@@ -170,8 +170,7 @@ describe("variable row heights across grid modes", () => {
     expect(boxOf(rowAt(3)).bottom).toBeGreaterThanOrEqual(gridElement().clientHeight - 1);
   });
 
-  it("pages down to the row the top edge of the pinned-bottom band cuts", async () => {
-    // The band moves the data viewport bottom across a row boundary, so paging by the whole client height lands one row further.
+  it("pages by the rows that fit the viewport minus four, like fixed heights, also with a pinned-bottom band", async () => {
     function Pinned() {
       const { plugin } = useDataGridPinnedRows({ bottomRows: [makeRows(1)[0]] });
       return (
@@ -180,18 +179,25 @@ describe("variable row heights across grid modes", () => {
         </div>
       );
     }
+    // The row that holds px `y` from data row 0.
+    const rowAtY = (y: number) => {
+      let row = 0;
+      for (let top = heightOf(0); top <= y; top += heightOf(++row));
+      return row;
+    };
+    const offsetOf = (row: number) => Array.from({ length: row }, (_, i) => heightOf(i)).reduce((sum, h) => sum + h, 0);
     await render(<Pinned />);
     await expect.poll(() => mountedRows().length).toBeGreaterThan(0);
     await userEvent.click(cellAt(0, "c1"));
-    const bottom = boxOf(gridElement().querySelector<HTMLElement>('[data-grid-pinned-row-band="bottom"] [role="row"]')!).top;
-    const cut = byViewIndex().find((row) => boxOf(row).top <= bottom && boxOf(row).bottom > bottom)!;
+    const { clientHeight } = gridElement();
+    const down = Math.max(1, rowAtY(clientHeight) - 4);
     await userEvent.keyboard("{PageDown}");
     await settle();
-    expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(Number(cut.dataset["gridRowIndex"]));
-    // The cut row starts inside the first page, so PageUp from it reaches row 0.
+    expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(down);
+    const up = Math.max(0, down - Math.max(1, down - rowAtY(Math.max(0, offsetOf(down) - clientHeight)) - 4));
     await userEvent.keyboard("{PageUp}");
     await settle();
-    expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(0);
+    expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(up);
   });
 
   it("keeps the first visible row in place when a row above it shrinks at the end of the scroll range", async () => {

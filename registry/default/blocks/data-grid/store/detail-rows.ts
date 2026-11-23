@@ -2,28 +2,31 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
-import { isGroupRowId, normalizeExpanded, sameExpanded, toggleExpanded } from "./group-state";
+import { expandedTest, isGroupRowId, normalizeExpanded, sameExpanded, toggleExpanded } from "./group-state";
 import { rememberEmitted } from "./group-sync";
+import { sampleDiffers } from "./row-samples";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
+import { dataIndexAt } from "./view-rows";
 
 export const DEFAULT_DETAIL_HEIGHT_PX = 240;
 export const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000";
 
-const SAMPLES = 32;
-
 export type DetailRowsState = {
-  /** The open detail rows by row id, normalized from `detailExpanded` or `defaultDetailExpanded`. */
+  /** The open detail rows by row id, normalized from `detailExpanded` or `defaultDetailExpanded`; ids of rows not in `data` stay and are ignored. */
   detailExpanded: ExpandedState;
   /** Whether `detailExpanded` was passed on the last sync. */
   detailExpandedControlled: boolean;
 };
 
+/** The detail row a view row can open: its row id, whether it is open, and its px. */
+export type DetailAt = { rowId: string; open: boolean; height: number };
+
 type DetailProps = Pick<InternalSyncProps, "detailHeight" | "hasDetail">;
 type Inputs = Pick<DataGridStoreState, "data" | "getRowId" | "dataWrite" | "detailExpanded">;
 type Warn = (key: string, message: () => string) => void;
 
-/** Px of each open detail row by data index, and the ids that opened them; null while none is open. */
-type OpenRows = { px: ReadonlyMap<number, number>; ids: ReadonlySet<string> } | null;
+/** Px of each open detail row by data index; for open ids also the row object it was read from. Null while none is open. */
+type OpenRows = { px: ReadonlyMap<number, number>; byId: ReadonlyMap<string, { row: unknown; px: number }> } | null;
 
 function sameOpen(a: OpenRows, b: OpenRows): boolean {
   if (a === b) return true;
@@ -53,62 +56,52 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     return DEFAULT_DETAIL_HEIGHT_PX;
   };
 
-  // Each sampled id or row reads the new functions against the cached px, like the row-height samples.
+  // Samples only rows that can be open: loaded rows of open ids, or loaded rows outside the closed ids.
   const sampledDiffer = (s: Inputs): boolean => {
-    const cached = (index: number | undefined) => (index === undefined ? 0 : (open?.px.get(index) ?? 0));
+    const cached = (index: number) => open?.px.get(index) ?? 0;
     const { mode, ids } = s.detailExpanded;
     if (mode === "collapsed") {
       if (ids.length === 0) return false;
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
-      const count = Math.min(SAMPLES, ids.length);
-      for (let k = 0; k < count; k++) {
-        const i = index.get(ids[count === ids.length ? k : Math.round((k * (ids.length - 1)) / (SAMPLES - 1))]!);
-        if ((i === undefined ? 0 : pxOf(s.data[i], i)) !== cached(i)) return true;
-      }
-      return false;
+      const at = (k: number) => index.get(ids[k]!);
+      return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => pxOf(s.data[at(k)!], at(k)!) !== cached(at(k)!));
     }
     const closed = new Set(ids);
-    const n = s.data.length;
-    for (let k = 0; k < SAMPLES && n > 0; k++) {
-      const i = Math.round((k * (n - 1)) / (SAMPLES - 1));
-      const row = s.data[i];
-      const px = row === undefined || closed.has(s.getRowId(row, i)) ? 0 : pxOf(row, i);
-      if (px !== cached(i)) return true;
-    }
-    return false;
+    return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i) !== cached(i));
   };
 
-  const read = (s: Inputs): OpenRows => {
+  /** Reads the open rows; with `previous`, a row object that `previous` already read keeps its px. */
+  const read = (s: Inputs, previous: OpenRows, readFrom: readonly unknown[] | null): OpenRows => {
     const { mode, ids } = s.detailExpanded;
     if (mode === "collapsed" && ids.length === 0) return null;
     const px = new Map<number, number>();
-    const opened = new Set<string>();
+    const byId = new Map<string, { row: unknown; px: number }>();
     if (mode === "collapsed") {
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
       for (const id of ids) {
         const i = index.get(id);
-        const detail = i === undefined ? 0 : pxOf(s.data[i], i);
-        if (detail === 0) continue;
-        px.set(i!, detail);
-        opened.add(id);
+        if (i === undefined || s.data[i] === undefined) continue;
+        const row = s.data[i];
+        const kept = previous?.byId.get(id);
+        const detail = kept && kept.row === row ? kept.px : pxOf(row, i);
+        byId.set(id, { row, px: detail });
+        if (detail > 0) px.set(i, detail);
       }
     } else {
       const closed = new Set(ids);
-      // shortcut: "all open" reads every row on each data write, O(n); a touched-row scan like the row heights replaces it when all-open grids stream.
       for (let i = 0; i < s.data.length; i++) {
         const row = s.data[i];
-        if (row === undefined || closed.has(s.getRowId(row, i))) continue;
-        const detail = pxOf(row, i);
+        if (row === undefined) continue;
+        const detail = previous && readFrom?.[i] === row ? (previous.px.get(i) ?? 0) : closed.has(s.getRowId(row, i)) ? 0 : pxOf(row, i);
         if (detail > 0) px.set(i, detail);
       }
     }
-    return px.size > 0 ? { px, ids: opened } : null;
+    return px.size > 0 || byId.size > 0 ? { px, byId } : null;
   };
 
-  const emit = (s: Pick<DataGridStoreState, "detailExpandedControlled" | "onDetailExpandedChange" | "dataWrite">, next: ExpandedState, dataWrite: DataWriteContext | null): void => {
+  const emit = (s: Pick<DataGridStoreState, "detailExpandedControlled" | "onDetailExpandedChange">, next: ExpandedState, dataWrite: DataWriteContext): void => {
     if (s.detailExpandedControlled) rememberEmitted(echo, next);
-    if (dataWrite) emitAfterWrites(dataWrite, () => s.onDetailExpandedChange?.(next));
-    else queueMicrotask(() => emitAfterWrites(s.dataWrite, () => s.onDetailExpandedChange?.(next)));
+    emitAfterWrites(dataWrite, () => s.onDetailExpandedChange?.(next));
   };
 
   return {
@@ -116,35 +109,32 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       return { detailExpanded: normalizeExpanded(init.detailExpanded ?? init.defaultDetailExpanded, onCut), detailExpandedControlled: init.detailExpanded !== undefined };
     },
     /**
-     * The open detail rows for `input`, read again when the data, the open ids, or the functions changed. `pruned` is the open
-     * ids after an id swap renamed some and rows that were open stopped existing or having a detail row; `changed` says whether some px changed.
+     * The open detail rows for `input`: a data write re-reads only the rows it replaced; new open ids, a new `getRowId`, or
+     * new functions read every open row. `renamed` is the open ids after an id swap; `changed` says whether some px changed.
      */
-    openOf(input: Inputs): { open: OpenRows; changed: boolean; pruned: ExpandedState | null } {
-      if (!stale && renames.size === 0 && built && built.data === input.data && built.detailExpanded === input.detailExpanded && built.getRowId === input.getRowId) return { open, changed: false, pruned: null };
+    openOf(input: Inputs): { open: OpenRows; changed: boolean; renamed: ExpandedState | null } {
+      if (!stale && renames.size === 0 && built && built.data === input.data && built.detailExpanded === input.detailExpanded && built.getRowId === input.getRowId) return { open, changed: false, renamed: null };
       let s = input;
       if (renames.size > 0) {
-        const renamedIds = s.detailExpanded.ids.some((id) => renames.has(id)) ? [...new Set(s.detailExpanded.ids.map((id) => renames.get(id) ?? id))] : null;
-        if (renamedIds) s = { ...s, detailExpanded: { mode: s.detailExpanded.mode, ids: renamedIds } };
-        if (open) open = { px: open.px, ids: new Set([...open.ids].map((id) => renames.get(id) ?? id)) };
+        if (s.detailExpanded.ids.some((id) => renames.has(id))) s = { ...s, detailExpanded: { mode: s.detailExpanded.mode, ids: [...new Set(s.detailExpanded.ids.map((id) => renames.get(id) ?? id))] } };
         renames.clear();
       }
-      const next = read(s);
-      const closedIds = s.detailExpanded.mode === "collapsed" && open ? [...open.ids].filter((id) => !next?.ids.has(id)) : [];
-      const gone = new Set(closedIds.filter((id) => s.detailExpanded.ids.includes(id)));
-      const kept = s.detailExpanded === input.detailExpanded ? null : s.detailExpanded;
-      const pruned = gone.size > 0 ? { mode: s.detailExpanded.mode, ids: s.detailExpanded.ids.filter((id) => !gone.has(id)) } : kept;
+      const incremental = !stale && built !== null && built.detailExpanded === input.detailExpanded && built.getRowId === s.getRowId;
+      const next = read(s, incremental ? open : null, incremental ? built!.data : null);
       const changed = !sameOpen(open, next);
       open = next;
-      built = pruned ? { ...s, detailExpanded: pruned } : s;
+      built = s;
       stale = false;
-      return { open, changed, pruned };
+      return { open, changed, renamed: s === input ? null : s.detailExpanded };
     },
     /** Adopts the detail functions of this render; true when the open detail rows must be read again. */
     adopt(props: DetailProps): boolean {
       if (props.detailHeight === height && props.hasDetail === has) return false;
+      const numberChanged = typeof props.detailHeight !== "function" && props.hasDetail === has;
       height = props.detailHeight;
       has = props.hasDetail;
-      if (!built || !sampledDiffer(built)) return false;
+      // A new number is one value for every row, so no sample can miss it.
+      if (!built || !(numberChanged ? open !== null : sampledDiffer(built))) return false;
       stale = true;
       return true;
     },
@@ -154,6 +144,15 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     /** Carries an open id across an id swap; the next read applies it. */
     rename(oldId: string, newId: string): void {
       renames.set(oldId, newId);
+    },
+    /** The detail row that `viewRow` can open, or null for a hole, a group row, or a row whose `hasDetail` is false. */
+    detailAt(s: DataGridStoreState, viewRow: number): DetailAt | null {
+      const i = dataIndexAt(s, viewRow);
+      const row = i === undefined ? undefined : s.data[i];
+      const px = row === undefined ? 0 : pxOf(row, i!);
+      if (px === 0) return null;
+      const rowId = s.getRowId(row, i!);
+      return { rowId, open: expandedTest(s.detailExpanded)(rowId), height: px };
     },
     /** The open detail rows after a sync, with the echo and equality rules of the controlled group props. */
     sync(current: ExpandedState, prop: ExpandedState | undefined): ExpandedState {
@@ -171,8 +170,6 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       lastProp = prop;
       return next;
     },
-    /** Emits an open state the grid wrote: after the outermost write, or in a microtask from inside a write; a controlled grid remembers it as an echo. */
-    emit,
     actions(set: StoreApi<DataGridStoreState>["setState"], get: StoreApi<DataGridStoreState>["getState"], dataWrite: DataWriteContext): Pick<DataGridActions, "setDetailExpanded" | "toggleDetail"> {
       const commit = (requested: ExpandedState): void => {
         const s = get();

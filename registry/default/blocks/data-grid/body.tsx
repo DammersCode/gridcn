@@ -120,7 +120,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowCount = useDataGridRowCount();
   const activeCell = useDataGridActiveCell();
   const hasViewShape = useDataGridSelector((s) => viewShapeOf(s) !== null);
-  // Null without getRowHeight, so a uniform geometry change never re-renders the body.
+  // Null while the rows are uniform (no getRowHeight, no open detail row in view), so a uniform geometry change never re-renders the body.
   const variableGeometry = useDataGridSelector((s) => (s.rowGeometry.uniform === null ? s.rowGeometry : null));
   // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
   // the pinned-bottom band shrinks the window's bottom edge the same way.

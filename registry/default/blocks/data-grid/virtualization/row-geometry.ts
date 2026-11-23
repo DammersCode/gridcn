@@ -1,7 +1,7 @@
-/** Vertical layout of the data rows in view order. */
+/** Vertical layout of the data rows in view order, each with its open detail row. */
 export type RowGeometry = {
   count: number;
-  /** Px of all data rows; equals `offsetOf(count)`. */
+  /** Px of all data rows and their open detail rows; equals `offsetOf(count)`. */
   total: number;
   /** The fixed row height, or null when rows differ. */
   uniform: number | null;
