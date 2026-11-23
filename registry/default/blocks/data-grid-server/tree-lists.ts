@@ -55,7 +55,7 @@ type Frame<TData> = { list: GroupList<TData>; offset: number; end: number; paren
 
 /**
  * Lays the open tree lists out as view rows, depth first without recursion. A parent's list that is not loaded shows as
- * placeholder rows sized by `hasChildren`; a failed list leaves its parent closed. A row whose id is already on the path of
+ * placeholder rows sized by `hasChildren`; a failed list without a loaded block leaves its parent closed. A row whose id is already on the path of
  * its list is refused with one warning, so two lists that hold each other cannot make the walk endless.
  */
 export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLayoutOptions<TData>): GroupView<TData> & { tree: ServerTreeLayout } {
@@ -119,7 +119,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     const count = childList?.count ?? hintOf(options, row!, warn);
     const opens = count > 0 && openable(id, stack.length, warn);
     const shown = opens && (openAll || isOpen(id)) ? statusOf(treeListId(id)) : undefined;
-    const open = opens && (openAll || isOpen(id)) && shown !== "failed";
+    const open = opens && (openAll || isOpen(id)) && !(shown === "failed" && !childList?.blocks.size);
     expandable.push(opens ? 1 : 0);
     expanded.push(open ? 1 : 0);
     status.push(shown);

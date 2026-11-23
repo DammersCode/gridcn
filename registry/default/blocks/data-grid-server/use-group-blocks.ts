@@ -54,6 +54,8 @@ function createEngine<TData>() {
     pumpTimer: null as ReturnType<typeof setTimeout> | null,
     warned: new Set<string>(),
     holding: false,
+    /** The open parents after the closes that failures sent since `expanded` last changed, so two failures in one tick both close. */
+    closing: null as ExpandedState | null,
     /** Rows a user wrote while the view was held; the answers asked for before the write keep the written values. */
     heldEdits: new Set<string>(),
     /** Local copies of rows that were saving when the store was dropped; an answer asked for before the save settles keeps them. */
@@ -238,8 +240,11 @@ export function useGroupBlocks<TData, TCursor = never>(
 
   const fail = (key: string, list: GroupList<TData>, error: unknown) => {
     getEngine().failed.set(key, { listId: list.id, error: error ?? new Error("fetchRows rejected") });
-    const closed = closeFailedParent(live.current.expanded, list.id);
-    if (closed) live.current.setExpanded(closed);
+    const closed = list.blocks.size === 0 ? closeFailedParent(getEngine().closing ?? live.current.expanded, list.id) : null;
+    if (closed) {
+      getEngine().closing = closed;
+      live.current.setExpanded(closed);
+    }
     syncError();
     const { onError } = live.current.options;
     if (onError) isolate("onError", () => onError(error));
@@ -655,6 +660,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (!getEngine().store) return;
     if (shownPage.current !== pages?.page && shownRows.current > 0 && live.current.options.enableHold !== false) getEngine().holding = true;
     shownPage.current = pages?.page;
+    getEngine().closing = null;
     clearOpenFailures(getEngine().failed, expandedTest(expanded));
     apiRef.current.publish();
     apiRef.current.pumpSoon(true);

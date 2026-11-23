@@ -93,6 +93,58 @@ describe("a server tree in scroll mode", () => {
     expect(t.result.current.error).toBeNull();
   });
 
+  it("keeps the loaded children of an open parent on screen when a later request of its list fails", async () => {
+    let fail = false;
+    const server = fakeTreeServer(treeRowsOf(4), { hold: (request) => request.tree?.parentId === "r2" && fail });
+    const onExpandedChange = vi.fn();
+    const t = mount(server, { defaultExpanded: open("r2"), onExpandedChange });
+    t.show(0, 10);
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r1", "r2", "r2.c0", "r2.c1", "r2.c2", "r3"]));
+    fail = true;
+    act(() => t.result.current.refresh());
+    await waitFor(() => expect(server.parked).toHaveLength(1));
+    act(() => server.release(new Error("down")));
+    await waitFor(() => expect(t.result.current.error).toBeInstanceOf(Error));
+    await waitFor(() => expect(t.tree().status[2]).toBe("failed"));
+    expect(t.ids()).toEqual(["r0", "r1", "r2", "r2.c0", "r2.c1", "r2.c2", "r3"]);
+    expect(t.tree().expanded[2]).toBe(1);
+    expect(onExpandedChange).not.toHaveBeenCalled();
+  });
+
+  it("closes every parent whose list failed in the same tick", async () => {
+    const server = fakeTreeServer(treeRowsOf(4), { hold: (request) => request.tree?.parentId !== null });
+    const onExpandedChange = vi.fn();
+    const t = mount(server, { defaultExpanded: open("r0", "r2"), onExpandedChange });
+    t.show(0, 12);
+    await waitFor(() => expect(server.parked).toHaveLength(2));
+    act(() => server.release(new Error("down")));
+    await waitFor(() => expect(t.view().expanded).toEqual(open()));
+    expect(onExpandedChange).toHaveBeenLastCalledWith(open());
+    expect(t.ids()).toEqual(["r0", "r1", "r2", "r3"]);
+  });
+
+  it("holds the old rows across a sort change until the roots and the open children in view land", async () => {
+    let parking = false;
+    const server = fakeTreeServer(treeRowsOf(4), { hold: () => parking });
+    const t = mount(server, { defaultExpanded: open("r0") });
+    t.show(0, 10);
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1", "r2", "r3"]));
+    const shown = t.ids();
+    parking = true;
+    act(() => t.view().onSortChange?.([{ columnId: "n", direction: "desc" }]));
+    await waitFor(() => expect(server.parked.map((gate) => gate.request.tree?.parentId)).toEqual([null]));
+    expect(t.view().serverHeld).toBe(true);
+    act(() => server.release());
+    await waitFor(() => expect(server.parked.map((gate) => gate.request.tree?.parentId)).toEqual(["r0"]));
+    expect(t.ids()).toEqual(shown);
+    expect(t.view().serverHeld).toBe(true);
+    parking = false;
+    act(() => server.release());
+    await waitFor(() => expect(t.view().serverHeld).toBeUndefined());
+    expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1", "r2", "r3"]);
+    expect(server.calls.at(-1)?.spec.sorts).toEqual([{ columnId: "n", direction: "desc" }]);
+  });
+
   it("asks a failed list again when its parent opens again", async () => {
     let fail = true;
     const server = fakeTreeServer(treeRowsOf(4), { hold: (request) => request.tree?.parentId === "r2" && fail });
