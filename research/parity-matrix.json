@@ -702,6 +702,71 @@
       }
     },
     {
+      "id": "row-heights",
+      "feature": "Variable row heights",
+      "options": [
+        "getRowHeight"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        }
+      }
+    },
+    {
       "id": "server-pivot",
       "feature": "Pivot",
       "options": [
