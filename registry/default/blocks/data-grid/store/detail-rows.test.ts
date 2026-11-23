@@ -42,6 +42,24 @@ describe("detail rows in the store", () => {
     expect(built).toBe(0);
   });
 
+  it("builds no row id map for new inline detail functions while no row id is open", () => {
+    const grid = makeStore({ defaultData: undefined, data: makeRows(6), hasDetail: () => true });
+    const resolve = vi.spyOn(grid.state().dataWrite.rowIndexCache, "resolve");
+    grid.sync({ defaultData: undefined, data: makeRows(6), hasDetail: () => true, detailHeight: () => 90 });
+    grid.sync({ defaultData: undefined, data: makeRows(6), hasDetail: () => true, detailHeight: () => 90 });
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it("keeps a detail row open across an id swap and emits the new id", async () => {
+    const onDetailExpandedChange = vi.fn();
+    const grid = makeStore({ defaultDetailExpanded: open("r1"), onDetailExpandedChange });
+    grid.actions().replaceRowId("r1", { id: "s1", n: 1 });
+    expect(grid.state().detailExpanded).toEqual(open("s1"));
+    expect(grid.state().rowGeometry.detailOf(1)).toBe(DEFAULT_DETAIL_HEIGHT_PX);
+    await Promise.resolve();
+    expect(onDetailExpandedChange.mock.calls).toEqual([[open("s1")]]);
+  });
+
   it("opens and closes a detail row by toggleDetail and emits each change once", () => {
     const onDetailExpandedChange = vi.fn();
     const grid = makeStore({ onDetailExpandedChange });

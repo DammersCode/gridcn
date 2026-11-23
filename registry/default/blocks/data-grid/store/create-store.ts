@@ -703,7 +703,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       carryRows,
       remapEditing,
       endEditSession,
-      renameRowKeys: rowValidation.renameRow,
+      renameRowKeys: (oldId, newId) => { rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
     });
     const { _deleteCellsById, _commitCellEdit, _commitChange, _skipRowAction, _commitActivation, ...otherWriteActions } = dataWriteActions;
     const publicWriteActions = {

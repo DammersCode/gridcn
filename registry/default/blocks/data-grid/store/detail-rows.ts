@@ -41,6 +41,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   let open: OpenRows = null;
   let built: Inputs | null = null;
   let stale = true;
+  /** Row ids an id swap replaced since the last read: old id to new id. */
+  const renames = new Map<string, string>();
   const onCut = () => warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE);
 
   const pxOf = (row: unknown, index: number): number => {
@@ -56,6 +58,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     const cached = (index: number | undefined) => (index === undefined ? 0 : (open?.px.get(index) ?? 0));
     const { mode, ids } = s.detailExpanded;
     if (mode === "collapsed") {
+      if (ids.length === 0) return false;
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
       const count = Math.min(SAMPLES, ids.length);
       for (let k = 0; k < count; k++) {
@@ -102,10 +105,10 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     return px.size > 0 ? { px, ids: opened } : null;
   };
 
-  const emit = (s: Pick<DataGridStoreState, "detailExpandedControlled" | "onDetailExpandedChange">, next: ExpandedState, dataWrite: DataWriteContext | null): void => {
+  const emit = (s: Pick<DataGridStoreState, "detailExpandedControlled" | "onDetailExpandedChange" | "dataWrite">, next: ExpandedState, dataWrite: DataWriteContext | null): void => {
     if (s.detailExpandedControlled) rememberEmitted(echo, next);
     if (dataWrite) emitAfterWrites(dataWrite, () => s.onDetailExpandedChange?.(next));
-    else queueMicrotask(() => s.onDetailExpandedChange?.(next));
+    else queueMicrotask(() => emitAfterWrites(s.dataWrite, () => s.onDetailExpandedChange?.(next)));
   };
 
   return {
@@ -113,15 +116,23 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       return { detailExpanded: normalizeExpanded(init.detailExpanded ?? init.defaultDetailExpanded, onCut), detailExpandedControlled: init.detailExpanded !== undefined };
     },
     /**
-     * The open detail rows for `s`, read again when the data, the open ids, or the functions changed. `pruned` drops the ids
-     * of rows that were open and stopped existing or having a detail row, and `changed` says whether some px changed.
+     * The open detail rows for `input`, read again when the data, the open ids, or the functions changed. `pruned` is the open
+     * ids after an id swap renamed some and rows that were open stopped existing or having a detail row; `changed` says whether some px changed.
      */
-    openOf(s: Inputs): { open: OpenRows; changed: boolean; pruned: ExpandedState | null } {
-      if (!stale && built && built.data === s.data && built.detailExpanded === s.detailExpanded && built.getRowId === s.getRowId) return { open, changed: false, pruned: null };
+    openOf(input: Inputs): { open: OpenRows; changed: boolean; pruned: ExpandedState | null } {
+      if (!stale && renames.size === 0 && built && built.data === input.data && built.detailExpanded === input.detailExpanded && built.getRowId === input.getRowId) return { open, changed: false, pruned: null };
+      let s = input;
+      if (renames.size > 0) {
+        const renamedIds = s.detailExpanded.ids.some((id) => renames.has(id)) ? [...new Set(s.detailExpanded.ids.map((id) => renames.get(id) ?? id))] : null;
+        if (renamedIds) s = { ...s, detailExpanded: { mode: s.detailExpanded.mode, ids: renamedIds } };
+        if (open) open = { px: open.px, ids: new Set([...open.ids].map((id) => renames.get(id) ?? id)) };
+        renames.clear();
+      }
       const next = read(s);
       const closedIds = s.detailExpanded.mode === "collapsed" && open ? [...open.ids].filter((id) => !next?.ids.has(id)) : [];
       const gone = new Set(closedIds.filter((id) => s.detailExpanded.ids.includes(id)));
-      const pruned = gone.size > 0 ? { mode: s.detailExpanded.mode, ids: s.detailExpanded.ids.filter((id) => !gone.has(id)) } : null;
+      const kept = s.detailExpanded === input.detailExpanded ? null : s.detailExpanded;
+      const pruned = gone.size > 0 ? { mode: s.detailExpanded.mode, ids: s.detailExpanded.ids.filter((id) => !gone.has(id)) } : kept;
       const changed = !sameOpen(open, next);
       open = next;
       built = pruned ? { ...s, detailExpanded: pruned } : s;
@@ -139,6 +150,10 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     },
     refresh(): void {
       stale = true;
+    },
+    /** Carries an open id across an id swap; the next read applies it. */
+    rename(oldId: string, newId: string): void {
+      renames.set(oldId, newId);
     },
     /** The open detail rows after a sync, with the echo and equality rules of the controlled group props. */
     sync(current: ExpandedState, prop: ExpandedState | undefined): ExpandedState {
