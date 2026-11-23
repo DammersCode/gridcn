@@ -142,8 +142,11 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
       }
       commitExpanded(next);
       // A filter holds every kept tree parent open, so its toggle shows no change to announce.
-      if (!node && s.filterState.length === 0) set((s2) => treeToggleAnnouncement(s2, groupId, opens));
-      if (!node) return;
+      if (!node) {
+        const announced = s.filterState.length === 0 ? treeToggleAnnouncement(get(), groupId, opens) : null;
+        if (announced) set({ liveAnnouncement: announced });
+        return;
+      }
       set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, opens ? "groupExpanded" : "groupCollapsed", node.count, false, groupAnnouncementLabel(s2, node)) }));
     },
     expandAll() {

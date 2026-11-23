@@ -85,8 +85,9 @@ describe("the tree column cell", () => {
     expect(await violations()).toEqual([]);
   });
 
-  it("toggles on a click, announces it, keeps the cursor on the clicked row, and never opens the editor", async () => {
-    await render(<Fixture />);
+  it("toggles on a click, announces it, keeps the cursor on the clicked row, and never opens the editor or reports a cell click", async () => {
+    const onCellClick = vi.fn();
+    await render(<Fixture props={{ onCellClick }} />);
     await shown();
     await userEvent.click(toggleOf("Beta")!);
     await expect.poll(() => treeCell("Beta")!.getAttribute("aria-expanded")).toBe("true");
@@ -99,6 +100,9 @@ describe("the tree column cell", () => {
     await userEvent.click(toggleOf("Beta")!);
     await expect.poll(liveText).toBe("Beta collapsed");
     expect(treeCell("Banana")).toBeUndefined();
+    expect(onCellClick).not.toHaveBeenCalled();
+    await userEvent.click(textOf("Beta"));
+    expect(onCellClick).toHaveBeenCalledTimes(1);
   });
 
   it("keeps Enter and Space for the editor on the active tree cell", async () => {
@@ -109,6 +113,21 @@ describe("the tree column cell", () => {
     await expect.poll(() => document.querySelector("[data-editing]")).not.toBeNull();
     expect(cells("name")).toHaveLength(3);
   });
+
+  for (const dir of ["ltr", "rtl"] as const) {
+    it(`opens the editor of an indented row with its text on the display text (${dir})`, async () => {
+      await render(<Fixture dir={dir} props={{ defaultExpanded: { mode: "collapsed", ids: ["a"] } }} />);
+      await expect.poll(() => treeCell("Apple")).toBeDefined();
+      await settle();
+      const shownText = textOf("Apple").getBoundingClientRect();
+      await userEvent.click(textOf("Apple"));
+      await userEvent.keyboard("{Enter}");
+      const input = await vi.waitFor(() => document.querySelector<HTMLInputElement>("[data-editing] input")!);
+      const box = input.getBoundingClientRect();
+      if (dir === "ltr") expect(Math.abs(box.left - shownText.left)).toBeLessThanOrEqual(1);
+      else expect(Math.abs(box.right - shownText.right)).toBeLessThanOrEqual(1);
+    });
+  }
 
   it("disables the toggle while a filter holds the parents open", async () => {
     await render(<Fixture props={{ defaultFilterState: [{ columnId: "name", operator: "equals", value: "Axe" }] }} />);
@@ -195,7 +214,7 @@ describe("paint parity of the tree cell", () => {
       { name: "keyboard focus moved", apply: () => userEvent.keyboard("{ArrowDown}") },
     ];
     // A selected marker paints the selection tint itself: the overlay does not reach the marker column.
-    await expectNoPaintMismatch(grid, states, { allow: `${DEFAULT_ALLOW}, [data-grid-marker-cell]` });
+    await expectNoPaintMismatch(grid, states, { allow: `${DEFAULT_ALLOW}, [data-grid-marker-cell][data-row-selected]` });
   });
 });
 

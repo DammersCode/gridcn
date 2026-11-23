@@ -203,15 +203,15 @@ export type DataGridKeybindingsLabels = {
   actions: Partial<Record<GridAction | (string & {}), string>>;
 };
 
-/** Row-grouping strings: the group row toggle, the menu items, and the announcements. */
+/** Row-grouping strings: the group row and tree parent toggle, the menu items, and the announcements. */
 export type DataGridGroupingLabels = {
   /** Menu item that groups the rows by `column`. */
   groupBy: (column: string) => string;
   /** Menu item that removes `column` from the group columns. */
   ungroup: (column: string) => string;
-  /** Accessible name of the toggle on a closed group row; `label` is the group's label. */
+  /** Accessible name of the toggle on a closed group row or tree parent; `label` is the group's label or the parent's tree column text. */
   expand: (label: string) => string;
-  /** Accessible name of the toggle on an open group row. */
+  /** Accessible name of the toggle on an open group row or tree parent. */
   collapse: (label: string) => string;
   expandAll: string;
   collapseAll: string;
@@ -223,9 +223,9 @@ export type DataGridGroupingLabels = {
   groupName: (column: string, label: string) => string;
   /** Text of a group row, such as "Role: Admin (34)"; `count` is the rows of the group. */
   rowLabel: (column: string, label: string, count: number) => string;
-  /** Polite announcement after a group opens; `count` is the rows of the group. */
+  /** Polite announcement after a group or tree parent opens; `count` is the rows of the group or the children of the parent. */
   expanded: (label: string, count: number) => string;
-  /** Polite announcement after a group closes. */
+  /** Polite announcement after a group or tree parent closes. */
   collapsed: (label: string) => string;
   /** Announcement when a group stays closed because 10,000 groups are open already. */
   tooManyOpen: string;

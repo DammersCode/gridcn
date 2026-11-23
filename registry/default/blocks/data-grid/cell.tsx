@@ -245,6 +245,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const onClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
       interaction.onCellClick(coord, event);
+      // A tree toggle press opens or closes the row; the consumer never sees it as a cell click.
+      if ((event.target as Element).closest("[data-grid-tree-toggle]")) return;
       // Pure notification, fired alongside whatever the click already resolved to (select/toggle) —
       // never gated on it. Read off the store at click time (no prop threading), so a callback
       // identity change re-renders no cell. Skeleton/pinned-row cells don't reach here (this handler
