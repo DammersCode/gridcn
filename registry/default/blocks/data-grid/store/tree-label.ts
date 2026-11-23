@@ -42,15 +42,22 @@ export function treeToggleAnnouncement(s: DataGridStoreState, rowId: string, ope
   return nextAnnouncement(s.liveAnnouncement, opened ? "groupExpanded" : "groupCollapsed", count, false, rowLabelOf(s, rowId));
 }
 
-/** The name of the first server group or server tree parent whose rows failed to load since `prev`. */
+/** The names of the server group, or of every server tree parent shown before, whose rows failed to load since `prev`. */
 export function newlyFailedLabel(state: DataGridStoreState, prev: DataGridStoreState): string | undefined {
   const group = newlyFailedGroup(state, prev);
   if (group) return groupAnnouncementLabel(state, group);
   const tree = state.groupMode === "server" ? state.serverGroupLayout?.tree : undefined;
   const before = prev.serverGroupLayout?.tree;
   if (!tree || tree === before) return undefined;
-  const failedBefore = new Set<string>();
-  before?.status.forEach((status, row) => status === "failed" && prev.data[row] !== undefined && failedBefore.add(prev.getRowId(prev.data[row], row)));
-  const row = tree.status.findIndex((status, at) => status === "failed" && state.data[at] !== undefined && !failedBefore.has(state.getRowId(state.data[at], at)));
-  return row === -1 ? undefined : treeRowLabel(state, state.data[row]);
+  const failed: number[] = [];
+  tree.status.forEach((status, row) => status === "failed" && state.data[row] !== undefined && failed.push(row));
+  if (failed.length === 0) return undefined;
+  // A parent counts only if the previous layout showed it unfailed, so a page that comes back does not announce again.
+  const shownBefore = new Map<string, unknown>();
+  before?.status.forEach((status, row) => prev.data[row] !== undefined && shownBefore.set(prev.getRowId(prev.data[row], row), status));
+  const labels = failed.filter((row) => {
+    const id = state.getRowId(state.data[row], row);
+    return shownBefore.has(id) && shownBefore.get(id) !== "failed";
+  });
+  return labels.length === 0 ? undefined : labels.map((row) => treeRowLabel(state, state.data[row])).join(", ");
 }
