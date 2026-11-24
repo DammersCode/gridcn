@@ -75,7 +75,7 @@ When a parent closes over the active cell, the active cell moves to that parent.
 
 A sort orders the rows among their siblings. Each child stays under its parent. Header sort and `setSorts` work as on a flat grid.
 
-A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off, and ArrowLeft and ArrowRight move the active cell. When the filter clears, the grid shows your expanded state again. A parent that matches shows without its children unless a child also matches.
+A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off, and their tooltip and description read `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, the grid shows your expanded state again. A parent that matches shows without its children unless a child also matches.
 
 Quick search never filters, so it finds only the rows in view. Call `reveal(rowId)` to bring a match under a closed parent into view.
 
@@ -108,7 +108,7 @@ With `pageSize` set, a page holds `pageSize` top-level rows with the rows opened
 
 `useDataGridServerRows` loads a tree from your server when you give it `getParentId` and `hasChildren`, and `spec.groupBy` is empty. Each request asks for one list: the top-level rows, or the children of one parent.
 
-- The request carries `tree: { parentId }`. `parentId` is `null` for the top-level rows. It is untrusted input of at most 1,024 characters.
+- The request carries `tree: { parentId }`. `parentId` is `null` for the top-level rows. The grid sends at most 1,024 characters, because a row with a longer id never opens.
 - The answer is a rows answer: the `rows` of that one list and its `totalRowCount`.
 - `hasChildren(row)` returns `false` or `undefined` for a leaf, `true` for a parent, or the number of children of the parent. A number sizes the placeholder rows until the children load.
 - The `sort`, `filter`, and `search` of the spec apply to every level. Under a filter, the server returns at every level the rows that match or hold a match. The grid holds their parents open.
@@ -171,7 +171,7 @@ On a server tree:
 - `expandAll()` reports `{ ok: false, reason: "server-groups" }`. Under `mode: "expanded"`, every parent stays closed. `reveal` does nothing.
 - An insert, a duplicate, a delete, and a move report the reason `server-groups`.
 - "All matching" counts the rows in the view: the loaded rows and the placeholder rows of the open lists.
-- The query layer answers a `tree` request with `unsupported`. Write the children query in your own `fetchRows`.
+- The query layer answers a `tree` request with `unsupported`. Write the children query in your own server handler. Read the id there with `parseTreeParent(body)` and pass it to the query as a parameter. Give the query the tenant filter of the top-level query. See [parseTreeParent](/docs/contracts/server-rows-contract#parse-tree-parent).
 
 ## Limits [#limits]
 

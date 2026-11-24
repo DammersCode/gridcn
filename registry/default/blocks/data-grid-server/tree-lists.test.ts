@@ -67,6 +67,33 @@ describe("tree lists", () => {
     ]);
   });
 
+  it("leaves the refused rows of the top list out of its set size", () => {
+    const store = storeOf();
+    land(store, null, [{ id: "a" }, { id: "a" }, { id: "a" }]);
+    const laid = layoutTreeView(store, options());
+    expect(laid.data.map((row) => row?.id)).toEqual(["a"]);
+    expect([laid.tree.posInSet[0], laid.tree.setSize[0]]).toEqual([1, 1]);
+  });
+
+  it("leaves a sibling that an earlier sibling's subtree shows out of the set size", () => {
+    const store = storeOf();
+    land(store, null, [{ id: "P", kids: 2 }]);
+    land(store, "P", [{ id: "c1", kids: 1 }, { id: "c2" }]);
+    land(store, "c1", [{ id: "c2" }]);
+    const laid = layoutTreeView(store, options());
+    expect(laid.data.map((row) => row?.id)).toEqual(["P", "c1", "c2"]);
+    expect([...laid.tree.setSize]).toEqual([1, 1, 1]);
+  });
+
+  it("warns once with the fix when hasChildren answers with a promise, and shows the row as a leaf", () => {
+    const store = storeOf();
+    const warn = vi.fn();
+    land(store, null, [{ id: "a" }]);
+    const laid = layoutTreeView(store, options({ warn, hasChildren: () => Promise.resolve(true) }));
+    expect(laid.tree.expandable[0]).toBe(0);
+    expect(warn).toHaveBeenCalledWith("has-children-promise", expect.stringContaining("Return a boolean or a count synchronously"));
+  });
+
   it("counts the children of a parent: the landed count, the hasChildren number, or -1 for true", () => {
     const store = storeOf();
     land(store, null, [{ id: "a", kids: 2 }, { id: "b", kids: 3 }, { id: "c" }]);
@@ -86,7 +113,7 @@ describe("tree lists", () => {
     expect(laid.data).toHaveLength(MAX_TREE_DEPTH);
     expect(laid.tree.level[MAX_TREE_DEPTH - 1]).toBe(MAX_TREE_DEPTH);
     expect(laid.tree.expandable[MAX_TREE_DEPTH - 1]).toBe(0);
-    expect(warn).toHaveBeenCalledWith("tree-depth", expect.any(String));
+    expect(warn).toHaveBeenCalledWith("tree-depth", expect.stringContaining("Keep the tree at 256 levels or fewer"));
   });
 
   it("shows a row with an over-long id as a leaf", () => {
@@ -94,7 +121,7 @@ describe("tree lists", () => {
     const warn = vi.fn();
     land(store, null, [{ id: "x".repeat(MAX_PARENT_ID_LENGTH + 1), kids: 2 }]);
     expect(layoutTreeView(store, options({ warn })).tree.expandable[0]).toBe(0);
-    expect(warn).toHaveBeenCalledWith("tree-id-length", expect.any(String));
+    expect(warn).toHaveBeenCalledWith("tree-id-length", expect.stringContaining("Keep the row ids of parents at 1024 characters or fewer"));
   });
 
   it("opens every parent while openAll is set and leaves a failed list's parent closed", () => {
@@ -112,7 +139,7 @@ describe("tree lists", () => {
     land(store, null, [{ id: "a" }]);
     const laid = layoutTreeView(store, options({ warn, hasChildren: () => { throw new Error("boom"); } }));
     expect(laid.tree.expandable[0]).toBe(0);
-    expect(warn).toHaveBeenCalledWith("has-children", expect.stringContaining("boom"));
+    expect(warn).toHaveBeenCalledWith("has-children", expect.stringContaining("boom. Catch the error inside hasChildren and return false or a count"));
   });
 
   it("keeps a row with a child list when its block is evicted, and drops the others", () => {

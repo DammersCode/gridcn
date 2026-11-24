@@ -60,5 +60,9 @@ export function newlyFailedLabel(state: DataGridStoreState, prev: DataGridStoreS
     const seen = shownBefore.get(state.getRowId(state.data[row], row));
     return seen !== undefined && seen !== failureAt(tree, row);
   });
-  return labels.length === 0 ? undefined : labels.map((row) => treeRowLabel(state, state.data[row])).join(", ");
+  if (labels.length === 0) return undefined;
+  const names = labels.slice(0, MAX_ANNOUNCED_NAMES).map((row) => treeRowLabel(state, state.data[row])).join(", ");
+  return labels.length > MAX_ANNOUNCED_NAMES ? `${names} ${state.labels.io.checkAndMore(labels.length - MAX_ANNOUNCED_NAMES)}` : names;
 }
+
+const MAX_ANNOUNCED_NAMES = 3;

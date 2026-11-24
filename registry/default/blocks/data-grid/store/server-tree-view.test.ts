@@ -104,6 +104,12 @@ describe("server tree view", () => {
     expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "a, c" });
   });
 
+  it("names at most 3 newly failed parents and counts the rest", () => {
+    const { store, state } = make();
+    store.setState({ serverGroupLayout: layout(tree({ status: ["failed", "failed", "failed", "failed", undefined] })) });
+    expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "a, b, c and 1 more" });
+  });
+
   it("does not announce a failed parent again when it comes back with a page", () => {
     const { store, state } = make();
     const before = state().liveAnnouncement;

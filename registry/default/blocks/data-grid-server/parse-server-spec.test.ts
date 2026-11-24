@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ServerSpecError, parseGroupPath, parseServerSpec } from "./parse-server-spec";
+import { ServerSpecError, parseGroupPath, parseServerSpec, parseTreeParent } from "./parse-server-spec";
 
 const columns = ["name", "age", "status"];
 const parse = (input: unknown, extra = {}) => parseServerSpec(input, { columns, ...extra });
@@ -215,5 +215,19 @@ describe("parseGroupPath", () => {
   it("answers an ungrouped spec with the rows of the whole result", () => {
     expect(parseGroupPath(undefined, parse({}))).toEqual({ groupPath: [], childKind: "rows" });
     expect(() => parseGroupPath({ groupPath: [{ columnId: "name", key: "a" }] }, parse({}))).toThrow(/longer/);
+  });
+});
+
+describe("parseTreeParent", () => {
+  it("reads null or an absent tree as the roots and returns a parent id", () => {
+    expect(parseTreeParent({})).toBeNull();
+    expect(parseTreeParent({ tree: { parentId: null } })).toBeNull();
+    expect(parseTreeParent({ tree: { parentId: "r1" } })).toBe("r1");
+    expect(parseTreeParent({ tree: { parentId: "x".repeat(1024) } })).toHaveLength(1024);
+  });
+
+  it("refuses a parent id that is not a non-empty string of at most 1,024 characters", () => {
+    for (const tree of [{ parentId: 7 }, { parentId: { id: "r1" } }, { parentId: "" }, {}, "r1"]) expect(() => parseTreeParent({ tree })).toThrow(ServerSpecError);
+    expect(() => parseTreeParent({ tree: { parentId: "x".repeat(1025) } })).toThrow("tree.parentId: is longer than 1024");
   });
 });

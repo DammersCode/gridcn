@@ -23,7 +23,8 @@ const sorts = [{ columnId: "name", direction: "asc" as const }];
 const rowId = (i: number) => rows[i]!.id;
 
 describe("tree view at 100k rows, 10k parents", () => {
-  const flatMs = bestMs(() => buildViewIndex(ROW_COUNT, accessor, { sorts, filters: [] }), 3);
+  // Measured inside each test, so a core switch between collection and the test does not skew the reference.
+  const flatMs = () => bestMs(() => buildViewIndex(ROW_COUNT, accessor, { sorts, filters: [] }), 3);
   const siblings = buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] });
 
   it("builds within 1.3 same-run flat builds", ({ annotate }) => {
@@ -53,12 +54,14 @@ describe("tree view at 100k rows, 10k parents", () => {
 
   it("toggles one parent within the budget (floor 8 ms, same-run reference)", () => {
     const toggled = { mode: "collapsed" as const, ids: ["r1"] };
+    const reference = flatMs();
     const ms = bestMs(() => flattenTree(siblings, toggled, rowId), 10);
-    expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference: flatMs }));
+    expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference }));
   });
 
   it("expands all within the budget (floor 12 ms, same-run reference)", () => {
+    const reference = flatMs();
     const ms = bestMs(() => flattenTree(siblings, { mode: "expanded", ids: [] }, rowId), 10);
-    expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference: flatMs }));
+    expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference }));
   });
 });

@@ -220,6 +220,7 @@ describe("a server tree in scroll mode", () => {
     t.show(0, 10);
     await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1"]));
     expect(warn.mock.calls.filter(([message]) => String(message).includes("names another parent"))).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Answer with the children of tree.parentId only, or fix getParentId"));
   });
 
   it("counts the rows it received for an answer without totalRowCount, after one warning", async () => {

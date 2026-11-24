@@ -2,6 +2,7 @@ import { page } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid } from "../data-grid";
+import { budget } from "./perf-budget.test-helper";
 import { columns, makeRows, measureScrollFps, type Row } from "./perf-probe.test-helper";
 import "@/app/global.css";
 
@@ -36,7 +37,8 @@ describe("variable row heights scroll FPS", () => {
     const uniform = await bestRatio();
     const variable = await bestRatio(mixedHeight);
     await annotate(`uniform ${JSON.stringify(uniform)} variable ${JSON.stringify(variable)}`);
-    expect(variable.ratio).toBeGreaterThanOrEqual(0.06);
+    // One full-swap step takes at most 1 / 0.06 near-idle steps of the same run, and never slower than the 15 fps bar of perf.browser.test.
+    expect(1000 / variable.swap).toBeLessThanOrEqual(budget({ floor: 0, cap: 1000 / 15, k: 1 / 0.06, reference: 1000 / variable.idle }));
     // The variable grid mounts about half the rows of the uniform one (measured 1.5x its full-swap FPS), so a 2x regression drops below this bound.
     expect(variable.swap).toBeGreaterThanOrEqual(uniform.swap * 0.9);
   });

@@ -1,6 +1,7 @@
 import type { FilterGroup, FilterNode, FilterOperator, FilterOperatorInput, FilterSpec, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupKey, GroupPathSegment, ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, isBuiltInOperator } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MAX_PARENT_ID_LENGTH } from "./tree-lists";
 
 /** What a request may do with one column. Every field is optional. */
 export type ServerSpecColumnRules = {
@@ -113,6 +114,23 @@ export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limi
   const childKind = groupPath.length < groupBy.length ? "groups" : "rows";
   if (body.childKind !== undefined && body.childKind !== childKind) throw new ServerSpecError("childKind", `must be "${childKind}" for a path of ${groupPath.length} of ${groupBy.length} levels`);
   return { groupPath, childKind };
+}
+
+/**
+ * Reads the `tree.parentId` of a tree request, or throws {@link ServerSpecError}: `null` or an absent `tree` reads the roots, else a
+ * non-empty string of at most 1,024 characters. Pass the id to your query as a parameter, and scope the children query to the tenant as the top-level query.
+ *
+ * @example
+ * const parentId = parseTreeParent(body);
+ */
+export function parseTreeParent(input: unknown): string | null {
+  const tree = isRecord(input) ? (input as { tree?: unknown }).tree : undefined;
+  if (tree === undefined || tree === null) return null;
+  const parentId = isRecord(tree) ? (tree as { parentId?: unknown }).parentId : undefined;
+  if (parentId === null) return null;
+  if (typeof parentId !== "string" || parentId === "") throw new ServerSpecError("tree.parentId", "must be null or a non-empty string");
+  if (parentId.length > MAX_PARENT_ID_LENGTH) throw new ServerSpecError("tree.parentId", `is longer than ${MAX_PARENT_ID_LENGTH}`);
+  return parentId;
 }
 
 function parseFilterJoin(value: unknown): "and" | "or" {

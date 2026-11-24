@@ -286,6 +286,17 @@ describe("matchKeymap - other actions", () => {
     expect(matchKeymap(makeEvent({ key: "Backspace", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("scrollActiveIntoView");
   });
 
+  it("keeps Mod+Enter for scrollActiveIntoView under the 3.0 migration keymap; freeing toggleDetail only drops the shared-binding warning", () => {
+    const migrated: Keymap = { ...DEFAULT_KEYMAP, scrollActiveIntoView: ["mod+Enter"], toggleDetail: [] };
+    const shared: Keymap = { ...DEFAULT_KEYMAP, scrollActiveIntoView: ["mod+Enter"] };
+    for (const keymap of [migrated, shared]) {
+      expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), keymap, false)).toBe("scrollActiveIntoView");
+      expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true }), keymap, true)).toBe("scrollActiveIntoView");
+    }
+    expect(sharedKeymapBindings(migrated, false).filter((entry) => entry.consumerInvolved)).toEqual([]);
+    expect(sharedKeymapBindings(shared, false)).toContainEqual(expect.objectContaining({ actions: expect.arrayContaining(["scrollActiveIntoView", "toggleDetail"]), consumerInvolved: true }));
+  });
+
   it("binds toggleDetail to Mod+Enter, apart from openLink, toggleAllRows, and the Backspace actions", () => {
     expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("toggleDetail");
     expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("toggleDetail");

@@ -50,10 +50,10 @@ Unit tests time the height work of [`getRowHeight`](/docs/theme-style-language/v
 
 | Step | Pass when |
 |---|---|
-| Offset rebuild for a new view | Under 3 ms, or 4 times a plain sum loop, at most 30 ms |
+| Offset rebuild for a new view | Under 3 ms, or 4 times a plain geometry build of the same heights, at most 30 ms |
 | Read of every height on a data swap, with a trivial `getRowHeight` | Under 15 ms, or 8 times a plain loop that calls it, at most 60 ms |
 | Stream update of 20 rows with unchanged heights | Under 0.1 ms, or 3 times a plain scan of the rows, at most 2 ms |
-| Full swap with mixed 36, 72, and 108 px rows | The ratio to the idle rate is at least 0.06. The full-swap rate is at least 0.9 times that of a grid with one row height. |
+| Full swap with mixed 36, 72, and 108 px rows | One full-swap step takes at most 1 / 0.06 near-idle steps of the same run, and at most 1/15 s. The full-swap rate is at least 0.9 times that of a grid with one row height. |
 
 Each test measures its plain loop in the same run and takes the higher limit. On CI the fixed limits are twice as high.
 

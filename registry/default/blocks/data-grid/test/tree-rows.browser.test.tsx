@@ -1,4 +1,4 @@
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
@@ -148,6 +148,34 @@ describe("the tree column cell", () => {
     await expect.poll(() => treeCell("Axe")).toBeDefined();
     expect(toggleOf("Alpha")!.disabled).toBe(true);
     expect(treeCell("Alpha")!.getAttribute("aria-expanded")).toBe("true");
+    expect(toggleOf("Alpha")!.title).toBe("A filter or search holds this row open. Clear it to close the row.");
+    await expect.element(page.getByRole("button", { name: "Collapse Alpha" })).toHaveAccessibleDescription("A filter or search holds this row open. Clear it to close the row.");
+  });
+
+  it("stops the chevron turn under reduced motion and draws an outline focus ring in forced colors", async () => {
+    await render(<Fixture />);
+    await shown();
+    const toggle = toggleOf("Alpha")!;
+    const chevron = toggle.querySelector("svg")!;
+    expect(toggle.hasAttribute("title")).toBe(false);
+    expect(getComputedStyle(chevron).transitionProperty).not.toBe("none");
+    const emulate = (features: { name: string; value: string }[]) => cdp().send("Emulation.setEmulatedMedia", { features });
+    await emulate([
+      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "forced-colors", value: "active" },
+    ]);
+    try {
+      expect(getComputedStyle(chevron).transitionProperty).toBe("none");
+      toggle.focus();
+      expect(toggle.matches(":focus-visible")).toBe(true);
+      expect(getComputedStyle(toggle).outlineStyle).toBe("solid");
+      expect(parseFloat(getComputedStyle(toggle).outlineWidth)).toBeGreaterThanOrEqual(2);
+    } finally {
+      await emulate([
+        { name: "prefers-reduced-motion", value: "no-preference" },
+        { name: "forced-colors", value: "none" },
+      ]);
+    }
   });
 
   it("opens and closes a parent from the cell menu", async () => {
