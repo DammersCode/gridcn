@@ -72,6 +72,7 @@ describe("keys on a group row", () => {
     toggle.focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => groupRows()[0]!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(toggle);
   });
 
   it("mirrors the arrows under RTL", async () => {

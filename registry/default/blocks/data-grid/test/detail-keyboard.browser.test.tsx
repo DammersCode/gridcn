@@ -90,6 +90,36 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it("toggles once on Enter and once on Space on a focused toggle button, with no edit and no selection change", async () => {
+    const onDataChange = vi.fn();
+    const api = await mount({ onDataChange });
+    await userEvent.click(cellAt(2, "c1"));
+    const before = api.store.getState();
+    const toggle = cellAt(2, "c0").querySelector<HTMLElement>("[data-grid-detail-toggle]")!;
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => detailRow("row-2")).not.toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    await userEvent.keyboard(" ");
+    await expect.poll(() => detailRow("row-2")).toBeNull();
+    const after = api.store.getState();
+    expect(after.editing).toBeNull();
+    expect(after.activeCell).toEqual(before.activeCell);
+    expect(after.selection).toEqual(before.selection);
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+
+  it("toggles once on Mod+Enter on a focused toggle button of the active row", async () => {
+    const onDetailExpandedChange = vi.fn();
+    await mount({ onDetailExpandedChange });
+    await userEvent.click(cellAt(2, "c1"));
+    cellAt(2, "c0").querySelector<HTMLElement>("[data-grid-detail-toggle]")!.focus();
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailRow("row-2")).not.toBeNull();
+    await frame();
+    expect(onDetailExpandedChange).toHaveBeenCalledOnce();
+  });
+
   it("opens the link of a link cell on Alt+Enter in a row with a detail, and Mod+Enter there toggles the detail", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const linkColumns = [...columns, { id: "site", header: "Site", accessorFn: (r: Row) => `https://example.com/${r.id}`, type: "url" as const, width: 150 }];
@@ -362,6 +392,27 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
     await expect.poll(() => detailRow("row-0")).toBeNull();
     expect(document.activeElement).toBe(cellAt(0, "c1"));
     expect(api.store.getState().detailExpanded).toEqual({ mode: "collapsed", ids: [] });
+  });
+
+  it("toggles only its own state on Enter and Space on a focused tree toggle or detail toggle of the same tree row", async () => {
+    const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
+    const api = await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);
+    await expect.poll(() => document.querySelector('[role="treegrid"]')).not.toBeNull();
+    const toggleIn = (selector: string) => cellAt(0, "c0").querySelector<HTMLElement>(selector)!;
+    const treeOpen = () => cellAt(0, "c0").getAttribute("aria-expanded");
+    toggleIn("[data-grid-tree-toggle]").focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(treeOpen).toBe("true");
+    await userEvent.keyboard(" ");
+    await expect.poll(treeOpen).toBe("false");
+    expect(detailRow("row-0")).toBeNull();
+    toggleIn("[data-grid-detail-toggle]").focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => detailRow("row-0")).not.toBeNull();
+    await userEvent.keyboard(" ");
+    await expect.poll(() => detailRow("row-0")).toBeNull();
+    expect(treeOpen()).toBe("false");
+    expect(api.store.getState().editing).toBeNull();
   });
 
   it("leaves Escape to content that calls preventDefault on it", async () => {
