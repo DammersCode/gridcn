@@ -47,10 +47,8 @@ export function usePinShadowEdges(
 
     const write = () => {
       const viewportRect = viewport.getBoundingClientRect();
-      // Both vars are consumed as inset-inline-start/-end offsets, so both are measured as inline
-      // distances. getBoundingClientRect only reports physical edges, so which edge bounds the
-      // pinned band inverts with direction: the last pinned-INLINE-START cell is the one furthest
-      // from the inline start, i.e. largest `right` in LTR but smallest `left` in RTL.
+      // Both vars are inline offsets, but getBoundingClientRect is physical: the band edge is the
+      // largest `right` in LTR and the smallest `left` in RTL.
       const last = hasPinnedLeft ? furthestFromInlineStart(ownHeaders(`[role="columnheader"]${gridAttrSelector("pinned", "start")}`), direction) : undefined;
       const first = hasPinnedRight ? furthestFromInlineEnd(ownHeaders(`[role="columnheader"]${gridAttrSelector("pinned", "end")}`), direction) : undefined;
       // `initial` hands the style its marker-width fallback; a removed var would inherit a host grid's value in a detail row.

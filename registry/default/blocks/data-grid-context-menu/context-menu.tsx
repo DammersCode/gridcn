@@ -145,10 +145,8 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
   const [clipboardFailed, setClipboardFailed] = useState(false);
   const [failureShown, setFailureShown] = useState(false);
 
-  // Captured at contextmenu time (not via useDataGridContainer): ContextMenuContent portals to
-  // document.body, outside DataGridRoot's subtree, so its children can't reach the root context.
-  // State, not a ref read in render (a ref read bails the compiler): set in the same handler as
-  // setTarget, so the render that opens the menu already carries it.
+  // Captured at contextmenu time: the portaled menu sits outside the root context. State, not a ref (a render-time
+  // ref read bails the compiler), set with setTarget so the render that opens the menu carries it.
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
 
   const onContextMenu = useCallback(

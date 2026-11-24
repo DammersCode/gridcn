@@ -95,10 +95,7 @@ export const DataGridRow = memo(function DataGridRow({
   const isChecked = useDataGridIsRowChannelSelected(viewRowIndex);
   // marker column occupies grid track 1 when present, so every data column shifts one track right
   const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
-  // A hole in `data` (lazy loading): row.tsx renders skeleton cells instead of empty ones.
-  // `row` flipping undefined->defined is an ordinary content change under the row's
-  // existing memo/subscription contract (useDataGridRow re-renders on that identity change like
-  // any other row edit) — no extra state or subscription needed for the transition itself.
+  // A hole in `data` (lazy loading) renders skeleton cells; its load re-renders the row like any other row change.
   const isSkeleton = row === undefined;
   const markerKind = markerContent(rowMarkers);
   const hasCheckboxMarker = markerKind === "checkbox" || markerKind === "both";

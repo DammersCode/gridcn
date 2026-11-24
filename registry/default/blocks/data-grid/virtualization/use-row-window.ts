@@ -112,14 +112,8 @@ function computeWindow(
     const end = Math.min(rowCount, edges.end, edges.start + MAX_RENDERED_ROWS);
     return { start: edges.start, end: Math.max(edges.start, end), windowTop: variable.offsetOf(edges.start), measured: true, element };
   }
-  // Velocity overscan biases the LEADING edge only (the direction of travel) — the trailing edge
-  // a fling is scrolling away from keeps the floor.
-  // -1 row: the base `overscan` already covers one row of gap, so sub-row jitter (e.g. a 1px
-  // scroll-position correction) contributes zero extra — only velocity beyond that baseline counts.
-  // Cap: sized in px, not "viewport count" — a small viewport (e.g. the blank-detector's 360px/10-row
-  // fixture) would otherwise cap below the documented worst-case thumb-drag delta (~1500px). See
-  // VELOCITY_OVERSCAN_CAP_PX's doc comment for why 1600 is the measured minimum, not a round number
-  // with slack — every px above it is full-swap FPS cost with no blank-coverage benefit.
+  // Velocity overscan widens the leading edge only; -1 row, so sub-row jitter adds nothing beyond the base `overscan`.
+  // The cap is in px: a small viewport would otherwise cap below the worst-case thumb-drag delta (about 1500px).
   const maxVelocityRows = Math.max(
     Math.ceil((clientHeight / rowHeight) * 2), // >= 2 viewports of buffer
     Math.ceil(VELOCITY_OVERSCAN_CAP_PX / rowHeight),
@@ -167,11 +161,8 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
   // element on any render after it attaches, so a ref that sets post-mount still heals.
   const [element, setElement] = useState<HTMLElement | null>(null);
 
-  // The scroll snapshot is state, not a render-time store read: the React Compiler memoizes a
-  // getSnapshot() call per element identity and would serve a stale snapshot on tick re-renders.
-  // The watcher seeds it on element attach; the store listener refreshes it on every flushed
-  // tick — both at effect/event time. The token forces the memo to recompute on a write whose
-  // snapshot/estimate values happen to be unchanged (e.g. a velocity-cap plateau).
+  // State, not a render-time read: the compiler memoizes getSnapshot() per element and would serve a stale snapshot.
+  // The token recomputes the memo on a write with unchanged values, such as a velocity-cap plateau.
   const [tick, setTick] = useState<{ estimate: number; snapshot: ScrollSnapshot | null; token: number }>({
     estimate: 0,
     snapshot: null,
@@ -237,10 +228,8 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
     if (!element) return;
     const store = getElementStore(element);
 
-    // Fires from the retry timer when a settle's idle-reset lands with no further scroll tick to
-    // ride in on (see updateVelocityEstimate's onIdleReset doc) — plain setTick (never
-    // flushSync/requestFlush): the timer runs outside a store notify() cycle, and the re-render
-    // it triggers recomputes the shrunken window via the memo.
+    // The retry timer fires this when an idle reset has no scroll tick to ride on. A plain setTick: the timer runs outside notify(),
+    // and the re-render recomputes the shrunken window in the memo.
     const onIdleReset = () => {
       const est = velocityRef.current.estimate;
       const snap = store.getSnapshot();

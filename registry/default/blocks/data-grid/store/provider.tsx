@@ -210,10 +210,7 @@ function useGridStoreCore<TData>(
   const lastConfig = useRef<InternalSyncProps | null>(null);
   const lastRecompute = useRef<InternalSyncProps | null>(null);
 
-  // One subscription per store instance, outside React's render path. External stores are
-  // subscribed by their owner's useDataGridStoreProps call — subscribing here too would
-  // double-fire onSelectionChange. The selection fire guard (last-known value + echo queue) lives
-  // in the store closure, so the wiring is a store action, like _subscribeEditEnd.
+  // One subscription per own store; an external store's owner subscribes it, or onSelectionChange fires twice.
   // Runs after every descendant's mount effect, so a URL or saved-view apply on mount stays quiet.
   useEffect(() => {
     getInternalActions(store)._armResultsAnnouncement();

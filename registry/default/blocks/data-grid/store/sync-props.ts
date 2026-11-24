@@ -493,10 +493,8 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
             }
           }
         }
-        // Controlled selection (decision 4): an echo or a structurally-equal value applies
-        // nothing; any other new identity resolves against the incoming view and overrides the
-        // store. Resolving against the incoming view (not `s`) keeps an applied value positional
-        // when a foreign data swap lands in the same sync.
+        // An echo or an equal selection applies nothing; another value resolves against the incoming view,
+        // so it stays positional when a data swap lands in the same sync.
         if (props.selection !== undefined) memory.selectionControlled = true;
         else {
           memory.selectionControlled = false;

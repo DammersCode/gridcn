@@ -54,12 +54,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       const state = storeApi.getState();
       const editing = state.editing;
 
-      // Arrow keys move VISUALLY: under RTL, ArrowRight goes to the next column on the screen,
-      // which is the PREVIOUS column index. Swapping the KEY here — the one place a key becomes
-      // an action — is what lets every navigation helper, and any consumer's custom keymap, stay
-      // written in logical terms (moveLeft/moveRight/extendLeft/jumpLeft). Tab/Shift+Tab are not
-      // swapped: they are already reading-order logical. Home/End need no swap either, since
-      // moveRowStart/moveRowEnd are logically named and "row start" is column 0 in both directions.
+      // Arrow keys move on screen: under RTL, ArrowRight is the previous column index. Swapping the key here, where a key
+      // becomes an action, keeps every navigation helper and custom keymap logical. Tab and Home/End are logical already.
       const keymapEvent: KeymapEvent = {
         key: visualArrowKey(event.key, layoutRef.current.direction ?? "ltr"),
         ctrlKey: event.ctrlKey,

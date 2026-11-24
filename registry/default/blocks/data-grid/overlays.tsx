@@ -457,10 +457,8 @@ export function DataGridOverlays(props: DataGridOverlaysProps): ReactNode {
             gridColumnEnd: ringCell.col + colOffset + 1,
             gridRowStart: ringCell.row - windowStart + 1,
             gridRowEnd: ringCell.row - windowStart + 2,
-            // The ring ranks with the cell it decorates (same DOM-later sibling wins ties): an
-            // unpinned ring must lose to any pinned cell that scrolls over it, a pinned ring must
-            // beat its own cell's opaque background. A fixed rank floats the former over the pin
-            // band and buries the latter under its own cell.
+            // The ring ranks with its cell: an unpinned ring stays under a pinned cell that scrolls over it,
+            // and a pinned ring stays above its own opaque cell. A fixed rank breaks one of the two.
             zIndex: activePinStyle ? GRID_LAYER.activePinnedCell : GRID_LAYER.activeCell,
             ...(activePinStyle ?? { position: "absolute", inset: 0 }),
             ...(ringDetail > 0 && { marginBlockEnd: ringDetail }),

@@ -176,18 +176,9 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     warnHeightLimit(rowCount, rowHeight);
   }, [rowCount, rowHeight, variableGeometry]);
 
-  // Fires post-commit, never during render — DataGridBody already re-renders every window tick
-  // regardless (it calls useRowWindow directly), so this adds no extra subscription and can't
-  // affect the single-flushSync-per-tick scroll commit (the effect runs after that commit, on its
-  // own microtask-free schedule). Gated on [start, end] identity so it fires once on mount and
-  // again only when the committed range actually moved, never on a same-window scroll tick.
-  //
-  // `!measured` skips the pre-heal render: useRowWindow heals the no-element fallback to the real
-  // window in a pre-paint layout-effect flush, so the fallback range and the
-  // real window are two distinct committed ranges; without this guard this fired on both on every
-  // mount — the fallback is never a range a consumer (e.g. scroll mode's fetch-on-window)
-  // should act on in the first place.
-  // The callback is read off the store at fire time (not a dep), so an identity change never re-fires it — only a range change does.
+  // Fires after the commit and only when the committed range moved, so the one flushSync per scroll tick stays untouched.
+  // `measured` skips the fallback range that useRowWindow replaces before paint; no consumer acts on it.
+  // The callback is read at fire time, so a new callback identity never fires it.
   const lastFiredRangeRef = useRef<{ start: number; end: number } | null>(null);
   useEffect(() => {
     if (!measured) return;
@@ -197,10 +188,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     storeApi.getState().onRenderedRowsChange?.({ start, end });
   }, [start, end, measured, storeApi]);
 
-  // autosizeOnMount: one autosize pass once the grid is measured, so the rows it samples are mounted, and the view has rows (a lazy grid waits for its
-  // first page). Runs once per mount. A saved layout wins: columns with a saved width
-  // (`columnWidths`, e.g. from `defaultColumnLayout`) keep it and are left out of the pass. The
-  // one-shot store subscription avoids re-rendering this tree per view change.
+  // One autosize pass per mount, once the grid is measured and the view has rows (a lazy grid waits for its first page).
+  // Columns with a saved width keep it; a one-shot store subscription avoids a re-render per view change.
   const autosizeOnMount = useDataGridSelector((s) => s.autosizeOnMount);
   const autoSizedOnMount = useRef(false);
   useEffect(() => {
@@ -222,10 +211,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     return unsubscribe;
   }, [autosizeOnMount, measured, storeApi]);
 
-  // A naive "clear then repopulate" would blank the body for a frame on every window shift.
-  // Rows are keyed by getRowId and mapped straight from viewRowIndices, so keyed reconciliation
-  // unmounts only the rows that left the range and mounts only the rows that entered it; the
-  // rows common to both windows never unmount.
+  // Rows keyed by getRowId: a window shift mounts only the entered rows and unmounts only the left ones, so the body never blanks.
   const viewRowIndices = useMemo(() => {
     const indices: number[] = [];
     for (let i = start; i < end; i++) indices.push(i);

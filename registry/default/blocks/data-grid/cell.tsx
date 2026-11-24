@@ -42,12 +42,8 @@ export const FLASH_ANIMATION = "grid-cell-flash var(--grid-flash-duration, 1.2s)
 export const FLASH_KEYFRAMES =
   "@keyframes grid-cell-flash{0%{background-color:color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent))}}";
 
-// This component is generic-erased (row: unknown, column: AnyColumnDef) since it renders arbitrary
-// consumer row shapes through one shared runtime — TData=unknown makes every ColumnDef-API call
-// below directly callable with no cast. The two `as unknown as` casts further down are a separate,
-// narrower need: a cell type's own `FC<CellRenderProps<TData, TValue>>`/`FC<CellEditorProps<TData, TValue>>`
-// is per-cell-type generic, widened once here to this erased prop shape (same invariant, different
-// call surface).
+// Generic-erased (row: unknown, column: AnyColumnDef): one runtime renders every consumer row shape.
+// The two `as unknown as` casts below widen a cell type's generic renderer and editor to this erased prop shape.
 
 export type DataGridCellProps = {
   row: unknown;
@@ -239,13 +235,9 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     if (!keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
   }, [isActive, isEditing, errorMessage]);
 
-  // Pinned rows never join the selection or the edit session, so they get no handlers.
-  // Skeleton cells (row is a hole, lazy loading) are click/dblclick-inert too: the
-  // store's own edit/commit entry points (startEditing, applyCellUpdates, commitCellValue) already
-  // no-op on an unresolvable row (resolveEditTarget/computeRowEditsBatch both bail on `row ===
-  // undefined`), so pointerdown-driven selection is harmless to leave wired — only click/dblclick
-  // (which can open an editor with nothing to edit) are skipped here.
-  // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
+  // Pinned rows get no handlers. Skeleton cells keep pointerdown (the store's edit paths skip a missing row)
+  // but not click and double-click, which could open an editor with nothing to edit.
+  // Explicit TData=unknown: the narrowed row type ({} | null) would otherwise drive inference.
   const value = row === undefined ? undefined : getCellValue<unknown, typeof column>(row, column);
 
   const onPointerDown = useCallback(
@@ -258,10 +250,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       interaction.onCellClick(coord, event);
       // A tree or detail toggle press opens or closes the row; the consumer never sees it as a cell click.
       if ((event.target as Element).closest("[data-grid-tree-toggle], [data-grid-detail-toggle]")) return;
-      // Pure notification, fired alongside whatever the click already resolved to (select/toggle) —
-      // never gated on it. Read off the store at click time (no prop threading), so a callback
-      // identity change re-renders no cell. Skeleton/pinned-row cells don't reach here (this handler
-      // isn't attached for them below), so `row`/`value` are always real by construction.
+      // A notification next to the select or toggle, read at click time so a new callback re-renders no cell.
+      // Skeleton and pinned cells never attach this handler, so `row` and `value` are real.
       const s = storeApi.getState();
       s.onCellClick?.({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent);
     },
@@ -301,11 +291,9 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         : column.cellClassName(classNameCtx)
       : column.cellClassName;
 
-  // The editor contract calls onChange(nextValue) then commit(movement) synchronously (see
-  // cell-types/index.ts); commit reads the ref onChange last wrote. Seeding (not editing or a new
-  // session) runs in a layout effect, not render — a render-time ref write bails the compiler —
-  // and the layout phase flushes before the checkbox editor's on-mount commit; mid-edit
-  // re-renders never re-seed, so a typed draft is never reset.
+  // An editor calls onChange then commit synchronously; commit reads the ref onChange last wrote.
+  // The seed runs in a layout effect (a render-time ref write bails the compiler), before a checkbox editor's
+  // on-mount commit, and never mid-edit, so a typed draft is never reset.
   const pendingValueRef = useRef<unknown>(value);
   const pendingSessionRef = useRef(editSession);
   useLayoutEffect(() => {
@@ -318,9 +306,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const onChange = useCallback((nextValue: unknown) => {
     pendingValueRef.current = nextValue;
   }, []);
-  // Async Standard Schema interception (see use-async-validate.ts doc) — a sync validate/schema
-  // forwards to commitCellEdit immediately, zero behavior change from before this hook existed.
-  // The type's own `validate` is the fallback the column didn't declare.
+  // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
   const asyncValidate = useAsyncValidate(getInternalActions(storeApi), column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined), editSession);
   const commit = useCallback(
     (movement?: { dx: number; dy: number }) => asyncValidate.commit(pendingValueRef.current, movement),
@@ -438,10 +424,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         align === "center" && "justify-center text-center",
         align === "end" && "justify-end text-end",
         isNumberOrDate && !isEditing && "tabular-nums",
-        // One visual language for "this value is wrong", whether a live sync/async
-        // `validate` rejection or a persisted post-commit `cellErrors` entry set the message — same
-        // aria-invalid:ring-destructive/20 convention every shadcn form control in this repo already
-        // uses (input.tsx/button.tsx/select.tsx), inset; the z-index bump below lifts it above overlays.
+        // A `validate` rejection and a `cellErrors` entry share the shadcn aria-invalid ring, inset; the z-index below lifts it above overlays.
         errorMessage && "aria-invalid:ring-3 aria-invalid:ring-inset aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:-outline-offset-2 forced-colors:aria-invalid:outline-dashed forced-colors:aria-invalid:outline-[CanvasText]",
         errorMessage &&
           (opaque
