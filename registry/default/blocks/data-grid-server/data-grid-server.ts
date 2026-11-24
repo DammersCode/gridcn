@@ -11,6 +11,8 @@ export {
   type UseDataGridServerRowsScrollOptions,
   type UseDataGridServerRowsScrollResult,
 } from "./use-data-grid-server-rows";
+export type { UseDataGridServerRowsGroupOptions } from "./use-group-blocks";
+export type { UseDataGridServerRowsTreeOptions } from "./tree-lists";
 export type { SaveRefreshPolicy, SaveRefreshReport } from "./save-refresh";
 export { parseServerSpec, parseGroupPath, ServerSpecError, type ParseServerSpecOptions, type ServerSpecColumnRules, type ServerSpecLimits } from "./parse-server-spec";
 export type { ServerChildKind, ServerGroupPath, ServerGroupRow, ServerGroupsAnswer } from "./read-groups-answer";

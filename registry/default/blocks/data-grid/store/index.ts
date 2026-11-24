@@ -3,6 +3,7 @@ export type {
   ExternalStoreProps,
   OwnedStoreProps,
   SelectionChangeDetails,
+  DetailRenderCtx,
   AnyColumnDef,
   AnyCellType,
   ColumnDefOf,

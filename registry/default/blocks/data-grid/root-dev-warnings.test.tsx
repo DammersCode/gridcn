@@ -1,0 +1,60 @@
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DataGrid, type ColumnDef } from "./data-grid";
+
+type Row = { id: string; parent: string | null; name: string; n: number };
+
+const columns: ColumnDef<Row, unknown>[] = [
+  { id: "name", header: "Name", accessorKey: "name", type: "text" },
+  { id: "n", header: "N", accessorKey: "n", type: "number" },
+  { id: "secret", header: "Secret", accessorKey: "name", type: "text", hidden: true },
+];
+const data: Row[] = [
+  { id: "a", parent: null, name: "Alpha", n: 1 },
+  { id: "a1", parent: "a", name: "Apple", n: 2 },
+];
+const getParentId = (row: Row) => row.parent;
+const renderDetail = () => null;
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function mount(props: Record<string, unknown>) {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const grid = (next: Record<string, unknown>) => <DataGrid aria-label="Rows" data={data} columns={columns} getRowId={(row: Row) => row.id} {...next} />;
+  const view = render(grid(props));
+  const columnWarnings = () => warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("names no visible column"));
+  return { columnWarnings, rerender: (next: Record<string, unknown>) => view.rerender(grid(next)) };
+}
+
+describe("toggle column warnings", () => {
+  it("warns once per grid with the fix when treeColumn names an unknown column", () => {
+    const grid = mount({ getParentId, treeColumn: "nope" });
+    grid.rerender({ getParentId, treeColumn: "nope" });
+    expect(grid.columnWarnings()).toEqual(['[data-grid] treeColumn "nope" names no visible column, so the tree toggle shows in the first visible column. Pass the id of a visible column.']);
+  });
+
+  it("warns when treeColumn names a hidden column", () => {
+    expect(mount({ getParentId, treeColumn: "secret" }).columnWarnings()).toHaveLength(1);
+  });
+
+  it("warns once per grid with the fix when detailToggleColumn names an unknown or hidden column", () => {
+    const grid = mount({ renderDetail, detailToggleColumn: "nope" });
+    grid.rerender({ renderDetail, detailToggleColumn: "secret" });
+    expect(grid.columnWarnings()).toEqual(['[data-grid] detailToggleColumn "nope" names no visible column, so the detail toggle shows in the first visible column. Pass the id of a visible column.']);
+  });
+
+  it("does not warn for a visible column or while the feature is off", () => {
+    expect(mount({ getParentId, treeColumn: "n", renderDetail, detailToggleColumn: "n" }).columnWarnings()).toEqual([]);
+    cleanup();
+    expect(mount({ treeColumn: "nope", detailToggleColumn: "nope" }).columnWarnings()).toEqual([]);
+    cleanup();
+    expect(mount({ getParentId, groupBy: ["name"], treeColumn: "nope" }).columnWarnings()).toEqual([]);
+  });
+
+  it("does not warn under pivot, which shows no detail row", () => {
+    expect(mount({ renderDetail, detailToggleColumn: "n", groupBy: ["name"], pivot: { columnIds: ["n"] } }).columnWarnings()).toEqual([]);
+  });
+});

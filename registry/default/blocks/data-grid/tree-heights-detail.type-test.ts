@@ -1,0 +1,80 @@
+import type { ReactNode } from "react";
+import type { StoreApi } from "zustand/vanilla";
+import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
+import type { ExpandedState } from "./data-grid-sdk";
+import type { DataGridStoreState } from "./store";
+
+type Row = { id: string; name: string; parent: string | null; lines: number };
+declare const rows: Row[];
+declare const columns: ColumnDef<Row>[];
+declare const store: StoreApi<DataGridStoreState>;
+const open: ExpandedState = { mode: "collapsed", ids: ["a"] };
+
+export function detailRowsInferTheRow() {
+  DataGrid({
+    data: rows,
+    columns,
+    detailExpanded: open,
+    onDetailExpandedChange: (next) => void next.ids,
+    hasDetail: (row) => row.lines > 0,
+    detailHeight: (row, dataRowIndex) => row.lines * 36 + dataRowIndex,
+    renderDetail: (ctx): ReactNode => {
+      ctx.row.name satisfies string;
+      ctx.rowId satisfies string;
+      ctx.viewRowIndex satisfies number;
+      ctx.close();
+      return null;
+    },
+  });
+  useDataGridStoreProps({ data: rows, columns, defaultDetailExpanded: open, renderDetail: ({ row }) => row.name });
+  DataGrid({ store });
+}
+
+export function detailRowsRejectMisuse() {
+  // @ts-expect-error ctx.row is a Row
+  DataGrid({ data: rows, columns, renderDetail: (ctx: { row: { other: number } }) => ctx.row.other });
+  // @ts-expect-error hasDetail reads a Row
+  DataGrid({ data: rows, columns, hasDetail: (row: { other: number }) => row.other > 0, renderDetail: () => null });
+  // @ts-expect-error detailHeight returns a number
+  DataGrid({ data: rows, columns, detailHeight: (row) => row.name, renderDetail: () => null });
+}
+
+export function treeAndHeightsInferTheRow() {
+  DataGrid({
+    data: rows,
+    columns,
+    getParentId: (row, dataRowIndex) => (dataRowIndex > 0 ? row.parent : null),
+    treeColumn: "name",
+    defaultExpanded: open,
+    getRowHeight: (row, dataRowIndex) => row.lines * 20 + dataRowIndex,
+  });
+  const untyped: Pick<DataGridSyncProps, "getRowHeight"> = { getRowHeight: (row) => (row === null ? 1 : 2) };
+  void untyped;
+}
+
+export function treeAndHeightsRejectMisuse() {
+  // @ts-expect-error getParentId returns a row id
+  DataGrid({ data: rows, columns, getParentId: (row: Row) => row.lines });
+  // @ts-expect-error getParentId reads a Row
+  DataGrid({ data: rows, columns, getParentId: (row: { other: string }) => row.other });
+  // @ts-expect-error getRowHeight returns a number
+  DataGrid({ data: rows, columns, getRowHeight: (row: Row) => row.name });
+  // @ts-expect-error treeColumn is one column id
+  DataGrid({ data: rows, columns, getParentId: (row: Row) => row.parent, treeColumn: ["name"] });
+}
+
+export const renderOrderDetail =(ctx: DetailRenderCtx<Row>): ReactNode => ctx.row.name;
+DataGrid({ data: rows, columns, renderDetail: renderOrderDetail });
+// @ts-expect-error DetailRenderCtx carries the row type
+export const wrongDetail: DataGridProps<Row>["renderDetail"] = (ctx: DetailRenderCtx<{ other: number }>) => ctx.row.other;
+
+export function overlayTracks(ctx: OverlayPluginCtx, rect: Parameters<OverlayPluginCtx["rowTracks"]>[0]) {
+  const tracks: RowTrack[] = ctx.rowTracks(rect);
+  tracks[0]?.gridRowStart satisfies number | undefined;
+  tracks[0]?.marginBlockEnd satisfies number | undefined;
+}
+
+export function refreshFromTheHandle(api: DataGridApi<Row>) {
+  api.actions.refreshRowHeights();
+  api.actions.toggleDetail("a");
+}

@@ -57,4 +57,13 @@ describe("a server tree in pages mode", () => {
     ]);
     expect(t.result.current.pager.pageCount).toBe(3);
   });
+
+  it("shows the rows flat with one warning that names the fix when getParentId is missing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer(treeRowsOf(2));
+    const t = mount(server, { getParentId: undefined });
+    await waitFor(() => expect(t.ids()).toEqual(["r0", "r1"]));
+    expect(server.calls[0]).not.toHaveProperty("tree");
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("needs both hasChildren and getParentId; with one of them the rows show flat. Pass both, or neither."))).toHaveLength(1);
+  });
 });

@@ -64,6 +64,17 @@ export type AutosizeMeasureContext = AutosizeFonts & {
   hasHeaderFilter: boolean;
 };
 
+/** The argument of `renderDetail`. */
+export type DetailRenderCtx<TData> = {
+  /** The data row that the detail row opens under. */
+  row: TData;
+  rowId: string;
+  /** The index of the data row in the sorted and filtered view. */
+  viewRowIndex: number;
+  /** Closes this detail row. */
+  close(): void;
+};
+
 /** Live props synced from the consumer's render into the store on every change, typed over the consumer's row shape. */
 export type DataGridSyncProps<TData = unknown> = {
   /**
@@ -373,7 +384,7 @@ export type DataGridSyncProps<TData = unknown> = {
   /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
   onDetailExpandedChange?: (next: ExpandedState) => void;
   /** Renders the content of an open detail row. The detail toggle and the detail rows show only while it is set; without it an open row takes no detail height. A new function re-renders every open detail row. */
-  renderDetail?: (ctx: { row: TData; rowId: string; viewRowIndex: number; close(): void }) => ReactNode;
+  renderDetail?: (ctx: DetailRenderCtx<TData>) => ReactNode;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
   filterState?: FilterNode[];
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */

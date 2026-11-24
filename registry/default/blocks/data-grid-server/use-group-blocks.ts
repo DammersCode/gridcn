@@ -639,7 +639,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   }, [engineKey, active]);
 
   useEffect(() => {
-    if ((options.hasChildren === undefined) !== (options.getParentId === undefined)) warn("tree-half", "a server tree needs both hasChildren and getParentId; with one of them the rows show flat");
+    if ((options.hasChildren === undefined) !== (options.getParentId === undefined)) warn("tree-half", "a server tree needs both hasChildren and getParentId; with one of them the rows show flat. Pass both, or neither.");
   }, [options.hasChildren, options.getParentId, warn]);
 
   useEffect(() => {
