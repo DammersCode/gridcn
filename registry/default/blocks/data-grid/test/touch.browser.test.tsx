@@ -1,8 +1,9 @@
 import { cdp } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGrid } from "../data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; email: string; age: number };
@@ -266,6 +267,33 @@ describe("touch on a tree or detail toggle", () => {
     expect(spy.onExpandedChange).not.toHaveBeenCalled();
     expect(spy.onDetailExpandedChange).not.toHaveBeenCalled();
     expect(spy.onCellContextMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["[data-grid-tree-toggle]", { getParentId: (r: Node) => r.parent, renderDetail: () => <div>Detail</div> }],
+    ["[data-grid-detail-toggle]", { getParentId: (r: Node) => r.parent, renderDetail: () => <div>Detail</div> }],
+    ["[data-grid-group-toggle]", { defaultGroupBy: ["name"] }],
+  ])("a long press on %s opens the context menu add-on and keeps the rows", async (selector, props) => {
+    await render(
+      <DataGridProvider data={nodes} columns={nodeColumns} getRowId={(r) => r.id} {...props}>
+        <DataGridContextMenu>
+          <DataGridRoot className="h-90 w-175">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    const rowCount = () => document.querySelectorAll('[role="row"]').length;
+    const before = rowCount();
+    const toggle = toggleOf(selector);
+    const point = center(toggle);
+    touch(toggle, "pointerdown", point);
+    await expect.poll(() => document.querySelector('[role="menu"]')).not.toBeNull();
+    touch(document, "pointerup", point);
+    clickAfterRelease(toggle, point);
+    await nextFrames();
+    expect(rowCount()).toBe(before);
   });
 
   it.each(["[data-grid-tree-toggle]", "[data-grid-detail-toggle]"])("a tap on %s toggles once and opens no editor", async (selector) => {
