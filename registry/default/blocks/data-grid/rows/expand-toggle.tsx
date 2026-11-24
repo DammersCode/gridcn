@@ -19,7 +19,7 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
       tabIndex={-1}
       disabled={disabled}
       // Forced colors drop the box-shadow ring of the Button.
-      className="forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
+      className="forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
       {...data}
       aria-label={label}
       onPointerDown={keepFromCell}
