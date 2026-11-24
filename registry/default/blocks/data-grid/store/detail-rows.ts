@@ -6,6 +6,7 @@ import { emitAfterWrites, type DataWriteContext } from "./data-write";
 import { expandedTest, isGroupRowId, normalizeExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
 import { rememberEmitted } from "./group-sync";
 import { nextAnnouncement } from "./announcements";
+import { viewRowOfDataIndex } from "./row-index";
 import { sampleDiffers } from "./row-samples";
 import { treeRowLabel } from "./tree-label";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
@@ -210,7 +211,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
         setDetailExpanded: commit,
         toggleDetail(rowId) {
           const s = get();
-          if (typeof rowId !== "string" || isGroupRowId(rowId)) return;
+          if (typeof rowId !== "string" || isGroupRowId(rowId) || s.pivot) return;
           const i = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
           if (i === undefined || pxOf(s.data[i], i) === 0) return;
           const next = toggleExpanded(s.detailExpanded, rowId);
@@ -219,7 +220,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
             return;
           }
           commit(next);
-          if (s.renderDetail === undefined) return;
+          // A row under a closed parent or group keeps its open id but has nothing to announce.
+          if (s.renderDetail === undefined || viewRowOfDataIndex(s.viewIndex, i) === -1) return;
           const label = treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, s.data[i]);
           set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, expandedTest(next)(rowId) ? "detailOpened" : "detailClosed", 0, false, label) }));
         },

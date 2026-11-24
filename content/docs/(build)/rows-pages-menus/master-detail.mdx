@@ -76,11 +76,11 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 | `defaultDetailExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: all closed |
 | `onDetailExpandedChange` | `(next) => void` | None |
 
-The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. Under `mode: "collapsed"`, `ids` lists the open rows. Under `mode: "expanded"`, `ids` lists the closed rows. `setDetailExpanded({ mode: "expanded", ids: [] })` opens every row. Several detail rows can be open at once. To keep one open, see [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#one-at-a-time).
+The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. Under `mode: "collapsed"`, `ids` lists the open rows. Under `mode: "expanded"`, `ids` lists the closed rows. `setDetailExpanded({ mode: "expanded", ids: [] })` opens every row. To keep one open, see [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#one-at-a-time).
 
 These actions of `useDataGridActions` change the open rows:
 
-- `toggleDetail(rowId)` opens or closes one detail row. It does nothing for a row id not in `data`, a group row, or a row without a detail row.
+- `toggleDetail(rowId)` opens or closes one detail row. It does nothing under a pivot, or for a row id not in `data`, a group row, or a row without a detail row. Under a closed parent, it opens silently.
 - `setDetailExpanded(next)` sets the whole open state.
 
 A sort, a filter, and a page change keep the open rows. A row that leaves `data` keeps its open id and opens again on its return. A data change never fires `onDetailExpandedChange`. An [id swap](/docs/save-server/save-edits#id-swap) moves the open id to the new id. A `readOnly` grid still opens and closes detail rows.
@@ -140,7 +140,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 - `ids` holds at most 10,000 row ids. At that count, a toggle of a further row does nothing and warns once in development. A longer `detailExpanded` keeps its first 10,000 ids and warns once in development.
 - Open detail rows count toward the browser height limit. See [Row limits](/docs/performance/row-limits#variable-heights).
 - Export, print, copy, paste, and fill hold data rows only.
-- The tests run in Chromium. Test detail rows in the other browsers that you ship to.
+- The tests run in Chromium. Test detail rows in the other browsers you ship to.
 
 ## Related
 
