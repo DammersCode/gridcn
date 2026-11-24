@@ -167,6 +167,36 @@ describe("row geometry with getRowHeight", () => {
   });
 });
 
+describe("detail props without renderDetail", () => {
+  const detailWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter(([message]) => String(message).includes("without renderDetail the grid shows no detail row"));
+
+  it.each([
+    ["detailExpanded", { mode: "collapsed", ids: ["r0"] }],
+    ["defaultDetailExpanded", { mode: "collapsed", ids: ["r0"] }],
+    ["onDetailExpandedChange", () => {}],
+    ["detailHeight", 120],
+    ["hasDetail", () => true],
+  ])("warns once per grid with the fix when %s is set", (prop, value) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = makeStore({ [prop]: value });
+    grid.sync({ [prop]: value });
+    expect(detailWarnings(warn)).toEqual([[`[data-grid] without renderDetail the grid shows no detail row and ignores ${prop}. Pass renderDetail, or remove ${prop}.`]]);
+  });
+
+  it("names every detail prop in one warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    makeStore({ detailHeight: 120, hasDetail: () => true });
+    expect(detailWarnings(warn)).toEqual([["[data-grid] without renderDetail the grid shows no detail row and ignores detailHeight, hasDetail. Pass renderDetail, or remove detailHeight, hasDetail."]]);
+  });
+
+  it("does not warn with renderDetail, or when renderDetail goes away after mount", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = makeStore({ renderDetail: () => null, detailExpanded: { mode: "collapsed", ids: ["r0"] }, detailHeight: 120 });
+    grid.sync({ renderDetail: undefined, detailExpanded: { mode: "collapsed", ids: ["r0"] }, detailHeight: 120 });
+    expect(detailWarnings(warn)).toEqual([]);
+  });
+});
+
 describe("row geometry at 100k rows", () => {
   const ROW_COUNT = 100_000;
   const rows = makeRows(ROW_COUNT);
