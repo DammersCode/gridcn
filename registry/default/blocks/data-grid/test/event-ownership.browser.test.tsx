@@ -102,9 +102,20 @@ async function renderHost() {
   return { apis, spies, hostCell, nestedCell, hostState, widget };
 }
 
-function rightClick(element: Element): void {
+function rightClick(element: Element): MouseEvent {
   const rect = element.getBoundingClientRect();
-  element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 }));
+  const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 });
+  element.dispatchEvent(event);
+  return event;
+}
+
+/** The host changes that land before a host Delete on row 1: the events under test ran first, so any change of theirs lands before it. */
+async function hostChangesBeforeDelete(hostCell: (row: number) => HTMLElement, onDataChange: ReturnType<typeof mockDataChangeFn>) {
+  await userEvent.click(hostCell(1));
+  await userEvent.keyboard("{Delete}");
+  await expect.poll(() => onDataChange.mock.calls.length).toBeGreaterThan(0);
+  expect(onDataChange.mock.lastCall![0].find((row) => row.id === "host-1")!.name).toBe("");
+  return onDataChange.mock.calls.slice(0, -1);
 }
 
 describe("event ownership of a detail element and a nested grid", () => {
@@ -119,23 +130,22 @@ describe("event ownership of a detail element and a nested grid", () => {
   });
 
   it("Delete and cut in a contenteditable in the detail never clear the host selection", async () => {
-    const { spies, hostState } = await renderHost();
+    const { spies, hostState, hostCell } = await renderHost();
     const editable = document.querySelector<HTMLElement>('[data-testid="detail-editable"]')!;
     editable.focus();
     await userEvent.keyboard("abc{ArrowDown}{Delete}{Backspace}{Enter}");
     const cut = new ClipboardEvent("cut", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
     editable.dispatchEvent(cut);
-    await new Promise((r) => setTimeout(r, 0));
 
     expect(editable.textContent).toContain("ab");
     expect(cut.clipboardData!.getData("text/plain")).toBe("");
     expect(hostState().activeCell).toEqual({ row: 1, col: 0 });
     expect(hostState().editing).toBeNull();
-    expect(spies.host).not.toHaveBeenCalled();
+    expect(await hostChangesBeforeDelete(hostCell, spies.host)).toEqual([]);
   });
 
   it("native clipboard events from the detail never copy or paste the host selection", async () => {
-    const { spies, widget } = await renderHost();
+    const { spies, widget, hostCell } = await renderHost();
     const copy = new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
     widget.dispatchEvent(copy);
     const pasted = new DataTransfer();
@@ -143,30 +153,28 @@ describe("event ownership of a detail element and a nested grid", () => {
     widget.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: pasted }));
     const cut = new ClipboardEvent("cut", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
     widget.dispatchEvent(cut);
-    await new Promise((r) => setTimeout(r, 0));
 
     expect(copy.clipboardData!.getData("text/plain")).toBe("");
     expect(copy.defaultPrevented).toBe(false);
     expect(cut.clipboardData!.getData("text/plain")).toBe("");
     expect(cut.defaultPrevented).toBe(false);
-    expect(spies.host).not.toHaveBeenCalled();
+    expect(await hostChangesBeforeDelete(hostCell, spies.host)).toEqual([]);
   });
 
   it("a click, double-click, or context menu in the detail keeps the host selection and opens nothing", async () => {
     const { spies, hostState, hostCell, widget } = await renderHost();
     await userEvent.click(widget);
     await userEvent.dblClick(widget);
-    rightClick(widget);
-    await new Promise((r) => setTimeout(r, 100));
+    const menu = rightClick(widget);
 
+    expect(menu.defaultPrevented).toBe(false);
     expect(hostState().activeCell).toEqual({ row: 1, col: 0 });
+    // A host menu opened after the detail events renders after anything they started.
+    rightClick(hostCell(2));
+    await expect.poll(() => document.querySelectorAll('[role="menu"]').length).toBe(1);
     expect(hostState().editing).toBeNull();
     expect(spies.click).not.toHaveBeenCalled();
     expect(spies.doubleClick).not.toHaveBeenCalled();
-    expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
-
-    rightClick(hostCell(2));
-    await expect.poll(() => document.querySelectorAll('[role="menu"]').length).toBe(1);
   });
 
   it("arrow keys in a nested grid move only its own cursor, and the host's keys work once focus returns", async () => {
@@ -263,10 +271,13 @@ describe("event ownership when a nested grid in a separate React root repeats th
     await userEvent.click(nestedCell);
     await userEvent.keyboard("{ArrowDown}");
     await expect.poll(() => nestedApi.current!.store.getState().activeCell).toEqual({ row: 1, col: 0 });
-    rightClick(nestedCell);
-    await new Promise((r) => setTimeout(r, 100));
+    const menu = rightClick(nestedCell);
 
+    expect(menu.defaultPrevented).toBe(false);
     expect(hostApi.current!.store.getState().activeCell).toEqual({ row: 1, col: 0 });
-    expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
+    // A host menu opened after the nested event renders after anything that event started.
+    rightClick(hostCell);
+    await expect.poll(() => document.querySelectorAll('[role="menu"]').length).toBe(1);
+    expect(hostApi.current!.store.getState().activeCell).toEqual({ row: 1, col: 0 });
   });
 });

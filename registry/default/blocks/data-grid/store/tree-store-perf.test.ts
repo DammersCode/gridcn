@@ -19,7 +19,8 @@ const tree = { getParentId: (row: unknown) => (row as Row).parent, getRowId, row
 const grouping = { groupBy: [], expanded: EXPANDED, tree };
 
 describe("the store's tree view at 100k rows, 10k parents", () => {
-  const flatMs = bestMs(() => computeViewIndex(rows, columns, sorts, []), 3);
+  // Measured inside each test, so a core switch between collection and the test does not skew the reference.
+  const flatMs = () => bestMs(() => computeViewIndex(rows, columns, sorts, []), 3);
 
   it("builds the tree index, the sorted siblings, and the open view within 1.3 same-run flat builds", ({ annotate }) => {
     // A new getParentId each run, so every run builds the tree index again.
@@ -35,13 +36,15 @@ describe("the store's tree view at 100k rows, 10k parents", () => {
 
   it("re-flattens a toggle without a new sort (floor 8 ms, same-run reference)", () => {
     const full = computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, grouping);
+    const reference = flatMs();
     const ms = bestMs(() => reflattenTreeView(full, { mode: "expanded", ids: ["r1"] }), 10);
-    expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference: flatMs }));
+    expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference }));
   });
 
   it("re-flattens expandAll within the budget (floor 12 ms, same-run reference)", () => {
     const full = computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, { ...grouping, expanded: COLLAPSED });
+    const reference = flatMs();
     const ms = bestMs(() => reflattenTreeView(full, EXPANDED), 10);
-    expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference: flatMs }));
+    expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference }));
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { bestMs, budget } from "../test/perf-budget.test-helper";
-import { BROWSER_HEIGHT_CAP_PX } from "../virtualization/row-geometry";
+import { BROWSER_HEIGHT_CAP_PX, variableGeometry } from "../virtualization/row-geometry";
 import { createDataGridStore } from "./create-store";
 import { EXPANDED } from "./group-state";
 import { getInternalActions } from "./internal-actions";
@@ -202,26 +202,26 @@ describe("row geometry at 100k rows", () => {
   const rows = makeRows(ROW_COUNT);
   const view = rows.map((_, i) => i);
   const reversed = [...view].reverse();
-  const plainPrefixMs = bestMs(() => {
-    const prefix = new Float64Array(ROW_COUNT + 1);
-    for (let i = 0; i < ROW_COUNT; i++) prefix[i + 1] = prefix[i]! + 40;
-    return prefix;
-  }, 10);
 
-  it("rebuilds the prefix for a new view within the geometry budget and reads no height", () => {
+  it("rebuilds the prefix for a new view within the geometry budget and reads no height", ({ annotate }) => {
     const fn = vi.fn((row: unknown) => ((row as Row).n % 3) * 20 + 40);
     const heights = createRowHeights({ getRowHeight: fn }, () => {});
     const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;
     Object.assign(s, heights.initialState(s));
     fn.mockClear();
+    // The plain geometry build of the same heights: coverage instruments it like the rebuild, so the reference tracks that slowdown.
+    const cached = rows.map((row) => fn(row));
+    fn.mockClear();
+    const reference = bestMs(() => variableGeometry(ROW_COUNT, (viewRow) => cached[reversed[viewRow]!], 40), 10);
     let runs = 0;
     const ms = bestMs(() => {
       const patch = heights.derive(s, { viewIndex: runs++ % 2 === 0 ? reversed : view });
       expect(patch.rowGeometry?.count).toBe(ROW_COUNT);
       expect(patch.rowGeometry).not.toBe(s.rowGeometry);
     }, 10);
+    annotate(`rebuild ${ms.toFixed(2)} ms, plain geometry build ${reference.toFixed(2)} ms`);
     expect(fn).not.toHaveBeenCalled();
-    expect(ms).toBeLessThan(budget({ floor: 3, cap: 30, k: 4, reference: plainPrefixMs }));
+    expect(ms).toBeLessThan(budget({ floor: 3, cap: 30, k: 4, reference }));
   });
 
   it("fills every height from getRowHeight on a data swap within the budget (floor 15 ms, same-run reference)", ({ annotate }) => {
