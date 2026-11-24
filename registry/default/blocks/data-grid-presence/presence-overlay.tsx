@@ -38,9 +38,9 @@ const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
   pinStyle?: CSSProperties;
 }) {
   const safeColor = safePresenceColor(color);
-  return rowTracks(rect).map((tracks) => (
+  return rowTracks(rect).map((tracks, i) => (
     <div
-      key={tracks.gridRowStart}
+      key={i}
       data-grid-presence-overlay=""
       data-pinned={pinStyle ? "" : undefined}
       aria-hidden="true"

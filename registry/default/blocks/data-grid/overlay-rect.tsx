@@ -26,9 +26,9 @@ export function OverlayRect({ ctx, rect, className, style }: OverlayRectProps): 
   const clamped = ctx.clampRectToWindow(rect, ctx.clampRowStart, ctx.clampRowEnd, ctx.colCount);
   if (!clamped) return null;
   const parts = hasAnyPin(ctx.pinTrack) ? ctx.splitRectByPinZones(clamped, ctx.pinTrack) : [{ rect: clamped, pinStyle: undefined }];
-  return parts.flatMap(({ rect: part, pinStyle }) => ctx.rowTracks(part).map((tracks) => (
+  return parts.flatMap(({ rect: part, pinStyle }) => ctx.rowTracks(part).map((tracks, i) => (
     <div
-      key={`${part.x}-${tracks.gridRowStart}`}
+      key={`${part.x}-${i}`}
       aria-hidden="true"
       data-pinned={pinStyle ? "" : undefined}
       className={cn("pointer-events-none", className)}
