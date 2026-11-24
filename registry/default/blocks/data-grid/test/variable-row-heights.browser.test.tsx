@@ -2,7 +2,6 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
-import { MIN_VARIABLE_ROW_HEIGHT_PX } from "../store/row-heights";
 import { variableGeometry } from "../virtualization/row-geometry";
 import { MAX_ROW_TRACKS } from "../virtualization/row-tracks";
 import { makeRows, type Row } from "./perf-probe.test-helper";
@@ -12,7 +11,7 @@ import "@/app/global.css";
 const HEIGHTS = [24, 61, 37, 90];
 const heightOf = (i: number) => HEIGHTS[i % HEIGHTS.length]!;
 const getRowHeight = (_row: Row, dataRowIndex: number) => heightOf(dataRowIndex);
-const geometryOf = (count: number) => variableGeometry(count, heightOf, 36, { floor: MIN_VARIABLE_ROW_HEIGHT_PX });
+const geometryOf = (count: number) => variableGeometry(count, heightOf, 36);
 
 const columns = Array.from({ length: 5 }, (_, i) => ({
   id: `c${i}`,
