@@ -98,7 +98,7 @@ toggleDetail(rowId: string): void;
 detailOf(viewRow: number): number;        // detail px, 0 when closed
 ariaIndexOf(viewRow: number): number;     // 1-based offset including open details above
 // OverlayPluginCtx additions (sdk)
-rowTracks(rect: GridRect): { gridRowStart: number; gridRowEnd: number }[]; // data-track runs
+rowTracks(rect: GridRect): { gridRowStart: number; gridRowEnd: number; marginBlockEnd?: number }[]; // data-track runs, margin leaves the detail out
 ```
 
 Store state: `detailExpanded: ExpandedState` (normalized, keyed by row id). The px of each open detail row lives in a
@@ -154,7 +154,7 @@ internal `_detailAt(viewRow)` returns `{ rowId, open, height }` or null, for the
 - Closed details cost nothing per row: `detailOf` reads one bitmap entry while the prefix builds.
 - Toggle: one O(n) prefix rebuild; budget ≤ 3 ms at 100k rows (W6-13 prefix budget).
 - Window: the track list grows to at most 2 × window rows; built in the existing window memo.
-- Overlay splitting is O(open details in the window) per overlay render.
+- Overlay splitting is O(rows of the rect) once a row of it is open, and O(1) otherwise; callers clamp the rect to the window.
 - Event isolation adds one `closest()` per host event, never per cell or per scroll tick.
 - Budgets (browser): scrolling 100k rows with 1,000 open details (each a static 200 px panel) keeps
   the `perf.browser` FPS ratio within its bar; opening a detail with a nested 1,000-row grid paints

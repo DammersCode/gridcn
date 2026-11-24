@@ -5,7 +5,7 @@ import { uniformGeometry, variableGeometry } from "./row-geometry";
 const DETAIL = 120;
 const withOpen = (count: number, open: readonly number[]) => variableGeometry(count, () => 36, 36, { detailOf: (row) => (open.includes(row) ? DETAIL : 0) });
 const rect = (y: number, height: number) => ({ x: 1, y, width: 2, height });
-/** The placement overlays wrote before detail rows existed. */
+/** The placement of a rect without open rows. */
 const oldTracks = (y: number, height: number, origin: number) => ({ gridRowStart: y - origin + 1, gridRowEnd: y + height - origin + 1 });
 
 describe("splitRectAtDetails", () => {

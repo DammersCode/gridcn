@@ -283,7 +283,7 @@ export type OverlayPluginCtx = {
   /**
    * The grid-row placement of `rect`: one {@link RowTrack} per run of data rows, cut after each open detail row, whose
    * `marginBlockEnd` leaves that detail out. Spread each into the style of one painted part; a track holds a data row and
-   * its open detail row, so a part placed by `windowStart` alone paints over the detail.
+   * its open detail row, so a part placed by `windowStart` alone paints over the detail. Clamp `rect` to the window first: the cost grows with its rows.
    */
   rowTracks: (rect: GridRect) => RowTrack[];
 };

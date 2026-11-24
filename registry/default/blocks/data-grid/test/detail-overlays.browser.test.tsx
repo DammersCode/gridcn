@@ -89,6 +89,7 @@ describe.each([false, true])("overlays over open detail rows (rtl %s)", (rtl) =>
     expectClearOfDetails(ranges());
     api.actions.selectRow(2);
     await frame();
+    expect(ranges().length).toBeGreaterThan(0);
     expect(ranges().map((el) => boxFrom(2, el).height)).toEqual(ranges().map(() => ROW));
   });
 });

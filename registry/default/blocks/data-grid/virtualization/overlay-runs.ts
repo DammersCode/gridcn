@@ -27,7 +27,13 @@ export function detailBelow(rect: GridRect, geometry: RowGeometry): number {
 /** The {@link RowTrack}s of `rect` placed from `gridOrigin`: one per run of data tracks; none for an empty rect. */
 export function rowTracksOf(rect: GridRect, geometry: RowGeometry, gridOrigin: number): RowTrack[] {
   if (rect.height <= 0) return [];
-  return (splitRectAtDetails(rect, geometry) ?? [rect]).map((piece) => {
+  const pieces = splitRectAtDetails(rect, geometry);
+  if (!pieces) {
+    const track: RowTrack = { gridRowStart: rect.y - gridOrigin + 1, gridRowEnd: rect.y + rect.height - gridOrigin + 1 };
+    const detail = detailBelow(rect, geometry);
+    return [detail > 0 ? { ...track, marginBlockEnd: detail } : track];
+  }
+  return pieces.map((piece) => {
     const track: RowTrack = { gridRowStart: piece.y - gridOrigin + 1, gridRowEnd: piece.y + piece.height - gridOrigin + 1 };
     const detail = detailBelow(piece, geometry);
     if (detail > 0) track.marginBlockEnd = detail;
