@@ -32,7 +32,11 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
       onPointerDown={keepFromCell}
       // Two quick toggles would otherwise reach the cell as a double-click and open its editor.
       onDoubleClick={keepFromCell}
-      onClick={onToggle}
+      onClick={(event) => {
+        // A key press on the focused toggle clicks with detail 0; it keeps the cursor, so the focus stays on the toggle.
+        if (event.detail === 0) event.stopPropagation();
+        onToggle();
+      }}
     >
       <ChevronRight className={cn("transition-transform", expanded ? "rotate-90" : "rtl:rotate-180")} />
     </Button>

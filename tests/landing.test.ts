@@ -107,7 +107,7 @@ describe("landing comparison", () => {
 
   it("shows the rows where gridcn loses, linked to the feature matrix", () => {
     const losing = comparison.rows.filter((r) => r.cells[0].value === "Not built");
-    expect(losing.map((r) => r.feature)).toEqual(["Row grouping", "Tree data", "Pivoting", "Master-detail"]);
+    expect(losing.map((r) => r.feature)).toEqual(["Row grouping", "Tree data", "Pivoting"]);
     for (const row of losing) expect(row.cells[0].href).toBe(FEATURE_MATRIX_HREF);
     expect(resolves(FEATURE_MATRIX_HREF)).toBe(true);
   });

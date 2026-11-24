@@ -141,7 +141,7 @@ export const comparison: { columns: string[]; rows: Row[] } = {
     {
       feature: "Master-detail",
       cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
+        { value: "Free, core", href: "/docs/rows-pages-menus/master-detail" },
         { value: "Enterprise", href: `${AG}/master-detail/` },
         { value: "Pro", href: `${MUI}/master-detail/` },
       ],
