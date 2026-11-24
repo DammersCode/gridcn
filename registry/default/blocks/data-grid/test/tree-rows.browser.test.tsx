@@ -40,7 +40,21 @@ function Fixture({ dir = "ltr", props = {} }: { dir?: "ltr" | "rtl"; props?: Rec
   );
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+/** Waits until the markup holds still across two frames. */
+async function settle() {
+  let before = "";
+  await expect
+    .poll(async () => {
+      await frame();
+      await frame();
+      const now = document.body.innerHTML;
+      const still = now === before;
+      before = now;
+      return still;
+    })
+    .toBe(true);
+}
 const cells = (columnId: string) => [...document.querySelectorAll<HTMLElement>(`[role="gridcell"][data-column-id="${columnId}"]`)];
 const treeCell = (name: string) => cells("name").find((cell) => cell.textContent === name);
 const toggleOf = (name: string) => treeCell(name)?.querySelector<HTMLButtonElement>("[data-grid-tree-toggle]") ?? null;

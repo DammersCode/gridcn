@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
-import { cellAt, expectEdgesWithin, firstRowHeight, gridElement, originRebased, rowAt, scrollByTicks, unionRect } from "./scroll-origin.test-helper";
+import { cellAt, expectEdgesWithin, firstRowHeight, gridElement, originRebased, rowAt, scrollByTicks, settle, unionRect } from "./scroll-origin.test-helper";
 import { gridAttrSelector } from "../data-grid-sdk";
 import "@/app/global.css";
 
@@ -83,7 +83,6 @@ describe("vertical scroll offset", () => {
         return rect.top - grid.getBoundingClientRect().top + grid.scrollTop - Number(row.dataset["gridRowIndex"]) * rect.height;
       });
     };
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
     const expectAllRowsAt = (headerOffset: number) => {
       const offsets = rowsOffsetFromScroll();
       expect(offsets.length).toBeGreaterThan(5);

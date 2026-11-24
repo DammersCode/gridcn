@@ -8,7 +8,7 @@ const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
 const node = (id: string, parent: string | null): TreeRow => ({ id, name: id, n: 0, parent });
 const children = (parent: string, count: number) => Array.from({ length: count }, (_, k) => node(`${parent}.c${k}`, parent));
 const roots = (count: number) => Array.from({ length: count }, (_, i) => node(`r${i}`, null));
-const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))));
+const frame = () => act(async () => void (await new Promise((resolve) => requestAnimationFrame(resolve))));
 const repeated = (ids: readonly (string | undefined)[]) => ids.filter((id, at) => id !== undefined && ids.indexOf(id) !== at);
 
 function mount(server: ReturnType<typeof fakeTreeServer>, extra: Record<string, unknown> = {}) {
@@ -16,7 +16,16 @@ function mount(server: ReturnType<typeof fakeTreeServer>, extra: Record<string, 
   const view = () => hook.result.current.gridProps;
   const ids = () => view().data.map((row) => row?.id);
   const show = (start: number, end: number) => act(() => view().onRenderedRowsChange?.({ start, end }));
-  return { ...hook, view, ids, show };
+  /** Waits until a frame passes with no new request and nothing loading. */
+  const settle = async () => {
+    for (let calls = -1, tries = 0; tries < 50; tries++) {
+      await frame();
+      if (calls === server.calls.length && !hook.result.current.loading) return;
+      calls = server.calls.length;
+    }
+    throw new Error("the tree kept fetching");
+  };
+  return { ...hook, view, ids, show, settle };
 }
 
 const withoutTotal = (server: ReturnType<typeof fakeTreeServer>) => (request: Parameters<typeof server.fetchRows>[0]) => server.fetchRows(request).then(({ rows }) => ({ rows }));
@@ -31,7 +40,7 @@ describe("a server tree after the server changes its lists", () => {
     const t = mount(server, { fetchRows: withoutTotal(server), defaultExpanded: open("r0") });
     t.show(0, 60);
     await waitFor(() => expect(t.ids()).toHaveLength(47));
-    await settle();
+    await t.settle();
     server.rows.splice(server.rows.findIndex((row) => row.id === "r0.c22"), 23);
     parking = true;
     act(() => t.result.current.refresh());
@@ -42,9 +51,9 @@ describe("a server tree after the server changes its lists", () => {
       server.release(undefined, (request) => request.start === 40);
       server.release();
     });
-    await settle();
+    await t.settle();
     const calls = server.calls.length;
-    await settle();
+    await t.settle();
     expect(t.ids()).toEqual(["r0", ...children("r0", 22).map((row) => row.id), "r1"]);
     expect(server.calls.length).toBe(calls);
   });
@@ -59,20 +68,20 @@ describe("a server tree after the server changes its lists", () => {
     const t = mount(server, { fetchRows: withoutTotal(server), defaultExpanded: open("r0") });
     t.show(0, 60);
     await waitFor(() => expect(t.ids()).toHaveLength(47));
-    await settle();
+    await t.settle();
     server.rows.splice(server.rows.findIndex((row) => row.id === "r0.c40"), 5);
     parking = true;
     act(() => t.result.current.refresh());
     await waitFor(() => expect(server.parked).toHaveLength(3));
     parking = false;
     await act(async () => server.release(undefined, (request) => request.start === 40));
-    if (!together) await settle();
+    if (!together) await frame();
     await act(async () => server.release());
-    await settle();
+    await t.settle();
     t.show(30, 60);
-    await settle();
+    await t.settle();
     const calls = server.calls.length;
-    await settle();
+    await t.settle();
     expect(t.ids()).toEqual(["r0", ...children("r0", 40).map((row) => row.id), "r1"]);
     expect(server.calls.length).toBe(calls);
   });
@@ -105,9 +114,9 @@ describe("a server tree after the server changes its lists", () => {
     server.rows.find((row) => row.id === "r40")!.parent = "r0";
     t.show(0, 10);
     act(() => t.result.current.refresh());
-    await settle();
+    await t.settle();
     t.show(0, 10);
-    await settle();
+    await t.settle();
     expect(repeated(t.ids())).toEqual([]);
     expect(t.ids().slice(0, 6)).toEqual(["r0", "r40", "r40.c0", "r40.c1", "r0.c0", "r0.c1"]);
   });
@@ -118,8 +127,8 @@ describe("a server tree after the server changes its lists", () => {
     t.show(40, 46);
     await waitFor(() => expect(t.ids().slice(40, 44)).toEqual(["r40", "r40.c0", "r40.c0.c0", "r40.c0.c1"]));
     const calls = server.calls.length;
-    await settle();
-    await settle();
+    await t.settle();
+    await t.settle();
     expect(t.ids().slice(40, 44)).toEqual(["r40", "r40.c0", "r40.c0.c0", "r40.c0.c1"]);
     expect(server.calls.length).toBe(calls);
   });

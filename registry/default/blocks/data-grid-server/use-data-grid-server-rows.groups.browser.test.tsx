@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { fakeServer, rowsOf, type Row } from "./group-fake-server.test-helper";
 import { useDataGridServerRows, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
+import { settle } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
 import "@/app/global.css";
 
 const columns = defineColumns<Row>()([
@@ -11,7 +12,6 @@ const columns = defineColumns<Row>()([
   { id: "qty", header: "Qty", accessorKey: "qty", type: "number", width: 100 },
 ] as const);
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
 const treegrid = () => document.querySelector<HTMLElement>('[role="treegrid"]')!;
 
 function GroupedGrid({ server, onServer }: { server: ReturnType<typeof fakeServer>; onServer: (result: UseDataGridServerRowsScrollResult<Row>) => void }) {
