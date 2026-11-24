@@ -39,10 +39,11 @@ A label that contains a value, such as a count, is a function. The grid calls it
 import type { DeepPartialLabels } from "@/components/data-grid/data-grid";
 
 const plural = new Intl.PluralRules("pl-PL");
-const rows: Partial<Record<Intl.LDMLPluralRule, string>> = { one: "wiersz", few: "wiersze", many: "wierszy" };
+const rows: Record<string, string> = { one: "wiersz", few: "wiersze" };
+const word = (n: number) => rows[plural.select(n)] ?? "wierszy";
 const labels: DeepPartialLabels = {
   toolbar: { searchMatches: (current, total) => `${current}/${total}` },
-  grouping: { expanded: (label, n) => `${label}: ${n} ${rows[plural.select(n)] ?? "wiersza"}` },
+  grouping: { expanded: (label, n) => `${label}: ${n} ${word(n)}` },
 };
 ```
 

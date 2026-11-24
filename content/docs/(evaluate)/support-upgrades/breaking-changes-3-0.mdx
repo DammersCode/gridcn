@@ -18,7 +18,11 @@ Each row is one **Breaking:** entry of the [changelog](https://github.com/Dammer
 
 ## Read the row geometry [#read-row-geometry]
 
-`RowGeometry` answers the vertical layout of the view rows. `offsetOf(row)` gives the top of a row, `indexAt(y)` the row at a position, and `total` the height of all rows. `heightOf(row)` gives the height of a row with its open detail row, and `detailOf(row)` the height of that detail row. The data row alone is `heightOf(row) - detailOf(row)` high. `count` is the number of view rows. `uniform` is the row height when every row has the same height, else `null`. `ariaIndexOf(row)` gives the 1-based position of a row among the data rows and the open detail rows above it. Without `getRowHeight` and without open detail rows, every row has the height `rowHeight`. `pointerToCoord` of `data-grid-sdk` maps a position inside a detail row to the row that owns it.
+`RowGeometry` answers the vertical layout of the view rows. `offsetOf(row)` gives the top of a row, `indexAt(y)` the row at a position, and `total` the height of all rows. `heightOf(row)` gives the height of a row with its open detail row, and `detailOf(row)` the height of that detail row. The data row alone is `heightOf(row) - detailOf(row)` high.
+
+`count` is the number of view rows. `uniform` is the row height when every row has the same height, else `null`. `ariaIndexOf(row)` gives the 1-based position of a row among the data rows and the open detail rows above it.
+
+Without `getRowHeight` and without open detail rows, every row has the height `rowHeight`. `pointerToCoord` of `data-grid-sdk` maps a position inside a detail row to the row that owns it.
 
 A plugin that builds an `InteractionLayout` reads the geometry from the store with a [typed selector](/docs/types-hooks/store-hooks#createdatagridselector):
 
