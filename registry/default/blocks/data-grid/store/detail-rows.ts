@@ -135,8 +135,10 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       const numberChanged = typeof props.detailHeight !== "function" && !hasChanged;
       height = props.detailHeight;
       has = props.hasDetail;
-      // A new number is one value for every row, so no sample can miss it.
-      if (!built || !(numberChanged ? open !== null : sampledDiffer(built))) return hasChanged;
+      if (!built) return hasChanged;
+      // A new number is one value for every row, so no sample can miss it; a new hasDetail re-reads every row that can be open.
+      const canOpen = built.detailExpanded.mode === "expanded" || built.detailExpanded.ids.length > 0;
+      if (!(numberChanged ? open !== null : hasChanged ? canOpen : sampledDiffer(built))) return hasChanged;
       stale = true;
       return true;
     },

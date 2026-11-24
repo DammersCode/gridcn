@@ -102,6 +102,19 @@ describe("detail rows in the store", () => {
     expect(onDetailExpandedChange).toHaveBeenCalledTimes(2);
   });
 
+  it("re-reads every open row for a new hasDetail, so no row keeps or misses its detail row", () => {
+    const missed: string[] = [];
+    for (let i = 0; i < 200; i++) {
+      const id = `r${i}`;
+      const grid = makeStore({ defaultData: makeRows(200), defaultDetailExpanded: EXPANDED, hasDetail: () => true });
+      grid.sync({ defaultData: makeRows(200), defaultDetailExpanded: EXPANDED, hasDetail: (row: Row) => row.id !== id });
+      if (grid.state().rowGeometry.detailOf(i) !== 0) missed.push(`${id} kept`);
+      grid.sync({ defaultData: makeRows(200), defaultDetailExpanded: EXPANDED, hasDetail: () => true });
+      if (grid.state().rowGeometry.detailOf(i) === 0) missed.push(`${id} missed`);
+    }
+    expect(missed).toEqual([]);
+  });
+
   it("toggles in a read-only grid", () => {
     const grid = makeStore({ readOnly: true });
     grid.actions().toggleDetail("r2");
