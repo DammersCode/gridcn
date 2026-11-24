@@ -146,6 +146,7 @@
     "isTextual",
     "likePattern",
     "mapOf",
+    "parseQuery",
     "resolveLimits",
     "rowScopePredicate",
     "serializeRow",
