@@ -10,7 +10,7 @@ function missingToggleColumns(s: DataGridStoreState): string {
   const shows = (id: string | undefined) => id === undefined || s.visibleColumns.some((column) => column.id === id);
   const lines: string[] = [];
   if (s.groupLayout === null && viewShapeOf(s) !== null && !shows(s.treeColumn)) lines.push(`treeColumn "${s.treeColumn}" names no visible column, so the tree toggle shows in the first visible column. Pass the id of a visible column.`);
-  if (s.renderDetail !== undefined && !shows(s.detailToggleColumn)) lines.push(`detailToggleColumn "${s.detailToggleColumn}" names no visible column, so the detail toggle shows in the first visible column. Pass the id of a visible column.`);
+  if (s.renderDetail !== undefined && s.pivot === null && !shows(s.detailToggleColumn)) lines.push(`detailToggleColumn "${s.detailToggleColumn}" names no visible column, so the detail toggle shows in the first visible column. Pass the id of a visible column.`);
   return lines.join("\n");
 }
 

@@ -1,0 +1,30 @@
+import { render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DataGrid, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { fakeTreeServer, treeRowsOf, type TreeRow } from "./tree-fake-server.test-helper";
+import { useDataGridServerRows } from "./use-data-grid-server-rows";
+
+const columns: ColumnDef<TreeRow, unknown>[] = [
+  { id: "name", header: "Name", accessorKey: "name", type: "text" },
+  { id: "n", header: "N", accessorKey: "n", type: "number" },
+];
+
+function Grid({ server, treeColumn }: { server: ReturnType<typeof fakeTreeServer>; treeColumn: string }) {
+  const hook = useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren });
+  return <DataGrid {...hook.gridProps} columns={columns} treeColumn={treeColumn} aria-label="Tree" />;
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("treeColumn on a server tree", () => {
+  it.each([
+    ["nope", 1],
+    ["n", 0],
+  ])("treeColumn %s warns %s times once the tree lands", async (treeColumn, count) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer(treeRowsOf(3));
+    render(<Grid server={server} treeColumn={treeColumn} />);
+    await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
+    await waitFor(() => expect(warn.mock.calls.filter(([message]) => String(message).includes(`treeColumn "${treeColumn}" names no visible column`))).toHaveLength(count));
+  });
+});

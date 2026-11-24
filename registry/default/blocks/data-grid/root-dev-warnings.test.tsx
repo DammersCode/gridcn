@@ -53,4 +53,8 @@ describe("toggle column warnings", () => {
     cleanup();
     expect(mount({ getParentId, groupBy: ["name"], treeColumn: "nope" }).columnWarnings()).toEqual([]);
   });
+
+  it("does not warn under pivot, which shows no detail row", () => {
+    expect(mount({ renderDetail, detailToggleColumn: "n", groupBy: ["name"], pivot: { columnIds: ["n"] } }).columnWarnings()).toEqual([]);
+  });
 });
