@@ -608,7 +608,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
                 data-grid-pin-shadow="start"
                 data-pinned={hasPinnedLeft ? "" : undefined}
                 aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity in-data-scrolled-start:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb"
+                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-start])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb"
                 style={{
                   insetInlineStart: `var(--grid-pin-shadow-start-x, ${interactionLayout.pinnedLeftWidth}px)`,
                   insetBlockStart: tuckUnderBand(effectiveHeaderHeight),
@@ -627,7 +627,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
                 data-grid-pin-shadow="end"
                 data-pinned={hasPinnedRight ? "" : undefined}
                 aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity in-data-scrolled-end:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb"
+                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-end])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb"
                 style={{
                   insetInlineEnd: `var(--grid-pin-shadow-end-x, ${interactionLayout.pinnedRightWidth}px)`,
                   insetBlockStart: tuckUnderBand(effectiveHeaderHeight),
@@ -641,7 +641,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
                 data-grid-pin-shadow="top"
                 data-pinned={topBandRowCount > 0 ? "" : undefined}
                 aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity in-data-scrolled-top:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-b/srgb"
+                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-top])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-b/srgb"
                 style={{
                   insetBlockStart: tuckUnderBand(effectiveHeaderHeight),
                   insetInlineStart: `var(--grid-pin-shadow-start-x, ${interactionLayout.pinnedLeftWidth}px)`,
@@ -655,7 +655,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
                 data-grid-pin-shadow="bottom"
                 data-pinned={bottomBandRowCount > 0 ? "" : undefined}
                 aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity in-data-scrolled-bottom:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-t/srgb"
+                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-bottom])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-t/srgb"
                 style={{
                   insetBlockEnd: tuckUnderBand(pinnedBottomHeight),
                   insetInlineStart: `var(--grid-pin-shadow-start-x, ${interactionLayout.pinnedLeftWidth}px)`,
