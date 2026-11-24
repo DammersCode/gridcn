@@ -29,7 +29,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
   const layout = s.groupMode === "server" ? s.serverGroupLayout?.tree : undefined;
   if (layout) return { groupBy: NO_GROUPS, expanded: s.expanded, warn, serverTree: { layout, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, warn } };
   if (s.totalRowCount !== undefined) {
-    warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat");
+    warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows.");
     return null;
   }
   const tree: TreeInput = { getParentId, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, filterActive: s.filterState.length > 0, warn };

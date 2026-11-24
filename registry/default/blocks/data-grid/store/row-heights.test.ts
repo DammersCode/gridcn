@@ -149,7 +149,7 @@ describe("row geometry with getRowHeight", () => {
     const grid = makeStore({ getRowHeight: (row: Row) => (row.n % 2 ? Number.NaN : 0) });
     expect(grid.state().rowGeometry.total).toBe(6 * 36);
     grid.actions().refreshRowHeights();
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("getRowHeight returned"))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("the row takes rowHeight. Return a finite number >= 1 for every row."))).toHaveLength(1);
   });
 
   it("rounds, floors, and caps each height", () => {
@@ -163,7 +163,7 @@ describe("row geometry with getRowHeight", () => {
     const count = Math.ceil(BROWSER_HEIGHT_CAP_PX / 10_000) + 1;
     const grid = makeStore({ defaultData: makeRows(count), getRowHeight: () => 10_000 });
     grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("above the browser height limit"))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("unreachable by scrolling. Show fewer rows, return smaller heights, or open fewer detail rows."))).toHaveLength(1);
   });
 });
 

@@ -176,7 +176,7 @@ describe("server tree view", () => {
     const { state } = make({ groupLayout: layout(tree({ parentViewRow: Int32Array.from([-1, 3, 0, -1, -1]) })) });
     expect(viewShapeOf(state())).toBeNull();
     expect(state().viewIndex).toEqual([0, 1, 2, 3, 4]);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("groupLayout tree is invalid"))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("so the grid shows the rows flat. Pass the groupLayout that useDataGridServerRows returns."))).toHaveLength(1);
     expect(warn.mock.calls.some(([message]) => String(message).includes("getParentId needs every row"))).toBe(false);
   });
 });

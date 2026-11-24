@@ -37,7 +37,7 @@ export function computeServerTreeView(data: readonly unknown[], input: ServerTre
   if (cached?.data === data) return cached.viewIndex;
   const invalid = invalidReason(layout, data.length);
   if (invalid) {
-    input.warn("server tree invalid", `the groupLayout tree is invalid (${invalid}), so the grid shows the rows flat`);
+    input.warn("server tree invalid", `the groupLayout tree is invalid (${invalid}), so the grid shows the rows flat. Pass the groupLayout that useDataGridServerRows returns.`);
     return null;
   }
   const viewIndex = Array.from({ length: data.length }, (_, row) => row);
