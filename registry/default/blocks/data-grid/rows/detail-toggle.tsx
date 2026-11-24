@@ -14,7 +14,7 @@ import { ExpandToggle } from "./group-toggle";
 export type DetailCellMeta = {
   /** The visible column index of the toggle column. */
   col: number;
-  /** False for a row whose `hasDetail` is false and for an unloaded row: the toggle shows disabled. */
+  /** False for a row whose `hasDetail` is false and for an unloaded row: a spacer takes the place of the toggle. */
   has: boolean;
   open: boolean;
 };
@@ -37,18 +37,17 @@ export const detailCellId = (instanceId: string, rowId: string): string => `${in
 
 export type DataGridDetailToggleProps = { rowId: string; detail: DetailCellMeta; value: unknown; column: AnyColumnDef; cellType: CellType | undefined };
 
-/** The open/close button of a detail row, in front of the toggle column's cell content. */
+/** The open/close button of a detail row, in front of the toggle column's cell content; the cell carries `aria-expanded`. */
 export function DataGridDetailToggle({ rowId, detail, value, column, cellType }: DataGridDetailToggleProps): ReactNode {
   const actions = useDataGridActions();
   const labels = useDataGridLabels();
   const instanceId = useDataGridInstanceId();
+  if (!detail.has) return <span aria-hidden className="size-6 shrink-0" />;
   const label = treeRowText(value, column, cellType, labels.grouping.empty);
   return (
     <ExpandToggle
       data-grid-detail-toggle=""
       expanded={detail.open}
-      disabled={!detail.has}
-      aria-expanded={detail.has ? detail.open : undefined}
       aria-controls={detail.open ? detailCellId(instanceId, rowId) : undefined}
       label={detail.open ? labels.detail.collapse(label) : labels.detail.expand(label)}
       onToggle={() => actions.toggleDetail(rowId)}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { uniformGeometry, variableGeometry, type RowGeometry } from "./row-geometry";
 import { anchoredScrollTop } from "./scroll-anchor";
 import { MAX_RENDERED_ROWS, useRowWindow } from "./use-row-window";
+import { getElementStore } from "./use-scroll-snapshot";
 
 const HEADER_HEIGHT = 36;
 const ROW_COUNT = 10_000;
@@ -65,6 +66,26 @@ describe("useRowWindow with variable row heights", () => {
   };
   // The largest scrollTop of a geometry in the 360 px viewport.
   const maxTopOf = (g: RowGeometry) => HEADER_HEIGHT + g.total - 360;
+
+  it("moves the scroll when the rows turn variable and back to uniform above the first visible row", () => {
+    const uniform = uniformGeometry(ROW_COUNT, 36);
+    const { el, rerender } = mountAt(36_000, uniform);
+    rerender(variableGeometry(ROW_COUNT, () => 36, 36, { detailOf: (i) => (i === 5 ? 100 : 0) }));
+    expect(el.scrollTop).toBe(36_100);
+    rerender(uniformGeometry(ROW_COUNT, 36));
+    expect(el.scrollTop).toBe(36_000);
+  });
+
+  it("reads no scroll position when one uniform geometry replaces another", () => {
+    const { el, rerender } = mountAt(36_000, uniformGeometry(ROW_COUNT, 36));
+    // A second subscriber keeps the element store from re-reading its geometry on the re-subscribe.
+    getElementStore(el).subscribe(() => {});
+    let reads = 0;
+    let top = el.scrollTop;
+    Object.defineProperty(el, "scrollTop", { get: () => (reads++, top), set: (value: number) => (top = value), configurable: true });
+    rerender(uniformGeometry(ROW_COUNT + 1, 36));
+    expect(reads).toBe(0);
+  });
 
   it("anchors from the last scroll event when the browser already clamped the scroll at the end of shorter content", () => {
     const tall = alternating(ROW_COUNT, 100);

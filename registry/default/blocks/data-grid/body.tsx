@@ -84,9 +84,9 @@ function warnHeightLimit(rowCount: number, rowHeight: number): void {
 
 /**
  * Gives a data row with an open detail row the data part of its shared track, and every row its `aria-rowindex` among
- * the data rows and the open detail rows; `countDetails` is false while no detail row renders.
+ * the data rows and the open detail rows.
  */
-function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowIndex: number, ariaRowIndexOffset: number, countDetails: boolean): void {
+function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowIndex: number, ariaRowIndexOffset: number): void {
   const detail = geometry?.detailOf(viewRowIndex) ?? 0;
   // An explicit height, not a bottom margin: a parked row with a margin collapses to 0 px.
   const height = detail > 0 ? `${geometry!.heightOf(viewRowIndex) - detail}px` : "";
@@ -94,7 +94,7 @@ function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowInd
     el.style.height = height;
     el.style.alignSelf = height && "start";
   }
-  const ariaRowIndex = String((countDetails && geometry ? geometry.ariaIndexOf(viewRowIndex) : viewRowIndex + 1) + 1 + ariaRowIndexOffset);
+  const ariaRowIndex = String((geometry ? geometry.ariaIndexOf(viewRowIndex) : viewRowIndex + 1) + 1 + ariaRowIndexOffset);
   if (el.getAttribute("aria-rowindex") !== ariaRowIndex) el.setAttribute("aria-rowindex", ariaRowIndex);
 }
 
@@ -157,7 +157,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   });
 
   const renderDetail = useDataGridSelector((s) => s.renderDetail);
-  useDetailShadowMask(scrollElement, viewportRef, renderDetail ? variableGeometry : null, effectiveHeaderHeight);
+  useDetailShadowMask(scrollElement, viewportRef, variableGeometry, effectiveHeaderHeight);
 
   // Variable heights warn from the store at a lower cap.
   const warnedHeightLimitRef = useRef(false);
@@ -326,10 +326,9 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   }, [rowReorder.dragState, gridOrigin]);
 
   const ariaRowIndexOffset = pinnedTopCount + headerRowCount - 1;
-  // Writes gridRowStart straight into each row's DOM node, bypassing React for this value.
-  // The body re-renders every window tick anyway, so the write costs nothing extra, and
-  // DataGridRow stays memoized without windowStart in its props. Variable rows also take their
-  // data part and their aria-rowindex here, so a toggle re-renders no row below it.
+  // Writes gridRowStart, and for variable rows the data part and aria-rowindex, straight into each row's DOM node.
+  // The body re-renders every window tick anyway, so the writes cost nothing extra, and DataGridRow stays memoized
+  // without windowStart in its props; a detail toggle re-renders no row below it.
   const placedVariableRef = useRef(false);
   useLayoutEffect(() => {
     // One more pass after the rows turn uniform clears what the variable passes wrote.
@@ -343,7 +342,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
       if (!el) continue;
       const value = String(gridLine(viewRowIndex));
       if (el.style.gridRowStart !== value) el.style.gridRowStart = value;
-      if (placeParts) placeDataPart(el, variableGeometry, viewRowIndex, ariaRowIndexOffset, renderDetail !== undefined);
+      if (placeParts) placeDataPart(el, variableGeometry, viewRowIndex, ariaRowIndexOffset);
     }
   });
 
@@ -428,6 +427,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
                 rowId={rowId!}
                 gridLine={gridLine(viewRowIndex)}
                 height={detailHeight}
+                belowDataHeight={viewRowIndex - gridOrigin + 1 > lastGridLine ? variableGeometry!.heightOf(viewRowIndex) - detailHeight : undefined}
+                level={position?.level === undefined ? undefined : position.level + 1}
                 ariaRowIndex={variableGeometry!.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
                 colSpan={layout.pins.length}
                 renderDetail={renderDetail!}

@@ -4,6 +4,7 @@ import type { ExpandedState } from "@/registry/default/blocks/data-grid/group-ty
 import { ALL_MODES, makeRows, mountMode, type Mounted } from "./modes";
 
 const DETAIL = 120;
+const renderDetail = () => null;
 const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
 
 /** Each shown view row has a detail row exactly when its id is open. */
@@ -21,7 +22,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 describe.each(ALL_MODES)("detail rows in mode %s", (mode) => {
-  const mount = (props: Record<string, unknown> = {}, extra: Parameters<typeof mountMode>[1] = {}) => mountMode(mode, { ...extra, props: { detailHeight: DETAIL, ...props } });
+  const mount = (props: Record<string, unknown> = {}, extra: Parameters<typeof mountMode>[1] = {}) => mountMode(mode, { ...extra, props: { detailHeight: DETAIL, renderDetail, ...props } });
 
   it("opens a detail row under its row and keeps it with the row through a sort and a filter", async () => {
     const grid = await mount();
@@ -95,7 +96,7 @@ describe("server modes", () => {
   it("keeps the detail row of a server page through a page swap and back (PS)", async () => {
     const onDetailExpandedChange = vi.fn();
     const all = makeRows(8);
-    const grid = await mountMode("PS", { rows: all, props: { detailHeight: DETAIL, defaultDetailExpanded: open("r1"), onDetailExpandedChange } });
+    const grid = await mountMode("PS", { rows: all, props: { detailHeight: DETAIL, renderDetail, defaultDetailExpanded: open("r1"), onDetailExpandedChange } });
     grid.replaceData(all.slice(4, 8));
     await waitFor(() => expect(grid.viewIds()).toEqual(["r4", "r5", "r6", "r7"]));
     expect(grid.state().rowGeometry.uniform).toBe(36);
@@ -108,7 +109,7 @@ describe("server modes", () => {
   it("opens the detail row again when a server filter drops its row and then clears (FS)", async () => {
     const onDetailExpandedChange = vi.fn();
     const all = makeRows();
-    const grid = await mountMode("FS", { rows: all, props: { detailHeight: DETAIL, defaultDetailExpanded: open("r1"), onDetailExpandedChange } });
+    const grid = await mountMode("FS", { rows: all, props: { detailHeight: DETAIL, renderDetail, defaultDetailExpanded: open("r1"), onDetailExpandedChange } });
     grid.setFilters([{ columnId: "n", operator: "gt", value: "2" }]);
     grid.replaceData(all.filter((row) => row.n > 2));
     await waitFor(() => expect(grid.viewIds()).not.toContain("r1"));
@@ -122,7 +123,7 @@ describe("server modes", () => {
 
   it("keeps the detail row of a row whose block unloads and opens it when the block loads again (Z)", async () => {
     const onDetailExpandedChange = vi.fn();
-    const grid = await mountMode("Z", { rows: makeRows(100), initialLoad: 10, serverOptions: { maxLoadedRows: 10 }, props: { detailHeight: DETAIL, defaultDetailExpanded: open("r1"), onDetailExpandedChange } });
+    const grid = await mountMode("Z", { rows: makeRows(100), initialLoad: 10, serverOptions: { maxLoadedRows: 10 }, props: { detailHeight: DETAIL, renderDetail, defaultDetailExpanded: open("r1"), onDetailExpandedChange } });
     await waitFor(() => expect(grid.state().rowGeometry.detailOf(1)).toBe(DETAIL));
     await grid.load(80, 90);
     await grid.load(90, 100);
@@ -138,7 +139,7 @@ describe("server modes", () => {
 
 describe("lazy holes", () => {
   it("gives an unloaded row no detail row until its block loads", async () => {
-    const grid = await mountMode("Z", { rows: makeRows(8), initialLoad: 4, props: { detailHeight: DETAIL, defaultDetailExpanded: { mode: "expanded", ids: [] } } });
+    const grid = await mountMode("Z", { rows: makeRows(8), initialLoad: 4, props: { detailHeight: DETAIL, renderDetail, defaultDetailExpanded: { mode: "expanded", ids: [] } } });
     const geometry = grid.state().rowGeometry;
     expect(geometry.count).toBe(8);
     expect([3, 4, 5].map((i) => geometry.detailOf(i))).toEqual([DETAIL, 0, 0]);

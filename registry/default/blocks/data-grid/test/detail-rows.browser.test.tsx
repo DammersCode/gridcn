@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { DataGrid, type DataGridApi, type DataGridProps } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { settle } from "./scroll-origin.test-helper";
+import { expectNoPaintMismatch, type PaintState } from "./paint-parity.test-helper";
 import "@/app/global.css";
 
 const DETAIL = 120;
@@ -43,6 +44,8 @@ const rowAt = (viewRow: number) => root().querySelector<HTMLElement>(`[role="row
 const cellAt = (viewRow: number, columnId: string) => rowAt(viewRow).querySelector<HTMLElement>(`[role="gridcell"][data-column-id="${columnId}"]`)!;
 const detailRow = (rowId: string) => document.querySelector(`[data-detail-content="${rowId}"]`)?.closest<HTMLElement>('[role="row"]') ?? null;
 const toggleOf = (viewRow: number) => cellAt(viewRow, "c0").querySelector<HTMLButtonElement>("[data-grid-detail-toggle]")!;
+/** The left edge of the text of a cell. */
+const textLeft = (viewRow: number) => box(cellAt(viewRow, "c0").querySelector(":scope > span:last-child")!).left;
 const box = (el: Element) => el.getBoundingClientRect();
 const axeViolations = async () => (await axe.run(root(), { rules: { "color-contrast": { enabled: false } } })).violations.map((v) => `${v.id}: ${v.nodes.length}`);
 
@@ -81,7 +84,7 @@ describe("detail rows: DOM and ARIA", () => {
     expect(box(cellAt(1, "c3")).height).toBe(36);
 
     const toggle = toggleOf(1);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.hasAttribute("aria-expanded")).toBe(false);
     expect(toggle.getAttribute("aria-controls")).toBe(cells[0]!.id);
     expect(toggle.getAttribute("aria-label")).toBe("Collapse detail of Person 1");
     expect(cellAt(1, "c0").getAttribute("aria-expanded")).toBe("true");
@@ -108,22 +111,31 @@ describe("detail rows: DOM and ARIA", () => {
     expect(rowAt(4).getAttribute("aria-rowindex")).toBe("6");
   });
 
-  it("disables the toggle of a row whose hasDetail is false", async () => {
+  it("hides the toggle of a row whose hasDetail is false and keeps its text aligned", async () => {
     const { api } = await mount({ hasDetail: (row) => row.id !== "row-1" });
-    expect(toggleOf(1).disabled).toBe(true);
-    expect(toggleOf(1).hasAttribute("aria-expanded")).toBe(false);
+    expect(toggleOf(1)).toBeNull();
     expect(cellAt(1, "c0").hasAttribute("aria-expanded")).toBe(false);
+    expect(textLeft(1)).toBe(textLeft(2));
     await open(api, "row-1");
     expect(detailRow("row-1")).toBeNull();
-    expect(toggleOf(2).disabled).toBe(false);
+    expect(toggleOf(2)).not.toBeNull();
   });
 
   it("follows hasDetail when a row edit flips it", async () => {
     const { api } = await mount({ data: undefined, defaultData: makeRows(20), hasDetail: (row) => row.name !== "blocked" });
-    expect(toggleOf(1).disabled).toBe(false);
+    expect(toggleOf(1)).not.toBeNull();
     api.actions.commitCellValue({ rowId: "row-1", columnId: "c1" }, "blocked");
-    await expect.poll(() => toggleOf(1).disabled).toBe(true);
-    expect(toggleOf(2).disabled).toBe(false);
+    await expect.poll(() => toggleOf(1)).toBeNull();
+    expect(toggleOf(2)).not.toBeNull();
+  });
+
+  it("spans the detail cell over the data columns only with row markers on", async () => {
+    const { api } = await mount({ rowMarkers: "number" });
+    await open(api, "row-1");
+    const cell = detailRow("row-1")!.querySelector('[role="gridcell"]')!;
+    expect(cell.getAttribute("aria-colspan")).toBe(String(columns.length));
+    expect(root().getAttribute("aria-colcount")).toBe(String(columns.length));
+    expect(await axeViolations()).toEqual([]);
   });
 
   it("shows the toggle in detailToggleColumn", async () => {
@@ -133,14 +145,14 @@ describe("detail rows: DOM and ARIA", () => {
     expect(cellAt(0, "c2").getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("renders no toggle and no detail row without renderDetail, and keeps the data part of an open row", async () => {
+  it("renders no toggle, no detail row and no detail height without renderDetail", async () => {
     await mount({ renderDetail: undefined, defaultDetailExpanded: { mode: "collapsed", ids: ["row-1"] } });
     expect(root().querySelector("[data-grid-detail-toggle]")).toBeNull();
     expect(root().querySelector("[data-grid-detail]")).toBeNull();
     expect(root().getAttribute("aria-rowcount")).toBe("21");
     expect(rowAt(2).getAttribute("aria-rowindex")).toBe("4");
     expect(box(rowAt(1)).height).toBe(36);
-    expect(box(rowAt(2)).top - box(rowAt(1)).bottom).toBe(DETAIL);
+    expect(box(rowAt(2)).top).toBe(box(rowAt(1)).bottom);
   });
 });
 
@@ -197,6 +209,41 @@ describe("detail rows: pointer, hover, and editing", () => {
   });
 });
 
+describe("detail rows: focus and paint", () => {
+  it("shows the active ring on a detail cell that the keyboard focused, and none before", async () => {
+    const { api } = await mount();
+    await open(api, "row-1");
+    const cell = detailRow("row-1")!.querySelector<HTMLElement>('[role="gridcell"]')!;
+    const panel = cell.querySelector<HTMLElement>("[data-grid-detail-panel]")!;
+    expect(getComputedStyle(panel).outlineStyle).toBe("none");
+    await userEvent.click(cellAt(0, "c1"));
+    await userEvent.keyboard("{ArrowRight}");
+    cell.focus();
+    expect(cell.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(panel).outlineStyle).toBe("solid");
+    expect(getComputedStyle(panel).outlineWidth).toBe("2px");
+  });
+
+  it("paints the toggle cells and the detail row like the row and selection layers, open and closed, light and dark", async () => {
+    const { api } = await mount({ rowMarkers: "checkbox" });
+    const states: PaintState[] = [
+      { name: "closed", apply: () => {} },
+      { name: "open", apply: () => open(api, "row-1") },
+      { name: "hovered open row", apply: () => userEvent.hover(cellAt(1, "c2")) },
+      { name: "active toggle cell", apply: () => userEvent.click(cellAt(1, "c0")) },
+      { name: "range over the open row", apply: () => userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}") },
+      { name: "checked open row", apply: () => api.actions.setRowChecked("row-1", true) },
+      { name: "dark", apply: () => document.documentElement.classList.add("dark") },
+      { name: "closed dark", apply: () => open(api, "row-1") },
+    ];
+    try {
+      await expectNoPaintMismatch(root(), states);
+    } finally {
+      document.documentElement.classList.remove("dark");
+    }
+  });
+});
+
 describe("detail rows: heights and views", () => {
   it("places detail rows with getRowHeight, each data row at its own height", async () => {
     const { api } = await mount({ getRowHeight: (_row, i) => (i % 2 ? 50 : 30) });
@@ -236,6 +283,7 @@ describe("detail rows: heights and views", () => {
     expect(cellAt(0, "c0").querySelector("[data-grid-tree-toggle]")).not.toBeNull();
     expect(cellAt(0, "c0").querySelector("[data-grid-detail-toggle]")).not.toBeNull();
     expect(detail.getAttribute("aria-rowindex")).toBe("3");
+    expect(detail.getAttribute("aria-level")).toBe("2");
     expect(rowAt(1).getAttribute("aria-rowindex")).toBe("4");
     expect(await axeViolations()).toEqual([]);
   });

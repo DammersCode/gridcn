@@ -16,7 +16,7 @@ const makeRows = (count: number): Row[] => Array.from({ length: count }, (_, i) 
 const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
 
 function makeStore(props: Record<string, unknown> = {}) {
-  const base = { columns, getRowId: (row: Row) => row.id, defaultData: makeRows(6), ...props };
+  const base = { columns, getRowId: (row: Row) => row.id, defaultData: makeRows(6), renderDetail: () => null, ...props };
   const store = createDataGridStore(base as unknown as InternalSyncProps);
   const sync = (next: Record<string, unknown> = {}) => getInternalActions(store)._syncProps({ ...base, ...next } as unknown as InternalSyncProps);
   return { store, sync, state: () => store.getState(), actions: () => getInternalActions(store) };
@@ -73,6 +73,18 @@ describe("detail rows in the store", () => {
     expect(grid.state().rowGeometry.detailOf(1)).toBe(DEFAULT_DETAIL_HEIGHT_PX);
     await Promise.resolve();
     expect(onDetailExpandedChange).not.toHaveBeenCalled();
+  });
+
+  it("gives an open row no detail height without renderDetail, keeps its id, and takes the height once renderDetail is set", () => {
+    const grid = makeStore({ renderDetail: undefined, detailHeight: 70, defaultDetailExpanded: open("r1") });
+    expect(grid.state().rowGeometry.uniform).not.toBeNull();
+    expect(grid.state().detailExpanded).toEqual(open("r1"));
+    const config = { columns, getRowId: (row: Row) => row.id, detailHeight: 70 } as unknown as InternalSyncProps;
+    grid.actions()._syncConfig({ ...config, renderDetail: () => null });
+    expect(detailsOf(grid.state())).toEqual([0, 70, 0, 0, 0, 0]);
+    grid.actions()._syncConfig(config);
+    expect(grid.state().rowGeometry.uniform).not.toBeNull();
+    expect(grid.state().detailExpanded).toEqual(open("r1"));
   });
 
   it("opens and closes a detail row by toggleDetail and emits each change once", () => {

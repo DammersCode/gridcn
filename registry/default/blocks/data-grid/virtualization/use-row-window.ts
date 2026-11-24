@@ -214,7 +214,9 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
     const maxTop = maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry }, snapshot.clientHeight);
     const previous = maxTopRef.current;
     maxTopRef.current = maxTop;
-    const anchored = previousGeometry === rowGeometry ? null : anchoredScrollTop(previousGeometry, rowGeometry, scrollTopBeforeCommit(element, maxTop));
+    // Checked before the scrollTop read, which forces layout: a uniform geometry is new on every row-count change.
+    const mayMove = previousGeometry !== rowGeometry && (previousGeometry?.uniform === null || rowGeometry?.uniform === null);
+    const anchored = mayMove ? anchoredScrollTop(previousGeometry, rowGeometry, scrollTopBeforeCommit(element, maxTop)) : null;
     if (anchored !== null) {
       const moved = getElementStore(element).writeScrollTop(Math.min(anchored, maxTop));
       setTick((prev) => ({ estimate: prev.estimate, snapshot: moved, token: prev.token + 1 }));

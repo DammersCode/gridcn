@@ -132,7 +132,6 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const headerHeight = headerRowHeight * headerRowCount;
   const rowCount = useDataGridRowCount();
   const rowGeometry = useDataGridStore((s) => s.rowGeometry);
-  const detailRowCount = useDataGridStore((s) => (s.renderDetail ? s.rowGeometry.ariaIndexOf(s.rowGeometry.count) - 1 - s.rowGeometry.count : 0));
   const dataLength = useDataGridStore((s) => s.data.length);
   const gatesPending = useDataGridStore((s) => (s.gatesPending.size === 0 ? "" : Array.from(s.gatesPending).join(" ")));
   const hierarchical = useDataGridStore((s) => viewShapeOf(s) !== null);
@@ -473,7 +472,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         // entry point or a keyboard user can never reach the grid at all. Once a cell becomes
         // active it takes over as the sole tab stop (see cell.tsx), and the root reverts to -1.
         tabIndex={!hasActiveCell && rowCount > 0 ? 0 : -1}
-        aria-rowcount={rowCount + detailRowCount + headerRowCount + topBandRowCount + bottomBandRowCount}
+        aria-rowcount={rowGeometry.ariaIndexOf(rowCount) - 1 + headerRowCount + topBandRowCount + bottomBandRowCount}
         aria-colcount={visibleColumns.length}
         aria-multiselectable={ariaMultiselectable || undefined}
         aria-readonly={readOnly || undefined}
@@ -535,7 +534,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
                     rowHeight,
                     template,
                     headerHeight,
-                    ariaRowIndexBase: 1 + headerRowCount + topBandRowCount + rowCount + detailRowCount + offset,
+                    ariaRowIndexBase: headerRowCount + topBandRowCount + rowGeometry.ariaIndexOf(rowCount) + offset,
                   })}
                 </Fragment>
               ))}
