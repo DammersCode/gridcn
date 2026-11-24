@@ -48,4 +48,20 @@ describe("server tree layout perf", () => {
     const laid = bestMs(() => layoutTreeView(tree, options));
     expect(laid).toBeLessThan(budget({ floor: 60, cap: 600, k: 6, reference }));
   });
+
+  it("lays out a 255-deep chain of lists that each claim 10,000,000 rows in the time of a chain that claims 1", () => {
+    const chain = (total: number) => {
+      const store = createGroupStore<Row>([], BLOCK, false, { idOf: (row) => row.id, isOpen: () => true });
+      landRows(store, listFor(store, [], null), 0, [{ id: "n0", kids: 1 }], total, 1, () => false);
+      for (let level = 0; level < 255; level++) landRows(store, treeListFor(store, `n${level}`), 0, [{ id: `n${level + 1}`, kids: 1 }], total, 1, () => false);
+      return store;
+    };
+    const options = (cap: number) => ({ isOpen: () => true, statusOf: () => undefined, hasChildren: (row: Row) => row.kids, openAll: false, cap, warn: () => {} });
+    const hostile = chain(10_000_000);
+    const plain = chain(1);
+    expect(layoutTreeView(hostile, options(300)).data).toHaveLength(300);
+    const reference = bestMs(() => layoutTreeView(plain, options(300)));
+    const laid = bestMs(() => layoutTreeView(hostile, options(300)), 3);
+    expect(laid).toBeLessThan(budget({ floor: 5, cap: 50, k: 4, reference }));
+  });
 });

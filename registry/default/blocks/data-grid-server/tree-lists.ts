@@ -81,6 +81,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     const end = topWindow ? Math.min(top.count, topWindow.end) : top.count;
     stack.push({ list: top, offset: first, end, parentRow: -1, id: null, first, size: Math.max(0, end - first), refused: 0 });
   }
+  const refusedUnder = new Map<number, number>();
   let capped = false;
   while (stack.length > 0) {
     const frame = stack[stack.length - 1]!;
@@ -97,14 +98,11 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     const offset = frame.offset++;
     const row = list.entries[offset] as TData | undefined;
     const id = row === undefined ? null : idOf(row, offset);
-    if (id !== null && ancestors.has(id)) {
+    if (id !== null && (ancestors.has(id) || placed.has(id))) {
       frame.refused++;
-      warn("tree-cycle", `the row ${JSON.stringify(id.slice(0, 64))} came back in the list of its own descendant; the grid leaves it out. Make each answer hold the children of the requested parent only`);
-      continue;
-    }
-    if (id !== null && placed.has(id)) {
-      frame.refused++;
-      warn("tree-duplicate", `the row ${JSON.stringify(id.slice(0, 64))} came back under a second parent; the grid shows it under the first one only. Give each row one parent`);
+      refusedUnder.set(frame.parentRow, (refusedUnder.get(frame.parentRow) ?? 0) + 1);
+      if (ancestors.has(id)) warn("tree-cycle", `the row ${JSON.stringify(id.slice(0, 64))} came back in the list of its own descendant; the grid leaves it out. Make each answer hold the children of the requested parent only`);
+      else warn("tree-duplicate", `the row ${JSON.stringify(id.slice(0, 64))} came back under a second parent; the grid shows it under the first one only. Give each row one parent`);
       continue;
     }
     if (id !== null) placed.add(id);
@@ -139,18 +137,11 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     if (!open) continue;
     const children = childList ?? treeListFor(store, id);
     ancestors.add(id);
-    let refused = 0;
-    const seen = new Set<string>();
-    for (let at = 0; at < count; at++) {
-      const child = children.entries[at] as TData | undefined;
-      const childId = child === undefined ? null : idOf(child, at);
-      if (childId === null) continue;
-      if (ancestors.has(childId) || placed.has(childId) || seen.has(childId)) refused++;
-      else seen.add(childId);
-    }
-    stack.push({ list: children, offset: 0, end: count, parentRow: viewRow, id, first: 0, size: count - refused, refused: 0 });
+    stack.push({ list: children, offset: 0, end: count, parentRow: viewRow, id, first: 0, size: count, refused: 0 });
   }
   if (capped) onCapped?.();
+  // A refusal is known only when its frame reaches it: a sibling's subtree can place the row first.
+  if (refusedUnder.size > 0) for (let row = 0; row < setSize.length; row++) setSize[row]! -= refusedUnder.get(parentViewRow[row]!) ?? 0;
   const tree: ServerTreeLayout = {
     level: Int32Array.from(level),
     posInSet: Int32Array.from(posInSet),
@@ -169,6 +160,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
 function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: TreeLayoutOptions<TData>["warn"]): number {
   try {
     const answer = options.hasChildren(row);
+    if (typeof (answer as PromiseLike<unknown> | null)?.then === "function") warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
     return answer === true ? -1 : childHint(answer);
   } catch (error) {
     warn("has-children", `hasChildren threw, so the row shows as a leaf: ${error instanceof Error ? error.message : "unknown error"}`);

@@ -67,6 +67,33 @@ describe("tree lists", () => {
     ]);
   });
 
+  it("leaves the refused rows of the top list out of its set size", () => {
+    const store = storeOf();
+    land(store, null, [{ id: "a" }, { id: "a" }, { id: "a" }]);
+    const laid = layoutTreeView(store, options());
+    expect(laid.data.map((row) => row?.id)).toEqual(["a"]);
+    expect([laid.tree.posInSet[0], laid.tree.setSize[0]]).toEqual([1, 1]);
+  });
+
+  it("leaves a sibling that an earlier sibling's subtree shows out of the set size", () => {
+    const store = storeOf();
+    land(store, null, [{ id: "P", kids: 2 }]);
+    land(store, "P", [{ id: "c1", kids: 1 }, { id: "c2" }]);
+    land(store, "c1", [{ id: "c2" }]);
+    const laid = layoutTreeView(store, options());
+    expect(laid.data.map((row) => row?.id)).toEqual(["P", "c1", "c2"]);
+    expect([...laid.tree.setSize]).toEqual([1, 1, 1]);
+  });
+
+  it("warns once with the fix when hasChildren answers with a promise, and shows the row as a leaf", () => {
+    const store = storeOf();
+    const warn = vi.fn();
+    land(store, null, [{ id: "a" }]);
+    const laid = layoutTreeView(store, options({ warn, hasChildren: () => Promise.resolve(true) }));
+    expect(laid.tree.expandable[0]).toBe(0);
+    expect(warn).toHaveBeenCalledWith("has-children-promise", expect.stringContaining("Return a boolean or a count synchronously"));
+  });
+
   it("counts the children of a parent: the landed count, the hasChildren number, or -1 for true", () => {
     const store = storeOf();
     land(store, null, [{ id: "a", kids: 2 }, { id: "b", kids: 3 }, { id: "c" }]);
