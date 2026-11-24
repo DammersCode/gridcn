@@ -56,7 +56,7 @@ export function groupingOf(s: GroupingState): GroupingInput | null {
     if (s.pivotColumnIds.length > 0) warnerOf(s.dataWrite)("pivot without groupBy", "pivot needs groupBy: the grid ignores the pivot until groupBy names a column");
     return s.getParentId ? treeGroupingOf(s, warnerOf(s.dataWrite)) : null;
   }
-  if (s.getParentId) warnerOf(s.dataWrite)("tree with groups", "getParentId and groupBy exclude each other: while groupBy is set the grid ignores getParentId");
+  if (s.getParentId) warnerOf(s.dataWrite)("tree with groups", "getParentId and groupBy exclude each other: while groupBy is set the grid ignores getParentId. Pass getParentId for a tree, or groupBy for groups.");
   const warn = warnerOf(s.dataWrite);
   if (s.groupMode === "server") return { groupBy: s.groupBy, expanded: s.expanded, warn, server: { layout: s.serverGroupLayout } };
   if (s.totalRowCount !== undefined || s.sortMode === "server") {

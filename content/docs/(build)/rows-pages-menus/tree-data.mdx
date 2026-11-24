@@ -1,6 +1,6 @@
 ---
 title: Tree data
-description: Show rows as a tree of parent rows and child rows through getParentId, with an indent and an expand toggle, on a local array or on your server.
+description: Show rows as a tree of parent rows and child rows through getParentId, on a local array or on your server.
 icon: FolderTree
 type: feature
 aliases: ["tree", "tree grid", "treegrid", "hierarchy", "parent row", "child rows", "getParentId", "treeColumn", "hasChildren", "reveal"]
@@ -60,7 +60,7 @@ The grid starts with every parent closed. A parent id that matches no row makes 
 | `defaultExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: every parent closed |
 | `onExpandedChange` | `(next) => void` | None |
 
-`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. The `ids` are the row ids of the parents that differ from `mode`. `{ mode: "expanded", ids: [] }` opens every parent.
+`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. Under `"collapsed"`, `ids` lists the open parents. Under `"expanded"`, `ids` lists the closed parents, so `{ mode: "expanded", ids: [] }` opens every parent.
 
 These actions of `useDataGridActions` change the tree:
 
@@ -179,7 +179,7 @@ On a server tree:
 - With `totalRowCount` and no server tree, for example a lazy source, the grid shows the rows flat and warns once in development.
 - The indent stops at 31 levels. Deeper rows keep their true `aria-level`.
 - Export and print show the rows without their level or indent.
-- At most 10,000 parents differ from `mode`. A further toggle shows `labels.grouping.tooManyOpen`.
+- `ids` holds at most 10,000 row ids. A further toggle shows `labels.grouping.tooManyOpen`.
 - On a server tree, a row at level 256 and a row with an id longer than 1,024 characters never open.
 - The performance test uses 100,000 rows with 10,000 parents. A sorted tree build takes at most 1.3 times a flat sorted build. A toggle stays within 8 ms or a tenth of the flat build, whichever is larger. Expand all stays within 12 ms or 15 % of the flat build.
 

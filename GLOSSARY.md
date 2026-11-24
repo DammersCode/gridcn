@@ -27,7 +27,7 @@ mirror the change there.
 | generated column | A column that a pivot makes from one key of the pivot column and one aggregate. The core builds it from the server answer, or from the client buckets. It shows pivot cells and refuses every write. | |
 | pivot cell | The value of one generated column in one group row. It is the aggregate over the rows of that row group that hold the key of the column. It is empty when no value counted. | |
 | held set | The generated columns that a pivot grid shows. On a server grid the first answer after a spec change or `refresh()` sets it. Later answers map their cells into it by column id. On a client grid each full build sets it. | |
-| expanded state | `{ mode, ids }`: the row groups or tree rows that differ from `mode`, named by id. It decides which groups or parents show their rows. | |
+| expanded state | `{ mode, ids }`: under `"collapsed"`, `ids` names the open row groups or parents. Under `"expanded"`, it names the closed ones. It decides which groups or parents show their rows. | |
 | tree row | A data row that `getParentId` places under a parent row. It keeps its data index, so editing, selection, and the clipboard treat it as any data row. | |
 | checked row | A row whose marker checkbox is on, kept in the row channel of the selection. | ticked row |
 | data mode | One way the grid gets its rows: local array, client pagination, server pagination (pages mode), scroll mode, controlled state, server sort, server filter, or write-through to your own API. `research/parity-matrix.json` lists each feature against each data mode. | source kind |

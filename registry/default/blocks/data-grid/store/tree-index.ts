@@ -60,7 +60,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     for (const visited of walk) state[visited] = 2;
   }
 
-  if (misuse) warnOnce("tree parent ids", "getParentId returned the id of the row itself, or ids that form a cycle. Those rows render as roots.");
+  if (misuse) warnOnce("tree parent ids", "getParentId returned the id of the row itself, or ids that form a cycle. Those rows render as roots. Return the id of another row, and keep the parent chain free of cycles.");
 
   const childStart = new Int32Array(n + 1);
   let rootCount = 0;

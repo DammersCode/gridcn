@@ -207,7 +207,7 @@ describe("a tree grid", () => {
     const data = state().data;
     expect(actions.reorderRows(0, 2)).toBe(false);
     expect(state().data).toBe(data);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("reorderRows is a no-op in a tree"))).toBe(true);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field."))).toBe(true);
   });
 
   it("deletes exactly the given rows and their children become roots", () => {
@@ -222,7 +222,7 @@ describe("a tree grid", () => {
     const { state, ids } = make({ defaultGroupBy: ["name"] });
     expect(state().groupLayout).not.toBeNull();
     expect(ids()[0]!.startsWith("__group:")).toBe(true);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("getParentId and groupBy exclude each other"))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("the grid ignores getParentId. Pass getParentId for a tree, or groupBy for groups."))).toHaveLength(1);
   });
 
   it("shows the rows flat with totalRowCount and warns", () => {
@@ -230,7 +230,7 @@ describe("a tree grid", () => {
     const { state, ids } = make({ totalRowCount: 7 });
     expect(ids()).toHaveLength(7);
     expect(viewShapeOf(state())).toBeNull();
-    expect(warn.mock.calls.some(([message]) => String(message).includes("getParentId needs every row on the client"))).toBe(true);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows."))).toBe(true);
   });
 });
 

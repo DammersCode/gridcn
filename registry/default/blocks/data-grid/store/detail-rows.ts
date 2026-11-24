@@ -9,7 +9,7 @@ import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./t
 import { dataIndexAt } from "./view-rows";
 
 export const DEFAULT_DETAIL_HEIGHT_PX = 240;
-export const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000";
+export const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
 
 export type DetailRowsState = {
   /** The open detail rows by row id, normalized from `detailExpanded` or `defaultDetailExpanded`; ids of rows not in `data` stay and are ignored. */
@@ -52,7 +52,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     if (row === undefined || (has && !has(row))) return 0;
     const raw: unknown = typeof height === "function" ? height(row, index) : (height ?? DEFAULT_DETAIL_HEIGHT_PX);
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));
-    warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px`);
+    warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1 for every row that has a detail row.`);
     return DEFAULT_DETAIL_HEIGHT_PX;
   };
 

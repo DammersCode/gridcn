@@ -82,6 +82,7 @@ describe("buildTreeIndex", () => {
   it("warns once for a self-parent and a cycle in the same build", () => {
     const { warnOnce } = build([{ id: "s", parent: "s" }, { id: "a", parent: "b" }, { id: "b", parent: "a" }]);
     expect(warnOnce).toHaveBeenCalledTimes(1);
+    expect(warnOnce.mock.calls[0]?.[1]).toContain("Return the id of another row, and keep the parent chain free of cycles.");
   });
 
   it("makes an unloaded row a root and does not read its parent", () => {

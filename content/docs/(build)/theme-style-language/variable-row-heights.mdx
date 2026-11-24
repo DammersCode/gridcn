@@ -14,7 +14,7 @@ Some rows hold more than others: a ticket with a note, an order with several lin
 
 ## Set the heights [#set-heights]
 
-Pass `getRowHeight` to `DataGrid` or `DataGridProvider`. It receives the row and its data index and returns a number. This grid gives rows with a note three lines:
+Pass `getRowHeight` to `DataGrid` or `DataGridProvider`. It receives the row and its [data index](/docs/concepts/state-view-index), the position of the row in `data`. It returns a number. This grid gives rows with a note three lines:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";

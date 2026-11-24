@@ -60,7 +60,7 @@ A grid takes at most four group levels. An unknown column, a `groupable: false` 
 | `onExpandedChange` | `(next) => void` | None |
 | `renderGroupLabel` | `(ctx) => ReactNode` | `labels.grouping.rowLabel`: `column: key (count)` |
 
-`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. The `ids` are the groups that differ from `mode`. Read the group ids from `onExpandedChange`. Pass a stable `renderGroupLabel`.
+`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. Under `"collapsed"`, `ids` lists the open groups. Under `"expanded"`, `ids` lists the closed groups. Read the group ids from `onExpandedChange`. Pass a stable `renderGroupLabel`.
 
 The actions `setGroupBy`, `toggleGroupBy`, `setExpanded`, `toggleGroup`, `expandAll`, and `collapseAll` change the groups. A server grid answers each of them with `{ ok: false, reason: "server-groups" }` when the server lays out the groups.
 

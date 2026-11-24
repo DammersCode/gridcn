@@ -779,7 +779,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (serverOwnsGroups(s)) return "server-groups";
     // A server sort owns the order too: the next fetch would put the moved rows back.
     if (treeViewActive(s)) {
-      warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent");
+      warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field.");
       return "view-ordered";
     }
     if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
