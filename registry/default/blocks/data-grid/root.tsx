@@ -237,6 +237,12 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     return () => internalActions._registerFocus(null);
   }, [internalActions]);
 
+  // Read at dispatch time, so a layout change does not register the shortcut runner again.
+  const pageLayoutRef = useRef(interactionLayout);
+  useLayoutEffect(() => {
+    pageLayoutRef.current = interactionLayout;
+  }, [interactionLayout]);
+
   useEffect(() => {
     internalActions._registerRunShortcut((action, event) => {
       const state = storeApi.getState();
@@ -250,11 +256,11 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         scrollCellIntoView: interaction.scrollCellIntoView,
         triggerKey: event?.triggerKey,
         preventDefault: event?.preventDefault ?? (() => {}),
-        layout: interactionLayout,
+        layout: pageLayoutRef.current,
       });
     });
     return () => internalActions._registerRunShortcut(null);
-  }, [internalActions, actions, storeApi, interaction.scrollCellIntoView, interactionLayout]);
+  }, [internalActions, actions, storeApi, interaction.scrollCellIntoView]);
 
   // Registers the autosize measure context (fonts, mounted row window, header-menu flag) so
   // store actions can size columns with canvas `measureText` without their own DOM query;
