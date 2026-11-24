@@ -54,6 +54,8 @@ A controlled prop and its callback follow the React rule for `value` and `defaul
 | Quick search | `searchText` | `onSearchTextChange` | `defaultSearchText` |
 | Selection | `selection` | `onSelectionChange` | `defaultSelection` |
 | Column layout | `columnLayout` | `onColumnLayoutChange` | `defaultColumnLayout` |
+| Open groups and tree parents | `expanded` | `onExpandedChange` | `defaultExpanded` |
+| Open detail rows | `detailExpanded` | `onDetailExpandedChange` | `defaultDetailExpanded` |
 
 Omit the value prop and the grid owns the state. The callback still fires.
 
@@ -61,7 +63,7 @@ Three update rules apply:
 
 - Controlled, you write first: `sortState`, `filterState`, and `searchText`. With the value prop, the grid writes nothing, and the callback receives the next value. When you pass the new value, the view changes. Without the value prop, the grid writes the change, then fires the callback.
 - `data`: the grid applies the change at once and reports it. The next time the grid reads your `data`, it replaces its rows with that array, so pass `next` back.
-- Controlled, the grid writes first: `selection` and `columnLayout`. The grid applies the gesture and fires the callback at once. A value you pass back that equals the fired value changes nothing. Any other value applies without firing the callback.
+- Controlled, the grid writes first: `selection`, `columnLayout`, `expanded`, and `detailExpanded`. The grid applies the gesture and fires the callback at once. A value you pass back that equals the fired value changes nothing. Any other value applies without firing the callback. If you never store the value that `onExpandedChange` or `onDetailExpandedChange` fires, a toggle holds only until your next render passes a new object.
 
 For `columnLayout`, you control each part (`widths`, `order`, `pins`, `hidden`) on its own. An omitted part stays with the grid.
 
