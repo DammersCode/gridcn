@@ -198,16 +198,23 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
 
 export type DetailRows = ReturnType<typeof createDetailRows>;
 
-const detailFocusRequests = new WeakMap<object, string>();
+type FocusState = Pick<DataGridStoreState, "detailExpanded" | "activeCell">;
+type FocusStore = { getState(): FocusState };
+type FocusRequest = { rowId: string } & FocusState;
 
-/** Marks the detail row of `rowId` to take focus when it mounts: the keyboard opened it. */
-export function requestDetailFocus(storeApi: object, rowId: string): void {
-  detailFocusRequests.set(storeApi, rowId);
+const detailFocusRequests = new WeakMap<object, FocusRequest>();
+
+/** Marks the detail row of `rowId`, which the keyboard just opened, to take focus when it mounts. */
+export function requestDetailFocus(storeApi: FocusStore, rowId: string): void {
+  const { detailExpanded, activeCell } = storeApi.getState();
+  detailFocusRequests.set(storeApi, { rowId, detailExpanded, activeCell });
 }
 
-/** Whether the mounting detail row of `rowId` takes focus; consumes the request. */
-export function takeDetailFocusRequest(storeApi: object, rowId: string): boolean {
-  if (detailFocusRequests.get(storeApi) !== rowId) return false;
+/** Whether the mounting detail row of `rowId` takes focus; consumes the request. A change of the open rows or the cursor since the request voids it. */
+export function takeDetailFocusRequest(storeApi: FocusStore, rowId: string): boolean {
+  const request = detailFocusRequests.get(storeApi);
+  if (request?.rowId !== rowId) return false;
   detailFocusRequests.delete(storeApi);
-  return true;
+  const s = storeApi.getState();
+  return request.detailExpanded === s.detailExpanded && request.activeCell === s.activeCell;
 }
