@@ -55,7 +55,7 @@ Written against the API after Wave 5, W6-12 (`ExpandedState` and its echo plumbi
    as one overlay segment per run of data tracks. Rejected: detail rows as navigable view rows —
    every selection, paste, and fill path would need a "not a data row" branch.
 3. **Known height only.** `detailHeight: number | (row, dataRowIndex) => number`, rounded and clamped to [16, 10,000] px (the row-height bounds);
-   taller content scrolls inside the panel with `overscroll-behavior: contain`. Rejected: measured
+   taller content scrolls inside the panel and chains to the grid at its ends. Rejected: measured
    height — W6-13 keeps measured auto-height out.
 4. **Open state reuses `ExpandedState`.** `detailExpanded` takes the W6-12 type and its
    gesture-first echo rules; "all open" is one O(1) value. Rejected: a new `string[]` shape — two

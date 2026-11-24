@@ -219,3 +219,10 @@ describe("detail rows: frames", () => {
     expect(api.store.getState().rowGeometry.uniform).not.toBeNull();
   });
 });
+
+describe("detail rows: wheel chaining", () => {
+  it("lets a wheel over the panel scroll the grid when the panel has nothing to scroll", async () => {
+    await mount({ openIds: ["row-0"] });
+    expect(getComputedStyle(panelOf("row-0")).overscrollBehaviorY).toBe("auto");
+  });
+});
