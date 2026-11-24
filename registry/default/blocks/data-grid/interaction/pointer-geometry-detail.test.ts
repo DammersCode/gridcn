@@ -62,7 +62,7 @@ describe("pointer geometry with an open detail row", () => {
   });
 
   describe("page keys", () => {
-    function pageDownFrom0(props: Record<string, unknown>): number {
+    function pageDownFrom0(props: Record<string, unknown>, layout?: { dataRowTop: number; pinnedBottomHeight: number }): number {
       const store = createDataGridStore({
         columns: [{ id: "n", header: "N", accessorKey: "n" }],
         getRowId: (row: unknown) => (row as { id: string }).id,
@@ -72,18 +72,30 @@ describe("pointer geometry with an open detail row", () => {
       } as unknown as InternalSyncProps);
       getInternalActions(store)._setRowHeight(36);
       store.getState().actions.setActiveCellAt({ row: 0, col: 0 });
-      dispatchGridAction({ action: "pageDown", actions: store.getState().actions, storeApi: store, scrollRef: { current: scrollElement(400) }, scrollCellIntoView: () => {}, preventDefault: vi.fn() });
+      dispatchGridAction({ action: "pageDown", actions: store.getState().actions, storeApi: store, scrollRef: { current: scrollElement(400) }, scrollCellIntoView: () => {}, preventDefault: vi.fn(), layout });
       return store.getState().activeCell!.row;
     }
 
-    it("steps the same rows for fixed heights and for equal variable heights", () => {
+    const bands = { dataRowTop: 36, pinnedBottomHeight: 36 };
+
+    it("steps the rows that fit the viewport minus four for fixed heights", () => {
       expect(pageDownFrom0({})).toBe(11 - 4);
-      expect(pageDownFrom0({ getRowHeight: () => 36 })).toBe(11 - 4);
+      expect(pageDownFrom0({}, bands)).toBe(11 - 4);
+    });
+
+    it("steps by the viewport height without the header and the pinned bands for variable heights", () => {
+      expect(pageDownFrom0({ getRowHeight: () => 36 })).toBe(11);
+      // 400 - 72 px from row 0 reach row 9
+      expect(pageDownFrom0({ getRowHeight: () => 36 }, bands)).toBe(9);
+      expect(pageDownFrom0({ getRowHeight: () => 120 }, bands)).toBe(2);
+      expect(pageDownFrom0({ getRowHeight: () => 500 }, bands)).toBe(1);
     });
 
     it("counts the full height of a row with an open detail row", () => {
-      // Offsets 0, 136, 172, ...: 400 px from row 0 reach row 8, minus the margin of four rows.
-      expect(pageDownFrom0({ detailHeight: 100, defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] } })).toBe(8 - 4);
+      // Offsets 0, 136, 172, ...: 400 px from row 0 reach row 8, and 328 px reach row 6.
+      const open = { detailHeight: 100, defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] } };
+      expect(pageDownFrom0(open)).toBe(8);
+      expect(pageDownFrom0(open, bands)).toBe(6);
     });
   });
 });

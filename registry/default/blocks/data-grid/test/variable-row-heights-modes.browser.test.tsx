@@ -170,7 +170,7 @@ describe("variable row heights across grid modes", () => {
     expect(boxOf(rowAt(3)).bottom).toBeGreaterThanOrEqual(gridElement().clientHeight - 1);
   });
 
-  it("pages by the rows that fit the viewport minus four, like fixed heights, also with a pinned-bottom band", async () => {
+  it("pages by the viewport height without the header and a pinned-bottom band", async () => {
     function Pinned() {
       const { plugin } = useDataGridPinnedRows({ bottomRows: [makeRows(1)[0]] });
       return (
@@ -189,12 +189,14 @@ describe("variable row heights across grid modes", () => {
     await render(<Pinned />);
     await expect.poll(() => mountedRows().length).toBeGreaterThan(0);
     await userEvent.click(cellAt(0, "c1"));
-    const { clientHeight } = gridElement();
-    const down = Math.max(1, rowAtY(clientHeight) - 4);
+    const bottomBand = gridElement().querySelector<HTMLElement>('[data-grid-pinned-row-band="bottom"] [role="row"]')!;
+    const page = gridElement().clientHeight - boxOf(rowAt(0)).top - boxOf(bottomBand).height;
+    expect(page).toBeLessThan(gridElement().clientHeight - ROW_HEIGHT);
+    const down = rowAtY(page);
     await userEvent.keyboard("{PageDown}");
     await settle();
     expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(down);
-    const up = Math.max(0, down - Math.max(1, down - rowAtY(Math.max(0, offsetOf(down) - clientHeight)) - 4));
+    const up = Math.max(0, down - Math.max(1, down - rowAtY(Math.max(0, offsetOf(down) - page))));
     await userEvent.keyboard("{PageUp}");
     await settle();
     expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(up);
