@@ -269,6 +269,127 @@ describe("detail rows: focus retention and focus steal", () => {
     await settle();
     expect(detailRow("row-40")).toBeNull();
   });
+
+  it("keeps a parked detail and its typed text through a window blur that leaves the input active", async () => {
+    const api = await mount({ rowCount: 2000 });
+    api.actions.toggleDetail("row-40");
+    await userEvent.click(cellAt(0, "c1"));
+    const grid = root();
+    grid.scrollTop = 40 * 36 - 100;
+    await settle();
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-40" }));
+    await userEvent.keyboard("draft");
+    grid.scrollTop = 0;
+    await settle();
+    const input = page.getByRole("textbox", { name: "Note row-40" }).element() as HTMLInputElement;
+    input.dispatchEvent(new FocusEvent("blur", { relatedTarget: null }));
+    input.dispatchEvent(new FocusEvent("focusout", { relatedTarget: null, bubbles: true }));
+    window.dispatchEvent(new Event("blur"));
+    await settle();
+    expect(detailRow("row-40")).not.toBeNull();
+    expect((page.getByRole("textbox", { name: "Note row-40" }).element() as HTMLInputElement).value).toBe("draft");
+  });
+
+  it("releases a focused detail that its content closes, so reopening it off-window pins nothing", async () => {
+    const withClose = ({ rowId, close }: Ctx): ReactNode => (
+      <div data-detail-content={rowId}>
+        <button type="button" onClick={close}>
+          Close {rowId}
+        </button>
+      </div>
+    );
+    const api = await mount({ rowCount: 2000, renderDetail: withClose });
+    api.actions.toggleDetail("row-40");
+    await userEvent.click(cellAt(0, "c1"));
+    const grid = root();
+    grid.scrollTop = 40 * 36 - 100;
+    await settle();
+    await userEvent.click(page.getByRole("button", { name: "Close row-40" }));
+    await expect.poll(() => detailRow("row-40")).toBeNull();
+    grid.scrollTop = 0;
+    await settle();
+    api.actions.toggleDetail("row-40");
+    await settle();
+    expect(detailRow("row-40")).toBeNull();
+    expect(rowAt(40)).toBeNull();
+  });
+});
+
+describe("detail rows: commands, edits, trees, and content that keeps its keys", () => {
+  it("runs a commands entry that shadows toggleDetail from inside the detail, like on a cell", async () => {
+    const run = vi.fn();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const api = await mount({ commands: { toggleDetail: { run } } as never });
+    api.actions.toggleDetail("row-2");
+    await frame();
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-2" }));
+    await userEvent.keyboard(CHORD);
+    expect(run).toHaveBeenCalledOnce();
+    expect(detailRow("row-2")).not.toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Note row-2");
+    await userEvent.click(cellAt(3, "c1"));
+    await userEvent.keyboard(CHORD);
+    expect(run).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it("leaves Escape and Mod+Enter to the content while a host edit waits on its commit", async () => {
+    const pending = { "~standard": { version: 1, vendor: "mock", validate: () => new Promise(() => {}) } };
+    const pendingColumns = columns.map((column) => (column.id === "c1" ? { ...column, validate: pending } : column));
+    const api = await mount({ columns: pendingColumns as never });
+    api.actions.toggleDetail("row-2");
+    await frame();
+    await userEvent.click(cellAt(2, "c1"));
+    await userEvent.keyboard("x");
+    await expect.poll(() => api.store.getState().editing).not.toBeNull();
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-2" }));
+    await frame();
+    expect(api.store.getState().editing).not.toBeNull();
+    await userEvent.keyboard(`{Escape}${CHORD}`);
+    expect(api.store.getState().editing).not.toBeNull();
+    expect(detailRow("row-2")).not.toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Note row-2");
+  });
+
+  it("opens and closes the detail of a tree row by keyboard", async () => {
+    const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
+    const api = await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);
+    await expect.poll(() => document.querySelector('[role="treegrid"]')).not.toBeNull();
+    await openByKeyboard(0);
+    await expect.poll(() => document.activeElement).toBe(detailCell("row-0"));
+    expect(detailRow("row-0")!.getAttribute("aria-level")).toBe("2");
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailRow("row-0")).toBeNull();
+    expect(document.activeElement).toBe(cellAt(0, "c1"));
+    expect(api.store.getState().detailExpanded).toEqual({ mode: "collapsed", ids: [] });
+  });
+
+  it("leaves Escape to content that calls preventDefault on it", async () => {
+    const keepsEscape = ({ rowId }: Ctx): ReactNode => (
+      <div data-detail-content={rowId}>
+        <input aria-label={`Search ${rowId}`} onKeyDown={(event) => event.key === "Escape" && event.preventDefault()} />
+      </div>
+    );
+    await mount({ renderDetail: keepsEscape });
+    await openByKeyboard(1);
+    await userEvent.click(page.getByRole("textbox", { name: "Search row-1" }));
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Search row-1");
+  });
+
+  it("closes an open popover first on Escape while focus sits on its trigger, and the next Escape leaves the detail", async () => {
+    await mount();
+    await openByKeyboard(1);
+    const trigger = page.getByRole("button", { name: "Options row-1" }).element() as HTMLElement;
+    await userEvent.click(trigger);
+    await expect.poll(() => document.querySelector('[aria-label="Popup note row-1"]')).not.toBeNull();
+    trigger.focus();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector('[aria-label="Popup note row-1"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.activeElement).toBe(cellAt(1, "c1"));
+  });
 });
 
 describe("detail rows: a nested gridcn in the detail", () => {

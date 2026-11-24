@@ -65,9 +65,9 @@ Written against the API after Wave 5, W6-12 (`ExpandedState` and its echo plumbi
    detail keys in decision 6. Rejected: the current editor-input check — it misses
    `contenteditable` and custom widgets, and a nested grid's keys would move the host cursor.
 6. **Keyboard: one toggle key plus focus hand-off.** New built-in action `toggleDetail`, default
-   `alt+Enter`, toggles the active row's detail. Opening by keyboard moves focus to the detail cell;
-   `Escape` that the content leaves unhandled (`!event.defaultPrevented`) or `alt+Enter` inside the
-   detail returns focus to the row's active cell (`alt+Enter` also closes). Rejected: arrow keys on a
+   `mod+Enter`, toggles the active row's detail. Opening by keyboard moves focus to the detail cell;
+   `Escape` that the content leaves unhandled (`!event.defaultPrevented`) or `mod+Enter` inside the
+   detail returns focus to the row's active cell (`mod+Enter` also closes). Rejected: arrow keys on a
    toggle column — W6-12 uses those keys for tree expand and collapse.
 7. **The panel is horizontally fixed.** The detail cell spans `1 / -1`; its inner panel offsets by
    `var(--grid-scroll-left)` with width `var(--grid-viewport-width)`, so it stays in view while the
@@ -89,7 +89,7 @@ detailExpanded?: ExpandedState;                   // recompute phase
 defaultDetailExpanded?: ExpandedState;            // default { mode: "collapsed", ids: [] }
 onDetailExpandedChange?: (next: ExpandedState) => void;
 
-// GridActions: toggleDetail (default keymap: alt+Enter)
+// GridActions: toggleDetail (default keymap: mod+Enter)
 // DataGridActions
 setDetailExpanded(next: ExpandedState): void;
 toggleDetail(rowId: string): void;
@@ -190,7 +190,7 @@ internal `_detailAt(viewRow)` returns `{ rowId, open, height }` or null, for the
 
 - New page `content/docs/master-detail.mdx` with example `data-grid-master-detail-demo` (detail
   with a form and one with a nested grid); `accessibility.mdx`; `selection-keyboard.mdx`
-  (`alt+Enter`); `overlay-plugins.mdx` (`rowTracks`).
+  (`mod+Enter`); `overlay-plugins.mdx` (`rowTracks`).
 - CHANGELOG `### Added`; **Breaking:** overlay plugins must place rows through `rowTracks` (a plugin
   that computes `gridRowStart` from `windowStart` misplaces rects once a detail is open).
 - Payloads: `data-grid`, `data-grid-fill`, `data-grid-presence`, `data-grid-context-menu`;
@@ -208,7 +208,7 @@ internal `_detailAt(viewRow)` returns `{ rowId, open, height }` or null, for the
   host selection; a press inside a detail keeps the host selection; context menu does not open for
   the host.
 - Browser: track placement with mixed open details; range overlay splits around a detail; fill drag
-  across a detail; focus hand-off (`alt+Enter` in, `Escape` out); focused detail stays mounted after
+  across a detail; focus hand-off (`mod+Enter` in, `Escape` out); focused detail stays mounted after
   scrolling away; horizontal scroll keeps the panel fixed (LTR and RTL); axe clean.
 - Perf: the budgets above.
 

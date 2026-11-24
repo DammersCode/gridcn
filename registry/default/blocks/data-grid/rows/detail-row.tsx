@@ -1,11 +1,13 @@
 "use client";
 
-import { memo, useCallback, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
-import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
+import { GRID_ATTR } from "../data-attributes";
 import { isMacPlatform, matchKeymap } from "../keyboard";
 import { closestGridRoot } from "../interaction/closest-grid-root";
+import { dispatchGridAction } from "../interaction/dispatch-grid-action";
+import { isFromEditorInput } from "../interaction/event-ownership";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
 import { apiHandleOf } from "../store/api";
@@ -15,13 +17,10 @@ import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-toggle";
 
-// The active cell ring of overlays.tsx, as an outline: it stays put while the panel content scrolls.
+// An outline, so the ring stays put while the panel content scrolls.
 const FOCUS_RING = "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight]";
 
-const isEditorTarget = (target: HTMLElement): boolean =>
-  /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable || target.closest(gridAttrSelector("cellEditor")) !== null;
-
-type DetailRenderer =NonNullable<DataGridStoreState["renderDetail"]>;
+type DetailRenderer = NonNullable<DataGridStoreState["renderDetail"]>;
 
 export type DataGridDetailRowProps = {
   viewRowIndex: number;
@@ -70,12 +69,17 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       markPortaledDetailEvent(event);
       if (isPortaledEvent(event) || event.defaultPrevented || isComposingKey(event)) return;
       const s = storeApi.getState();
+      // an open host edit owns the session: both keys stay with the content, and the edit and focus stay put
+      if (s.editing) return;
       const keymapEvent = { key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey, altGraph: event.getModifierState("AltGraph") };
-      const action = matchKeymap(keymapEvent, s.keymap, isMacPlatform(), (a) => a === "toggleDetail" || a === "cancel");
-      const target = event.target as HTMLElement;
+      const action = matchKeymap(keymapEvent, s.keymap, isMacPlatform(), (a) => (a === "toggleDetail" || a === "cancel") && s.commands?.[a]?.scope !== "editing");
+      if (action === null) return;
       // a nested grid owns its Escape (it cancels its own edit or selection) and every key of its open editor
-      const nestedOwns = closestGridRoot(target) !== closestGridRoot(event.currentTarget) && (action === "cancel" || isEditorTarget(target));
-      if (action === null || nestedOwns) return;
+      if (closestGridRoot(event.target as Node) !== closestGridRoot(event.currentTarget) && (action === "cancel" || isFromEditorInput(event))) return;
+      if (s.commands?.[action]) {
+        dispatchGridAction({ action, actions, storeApi, scrollRef: { current: null }, scrollCellIntoView: (coord) => s.scrollToCellImpl?.(coord), preventDefault: () => event.preventDefault() });
+        return;
+      }
       event.preventDefault();
       if (s.activeCell?.row !== viewRowIndex) actions.selectCellAt({ row: viewRowIndex, col: s.activeCell?.col ?? 0 });
       apiHandleOf(storeApi).focus();
@@ -86,10 +90,15 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const onFocus = useCallback(() => onFocusWithin?.(rowId, true), [onFocusWithin, rowId]);
   const onBlur = useCallback(
     (event: ReactFocusEvent<HTMLDivElement>) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) onFocusWithin?.(rowId, false);
+      if (event.currentTarget.contains(event.relatedTarget)) return;
+      // a window or tab switch blurs with no new target and keeps the element active
+      if (event.relatedTarget === null && event.currentTarget.contains(event.currentTarget.ownerDocument.activeElement)) return;
+      onFocusWithin?.(rowId, false);
     },
     [onFocusWithin, rowId],
   );
+  // a focused detail that closes or leaves the view unmounts without a blur
+  useEffect(() => () => onFocusWithin?.(rowId, false), [onFocusWithin, rowId]);
 
   if (row === undefined) return null;
   return (
