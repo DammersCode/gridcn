@@ -394,6 +394,20 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
     expect(api.store.getState().detailExpanded).toEqual({ mode: "collapsed", ids: [] });
   });
 
+  it("keeps the detail state in aria-expanded on a tree leaf that shares the toggle column", async () => {
+    const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
+    await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent, defaultExpanded: { mode: "expanded", ids: [] } } as never);
+    await expect.poll(() => document.querySelector('[role="treegrid"]')).not.toBeNull();
+    // view row 1 is row-2, the first child of row-0
+    const leafExpanded = () => cellAt(1, "c0").getAttribute("aria-expanded");
+    await expect.poll(leafExpanded).toBe("false");
+    await userEvent.click(cellAt(1, "c1"));
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailCell("row-2")).not.toBeNull();
+    expect(leafExpanded()).toBe("true");
+    expect(await axeViolations()).toEqual([]);
+  });
+
   it("toggles only its own state on Enter and Space on a focused tree toggle or detail toggle of the same tree row", async () => {
     const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
     const api = await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);
