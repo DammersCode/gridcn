@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGrid, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { fakeTreeServer, treeRowsOf, type TreeRow } from "./tree-fake-server.test-helper";
@@ -9,12 +9,25 @@ const columns: ColumnDef<TreeRow, unknown>[] = [
   { id: "n", header: "N", accessorKey: "n", type: "number" },
 ];
 
-function Grid({ server, treeColumn }: { server: ReturnType<typeof fakeTreeServer>; treeColumn: string }) {
-  const hook = useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren });
+function Grid({ server, treeColumn, mode = "scroll" }: { server: ReturnType<typeof fakeTreeServer>; treeColumn: string; mode?: "scroll" | "pages" }) {
+  const hook = useDataGridServerRows<TreeRow>({ mode, fetchRows: server.fetchRows as never, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren });
   return <DataGrid {...hook.gridProps} columns={columns} treeColumn={treeColumn} aria-label="Tree" />;
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("a server tree mount", () => {
+  it.each(["scroll", "pages"] as const)("in %s mode keeps one empty data array until rows land, so no identity warning fires", async (mode) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const server = fakeTreeServer(treeRowsOf(3), { hold: () => true });
+    const view = render(<Grid server={server} treeColumn="name" mode={mode} />);
+    await waitFor(() => expect(server.parked.length).toBeGreaterThan(0));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    act(() => server.release());
+    await waitFor(() => expect(view.getAllByRole("row").length).toBeGreaterThan(2));
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("data array identity"))).toEqual([]);
+  });
+});
 
 describe("treeColumn on a server tree", () => {
   it.each([
