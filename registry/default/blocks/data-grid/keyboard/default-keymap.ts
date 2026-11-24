@@ -20,8 +20,8 @@ export const DEFAULT_KEYMAP: Keymap = {
   moveDownKeepSelection: ["alt+ArrowDown"],
   moveLeftKeepSelection: ["alt+ArrowLeft"],
   moveRightKeepSelection: ["alt+ArrowRight"],
-  // primary+Enter scrolls the active cell into view without moving it.
-  scrollActiveIntoView: ["mod+Enter"],
+  // Excel's Ctrl+Backspace; scrolls the active cell into view without moving it.
+  scrollActiveIntoView: ["mod+Backspace"],
   moveRowStart: ["Home"],
   moveRowEnd: ["End"],
   jumpUp: ["mod+ArrowUp"],
@@ -77,7 +77,8 @@ export const DEFAULT_KEYMAP: Keymap = {
   moveColumnTowardEnd: [],
   widenColumn: [],
   narrowColumn: [],
-  toggleDetail: [],
+  // the common data grid chord for a detail panel; alt+Enter is openLink
+  toggleDetail: ["mod+Enter"],
   // Enter is edit; alt+Enter was free
   openLink: ["alt+Enter"],
   // unbound: a browser or OS opens the native menu on Shift+F10 and the ContextMenu key

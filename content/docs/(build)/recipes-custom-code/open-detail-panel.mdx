@@ -26,7 +26,7 @@ Give every row a stable `id`. If rows have no `id` field, pass `getRowId`. A num
 
 ## Wire the panel, the click, and the key
 
-Enter, F2, Space, and a double-click edit the cell, so the open gesture needs its own key. The default keymap binds `mod+Enter` to `scrollActiveIntoView` and `mod+shift+Enter` to `toggleAllRows`, so the sample binds `shift+Enter`.
+Enter, F2, Space, and a double-click edit the cell, so the open gesture needs its own key. The default keymap binds `mod+Enter` to `toggleDetail` and `mod+shift+Enter` to `toggleAllRows`, so the sample binds `shift+Enter`.
 
 `onCellClick` fires for a click on any data cell, and a checkbox column fires it too. The sample skips the `active` column. The `data-[open=false]` classes slide the closed panel out of view:
 

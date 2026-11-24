@@ -77,7 +77,7 @@ function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, is
     const el = ref.current;
     if (!isActive || !el) return;
     if (el.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
-    if (!keepsFocusOutsideGrid(el.ownerDocument)) el.focus({ preventScroll: true });
+    if (!keepsFocusOutsideGrid(el)) el.focus({ preventScroll: true });
   }, [isActive]);
   const style: CSSProperties = {
     gridColumn: span === undefined ? startTrack : `${startTrack} / span ${span}`,

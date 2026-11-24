@@ -2,7 +2,7 @@
 
 ## Revision after 2.1 (supersedes the lines it contradicts)
 
-- **Key chord.** `alt+Enter` is bound to `openLink` and `mod+Enter` to `scrollActiveIntoView` (`keyboard/default-keymap.ts`). The detail toggle needs another chord, decided at the keyboard step.
+- **Key chord.** `alt+Enter` is bound to `openLink` and `mod+Enter` to `scrollActiveIntoView` (`keyboard/default-keymap.ts`). The detail toggle needs another chord, decided at the keyboard step: `toggleDetail` takes `mod+Enter` (MUI X's detail panel key), and `scrollActiveIntoView` moves to `mod+Backspace` (Excel's key). Inside a detail, Escape and `toggleDetail` are handled on the detail row; a key that the content already handled (`defaultPrevented`), a key from a portaled popup, Escape from a nested grid, and any key from a nested grid's editor stay with the content.
 - **Event ownership.** `onKeyDown` already skips `isContentEditable` (`interaction/use-grid-interaction.ts`), and copy is scoped by `closestGridRoot`. The cited line numbers no longer exist. What still leaks: custom widgets and the keys of a nested grid that bubble to the host. One rule covers it: `closestGridRoot(target)` is this root and the target is not inside this instance's `[data-grid-detail]`.
 - **Overlays.** Fill, presence, and comments place rows themselves; they move onto `OverlayRect` with `rowTracks` so a range across open rows renders one segment per run of data tracks.
 - **Height.** `detailHeight` uses the same sampled identity check and `refreshRowHeights()` as row heights. `"auto"` height stays out: the grid never measures a row, so the estimate-versus-measure loops of other grids cannot happen.

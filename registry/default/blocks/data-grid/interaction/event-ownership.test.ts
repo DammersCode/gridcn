@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { keepsFocusOutsideGrid } from "../cell";
 import { isOwnEvent } from "./event-ownership";
+import { isForeignEvent, markPortaledDetailEvent } from "./portaled-events";
 
 function gridRoot(instanceId: string): HTMLElement {
   const root = document.createElement("div");
@@ -122,5 +124,66 @@ describe("isOwnEvent", () => {
     const nested = gridRoot("nested");
     child(root).append(nested);
     expect(isOwnEvent({ target: child(nested), key: "Escape" }, root, { allowedKeys: () => true })).toBe(false);
+  });
+});
+
+describe("events portaled out of a detail", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("are foreign to the host once the detail row marked them, and other portaled events stay with the host", () => {
+    const root = gridRoot("host");
+    const detail = child(root, { "data-grid-detail": "host" });
+    const popup = child(document.body);
+    document.body.append(root);
+    const marked = new Event("keydown");
+    markPortaledDetailEvent({ currentTarget: detail, target: popup, nativeEvent: marked });
+    expect(isForeignEvent({ currentTarget: root, target: popup, nativeEvent: marked })).toBe(true);
+    expect(isForeignEvent({ currentTarget: root, target: popup, nativeEvent: new Event("keydown") })).toBe(false);
+    const inside = new Event("keydown");
+    markPortaledDetailEvent({ currentTarget: detail, target: child(detail), nativeEvent: inside });
+    expect(isForeignEvent({ currentTarget: root, target: child(root), nativeEvent: inside })).toBe(false);
+  });
+});
+
+describe("keepsFocusOutsideGrid", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  function focusable(parent: Element, tag = "button"): HTMLElement {
+    const element = document.createElement(tag);
+    parent.append(element);
+    return element;
+  }
+
+  it("keeps focus in the grid's detail and in a nested grid, and takes it from the grid itself", () => {
+    const root = gridRoot("host");
+    document.body.append(root);
+    const cell = child(root, { role: "gridcell" });
+    const nested = gridRoot("nested");
+    child(root).append(nested);
+    const inDetail = focusable(child(root, { "data-grid-detail": "host" }));
+    inDetail.focus();
+    expect(keepsFocusOutsideGrid(cell)).toBe(true);
+    focusable(child(nested, { role: "gridcell" })).focus();
+    expect(keepsFocusOutsideGrid(cell)).toBe(true);
+    root.tabIndex = -1;
+    root.focus();
+    expect(keepsFocusOutsideGrid(cell)).toBe(false);
+  });
+
+  it("keeps focus in a text field outside every grid, never in another grid or on a button", () => {
+    const root = gridRoot("host");
+    const sibling = gridRoot("sibling");
+    document.body.append(root, sibling);
+    const cell = child(root, { role: "gridcell" });
+    focusable(document.body, "input").focus();
+    expect(keepsFocusOutsideGrid(cell)).toBe(true);
+    focusable(document.body).focus();
+    expect(keepsFocusOutsideGrid(cell)).toBe(false);
+    focusable(sibling, "input").focus();
+    expect(keepsFocusOutsideGrid(cell)).toBe(false);
   });
 });

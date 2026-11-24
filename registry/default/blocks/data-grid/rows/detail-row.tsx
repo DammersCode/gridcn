@@ -1,9 +1,15 @@
 "use client";
 
-import { memo, useCallback, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
-import { GRID_ATTR } from "../data-attributes";
+import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
+import { isMacPlatform, matchKeymap } from "../keyboard";
+import { closestGridRoot } from "../interaction/closest-grid-root";
+import { isComposingKey } from "../interaction/is-composing-key";
+import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
+import { apiHandleOf } from "../store/api";
+import { takeDetailFocusRequest } from "../store/detail-rows";
 import { isExpanded } from "../store/group-state";
 import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
@@ -12,7 +18,10 @@ import { detailCellId } from "./detail-toggle";
 // The active cell ring of overlays.tsx, as an outline: it stays put while the panel content scrolls.
 const FOCUS_RING = "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight]";
 
-type DetailRenderer = NonNullable<DataGridStoreState["renderDetail"]>;
+const isEditorTarget = (target: HTMLElement): boolean =>
+  /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable || target.closest(gridAttrSelector("cellEditor")) !== null;
+
+type DetailRenderer =NonNullable<DataGridStoreState["renderDetail"]>;
 
 export type DataGridDetailRowProps = {
   viewRowIndex: number;
@@ -28,6 +37,8 @@ export type DataGridDetailRowProps = {
   /** The visible column count, which the one detail cell spans. */
   colSpan: number;
   renderDetail: DetailRenderer;
+  /** Reports focus entering (`true`) and leaving (`false`) the detail, so the body keeps it mounted off-window meanwhile. */
+  onFocusWithin?: (rowId: string, focused: boolean) => void;
 };
 
 type DetailContentProps = { renderDetail: DetailRenderer; row: unknown; rowId: string; viewRowIndex: number; close: () => void };
@@ -38,15 +49,48 @@ const DetailContent = memo(function DetailContent({ renderDetail, row, rowId, vi
 });
 
 /** An open detail row: a sibling `role="row"` on the grid line of its data row, with one cell that spans every column. */
-export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail }: DataGridDetailRowProps): ReactNode {
+export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin }: DataGridDetailRowProps): ReactNode {
   const instanceId = useDataGridInstanceId();
   const storeApi = useDataGridStoreApi();
   const actions = useDataGridActions();
   const row = useDataGridRow(viewRowIndex);
+  const cellRef = useRef<HTMLDivElement | null>(null);
   const label = useDataGridSelector((s) => s.labels.detail.panel(treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, row)));
   const close = useCallback(() => {
     if (isExpanded(storeApi.getState().detailExpanded, rowId)) actions.toggleDetail(rowId);
   }, [storeApi, actions, rowId]);
+
+  useLayoutEffect(() => {
+    if (takeDetailFocusRequest(storeApi, rowId)) cellRef.current?.focus({ preventScroll: true });
+  }, [storeApi, rowId]);
+
+  // Escape and toggleDetail leave the detail for the active cell of its row; content that handled the key keeps it.
+  const onKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      markPortaledDetailEvent(event);
+      if (isPortaledEvent(event) || event.defaultPrevented || isComposingKey(event)) return;
+      const s = storeApi.getState();
+      const keymapEvent = { key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey, altGraph: event.getModifierState("AltGraph") };
+      const action = matchKeymap(keymapEvent, s.keymap, isMacPlatform(), (a) => a === "toggleDetail" || a === "cancel");
+      const target = event.target as HTMLElement;
+      // a nested grid owns its Escape (it cancels its own edit or selection) and every key of its open editor
+      const nestedOwns = closestGridRoot(target) !== closestGridRoot(event.currentTarget) && (action === "cancel" || isEditorTarget(target));
+      if (action === null || nestedOwns) return;
+      event.preventDefault();
+      if (s.activeCell?.row !== viewRowIndex) actions.selectCellAt({ row: viewRowIndex, col: s.activeCell?.col ?? 0 });
+      apiHandleOf(storeApi).focus();
+      if (action === "toggleDetail") close();
+    },
+    [storeApi, actions, viewRowIndex, close],
+  );
+  const onFocus = useCallback(() => onFocusWithin?.(rowId, true), [onFocusWithin, rowId]);
+  const onBlur = useCallback(
+    (event: ReactFocusEvent<HTMLDivElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) onFocusWithin?.(rowId, false);
+    },
+    [onFocusWithin, rowId],
+  );
+
   if (row === undefined) return null;
   return (
     <div
@@ -56,8 +100,11 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       {...{ [GRID_ATTR.detail]: instanceId }}
       // The data row keeps the start of the shared track at its own height.
       style={{ gridColumn: "1 / -1", gridRowStart: gridLine, alignSelf: belowDataHeight === undefined ? "end" : "start", marginBlockStart: belowDataHeight, height }}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      onBlur={onBlur}
     >
-      <div id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 outline-none">
+      <div ref={cellRef} id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 outline-none">
         <div
           data-grid-detail-panel=""
           className={cn("relative h-full overflow-auto overscroll-contain border-b border-border bg-background", FOCUS_RING)}

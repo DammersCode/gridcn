@@ -25,13 +25,17 @@ function listedActions(extra: Record<string, unknown> = {}): (string | null)[] {
 describe("DataGridKeybindingsDialog", () => {
   it("leaves out actions that do nothing without their add-on or factory", () => {
     const actions = listedActions();
-    for (const hollow of ["fillDown", "fillRight", "undo", "redo", "openFind", "insertRowBelow", "insertRowAbove", "duplicateRow"]) expect(actions).not.toContain(hollow);
+    for (const hollow of ["fillDown", "fillRight", "undo", "redo", "openFind", "insertRowBelow", "insertRowAbove", "duplicateRow", "toggleDetail"]) expect(actions).not.toContain(hollow);
     expect(actions).toContain("moveUp");
   });
 
   it("lists row actions once the grid has the factories", () => {
     const actions = listedActions({ createRow: () => ({ id: "n", name: "" }), duplicateRow: (row: Row) => ({ ...row, id: "d" }) });
     expect(actions).toEqual(expect.arrayContaining(["insertRowBelow", "insertRowAbove", "duplicateRow"]));
+  });
+
+  it("lists the detail toggle once the grid renders detail rows", () => {
+    expect(listedActions({ renderDetail: () => null })).toContain("toggleDetail");
   });
 
   it("merges className into the dialog content", () => {

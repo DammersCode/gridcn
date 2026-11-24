@@ -438,7 +438,7 @@ type RowIdToViewRowEntry = { version: number; getRowId: DataGridStoreState["getR
 // keyed on the viewIndex array so one map survives every store write that keeps the view and row identity
 const rowIdToViewRowCache = new WeakMap<readonly number[], RowIdToViewRowEntry>();
 
-function selectRowIdToViewRow(s: DataGridStoreState): ReadonlyMap<string, number> {
+export function selectRowIdToViewRow(s: DataGridStoreState): ReadonlyMap<string, number> {
   const cached = rowIdToViewRowCache.get(s.viewIndex);
   if (cached && cached.version === s.rowIdentityVersion && cached.getRowId === s.getRowId) return cached.map;
   const map = new Map<string, number>();

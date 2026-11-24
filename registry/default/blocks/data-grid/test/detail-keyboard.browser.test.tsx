@@ -1,0 +1,332 @@
+import { page, userEvent } from "vitest/browser";
+import { describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-react";
+import axe from "axe-core";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DataGridSearch } from "@/registry/default/blocks/data-grid-toolbar/search";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type DataGridApi, type DataGridProps } from "../data-grid";
+import { makeRows, type Row } from "./perf-probe.test-helper";
+import { settle } from "./scroll-origin.test-helper";
+import "@/app/global.css";
+
+const DETAIL = 240;
+const CHORD = "{Control>}{Enter}{/Control}";
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+const columns = Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, header: `Col ${i}`, accessorKey: "name" as const, type: "text" as const, width: 150 }));
+const nestedColumns = [{ id: "n0", header: "Line", accessorKey: "name" as const, type: "text" as const, width: 150 }];
+
+type Ctx = { row: Row; rowId: string; viewRowIndex: number; close(): void };
+
+const formDetail = ({ rowId }: Ctx): ReactNode => (
+  <div data-detail-content={rowId}>
+    <input aria-label={`Note ${rowId}`} />
+    <Popover>
+      <PopoverTrigger>Options {rowId}</PopoverTrigger>
+      <PopoverContent>
+        <input aria-label={`Popup note ${rowId}`} />
+      </PopoverContent>
+    </Popover>
+  </div>
+);
+
+/** A nested gridcn in the detail; with `withDetail` the nested rows open their own details. */
+const nestedDetail =
+  (withDetail: boolean) =>
+  ({ rowId }: Ctx): ReactNode => (
+    <div data-detail-content={rowId} style={{ height: 200 }}>
+      <DataGrid
+        data={makeRows(3)}
+        columns={nestedColumns}
+        getRowId={(r) => `${rowId}-${r.id}`}
+        aria-label={`Lines of ${rowId}`}
+        className="h-50"
+        detailHeight={60}
+        renderDetail={withDetail ? ({ rowId: inner }) => <input aria-label={`Inner ${inner}`} /> : undefined}
+      />
+    </div>
+  );
+
+type MountProps = Partial<Extract<DataGridProps<Row>, { store?: undefined }>> & { rowCount?: number };
+
+async function mount({ rowCount = 20, ...props }: MountProps = {}) {
+  const apiRef: { current: DataGridApi<Row> | null } = { current: null };
+  await render(
+    <div style={{ height: 500, width: 700 }}>
+      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={formDetail} className="h-125" aria-label="Orders" {...props} />
+    </div>,
+  );
+  await expect.poll(() => document.querySelector(GRID)).not.toBeNull();
+  await settle();
+  return apiRef.current!;
+}
+
+const GRID = '[role="grid"], [role="treegrid"]';
+const root = () => document.querySelector<HTMLElement>(GRID)!;
+const rowAt = (viewRow: number, grid = root()) => grid.querySelector<HTMLElement>(`[role="row"][data-grid-row-index="${viewRow}"]`)!;
+const cellAt = (viewRow: number, columnId: string, grid = root()) => rowAt(viewRow, grid).querySelector<HTMLElement>(`[role="gridcell"][data-column-id="${columnId}"]`)!;
+const detailRow = (rowId: string) => document.querySelector(`[data-detail-content="${rowId}"]`)?.closest<HTMLElement>('[role="row"]') ?? null;
+const detailCell = (rowId: string) => detailRow(rowId)?.querySelector<HTMLElement>(':scope > [role="gridcell"]') ?? null;
+const nestedGrid = (rowId: string) => page.getByRole("grid", { name: `Lines of ${rowId}` }).element() as HTMLElement;
+const box = (el: Element) => el.getBoundingClientRect();
+const axeViolations = async () => (await axe.run(root(), { rules: { "color-contrast": { enabled: false } } })).violations.map((v) => `${v.id}: ${v.nodes.length}`);
+
+async function openByKeyboard(viewRow: number) {
+  await userEvent.click(cellAt(viewRow, "c1"));
+  await userEvent.keyboard(CHORD);
+  await expect.poll(() => detailCell(`row-${viewRow}`)).not.toBeNull();
+}
+
+describe("detail rows: keyboard toggle and focus hand-off", () => {
+  it("opens the active row's detail on Mod+Enter and moves focus to the detail cell, with the names unchanged", async () => {
+    const api = await mount();
+    await openByKeyboard(2);
+    await expect.poll(() => document.activeElement).toBe(detailCell("row-2"));
+    expect(detailCell("row-2")!.getAttribute("aria-label")).toBe("Detail of Person 2");
+    expect(cellAt(2, "c0").querySelector("[data-grid-detail-toggle]")!.getAttribute("aria-label")).toBe("Collapse detail of Person 2");
+    expect(api.store.getState().activeCell).toEqual({ row: 2, col: 1 });
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("opens the link of a link cell on Alt+Enter in a row with a detail, and Mod+Enter there toggles the detail", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const linkColumns = [...columns, { id: "site", header: "Site", accessorFn: (r: Row) => `https://example.com/${r.id}`, type: "url" as const, width: 150 }];
+    await mount({ columns: linkColumns as never, defaultDetailExpanded: { mode: "collapsed", ids: ["row-2"] } });
+    await userEvent.click(cellAt(2, "site"));
+    await userEvent.keyboard("{Alt>}{Enter}{/Alt}");
+    expect(open).toHaveBeenCalledWith("https://example.com/row-2", "_blank", "noopener,noreferrer");
+    expect(detailRow("row-2")).not.toBeNull();
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailRow("row-2")).toBeNull();
+    expect(open).toHaveBeenCalledOnce();
+    open.mockRestore();
+  });
+
+  it("returns focus to the active cell on Escape from a text input, and the detail stays open", async () => {
+    const api = await mount();
+    await openByKeyboard(2);
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-2" }));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.activeElement).toBe(cellAt(2, "c1"));
+    expect(detailRow("row-2")).not.toBeNull();
+    expect(api.store.getState().selection.current).not.toBeNull();
+  });
+
+  it("closes the detail on the chord from a text input and returns focus to the row", async () => {
+    await mount();
+    await openByKeyboard(3);
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-3" }));
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailRow("row-3")).toBeNull();
+    expect(document.activeElement).toBe(cellAt(3, "c1"));
+  });
+
+  it("moves the active cell to the detail's own row when focus returns from another row's detail", async () => {
+    const api = await mount();
+    api.actions.toggleDetail("row-5");
+    await frame();
+    await userEvent.click(cellAt(1, "c2"));
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-5" }));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.activeElement).toBe(cellAt(5, "c2"));
+    expect(api.store.getState().activeCell).toEqual({ row: 5, col: 2 });
+  });
+
+  it("closes the popover inside the detail on Escape and keeps focus in the detail", async () => {
+    await mount();
+    await openByKeyboard(1);
+    await userEvent.click(page.getByRole("button", { name: "Options row-1" }));
+    const popupInput = page.getByRole("textbox", { name: "Popup note row-1" });
+    await expect.element(popupInput).toBeVisible();
+    await userEvent.click(popupInput);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector('[aria-label="Popup note row-1"]')).toBeNull();
+    expect(detailRow("row-1")!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(cellAt(1, "c1"));
+  });
+
+  it("leaves Mod+Enter to a textarea in the detail that handles it, and toggles on it from a textarea that does not", async () => {
+    const onSubmit = vi.fn();
+    const withTextareas = ({ rowId }: Ctx): ReactNode => (
+      <div data-detail-content={rowId}>
+        <textarea
+          aria-label={`Reply ${rowId}`}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && event.ctrlKey) {
+              event.preventDefault();
+              onSubmit();
+            }
+          }}
+        />
+        <textarea aria-label={`Plain ${rowId}`} />
+      </div>
+    );
+    await mount({ renderDetail: withTextareas });
+    await openByKeyboard(2);
+    await userEvent.click(page.getByRole("textbox", { name: "Reply row-2" }));
+    await userEvent.keyboard(CHORD);
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(detailRow("row-2")).not.toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Reply row-2");
+    await userEvent.click(page.getByRole("textbox", { name: "Plain row-2" }));
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailRow("row-2")).toBeNull();
+    expect(document.activeElement).toBe(cellAt(2, "c1"));
+  });
+
+  it("leaves Escape and the chord in a popup that the detail content portals out", async () => {
+    const portaled = ({ rowId }: Ctx): ReactNode => <div data-detail-content={rowId}>{createPortal(<input aria-label={`Portaled ${rowId}`} />, document.body)}</div>;
+    await mount({ renderDetail: portaled });
+    await openByKeyboard(1);
+    await userEvent.click(page.getByRole("textbox", { name: "Portaled row-1" }));
+    await userEvent.keyboard(`{Escape}${CHORD}`);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Portaled row-1");
+    expect(detailRow("row-1")).not.toBeNull();
+  });
+
+  it("keeps printable keys, Enter, Space, arrows, and Delete in the detail input", async () => {
+    const onDataChange = vi.fn();
+    const api = await mount({ onDataChange });
+    await openByKeyboard(2);
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-2" }));
+    // ArrowUp and ArrowDown move the caret to the start and the end of a single-line input
+    await userEvent.keyboard("ab {Enter}{ArrowUp}{ArrowDown}{ArrowLeft}{Delete}c");
+    expect(api.store.getState().activeCell).toEqual({ row: 2, col: 1 });
+    expect(api.store.getState().editing).toBeNull();
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect((page.getByRole("textbox", { name: "Note row-2" }).element() as HTMLInputElement).value).toBe("abc");
+  });
+
+  it("keeps Mod+F in the detail away from the host search", async () => {
+    await render(
+      <div style={{ height: 500, width: 700 }}>
+        <DataGridProvider data={makeRows(10)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={formDetail} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }}>
+          <DataGridSearch />
+          <DataGridRoot className="h-100" aria-label="Orders">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </div>,
+    );
+    await expect.poll(() => detailRow("row-1")).not.toBeNull();
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-1" }));
+    await userEvent.keyboard("{Control>}f{/Control}");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Note row-1");
+    await userEvent.click(cellAt(0, "c1"));
+    await userEvent.keyboard("{Control>}f{/Control}");
+    await expect.poll(() => document.activeElement?.closest("[data-grid-search]")).not.toBeNull();
+  });
+});
+
+describe("detail rows: focus retention and focus steal", () => {
+  it("keeps focus in the detail when the host edit commits on the move into it", async () => {
+    const api = await mount();
+    api.actions.toggleDetail("row-2");
+    await frame();
+    await userEvent.click(cellAt(2, "c1"));
+    await userEvent.keyboard("x");
+    await expect.poll(() => api.store.getState().editing).not.toBeNull();
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-2" }));
+    await expect.poll(() => api.store.getState().editing).toBeNull();
+    await frame();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Note row-2");
+  });
+
+  it("keeps focus in the detail when the host active cell moves by the API", async () => {
+    const api = await mount();
+    await openByKeyboard(2);
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-2" }));
+    api.actions.selectCellAt({ row: 4, col: 2 });
+    await frame();
+    await frame();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Note row-2");
+  });
+
+  it("keeps a focused detail mounted while its row scrolls out both ways, parks it off screen, and releases it when focus leaves", async () => {
+    const api = await mount({ rowCount: 2000 });
+    api.actions.toggleDetail("row-40");
+    await userEvent.click(cellAt(0, "c1"));
+    const grid = root();
+    grid.scrollTop = 40 * 36 - 100;
+    await settle();
+    await userEvent.click(page.getByRole("textbox", { name: "Note row-40" }));
+    for (const top of [8000, 20_000, 40_000]) {
+      grid.scrollTop = top;
+      await frame();
+      await frame();
+    }
+    await settle();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Note row-40");
+    expect(box(detailRow("row-40")!).bottom).toBeLessThanOrEqual(box(grid).top);
+    grid.scrollTop = 0;
+    await settle();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Note row-40");
+    expect(box(detailRow("row-40")!).top).toBeGreaterThanOrEqual(box(grid).bottom);
+    await userEvent.click(cellAt(1, "c1"));
+    await settle();
+    expect(detailRow("row-40")).toBeNull();
+  });
+});
+
+describe("detail rows: a nested gridcn in the detail", () => {
+  it("moves only the nested cursor on arrows, and the chord toggles the nested detail only", async () => {
+    const api = await mount({ renderDetail: nestedDetail(true) });
+    api.actions.toggleDetail("row-1");
+    await frame();
+    await userEvent.click(cellAt(0, "c1"));
+    const nested = nestedGrid("row-1");
+    await userEvent.click(cellAt(0, "n0", nested));
+    await userEvent.keyboard("{ArrowDown}");
+    expect(api.store.getState().activeCell).toEqual({ row: 0, col: 1 });
+    expect(document.activeElement).toBe(cellAt(1, "n0", nested));
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Detail of Person 1");
+    expect(nested.contains(document.activeElement)).toBe(true);
+    expect(detailRow("row-1")).not.toBeNull();
+    expect(api.store.getState().detailExpanded).toEqual({ mode: "collapsed", ids: ["row-1"] });
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("cancels the nested edit on Escape and keeps focus in the nested grid", async () => {
+    const api = await mount({ renderDetail: nestedDetail(false) });
+    api.actions.toggleDetail("row-1");
+    await frame();
+    const nested = nestedGrid("row-1");
+    await userEvent.click(cellAt(0, "n0", nested));
+    await userEvent.keyboard("q");
+    await expect.poll(() => nested.querySelector("input")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => nested.querySelector("input")).toBeNull();
+    expect(nested.contains(document.activeElement)).toBe(true);
+    expect(detailRow("row-1")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(nested.contains(document.activeElement)).toBe(true);
+  });
+
+  it("leaves Mod+Enter to the open editor of a nested grid: the host detail stays open", async () => {
+    const api = await mount({ renderDetail: nestedDetail(false) });
+    api.actions.toggleDetail("row-1");
+    await frame();
+    const nested = nestedGrid("row-1");
+    await userEvent.click(cellAt(0, "n0", nested));
+    await userEvent.keyboard("q");
+    await expect.poll(() => nested.querySelector("input")).not.toBeNull();
+    await userEvent.keyboard(CHORD);
+    expect(detailRow("row-1")).not.toBeNull();
+    expect(nested.contains(document.activeElement)).toBe(true);
+  });
+
+  it("lets the host close its detail on the chord when the nested grid has no detail to toggle", async () => {
+    const api = await mount({ renderDetail: nestedDetail(false) });
+    api.actions.toggleDetail("row-1");
+    await frame();
+    await userEvent.click(cellAt(1, "c2"));
+    await userEvent.click(cellAt(0, "n0", nestedGrid("row-1")));
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailRow("row-1")).toBeNull();
+    expect(document.activeElement).toBe(cellAt(1, "c2"));
+  });
+});
