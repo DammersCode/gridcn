@@ -136,7 +136,6 @@ describe("long text editor in a tall row", () => {
     await render(<DataGrid data={tall} columns={columns} getRowId={(r) => r.id} getRowHeight={() => 220} className="h-[400px] w-[1100px]" />);
     const cell = cellOf("notes") as HTMLElement;
     await userEvent.click(cell);
-    const before = measureText(cell, false);
     await userEvent.keyboard("{F2}");
     await expect.poll(() => document.querySelector("[data-grid-cell-editor] textarea")).not.toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
