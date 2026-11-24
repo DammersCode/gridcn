@@ -324,6 +324,8 @@ function keyboardShortcuts() {
   const rowPage = { openComments: "/docs/rows-pages-menus/add-comments", focusSearch: "/docs/sort-filter-search/quick-search", insertRowBelow: "/docs/rows-pages-menus/row-operations", insertRowAbove: "/docs/rows-pages-menus/row-operations", duplicateRow: "/docs/rows-pages-menus/row-operations", deleteRows: "/docs/rows-pages-menus/row-operations", moveRowsUp: "/docs/rows-pages-menus/row-order", moveRowsDown: "/docs/rows-pages-menus/row-order", moveColumnTowardStart: "/docs/columns/column-order-pinning", moveColumnTowardEnd: "/docs/columns/column-order-pinning", widenColumn: "/docs/columns/column-sizing", narrowColumn: "/docs/columns/column-sizing", openLink: "/docs/editing-cells/built-cell-types", openCellMenu: "/docs/rows-pages-menus/context-menu", openColumnMenu: "/docs/columns/column-headers-groups", openColumnFilter: "/docs/sort-filter-search/header-filter", toggleRow: "/docs/selection-shortcuts/checked-rows", toggleAllRows: "/docs/selection-shortcuts/checked-rows", openFind: "/docs/sort-filter-search/find-replace", openFindReplace: "/docs/sort-filter-search/find-replace", extendRowsToStart: "/docs/selection-shortcuts/checked-rows", extendRowsToEnd: "/docs/selection-shortcuts/checked-rows", extendRowsPageUp: "/docs/selection-shortcuts/checked-rows", extendRowsPageDown: "/docs/selection-shortcuts/checked-rows" };
   const keyName = (part) => (part === " " ? "Space" : part === "mod" ? "Mod" : part.length === 1 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1));
   const chord = (binding) => (binding === " " ? "Space" : binding.endsWith("+ ") ? `${binding.slice(0, -2).split("+").map(keyName).join("+")}+Space` : binding.split("+").map(keyName).join("+"));
+  // A tree cell edits on Enter and Space, so the group toggle row names its scope.
+  const keyScope = { toggleGroupRow: " (group rows only)" };
   const addOnOf = { openComments: "data-grid-comments", openFind: "data-grid-find-replace", openFindReplace: "data-grid-find-replace", focusSearch: "DataGridSearch", undo: "data-grid-history", redo: "data-grid-history", fillDown: "data-grid-fill", fillRight: "data-grid-fill" };
   const COMMON = ["moveDown", "extendDown", "selectAll", "edit", "cancel", "clearContents", "undo", "redo", "fillDown"];
   const commonRows = COMMON.map((action) => {
@@ -340,7 +342,7 @@ function keyboardShortcuts() {
       const keys = bindings.get(action);
       const label = labels.get(action) ?? action;
       const keyText = keys?.length ? keys.map((k) => code(chord(k))).join(", ") : action === "typeToReplace" ? "Any printable key" : "None (bind it in `keymap`)";
-      rows.push([cell(label), keyText + (addOnOf[action] ? ` with ${code(addOnOf[action])}` : ""), code(action), link(rowPage[action] ?? pageOf[id])]);
+      rows.push([cell(label), keyText + (keyScope[action] ?? "") + (addOnOf[action] ? ` with ${code(addOnOf[action])}` : ""), code(action), link(rowPage[action] ?? pageOf[id])]);
     }
     if (id === "clipboardFill") for (const [label, key] of [["Copy", "Mod+C"], ["Cut", "Mod+X"], ["Paste", "Mod+V"]]) rows.push([label, code(key), "none", link("/docs/clipboard-undo/clipboard")]);
     if (rows.length === 0) continue;

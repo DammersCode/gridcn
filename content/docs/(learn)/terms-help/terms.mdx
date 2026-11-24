@@ -53,7 +53,7 @@ A term row links to the page that explains it.
 | driver adapter | The Prisma layer that connects the client to a database driver. It is not an ORM adapter. | [Query layer](/docs/data-modes/query-layer) |
 | echo | A record that comes back through `applyRemote`, a fetch answer, or the `comments` prop with the write id of a pending write. It confirms the write. | [Add comments to cells](/docs/rows-pages-menus/add-comments#share-changes) |
 | eviction | Unloading loaded rows back to holes, so a hole renders as a skeleton again. `maxLoadedRows` and `evict()` do it. | [Tune row retention](/docs/scroll-mode/tune-row-retention#max-loaded-rows) |
-| expanded state | `{ mode, ids }`: the row groups or tree rows that differ from `mode`, named by id. It decides which groups or parents show their rows. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
+| expanded state | `{ mode, ids }`: under `"collapsed"`, `ids` names the open row groups or parents. Under `"expanded"`, it names the closed ones. It decides which groups or parents show their rows. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | export source | The function that returns the rows of the whole result for an all-rows export. It gets the `spec` and a `signal`. | [Export the whole result](/docs/import-export/export-whole-result) |
 | filter group | A box of filter nodes that match together. Its join is `and` or `or`. A group holds one more group at most. `not: true` negates it: it matches the rows its children do not match. The top level of `filterState` combines with the filter join. | [Filtering](/docs/sort-filter-search/filtering) |
 | filter join | How the top-level entries of `filterState` combine: `and` or `or`. `filterJoin` sets it. A filter group has its own join. | [Filtering](/docs/sort-filter-search/filtering#filter-join) |
@@ -287,6 +287,7 @@ A search word in this table opens the page that answers it.
 | `abort signal` | [Gate cancellation and timeouts](/docs/editing-cells/cancel-async-gates) |
 | `access control` | [Lock cells by role](/docs/editing-cells/lock-cells-role) |
 | `accessibility` | [Screen reader support](/docs/accessibility/screen-reader-support) |
+| `accordion rows` | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) |
 | `action column` | [Row actions example](/docs/row-examples/row-actions-example) |
 | `active cell and range` | [Selection model](/docs/concepts/selection-model) |
 | `add a column` | [Define columns](/docs/learning-path/define-columns) |
@@ -460,6 +461,7 @@ A search word in this table opens the page that answers it.
 | `delete did nothing` | [Handle row action results](/docs/rows-live-data/handle-row-action-results) |
 | `delete rows` | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `density mode` | [Layout and display types](/docs/types-hooks/layout-display-types) |
+| `detail form` | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) |
 | `detailExpanded` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `detailHeight` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `detailToggleColumn` | [Detail rows](/docs/rows-pages-menus/master-detail) |
@@ -618,6 +620,7 @@ A search word in this table opens the page that answers it.
 | `laggy` | [Performance guidance](/docs/performance/performance-guidance) |
 | `language` | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
 | `large dataset` | [Performance guidance](/docs/performance/performance-guidance) |
+| `lazy detail row` | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) |
 | `lazy loading rows` | [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling) |
 | `lift store` | [DataGridProvider](/docs/components-props/data-grid-provider) |
 | `limitations` | [Accessibility gaps](/docs/accessibility/accessibility-gaps) |
@@ -627,6 +630,7 @@ A search word in this table opens the page that answers it.
 | `live region demo` | [Screen reader announcements example](/docs/basic-examples/screen-reader-announcements-example) |
 | `live updates` | [Push live values](/docs/rows-live-data/stream-updates) |
 | `load data from an api` | [Load server rows](/docs/server-path/load-server-rows) |
+| `load detail content` | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) |
 | `load more` | [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling) |
 | `loading spinner` | [Loading state](/docs/theme-style-language/loading-state) |
 | `localization` | [Labels](/docs/components-props/labels) |
@@ -658,6 +662,7 @@ A search word in this table opens the page that answers it.
 | `multiplayer` | [Show presence](/docs/rows-live-data/show-presence) |
 | `named view` | [Saved views](/docs/sort-filter-search/saved-views) |
 | `nested grid` | [Detail rows](/docs/rows-pages-menus/master-detail) |
+| `nested grid edits` | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) |
 | `new row` | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `next cursor` | [Tune page loading](/docs/server-pagination/tune-page-loading) |
 | `next token` | [Load without row count](/docs/scroll-mode/load-without-row-count) |
@@ -677,6 +682,7 @@ A search word in this table opens the page that answers it.
 | `onbeforeeditstart` | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `onCommentSave` | [Comments options](/docs/add-options/server/comments-options) |
 | `ondatachange` | [Data change events](/docs/events-state/data-change-events) |
+| `one detail row at a time` | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) |
 | `one million rows` | [Row limits](/docs/performance/row-limits) |
 | `oneditend` | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `oneditstart` | [Edit and validation events](/docs/events-state/edit-validation-events) |

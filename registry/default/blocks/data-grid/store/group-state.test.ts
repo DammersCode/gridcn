@@ -84,6 +84,7 @@ describe("expanded state", () => {
     expect([closed("a"), closed("b")]).toEqual([false, true]);
     expect(toggleExpanded(COLLAPSED, "a")).toEqual({ mode: "collapsed", ids: ["a"] });
     expect(toggleExpanded({ mode: "collapsed", ids: ["a"] }, "a")).toEqual(COLLAPSED);
+    expect(toggleExpanded({ mode: "collapsed", ids: ["b", "a"] }, "c")).toEqual({ mode: "collapsed", ids: ["b", "a", "c"] });
     const full = { mode: "collapsed" as const, ids: Array.from({ length: MAX_EXPANDED_IDS }, (_, i) => `g${i}`) };
     expect(toggleExpanded(full, "new")).toBe(full);
   });

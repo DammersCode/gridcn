@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 
 type Line = { id: string; product: string; quantity: number; price: number; amount: number };
-type Order = { id: string; order: string; customer: string; city: string; date: string; status: "Open" | "Shipped" | "Paid"; items: number; total: number; rep: string; lines: Line[] };
+type Order = { id: string; order: string; customer: string; city: string; date: string; status: "Open" | "Shipped" | "Paid"; items: number; total: number; rep: string; lines: readonly Line[] };
 
 const CUSTOMERS = ["Northwind", "Contoso", "Fabrikam", "Tailspin", "Wingtip", "Litware", "Adatum", "Proseware"];
 const CITIES = ["Berlin", "Lisbon", "Oslo", "Madrid", "Vienna", "Dublin", "Prague"];
@@ -55,38 +55,52 @@ const lineColumns = defineColumns<Line>()([
 
 const getRowId = (row: { id: string }) => row.id;
 
-// The panel padding, the caption, the borders, and a nested grid that fits its header and every line without a scrollbar.
-const detailHeight = (order: Order) => 24 + 28 + 3 + 36 * (order.lines.length + 1);
+const PANEL_PADDING_PX = 24;
+const CAPTION_PX = 28;
+const BORDERS_PX = 3;
+const NESTED_ROW_PX = 36;
+// The nested grid fits its header and every line without a scrollbar.
+const detailHeight = (order: Order) => PANEL_PADDING_PX + CAPTION_PX + BORDERS_PX + NESTED_ROW_PX * (order.lines.length + 1);
 
-/** A module-level function: a new renderDetail function re-renders every open detail row. */
-function renderDetail({ row }: { row: Order }): ReactNode {
-  return (
-    <div className="flex h-full flex-col gap-2 p-3">
-      <p className="text-sm text-muted-foreground">
-        {row.lines.length === 1 ? "1 line" : `${row.lines.length} lines`} for {row.customer}, shipped to {row.city}
-      </p>
-      <div className="max-w-xl min-h-0 flex-1 overflow-hidden rounded-md border border-border">
-        <DataGrid
-          aria-label={`Lines of ${row.order}`}
-          className="h-full rounded-[inherit] border-none"
-          defaultData={row.lines}
-          columns={lineColumns}
-          getRowId={getRowId}
-        />
-      </div>
-    </div>
-  );
+/** The order with edited lines, and the amounts and totals that follow from them. */
+function withLines(order: Order, edited: readonly Line[]): Order {
+  const lines = edited.map((line) => ({ ...line, amount: line.quantity * line.price }));
+  return { ...order, lines, items: lines.reduce((sum, line) => sum + line.quantity, 0), total: lines.reduce((sum, line) => sum + line.amount, 0) };
 }
 
-/** 500 orders; each opens a detail row with its line items in a nested grid. The first order starts open. */
+/** 500 orders; each opens a detail row with its line items in a nested grid. Line edits write back to the order. The first order starts open. */
 export default function DataGridMasterDetailDemo(): ReactNode {
-  const rows = useMemo(() => generateOrders(), []);
+  const [orders, setOrders] = useState<readonly Order[]>(generateOrders);
+
+  // Memoized: a new renderDetail function re-renders every open detail row.
+  const renderDetail = useCallback(
+    ({ row }: { row: Order }): ReactNode => (
+      <div className="flex h-full flex-col gap-2 p-3">
+        <p className="text-sm text-muted-foreground">
+          {row.lines.length === 1 ? "1 line" : `${row.lines.length} lines`} for {row.customer}, shipped to {row.city}
+        </p>
+        <div className="max-w-xl min-h-0 flex-1 overflow-hidden rounded-md border border-border">
+          <DataGrid
+            aria-label={`Lines of ${row.order}`}
+            className="h-full rounded-[inherit] border-none"
+            data={row.lines}
+            columns={lineColumns}
+            getRowId={getRowId}
+            onDataChange={(lines) => setOrders((all) => all.map((order) => (order.id === row.id ? withLines(order, lines) : order)))}
+          />
+        </div>
+      </div>
+    ),
+    [],
+  );
+
   return (
     <div className="h-[420px] w-full overflow-hidden rounded-md border border-border">
       <DataGrid
         aria-label="Orders"
         className="h-full rounded-[inherit] border-none"
-        defaultData={rows}
+        data={orders}
+        onDataChange={setOrders}
         columns={columns}
         getRowId={getRowId}
         renderDetail={renderDetail}
