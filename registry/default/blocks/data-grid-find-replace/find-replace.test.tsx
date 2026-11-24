@@ -94,6 +94,25 @@ describe("useDataGridFindReplace", () => {
     await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 2 }));
   });
 
+  it("Replace on a match under a closed tree parent opens the parent, changes the match, and moves on", async () => {
+    const harness = setup({ getParentId: (row) => (row.id === "b" ? null : "b") });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    expect(screen.getByRole("status").textContent).toBe("1 of 2 cells");
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(harness.data().map((r) => r.name)).toEqual(["x one", "two", "Foo three"]));
+    await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 2 }));
+  });
+
+  it("Replace all with matches under closed tree parents says that they stay unchanged", async () => {
+    const harness = setup({ getParentId: (row) => (row.id === "b" ? null : "b") });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("0 replaced. Matches under closed parents stay unchanged."));
+    expect(harness.data()).toEqual(rows);
+  });
+
   it("Ctrl+F inside the panel cancels the browser find bar and selects the Find field", () => {
     const harness = setup();
     act(() => harness.findReplace().open("replace"));

@@ -527,7 +527,9 @@ export type DataGridFindReplaceLabels = {
   position: (index: number, total: number, capped: boolean) => string;
   replaced: (replaced: number, skipped: number) => string;
   moreRemain: string;
-  /** Status line after a Replace all that left matches; joins the `replaced` text and `moreRemain`. */
+  /** Status note after a Replace all in a tree with matches under closed parents, which it never changes. */
+  closedParentMatches: string;
+  /** Status line after a Replace all that left matches; joins the `replaced` text and `moreRemain` or `closedParentMatches`. */
   replacedAndMore: (replacedText: string, moreRemainText: string) => string;
   validating: string;
   scopeLoadedRows: string;

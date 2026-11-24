@@ -443,6 +443,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       position: (index, total, capped) => `${index} of ${total.toLocaleString(locale)}${capped ? "+" : ""} ${total === 1 && !capped ? "cell" : "cells"}`,
       replaced: (replaced, skipped) => (skipped > 0 ? `${fmt(replaced)} replaced, ${fmt(skipped)} skipped` : `${fmt(replaced)} replaced`),
       moreRemain: "More matches remain. Run Replace all again.",
+      closedParentMatches: "Matches under closed parents stay unchanged.",
       replacedAndMore: (replacedText, moreRemainText) => `${replacedText}. ${moreRemainText}`,
       validating: "Validating…",
       scopeLoadedRows: "Searches loaded rows only",

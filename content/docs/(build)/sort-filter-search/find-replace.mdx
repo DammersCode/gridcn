@@ -74,7 +74,7 @@ The Find field waits for the `inputDebounceMs` prop of the grid (default 200 ms)
 
 Replace swaps each occurrence of the Find text in the search text of the cell, then converts the result with `fromText`.
 
-- **Replace** changes the current match and moves to the next one. After the last match, it moves to the first. When the active cell is a match, Replace changes that cell. When the new text still matches the Find text, the active cell still moves on.
+- **Replace** changes the current match and moves to the next one. After the last match, it moves to the first. When the active cell is a match, Replace changes that cell. When the new text still matches the Find text, the active cell still moves on. In a tree, Replace on a match under closed parents opens the parents first, as Next does.
 - **Replace all** changes every matching cell in the view.
 
 Each click writes one change with the source `"replace"`. With the [undo add-on](/docs/clipboard-undo/undo-redo) mounted, one undo reverts it. Replace all leaves the selection and the active cell where they are.
@@ -90,7 +90,7 @@ The status line shows how many cells changed and how many Replace skipped. With 
 
 ### Where Replace works
 
-Replace covers the visible columns of the rows in the view, on every page of a paged grid. Hidden columns, filtered-out rows, pinned rows, and the unloaded rows of a scroll-mode grid never change. With `scope: "selection"`, it covers only the selected cells. In a tree, the rows under closed parents never change.
+Replace covers the visible columns of the rows in the view, on every page of a paged grid. Hidden columns, filtered-out rows, pinned rows, and the unloaded rows of a scroll-mode grid never change. With `scope: "selection"`, it covers only the selected cells. In a tree, Replace all never changes the rows under closed parents, and the status line says so.
 
 One Replace all changes at most `replaceAllLimit` cells. When more cells match, the status line says so, and the next click continues. That click skips the cells the earlier one changed, even when the replacement contains the find text. A change to the find text, the replacement, or an option starts over.
 
