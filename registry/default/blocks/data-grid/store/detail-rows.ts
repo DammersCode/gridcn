@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
+import { toSafeText } from "../cell-types/safe-text";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
@@ -48,9 +49,26 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   const renames = new Map<string, string>();
   const onCut = () => warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE);
 
+  const hasOf = (row: unknown): boolean => {
+    if (row === undefined) return false;
+    if (!has) return true;
+    try {
+      return has(row);
+    } catch (error) {
+      warnOnce("has detail threw", () => `hasDetail threw, so the row has no detail row. Catch the error inside hasDetail and return false for a row without a detail row: ${toSafeText(error)}`);
+      return false;
+    }
+  };
+
   const pxOf = (row: unknown, index: number): number => {
-    if (row === undefined || (has && !has(row))) return 0;
-    const raw: unknown = typeof height === "function" ? height(row, index) : (height ?? DEFAULT_DETAIL_HEIGHT_PX);
+    if (!hasOf(row)) return 0;
+    let raw: unknown = height ?? DEFAULT_DETAIL_HEIGHT_PX;
+    try {
+      if (typeof height === "function") raw = height(row, index);
+    } catch (error) {
+      warnOnce("detail height threw", () => `detailHeight threw for data row ${index}, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: ${toSafeText(error)}`);
+      return DEFAULT_DETAIL_HEIGHT_PX;
+    }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));
     warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1 for every row that has a detail row.`);
     return DEFAULT_DETAIL_HEIGHT_PX;
@@ -150,7 +168,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       renames.set(oldId, newId);
     },
     /** Whether a loaded data row can open a detail row, by the latest `hasDetail`. */
-    hasDetail: (row: unknown): boolean => row !== undefined && (!has || has(row)),
+    hasDetail: hasOf,
     /** The detail row that `viewRow` can open, or null for a hole, a group row, or a row whose `hasDetail` is false. */
     detailAt(s: DataGridStoreState, viewRow: number): DetailAt | null {
       const i = dataIndexAt(s, viewRow);

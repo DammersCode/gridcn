@@ -60,6 +60,10 @@ describe("messages page", () => {
     }
   });
 
+  it("has a row for each tree and detail callback that throws", () => {
+    for (const name of ["getParentId", "getRowHeight", "detailHeight", "hasDetail"]) expect(messages(), name).toContain(`${name} threw`);
+  });
+
   it("gives every row an anchor", () => {
     const rows = messages().split("\n").filter((line) => line.startsWith("| <span id="));
     const ids = rows.map((row) => /^\| <span id="([^"]+)" \/>/.exec(row)?.[1]);

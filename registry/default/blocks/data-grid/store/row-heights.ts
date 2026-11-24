@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
+import { toSafeText } from "../cell-types/safe-text";
 import { resolveRowHeight } from "../rows/density";
 import { exceedsBrowserCap, MAX_ROW_HEIGHT_PX, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataWriteContext } from "./data-write";
@@ -48,7 +49,13 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   let stale = true;
 
   const read = (row: unknown, index: number): number => {
-    const raw: unknown = fn!(row, index);
+    let raw: unknown;
+    try {
+      raw = fn!(row, index);
+    } catch (error) {
+      warnOnce("row height threw", () => `getRowHeight threw for data row ${index}, so the row takes rowHeight. Catch the error inside getRowHeight and return a height for every row: ${toSafeText(error)}`);
+      return FALLBACK;
+    }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(MIN_VARIABLE_ROW_HEIGHT_PX, Math.round(raw)));
     warnOnce("row height invalid", () => `getRowHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the row takes rowHeight. Return a finite number >= 1 for every row.`);
     return FALLBACK;

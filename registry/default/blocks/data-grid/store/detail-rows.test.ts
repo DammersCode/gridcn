@@ -115,6 +115,34 @@ describe("detail rows in the store", () => {
     expect(missed).toEqual([]);
   });
 
+  it("gives a row whose hasDetail throws no detail row and warns once with the fix", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const hasDetail = (row: Row) => {
+      if (row.id === "r1") throw new Error("has boom");
+      return true;
+    };
+    const grid = makeStore({ hasDetail, defaultDetailExpanded: open("r1", "r2") });
+    expect(detailsOf(grid.state())).toEqual([0, 0, DEFAULT_DETAIL_HEIGHT_PX, 0, 0, 0]);
+    grid.actions().toggleDetail("r1");
+    grid.actions().setDetailExpanded(EXPANDED);
+    expect(grid.actions()._detailAt(1)).toBeNull();
+    expect(grid.actions()._hasDetail(grid.state().data[1])).toBe(false);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("hasDetail threw, so the row has no detail row. Catch the error inside hasDetail and return false for a row without a detail row: Error: has boom"))).toHaveLength(1);
+  });
+
+  it("gives a detail row whose detailHeight throws the default height and warns once with the fix", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const detailHeight = (row: Row) => {
+      if (row.id === "r1") throw new Error("height boom");
+      return 90;
+    };
+    const grid = makeStore({ detailHeight, defaultDetailExpanded: open("r1") });
+    expect(detailsOf(grid.state())).toEqual([0, DEFAULT_DETAIL_HEIGHT_PX, 0, 0, 0, 0]);
+    grid.actions().toggleDetail("r2");
+    expect(grid.actions()._detailAt(1)?.height).toBe(DEFAULT_DETAIL_HEIGHT_PX);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes(`detailHeight threw for data row 1, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: Error: height boom`))).toHaveLength(1);
+  });
+
   it("toggles in a read-only grid", () => {
     const grid = makeStore({ readOnly: true });
     grid.actions().toggleDetail("r2");
