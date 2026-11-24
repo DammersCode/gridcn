@@ -27,25 +27,28 @@ describe("tree view at 100k rows, 10k parents", () => {
   const siblings = buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] });
 
   it("builds within 1.3 same-run flat builds", ({ annotate }) => {
-    const treeMs = bestMs(() => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] }), { mode: "expanded", ids: [] }, rowId), 3);
-    const limit = budget({ floor: 50, cap: 4000, k: 1.3, reference: flatMs });
-    annotate(`tree ${treeMs.toFixed(1)} ms, flat ${flatMs.toFixed(1)} ms, budget ${limit.toFixed(0)} ms`);
-    expect(treeMs).toBeLessThan(limit);
+    const share = pairedMedian(
+      () => buildViewIndex(ROW_COUNT, accessor, { sorts, filters: [] }),
+      () => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] }), { mode: "expanded", ids: [] }, rowId),
+      (pairFlatMs, treeMs) => treeMs / budget({ floor: 50, cap: 4000, k: 1.3, reference: pairFlatMs }),
+    );
+    annotate(`median tree build ${share.toFixed(2)} of the budget (1.3 x the flat build of the same round)`);
+    expect(share).toBeLessThan(1);
   }, 60_000);
 
   it("filters to one leaf and sorts within 3 same-run flat filter and sort builds (floor 25 ms)", ({ annotate }) => {
     const filters: FilterSpec[] = [{ columnId: "name", operator: "equals", value: "name 5000" }];
-    let last = { treeMs: 0, flatMs: 0 };
-    const ratio = pairedMedian(
+    let lastRound = "";
+    const share = pairedMedian(
       () => buildViewIndex(ROW_COUNT, accessor, { sorts, filters }),
       () => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters }), { mode: "expanded", ids: [] }, rowId),
-      (flatMs, treeMs) => {
-        last = { treeMs, flatMs };
-        return treeMs / budget({ floor: 25, cap: 4000, k: 3, reference: flatMs });
+      (pairFlatMs, treeMs) => {
+        lastRound = `tree ${treeMs.toFixed(1)} ms, flat ${pairFlatMs.toFixed(1)} ms`;
+        return treeMs / budget({ floor: 25, cap: 4000, k: 3, reference: pairFlatMs });
       },
     );
-    annotate(`last round: tree ${last.treeMs.toFixed(1)} ms, flat ${last.flatMs.toFixed(1)} ms; median share of the budget ${ratio.toFixed(2)}`);
-    expect(ratio).toBeLessThan(1);
+    annotate(`median ${share.toFixed(2)} of the budget; last round ${lastRound}`);
+    expect(share).toBeLessThan(1);
   }, 60_000);
 
   it("toggles one parent within the budget (floor 8 ms, same-run reference)", () => {
