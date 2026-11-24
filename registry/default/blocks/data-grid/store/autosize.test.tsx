@@ -197,6 +197,31 @@ describe("autosizeOnMount", () => {
   });
 });
 
+describe("the lead in front of the cell text", () => {
+  // rows 1 > 2 > 3 at levels 1, 2, 3: a level adds the 16 px indent, the tree toggle 28 px, the detail toggle 24 px
+  const getParentId = (row: Row) => ({ "2": "1", "3": "2" })[row.id] ?? null;
+  const tree: Props = { getParentId, defaultExpanded: { mode: "expanded", ids: [] } };
+  const measure = (props: Props) => {
+    const { store } = mount(props);
+    registerFonts(store());
+    let returned: Record<string, number> = {};
+    act(() => {
+      returned = store().getState().actions.autosizeColumns({ includeHeader: false });
+    });
+    return returned;
+  };
+
+  it("adds the indent and the toggle of each tree row in the tree column only", () => {
+    expect(measure(tree)).toEqual({ a: 2 * 16 + 28 + 7 + 20, b: MEASURED.b });
+  });
+
+  it("adds the detail toggle in the toggle column, also next to the tree lead", () => {
+    expect(measure({ renderDetail: () => null })).toEqual({ a: 24 + 35 + 20, b: MEASURED.b });
+    expect(measure({ ...tree, renderDetail: () => null, detailToggleColumn: "b" })).toEqual({ a: 2 * 16 + 28 + 7 + 20, b: 24 + 7 + 20 });
+    expect(measure({ ...tree, renderDetail: () => null })).toEqual({ a: 2 * 16 + 28 + 24 + 7 + 20, b: MEASURED.b });
+  });
+});
+
 describe("a column id that is a prototype key", () => {
   it("autosizes a column with the id __proto__ into an own width", () => {
     const onColumnLayoutChange = vi.fn();

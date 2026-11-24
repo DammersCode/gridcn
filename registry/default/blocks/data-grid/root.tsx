@@ -274,8 +274,12 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       root.append(indentProbe);
       const groupIndent = indentProbe.getBoundingClientRect().width;
       indentProbe.remove();
+      const treeLead = root.querySelector<HTMLElement>("[data-grid-tree-lead]");
+      const treeToggle = treeLead?.lastElementChild;
       return {
         groupIndent,
+        treeToggleWidth: treeLead && treeToggle ? treeToggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(treeLead).marginInlineEnd) || 0) : undefined,
+        detailToggleWidth: root.querySelector("[data-grid-detail-toggle]")?.getBoundingClientRect().width,
         groupToggleWidth: toggle?.parentElement ? toggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(toggle.parentElement).columnGap) || 0) : undefined,
         cellFont: cellStyle.font,
         cellPadding: cell ? parseFloat(cellStyle.paddingLeft) + parseFloat(cellStyle.paddingRight) : undefined,

@@ -1286,23 +1286,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!context) return {};
         const measured = computeAutosizeWidths(
           {
+            ...s,
             columns: s.pivot ? [...s.columns, ...s.pivot.columns] : s.columns,
-            visibleColumns: s.visibleColumns,
-            hiddenColumns: s.hiddenColumns,
-            columnWidths: s.columnWidths,
-            viewIndex: s.viewIndex,
-            data: s.data,
-            cellTypes: s.cellTypes,
-            sortState: s.sortState,
-            enableColumnResize: s.enableColumnResize,
             hasHeaderMenu: context.hasHeaderMenu,
             hasHeaderFilter: context.hasHeaderFilter,
-            pivot: s.pivot,
-            locale: s.locale,
             groupingLabels: s.labels.grouping,
-            groupBy: s.groupBy,
           },
-          { cellFont: context.cellFont, headerFont: context.headerFont, cellPadding: context.cellPadding, groupIndent: context.groupIndent, groupToggleWidth: context.groupToggleWidth },
+          context,
           context.window,
           options,
         );
