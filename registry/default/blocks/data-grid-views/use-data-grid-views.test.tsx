@@ -679,6 +679,50 @@ describe("useDataGridViews", () => {
   });
 });
 
+describe("saved views on a grid without grouping props", () => {
+  const grouped = (): DataGridViewsDocument => ({ version: 1, defaultViewId: null, views: [{ id: "g", name: "By name", state: { ...emptyViewState(), groupBy: ["name"], sorts: [{ columnId: "age", direction: "desc" }] } }] });
+
+  function StoreProbe({ onStore }: { onStore: (store: ReturnType<typeof useDataGridStoreApi>) => void }) {
+    onStore(useDataGridStoreApi());
+    return null;
+  }
+
+  function gridSetup(providerProps: Record<string, unknown>) {
+    const probe: { current: Probe | null } = { current: null };
+    let store!: ReturnType<typeof useDataGridStoreApi>;
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} {...providerProps}>
+        <Harness options={{ storage: createMemoryViewsStorage(grouped()) }} onProbe={(p) => (probe.current = p)} />
+        <StoreProbe onStore={(s) => (store = s)} />
+      </DataGridProvider>,
+    );
+    return { probe, groupBy: () => store.getState().groupBy };
+  }
+
+  it.each([
+    ["a tree grid", { getParentId: (r: Row) => (r.id === "r1" ? "r0" : null) }],
+    ["a flat grid", {}],
+  ])("selecting or importing a view with groupBy keeps %s ungrouped, without a warning, and unmodified", async (_, providerProps) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { probe, groupBy } = gridSetup(providerProps);
+    await ready(probe);
+    act(() => probe.current!.views.selectView("g"));
+    expect(probe.current!.sort).toEqual([{ columnId: "age", direction: "desc" }]);
+    expect(groupBy()).toEqual([]);
+    expect(probe.current!.views.modified).toBe(false);
+    const text = probe.current!.views.exportView("g")!;
+    act(() => probe.current!.actions.setSorts([]));
+    act(() => {
+      probe.current!.views.importView(text);
+    });
+    expect(probe.current!.sort).toEqual([{ columnId: "age", direction: "desc" }]);
+    expect(groupBy()).toEqual([]);
+    expect(probe.current!.views.modified).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
 describe("useDataGridViews storage events", () => {
   it("reloads the views when the storage reports a change from another tab", async () => {
     let stored: DataGridViewsDocument = seeded();
@@ -1007,7 +1051,8 @@ describe("saved views under pivot", () => {
     }
     const storage = createMemoryViewsStorage(doc);
     const tree = (props: Record<string, unknown>, mounted = true) => (
-      <DataGridProvider data={pivotRows} columns={pivotColumns} getRowId={(r) => r.id} {...props}>
+      // A view applies groupBy only on a grid with grouping props.
+      <DataGridProvider data={pivotRows} columns={pivotColumns} getRowId={(r) => r.id} defaultGroupBy={[]} {...props}>
         {mounted ? <Harness options={{ storage, enableDefaultView: false }} onProbe={(p) => (probe.current = p)} /> : null}
         <Store />
       </DataGridProvider>
