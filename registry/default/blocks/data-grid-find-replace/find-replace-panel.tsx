@@ -68,7 +68,7 @@ export type PanelOptions = ReplaceOptions & {
 
 type PanelProps = { panelStore: PanelStore };
 
-type Status = { kind: "replaced"; replaced: number; skipped: number; more: boolean } | { kind: "validating" } | { kind: "cancelled" } | null;
+type Status = { kind: "replaced"; replaced: number; skipped: number; more: boolean; closedParents: boolean } | { kind: "validating" } | { kind: "cancelled" } | null;
 
 
 /** True when a row the plan writes is gone or is another object since the plan was built. */
@@ -297,6 +297,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     const replaced = replacedRef.current;
     const replacedAt = only ? refOfIndex(s, nextIndex) : null;
     const skip = only ? undefined : (ref: { rowId: string; columnId: string }) => replaced.get(ref.rowId)?.has(ref.columnId) === true;
+    const closedParents = !only && s.searchMatches.some((match) => match.row < 0);
     const plan = planReplace(s, find, replacement, { ...panelStore.getOptions(), ...searchOptions, only, skip });
     const run = (finalPlan: ReplacePlan) => {
       if (!only) {
@@ -311,6 +312,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
           replaced: settled?.applied ?? 0,
           skipped: finalPlan.skipped.length + (settled?.skipped.length ?? 0),
           more: finalPlan.remaining,
+          closedParents,
         });
         runSearch(find, searchOptions);
         if (only) {
@@ -397,7 +399,13 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   };
 
   const replaceOne = () => {
-    const target = refOfMatch();
+    let target = refOfMatch();
+    const s = api.store.getState();
+    // A match under closed parents opens them first, as Next does, so Replace can change it.
+    if (!target && canReplace && s.editing === null && (s.searchMatches[cursor]?.row ?? 0) < 0) {
+      goTo(cursor);
+      target = refOfMatch();
+    }
     if (target) apply(target.ref, target.index);
   };
 
@@ -440,7 +448,11 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const statusText = (() => {
     if (status?.kind === "validating") return labels.validating;
     if (status?.kind === "cancelled") return labels.replaceCancelled;
-    if (status?.kind === "replaced") return status.more ? labels.replacedAndMore(labels.replaced(status.replaced, status.skipped), labels.moreRemain) : labels.replaced(status.replaced, status.skipped);
+    if (status?.kind === "replaced") {
+      const replacedText = labels.replaced(status.replaced, status.skipped);
+      if (status.more) return labels.replacedAndMore(replacedText, labels.moreRemain);
+      return status.closedParents ? labels.replacedAndMore(replacedText, labels.closedParentMatches) : replacedText;
+    }
     if (find.trim() === "") return labels.typeToSearch;
     if (searchedText !== find) return "";
     if (resultScope && typeof totalRowCount === "number") return totalRowCount > 0 ? labels.resultRows(totalRowCount) : labels.noMatches;

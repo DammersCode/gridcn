@@ -255,7 +255,9 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
     (state: DataGridViewState) => {
       stopPendingWidths();
       const { knownColumns, columnMap } = latest.current;
-      const clean = sanitizeViewState(state, knownColumns).state;
+      const sanitized = sanitizeViewState(state, knownColumns).state;
+      // Like the URL state: a grid without grouping props keeps its rows, so a tree never turns into group rows.
+      const clean = storeApi.getState().groupingEnabled ? sanitized : { ...sanitized, groupBy: [...requestedGroupByOf(storeApi.getState())] };
       const wanted = viewPartKeys(clean);
       const now = viewPartKeys(readState());
       const pivotNow = storeApi.getState().pivotColumnIds[0];

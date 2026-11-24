@@ -1,8 +1,9 @@
 import { cdp } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGrid } from "../data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; email: string; age: number };
@@ -226,5 +227,85 @@ describe("column resize handle under a coarse pointer", () => {
       const point = center(control);
       expect(control.contains(document.elementFromPoint(point.x, point.y))).toBe(true);
     }
+  });
+});
+
+describe("touch on a tree or detail toggle", () => {
+  type Node = { id: string; parent: string | null; name: string };
+  const nodes: Node[] = [
+    { id: "a", parent: null, name: "Alpha" },
+    { id: "a1", parent: "a", name: "Child" },
+    { id: "b", parent: null, name: "Beta" },
+  ];
+  const nodeColumns = [{ id: "name", header: "Name", accessorKey: "name" as const, width: 200 }];
+  type Spies = { onCellContextMenu: () => void; onExpandedChange: () => void; onDetailExpandedChange: () => void };
+
+  function renderTree(spies: Spies) {
+    return render(
+      <div style={{ height: 360, width: 700 }}>
+        <DataGrid data={nodes} columns={nodeColumns} getRowId={(r) => r.id} getParentId={(r) => r.parent} renderDetail={({ rowId }) => <div>Detail of {rowId}</div>} className="h-90 w-175" {...spies} />
+      </div>,
+    );
+  }
+
+  const spies = () => ({ onCellContextMenu: vi.fn(), onExpandedChange: vi.fn(), onDetailExpandedChange: vi.fn() });
+  const toggleOf = (selector: string) => document.querySelector<HTMLElement>(`[role="row"][aria-rowindex="2"] ${selector}`)!;
+  const clickAfterRelease = (toggle: HTMLElement, point: { x: number; y: number }) =>
+    toggle.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, clientX: point.x, clientY: point.y }));
+
+  it.each(["[data-grid-tree-toggle]", "[data-grid-detail-toggle]"])("a long press on %s opens the cell context menu and the release does not toggle", async (selector) => {
+    const spy = spies();
+    await renderTree(spy);
+    const toggle = toggleOf(selector);
+    const point = center(toggle);
+    touch(toggle, "pointerdown", point);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(spy.onCellContextMenu).toHaveBeenCalledTimes(1);
+    touch(document, "pointerup", point);
+    clickAfterRelease(toggle, point);
+    await nextFrames();
+    expect(spy.onExpandedChange).not.toHaveBeenCalled();
+    expect(spy.onDetailExpandedChange).not.toHaveBeenCalled();
+    expect(spy.onCellContextMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["[data-grid-tree-toggle]", { getParentId: (r: Node) => r.parent, renderDetail: () => <div>Detail</div> }],
+    ["[data-grid-detail-toggle]", { getParentId: (r: Node) => r.parent, renderDetail: () => <div>Detail</div> }],
+    ["[data-grid-group-toggle]", { defaultGroupBy: ["name"] }],
+  ])("a long press on %s opens the context menu add-on and keeps the rows", async (selector, props) => {
+    await render(
+      <DataGridProvider data={nodes} columns={nodeColumns} getRowId={(r) => r.id} {...props}>
+        <DataGridContextMenu>
+          <DataGridRoot className="h-90 w-175">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    const rowCount = () => document.querySelectorAll('[role="row"]').length;
+    const before = rowCount();
+    const toggle = toggleOf(selector);
+    const point = center(toggle);
+    touch(toggle, "pointerdown", point);
+    await expect.poll(() => document.querySelector('[role="menu"]')).not.toBeNull();
+    touch(document, "pointerup", point);
+    clickAfterRelease(toggle, point);
+    await nextFrames();
+    expect(rowCount()).toBe(before);
+  });
+
+  it.each(["[data-grid-tree-toggle]", "[data-grid-detail-toggle]"])("a tap on %s toggles once and opens no editor", async (selector) => {
+    const spy = spies();
+    await renderTree(spy);
+    const toggle = toggleOf(selector);
+    const point = center(toggle);
+    tap(toggle);
+    clickAfterRelease(toggle, point);
+    await nextFrames();
+    expect(spy.onExpandedChange.mock.calls.length + spy.onDetailExpandedChange.mock.calls.length).toBe(1);
+    expect(document.querySelector(gridAttrSelector("cellEditor"))).toBeNull();
+    expect(spy.onCellContextMenu).not.toHaveBeenCalled();
   });
 });
