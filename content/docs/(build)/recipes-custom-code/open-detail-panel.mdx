@@ -2,7 +2,7 @@
 title: Open a detail panel
 description: Show the active row in a side panel that opens on a click or a key and follows the active cell.
 type: task
-aliases: ["master detail", "expand row"]
+aliases: ["side panel", "row panel"]
 icon: PanelRight
 ---
 
@@ -12,7 +12,7 @@ Show the active row in a side panel that opens on a click or a key and follows t
 
 ## Before you start
 
-Give every row a stable `id`. If rows have no `id` field, pass `getRowId`. A numeric `id` becomes a string row id. If the task must stop until the user answers, use a dialog instead. A dialog traps focus and blocks the grid.
+To open the content under its row instead, use [detail rows](/docs/rows-pages-menus/master-detail). Give every row a stable `id`. If rows have no `id` field, pass `getRowId`. A numeric `id` becomes a string row id. If the task must stop until the user answers, use a dialog instead. A dialog traps focus and blocks the grid.
 
 ## Steps
 
@@ -125,3 +125,4 @@ A click on a cell, or `Shift+Enter` on the active cell, opens the panel. The pan
 - [Custom commands](/docs/selection-shortcuts/shortcut-remapping#custom-commands): how `commands`, `keys`, and `keymap` fit together.
 - [Selection and cell events](/docs/events-state/selection-cell-events): the `onCellClick` and `onActiveCellChange` callbacks.
 - [Edit a row with a form](/docs/editing-cells/edit-rows-forms): put a form in the panel and save it as one undoable change.
+- [Detail rows](/docs/rows-pages-menus/master-detail): a full-width row under its data row, with `renderDetail`.

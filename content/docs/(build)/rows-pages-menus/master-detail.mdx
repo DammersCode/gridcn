@@ -1,0 +1,150 @@
+---
+title: Detail rows
+description: Open a full-width detail row under a data row through renderDetail, with a form, a chart, or a nested grid, on a local array or on your server.
+icon: PanelBottomOpen
+type: feature
+aliases: ["master detail", "master-detail", "expand row", "renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "toggleDetail", "nested grid"]
+---
+
+An order has line items, and a ticket has a history. `renderDetail` returns the content of a detail row: a full-width row under its data row. The content can be a form, a chart, or a nested grid. A detail row scrolls with its data row and stays in view while the columns scroll sideways. It is not a data row, so selection, the clipboard, and the fill handle skip it.
+
+<ComponentPreview name="data-grid-master-detail-demo" />
+
+<InstallCommand item="data-grid-master-detail-demo" />
+
+## Show a detail row [#show-detail]
+
+Set `renderDetail` and `detailHeight`. Each row then shows a toggle in the toggle column. This grid shows the lines of each order:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Order = { id: string; customer: string; lines: string[] };
+
+const columns = defineColumns<Order>()([
+  { id: "customer", header: "Customer", accessorKey: "customer" },
+]);
+
+const getRowId = (order: Order) => order.id;
+const detailHeight = (order: Order) => 24 + 20 * order.lines.length;
+
+function renderDetail({ row }: { row: Order }) {
+  return (
+    <ul className="p-3 text-sm">
+      {row.lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function Orders({ orders }: { orders: Order[] }) {
+  return (
+    <DataGrid
+      className="h-150"
+      defaultData={orders}
+      columns={columns}
+      getRowId={getRowId}
+      renderDetail={renderDetail}
+      detailHeight={detailHeight}
+    />
+  );
+}
+```
+
+`renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, and `close()`. A new `renderDetail` function renders every open detail row again. Define it outside the component, or memoize it.
+
+The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
+
+### Height [#height]
+
+`detailHeight` is a number of px, or a function of the row and its data index. The grid rounds the result to whole px and clamps it to 16 to 10,000 px. A result that is not a finite number of at least 1 takes 240 px and [warns once](/docs/cheatsheets-messages/messages/grid-parts#detailheight-returned-value-for-data-row-index-which) in development.
+
+The grid does not measure the content. Taller content scrolls inside the detail row. When the row object changes, the grid reads its height again. When the function identity changes, the grid samples the open rows. If one sample differs, the grid reads every open row again. If the height depends on a value outside the row, call `refreshRowHeights()`. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights), the detail height adds to the row height.
+
+## Control the open rows [#control]
+
+{/* props: DataGridSyncProps */}
+
+| Prop | Type | Default |
+|---|---|---|
+| `renderDetail` | `(ctx: { row, rowId, viewRowIndex, close }) => ReactNode` | None: no detail rows |
+| `detailHeight` | `number \| (row, dataRowIndex) => number` | `240` |
+| `hasDetail` | `(row) => boolean` | Every loaded data row |
+| `detailToggleColumn` | `string` (a column id) | The first visible column |
+| `detailExpanded` | `{ mode, ids }` | Uncontrolled |
+| `defaultDetailExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: all closed |
+| `onDetailExpandedChange` | `(next) => void` | None |
+
+The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. The `ids` are the row ids that differ from `mode`, so `{ mode: "expanded", ids: [] }` opens every row. Several detail rows can be open at once. For one at a time, pass a controlled `detailExpanded` that keeps only the last id.
+
+These actions of `useDataGridActions` change the open rows:
+
+- `toggleDetail(rowId)` opens or closes one detail row. It does nothing for a row id not in `data`, a group row, or a row without a detail row.
+- `setDetailExpanded(next)` sets the whole open state.
+
+A sort, a filter, and a page change keep the open rows. A row that leaves `data` keeps its open id. The row opens again on its return. A data change never fires `onDetailExpandedChange`. An [id swap](/docs/save-server/save-edits#id-swap) moves the open id to the new id. A `readOnly` grid still opens and closes detail rows.
+
+## Keys, focus, and screen readers [#keys]
+
+| Key | Where | Result |
+|---|---|---|
+| <kbd>Mod+Enter</kbd> | On a data row | Opens or closes the detail row of the active row. An opened detail row takes the focus. |
+| <kbd>Escape</kbd> | Inside a detail row | Returns focus to the active cell of the row. The detail row stays open. |
+| <kbd>Mod+Enter</kbd> | Inside a detail row | Closes the detail row and returns focus to the row. |
+
+<kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Windows and Linux and <kbd>Cmd</kbd> on macOS. The keymap action is `toggleDetail`. On a row without a detail row, the grid leaves the key alone. The toggle button is outside the Tab order, so <kbd>Mod+Enter</kbd> is its keyboard path.
+
+Inside a detail row, the content keeps its keys:
+
+- If the content calls `preventDefault()` on a key, the grid ignores that key.
+- A popover or menu keeps its own <kbd>Escape</kbd> and <kbd>Mod+Enter</kbd>. A portaled popover or menu keeps them too.
+- A nested grid keeps its <kbd>Escape</kbd> and the keys of its open editor. <kbd>Mod+Enter</kbd> there toggles a detail row of the nested grid. If the nested grid has none, the outer grid closes its own detail row.
+- Arrows, <kbd>Delete</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>, typed text, and <kbd>Mod+F</kbd> never reach the outer grid.
+
+The outer grid also ignores clicks, double-clicks, context menus, and clipboard events inside a detail row. A click there keeps the active cell. While a detail row holds focus, it stays mounted after its row scrolls out of view, so a form keeps its typed text.
+
+### Screen readers [#aria]
+
+A detail row has `role="row"` and one `role="gridcell"` that spans every column through `aria-colspan`. `labels.detail.panel` names that cell. `aria-rowindex` and `aria-rowcount` count the open detail rows. The cell of the toggle column has `aria-expanded`, and the `aria-controls` of the toggle names the open detail cell. `labels.detail.expand` and `labels.detail.collapse` name the toggle. Each label receives the text of the toggle column.
+
+## Layout and overlays [#layout]
+
+- The panel stays at the start of the viewport and keeps the viewport width while the columns scroll. Right-to-left layouts mirror it.
+- The pin-edge shadows of [pinned columns](/docs/columns/column-order-pinning) skip open detail rows.
+- A pointer over a detail row names no cell, and the hover tints only the data row. A range drag or a fill drag over a detail row extends to its data row.
+- The selection range, the active cell ring, the fill handle, presence, and comments split at each open row. Each piece ends at the bottom of a data row.
+- A plugin overlay that paints with `OverlayRect` splits the same way. For custom painting, see [`rowTracks`](/docs/plugins/plugin-overlays#what-ctx-provides).
+- When a detail row above the first visible row opens or closes, the grid moves the scroll by the difference. The first visible row keeps its place.
+- Keyboard moves and `scrollTo` scroll the data row into view, not its detail row.
+
+## Trees, groups, and nested grids [#combine]
+
+- A [tree row](/docs/rows-pages-menus/tree-data) can have a detail row. In the tree column, the detail toggle follows the tree toggle. The cell keeps the tree state in `aria-expanded`, and the toggle name tells the detail state. The detail row has an `aria-level` one below its data row.
+- In a [grouped grid](/docs/rows-pages-menus/row-grouping), group rows have no detail row, and their data rows do.
+- A nested gridcn in a detail row has its own store, keys, and search. The demo shows one.
+- The [pinned row](/docs/rows-pages-menus/pinned-rows) bands have no detail rows.
+
+## Server mode [#server-mode]
+
+`renderDetail` runs in the browser on the loaded rows. The request and the answer do not change. To load detail content from your server, fetch it inside your detail component.
+
+- With [server pagination](/docs/server-pagination/load-rows-page), a page change keeps the open ids. The row opens again on the return of its page.
+- In [scroll mode](/docs/scroll-mode/load-rows-while-scrolling), an unloaded row has no detail row. Its open id stays until its block loads.
+- A server filter that drops a row keeps its open id. `sortMode="server"` changes nothing for detail rows.
+
+## Limits [#limits]
+
+- The height comes only from `detailHeight`. The grid never grows a detail row to its content.
+- At most 10,000 row ids differ from `mode`. At that count, a toggle of a further row does nothing. A longer `detailExpanded` keeps its first 10,000 ids and warns once in development.
+- Open detail rows count toward the browser height limit. See [Row limits](/docs/performance/row-limits#variable-heights).
+- Export, print, copy, paste, and fill hold data rows only.
+- The tests run in Chromium. Test detail rows in the other browsers that you ship to.
+
+## Related
+
+- [Open a detail panel](/docs/recipes-custom-code/open-detail-panel): a side panel that follows the active cell
+- [Tree data](/docs/rows-pages-menus/tree-data): the `expanded` state that detail rows share
+- [Variable row heights](/docs/theme-style-language/variable-row-heights): `getRowHeight` and `refreshRowHeights`
+- [Plugin overlays](/docs/plugins/plugin-overlays): `rowTracks` for custom overlays
+- [DataGrid props](/docs/components-props/data-grid-props#all-props): every prop

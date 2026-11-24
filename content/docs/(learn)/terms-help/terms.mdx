@@ -48,7 +48,7 @@ A term row links to the page that explains it.
 | custom operator | A filter operator a column registers in `filter.operators` with an `id`, a `label`, an `input` shape, and an optional `match`. A server vocabulary uses it to name its own filters. | [Filtering](/docs/sort-filter-search/filtering#custom-operators) |
 | data index | A row's position in your `data` array. | [State and view index](/docs/concepts/state-view-index) |
 | data mode | One way the grid gets its rows, such as a local array or server pages. | [Data mode guide](/docs/data-modes) |
-| detail row | The full-width panel that an open row shows below it (`renderDetail`). It is its own `role="row"`, never enters `viewIndex`, the clipboard, or fill. | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
+| detail row | The full-width panel that an open row shows below it (`renderDetail`). It is its own `role="row"`, never enters `viewIndex`, the clipboard, or fill. | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | drag handle | The control you drag to reorder a row or a sort entry. | [Row order](/docs/rows-pages-menus/row-order) |
 | driver adapter | The Prisma layer that connects the client to a database driver. It is not an ORM adapter. | [Query layer](/docs/data-modes/query-layer) |
 | echo | A record that comes back through `applyRemote`, a fetch answer, or the `comments` prop with the write id of a pending write. It confirms the write. | [Add comments to cells](/docs/rows-pages-menus/add-comments#share-changes) |
@@ -205,7 +205,7 @@ A word in this table names a term from the first table.
 | `row window` | virtualization | [Virtualization](/docs/performance/virtualization) |
 | `visible window` | rendered rows | [Column and viewport events](/docs/events-state/column-viewport-events#onrenderedrowschange) |
 | `row metrics` | row geometry | [Virtualization](/docs/performance/virtualization) |
-| `expansion row` | detail row | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
+| `expansion row` | detail row | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `addon` | add-on | [Add-ons A to Z](/docs/fit-features/add-ons-a-z) |
 | `fixed release` | pinned release | [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn) |
 | `gutter` | row marker | [Row markers](/docs/rows-pages-menus/row-markers) |
@@ -460,6 +460,9 @@ A search word in this table opens the page that answers it.
 | `delete did nothing` | [Handle row action results](/docs/rows-live-data/handle-row-action-results) |
 | `delete rows` | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `density mode` | [Layout and display types](/docs/types-hooks/layout-display-types) |
+| `detailExpanded` | [Detail rows](/docs/rows-pages-menus/master-detail) |
+| `detailHeight` | [Detail rows](/docs/rows-pages-menus/master-detail) |
+| `detailToggleColumn` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `dirty row` | [Style overrides](/docs/theme-style-language/style-overrides) |
 | `disable editing` | [Editable columns](/docs/editing-cells/editable-columns) |
 | `disable selection` | [Selection model](/docs/concepts/selection-model) |
@@ -496,7 +499,7 @@ A search word in this table opens the page that answers it.
 | `excludedids` | [Query the selected rows](/docs/rows-live-data/query-selected-rows) |
 | `existing table` | [Adopt the grid in an existing table](/docs/support-upgrades/adopt-grid-existing-table) |
 | `expand all` | [Row grouping](/docs/rows-pages-menus/row-grouping) |
-| `expand row` | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
+| `expand row` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `export all rows` | [Export the whole result](/docs/import-export/export-whole-result) |
 | `export breaking changes` | [2.0 add-on breaking changes](/docs/support-upgrades/breaking-changes-2-0-addons) |
 | `export button props` | [Export options](/docs/add-options/import-export/export-options) |
@@ -557,6 +560,7 @@ A search word in this table opens the page that answers it.
 | `groupPath` | [Group server rows](/docs/data-modes/group-server-rows) |
 | `gzip size` | [Bundle size](/docs/performance/bundle-cost) |
 | `hasChildren` | [Tree data](/docs/rows-pages-menus/tree-data) |
+| `hasDetail` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `header cell` | [Column headers and groups](/docs/columns/column-headers-groups) |
 | `header menu` | [Context menu](/docs/rows-pages-menus/context-menu) |
 | `header menu items` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
@@ -632,8 +636,9 @@ A search word in this table opens the page that answers it.
 | `manual row order` | [Row order](/docs/rows-pages-menus/row-order) |
 | `many rows` | [Performance guidance](/docs/performance/performance-guidance) |
 | `mark edited rows` | [Style overrides](/docs/theme-style-language/style-overrides) |
-| `master detail` | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
+| `master detail` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `master detail grids` | [Link multiple grids](/docs/recipes-custom-code/link-multiple-grids) |
+| `master-detail` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `max rows` | [Row limits](/docs/performance/row-limits) |
 | `memory limit` | [Tune row retention](/docs/scroll-mode/tune-row-retention) |
 | `menu ids` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
@@ -652,6 +657,7 @@ A search word in this table opens the page that answers it.
 | `multi-select cells` | [Selection model](/docs/concepts/selection-model) |
 | `multiplayer` | [Show presence](/docs/rows-live-data/show-presence) |
 | `named view` | [Saved views](/docs/sort-filter-search/saved-views) |
+| `nested grid` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `new row` | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `next cursor` | [Tune page loading](/docs/server-pagination/tune-page-loading) |
 | `next token` | [Load without row count](/docs/scroll-mode/load-without-row-count) |
@@ -784,6 +790,7 @@ A search word in this table opens the page that answers it.
 | `renamed in 2.1` | [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1) |
 | `renamed in 3.0` | [3.0 breaking changes](/docs/support-upgrades/breaking-changes-3-0) |
 | `rendercell` | [Display override](/docs/editing-cells/display-override) |
+| `renderDetail` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `reorder rows` | [Row order](/docs/rows-pages-menus/row-order) |
 | `replace a table` | [Adopt the grid in an existing table](/docs/support-upgrades/adopt-grid-existing-table) |
 | `replace all` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options) |
@@ -824,6 +831,7 @@ A search word in this table opens the page that answers it.
 | `row not deleted` | [Handle row action results](/docs/rows-live-data/handle-row-action-results) |
 | `row number` | [Row markers](/docs/rows-pages-menus/row-markers) |
 | `row numbers` | [Row markers](/docs/rows-pages-menus/row-markers) |
+| `row panel` | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
 | `row position` | [State and view index](/docs/concepts/state-view-index) |
 | `row scope` | [Query layer](/docs/data-modes/query-layer) |
 | `row selector` | [Row markers](/docs/rows-pages-menus/row-markers) |
@@ -903,6 +911,7 @@ A search word in this table opens the page that answers it.
 | `shortcuts dialog` | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
 | `shortcuts outside the grid` | [Global shortcuts](/docs/selection-shortcuts/global-shortcuts) |
 | `show columns` | [Column visibility](/docs/columns/column-visibility) |
+| `side panel` | [Open a detail panel](/docs/recipes-custom-code/open-detail-panel) |
 | `since version` | [Feature matrix](/docs/fit-features/feature-matrix) |
 | `skeleton` | [Loading state](/docs/theme-style-language/loading-state) |
 | `skip reason` | [Read a push verdict](/docs/rows-live-data/read-push-verdict) |
@@ -956,6 +965,7 @@ A search word in this table opens the page that answers it.
 | `tick rows` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `time of day` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
 | `time picker` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `toggleDetail` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `toolbar slots` | [Toolbar](/docs/sort-filter-search/toolbar) |
 | `tooltip provider` | [Fix install problems](/docs/terms-help/fix-install-problems) |
 | `totals band` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options) |

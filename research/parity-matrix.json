@@ -840,7 +840,7 @@
           ]
         }
       },
-      "doc": "/docs/recipes-custom-code/open-detail-panel"
+      "doc": "/docs/rows-pages-menus/master-detail"
     },
     {
       "id": "server-pivot",

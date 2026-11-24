@@ -8,6 +8,7 @@
     "pinned-rows",
     "row-grouping",
     "tree-data",
+    "master-detail",
     "pivot",
     "client-pagination",
     "context-menu",

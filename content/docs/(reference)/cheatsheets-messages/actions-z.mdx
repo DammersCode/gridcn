@@ -68,7 +68,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `setColumnOrder` | Moves a column, or a column group, before or after another column. Returns `{ ok: true }`, or `{ ok: false, reason }` when the order stays. | [Column order and pinning](/docs/columns/column-order-pinning) |
 | `setColumnPin` | Pins a column to `"start"` or `"end"`, or unpins it with `null`. | [Column order and pinning](/docs/columns/column-order-pinning) |
 | `setColumnWidth` | Sets a column width and fires `onColumnLayoutChange` once, as a resize release does. | [Column sizing](/docs/columns/column-sizing) |
-| `setDetailExpanded` | Sets the open detail rows. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
+| `setDetailExpanded` | Sets the open detail rows. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |
 | `setExpanded` | Sets the open groups, or the open parents of a tree. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `setFilterJoin` | Sets how the top-level filters combine and emits `onFilterJoinChange`. A controlled grid only emits. | [Filtering](/docs/sort-filter-search/filtering#filter-join) |
 | `setFilters` | Replaces the filter tree. | [Filtering](/docs/sort-filter-search/filtering) |
@@ -83,7 +83,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `setSorts` | Replaces the active sorts. | [Sorting](/docs/sort-filter-search/sorting) |
 | `startEditing` | Opens an editor at a `CellRef`, with optional first text. | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `startEditingAt` | Takes a `ViewCoord` in place of the `CellRef` of `startEditing`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
-| `toggleDetail` | Opens or closes the detail row of `rowId`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
+| `toggleDetail` | Opens or closes the detail row of `rowId`. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |
 | `toggleGroup` | Opens a closed group and closes an open one. For a tree, takes the row id of a parent. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `toggleGroupBy` | Adds the column as the innermost group level, or removes it. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `toggleSort` | Steps the sort of a column to the next direction or to no sort, as a header click does. `{ additive: true }` keeps the other sorts. | [Sort and filter events](/docs/events-state/sort-filter-events) |
