@@ -1,6 +1,6 @@
 import { toSafeText } from "../cell-types/safe-text";
 import { getCellValue } from "../columns/column-helpers";
-import { treeColumnIndex } from "../interaction/event-ownership";
+import { treeColumnIndex } from "../columns/visible-column-index";
 import type { CellType } from "../types";
 import { fullViewOf } from "./compute";
 import { groupAnnouncementLabel, newlyFailedGroup, nextAnnouncement } from "./announcements";

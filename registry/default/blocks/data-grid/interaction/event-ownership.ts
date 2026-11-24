@@ -2,17 +2,13 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { GridAction } from "../types";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { closestComposed, closestGridRoot } from "./closest-grid-root";
+import { treeColumnIndex } from "../columns/visible-column-index";
 import { groupRowExpandable } from "../store/group-positions";
 import type { DataGridStoreState } from "../store/types";
 import { groupIndexAt } from "../store/view-rows";
 import { viewShapeOf } from "../store/view-shape";
 
 export const GROUP_ROW_ACTIONS: ReadonlySet<GridAction> = new Set(["toggleGroupRow", "expandGroupRow", "collapseGroupRow"]);
-
-/** The visible column that shows the indent and the toggle of a tree: `treeColumn` while it shows, else the first one. */
-export function treeColumnIndex(s: Pick<DataGridStoreState, "treeColumn" | "visibleColumns">): number {
-  return s.treeColumn === undefined ? 0 : Math.max(0, s.visibleColumns.findIndex((column) => column.id === s.treeColumn));
-}
 
 type HierarchyState = Pick<DataGridStoreState, "activeCell" | "viewIndex" | "groupLayout" | "pivot" | "groupBy" | "treeColumn" | "visibleColumns">;
 

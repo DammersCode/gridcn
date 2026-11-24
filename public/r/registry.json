@@ -218,6 +218,11 @@
           "target": "components/data-grid/columns/pinned-inset-style.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/columns/visible-column-index.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/columns/visible-column-index.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/columns/resolve-column-width.ts",
           "type": "registry:component",
           "target": "components/data-grid/columns/resolve-column-width.ts"
@@ -5193,5 +5198,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }
