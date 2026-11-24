@@ -10,7 +10,7 @@ const columns: ColumnDef<TreeRow, unknown>[] = [
 ];
 
 function Grid({ server, treeColumn, mode = "scroll" }: { server: ReturnType<typeof fakeTreeServer>; treeColumn: string; mode?: "scroll" | "pages" }) {
-  const hook = useDataGridServerRows<TreeRow>({ mode, fetchRows: server.fetchRows as never, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren });
+  const hook = useDataGridServerRows<TreeRow>({ mode: mode as never, fetchRows: server.fetchRows as never, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren });
   return <DataGrid {...hook.gridProps} columns={columns} treeColumn={treeColumn} aria-label="Tree" />;
 }
 
