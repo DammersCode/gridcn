@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useDataGridActions, useDataGridInstanceId, useDataGridInternalActions, useDataGridLabels, type AnyColumnDef } from "../store";
 import { useDataGridStore } from "../store/provider";
-import { treeColumnIndex } from "../interaction/event-ownership";
+import { visibleColumnIndex } from "../columns/visible-column-index";
 import { treeRowText } from "../store/tree-label";
 import { rowAtViewRow } from "../store/view-rows";
 import type { CellType } from "../types";
-import { ExpandToggle } from "./group-toggle";
+import { ExpandToggle } from "./expand-toggle";
 
 /** What the detail toggle cell of one view row shows. */
 export type DetailCellMeta = {
@@ -24,7 +24,7 @@ export function useDataGridDetailCellMeta(viewRow: number): DetailCellMeta {
   const { _hasDetail } = useDataGridInternalActions();
   return useDataGridStore(
     useShallow((s) => ({
-      col: treeColumnIndex({ treeColumn: s.detailToggleColumn, visibleColumns: s.visibleColumns }),
+      col: visibleColumnIndex(s.visibleColumns, s.detailToggleColumn),
       has: _hasDetail(rowAtViewRow(s, viewRow)),
       open: s.rowGeometry.detailOf(viewRow) > 0,
     })),

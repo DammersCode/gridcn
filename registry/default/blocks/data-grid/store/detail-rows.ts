@@ -9,7 +9,7 @@ import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./t
 import { dataIndexAt } from "./view-rows";
 
 export const DEFAULT_DETAIL_HEIGHT_PX = 240;
-export const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
+const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
 
 export type DetailRowsState = {
   /** The open detail rows by row id, normalized from `detailExpanded` or `defaultDetailExpanded`; ids of rows not in `data` stay and are ignored. */
@@ -196,18 +196,23 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   };
 }
 
-export type DetailRows = ReturnType<typeof createDetailRows>;
+type FocusState = Pick<DataGridStoreState, "detailExpanded" | "activeCell">;
+type FocusStore = { getState(): FocusState };
+type FocusRequest = { rowId: string } & FocusState;
 
-const detailFocusRequests = new WeakMap<object, string>();
+const detailFocusRequests = new WeakMap<object, FocusRequest>();
 
-/** Marks the detail row of `rowId` to take focus when it mounts: the keyboard opened it. */
-export function requestDetailFocus(storeApi: object, rowId: string): void {
-  detailFocusRequests.set(storeApi, rowId);
+/** Marks the detail row of `rowId`, which the keyboard just opened, to take focus when it mounts. */
+export function requestDetailFocus(storeApi: FocusStore, rowId: string): void {
+  const { detailExpanded, activeCell } = storeApi.getState();
+  detailFocusRequests.set(storeApi, { rowId, detailExpanded, activeCell });
 }
 
-/** Whether the mounting detail row of `rowId` takes focus; consumes the request. */
-export function takeDetailFocusRequest(storeApi: object, rowId: string): boolean {
-  if (detailFocusRequests.get(storeApi) !== rowId) return false;
+/** Whether the mounting detail row of `rowId` takes focus; consumes the request. A change of the open rows or the cursor since the request voids it. */
+export function takeDetailFocusRequest(storeApi: FocusStore, rowId: string): boolean {
+  const request = detailFocusRequests.get(storeApi);
+  if (request?.rowId !== rowId) return false;
   detailFocusRequests.delete(storeApi);
-  return true;
+  const s = storeApi.getState();
+  return request.detailExpanded === s.detailExpanded && request.activeCell === s.activeCell;
 }

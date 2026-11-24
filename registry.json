@@ -218,6 +218,11 @@
                "target": "components/data-grid/columns/pinned-inset-style.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/columns/visible-column-index.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/columns/visible-column-index.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/columns/resolve-column-width.ts",
                "type": "registry:component",
                "target": "components/data-grid/columns/resolve-column-width.ts"
@@ -526,6 +531,11 @@
                "path": "registry/default/blocks/data-grid/rows/group-toggle.tsx",
                "type": "registry:component",
                "target": "components/data-grid/rows/group-toggle.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/rows/expand-toggle.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid/rows/expand-toggle.tsx"
             },
             {
                "path": "registry/default/blocks/data-grid/rows/marker-cell.tsx",
@@ -1006,6 +1016,11 @@
                "path": "registry/default/blocks/data-grid/store/view-shape.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/view-shape.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/view-paging.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/view-paging.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/store/known-columns.ts",
@@ -2069,6 +2084,11 @@
                "path": "registry/default/blocks/data-grid-server/tree-lists.ts",
                "type": "registry:component",
                "target": "components/data-grid-server/tree-lists.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-server/tree-blocks.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/tree-blocks.ts"
             },
             {
                "path": "registry/default/blocks/data-grid-server/group-pages.ts",

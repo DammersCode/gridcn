@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildTreeIndex, childrenOf } from "./tree-index";
+import { buildTreeIndex, type TreeIndex } from "./tree-index";
+
+const childrenOf = (tree: TreeIndex, index: number): Int32Array => tree.childList.subarray(tree.childStart[index], tree.childStart[index + 1]);
 
 type Row = { id: string; parent?: string | null };
 

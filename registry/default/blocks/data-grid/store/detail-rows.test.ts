@@ -291,9 +291,39 @@ describe("detail rows in the store", () => {
     expect(grid.state().detailExpanded).toEqual(open());
     expect(takeDetailFocusRequest(grid.store, "r3")).toBe(false);
   });
+
+  it("drops a focus request whose detail row did not mount before the row closed, the cursor moved, or another detail opened", () => {
+    const grid = makeStore();
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    const dispatch = () => dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
+    dispatch();
+    grid.state().actions.toggleDetail("r3");
+    grid.state().actions.toggleDetail("r3");
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(false);
+    grid.state().actions.toggleDetail("r3");
+    dispatch();
+    grid.store.setState({ activeCell: { row: 1, col: 0 } });
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(false);
+    grid.state().actions.toggleDetail("r3");
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    dispatch();
+    grid.state().actions.toggleDetail("r1");
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(false);
+  });
 });
 
 describe("controlled detailExpanded", () => {
+  it("keeps a keyboard focus request through the echo and an equal prop", () => {
+    const emitted: ExpandedState[] = [];
+    const grid = makeStore({ detailExpanded: open(), onDetailExpandedChange: (next: ExpandedState) => emitted.push(next) });
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
+    expect(emitted).toEqual([open("r3")]);
+    grid.sync({ detailExpanded: emitted[0] });
+    grid.sync({ detailExpanded: open("r3") });
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(true);
+  });
+
   it("applies a new prop, keeps a gesture against an unchanged prop, and ignores the echo of an emitted value", () => {
     const emitted: ExpandedState[] = [];
     const prop = open("r1");

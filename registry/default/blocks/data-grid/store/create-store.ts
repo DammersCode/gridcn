@@ -132,7 +132,7 @@ import { createGroupActions } from "./group-actions";
 import { EXPANDED_CUT_MESSAGE, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
 import { groupModeOf, groupingOf, heldSetOf, withGroupLayout } from "./group-view";
 import { leafViewOf } from "./group-readers";
-import { pageUnitsOf } from "./view-shape";
+import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
@@ -494,11 +494,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       selfReportedSession = null;
     }
   };
-  // Controlled selection: the flag mirrors the `selection` prop's presence on the last
-  // sync; lastKnownSelection is the last emitted value, or the last applied controlled/default
-  // value, in public SelectionState form - the fire guard and the _syncProps structural compare
-  // both read it. The queue holds every emitted value no prop has confirmed yet, in emit order,
-  // so a consumer lagging several drag steps behind never snaps the selection back.
+  // lastKnownSelection is the last emitted or applied selection; the fire guard and the sync compare read it.
+  // The queue holds the emitted values no prop confirmed yet, so a consumer that lags a drag never snaps it back.
   memory.selectionControlled = init.selection !== undefined;
   memory.lastKnownSelection = EMPTY_SELECTION_STATE;
   memory.selectionEchoQueue = [];

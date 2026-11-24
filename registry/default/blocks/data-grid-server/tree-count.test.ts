@@ -15,7 +15,7 @@ function permutations<T>(items: readonly T[]): T[][] {
 }
 
 let stamp = 0;
-const answer = (store: GroupStore<Row>, list: GroupList<Row>, rows: readonly Row[], block: number) => landTreeAnswer(store, list, block, rows.slice(block * SIZE, (block + 1) * SIZE), undefined, ++stamp, () => false, vi.fn());
+const answer = (store: GroupStore<Row>, list: GroupList<Row>, rows: readonly Row[], block: number) => landTreeAnswer(store, list, { block, rows: rows.slice(block * SIZE, (block + 1) * SIZE), total: undefined, stamp: ++stamp, keep: () => false, warn: vi.fn() });
 
 /** Answers every block in view that holds placeholder rows, as the hook asks for them, until none is left. */
 function fillPlaceholders(store: GroupStore<Row>, list: GroupList<Row>, rows: readonly Row[]) {

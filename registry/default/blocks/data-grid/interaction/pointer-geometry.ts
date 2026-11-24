@@ -167,10 +167,7 @@ export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord,
 
   if (nextScrollTop !== null) scrollElement.scrollTop = Math.max(0, nextScrollTop);
   if (nextScrollLeft !== null) {
-    // Applied as a RELATIVE inline delta rather than an absolute write: `scrollLeft` means
-    // different things in each direction (RTL runs negative), and a relative move is correct in
-    // both without this function ever reconstructing the container's own convention. The
-    // Math.max(0, …) floor the absolute write needed would have pinned RTL scrolling to zero.
+    // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
     applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
   }
 }

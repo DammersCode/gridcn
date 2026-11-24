@@ -23,7 +23,7 @@ export function dataHeightOf(geometry: RowGeometry, viewRow: number): number {
 }
 
 /** {@link variableGeometry} options. */
-export type VariableGeometryOptions = {
+type VariableGeometryOptions = {
   /** Px of the open detail row under each view row, 0 when closed; rounded and capped at `MAX_ROW_HEIGHT_PX`. */
   detailOf?: (viewRow: number) => number;
 };

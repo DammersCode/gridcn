@@ -309,11 +309,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // Imperative data-scrolled-start/end writer (for the pinned-edge shadows) — no React re-render per tick.
   useScrolledEdges(scrollRef, viewportRef);
   useRowHover(scrollRef, rowGeometry);
-  // Measures the pin-shadow's real anchor from the boundary header cell's own rendered edge,
-  // instead of a JS-summed width total that can drift a subpixel from CSS Grid's own track
-  // rounding (see the hook's doc comment) — no React re-render, imperative CSS var write.
-  // layout signature, not just pins: adding a marker column MOVES the pinned header sideways
-  // without resizing it or the viewport, so the ResizeObserver never fires for it.
+  // The pin shadow anchors to the boundary header cell's rendered edge; a summed width drifts a subpixel from the grid tracks.
+  // The signature holds the layout: a new marker column moves the pinned header without a resize the observer sees.
   usePinShadowEdges(viewportRef, hasPinnedLeft, hasPinnedRight, direction, `${pins.join(",")}|${layout.markerWidth}|${widths.join(",")}`);
 
   const { indices: columnWindowIndices } = useColumnWindow(scrollRef, {
@@ -403,10 +400,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const renderedRowsRef = useRef<RenderedRows | null>(null);
   const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
   const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef);
-  // Stable context value on real deps (mustFix): DataGridRoot re-renders when the active
-  // cell leaves the rendered column window, and cell.tsx/header.tsx read this context directly —
-  // a fresh object literal here would bust every context consumer (all virtualized cells, header
-  // cells) on every click/arrow-key move even though most of these fields didn't actually change.
+  // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const contextValue = useMemo(
     () => ({
       scrollRef,
@@ -465,10 +459,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   );
 
   return (
-    // Two switches, and neither substitutes for the other: `dir` on the scroll root drives every
-    // CSS `rtl:` variant and all logical properties (React context is invisible to CSS), while
-    // DirectionProvider drives Base UI's own JS positioning and roving focus for all the chrome —
-    // menus, popovers, dialogs (the DOM attribute is invisible to React context).
+    // Both are needed: `dir` drives the CSS `rtl:` variants and logical properties; DirectionProvider drives Base UI positioning and focus.
     <DirectionProvider direction={direction}>
     <DataGridRootContext value={contextValue}>
       <div
@@ -479,10 +470,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         aria-describedby={pivotNoteId}
         dir={direction}
         {...{ [GRID_ATTR.instance]: instanceId }}
-        // Roving-tabindex bootstrap (WAI-ARIA APG grid pattern): before any cell has been made
-        // active, every cell renders tabIndex=-1, so the root itself must be the one tabbable
-        // entry point or a keyboard user can never reach the grid at all. Once a cell becomes
-        // active it takes over as the sole tab stop (see cell.tsx), and the root reverts to -1.
+        // Roving tabindex (APG grid): with no active cell every cell is -1, so the root is the one tab stop until a cell is active.
         tabIndex={!hasActiveCell && rowCount > 0 ? 0 : -1}
         aria-rowcount={rowGeometry.ariaIndexOf(rowCount) - 1 + headerRowCount + topBandRowCount + bottomBandRowCount}
         aria-colcount={visibleColumns.length}
@@ -501,11 +489,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
           pointerInteractionRef.current = true;
         }}
         onFocus={(event) => {
-          // only a focus landing directly on the root, NOT following a pointer gesture (Tab from
-          // outside, the only case tabIndex=0 is reachable in) seeds the first cell — a header/
-          // marker click's own row/column-channel selection must not be clobbered back to (0,0),
-          // and focus bubbling up from a cell that already made itself active must not re-seed either.
-          // The store, not the render, holds the cursor: an api call may set it in the same tick.
+          // Only a Tab onto the root seeds the first cell: a header or marker click keeps its selection, and a cell's bubbled focus never re-seeds.
+          // The store holds the cursor, not the render: an api call may set it in the same tick.
           if (event.target === event.currentTarget && !pointerInteractionRef.current && storeApi.getState().activeCell === null && rowCount > 0) {
             actions.selectCellAt({ col: 0, row: 0 });
           }
@@ -626,11 +611,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
                   insetBlockStart: tuckUnderBand(effectiveHeaderHeight),
                   insetBlockEnd: tuckUnderBand(pinnedBottomHeight),
                   width: SHADOW_SIZE,
-                  // background gradient, not box-shadow: a box-shadow's offset+blur paints its darkest
-                  // pixels well outside this element's own box, floating the visible shadow off the
-                  // pinned cell's edge — a gradient anchored at inset-inline-start:0 (the edge itself)
-                  // guarantees the darkest pixel sits exactly on the boundary this element is measured to.
-                  // The gradient is a utility class (not inline) so a plain rule can restyle it.
+                  // A gradient, not box-shadow: a box-shadow's blur paints its darkest pixels off the pinned edge.
+                  // The gradient is a utility class, so a plain rule can restyle it.
                   ...shadowVar(shadowColor(hasPinnedLeft)),
                   zIndex: GRID_LAYER.pinShadow,
                 }}

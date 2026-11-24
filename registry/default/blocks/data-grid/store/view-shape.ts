@@ -3,7 +3,7 @@ import { groupViewShape } from "./group-positions";
 import { groupIndexAt, groupLayoutOfView, registerGroupLayout } from "./view-rows";
 
 /** What a view shape reads from the store next to the view. */
-export type ViewShapeState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
+type ViewShapeState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
 
 /** The row hierarchy of a view: ARIA, the cursor remap, and paging read it. Levels and positions count from 1. */
 export type ViewShape = {
@@ -81,36 +81,4 @@ export function viewRowOfSurvivingParent(prevView: readonly number[], prevViewRo
     if (next !== -1) return next;
   }
   return -1;
-}
-
-/** What one page of a paged view counts: page units while the view has page starts, else rows. */
-export function pageUnitsOf(view: readonly number[]): number {
-  return pageStartsOf(view)?.length ?? view.length;
-}
-
-function pageStartsOf(view: readonly number[]): readonly number[] | null {
-  return viewShapeOfView(view)?.pageStarts(view) ?? null;
-}
-
-/** The slice of a full `view` that page `page` shows: `size` page units with the rows opened under them; `null` for a view without page starts. */
-export function groupedPageSpan(view: readonly number[], page: number, size: number): { start: number; end: number } | null {
-  const starts = pageStartsOf(view);
-  if (!starts) return null;
-  const lastPage = Math.max(1, Math.ceil(starts.length / size));
-  const first = (Math.min(Math.max(1, Math.floor(page) || 1), lastPage) - 1) * size;
-  return { start: starts[first] ?? view.length, end: starts[first + size] ?? view.length };
-}
-
-/** The page that shows row `row` of the full `view` at `size` units per page. */
-export function pageOfFullRow(view: readonly number[], row: number, size: number): number {
-  const starts = pageStartsOf(view);
-  if (!starts) return Math.floor(row / size) + 1;
-  let low = 0;
-  let high = starts.length - 1;
-  while (low < high) {
-    const mid = (low + high + 1) >> 1;
-    if (starts[mid]! <= row) low = mid;
-    else high = mid - 1;
-  }
-  return Math.floor(low / size) + 1;
 }

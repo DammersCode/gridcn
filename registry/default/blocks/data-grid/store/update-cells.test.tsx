@@ -17,7 +17,7 @@ import {
 } from "../store";
 import { INCREMENTAL_PATCH_LIMIT } from "../sort-filter";
 import { cellTypes } from "../cell-types/cell-types";
-import { INCREMENTAL_VIEW_ASSERT_RATE, setIncrementalAssertRate } from "./compute";
+import { INCREMENTAL_VIEW_ASSERT_RATE } from "./compute";
 import * as compute from "./compute";
 import { createRowIndexCache, diffRowIndex, resolveReorder, touchesViewInputs, viewRowOfDataIndex } from "./row-index";
 import * as sortFilter from "../sort-filter";
@@ -601,7 +601,7 @@ describe("updateCells — incremental view maintenance", () => {
   });
 
   it("the dev assertion re-derives the full index and agrees with it on every tick", () => {
-    setIncrementalAssertRate(1);
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { result } = renderHarness({ defaultData: rows() });
@@ -616,16 +616,12 @@ describe("updateCells — incremental view maintenance", () => {
       expect(result.current.viewIndex).toEqual([1, 2, 0]);
     } finally {
       spy.mockRestore();
-      setIncrementalAssertRate(0);
+      randomSpy.mockRestore();
     }
   });
 
   it("at the real default rate, the dev assertion samples rather than firing always or never", () => {
-    // exercises the module's own default (0.05), not a test-forced 0/1 — a stubbed RNG makes the sample deterministic.
-    // buildViewIndex is the reference rebuild the valve calls only when it samples, so counting its
-    // calls is the real signal for "did sampling fire this tick" (Math.random's call count is not,
-    // since the condition calls it unconditionally every tick regardless of outcome).
-    setIncrementalAssertRate(INCREMENTAL_VIEW_ASSERT_RATE);
+    // A stubbed RNG picks the sample; buildViewIndex runs only on a sampled tick, so its call count shows the sample.
     const buildSpy = vi.spyOn(sortFilter, "buildViewIndex");
     const randomSpy = vi.spyOn(Math, "random");
     try {
@@ -645,7 +641,6 @@ describe("updateCells — incremental view maintenance", () => {
     } finally {
       randomSpy.mockRestore();
       buildSpy.mockRestore();
-      setIncrementalAssertRate(0);
     }
   });
 

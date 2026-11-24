@@ -1,5 +1,5 @@
 import { useShallow } from "zustand/react/shallow";
-import { treeColumnIndex } from "../interaction/event-ownership";
+import { treeColumnIndex } from "../columns/visible-column-index";
 import { useDataGridStore } from "../store/provider";
 import type { DataGridStoreState } from "../store/types";
 import { fullViewOf } from "../store/compute";

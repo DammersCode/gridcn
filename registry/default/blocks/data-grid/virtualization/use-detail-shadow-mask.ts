@@ -11,7 +11,7 @@ const INLINE_STRIPS = ':scope > [data-grid-pin-shadow="start"], :scope > [data-g
  * The `mask-image` of an inline pin-edge strip that cuts out every open detail row in view, or `""` when none is in view.
  * The strip's top sits `stripTop` px below the viewport top; data row 0 starts `dataRowTop` px below the content top.
  */
-export function detailBandMask(geometry: RowGeometry, scrollTop: number, viewportHeight: number, dataRowTop: number, stripTop: number): string {
+function detailBandMask(geometry: RowGeometry, scrollTop: number, viewportHeight: number, dataRowTop: number, stripTop: number): string {
   const stops: string[] = [];
   let opaqueFrom = 0;
   const last = geometry.indexAt(scrollTop + viewportHeight - dataRowTop);

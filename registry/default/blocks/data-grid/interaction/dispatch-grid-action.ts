@@ -434,8 +434,8 @@ export function dispatchGridAction(args: {
       const target = state.renderDetail && state.activeCell ? getInternalActions(storeApi)._detailAt(state.activeCell.row) : null;
       if (!target) break;
       preventDefault();
-      if (!target.open) requestDetailFocus(storeApi, target.rowId);
       actions.toggleDetail(target.rowId);
+      if (!target.open) requestDetailFocus(storeApi, target.rowId);
       break;
     }
     case "openCellMenu": {

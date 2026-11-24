@@ -11,7 +11,8 @@ import { COLLAPSED, EXPANDED } from "./group-state";
 import { leafCountOf, leafViewOf } from "./group-readers";
 import { matchingRowTotal } from "./matching-total";
 import { readSelectedRows } from "./selected-rows";
-import { pageUnitsOf, viewPositionAt, viewShapeOf } from "./view-shape";
+import { viewPositionAt, viewShapeOf } from "./view-shape";
+import { pageUnitsOf } from "./view-paging";
 import { rowIdAtViewRow } from "./view-rows";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 

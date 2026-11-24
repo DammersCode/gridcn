@@ -125,10 +125,8 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     layoutRef.current = layout;
   }, [layout]);
 
-  // drag state lives in a ref, never React state — a drag never re-renders anything but the
-  // overlay/active-cell subscribers that selection changes already touch. `anchor` is the press row
-  // of a plain marker or checkbox drag: with `pendingOffAnchor` it holds the drag back until the
-  // pointer leaves that row, and it decides whether the click after the drag is swallowed.
+  // A ref, so a drag re-renders only the selection subscribers. `anchor` is the press row of a marker or checkbox drag:
+  // with `pendingOffAnchor` the drag waits until the pointer leaves it, and it decides whether the click after is swallowed.
   const dragRef = useRef<{ pointerId: number; mode: "range" | "row" | "column"; anchor?: number; pendingOffAnchor?: boolean; leftAnchor?: boolean; swallowClick?: boolean; armed?: { before: RowRangeGesture | null; armed: RowRangeGesture | null } } | null>(null);
   const rafRef = useRef<number | null>(null);
   const pendingActionFrameRef = useRef<number | null>(null);
@@ -141,11 +139,8 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   // Coord a single click just resolved, so the following dblclick (same gesture) doesn't re-resolve it.
   const resolvedByClickRef = useRef<ViewCoord | null>(null);
 
-  // The element that took setPointerCapture for the active drag; released explicitly on end
-  // rather than relying on the browser's implicit release, which some environments (real
-  // Chromium via Playwright) don't reliably fire before a later, unrelated click gesture —
-  // a stale capture otherwise swallows that next gesture's pointerup/click on its real target
-  // (e.g. an option in a portaled Select popup opened right after this cell's click).
+  // Released explicitly at drag end: Chromium under Playwright can skip the implicit release, and the stale capture
+  // swallows the next gesture's click, such as an option in a Select popup opened right after.
   const captureElementRef = useRef<Element | null>(null);
 
   const stopAutoScrollLoop = useCallback(() => {
@@ -288,10 +283,8 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
         };
         const onUp = (event: PointerEvent) => {
           if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          // If the capture was handed to the scroll element, the post-drag `click` targets the
-          // scroll element and can never reach the pressed cell — the cell's click can't resolve
-          // the pending active-cell press anymore, so resolve (or discard) it here, on the true
-          // pointerup coordinate. Without the handoff the cell's own `click` resolves it as usual.
+          // With the capture on the scroll element, the post-drag click never reaches the pressed cell,
+          // so the pending active-cell press resolves here at the pointerup coordinate.
           const scrollElement = scrollRef.current;
           if (event.type === "pointercancel" || (scrollElement && captureElementRef.current === scrollElement)) linkPressRef.current = null;
           if (scrollElement && captureElementRef.current === scrollElement) {
@@ -419,10 +412,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   const onCellPointerDown = useCallback(
     (coord: ViewCoord, event: ReactPointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
-      // React re-dispatches portaled content's events through the React tree of its logical
-      // parent, not the DOM tree — so a press inside a cell's own popup editor (Select/Date,
-      // rendered via a portal to document.body) still reaches this handler even though the
-      // DOM target is nowhere under this cell. Ignore it; the editor's own handlers own it.
+      // React bubbles portaled events through the React tree, so a press in a cell's popup editor reaches this handler; the editor owns it.
       if (isCellEditorEvent(event)) return;
       pressedCoordRef.current = coord;
       if (event.pointerType === "touch") {

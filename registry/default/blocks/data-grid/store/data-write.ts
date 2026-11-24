@@ -42,6 +42,7 @@ import { nextAnnouncement } from "./announcements";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
 import { dataIndexAt, rowAtViewRow, viewEntryAt } from "./view-rows";
+import type { CarryRowsInput } from "./view-follow";
 
 /**
  * The data-write cluster's streaming bookkeeping: the mutable `let` state shared by the write
@@ -347,15 +348,7 @@ export type DataWriteDeps = {
     sameRecords?: boolean,
   ) => Partial<DataGridStoreState>;
   /** The row channel and the hidden checked rows carried into a rebuilt view; `visibleOnly` yields the channel when hidden checks are off. */
-  carryRows: (
-    s: DataGridStoreState,
-    rows: CompactSelectionLike,
-    viewIndex: readonly number[],
-    data: readonly unknown[],
-    getRowId: (row: unknown, index: number) => string,
-    sameRecords: boolean,
-    visibleOnly: () => CompactSelectionLike,
-  ) => { rows: CompactSelectionLike; hiddenCheckedRowIds: ReadonlySet<string>; allMatching: boolean };
+  carryRows: (s: DataGridStoreState, next: CarryRowsInput) => { rows: CompactSelectionLike; hiddenCheckedRowIds: ReadonlySet<string>; allMatching: boolean };
   /** Re-anchors an open edit to the new view position of its rowId/columnId (or cancels it when the row left the view); `data` must be the array `viewIndex` indexes. */
   remapEditing: (
     s: DataGridStoreState,
@@ -1024,7 +1017,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     }
     const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, nextData, s.getRowId);
     const followed = followActiveRow(s, nextData, view.viewIndex!);
-    const carried = carryRows(s, s.selection.rows, view.viewIndex!, nextData, s.getRowId, false, () => followed.selection.rows);
+    const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex!, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
     const base = editRemap.selection ?? followed.selection;
     writeThenEmit(ctx, s, nextData, withMoveNeighbors(change, nextData, s.getRowId), () =>
       set({

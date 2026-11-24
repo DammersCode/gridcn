@@ -203,17 +203,9 @@ export function getElementStore(element: HTMLElement): ElementStore {
     else pending.forEach((fn) => fn());
   };
 
-  // `forceSync`: the scrollend/debounce settle commit is not itself `isScrolling`, but it still
-  // fires from a real event/timer callback (never render) — safe, and required, to flush sync
-  // (it closes the async-commit blanking window on the final settle).
-  //
-  // Read-once, write-once per tick: the old
-  // version read geometry for the viewport-var write, then read it AGAIN for the snapshot — the
-  // first write (a style mutation on an ancestor of `viewportElement`'s layout-affecting insets)
-  // had already dirtied layout, forcing a reflow on the second read. Hoisting one `readGeometry`
-  // call to the top removes that forced reflow; the write still runs before `notify()` (the
-  // transform/pinned insets must reflect the new position before any listener re-renders virtualized
-  // content — moving it past `notify()` would reintroduce tearing).
+  // `forceSync`: the final settle runs from an event or timer, never render, and flushes sync to close the blanking window.
+  // One geometry read per tick: a read after the style write would force a reflow. The write runs before `notify()`,
+  // so the transform and pinned insets move before any listener re-renders; after it, the rows tear.
   const commit = (isScrolling: boolean, forceSync = false) => {
     const geometry = readGeometry(element);
     const { top, left } = clampedOffsets(geometry);
