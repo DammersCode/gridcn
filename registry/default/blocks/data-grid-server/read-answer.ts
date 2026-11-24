@@ -28,7 +28,8 @@ export type ServerRowsRequest<TCursor = never> = {
   childKind?: "groups" | "rows";
   /**
    * Only for a tree (`hasChildren` and `getParentId` set, `spec.groupBy` empty): the parent whose children this request reads;
-   * `null` reads the roots. Answer with the rows of that one list and its row count. `parentId` is untrusted input of at most 1,024 characters.
+   * `null` reads the roots. Answer with the rows of that one list and its row count. The grid sends at most 1,024 characters;
+   * read the id with `parseTreeParent` on your server, which enforces that bound.
    */
   tree?: { parentId: string | null };
 };

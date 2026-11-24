@@ -154,6 +154,10 @@ A grouped request adds `groupBy` and `aggregates` to the spec, and `groupPath` a
 
 `parseGroupPath(body, spec)` returns `{ groupPath, childKind }`. The path follows `spec.groupBy` in order and is not longer. A key is a string of at most `maxGroupKeyLength` (1,024) characters, a finite number, a boolean, or `null`. `childKind` is `"groups"` while the path is shorter than `groupBy`, else `"rows"`. Pass every key to your query as a parameter.
 
+#### Check a tree request [#parse-tree-parent]
+
+`parseTreeParent(body)` reads `tree.parentId` of a [server tree](/docs/rows-pages-menus/tree-data#server-mode) request: `null` for the top-level rows, else the parent id. It throws for an empty id, a non-string, or an id over 1,024 characters. Pass the id as a query parameter, with the tenant filter of the top-level query.
+
 #### Custom operators [#custom-operators]
 
 A [custom operator](/docs/sort-filter-search/filtering#custom-operators) reaches the spec as a filter with its `id` in `operator`. List the `id` with its value shape, then map it to your query, as this sample shows:
