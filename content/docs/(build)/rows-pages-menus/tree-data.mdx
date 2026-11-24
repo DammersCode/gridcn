@@ -46,7 +46,7 @@ export function OrgChart() {
 }
 ```
 
-The grid starts with every parent closed. A parent id that matches no row makes the row a top-level row, for example after a delete. A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws also become top-level rows. If two rows share a row id, the children of that id show under the first of them. Each of these cases warns once in development.
+The grid starts with every parent closed. A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws become top-level rows. If two rows share a row id, the children of that id show under the first of them. Each of these cases warns once in development. A parent id that matches no row makes the row a top-level row without a warning, for example after a delete.
 
 ## Control the tree [#control]
 
@@ -83,7 +83,7 @@ Export, column aggregates, "all matching", and the results announcement count th
 
 ### Search a tree [#search]
 
-Quick search finds every row the tree keeps, also the rows under closed parents, and counts them. Next and Previous open the parents of such a match, scroll to it, and make it the active cell. `onExpandedChange` fires as for a toggle. In `searchMatches`, such a match has `row: -1` and the `rowId` that `reveal` takes. Search the demo for `roadmap`:
+Quick search finds and counts every row the tree keeps, also under closed parents. Next and Previous open the parents of such a match, scroll to it, and make it the active cell. `onExpandedChange` fires as for a toggle. In `searchMatches`, such a match has `row: -1` and the `rowId` that `reveal` takes. Search the demo for `roadmap`:
 
 <ComponentPreview name="data-grid-tree-search-demo" />
 
