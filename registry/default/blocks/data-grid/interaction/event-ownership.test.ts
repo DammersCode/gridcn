@@ -80,50 +80,12 @@ describe("isOwnEvent", () => {
     expect(isOwnEvent({ target: child(root) }, null)).toBe(false);
   });
 
-  it("lets an allowed key from its own detail through, also from a grid nested in it", () => {
-    const root = host();
-    const detail = child(root, { "data-grid-detail": "host" });
-    const nested = gridRoot("nested");
-    detail.append(nested);
-    const allowedKeys = (event: { key: string }) => event.key === "Escape";
-    expect(isOwnEvent({ target: child(detail), key: "Escape" }, root, { allowedKeys })).toBe(true);
-    expect(isOwnEvent({ target: child(nested), key: "Escape" }, root, { allowedKeys })).toBe(true);
-    expect(isOwnEvent({ target: child(detail), key: "Delete" }, root, { allowedKeys })).toBe(false);
-  });
-
-  it("keeps a nested grid's detail with the host's repeated instance id out of the host's allowed keys", () => {
-    const root = host();
-    const nested = gridRoot("host");
-    child(root).append(nested);
-    const nestedDetail = child(nested, { "data-grid-detail": "host" });
-    const allowedKeys = () => true;
-    expect(isOwnEvent({ target: child(nestedDetail) }, root, { allowedKeys })).toBe(false);
-    expect(isOwnEvent({ target: child(nestedDetail) }, nested, { allowedKeys })).toBe(true);
-    expect(isOwnEvent({ target: child(nested) }, root)).toBe(false);
-  });
-
-  it("finds the host's detail above a nested grid's detail that repeats its instance id", () => {
-    const root = host();
-    const detail = child(root, { "data-grid-detail": "host" });
-    const nested = gridRoot("host");
-    detail.append(nested);
-    const nestedDetail = child(nested, { "data-grid-detail": "host" });
-    expect(isOwnEvent({ target: child(nestedDetail), key: "Escape" }, root, { allowedKeys: (event) => event.key === "Escape" })).toBe(true);
-  });
-
   it("owns a text node placed directly in a shadow root inside the grid", () => {
     const root = host();
     const shadow = child(root).attachShadow({ mode: "open" });
     const text = document.createTextNode("shadow");
     shadow.append(text);
     expect(isOwnEvent({ target: text }, root)).toBe(true);
-  });
-
-  it("never lets an allowed key from a nested grid outside its detail through", () => {
-    const root = host();
-    const nested = gridRoot("nested");
-    child(root).append(nested);
-    expect(isOwnEvent({ target: child(nested), key: "Escape" }, root, { allowedKeys: () => true })).toBe(false);
   });
 });
 

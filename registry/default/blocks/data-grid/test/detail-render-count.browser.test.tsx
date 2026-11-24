@@ -13,10 +13,10 @@ const data = makeRows(500);
 const getRowId = (row: Row) => row.id;
 const columns = Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, header: `Col ${i}`, accessorKey: "name" as const, type: "text" as const, width: 150 }));
 
-function Grid({ apiRef, renderDetail }: { apiRef: { current: DataGridApi<Row> | null }; renderDetail: (ctx: { rowId: string }) => ReactNode }) {
+function Grid({ apiRef, renderDetail, hasDetail }: { apiRef: { current: DataGridApi<Row> | null }; renderDetail: (ctx: { rowId: string }) => ReactNode; hasDetail?: (row: Row) => boolean }) {
   return (
     <div style={{ height: 400, width: 700 }}>
-      <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detailHeight={100} renderDetail={renderDetail} className="h-100" />
+      <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detailHeight={100} renderDetail={renderDetail} hasDetail={hasDetail} className="h-100" />
     </div>
   );
 }
@@ -82,6 +82,25 @@ describe("render counts of detail rows", () => {
     await frames();
     expect([...calls].sort()).toEqual(["row-1", "row-2", "row-3"]);
     expect(tracker.count("DataGridRow")).toBe(0);
+    await screen.unmount();
+  });
+
+  it("applies a new hasDetail with no detail row open and re-renders only the rows it flips", async () => {
+    const tracker = trackRenders();
+    const apiRef = { current: null as DataGridApi<Row> | null };
+    const renderDetail = ({ rowId }: { rowId: string }) => rowId;
+    const toggleOf = (viewRow: number) => cellAt(viewRow, "c0").querySelector("[data-grid-detail-toggle]");
+    const screen = await render(<Grid apiRef={apiRef} renderDetail={renderDetail} hasDetail={() => true} />);
+    await settle();
+    expect(toggleOf(1)).not.toBeNull();
+    tracker.reset();
+    await screen.rerender(<Grid apiRef={apiRef} renderDetail={renderDetail} hasDetail={() => true} />);
+    await frames();
+    expect(tracker.count("DataGridRow")).toBe(0);
+    await screen.rerender(<Grid apiRef={apiRef} renderDetail={renderDetail} hasDetail={(row) => row.id !== "row-1"} />);
+    await expect.poll(() => toggleOf(1)).toBeNull();
+    expect(toggleOf(2)).not.toBeNull();
+    expect(tracker.count("DataGridRow")).toBe(1);
     await screen.unmount();
   });
 });

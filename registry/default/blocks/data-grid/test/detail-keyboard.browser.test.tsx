@@ -394,6 +394,58 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
     expect(api.store.getState().detailExpanded).toEqual({ mode: "collapsed", ids: [] });
   });
 
+  it("scrolls a detail opened by keyboard on the last visible row into view", async () => {
+    await mount();
+    const last = 11;
+    expect(box(rowAt(last)).bottom).toBeLessThanOrEqual(box(root()).bottom);
+    await openByKeyboard(last);
+    await settle();
+    expect(box(detailRow(`row-${last}`)!).bottom).toBeLessThanOrEqual(box(root()).bottom + 1);
+    expect(document.activeElement).toBe(detailCell(`row-${last}`));
+  });
+
+  it("scrolls a detail opened by keyboard on the last row of the grid into view", async () => {
+    await mount();
+    root().scrollTop = root().scrollHeight;
+    await settle();
+    await openByKeyboard(19);
+    await settle();
+    expect(box(detailRow("row-19")!).bottom).toBeLessThanOrEqual(box(root()).bottom + 1);
+  });
+
+  it("shows the top of a keyboard-opened detail taller than the viewport", async () => {
+    await mount({ detailHeight: 900 });
+    // row 12 is cut by the viewport bottom
+    await openByKeyboard(12);
+    await settle();
+    const detailTop = box(detailRow("row-12")!).top;
+    expect(detailTop).toBeGreaterThanOrEqual(box(root()).top);
+    expect(detailTop).toBeLessThan(box(root()).bottom);
+  });
+
+  it("does not scroll when a press on the toggle opens a detail", async () => {
+    await mount();
+    root().scrollTop = 0;
+    await userEvent.click(cellAt(11, "c0").querySelector<HTMLElement>("[data-grid-detail-toggle]")!);
+    await expect.poll(() => detailRow("row-11")).not.toBeNull();
+    await settle();
+    expect(root().scrollTop).toBe(0);
+  });
+
+  it("keeps the detail state in aria-expanded on a tree leaf that shares the toggle column", async () => {
+    const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
+    await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent, defaultExpanded: { mode: "expanded", ids: [] } } as never);
+    await expect.poll(() => document.querySelector('[role="treegrid"]')).not.toBeNull();
+    // view row 1 is row-2, the first child of row-0
+    const leafExpanded = () => cellAt(1, "c0").getAttribute("aria-expanded");
+    await expect.poll(leafExpanded).toBe("false");
+    await userEvent.click(cellAt(1, "c1"));
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailCell("row-2")).not.toBeNull();
+    expect(leafExpanded()).toBe("true");
+    expect(await axeViolations()).toEqual([]);
+  });
+
   it("toggles only its own state on Enter and Space on a focused tree toggle or detail toggle of the same tree row", async () => {
     const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
     const api = await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);

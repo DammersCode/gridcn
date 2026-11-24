@@ -81,6 +81,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           preventDefault: () => event.preventDefault(),
           headerColumnId: target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"],
           pendingFrameRef: pendingActionFrameRef,
+          layout: layoutRef.current,
         });
 
       // While a session is open the editor owns the built-in keys; only editor-scoped commands dispatch.

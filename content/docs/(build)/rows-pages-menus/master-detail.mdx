@@ -54,7 +54,7 @@ export function Orders({ orders }: { orders: Order[] }) {
 
 `renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, and `close()`. A new `renderDetail` function renders every open detail row again. Define it outside the component, or memoize it.
 
-The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
+The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. A new `hasDetail` function applies to every toggle at once, and each new function costs one check of every rendered row. Define it outside the component, or memoize it. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
 
 ### Height [#height]
 
@@ -89,7 +89,7 @@ A sort, a filter, and a page change keep the open rows. A row that leaves `data`
 
 | Key | Where | Result |
 |---|---|---|
-| <kbd>Mod+Enter</kbd> | On a data row | Opens or closes the detail row of the active row. An opened detail row takes the focus. |
+| <kbd>Mod+Enter</kbd> | On a data row | Opens or closes the detail row of the active row. An opened detail row scrolls into view and takes the focus. A detail row taller than the viewport shows its top. |
 | <kbd>Escape</kbd> | Inside a detail row | Returns focus to the active cell of the row. The detail row stays open. |
 | <kbd>Mod+Enter</kbd> | Inside a detail row | Closes the detail row and returns focus to the row. |
 
@@ -116,7 +116,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 - The selection range, the active cell ring, the fill handle, presence, and comments split at each open row. Each piece ends at the bottom of a data row.
 - A plugin overlay that paints with `OverlayRect` splits the same way. For custom painting, see [`rowTracks`](/docs/plugins/plugin-overlays#what-ctx-provides).
 - When a detail row above the first visible row opens or closes, the grid moves the scroll by the difference. The first visible row keeps its place.
-- Keyboard moves and `scrollTo` scroll the data row into view, not its detail row.
+- Keyboard moves and `scrollTo` scroll the data row into view, not its detail row. <kbd>Mod+Enter</kbd> scrolls the detail row it opens into view as well.
 
 ## Trees, groups, and nested grids [#combine]
 

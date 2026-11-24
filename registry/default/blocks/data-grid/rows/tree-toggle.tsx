@@ -3,12 +3,10 @@
 import type { ReactNode } from "react";
 import { useDataGridActions, useDataGridLabels, type AnyColumnDef } from "../store";
 import { treeRowText } from "../store/tree-label";
+import { treeIndentSteps } from "../store/tree-shape";
 import type { CellType } from "../types";
 import { ExpandToggle } from "./group-toggle";
 import type { TreeCellMeta } from "./tree-cell-meta";
-
-/** Indent steps a deep row shows; deeper rows keep their true `aria-level`. */
-const MAX_INDENT_STEPS = 31;
 
 export type DataGridTreeLeadProps = { rowId: string; tree: TreeCellMeta; value: unknown; column: AnyColumnDef; cellType: CellType | undefined };
 
@@ -22,7 +20,7 @@ export function DataGridTreeLead({ rowId, tree, value, column, cellType }: DataG
     <span
       data-grid-tree-lead=""
       className="me-1 flex shrink-0 items-center"
-      style={{ paddingInlineStart: `calc(var(--grid-group-indent, 1rem) * ${Math.min(Math.max(tree.level - 1, 0), MAX_INDENT_STEPS)})` }}
+      style={{ paddingInlineStart: `calc(var(--grid-group-indent, 1rem) * ${treeIndentSteps(tree.level)})` }}
     >
       {expanded === null ? (
         // Same box as the Button size "icon-xs".

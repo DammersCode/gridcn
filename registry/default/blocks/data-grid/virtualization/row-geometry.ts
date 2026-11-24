@@ -24,10 +24,6 @@ export function dataHeightOf(geometry: RowGeometry, viewRow: number): number {
 
 /** {@link variableGeometry} options. */
 export type VariableGeometryOptions = {
-  /** Lowest row height in px after rounding. Default 1. */
-  floor?: number;
-  /** Called for each height that is not a finite number >= 1, except `undefined` (a hole); that row takes `rowHeight`. */
-  onInvalidHeight?: (viewRow: number, height: unknown) => void;
   /** Px of the open detail row under each view row, 0 when closed; rounded and capped at `MAX_ROW_HEIGHT_PX`. */
   detailOf?: (viewRow: number) => number;
 };
@@ -62,16 +58,15 @@ export function uniformGeometry(count: number, rowHeight: number): RowGeometry {
 /**
  * Prefix-sum geometry for rows of different heights. A height of `undefined` (a lazy hole) takes
  * `rowHeight`. Every height is rounded to whole px, since Chromium drifts from the prefix on
- * fractional grid tracks, and clamped to `[floor, MAX_ROW_HEIGHT_PX]`.
+ * fractional grid tracks, and clamped to `[1, MAX_ROW_HEIGHT_PX]`. A height that is not a finite number >= 1 takes `rowHeight`.
  */
 export function variableGeometry(
   count: number,
   heightOf: (viewRow: number) => number | undefined,
   rowHeight: number,
-  { floor = 1, onInvalidHeight, detailOf }: VariableGeometryOptions = {},
+  { detailOf }: VariableGeometryOptions = {},
 ): RowGeometry {
-  const minHeight = Number.isFinite(floor) && floor >= 1 ? Math.round(floor) : 1;
-  const sanitize = (height: number) => Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(height)));
+  const sanitize = (height: number) => Math.min(MAX_ROW_HEIGHT_PX, Math.max(1, Math.round(height)));
   const fallback = sanitize(rowHeight);
   const prefix = new Float64Array(count + 1);
   const details = detailOf ? new Float64Array(count) : null;
@@ -80,11 +75,7 @@ export function variableGeometry(
   for (let i = 0; i < count; i++) {
     const raw: unknown = heightOf(i);
     let height = fallback;
-    if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) {
-      height = sanitize(raw);
-    } else if (raw !== undefined) {
-      onInvalidHeight?.(i, raw);
-    }
+    if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) height = sanitize(raw);
     if (details) {
       const detail = detailOf!(i);
       const px = detail > 0 ? Math.min(MAX_ROW_HEIGHT_PX, Math.round(detail)) : 0;

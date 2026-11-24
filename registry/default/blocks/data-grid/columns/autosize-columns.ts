@@ -11,6 +11,10 @@ import { dataIndexOf, groupIndexAt, groupLayoutOfView } from "../store/view-rows
 import type { DataGridGroupingLabels } from "../labels";
 import { isPivotColumn, pivotCellText, type PivotView } from "../store/pivot-view";
 import { groupRowExpandable } from "../store/group-positions";
+import { viewShapeOf } from "../store/view-shape";
+import { treeIndentSteps } from "../store/tree-shape";
+import { COLLAPSED } from "../store/group-state";
+import type { ExpandedState, GroupLayout } from "../group-types";
 
 /** Default view rows sampled by one autosize pass. */
 export const DEFAULT_AUTOSIZE_SAMPLE_ROWS = 1_000;
@@ -27,6 +31,8 @@ const HEADER_FILTER_AFFORDANCE = 18;
 // `--grid-group-indent` falls back to 1rem; the toggle is `size-6` plus the label's `gap-1`.
 const DEFAULT_GROUP_INDENT = 16;
 const DEFAULT_GROUP_TOGGLE_WIDTH = 28;
+// The detail toggle and its spacer are `size-6`.
+const DEFAULT_DETAIL_TOGGLE_WIDTH = 24;
 
 /** The view-shaped subset of store state the engine measures over. */
 export type AutosizeState = {
@@ -53,6 +59,14 @@ export type AutosizeState = {
   groupingLabels?: Pick<DataGridGroupingLabels, "rowLabel" | "empty">;
   /** Under pivot, the group columns: a pivot row above the innermost level shows a toggle. */
   groupBy?: readonly string[];
+  /** Outside a tree view or under row grouping, no tree lead is measured. */
+  groupLayout?: GroupLayout | null;
+  expanded?: ExpandedState;
+  /** The tree column; the first visible column when unset or not visible. */
+  treeColumn?: string;
+  /** With `renderDetail`, the toggle column gets the width of a detail toggle on every row. */
+  renderDetail?: unknown;
+  detailToggleColumn?: string;
 };
 
 /** The mounted view-row window `[start, end)` (the rows the user sees), `null` when nothing is mounted. */
@@ -70,6 +84,10 @@ export type AutosizeFonts = {
   groupIndent?: number;
   /** Width (px) of a group toggle and its gap to the label; defaults to 28. */
   groupToggleWidth?: number;
+  /** Width (px) of a tree toggle and its margin to the cell text; defaults to 28. */
+  treeToggleWidth?: number;
+  /** Width (px) of a detail toggle; defaults to 24. */
+  detailToggleWidth?: number;
 };
 
 /**
@@ -126,10 +144,19 @@ export function computeAutosizeWidths(
   const columnById = new Map(columns.map((column) => [column.id, column] as const));
   const groupIndent = fonts.groupIndent ?? DEFAULT_GROUP_INDENT;
   const groupToggleWidth = fonts.groupToggleWidth ?? DEFAULT_GROUP_TOGGLE_WIDTH;
+  const leadColumnId = (id: string | undefined) => (id !== undefined && visibleColumns.some((column) => column.id === id) ? id : visibleColumns[0]?.id);
+  const treeShape = state.groupLayout === null ? viewShapeOf({ viewIndex, groupLayout: null }) : null;
+  const shapeState = { viewIndex, groupLayout: null, expanded: state.expanded ?? COLLAPSED };
+  const treeColumnId = treeShape ? leadColumnId(state.treeColumn) : undefined;
+  const detailColumnId = state.renderDetail ? leadColumnId(state.detailToggleColumn) : undefined;
+  const treeToggleWidth = fonts.treeToggleWidth ?? DEFAULT_GROUP_TOGGLE_WIDTH;
+  const detailToggleWidth = fonts.detailToggleWidth ?? DEFAULT_DETAIL_TOGGLE_WIDTH;
   const result: [string, number][] = [];
   for (const column of targets) {
     const cellType = cellTypes[column.type ?? "text"] ?? textFallback;
     const cellTexts = new Set<string>();
+    // Data texts with a tree or detail toggle in front, keyed by the lead width.
+    const ledTexts = new Map<number, Set<string>>();
     // Label texts keyed by the indent and toggle width in front of them.
     const labelTexts = new Map<number, Set<string>>();
     for (const row of sampled) {
@@ -148,7 +175,11 @@ export function computeAutosizeWidths(
       if (rowValue === undefined) continue; // lazy hole
       const value = getCellValue<unknown, AnyColumnDef>(rowValue, column);
       const text = displayText(cellType, value, column.options).slice(0, MAX_SAMPLE_TEXT_LENGTH);
-      if (text) cellTexts.add(text);
+      const lead =
+        (column.id === treeColumnId ? treeIndentSteps(treeShape!.position(shapeState, row)?.level ?? 1) * groupIndent + treeToggleWidth : 0) +
+        (column.id === detailColumnId ? detailToggleWidth : 0);
+      if (lead > 0) (ledTexts.get(lead) ?? ledTexts.set(lead, new Set()).get(lead)!).add(text);
+      else if (text) cellTexts.add(text);
     }
     const headerText = includeHeader
       ? columnHeaderText(column).slice(0, MAX_SAMPLE_TEXT_LENGTH)
@@ -159,6 +190,7 @@ export function computeAutosizeWidths(
     // A group row paints `font-medium`, the weight of the header font.
     let cellWidth = measureTextWidths([...cellTexts], fonts.cellFont);
     for (const [lead, texts] of labelTexts) cellWidth = Math.max(cellWidth, lead + measureTextWidths([...texts], fonts.headerFont));
+    for (const [lead, texts] of ledTexts) cellWidth = Math.max(cellWidth, lead + measureTextWidths([...texts], fonts.cellFont));
     result.push([column.id, clampColumnWidth(column, Math.max(headerWidth, cellWidth) + (fonts.cellPadding ?? DEFAULT_CELL_INLINE_PADDING) + CELL_PADDING_BUFFER)]);
   }
   return Object.fromEntries(result);

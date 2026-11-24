@@ -237,6 +237,12 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     return () => internalActions._registerFocus(null);
   }, [internalActions]);
 
+  // Read at dispatch time, so a layout change does not register the shortcut runner again.
+  const pageLayoutRef = useRef(interactionLayout);
+  useLayoutEffect(() => {
+    pageLayoutRef.current = interactionLayout;
+  }, [interactionLayout]);
+
   useEffect(() => {
     internalActions._registerRunShortcut((action, event) => {
       const state = storeApi.getState();
@@ -250,6 +256,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         scrollCellIntoView: interaction.scrollCellIntoView,
         triggerKey: event?.triggerKey,
         preventDefault: event?.preventDefault ?? (() => {}),
+        layout: pageLayoutRef.current,
       });
     });
     return () => internalActions._registerRunShortcut(null);
@@ -274,8 +281,12 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       root.append(indentProbe);
       const groupIndent = indentProbe.getBoundingClientRect().width;
       indentProbe.remove();
+      const treeLead = root.querySelector<HTMLElement>("[data-grid-tree-lead]");
+      const treeToggle = treeLead?.lastElementChild;
       return {
         groupIndent,
+        treeToggleWidth: treeLead && treeToggle ? treeToggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(treeLead).marginInlineEnd) || 0) : undefined,
+        detailToggleWidth: root.querySelector("[data-grid-detail-toggle]")?.getBoundingClientRect().width,
         groupToggleWidth: toggle?.parentElement ? toggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(toggle.parentElement).columnGap) || 0) : undefined,
         cellFont: cellStyle.font,
         cellPadding: cell ? parseFloat(cellStyle.paddingLeft) + parseFloat(cellStyle.paddingRight) : undefined,

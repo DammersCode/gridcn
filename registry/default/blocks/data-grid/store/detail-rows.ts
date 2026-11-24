@@ -127,14 +127,15 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       stale = false;
       return { open, changed, renamed: s === input ? null : s.detailExpanded };
     },
-    /** Adopts the detail functions of this render; true when the open detail rows must be read again. */
+    /** Adopts the detail functions of this render; true when the store must write: the open detail rows need a new read, or the toggles a new `hasDetail`. */
     adopt(props: DetailProps): boolean {
       if (props.detailHeight === height && props.hasDetail === has) return false;
-      const numberChanged = typeof props.detailHeight !== "function" && props.hasDetail === has;
+      const hasChanged = props.hasDetail !== has;
+      const numberChanged = typeof props.detailHeight !== "function" && !hasChanged;
       height = props.detailHeight;
       has = props.hasDetail;
       // A new number is one value for every row, so no sample can miss it.
-      if (!built || !(numberChanged ? open !== null : sampledDiffer(built))) return false;
+      if (!built || !(numberChanged ? open !== null : sampledDiffer(built))) return hasChanged;
       stale = true;
       return true;
     },

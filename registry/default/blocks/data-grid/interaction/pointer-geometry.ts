@@ -130,15 +130,19 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
   return { coord: { col, row }, inDetail };
 }
 
+/** Options of {@link scrollCellIntoView}. */
+export type ScrollCellOptions = { withDetail?: boolean };
+
 /**
  * Imperatively scrolls the container so `coord` is visible (nearest behavior), honoring the
  * pinned-left/right bands. Never uses `scrollIntoView` — cells live in the transformed
  * sticky-viewport layer, so only direct `scrollTop`/`scrollLeft` writes are architecturally safe.
+ * With `withDetail`, the open detail row under the cell counts as part of it.
  */
-export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout): void {
+export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout, options: ScrollCellOptions = {}): void {
   const { trackLefts, trackRights, rowGeometry, dataRowTop, pinnedBottomHeight, pinnedLeftWidth, pinnedRightWidth } = layout;
   const cellTop = rowGeometry.offsetOf(coord.row);
-  const cellBottom = cellTop + dataHeightOf(rowGeometry, coord.row);
+  const cellBottom = cellTop + (options.withDetail ? rowGeometry.heightOf(coord.row) : dataHeightOf(rowGeometry, coord.row));
   const viewTop = scrollElement.scrollTop;
   const viewBottom = viewTop + scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
 

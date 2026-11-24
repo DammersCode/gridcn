@@ -240,6 +240,18 @@ describe("detail rows in the store", () => {
     expect(grid.actions()._detailAt(99)).toBeNull();
   });
 
+  it("notifies once for a new hasDetail while no detail row is open, so the toggles follow it", () => {
+    const hasDetail = (row: Row) => row.n !== 2;
+    const grid = makeStore({ hasDetail });
+    const listener = vi.fn();
+    grid.store.subscribe(listener);
+    grid.sync({ hasDetail });
+    expect(listener).not.toHaveBeenCalled();
+    grid.sync({ hasDetail: () => true });
+    expect(listener).toHaveBeenCalledOnce();
+    expect(grid.actions()._hasDetail(grid.state().data[2])).toBe(true);
+  });
+
   it("leaves the key alone when the active row has no detail row", () => {
     const grid = makeStore({ hasDetail: (row: Row) => row.n !== 3 });
     const preventDefault = vi.fn();

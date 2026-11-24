@@ -21,10 +21,10 @@ export function detailBandMask(geometry: RowGeometry, scrollTop: number, viewpor
     const bottom = dataRowTop + geometry.offsetOf(row + 1) - scrollTop - stripTop;
     if (bottom <= 0) continue;
     const top = Math.max(0, bottom - detail);
-    stops.push(`#000 ${opaqueFrom}px ${top}px`, `transparent ${top}px ${bottom}px`);
+    stops.push(`white ${opaqueFrom}px ${top}px`, `transparent ${top}px ${bottom}px`);
     opaqueFrom = bottom;
   }
-  return stops.length === 0 ? "" : `linear-gradient(${stops.join(", ")}, #000 ${opaqueFrom}px)`;
+  return stops.length === 0 ? "" : `linear-gradient(${stops.join(", ")}, white ${opaqueFrom}px)`;
 }
 
 /**

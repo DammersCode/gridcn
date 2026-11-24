@@ -107,19 +107,10 @@ describe("variableGeometry", () => {
     expect(g.indexAt(g.offsetOf(54_321) + 1)).toBe(54_321);
   });
 
-  it("falls back to rowHeight for NaN, 0, negative, Infinity, and non-number heights and reports each", () => {
-    const values: unknown[] = [Number.NaN, 0, -5, Number.POSITIVE_INFINITY, "40", 0.5];
-    const invalid: Array<[number, unknown]> = [];
-    const g = variableGeometry(values.length, (i) => values[i] as number, ROW_HEIGHT, { onInvalidHeight: (row, h) => invalid.push([row, h]) });
+  it("falls back to rowHeight for a hole and for NaN, 0, negative, Infinity, and non-number heights", () => {
+    const values: unknown[] = [undefined, Number.NaN, 0, -5, Number.POSITIVE_INFINITY, "40", 0.5];
+    const g = variableGeometry(values.length, (i) => values[i] as number, ROW_HEIGHT);
     for (let row = 0; row < values.length; row++) expect(g.heightOf(row)).toBe(ROW_HEIGHT);
-    expect(invalid).toEqual(values.map((v, i) => [i, v]));
-  });
-
-  it("gives a hole rowHeight without reporting it", () => {
-    const onInvalidHeight = vi.fn();
-    const g = variableGeometry(3, (i) => (i === 1 ? undefined : 50), ROW_HEIGHT, { onInvalidHeight });
-    expect(g.heightOf(1)).toBe(ROW_HEIGHT);
-    expect(onInvalidHeight).not.toHaveBeenCalled();
   });
 
   it("rounds fractional heights and the fallback to whole px", () => {
@@ -128,14 +119,9 @@ describe("variableGeometry", () => {
     for (let row = 0; row <= 4; row++) expect(Number.isInteger(g.offsetOf(row))).toBe(true);
   });
 
-  it("clamps heights to [floor, 10000]", () => {
-    const g = variableGeometry(3, (i) => [3, 20_000, 1.2][i], ROW_HEIGHT, { floor: 16 });
-    expect([0, 1, 2].map((i) => g.heightOf(i))).toEqual([16, MAX_ROW_HEIGHT_PX, 16]);
-  });
-
-  it("treats an invalid floor as 1", () => {
-    const g = variableGeometry(1, () => 1, ROW_HEIGHT, { floor: Number.NaN });
-    expect(g.heightOf(0)).toBe(1);
+  it("clamps heights to [1, 10000]", () => {
+    const g = variableGeometry(3, (i) => [1, 20_000, 1.2][i], ROW_HEIGHT);
+    expect([0, 1, 2].map((i) => g.heightOf(i))).toEqual([1, MAX_ROW_HEIGHT_PX, 1]);
   });
 });
 

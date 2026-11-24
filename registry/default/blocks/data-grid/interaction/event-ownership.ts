@@ -29,17 +29,11 @@ export function offersHierarchyAction(s: HierarchyState, action: GridAction): bo
   return action !== "toggleGroupRow" && s.groupLayout === null && active.col === treeColumnIndex(s) && viewShapeOf(s) !== null;
 }
 
-/** Options of {@link isOwnEvent}. */
-export type OwnEventOptions<TEvent> = {
-  /** Lets a key event from inside the grid's own detail element reach the grid when it returns `true`. */
-  allowedKeys?: (event: TEvent) => boolean;
-};
-
 /**
  * Whether the grid at `root` owns an event: its target sits in this grid, outside a nested grid and outside this
  * grid's own `data-grid-detail` element. A target outside `root` (portaled content, a detached node) is never owned.
  */
-export function isOwnEvent<TEvent extends { target: EventTarget | null }>(event: TEvent, root: Element | null, options: OwnEventOptions<TEvent> = {}): boolean {
+export function isOwnEvent(event: { target: EventTarget | null }, root: Element | null): boolean {
   const target = event.target instanceof Node ? event.target : null;
   if (root === null || target === null) return false;
   const instanceId = root.getAttribute(GRID_ATTR.instance);
@@ -47,7 +41,7 @@ export function isOwnEvent<TEvent extends { target: EventTarget | null }>(event:
     const selector = gridAttrSelector("detail", instanceId);
     // instance ids repeat across separate React roots, so the detail must also sit directly in this root
     for (let detail = closestComposed(target, selector); detail !== null; detail = closestComposed(detail.parentNode, selector)) {
-      if (closestGridRoot(detail) === root) return options.allowedKeys?.(event) === true;
+      if (closestGridRoot(detail) === root) return false;
     }
   }
   return closestGridRoot(target) === root;

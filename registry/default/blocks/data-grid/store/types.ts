@@ -859,7 +859,7 @@ export type DataGridStoreState = Omit<
    * as a `DataGridRoot` sibling) move the viewport without reaching into
    * root-internal refs. See {@link useDataGridScrollToCell}.
    */
-  scrollToCellImpl: ((coord: ViewCoord) => void) | null;
+  scrollToCellImpl: ((coord: ViewCoord, options?: { withDetail?: boolean }) => void) | null;
   /** DOM focus for the active cell's element, or the grid when that element is not rendered; registered by the mounted `DataGridRoot`, like `scrollToCellImpl`. */
   focusImpl: (() => void) | null;
   /** Runs a keymap action like its bound key; registered by the mounted `DataGridRoot`. `preventDefault` and `triggerKey` carry a key event's effects. */
