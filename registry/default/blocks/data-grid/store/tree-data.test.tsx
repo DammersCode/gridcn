@@ -6,6 +6,7 @@ import type { ExpandedState } from "../group-types";
 import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
 import { useDataGridStoreApi } from "./provider";
+import { getInternalActions } from "./internal-actions";
 import { fullViewOf } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import { leafCountOf, leafViewOf } from "./group-readers";
@@ -270,6 +271,96 @@ describe("a parent id that a write changes", () => {
     expect(state().viewStale).toBe(false);
     act(() => state().actions.commitCellValue({ rowId: "a2", columnId: "parentId" }, "b"));
     expect(state().viewStale).toBe(true);
+  });
+});
+
+describe("a getParentId that throws", () => {
+  const throwsFor = (bad: string) => (row: Row) => {
+    if (row.id === bad) throw new Error("parent boom");
+    return row.parent;
+  };
+
+  it("renders the row as a root on create, sync, and write, and warns once with the fix", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const base = { defaultData: seed(), columns, getRowId: (row: Row) => row.id, defaultExpanded: EXPANDED } as unknown as InternalSyncProps;
+    const store = createDataGridStore({ ...base, getParentId: throwsFor("a2") } as InternalSyncProps);
+    const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
+    expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
+    expect(viewPositionAt(store.getState(), 3)?.level).toBe(1);
+    act(() => getInternalActions(store)._syncProps({ ...base, getParentId: throwsFor("b1") } as InternalSyncProps));
+    act(() => store.getState().actions.commitCellValue({ rowId: "b1", columnId: "name" }, "Blueberry"));
+    expect(viewPositionAt(store.getState(), ids().indexOf("b1"))?.level).toBe(1);
+    const thrown = warn.mock.calls.filter(([message]) => String(message).includes("getParentId threw"));
+    expect(thrown).toHaveLength(1);
+    expect(String(thrown[0]![0])).toContain("getParentId threw for data row 2, so the row renders as a root. Catch the error inside getParentId and return null for a root row: Error: parent boom");
+  });
+});
+
+describe("a duplicate row id in a tree", () => {
+  it("files the children under the first row of that id and warns once with the fix", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const data: Row[] = [
+      { id: "a", parent: null, name: "First", n: 1 },
+      { id: "a", parent: null, name: "Second", n: 2 },
+      { id: "c", parent: "a", name: "Child", n: 3 },
+    ];
+    const store = createDataGridStore({ defaultData: data, columns, getRowId: (row: Row) => row.id, getParentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
+    const s = store.getState();
+    expect(s.viewIndex.map((_, row) => `${(s.data[s.viewIndex[row]!] as Row).name}:${viewPositionAt(s, row)?.level}`)).toEqual(["First:1", "Child:2", "Second:1"]);
+    act(() => store.getState().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    const duplicate = warn.mock.calls.filter(([message]) => String(message).includes("getRowId returned one id for more than one row of the tree"));
+    expect(duplicate).toHaveLength(1);
+    expect(String(duplicate[0]![0])).toContain("so the children of that id show under the first of those rows. Return a unique id for every row.");
+  });
+});
+
+describe("an id swap of a tree parent", () => {
+  const family = (): Row[] => [
+    { id: "p", parent: null, name: "P", n: 1 },
+    { id: "c", parent: "p", name: "C", n: 2 },
+    { id: "q", parent: null, name: "Q", n: 3 },
+  ];
+  const makeFamily = (props: Partial<InternalSyncProps> = {}) => {
+    const base = { defaultData: family(), columns, getRowId: (row: Row) => row.id, getParentId, defaultExpanded: { mode: "collapsed", ids: ["p"] }, ...props } as unknown as InternalSyncProps;
+    const store = createDataGridStore(base);
+    const shape = (s = store.getState()) => s.viewIndex.map((_, row) => `${rowIdAtViewRow(s, row)}:${viewPositionAt(s, row)?.level}`);
+    const fresh = () => shape(createDataGridStore({ ...base, defaultData: store.getState().data, defaultExpanded: store.getState().expanded } as InternalSyncProps).getState());
+    return { store, state: () => store.getState(), shape, fresh, sync: (next: Partial<InternalSyncProps>) => getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps) };
+  };
+
+  it("carries the open id to the new id without an emit and drops the child that names the old id", async () => {
+    const onExpandedChange = vi.fn();
+    const { state, shape, fresh } = makeFamily({ onExpandedChange });
+    act(() => state().actions.replaceRowId("p", { id: "px", parent: null, name: "P", n: 1 }));
+    expect(state().expanded).toEqual({ mode: "collapsed", ids: ["px"] });
+    expect(shape()).toEqual(fresh());
+    expect(shape()).toEqual(["px:1", "c:1", "q:1"]);
+    await Promise.resolve();
+    expect(onExpandedChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the children of a parent swapped with them open under the new id, also after a sort", () => {
+    const { state, shape, fresh } = makeFamily();
+    act(() => state().actions.replaceRowIds([{ oldId: "p", row: { id: "px", parent: null, name: "P", n: 1 } }, { oldId: "c", row: { id: "c", parent: "px", name: "C", n: 2 } }]));
+    expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
+    expect(shape()).toEqual(fresh());
+    act(() => state().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    expect(shape()).toEqual(["q:1", "px:1", "c:2"]);
+  });
+
+  it("adopts a row that already names the new id", () => {
+    const { state, shape } = makeFamily({ defaultData: [{ id: "p", parent: null, name: "P", n: 1 }, { id: "c", parent: "px", name: "C", n: 2 }], defaultExpanded: EXPANDED });
+    expect(shape()).toEqual(["p:1", "c:1"]);
+    act(() => state().actions.replaceRowId("p", { id: "px", parent: null, name: "P", n: 1 }));
+    expect(shape()).toEqual(["px:1", "c:2"]);
+  });
+
+  it("keeps the renamed open id through a sync with the same controlled expanded", () => {
+    const expanded: ExpandedState = { mode: "collapsed", ids: ["p"] };
+    const { state, shape, sync } = makeFamily({ expanded, defaultExpanded: undefined });
+    act(() => state().actions.replaceRowIds([{ oldId: "p", row: { id: "px", parent: null, name: "P", n: 1 } }, { oldId: "c", row: { id: "c", parent: "px", name: "C", n: 2 } }]));
+    act(() => sync({ expanded, defaultExpanded: undefined, defaultData: state().data as Row[] }));
+    expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
   });
 });
 

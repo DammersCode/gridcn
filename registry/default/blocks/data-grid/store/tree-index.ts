@@ -1,3 +1,5 @@
+import { toSafeText } from "../cell-types/safe-text";
+
 export interface TreeIndex {
   /** Data index of each row's parent, or -1 for a root. */
   readonly parentIndex: Int32Array;
@@ -9,30 +11,46 @@ export interface TreeIndex {
   readonly childList: Int32Array;
 }
 
+type GetParentId<TData> = (row: TData, index: number) => string | null | undefined;
+type WarnOnce = (key: string, message: string) => void;
+
 interface TreeIndexOptions<TData> {
   /** The row index cache: first row wins a duplicate id. */
   idToIndex: ReadonlyMap<string, number>;
-  getParentId: (row: TData, index: number) => string | null | undefined;
-  warnOnce: (key: string, message: string) => void;
+  getParentId: GetParentId<TData>;
+  warnOnce: WarnOnce;
 }
 
-/** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent and a cycle warn: a missing parent is normal after a delete or a streamed child. */
+/** The parent id of `row`; a throw warns once and makes the row a root. */
+export function parentIdOf<TData>(getParentId: GetParentId<TData>, row: TData, index: number, warnOnce: WarnOnce): string | null | undefined {
+  try {
+    return getParentId(row, index);
+  } catch (error) {
+    warnOnce("tree parent id threw", `getParentId threw for data row ${index}, so the row renders as a root. Catch the error inside getParentId and return null for a root row: ${toSafeText(error)}`);
+    return null;
+  }
+}
+
+/** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent, a cycle, and a duplicate row id warn: a missing parent is normal after a delete or a streamed child. */
 export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], options: TreeIndexOptions<TData>): TreeIndex {
   const { idToIndex, getParentId, warnOnce } = options;
   const n = rows.length;
 
   const parentIndex = new Int32Array(n).fill(-1);
   let misuse = false;
+  let loaded = 0;
   for (let i = 0; i < n; i++) {
     const row = rows[i];
     if (row === undefined) continue;
-    const parentId = getParentId(row, i);
+    loaded++;
+    const parentId = parentIdOf(getParentId, row, i, warnOnce);
     if (parentId == null || parentId === "") continue;
     const parent = idToIndex.get(parentId);
     if (parent === undefined || rows[parent] === undefined) continue;
     if (parent === i) misuse = true;
     else parentIndex[i] = parent;
   }
+  if (idToIndex.size < loaded) warnOnce("tree duplicate row id", "getRowId returned one id for more than one row of the tree, so the children of that id show under the first of those rows. Return a unique id for every row.");
 
   // 0 = unvisited, 1 = on the current walk, 2 = settled
   const state = new Uint8Array(n);

@@ -5,7 +5,8 @@ import { refreshPivotCells } from "../sort-filter/build-pivot";
 import { makeFilterPredicate } from "../sort-filter/incremental-view-index";
 import { fullViewOf, textAccessorFor, viewSorts } from "./compute";
 import { groupKeyOf, groupKeyText } from "./group-state";
-import { aggregateSpecs } from "./group-view";
+import { aggregateSpecs, warnGroupOnce } from "./group-view";
+import { parentIdOf } from "./tree-index";
 import type { DataGridStoreState, UpdateCellsReorder } from "./types";
 import { keepTreeParents, treeLeavesOf } from "./tree-view-dispatch";
 import { registerGroupLayout } from "./view-rows";
@@ -119,10 +120,11 @@ export function treeViewActive(s: Pick<DataGridStoreState, "viewIndex">): boolea
 }
 
 /** Whether a write from `data` to `nextData` gave a row of `rows` (data indexes) another parent in a tree grid. */
-export function movesTreeRows(s: Pick<DataGridStoreState, "getParentId" | "data" | "viewIndex">, nextData: readonly unknown[], rows: Iterable<number>): boolean {
+export function movesTreeRows(s: Pick<DataGridStoreState, "getParentId" | "data" | "viewIndex" | "dataWrite">, nextData: readonly unknown[], rows: Iterable<number>): boolean {
   const { getParentId } = s;
   if (!getParentId || !treeViewActive(s)) return false;
-  const parentOf = (data: readonly unknown[], index: number) => (data[index] === undefined ? null : getParentId(data[index], index) || null);
+  const warn = (key: string, message: string) => warnGroupOnce(s.dataWrite, key, message);
+  const parentOf = (data: readonly unknown[], index: number) => (data[index] === undefined ? null : parentIdOf(getParentId, data[index], index, warn) || null);
   for (const index of rows) if (parentOf(s.data, index) !== parentOf(nextData, index)) return true;
   return false;
 }
@@ -135,7 +137,7 @@ export function movesTreeCells(s: Pick<DataGridStoreState, "getParentId" | "data
 }
 
 /** The reorder of an `updateCells` batch in a tree grid: a batch that moves a row to another parent reorders as asked, even when no sort or filter reads it. */
-export function treeReorder(s: Pick<DataGridStoreState, "getParentId" | "data" | "viewIndex">, nextData: readonly unknown[], rows: readonly number[], requested: UpdateCellsReorder | undefined, resolved: UpdateCellsReorder): UpdateCellsReorder {
+export function treeReorder(s: Pick<DataGridStoreState, "getParentId" | "data" | "viewIndex" | "dataWrite">, nextData: readonly unknown[], rows: readonly number[], requested: UpdateCellsReorder | undefined, resolved: UpdateCellsReorder): UpdateCellsReorder {
   if (!treeViewActive(s)) return resolved;
   if (!movesTreeRows(s, nextData, rows)) {
     keepTreeParents(nextData, s.data);

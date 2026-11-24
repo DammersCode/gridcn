@@ -1,7 +1,8 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Component, memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { toSafeText } from "../cell-types/safe-text";
 import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
 import { GRID_ATTR } from "../data-attributes";
 import { isMacPlatform, matchKeymap } from "../keyboard";
@@ -12,7 +13,9 @@ import { isComposingKey } from "../interaction/is-composing-key";
 import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
 import { apiHandleOf } from "../store/api";
 import { takeDetailFocusRequest } from "../store/detail-rows";
+import { viewRowOfDataIndex } from "../store/row-index";
 import { isExpanded } from "../store/group-state";
+import { warnGroupOnce } from "../store/group-view";
 import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-toggle";
@@ -47,6 +50,44 @@ const DetailContent = memo(function DetailContent({ renderDetail, row, rowId, vi
   return renderDetail({ row, rowId, viewRowIndex, close });
 });
 
+/** After a focused detail row unmounted: focus moves to the cell of its row, or to the grid root when the row left the view; never while the grid unmounts or focus went elsewhere. */
+function handFocusToGrid(storeApi: ReturnType<typeof useDataGridStoreApi>, actions: ReturnType<typeof useDataGridActions>, rowId: string, root: HTMLElement | null): void {
+  const active = root?.ownerDocument.activeElement;
+  if (!root?.isConnected || (active && active !== root.ownerDocument.body)) return;
+  const s = storeApi.getState();
+  const dataIndex = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
+  const viewRow = dataIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataIndex);
+  if (viewRow === -1) {
+    root.focus({ preventScroll: true });
+    return;
+  }
+  if (s.activeCell?.row !== viewRow) actions.selectCellAt({ row: viewRow, col: s.activeCell?.col ?? 0 });
+  apiHandleOf(storeApi).focus();
+}
+
+type DetailBoundaryProps ={ row: unknown; fallback: string; onError: (error: unknown) => void; children: ReactNode };
+
+/** Keeps a throw of `renderDetail` inside its detail row; a new row object renders the content again. */
+class DetailErrorBoundary extends Component<DetailBoundaryProps, { row: unknown; failed: boolean }> {
+  override state = { row: this.props.row, failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  static getDerivedStateFromProps(props: DetailBoundaryProps, state: { row: unknown }): { row: unknown; failed: boolean } | null {
+    return props.row === state.row ? null : { row: props.row, failed: false };
+  }
+
+  override componentDidCatch(error: unknown): void {
+    this.props.onError(error);
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? <p className="p-4 text-sm text-muted-foreground">{this.props.fallback}</p> : this.props.children;
+  }
+}
+
 /** An open detail row: a sibling `role="row"` on the grid line of its data row, with one cell that spans every column. */
 export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin }: DataGridDetailRowProps): ReactNode {
   const instanceId = useDataGridInstanceId();
@@ -55,9 +96,14 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const row = useDataGridRow(viewRowIndex);
   const cellRef = useRef<HTMLDivElement | null>(null);
   const label = useDataGridSelector((s) => s.labels.detail.panel(treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, row)));
+  const errorLabel = useDataGridSelector((s) => s.labels.detail.error);
   const close = useCallback(() => {
     if (isExpanded(storeApi.getState().detailExpanded, rowId)) actions.toggleDetail(rowId);
   }, [storeApi, actions, rowId]);
+  const onRenderError = useCallback(
+    (error: unknown) => warnGroupOnce(storeApi.getState().dataWrite, "render detail threw", `renderDetail threw, so the detail row shows labels.detail.error. Catch the error inside renderDetail and render your own error state: ${toSafeText(error)}`),
+    [storeApi],
+  );
 
   useLayoutEffect(() => {
     if (!takeDetailFocusRequest(storeApi, rowId)) return;
@@ -91,10 +137,15 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     [storeApi, actions, viewRowIndex, close],
   );
   const focusedRef = useRef(false);
-  const onFocus = useCallback(() => {
-    focusedRef.current = true;
-    onFocusWithin?.(rowId, true);
-  }, [onFocusWithin, rowId]);
+  const gridRootRef = useRef<HTMLElement | null>(null);
+  const onFocus = useCallback(
+    (event: ReactFocusEvent<HTMLDivElement>) => {
+      focusedRef.current = true;
+      gridRootRef.current = closestGridRoot(event.currentTarget) as HTMLElement | null;
+      onFocusWithin?.(rowId, true);
+    },
+    [onFocusWithin, rowId],
+  );
   const onBlur = useCallback(
     (event: ReactFocusEvent<HTMLDivElement>) => {
       if (event.currentTarget.contains(event.relatedTarget)) return;
@@ -108,9 +159,11 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   // A focused detail unmounts without a blur; only it reports, so a scroll schedules no body update.
   useEffect(
     () => () => {
-      if (focusedRef.current) onFocusWithin?.(rowId, false);
+      if (!focusedRef.current) return;
+      onFocusWithin?.(rowId, false);
+      handFocusToGrid(storeApi, actions, rowId, gridRootRef.current);
     },
-    [onFocusWithin, rowId],
+    [onFocusWithin, rowId, storeApi, actions],
   );
 
   if (row === undefined) return null;
@@ -133,7 +186,9 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
-          <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} close={close} />
+          <DetailErrorBoundary row={row} fallback={errorLabel} onError={onRenderError}>
+            <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} close={close} />
+          </DetailErrorBoundary>
         </div>
       </div>
     </div>

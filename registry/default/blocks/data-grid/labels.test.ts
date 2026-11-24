@@ -61,6 +61,18 @@ describe("DEFAULT_LABELS", () => {
   });
 });
 
+describe("detail labels", () => {
+  it("names the text of a detail row whose renderDetail threw, and keeps it overridable", () => {
+    expect(DEFAULT_LABELS.detail.error).toBe("Could not show this detail.");
+    expect(deepMergeLabels(DEFAULT_LABELS, { detail: { error: "Fehler" } }).detail).toMatchObject({ error: "Fehler", panel: DEFAULT_LABELS.detail.panel });
+  });
+
+  it("announces a detail row that opened or closed with the name of its row", () => {
+    expect(DEFAULT_LABELS.detail.opened("SO-1")).toBe("Detail of SO-1 opened");
+    expect(DEFAULT_LABELS.detail.closed("SO-1")).toBe("Detail of SO-1 closed");
+  });
+});
+
 describe("label layers", () => {
   it("an undefined override keeps the default instead of replacing it", () => {
     const merged = deepMergeLabels(DEFAULT_LABELS, { toolbar: { searchPlaceholder: undefined } });

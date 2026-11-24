@@ -1,15 +1,19 @@
 import type { StoreApi } from "zustand/vanilla";
+import { toSafeText } from "../cell-types/safe-text";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
-import { expandedTest, isGroupRowId, normalizeExpanded, sameExpanded, toggleExpanded } from "./group-state";
+import { expandedTest, isGroupRowId, normalizeExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
 import { rememberEmitted } from "./group-sync";
+import { nextAnnouncement } from "./announcements";
 import { sampleDiffers } from "./row-samples";
+import { treeRowLabel } from "./tree-label";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
 import { dataIndexAt } from "./view-rows";
 
 export const DEFAULT_DETAIL_HEIGHT_PX = 240;
 const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
+const DETAIL_EXPANDED_FULL_MESSAGE = "detailExpanded holds 10,000 row ids, so toggleDetail changed nothing. The ids of removed rows stay in it: pass setDetailExpanded the ids of rows in data, or use mode \"expanded\" and list the closed rows.";
 
 export type DetailRowsState = {
   /** The open detail rows by row id, normalized from `detailExpanded` or `defaultDetailExpanded`; ids of rows not in `data` stay and are ignored. */
@@ -47,10 +51,28 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   /** Row ids an id swap replaced since the last read: old id to new id. */
   const renames = new Map<string, string>();
   const onCut = () => warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE);
+  const onFull = () => warnOnce("detail expanded full", () => DETAIL_EXPANDED_FULL_MESSAGE);
+
+  const hasOf = (row: unknown): boolean => {
+    if (row === undefined) return false;
+    if (!has) return true;
+    try {
+      return has(row);
+    } catch (error) {
+      warnOnce("has detail threw", () => `hasDetail threw, so the row has no detail row. Catch the error inside hasDetail and return false for a row without a detail row: ${toSafeText(error)}`);
+      return false;
+    }
+  };
 
   const pxOf = (row: unknown, index: number): number => {
-    if (row === undefined || (has && !has(row))) return 0;
-    const raw: unknown = typeof height === "function" ? height(row, index) : (height ?? DEFAULT_DETAIL_HEIGHT_PX);
+    if (!hasOf(row)) return 0;
+    let raw: unknown = height ?? DEFAULT_DETAIL_HEIGHT_PX;
+    try {
+      if (typeof height === "function") raw = height(row, index);
+    } catch (error) {
+      warnOnce("detail height threw", () => `detailHeight threw for data row ${index}, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: ${toSafeText(error)}`);
+      return DEFAULT_DETAIL_HEIGHT_PX;
+    }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));
     warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1 for every row that has a detail row.`);
     return DEFAULT_DETAIL_HEIGHT_PX;
@@ -116,7 +138,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       if (!stale && renames.size === 0 && built && built.data === input.data && built.detailExpanded === input.detailExpanded && built.getRowId === input.getRowId) return { open, changed: false, renamed: null };
       let s = input;
       if (renames.size > 0) {
-        if (s.detailExpanded.ids.some((id) => renames.has(id))) s = { ...s, detailExpanded: { mode: s.detailExpanded.mode, ids: [...new Set(s.detailExpanded.ids.map((id) => renames.get(id) ?? id))] } };
+        const detailExpanded = renameExpandedIds(s.detailExpanded, renames);
+        if (detailExpanded !== s.detailExpanded) s = { ...s, detailExpanded };
         renames.clear();
       }
       const incremental = !stale && built !== null && built.detailExpanded === input.detailExpanded && built.getRowId === s.getRowId;
@@ -134,8 +157,10 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       const numberChanged = typeof props.detailHeight !== "function" && !hasChanged;
       height = props.detailHeight;
       has = props.hasDetail;
-      // A new number is one value for every row, so no sample can miss it.
-      if (!built || !(numberChanged ? open !== null : sampledDiffer(built))) return hasChanged;
+      if (!built) return hasChanged;
+      // A new number is one value for every row, so no sample can miss it; a new hasDetail re-reads every row that can be open.
+      const canOpen = built.detailExpanded.mode === "expanded" || built.detailExpanded.ids.length > 0;
+      if (!(numberChanged ? open !== null : hasChanged ? canOpen : sampledDiffer(built))) return hasChanged;
       stale = true;
       return true;
     },
@@ -147,7 +172,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       renames.set(oldId, newId);
     },
     /** Whether a loaded data row can open a detail row, by the latest `hasDetail`. */
-    hasDetail: (row: unknown): boolean => row !== undefined && (!has || has(row)),
+    hasDetail: hasOf,
     /** The detail row that `viewRow` can open, or null for a hole, a group row, or a row whose `hasDetail` is false. */
     detailAt(s: DataGridStoreState, viewRow: number): DetailAt | null {
       const i = dataIndexAt(s, viewRow);
@@ -189,7 +214,14 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           const i = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
           if (i === undefined || pxOf(s.data[i], i) === 0) return;
           const next = toggleExpanded(s.detailExpanded, rowId);
-          if (next !== s.detailExpanded) commit(next);
+          if (next === s.detailExpanded) {
+            onFull();
+            return;
+          }
+          commit(next);
+          if (s.renderDetail === undefined) return;
+          const label = treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, s.data[i]);
+          set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, expandedTest(next)(rowId) ? "detailOpened" : "detailClosed", 0, false, label) }));
         },
       };
     },

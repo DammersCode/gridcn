@@ -336,6 +336,9 @@ describe("detail rows: focus retention and focus steal", () => {
     await settle();
     await userEvent.click(page.getByRole("button", { name: "Close row-40" }));
     await expect.poll(() => detailRow("row-40")).toBeNull();
+    expect(document.activeElement).toBe(cellAt(40, "c1"));
+    // The active row stays rendered off-window, so the cursor leaves it first.
+    await userEvent.click(cellAt(38, "c1"));
     grid.scrollTop = 0;
     await settle();
     api.actions.toggleDetail("row-40");

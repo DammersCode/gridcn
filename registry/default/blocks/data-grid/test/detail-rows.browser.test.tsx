@@ -176,6 +176,15 @@ describe("detail rows: pointer, hover, and editing", () => {
     expect(document.querySelector<HTMLInputElement>('[data-detail-input="row-1"]')!.value).toBe("abc");
   });
 
+  it("announces a detail row that a click on its toggle opens or closes", async () => {
+    await mount();
+    const live = () => document.querySelector("[data-grid-live-region]")?.textContent;
+    await userEvent.click(toggleOf(1));
+    await expect.poll(live).toBe("Detail of Person 1 opened");
+    await userEvent.click(toggleOf(1));
+    await expect.poll(live).toBe("Detail of Person 1 closed");
+  });
+
   it("opens the editor of an open row inside its data part, and the detail stays", async () => {
     const { api } = await mount();
     await open(api, "row-1");
@@ -286,5 +295,24 @@ describe("detail rows: heights and views", () => {
     expect(detail.getAttribute("aria-level")).toBe("2");
     expect(rowAt(1).getAttribute("aria-rowindex")).toBe("4");
     expect(await axeViolations()).toEqual([]);
+  });
+});
+
+describe("detail rows: a renderDetail that throws", () => {
+  it("shows the error label in that detail row only, keeps the grid mounted, and warns once with the fix", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const throwing = (props: { row: Row; rowId: string; viewRowIndex: number; close(): void }): ReactNode => {
+      if (props.rowId === "row-1") throw new Error("detail boom");
+      return renderDetail(props);
+    };
+    const { api } = await mount({ renderDetail: throwing });
+    await open(api, "row-1", "row-2");
+    expect(root().isConnected).toBe(true);
+    expect(document.querySelector('[role="gridcell"][aria-label="Detail of Person 1"]')?.textContent).toBe("Could not show this detail.");
+    expect(detailRow("row-2")).not.toBeNull();
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("renderDetail threw, so the detail row shows labels.detail.error. Catch the error inside renderDetail and render your own error state: Error: detail boom"))).toHaveLength(1);
+    error.mockRestore();
+    warn.mockRestore();
   });
 });

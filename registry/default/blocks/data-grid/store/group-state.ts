@@ -97,6 +97,12 @@ export function expandedTest(expanded: ExpandedState): (id: string) => boolean {
   return expanded.mode === "expanded" ? (id) => !ids.has(id) : (id) => ids.has(id);
 }
 
+/** `expanded` with each id that `renames` maps carried to its new id; `expanded` itself when no id is renamed. */
+export function renameExpandedIds(expanded: ExpandedState, renames: ReadonlyMap<string, string>): ExpandedState {
+  if (!expanded.ids.some((id) => renames.has(id))) return expanded;
+  return { mode: expanded.mode, ids: [...new Set(expanded.ids.map((id) => renames.get(id) ?? id))] };
+}
+
 /** `expanded` with the group `id` flipped. */
 export function toggleExpanded(expanded: ExpandedState, id: string): ExpandedState {
   if (expanded.ids.length >= MAX_EXPANDED_IDS && !expanded.ids.includes(id)) return expanded;
