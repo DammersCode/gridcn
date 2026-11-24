@@ -82,7 +82,7 @@ mirror the change there.
 | overscan | Extra rows or columns drawn beyond the viewport edge. | |
 | grid origin | The row that anchors the rows canvas. It trails the first rendered row and moves only when the rendered rows drift far from it. | |
 | jump | A scroll of more than the viewport height plus 1,600 px in one scroll tick. After a jump, the grid mounts only the base overscan. | |
-| row geometry | The height and offset of each view row: `offsetOf`, `heightOf`, `indexAt`, `total`. Without `getRowHeight`, it is plain arithmetic on `rowHeight`. | row metrics |
+| row geometry | The height and offset of each view row: `count`, `total`, `uniform`, `offsetOf`, `heightOf`, `detailOf`, `ariaIndexOf`, `indexAt`. Without `getRowHeight`, it is plain arithmetic on `rowHeight`. | row metrics |
 | detail row | The full-width panel that an open row shows below it (`renderDetail`). It is its own `role="row"`, never enters `viewIndex`, the clipboard, or fill. | expansion row |
 
 ## Structure

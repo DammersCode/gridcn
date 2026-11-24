@@ -114,7 +114,7 @@ A term row links to the page that explains it.
 | resume predicate | The OR form that selects the rows after a keyset cursor's row. | [Page queries by cursor](/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes) |
 | revalidation | A `refresh()` that the hook runs on a timer (`revalidateIntervalMs`). | [Refresh server rows](/docs/scroll-mode/refresh-server-rows#revalidate) |
 | row count | The size of the result. `totalRowCount` names it on the pager, the pagination hooks, URL pagination, and the provider prop that the hook's `gridProps` carries. `null` means unknown. | [Load rows by page](/docs/server-pagination/load-rows-page) |
-| row geometry | The height and offset of each view row: `offsetOf`, `heightOf`, `indexAt`, `total`. Without `getRowHeight`, it is plain arithmetic on `rowHeight`. | [Virtualization](/docs/performance/virtualization) |
+| row geometry | The height and offset of each view row: `count`, `total`, `uniform`, `offsetOf`, `heightOf`, `detailOf`, `ariaIndexOf`, `indexAt`. Without `getRowHeight`, it is plain arithmetic on `rowHeight`. | [Virtualization](/docs/performance/virtualization) |
 | row group | The rows that share one group key under `groupBy`. Not a column group and not a filter group. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | row id | The stable id of a row: its `id` field, or the value that `getRowId` returns. Selection, editing, undo, and redo address rows by it. | [DataGrid props](/docs/components-props/data-grid-props#rows-and-ids) |
 | row marker | The narrow column at the start side that shows a row number, a checkbox, or a drag handle. | [Row markers](/docs/rows-pages-menus/row-markers) |

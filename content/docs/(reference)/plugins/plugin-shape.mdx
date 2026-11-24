@@ -90,6 +90,16 @@ An observer and a command receive `api`, the imperative handle of the grid. It r
 
 A plugin that needs a value the context does not carry subscribes to the store with `api.store.subscribe((state, prev) => ...)`.
 
+### Read the tree of the view [#tree-reads]
+
+A plugin that works on tree rows, such as a menu item that opens a parent, reads the tree through `data-grid-sdk`. A view row is the position of a row in the current view, after sort, filter, and the open parents.
+
+- `viewShapeOf(state)` returns the shape of the view: the level, the position, and the open state of each view row. It returns `null` for a flat view.
+- `useDataGridTreeCellMeta(viewRow)` returns the `TreeCellMeta` of one view row, or `null` outside a tree view.
+- `TreeCellMeta` holds the tree column index `col`, the `level`, and `expanded`, which is `null` on a row without children. `held` is true while a filter or a search holds the parent open. `status` is the load state of a server parent.
+- `treeRowLabel(state, row)` returns the name of a row in the tree column. The grid passes the same text to `labels.grouping.expand` and `labels.grouping.collapse`.
+- `ServerTreeLayout` is the tree layout that `useDataGridServerRows` hands the grid. Its typed arrays hold one entry per view row: the level, the position, the set size, and the child count.
+
 ## Identity
 
 The grid compares your `plugins` array entry by entry. When two arrays have the same length, the same `name` at each position, and identical members, they are equal. Equal arrays re-resolve nothing. The store keeps its resolved plugin list, merged commands, and merged keymap.
