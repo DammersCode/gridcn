@@ -28,6 +28,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed a grid inside another grid showing the outer grid's edge shadows at the outer pinned edge.
 - Fixed a 1px strip between the pin-edge shadows and the header or a pinned row band at a fractional display scale, where the last row above a bottom band showed a lighter line. The four shadows now reach 1px under the band.
 - Fixed opening or importing a saved view with `groupBy` on a grid without grouping props: the grid turned into group rows, also a tree with a development warning. Like the URL state, `useDataGridViews` now applies `groupBy` only when the grid has `groupBy`, `defaultGroupBy`, or `onGroupByChange`; pass `defaultGroupBy={[]}` to let views group the grid.
+- Fixed a touch long-press on a group, tree, or detail toggle: it opened no context menu, and the release opened or closed the row. Like elsewhere in the cell, it fires `contextmenu`, and the release does nothing. A tap still opens or closes the row.
 
 ## 2.1.0 - 2026-11-23
 

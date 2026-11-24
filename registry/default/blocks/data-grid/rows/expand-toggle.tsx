@@ -8,6 +8,10 @@ import { cn } from "@/lib/utils";
 type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean; title?: string; onToggle: () => void; "aria-controls"?: string } & { [attr: `data-${string}`]: string };
 
 const keepFromCell = (event: ReactPointerEvent | ReactMouseEvent) => event.stopPropagation();
+// A touch press reaches the cell, so a long press opens its context menu there.
+const keepMouseFromCell = (event: ReactPointerEvent) => {
+  if (event.pointerType !== "touch") event.stopPropagation();
+};
 
 /** The open/close button of a group row, a tree parent, or a detail row. Out of the Tab order: the keys on the active cell are its keyboard path. */
 export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: ExpandToggleProps): ReactNode {
@@ -22,7 +26,7 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
       className="forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
       {...data}
       aria-label={label}
-      onPointerDown={keepFromCell}
+      onPointerDown={keepMouseFromCell}
       // Two quick toggles would otherwise reach the cell as a double-click and open its editor.
       onDoubleClick={keepFromCell}
       onClick={(event) => {

@@ -44,6 +44,7 @@ export type UseGridInteractionOptions = {
 };
 
 const TOUCH_CHECKBOX_SLOP_PX = 4;
+const EXPAND_TOGGLE_SELECTOR = "[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]";
 
 function pointerHitsCheckboxBox(event: ReactPointerEvent<HTMLElement>): boolean {
   const box = event.currentTarget.querySelector(gridAttrSelector("checkboxBox"))?.getBoundingClientRect();
@@ -425,6 +426,11 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       if (event.button !== 0) return;
       // React bubbles portaled events through the React tree, so a press in a cell's popup editor reaches this handler; the editor owns it.
       if (isCellEditorEvent(event)) return;
+      // The toggle's own click opens or closes the row; the press only arms the long press.
+      if (event.pointerType === "touch" && (event.target as Element).closest(EXPAND_TOGGLE_SELECTOR)) {
+        beginTouchPress(event, { tapKey: "toggle", onTap: () => {}, onLongPress: openContextMenuFromPress(event) });
+        return;
+      }
       pressedCoordRef.current = coord;
       if (event.pointerType === "touch") {
         onCellTouchPress(coord, event);
@@ -464,7 +470,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       safeSetPointerCapture(event.currentTarget, event.pointerId);
       beginDrag("range", event.pointerId, event.currentTarget);
     },
-    [actions, beginDrag, markSelectionPointer, onCellTouchPress, storeApi],
+    [actions, beginDrag, beginTouchPress, markSelectionPointer, onCellTouchPress, openContextMenuFromPress, storeApi],
   );
 
   const onCellClick = useCallback(
