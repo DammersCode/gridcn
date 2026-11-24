@@ -16,6 +16,8 @@ aliases: ["localization", "translation keys", "ui text"]
 | `contextMenu` | Cell and header context menu, header dropdown |
 | `keybindings` | Keybindings dialog |
 | `markers` | Row marker column |
+| [`grouping`](#grouping) | Group rows and tree parents: the toggle names, the menu items, and the announcements |
+| [`detail`](#detail) | Detail rows: the toggle names and the name of the detail cell |
 | [`pivot`](#pivot) | Generated column headers, the pivot menu items, and the pivot column in the sort list |
 | `grid` | Core grid messages: messages for empty, busy, and failed states, the date editor, and screen reader announcements |
 | `io` | Export menu, import dialog, print button |
@@ -90,6 +92,18 @@ In the keybindings dialog, a custom command shows its `label`. Without `label` a
 ### markers [#markers]
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridMarkerLabels" />
+
+### grouping [#grouping]
+
+`loadFailed` and `retryLoad` apply to server groups and server trees. See [Tree data](/docs/rows-pages-menus/tree-data#server-mode).
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridGroupingLabels" />
+
+### detail [#detail]
+
+`expand`, `collapse`, and `panel` receive the text of the toggle column of the row. See [Detail rows](/docs/rows-pages-menus/master-detail#aria).
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridDetailLabels" />
 
 ### pivot [#pivot]
 

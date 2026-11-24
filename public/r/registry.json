@@ -5073,6 +5073,26 @@
       ]
     },
     {
+      "name": "data-grid-master-detail-demo",
+      "type": "registry:example",
+      "title": "Data Grid Master Detail Demo",
+      "description": "500 orders whose detail rows show their line items in a nested grid through renderDetail, with a height per order, the first order open, and a pinned order column.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-master-detail-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-master-detail-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-pivot-demo",
       "type": "registry:example",
       "title": "Data Grid Pivot Demo",
@@ -5173,5 +5193,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

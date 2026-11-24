@@ -1,0 +1,98 @@
+"use client";
+
+import { useMemo, type ReactNode } from "react";
+import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+
+type Line = { id: string; product: string; quantity: number; price: number; amount: number };
+type Order = { id: string; order: string; customer: string; city: string; date: string; status: "Open" | "Shipped" | "Paid"; items: number; total: number; rep: string; lines: Line[] };
+
+const CUSTOMERS = ["Northwind", "Contoso", "Fabrikam", "Tailspin", "Wingtip", "Litware", "Adatum", "Proseware"];
+const CITIES = ["Berlin", "Lisbon", "Oslo", "Madrid", "Vienna", "Dublin", "Prague"];
+const PRODUCTS = ["Desk lamp", "Office chair", "Standing desk", "Monitor arm", "Keyboard", "Headset", "Webcam", "Cable kit"];
+const STATUSES = ["Open", "Shipped", "Paid"] as const;
+const REPS = ["Ada Byron", "Grace Hopper", "Linus Pauling", "Margaret Hamilton"];
+
+/** 500 orders with one to five line items each. */
+function generateOrders(): Order[] {
+  return Array.from({ length: 500 }, (_, i) => {
+    const lines = Array.from({ length: 1 + ((i * 7) % 5) }, (_, l) => {
+      const quantity = 1 + ((i + l * 3) % 6);
+      const price = 20 + ((i * 13 + l * 29) % 380);
+      return { id: `o${i}-l${l}`, product: PRODUCTS[(i + l) % PRODUCTS.length]!, quantity, price, amount: quantity * price };
+    });
+    return {
+      id: `o${i}`,
+      order: `SO-${String(10_001 + i)}`,
+      customer: CUSTOMERS[i % CUSTOMERS.length]!,
+      city: CITIES[(i * 3) % CITIES.length]!,
+      date: `2026-${String(1 + (i % 12)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`,
+      status: STATUSES[i % STATUSES.length]!,
+      items: lines.reduce((sum, line) => sum + line.quantity, 0),
+      total: lines.reduce((sum, line) => sum + line.amount, 0),
+      rep: REPS[i % REPS.length]!,
+      lines,
+    };
+  });
+}
+
+const columns = defineColumns<Order>()([
+  { id: "order", header: "Order", accessorKey: "order", type: "text", width: 130, pin: "start", readOnly: true },
+  { id: "customer", header: "Customer", accessorKey: "customer", type: "text", width: 180 },
+  { id: "city", header: "City", accessorKey: "city", type: "text", width: 140 },
+  { id: "date", header: "Date", accessorKey: "date", type: "text", width: 120 },
+  { id: "status", header: "Status", accessorKey: "status", type: "select", options: { choices: [...STATUSES] }, width: 110 },
+  { id: "items", header: "Items", accessorKey: "items", type: "number", width: 90, readOnly: true },
+  { id: "total", header: "Total", accessorKey: "total", type: "number", width: 120, readOnly: true },
+  { id: "rep", header: "Sales rep", accessorKey: "rep", type: "text", width: 180 },
+] as const);
+
+const lineColumns = defineColumns<Line>()([
+  { id: "product", header: "Product", accessorKey: "product", type: "text", width: 180 },
+  { id: "quantity", header: "Quantity", accessorKey: "quantity", type: "number", width: 100 },
+  { id: "price", header: "Unit price", accessorKey: "price", type: "number", width: 110 },
+  { id: "amount", header: "Amount", accessorKey: "amount", type: "number", width: 110, readOnly: true },
+] as const);
+
+const getRowId = (row: { id: string }) => row.id;
+
+// The panel padding, the caption, the borders, and a nested grid that fits its header and every line without a scrollbar.
+const detailHeight = (order: Order) => 24 + 28 + 3 + 36 * (order.lines.length + 1);
+
+/** A module-level function: a new renderDetail function re-renders every open detail row. */
+function renderDetail({ row }: { row: Order }): ReactNode {
+  return (
+    <div className="flex h-full flex-col gap-2 p-3">
+      <p className="text-sm text-muted-foreground">
+        {row.lines.length === 1 ? "1 line" : `${row.lines.length} lines`} for {row.customer}, shipped to {row.city}
+      </p>
+      <div className="max-w-xl min-h-0 flex-1 overflow-hidden rounded-md border border-border">
+        <DataGrid
+          aria-label={`Lines of ${row.order}`}
+          className="h-full rounded-[inherit] border-none"
+          defaultData={row.lines}
+          columns={lineColumns}
+          getRowId={getRowId}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** 500 orders; each opens a detail row with its line items in a nested grid. The first order starts open. */
+export default function DataGridMasterDetailDemo(): ReactNode {
+  const rows = useMemo(() => generateOrders(), []);
+  return (
+    <div className="h-[420px] w-full overflow-hidden rounded-md border border-border">
+      <DataGrid
+        aria-label="Orders"
+        className="h-full rounded-[inherit] border-none"
+        defaultData={rows}
+        columns={columns}
+        getRowId={getRowId}
+        renderDetail={renderDetail}
+        detailHeight={detailHeight}
+        defaultDetailExpanded={{ mode: "collapsed", ids: ["o0"] }}
+      />
+    </div>
+  );
+}
