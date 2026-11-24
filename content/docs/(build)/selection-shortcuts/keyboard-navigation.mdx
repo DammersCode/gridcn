@@ -44,8 +44,10 @@ A focused header button takes only <kbd>Enter</kbd> and <kbd>Space</kbd>, with o
 
 Inside a detail row, the grid takes two keys and leaves every other key to the content. A key that the content handles, such as <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in a form field that calls `preventDefault`, stays with the content:
 
-- <kbd>Esc</kbd> returns focus to the active cell of the row, and the detail row stays open. When the content handles <kbd>Esc</kbd> itself, focus stays in the detail row. An open popover and a nested grid handle it.
+- <kbd>Escape</kbd> returns focus to the active cell of the row, and the detail row stays open. When the content handles <kbd>Escape</kbd> itself, focus stays in the detail row. An open popover and a nested grid handle it.
 - <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> closes the detail row and returns focus to the row. When a nested grid opens or closes its own detail row with the key, the outer detail row stays open.
+
+When the active cell sits on another row, focus returns to the cell of the detail's row in the same column. The range selection then clears. While a cell edit is open, both keys stay with the content, and the edit keeps going. A `commands` entry named `toggleDetail` or `cancel` runs in place of the built-in action, as on a cell.
 
 ## Row move keys [#moving-rows]
 

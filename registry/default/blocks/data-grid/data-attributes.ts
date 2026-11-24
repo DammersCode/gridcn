@@ -129,7 +129,7 @@ export const GRID_ATTR = {
   toolbar: "data-grid-toolbar",
   /** root.tsx and data-grid-toolbar/toolbar.tsx: this provider instance's id (a React `useId` value); scopes `data-grid-toolbar/search.tsx`'s mod+F capture to this grid, never a sibling grid. */
   instance: "data-grid-instance",
-  /** The panel of an open detail row; its value is the owning grid's instance id, and that grid ignores the events from inside it except the keys `isOwnEvent` allows. */
+  /** rows/detail-row.tsx: the `role="row"` of an open detail row; its value is the owning grid's instance id. That grid ignores the events from inside it; the detail row handles Escape and `toggleDetail` itself. Its panel carries `data-grid-detail-panel`. */
   detail: "data-grid-detail",
   /** data-grid-toolbar/columns-menu.tsx: the show/hide-columns dropdown menu content. */
   columnsMenu: "data-grid-columns-menu",
