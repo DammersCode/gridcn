@@ -6,7 +6,7 @@ type: feature
 aliases: ["master detail", "master-detail", "expand row", "renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "toggleDetail", "nested grid"]
 ---
 
-An order has line items, and a ticket has a history. `renderDetail` returns the content of a detail row: a full-width row under its data row. The content can be a form, a chart, or a nested grid. It is not a data row, so selection, the clipboard, and the fill handle skip it.
+An order has line items, and a ticket has a history. `renderDetail` returns the content of a detail row: a full-width row under its data row. The content can be a form, a chart, or a nested grid.
 
 <ComponentPreview name="data-grid-master-detail-demo" />
 
@@ -76,7 +76,7 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 | `defaultDetailExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: all closed |
 | `onDetailExpandedChange` | `(next) => void` | None |
 
-The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. Under `mode: "collapsed"`, `ids` lists the open rows. Under `mode: "expanded"`, `ids` lists the closed rows, so `{ mode: "expanded", ids: [] }` opens every row. Several detail rows can be open at once. To keep one open, see [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#one-at-a-time).
+The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. Under `mode: "collapsed"`, `ids` lists the open rows. Under `mode: "expanded"`, `ids` lists the closed rows. `setDetailExpanded({ mode: "expanded", ids: [] })` opens every row. Several detail rows can be open at once. To keep one open, see [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#one-at-a-time).
 
 These actions of `useDataGridActions` change the open rows:
 
@@ -110,7 +110,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 
 ## Layout and overlays [#layout]
 
-- A detail row keeps the viewport width while the columns scroll. Right-to-left layouts mirror it.
+- A detail row stays at the start of the viewport while the columns scroll. Right-to-left layouts mirror it.
 - The pin-edge shadows of [pinned columns](/docs/columns/column-order-pinning) skip open detail rows.
 - A pointer over a detail row names no cell, and the hover tints only the data row. A range drag or a fill drag over a detail row extends to its data row.
 - The selection range, the active cell ring, the fill handle, presence, and comments split at each open row. Each piece ends at the bottom of a data row.
@@ -121,6 +121,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 ## Trees, groups, and nested grids [#combine]
 
 - A [tree row](/docs/rows-pages-menus/tree-data) can have a detail row. In the tree column, the detail toggle follows the tree toggle. The cell keeps the tree state in `aria-expanded`, and the toggle name tells the detail state. The detail row has an `aria-level` one below its data row.
+- In a [grouped grid](/docs/rows-pages-menus/row-grouping), data rows have detail rows.
 - A nested grid in a detail row has its own store, keys, and search. Its edits stay in its store until you [write them back](/docs/recipes-custom-code/edit-load-detail-rows#nested-grid), as the demo does.
 - The [pinned row](/docs/rows-pages-menus/pinned-rows) bands have no detail rows.
 
@@ -134,7 +135,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 
 ## Limits [#limits]
 
-- The height comes only from `detailHeight`. The grid does not measure the content.
+- The grid never grows a detail row to its content.
 - `ids` holds at most 10,000 row ids. At that count, a toggle of a further row does nothing. A longer `detailExpanded` keeps its first 10,000 ids and warns once in development.
 - Open detail rows count toward the browser height limit. See [Row limits](/docs/performance/row-limits#variable-heights).
 - Export, print, copy, paste, and fill hold data rows only.
