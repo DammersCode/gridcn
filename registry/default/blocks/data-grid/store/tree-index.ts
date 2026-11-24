@@ -31,16 +31,18 @@ export function parentIdOf<TData>(getParentId: GetParentId<TData>, row: TData, i
   }
 }
 
-/** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent and a cycle warn: a missing parent is normal after a delete or a streamed child. */
+/** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent, a cycle, and a duplicate row id warn: a missing parent is normal after a delete or a streamed child. */
 export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], options: TreeIndexOptions<TData>): TreeIndex {
   const { idToIndex, getParentId, warnOnce } = options;
   const n = rows.length;
 
   const parentIndex = new Int32Array(n).fill(-1);
   let misuse = false;
+  let loaded = 0;
   for (let i = 0; i < n; i++) {
     const row = rows[i];
     if (row === undefined) continue;
+    loaded++;
     const parentId = parentIdOf(getParentId, row, i, warnOnce);
     if (parentId == null || parentId === "") continue;
     const parent = idToIndex.get(parentId);
@@ -48,6 +50,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     if (parent === i) misuse = true;
     else parentIndex[i] = parent;
   }
+  if (idToIndex.size < loaded) warnOnce("tree duplicate row id", "getRowId returned one id for more than one row of the tree, so the children of that id show under the first of those rows. Return a unique id for every row.");
 
   // 0 = unvisited, 1 = on the current walk, 2 = settled
   const state = new Uint8Array(n);

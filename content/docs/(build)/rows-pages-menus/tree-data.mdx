@@ -46,7 +46,7 @@ export function OrgChart() {
 }
 ```
 
-The grid starts with every parent closed. A parent id that matches no row makes the row a top-level row, for example after a delete. A row that names itself as its parent, and rows that form a cycle, also become top-level rows, with one development warning.
+The grid starts with every parent closed. A parent id that matches no row makes the row a top-level row, for example after a delete. A row that names itself as its parent, and rows that form a cycle, also become top-level rows, with one development warning. A row whose `getParentId` throws becomes a top-level row too. If two rows share a row id, the children of that id show under the first of them. Both cases warn once in development.
 
 ## Control the tree [#control]
 

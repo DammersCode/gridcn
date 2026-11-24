@@ -296,6 +296,24 @@ describe("a getParentId that throws", () => {
   });
 });
 
+describe("a duplicate row id in a tree", () => {
+  it("files the children under the first row of that id and warns once with the fix", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const data: Row[] = [
+      { id: "a", parent: null, name: "First", n: 1 },
+      { id: "a", parent: null, name: "Second", n: 2 },
+      { id: "c", parent: "a", name: "Child", n: 3 },
+    ];
+    const store = createDataGridStore({ defaultData: data, columns, getRowId: (row: Row) => row.id, getParentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
+    const s = store.getState();
+    expect(s.viewIndex.map((_, row) => `${(s.data[s.viewIndex[row]!] as Row).name}:${viewPositionAt(s, row)?.level}`)).toEqual(["First:1", "Child:2", "Second:1"]);
+    act(() => store.getState().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    const duplicate = warn.mock.calls.filter(([message]) => String(message).includes("getRowId returned one id for more than one row of the tree"));
+    expect(duplicate).toHaveLength(1);
+    expect(String(duplicate[0]![0])).toContain("so the children of that id show under the first of those rows. Return a unique id for every row.");
+  });
+});
+
 describe("an id swap of a tree parent", () => {
   const family = (): Row[] => [
     { id: "p", parent: null, name: "P", n: 1 },
