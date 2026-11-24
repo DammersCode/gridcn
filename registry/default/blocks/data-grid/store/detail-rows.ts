@@ -219,6 +219,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
             return;
           }
           commit(next);
+          if (s.renderDetail === undefined) return;
           const label = treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, s.data[i]);
           set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, expandedTest(next)(rowId) ? "detailOpened" : "detailClosed", 0, false, label) }));
         },

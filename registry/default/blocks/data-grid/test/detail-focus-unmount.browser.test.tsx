@@ -114,6 +114,25 @@ describe("detail rows: focus when a focused detail row unmounts", () => {
     expect(focusInGrid()).toBe(true);
   });
 
+  it("keeps the scroll position when the row of a focused detail row far down goes away", async () => {
+    const many = Array.from({ length: 2000 }, (_, i) => ({ id: `r${i}`, parent: null, name: `Name ${i}`, team: `T${i % 3}` }));
+    const apiRef: { current: DataGridApi<Row> | null } = { current: null };
+    await render(<Grid data={many} apiRef={apiRef} />);
+    await settle();
+    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    grid.scrollTop = 500 * 36;
+    await settle();
+    apiRef.current!.actions.toggleDetail("r502");
+    await frame();
+    document.querySelector<HTMLElement>('[aria-label="Note r502"]')!.focus();
+    const top = grid.scrollTop;
+    apiRef.current!.actions.deleteRows(["r502"]);
+    await frame();
+    await settle();
+    expect(focusInGrid()).toBe(true);
+    expect(Math.abs(grid.scrollTop - top)).toBeLessThan(200);
+  });
+
   it("moves no focus and no active cell when the whole grid unmounts", async () => {
     const onActiveCellChange = vi.fn();
     const { screen } = await mountWithFocusIn("r2", { onActiveCellChange });

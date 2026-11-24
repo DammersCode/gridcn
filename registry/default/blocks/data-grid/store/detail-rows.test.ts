@@ -163,6 +163,10 @@ describe("detail rows in the store", () => {
     const last = grid.state().liveAnnouncement;
     grid.actions().toggleDetail("missing");
     expect(grid.state().liveAnnouncement).toBe(last);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const hidden = makeStore({ renderDetail: undefined });
+    hidden.actions().toggleDetail("r1");
+    expect(hidden.state().liveAnnouncement).toBeNull();
   });
 
   it("toggles in a read-only grid", () => {
