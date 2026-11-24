@@ -338,6 +338,21 @@
           "target": "components/data-grid/interaction/use-grid-interaction.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/interaction/use-grid-keydown.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/interaction/use-grid-keydown.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/interaction/use-touch-press.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/interaction/use-touch-press.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/interaction/use-click-outside-clear.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/interaction/use-click-outside-clear.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/interaction/dispatch-grid-action.ts",
           "type": "registry:component",
           "target": "components/data-grid/interaction/dispatch-grid-action.ts"
@@ -5158,5 +5173,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }
