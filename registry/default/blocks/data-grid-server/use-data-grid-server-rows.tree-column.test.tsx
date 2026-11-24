@@ -38,6 +38,6 @@ describe("treeColumn on a server tree", () => {
     const server = fakeTreeServer(treeRowsOf(3));
     render(<Grid server={server} treeColumn={treeColumn} />);
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(warn.mock.calls.filter(([message]) => String(message).includes(`treeColumn "${treeColumn}" names no visible column`))).toHaveLength(count));
+    await waitFor(() => expect(warn.mock.calls.filter(([message]) => String(message).includes(`treeColumn "${treeColumn}" names no column`))).toHaveLength(count));
   });
 });

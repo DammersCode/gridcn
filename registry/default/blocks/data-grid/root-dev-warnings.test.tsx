@@ -25,7 +25,7 @@ function mount(props: Record<string, unknown>) {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const grid = (next: Record<string, unknown>) => <DataGrid aria-label="Rows" data={data} columns={columns} getRowId={(row: Row) => row.id} {...next} />;
   const view = render(grid(props));
-  const columnWarnings = () => warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("names no visible column"));
+  const columnWarnings = () => warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("toggle shows in the first visible column"));
   return { columnWarnings, rerender: (next: Record<string, unknown>) => view.rerender(grid(next)) };
 }
 
@@ -33,17 +33,17 @@ describe("toggle column warnings", () => {
   it("warns once per grid with the fix when treeColumn names an unknown column", () => {
     const grid = mount({ getParentId, treeColumn: "nope" });
     grid.rerender({ getParentId, treeColumn: "nope" });
-    expect(grid.columnWarnings()).toEqual(['[data-grid] treeColumn "nope" names no visible column, so the tree toggle shows in the first visible column. Pass the id of a visible column.']);
+    expect(grid.columnWarnings()).toEqual(['[data-grid] treeColumn "nope" names no column, so the tree toggle shows in the first visible column. Pass the id of a column.']);
   });
 
-  it("warns when treeColumn names a hidden column", () => {
-    expect(mount({ getParentId, treeColumn: "secret" }).columnWarnings()).toHaveLength(1);
+  it("does not warn when a toggle column names a column that is hidden, as the user can show it", () => {
+    expect(mount({ getParentId, treeColumn: "secret", renderDetail, detailToggleColumn: "secret" }).columnWarnings()).toEqual([]);
   });
 
-  it("warns once per grid with the fix when detailToggleColumn names an unknown or hidden column", () => {
+  it("warns once per grid with the fix when detailToggleColumn names an unknown column", () => {
     const grid = mount({ renderDetail, detailToggleColumn: "nope" });
-    grid.rerender({ renderDetail, detailToggleColumn: "secret" });
-    expect(grid.columnWarnings()).toEqual(['[data-grid] detailToggleColumn "nope" names no visible column, so the detail toggle shows in the first visible column. Pass the id of a visible column.']);
+    grid.rerender({ renderDetail, detailToggleColumn: "other" });
+    expect(grid.columnWarnings()).toEqual(['[data-grid] detailToggleColumn "nope" names no column, so the detail toggle shows in the first visible column. Pass the id of a column.']);
   });
 
   it("does not warn for a visible column or while the feature is off", () => {
