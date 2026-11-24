@@ -11,6 +11,7 @@ import { dataIndexAt } from "./view-rows";
 
 export const DEFAULT_DETAIL_HEIGHT_PX = 240;
 const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
+const DETAIL_EXPANDED_FULL_MESSAGE = "detailExpanded holds 10,000 row ids, so toggleDetail changed nothing. The ids of removed rows stay in it: pass setDetailExpanded the ids of rows in data, or use mode \"expanded\" and list the closed rows.";
 
 export type DetailRowsState = {
   /** The open detail rows by row id, normalized from `detailExpanded` or `defaultDetailExpanded`; ids of rows not in `data` stay and are ignored. */
@@ -48,6 +49,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   /** Row ids an id swap replaced since the last read: old id to new id. */
   const renames = new Map<string, string>();
   const onCut = () => warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE);
+  const onFull = () => warnOnce("detail expanded full", () => DETAIL_EXPANDED_FULL_MESSAGE);
 
   const hasOf = (row: unknown): boolean => {
     if (row === undefined) return false;
@@ -211,6 +213,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           if (i === undefined || pxOf(s.data[i], i) === 0) return;
           const next = toggleExpanded(s.detailExpanded, rowId);
           if (next !== s.detailExpanded) commit(next);
+          else onFull();
         },
       };
     },

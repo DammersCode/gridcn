@@ -143,6 +143,17 @@ describe("detail rows in the store", () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes(`detailHeight threw for data row 1, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: Error: height boom`))).toHaveLength(1);
   });
 
+  it("warns once with the fix when a toggle meets the 10,000 open ids", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = makeStore();
+    grid.actions().setDetailExpanded(open(...Array.from({ length: 10_000 }, (_, i) => `gone${i}`)));
+    grid.actions().toggleDetail("r1");
+    grid.actions().toggleDetail("r2");
+    expect(grid.state().detailExpanded.ids).not.toContain("r1");
+    const capped = warn.mock.calls.filter(([message]) => String(message).includes("detailExpanded holds 10,000 row ids, so toggleDetail changed nothing. The ids of removed rows stay in it: pass setDetailExpanded the ids of rows in data"));
+    expect(capped).toHaveLength(1);
+  });
+
   it("toggles in a read-only grid", () => {
     const grid = makeStore({ readOnly: true });
     grid.actions().toggleDetail("r2");

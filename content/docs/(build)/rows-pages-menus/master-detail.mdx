@@ -136,7 +136,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 ## Limits [#limits]
 
 - The grid never grows a detail row to its content.
-- `ids` holds at most 10,000 row ids. At that count, a toggle of a further row does nothing. A longer `detailExpanded` keeps its first 10,000 ids and warns once in development.
+- `ids` holds at most 10,000 row ids. At that count, a toggle of a further row does nothing and warns once in development. The ids of removed rows stay in `ids`. A longer `detailExpanded` keeps its first 10,000 ids and warns once in development.
 - Open detail rows count toward the browser height limit. See [Row limits](/docs/performance/row-limits#variable-heights).
 - Export, print, copy, paste, and fill hold data rows only.
 - The tests run in Chromium. Test detail rows in the other browsers that you ship to.
