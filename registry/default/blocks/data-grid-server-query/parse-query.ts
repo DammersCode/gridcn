@@ -235,7 +235,7 @@ function parseWhere(spec: Raw, ctx: Ctx): Predicate {
 
 function parseRows(input: Raw, ctx: Ctx, rowCount: RowCountMode, allowGroups: boolean): RowsPlan | GroupsPlan {
   // The column map has no parent-id predicate, so a tree request would answer the roots for every parent.
-  if (!isAbsent(input["tree"])) throw new QueryError("unsupported", ["tree"]);
+  if (!isAbsent(input["tree"])) throw new QueryError("unsupported", ["tree"], "answer a tree request in your own handler; read the id with parseTreeParent and query the children by parameter");
   const spec = specOf(input);
   const grouping = parseGroupRequest(input, spec, ctx);
   const pivot = parsePivot(spec, () => grouping, ctx);

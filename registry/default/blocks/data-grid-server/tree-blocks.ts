@@ -21,5 +21,5 @@ export function landTreeBlock<TData>(store: GroupStore<TData>, list: GroupList<T
   landTreeAnswer(store, list, answer);
   if (list.id === "") store.leafCount = list.count;
   if (!isDev() || !getParentId) return;
-  if (rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent");
+  if (rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent. Answer with the children of tree.parentId only, or fix getParentId");
 }

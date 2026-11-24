@@ -207,6 +207,10 @@ describe("tree requests", () => {
     }
   });
 
+  it("names the fix in the message of the tree refusal", () => {
+    expect(() => page({}, { tree: { parentId: null } })).toThrow("unsupported at tree: answer a tree request in your own handler; read the id with parseTreeParent and query the children by parameter");
+  });
+
   it("plans a request without a tree key as rows", () => {
     expect(rowsOf({}).kind).toBe("rows");
   });

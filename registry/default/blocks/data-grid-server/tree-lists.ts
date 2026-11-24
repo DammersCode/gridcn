@@ -163,18 +163,18 @@ function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: Tree
     if (typeof (answer as PromiseLike<unknown> | null)?.then === "function") warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
     return answer === true ? -1 : childHint(answer);
   } catch (error) {
-    warn("has-children", `hasChildren threw, so the row shows as a leaf: ${error instanceof Error ? error.message : "unknown error"}`);
+    warn("has-children", `hasChildren threw, so the row shows as a leaf: ${error instanceof Error ? error.message : "unknown error"}. Catch the error inside hasChildren and return false or a count`);
     return 0;
   }
 }
 
 function openable(id: string, depth: number, warn: TreeLayoutOptions<unknown>["warn"]): boolean {
   if (id.length > MAX_PARENT_ID_LENGTH) {
-    warn("tree-id-length", `a parent row id is longer than ${MAX_PARENT_ID_LENGTH} characters, so the row shows as a leaf`);
+    warn("tree-id-length", `a parent row id is longer than ${MAX_PARENT_ID_LENGTH} characters, so the row shows as a leaf. Keep the row ids of parents at ${MAX_PARENT_ID_LENGTH} characters or fewer`);
     return false;
   }
   if (depth >= MAX_TREE_DEPTH) {
-    warn("tree-depth", `the tree is deeper than ${MAX_TREE_DEPTH} levels, so the rows at that level show as leaves`);
+    warn("tree-depth", `the tree is deeper than ${MAX_TREE_DEPTH} levels, so the rows at that level show as leaves. Keep the tree at ${MAX_TREE_DEPTH} levels or fewer`);
     return false;
   }
   return true;
