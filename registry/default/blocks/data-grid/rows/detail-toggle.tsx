@@ -9,6 +9,7 @@ import { treeRowText } from "../store/tree-label";
 import { rowAtViewRow } from "../store/view-rows";
 import type { CellType } from "../types";
 import { ExpandToggle } from "./expand-toggle";
+import { encodeIdText } from "../store/group-state";
 
 /** What the detail toggle cell of one view row shows. */
 export type DetailCellMeta = {
@@ -32,7 +33,7 @@ export function useDataGridDetailCellMeta(viewRow: number): DetailCellMeta {
 }
 
 /** The id of the detail cell of `rowId`, which its toggle controls. */
-export const detailCellId = (instanceId: string, rowId: string): string => `${instanceId}-detail-${encodeURIComponent(rowId)}`;
+export const detailCellId = (instanceId: string, rowId: string): string => `${instanceId}-detail-${encodeIdText(rowId)}`;
 
 export type DataGridDetailToggleProps = { rowId: string; detail: DetailCellMeta; value: unknown; column: AnyColumnDef; cellType: CellType | undefined };
 

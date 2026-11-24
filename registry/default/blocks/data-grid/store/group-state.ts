@@ -23,7 +23,7 @@ export function groupKeyText(key: GroupKey): string {
 const TEXT_RUN = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]|[^\uD800-\uDFFF]+/g;
 
 // encodeURIComponent throws on a lone surrogate and never emits `%u`, so `%u` plus its 4 hex digits stays distinct.
-const encodeIdText = (text: string): string => {
+export const encodeIdText = (text: string): string => {
   try {
     return encodeURIComponent(text);
   } catch {
