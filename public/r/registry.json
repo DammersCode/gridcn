@@ -1203,6 +1203,11 @@
           "target": "components/data-grid/virtualization/row-tracks.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/virtualization/overlay-runs.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/virtualization/overlay-runs.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/virtualization/scroll-anchor.ts",
           "type": "registry:component",
           "target": "components/data-grid/virtualization/scroll-anchor.ts"
@@ -5153,5 +5158,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

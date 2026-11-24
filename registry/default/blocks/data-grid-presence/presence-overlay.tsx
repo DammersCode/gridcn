@@ -27,19 +27,20 @@ export function safePresenceColor(color: string): string {
 const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
   rect,
   color,
-  windowStart,
+  rowTracks,
   colOffset,
   pinStyle,
 }: {
   rect: GridRect;
   color: string;
-  windowStart: number;
+  rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
   pinStyle?: CSSProperties;
 }) {
   const safeColor = safePresenceColor(color);
-  return (
+  return rowTracks(rect).map((tracks, i) => (
     <div
+      key={i}
       data-grid-presence-overlay=""
       data-pinned={pinStyle ? "" : undefined}
       aria-hidden="true"
@@ -52,12 +53,11 @@ const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
         "--presence-color": safeColor,
         gridColumnStart: rect.x + colOffset,
         gridColumnEnd: rect.x + rect.width + colOffset,
-        gridRowStart: rect.y - windowStart + 1,
-        gridRowEnd: rect.y + rect.height - windowStart + 1,
+        ...tracks,
         ...(pinStyle ? { inset: undefined, ...pinStyle, zIndex: GRID_LAYER.pinnedOverlaySegment } : {}),
       } as CSSProperties}
     />
-  );
+  ));
 });
 
 /** The remote user's name chip, anchored at a highlight range's top-left VISIBLE corner — only rendered by the caller when that corner survives the window clamp. */
@@ -65,14 +65,14 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
   rect,
   color,
   label,
-  windowStart,
+  rowTracks,
   colOffset,
   pinStyle,
 }: {
   rect: GridRect;
   color: string;
   label: string;
-  windowStart: number;
+  rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
   pinStyle?: CSSProperties;
 }) {
@@ -87,8 +87,7 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
         "--presence-color": safeColor,
         gridColumnStart: rect.x + colOffset,
         gridColumnEnd: rect.x + colOffset + 1,
-        gridRowStart: rect.y - windowStart + 1,
-        gridRowEnd: rect.y - windowStart + 2,
+        ...rowTracks(rect)[0],
         ...pinStyle,
       } as CSSProperties}
     >
@@ -208,7 +207,7 @@ function contiguousRuns(values: number[]): { min: number; length: number }[] {
  * hooks inside `DataGridOverlays`'s render, keeping this function a plain (hook-free) renderer.
  */
 export function renderPresenceOverlay(highlights: readonly ViewRangePresenceHighlight[], ctx: OverlayPluginCtx): ReactNode {
-  const { windowStart, clampRowStart, clampRowEnd, colCount, colOffset, pinTrack, splitRectByPinZones, clampRectToWindow } = ctx;
+  const { rowTracks, clampRowStart, clampRowEnd, colCount, colOffset, pinTrack, splitRectByPinZones, clampRectToWindow } = ctx;
   const pinned = hasAnyPin(pinTrack) ? pinTrack : undefined;
   const segment = (rect: GridRect) => (pinned ? splitRectByPinZones(rect, pinned) : [{ rect, pinStyle: undefined }]);
 
@@ -232,7 +231,7 @@ export function renderPresenceOverlay(highlights: readonly ViewRangePresenceHigh
                 key={`presence-${i}-${j}`}
                 rect={seg.rect}
                 color={highlight.color}
-                windowStart={windowStart}
+                rowTracks={rowTracks}
                 colOffset={colOffset}
                 pinStyle={seg.pinStyle}
               />
@@ -242,7 +241,7 @@ export function renderPresenceOverlay(highlights: readonly ViewRangePresenceHigh
                 rect={{ x: highlight.range.x, y: highlight.range.y, width: 1, height: 1 }}
                 color={highlight.color}
                 label={highlight.label}
-                windowStart={windowStart}
+                rowTracks={rowTracks}
                 colOffset={colOffset}
                 pinStyle={topLeftPinStyle}
               />
