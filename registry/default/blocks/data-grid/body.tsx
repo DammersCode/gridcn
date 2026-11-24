@@ -14,7 +14,7 @@ import {
   type AnyColumnDef,
 } from "./store";
 import { selectRowIdToViewRow } from "./store/hooks";
-import { useDataGridStore } from "./store/provider";
+import { useDataGridInstanceId, useDataGridStore } from "./store/provider";
 import { useRowWindow } from "./virtualization/use-row-window";
 import { GRID_ORIGIN_MARGIN_ROWS, rowTrackTemplate } from "./virtualization/row-tracks";
 import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
@@ -267,19 +267,24 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   // mirroring how DataGridHeader owns useColumnReorder for its headers.
   const actions = useDataGridActions();
   const internalActions = useDataGridInternalActions();
+  const instanceId = useDataGridInstanceId();
   // the gesture lives on the marker's reorder family only — plain number/checkbox/both markers
   // stay pure row-select surfaces (see RowMarkersMode), so a selection drag never reorders.
   const rowReorderArmed = isReorderMarkerMode(rowMarkers);
   /** Resolves the data row (and its above/below half) under a client point, for the reorder drag's live drop target. */
   const hitTestRow = useCallback((clientX: number, clientY: number) => {
-    const el = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>(`[role="row"]${gridAttrSelector("rowIndex")}`);
+    const target = document.elementFromPoint(clientX, clientY);
+    // An open detail row renders right after its data row and drops below it, like range and fill drags.
+    const detail = target?.closest(gridAttrSelector("detail", instanceId));
+    const el = (detail ? detail.previousElementSibling : target)?.closest<HTMLElement>(`[role="row"]${gridAttrSelector("rowIndex")}`);
     if (!el) return null;
     const row = Number(el.dataset["gridRowIndex"]);
     if (!Number.isFinite(row)) return null;
+    if (detail) return { row, position: "after" as const };
     const rect = el.getBoundingClientRect();
     const position: "before" | "after" = clientY < rect.top + rect.height / 2 ? "before" : "after";
     return { row, position };
-  }, []);
+  }, [instanceId]);
 
   const onRowReorder = useCallback(
     (dragged: CompactSelectionLike, over: number, position: "before" | "after") => {

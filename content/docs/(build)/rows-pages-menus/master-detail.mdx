@@ -112,7 +112,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 
 - A detail row stays at the start of the viewport while the columns scroll. Right-to-left layouts mirror it.
 - The pin-edge shadows of [pinned columns](/docs/columns/column-order-pinning) skip open detail rows.
-- A pointer over a detail row names no cell, and the hover tints only the data row. A range drag or a fill drag over a detail row extends to its data row.
+- A pointer over a detail row names no cell, and the hover tints only the data row. A range, fill, or row drag over a detail row ends at its data row.
 - The selection range, the active cell ring, the fill handle, presence, and comments split at each open row. Each piece ends at the bottom of a data row.
 - `OverlayRect`, the SDK component that paints one overlay rectangle of a plugin, splits the same way. For custom painting, [`rowTracks(rect)`](/docs/plugins/plugin-overlays#what-ctx-provides) returns one grid row placement per run of data rows.
 - When a detail row above the first visible row opens or closes, the grid moves the scroll by the difference. The first visible row keeps its place.
