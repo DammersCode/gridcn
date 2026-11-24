@@ -75,6 +75,10 @@ describe("label layers", () => {
   it("the views default names the view limit", () => {
     expect(DEFAULT_LABELS.views.limit).toContain(String(MAX_VIEWS));
   });
+
+  it("the open-limit announcement fits a tree parent as well as a group", () => {
+    expect(DEFAULT_LABELS.grouping.tooManyOpen).toBe("Too many rows are open. Close one first.");
+  });
 });
 
 describe("deepMergeLabels", () => {
