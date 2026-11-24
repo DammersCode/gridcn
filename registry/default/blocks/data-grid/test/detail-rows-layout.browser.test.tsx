@@ -2,7 +2,7 @@ import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
-import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
+import { aggregateRow, useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { cellAt, gridElement, rowAt, settle } from "./scroll-origin.test-helper";
 import "@/app/global.css";
@@ -257,5 +257,24 @@ describe("detail rows: pinned row bands", () => {
     await settle();
     expect(Math.abs(textLeft("Total") - textLeft("Alpha"))).toBeLessThan(1);
     expect(Math.abs(textLeft("Total") - textLeft("Beta"))).toBeLessThan(1);
+  });
+
+  it("adds no detail spacer to the band under a pivot, which shows no detail toggle", async () => {
+    type PivotRow = { id: string; name: string; kind: string; n: number };
+    const pivotColumns = [...treeColumns, { id: "kind", header: "Kind", accessorKey: "kind" as const, type: "text" as const }, { id: "n", header: "N", accessorKey: "n" as const, type: "number" as const, aggregate: "sum" as const }];
+    function PivotGrid({ detail }: { detail: boolean }) {
+      const { plugin } = useDataGridPinnedRows({ topRows: [aggregateRow({}, { cells: { name: "Total" } })] });
+      const data: PivotRow[] = [{ id: "a", name: "Alpha", kind: "x", n: 1 }, { id: "b", name: "Beta", kind: "y", n: 2 }];
+      return <DataGrid data={data} columns={pivotColumns} getRowId={(r) => r.id} defaultGroupBy={["name"]} defaultPivot={{ columnIds: ["kind"] }} renderDetail={detail ? renderDetail : undefined} plugins={[plugin]} className="h-100 w-200" />;
+    }
+    const lefts: number[] = [];
+    for (const detail of [false, true]) {
+      const view = await render(<div style={{ height: 400, width: 800 }}><PivotGrid detail={detail} /></div>);
+      await expect.element(page.getByText("Total")).toBeInTheDocument();
+      await settle();
+      lefts.push(textLeft("Total"));
+      await view.unmount();
+    }
+    expect(Math.abs(lefts[1]! - lefts[0]!)).toBeLessThan(1);
   });
 });
