@@ -251,6 +251,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       expand: (label) => `Expand detail of ${label}`,
       collapse: (label) => `Collapse detail of ${label}`,
       panel: (label) => `Detail of ${label}`,
+      error: "Could not show this detail.",
     },
     pivot: {
       empty: "(empty)",

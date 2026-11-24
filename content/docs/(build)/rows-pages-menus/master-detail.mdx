@@ -52,7 +52,7 @@ export function Orders({ orders }: { orders: Order[] }) {
 }
 ```
 
-`renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, and `close()`. `viewRowIndex` is the [view index](/docs/concepts/state-view-index) of the data row: its position in the sorted and filtered rows. A new `renderDetail` function renders every open detail row again.
+`renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, and `close()`. `viewRowIndex` is the [view index](/docs/concepts/state-view-index) of the data row: its position in the sorted and filtered rows. A new `renderDetail` function renders every open detail row again. If `renderDetail` throws, that detail row shows `labels.detail.error`, and the other rows stay. A new row object renders the content again.
 
 The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. A new `hasDetail` function applies to every toggle at once, and each new function costs one check of every rendered row. Define both functions outside the component, or memoize them. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
 

@@ -1,7 +1,8 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Component, memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { toSafeText } from "../cell-types/safe-text";
 import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
 import { GRID_ATTR } from "../data-attributes";
 import { isMacPlatform, matchKeymap } from "../keyboard";
@@ -13,6 +14,7 @@ import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portale
 import { apiHandleOf } from "../store/api";
 import { takeDetailFocusRequest } from "../store/detail-rows";
 import { isExpanded } from "../store/group-state";
+import { warnGroupOnce } from "../store/group-view";
 import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-toggle";
@@ -47,6 +49,29 @@ const DetailContent = memo(function DetailContent({ renderDetail, row, rowId, vi
   return renderDetail({ row, rowId, viewRowIndex, close });
 });
 
+type DetailBoundaryProps = { row: unknown; fallback: string; onError: (error: unknown) => void; children: ReactNode };
+
+/** Keeps a throw of `renderDetail` inside its detail row; a new row object renders the content again. */
+class DetailErrorBoundary extends Component<DetailBoundaryProps, { row: unknown; failed: boolean }> {
+  override state = { row: this.props.row, failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  static getDerivedStateFromProps(props: DetailBoundaryProps, state: { row: unknown }): { row: unknown; failed: boolean } | null {
+    return props.row === state.row ? null : { row: props.row, failed: false };
+  }
+
+  override componentDidCatch(error: unknown): void {
+    this.props.onError(error);
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? <p className="p-4 text-sm text-muted-foreground">{this.props.fallback}</p> : this.props.children;
+  }
+}
+
 /** An open detail row: a sibling `role="row"` on the grid line of its data row, with one cell that spans every column. */
 export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin }: DataGridDetailRowProps): ReactNode {
   const instanceId = useDataGridInstanceId();
@@ -55,9 +80,14 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const row = useDataGridRow(viewRowIndex);
   const cellRef = useRef<HTMLDivElement | null>(null);
   const label = useDataGridSelector((s) => s.labels.detail.panel(treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, row)));
+  const errorLabel = useDataGridSelector((s) => s.labels.detail.error);
   const close = useCallback(() => {
     if (isExpanded(storeApi.getState().detailExpanded, rowId)) actions.toggleDetail(rowId);
   }, [storeApi, actions, rowId]);
+  const onRenderError = useCallback(
+    (error: unknown) => warnGroupOnce(storeApi.getState().dataWrite, "render detail threw", `renderDetail threw, so the detail row shows labels.detail.error. Catch the error inside renderDetail and render your own error state: ${toSafeText(error)}`),
+    [storeApi],
+  );
 
   useLayoutEffect(() => {
     if (!takeDetailFocusRequest(storeApi, rowId)) return;
@@ -133,7 +163,9 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
-          <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} close={close} />
+          <DetailErrorBoundary row={row} fallback={errorLabel} onError={onRenderError}>
+            <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} close={close} />
+          </DetailErrorBoundary>
         </div>
       </div>
     </div>

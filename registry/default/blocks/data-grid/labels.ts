@@ -235,7 +235,7 @@ export type DataGridGroupingLabels = {
   tooManyOpen: string;
 };
 
-/** Detail row strings: the toggle and the region name; `label` names the row. */
+/** Detail row strings: the toggle, the region name, and the error text; `label` names the row. */
 export type DataGridDetailLabels = {
   /** Accessible name of the toggle on a row whose detail row is closed. */
   expand: (label: string) => string;
@@ -243,6 +243,8 @@ export type DataGridDetailLabels = {
   collapse: (label: string) => string;
   /** Accessible name of the detail row. */
   panel: (label: string) => string;
+  /** Text of a detail row whose `renderDetail` threw. */
+  error: string;
 };
 
 /** Pivot strings: the headers of the generated columns, the note on cut columns, the menu items, and the sort list name. */

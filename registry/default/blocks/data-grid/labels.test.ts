@@ -61,6 +61,13 @@ describe("DEFAULT_LABELS", () => {
   });
 });
 
+describe("detail labels", () => {
+  it("names the text of a detail row whose renderDetail threw, and keeps it overridable", () => {
+    expect(DEFAULT_LABELS.detail.error).toBe("Could not show this detail.");
+    expect(deepMergeLabels(DEFAULT_LABELS, { detail: { error: "Fehler" } }).detail).toMatchObject({ error: "Fehler", panel: DEFAULT_LABELS.detail.panel });
+  });
+});
+
 describe("label layers", () => {
   it("an undefined override keeps the default instead of replacing it", () => {
     const merged = deepMergeLabels(DEFAULT_LABELS, { toolbar: { searchPlaceholder: undefined } });
