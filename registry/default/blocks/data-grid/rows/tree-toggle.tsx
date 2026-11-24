@@ -30,6 +30,7 @@ export function DataGridTreeLead({ rowId, tree, value, column, cellType }: DataG
           data-grid-tree-toggle=""
           expanded={expanded}
           disabled={tree.held}
+          title={tree.held ? labels.grouping.heldOpen : undefined}
           label={tree.status === "failed" ? labels.grouping.retryLoad(label) : expanded ? labels.grouping.collapse(label) : labels.grouping.expand(label)}
           onToggle={() => actions.toggleGroup(rowId)}
         />

@@ -219,6 +219,8 @@ export type DataGridGroupingLabels = {
   loadFailed: (label: string) => string;
   /** Accessible name of the toggle on a server tree parent whose children failed to load; pressing it asks again. */
   retryLoad: (label: string) => string;
+  /** Description of the disabled toggle of a tree parent that a filter or search holds open. */
+  heldOpen: string;
   /** Label of the group that holds the rows without a value. */
   empty: string;
   /** Name of a group in announcements, such as "Role: Admin"; `column` is the column label, `label` the group label. */

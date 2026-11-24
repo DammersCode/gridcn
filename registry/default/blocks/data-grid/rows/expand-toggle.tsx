@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean; onToggle: () => void; "aria-controls"?: string } & { [attr: `data-${string}`]: string };
+type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean; title?: string; onToggle: () => void; "aria-controls"?: string } & { [attr: `data-${string}`]: string };
 
 const keepFromCell = (event: ReactPointerEvent | ReactMouseEvent) => event.stopPropagation();
 
@@ -18,6 +18,8 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
       size="icon-xs"
       tabIndex={-1}
       disabled={disabled}
+      // Forced colors drop the box-shadow ring of the Button.
+      className="forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
       {...data}
       aria-label={label}
       onPointerDown={keepFromCell}
@@ -29,7 +31,7 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
         onToggle();
       }}
     >
-      <ChevronRight className={cn("transition-transform", expanded ? "rotate-90" : "rtl:rotate-180")} />
+      <ChevronRight className={cn("transition-transform motion-reduce:transition-none", expanded ? "rotate-90" : "rtl:rotate-180")} />
     </Button>
   );
 }

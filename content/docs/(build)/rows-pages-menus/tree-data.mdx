@@ -75,7 +75,7 @@ When a parent closes over the active cell, the active cell moves to that parent.
 
 A sort orders the rows among their siblings. Each child stays under its parent. Header sort and `setSorts` work as on a flat grid.
 
-A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off, and ArrowLeft and ArrowRight move the active cell. When the filter clears, the grid shows your expanded state again. A parent that matches shows without its children unless a child also matches.
+A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off, and their tooltip and description read `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, the grid shows your expanded state again. A parent that matches shows without its children unless a child also matches.
 
 Quick search never filters, so it finds only the rows in view. Call `reveal(rowId)` to bring a match under a closed parent into view.
 

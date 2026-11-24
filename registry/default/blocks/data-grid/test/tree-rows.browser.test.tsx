@@ -148,6 +148,16 @@ describe("the tree column cell", () => {
     await expect.poll(() => treeCell("Axe")).toBeDefined();
     expect(toggleOf("Alpha")!.disabled).toBe(true);
     expect(treeCell("Alpha")!.getAttribute("aria-expanded")).toBe("true");
+    expect(toggleOf("Alpha")!.title).toBe("A filter or search holds this row open. Clear it to close the row.");
+    await expect.element(page.getByRole("button", { name: "Collapse Alpha" })).toHaveAccessibleDescription("A filter or search holds this row open. Clear it to close the row.");
+  });
+
+  it("stops the chevron turn under reduced motion and draws an outline focus ring in forced colors", async () => {
+    await render(<Fixture />);
+    await shown();
+    expect(toggleOf("Alpha")!.querySelector("svg")!.classList).toContain("motion-reduce:transition-none");
+    expect(toggleOf("Alpha")!.classList).toContain("forced-colors:focus-visible:outline-[Highlight]");
+    expect(toggleOf("Alpha")!.hasAttribute("title")).toBe(false);
   });
 
   it("opens and closes a parent from the cell menu", async () => {
