@@ -74,7 +74,6 @@ export const FEATURE_MATRIX_HREF = "/docs/fit-features/feature-matrix";
 
 const AG = "https://www.ag-grid.com/react-data-grid";
 const MUI = "https://mui.com/x/react-data-grid";
-const NOT_BUILT = "Not built";
 
 type Cell = { value: string; href: string };
 type Row = { feature: string; cells: [Cell, Cell, Cell] };
@@ -117,7 +116,7 @@ export const comparison: { columns: string[]; rows: Row[] } = {
     {
       feature: "Row grouping",
       cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
+        { value: "Free, core", href: "/docs/rows-pages-menus/row-grouping" },
         { value: "Enterprise", href: `${AG}/grouping/` },
         { value: "Premium", href: `${MUI}/row-grouping/` },
       ],
@@ -125,7 +124,7 @@ export const comparison: { columns: string[]; rows: Row[] } = {
     {
       feature: "Tree data",
       cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
+        { value: "Free, core", href: "/docs/rows-pages-menus/tree-data" },
         { value: "Enterprise", href: `${AG}/tree-data/` },
         { value: "Pro", href: `${MUI}/tree-data/` },
       ],
@@ -133,7 +132,7 @@ export const comparison: { columns: string[]; rows: Row[] } = {
     {
       feature: "Pivoting",
       cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
+        { value: "Free, core", href: "/docs/rows-pages-menus/pivot" },
         { value: "Enterprise", href: `${AG}/pivoting/` },
         { value: "Premium", href: `${MUI}/pivoting/` },
       ],

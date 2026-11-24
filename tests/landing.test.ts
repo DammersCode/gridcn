@@ -105,10 +105,11 @@ describe("landing comparison", () => {
     }
   });
 
-  it("shows the rows where gridcn loses, linked to the feature matrix", () => {
-    const losing = comparison.rows.filter((r) => r.cells[0].value === "Not built");
-    expect(losing.map((r) => r.feature)).toEqual(["Row grouping", "Tree data", "Pivoting"]);
-    for (const row of losing) expect(row.cells[0].href).toBe(FEATURE_MATRIX_HREF);
+  it("builds every compared feature and links it to a docs page that resolves", () => {
+    for (const row of comparison.rows) {
+      expect(row.cells[0].value, row.feature).not.toBe("Not built");
+      expect(resolves(row.cells[0].href), row.feature).toBe(true);
+    }
     expect(resolves(FEATURE_MATRIX_HREF)).toBe(true);
   });
 
