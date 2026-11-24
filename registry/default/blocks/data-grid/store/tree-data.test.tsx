@@ -236,6 +236,60 @@ describe("a tree grid", () => {
   });
 });
 
+describe("an insert in a tree", () => {
+  type Ctx = { anchorRowId: string | null; position: "above" | "below"; parentId: string | null };
+  // a3 sits last in data, after rows of other parents, so data order and tree order differ.
+  const rows = (): Row[] => [...seed(), { id: "a3", parent: "a", name: "Apricot", n: 4 }];
+  function insertAt(anchorId: string, position: "above" | "below", props: Partial<InternalSyncProps> = {}) {
+    const calls: Ctx[] = [];
+    const createRow = (_index: number, ctx: Ctx) => {
+      calls.push({ anchorRowId: ctx.anchorRowId, position: ctx.position, parentId: ctx.parentId });
+      return { id: "new", parent: ctx.parentId, name: "New", n: 0 };
+    };
+    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow, ...props } as Partial<InternalSyncProps>);
+    act(() => grid.actions.selectCellAt({ row: grid.rowOf("a1x"), col: 0 }));
+    act(() => void grid.actions.insertRow(grid.rowOf(anchorId), position));
+    const activeRowId = rowIdAtViewRow(grid.state(), grid.state().activeCell!.row);
+    return { ...grid, calls, activeRowId };
+  }
+
+  it("passes the anchor row, the position, and the parent of the anchor to createRow", () => {
+    expect(insertAt("a2", "below").calls).toEqual([{ anchorRowId: "a2", position: "below", parentId: "a" }]);
+    expect(insertAt("b", "above").calls).toEqual([{ anchorRowId: "b", position: "above", parentId: null }]);
+    expect(insertAt("c", "above").calls[0]!.parentId).toBeNull();
+  });
+
+  it.each([
+    ["a1", "above", ["a", "new", "a1", "a1x", "a2", "a3", "b"]],
+    ["a1", "below", ["a", "a1", "a1x", "new", "a2", "a3", "b"]],
+    ["a2", "above", ["a", "a1", "a1x", "new", "a2", "a3", "b"]],
+    ["a2", "below", ["a", "a1", "a1x", "a2", "new", "a3", "b"]],
+    ["a3", "above", ["a", "a1", "a1x", "a2", "new", "a3", "b"]],
+    ["a3", "below", ["a", "a1", "a1x", "a2", "a3", "new", "b"]],
+  ] as const)("inserts next to %s (%s) in its sibling list and keeps the active cell on its row", (anchorId, position, view) => {
+    const grid = insertAt(anchorId, position);
+    expect(grid.ids().slice(0, 7)).toEqual(view);
+    expect(grid.activeRowId).toBe("a1x");
+  });
+
+  it("keeps the active cell on its row after a duplicate of an open parent", () => {
+    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, duplicateRow: (row: Row) => ({ ...row, id: `${row.id}-copy` }) } as Partial<InternalSyncProps>);
+    act(() => grid.actions.selectCellAt({ row: grid.rowOf("a1x"), col: 0 }));
+    act(() => void grid.actions.duplicateRows(["a1"]));
+    expect(grid.ids().slice(0, 5)).toEqual(["a", "a1", "a1x", "a1-copy", "a2"]);
+    expect(rowIdAtViewRow(grid.state(), grid.state().activeCell!.row)).toBe("a1x");
+  });
+
+  it.each([
+    ["above", ["a", "new", "a1", "a2", "a3", "b"]],
+    ["below", ["a", "a1", "new", "a2", "a3", "b"]],
+  ] as const)("inserts %s a closed parent next to it", (position, view) => {
+    const grid = make({ defaultData: rows(), defaultExpanded: { mode: "expanded", ids: ["a1"] }, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.parentId, name: "New", n: 0 }) } as Partial<InternalSyncProps>);
+    act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
+    expect(grid.ids().slice(0, 6)).toEqual(view);
+  });
+});
+
 describe("a parent id that a write changes", () => {
   type Parented = Row & { parentId: string | null };
   const parentColumns: ColumnDef<Parented, unknown>[] = [

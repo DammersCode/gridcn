@@ -31,6 +31,7 @@ export { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRow
 import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataIndex, touchesViewInputs, type RowIndexCache } from "./row-index";
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
+import { parentIdOf } from "./tree-index";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf } from "./group-view";
 import { forEachMember } from "../selection/compact-selection";
@@ -631,7 +632,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     ctx.lastEmittedData = batch.nextData;
     const view = rebuildRowOpView(s, batch.nextData);
     const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    if (s.pageSize !== null || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+    // In a tree a row below an open parent lands after its subtree, so the rows follow by id.
+    if (s.pageSize !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
       const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
       pruneRowValidationKeys(batch.nextData, s.getRowId);
       writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
@@ -665,7 +667,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     ctx.lastEmittedData = batch.nextData;
     const view = rebuildRowOpView(s, batch.nextData);
     const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    if (s.pageSize !== null || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+    if (s.pageSize !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
       const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
       pruneRowValidationKeys(batch.nextData, s.getRowId);
       writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
@@ -1275,7 +1277,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const dataRowIndex = insertDataIndex(s, viewRowIndex, position);
       const rows: unknown[] = [];
       const run = ctx.gates.begin("createRow");
-      const gateCtx = { signal: run.signal };
+      const anchorRow = anchor === undefined ? undefined : s.data[anchor];
+      const parentId = anchorRow !== undefined && s.getParentId && treeViewActive(s) ? parentIdOf(s.getParentId, anchorRow, anchor!, warnGateOnce) || null : null;
+      const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId };
       for (let i = 0; i < count; i++) rows.push(s.createRow(dataRowIndex + i, gateCtx));
       if (rows.some((row) => isThenable(row))) {
         holdInsertedRows(s, run, viewRowIndex, position, rows);

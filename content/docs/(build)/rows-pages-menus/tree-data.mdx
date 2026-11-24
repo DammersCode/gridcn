@@ -46,7 +46,7 @@ export function OrgChart() {
 }
 ```
 
-The grid starts with every parent closed. A parent id that matches no row makes the row a top-level row, for example after a delete. A row that names itself as its parent, and rows that form a cycle, also become top-level rows, with one development warning. A row whose `getParentId` throws becomes a top-level row too. If two rows share a row id, the children of that id show under the first of them. Both cases warn once in development.
+A parent id that matches no row makes the row a top-level row, for example after a delete. A row that names itself as its parent, and rows that form a cycle, also become top-level rows, with one development warning. A row whose `getParentId` throws becomes a top-level row too. If two rows share a row id, the children of that id show under the first of them. Both cases warn once in development.
 
 ## Control the tree [#control]
 
@@ -81,7 +81,7 @@ Quick search never filters, so it finds only the rows in view. Call `reveal(rowI
 
 Export, column aggregates, "all matching", and the results announcement count the rows under closed parents too. The clipboard and the fill handle work on the rows in view only.
 
-`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows.
+`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. To insert a row next to its anchor row, give it the parent `ctx.parentId` of `createRow`.
 
 ## Keys, menu, and screen readers [#keys]
 
