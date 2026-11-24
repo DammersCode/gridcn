@@ -313,6 +313,17 @@ describe("detail rows in the store", () => {
 });
 
 describe("controlled detailExpanded", () => {
+  it("keeps a keyboard focus request through the echo and an equal prop", () => {
+    const emitted: ExpandedState[] = [];
+    const grid = makeStore({ detailExpanded: open(), onDetailExpandedChange: (next: ExpandedState) => emitted.push(next) });
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
+    expect(emitted).toEqual([open("r3")]);
+    grid.sync({ detailExpanded: emitted[0] });
+    grid.sync({ detailExpanded: open("r3") });
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(true);
+  });
+
   it("applies a new prop, keeps a gesture against an unchanged prop, and ignores the echo of an emitted value", () => {
     const emitted: ExpandedState[] = [];
     const prop = open("r1");
