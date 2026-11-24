@@ -67,6 +67,7 @@ describe("pointer geometry with an open detail row", () => {
         columns: [{ id: "n", header: "N", accessorKey: "n" }],
         getRowId: (row: unknown) => (row as { id: string }).id,
         defaultData: Array.from({ length: 20 }, (_, n) => ({ id: `r${n}`, n })),
+        renderDetail: () => null,
         ...props,
       } as unknown as InternalSyncProps);
       getInternalActions(store)._setRowHeight(36);

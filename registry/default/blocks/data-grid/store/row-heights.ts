@@ -31,13 +31,15 @@ export type RowHeightsInternalActions = {
 };
 
 /** The per-grid height cache behind `rowGeometry`: heights by data index, read from the latest `getRowHeight`, plus the open detail rows. */
-export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "detailExpanded" | "defaultDetailExpanded">, warnOnce: (key: string, message: () => string) => void) {
+export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "detailExpanded" | "defaultDetailExpanded" | "renderDetail">, warnOnce: (key: string, message: () => string) => void) {
   let fn: GetRowHeight | undefined = init.getRowHeight;
   const detail = createDetailRows(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX);
   let rowHeight = resolveRowHeight(undefined, undefined);
   let heights: Float64Array | null = null;
   let readFrom: readonly unknown[] = [];
   let builtView: readonly number[] | null = null;
+  // Without renderDetail no detail row renders, so open ids keep their state but take no height.
+  let showsDetails = init.renderDetail !== undefined;
   let stale = true;
 
   const read = (row: unknown, index: number): number => {
@@ -79,7 +81,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "de
     const prev = s.rowGeometry;
     const view = s.viewIndex;
     const details = detail.openOf(s);
-    const open = details.open;
+    const open = showsDetails ? details.open : null;
     const uniform = () => {
       heights = null;
       stale = false;
@@ -140,7 +142,11 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "de
     },
     /** The `setState` derive step: a write that lands a view, data, or open detail rows gets the geometry of the same write. */
     derive(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
-      if (!stale && !("viewIndex" in patch) && !("data" in patch) && !("detailExpanded" in patch)) return patch;
+      const shows = "renderDetail" in patch ? patch.renderDetail !== undefined : showsDetails;
+      if (shows !== showsDetails) {
+        showsDetails = shows;
+        builtView = null;
+      } else if (!stale && !("viewIndex" in patch) && !("data" in patch) && !("detailExpanded" in patch)) return patch;
       const inputs = { viewIndex: patch.viewIndex ?? s.viewIndex, data: patch.data ?? s.data, getRowId: patch.getRowId ?? s.getRowId, dataWrite: s.dataWrite, detailExpanded: patch.detailExpanded ?? s.detailExpanded, rowGeometry: s.rowGeometry };
       const extra = derived({ ...s, ...patch }, inputs);
       return extra ? { ...patch, ...extra } : patch;

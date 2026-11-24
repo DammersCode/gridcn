@@ -35,7 +35,7 @@ async function scrollDeep(target: number) {
 function Grid({ apiRef, heights }: { apiRef: { current: DataGridApi<Row> | null }; heights?: boolean }) {
   return (
     <div style={{ height: 400, width: 700 }}>
-      <DataGrid ref={apiRef} data={makeRows(2000)} columns={columns} getRowId={(r) => r.id} detailHeight={120} getRowHeight={heights ? (_row, i) => (i % 2 ? 50 : 36) : undefined} className="h-100" />
+      <DataGrid ref={apiRef} data={makeRows(2000)} columns={columns} getRowId={(r) => r.id} detailHeight={120} renderDetail={() => null} getRowHeight={heights ? (_row, i) => (i % 2 ? 50 : 36) : undefined} className="h-100" />
     </div>
   );
 }

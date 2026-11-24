@@ -9,6 +9,11 @@
 - **Terms.** `detail row` is the glossary term. The recipe page `open-detail-panel` keeps its title.
 - **Shipping.** Core or add-on is decided at the detail step, once the geometry and overlay seams exist.
 - **Breaking changes** land in 3.0, with their own breaking changes page.
+- **Tracks (step 13a).** One track per view row stays; an open detail row is a sibling `role="row"` on the same grid line
+  (data row `align-self: start` at its data height, detail row `align-self: end`). A row parked below the window starts its
+  detail below its data part, so a tall detail never covers rendered rows. This replaces decision 1's separate track.
+- **renderDetail** is a sync prop (`DataGridSyncProps`), and its ctx carries `viewRowIndex`. Without it no toggle or detail
+  row renders, and open ids keep their state but take no height.
 
 ## Goal
 
@@ -72,8 +77,8 @@ Written against the API after Wave 5, W6-12 (`ExpandedState` and its echo plumbi
 ## API
 
 ```ts
-// DataGridRootProps (render slot, W5-12 rule)
-renderDetail?: (ctx: DetailRenderCtx<TData>) => ReactNode;  // pass a stable reference
+// DataGridSyncProps (see the revision above)
+renderDetail?: (ctx: DetailRenderCtx<TData>) => ReactNode;  // a new function re-renders the open detail rows
 export type DetailRenderCtx<TData> = { row: TData; rowId: string; viewRowIndex: number; close(): void };
 
 // DataGridSyncProps
@@ -108,7 +113,8 @@ internal `_detailAt(viewRow)` returns `{ rowId, open, height }` or null, for the
   window. A detail that holds focus stays mounted when it scrolls out (the active-row rule), so typing
   in a detail form never loses focus.
 - **Toggle UI.** `detailToggleColumn`'s cell renders a chevron button for rows where `hasDetail`
-  is true; when that column is also W6-12's tree column, the chevron follows the tree toggle.
+  is true and a spacer of the same width for the other rows; when that column is also W6-12's tree column, the chevron
+  follows the tree toggle.
 - **Overlays.** `DataGridOverlays` and every plugin overlay place rects through `rowTracks`, which
   splits a rect at open details (window-bounded loop). Fill (W5-13 plugin) and presence switch to it.
 - **Pointer.** A pointer over a detail row maps to no cell; a range or fill drag over it extends to
@@ -157,11 +163,13 @@ internal `_detailAt(viewRow)` returns `{ rowId, open, height }` or null, for the
 ## Accessibility
 
 - Detail row: `role="row"`, `aria-rowindex` from `ariaIndexOf`; one `role="gridcell"` with
-  `aria-colindex="1"`, `aria-colspan` = visible column count (+1 with a marker column), `tabIndex={-1}`,
-  and `aria-label` from `labels.detail.panel(rowLabel)`.
+  `aria-colindex="1"`, `aria-colspan` = visible column count (the marker column sits outside the `aria-colindex` space, so it adds
+  nothing), `tabIndex={-1}`, and `aria-label` from `labels.detail.panel(rowLabel)`. In a treegrid the detail row takes
+  `aria-level` one below its data row.
 - Data rows take `aria-rowindex` from `ariaIndexOf` too; `aria-rowcount` adds the open details.
-- The toggle is a `button` (`tabIndex={-1}`) with `aria-expanded` and `aria-controls` pointing at the
-  detail cell id.
+- The toggle is a `button` (`tabIndex={-1}`) with `aria-controls` pointing at the open detail cell id. Like the tree
+  toggle, its cell carries `aria-expanded`; on a tree parent the cell keeps the tree state, and the button name tells the
+  detail state.
 - `toggleDetail` is listed in the keybindings dialog; focus hand-off per decision 6.
 
 ## Files to add or change

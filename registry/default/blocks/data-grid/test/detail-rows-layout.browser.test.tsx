@@ -1,4 +1,4 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
@@ -20,11 +20,11 @@ const columns = Array.from({ length: 8 }, (_, i) => ({
 
 const renderDetail = ({ rowId }: { rowId: string }) => <div data-detail-content={rowId}>Detail {rowId}</div>;
 
-async function mount({ rtl = false, rowCount = 2000, openIds = [] as string[] } = {}) {
+async function mount({ rtl = false, rowCount = 2000, openIds = [] as string[], detailHeight = DETAIL } = {}) {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   await render(
     <div style={{ height: 400, width: 800 }}>
-      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={renderDetail} defaultDetailExpanded={{ mode: "collapsed", ids: openIds }} direction={rtl ? "rtl" : "ltr"} className="h-100 w-200" />
+      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={detailHeight} renderDetail={renderDetail} defaultDetailExpanded={{ mode: "collapsed", ids: openIds }} direction={rtl ? "rtl" : "ltr"} className="h-100 w-200" />
     </div>,
   );
   await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -81,6 +81,33 @@ function maskHoles(strip: HTMLElement): Array<[number, number]> {
   // The browser may serialize a two-position stop as two stops.
   return [...strip.style.maskImage.matchAll(/transparent (-?[\d.]+)px,? (?:transparent )?(-?[\d.]+)px/g)].map((m) => [Number(m[1]), Number(m[2])]);
 }
+
+describe("detail rows: parked rows", () => {
+  it("keeps a tall detail of an active row parked below the window off the rendered rows", async () => {
+    const api = await mount({ detailHeight: 5000 });
+    for (let top = 1500; top <= 30_000; top += 1500) await scrollTo("scrollTop", top);
+    await settle();
+    const mounted = () => [...gridElement().querySelectorAll<HTMLElement>('[role="row"][data-grid-row-index]')];
+    const rows = mounted().map((el) => Number(el.dataset["gridRowIndex"])).sort((a, b) => a - b);
+    const parked = rows[Math.floor(rows.length / 2)]!;
+    await toggle(api, `row-${parked}`);
+    await userEvent.click(cellAt(parked, "c1"));
+    for (let top = 28_500; top >= 0; top -= 1500) await scrollTo("scrollTop", top);
+    await scrollTo("scrollTop", 0);
+    await settle();
+    const detail = detailRowOf(`row-${parked}`).getBoundingClientRect();
+    const grid = gridElement().getBoundingClientRect();
+    expect(detail.top).toBeGreaterThanOrEqual(rowAt(parked).getBoundingClientRect().bottom - 0.5);
+    expect(detail.top).toBeGreaterThan(grid.bottom);
+    for (const row of mounted()) {
+      const rect = row.getBoundingClientRect();
+      const y = rect.top + rect.height / 2;
+      if (y <= grid.top + 40 || y >= grid.top + gridElement().clientHeight) continue;
+      const hit = document.elementFromPoint(rect.left + 200, y);
+      expect(hit?.closest('[role="row"]'), `row ${row.dataset["gridRowIndex"]}`).toBe(row);
+    }
+  });
+});
 
 describe("detail rows: pin shadows", () => {
   it("cuts the open detail rows out of the inline pin shadows and keeps the shadows on the data rows", async () => {
@@ -174,20 +201,21 @@ describe("detail rows: frames", () => {
     return { maxGap, maxOff, firsts: [...firsts] };
   }
 
-  it("paints no blank or shifted frame while details open and close mid-list", async () => {
+  it("keeps the first visible row in place in every frame while details open and close above and inside the viewport", async () => {
     const api = await mount();
     for (let top = 1500; top < 20_010; top += 1500) await scrollTo("scrollTop", top);
     await scrollTo("scrollTop", 20_010);
     await settle();
-    const first = Number(firstVisible().split("@")[0]);
-    const above = await record(api, () => api.actions.toggleDetail(`row-${first - 5}`));
-    expect(above).toEqual({ maxGap: 0, maxOff: 0, firsts: [above.firsts[0]] });
-    await settle();
-    for (const rowId of [`row-${first + 3}`, `row-${first + 1}`, `row-${first + 3}`, `row-${first - 5}`, `row-${first + 1}`]) {
-      const result = await record(api, () => api.actions.toggleDetail(rowId));
-      expect(result.maxGap, rowId).toBe(0);
-      expect(result.maxOff, rowId).toBeLessThan(0.02);
+    const start = firstVisible();
+    const first = Number(start.split("@")[0]);
+    // First open above, an open and a close above while variable, toggles inside the viewport, and the last close above.
+    const toggles = [first - 5, first - 8, first + 3, first + 1, first + 3, first - 8, first + 1, first - 5];
+    for (const row of toggles) {
+      const result = await record(api, () => api.actions.toggleDetail(`row-${row}`));
+      expect({ maxGap: result.maxGap, firsts: result.firsts }, `row-${row}`).toEqual({ maxGap: 0, firsts: [start] });
+      expect(result.maxOff, `row-${row}`).toBeLessThan(0.02);
       await settle();
     }
+    expect(api.store.getState().rowGeometry.uniform).not.toBeNull();
   });
 });
