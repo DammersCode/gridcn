@@ -2,7 +2,14 @@ import type { GridRect } from "../types";
 import type { RowGeometry } from "./row-geometry";
 
 /** The grid-row placement of one overlay piece: its lines from the grid origin, and the open detail px it leaves out at its end. */
-export type RowTrack = { gridRowStart: number; gridRowEnd: number; marginBlockEnd?: number };
+export type RowTrack = {
+  /** The first grid line of the piece, counted from the rows canvas origin. */
+  gridRowStart: number;
+  /** The grid line after the last row of the piece. */
+  gridRowEnd: number;
+  /** Px of the open detail row at the end of the piece that it leaves out; unset when none. */
+  marginBlockEnd?: number;
+};
 
 /** The pieces of `rect` cut after each open row in it, or null when no row of it is open. */
 export function splitRectAtDetails(rect: GridRect, geometry: RowGeometry): GridRect[] | null {

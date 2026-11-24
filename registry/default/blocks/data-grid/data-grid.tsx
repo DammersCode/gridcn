@@ -33,6 +33,7 @@ export {
   type PinTrackData,
   type RectSegment,
 } from "./overlays";
+export type { RowTrack } from "./virtualization/overlay-runs";
 /** Primitives for custom cell-type editors: seed the input's focus with the caret at the end, and guard a one-shot commit against Enter-then-blur double-commits. `useCellEditor` bundles both plus the draft state and the Enter/Escape/blur bindings a text-input editor needs. */
 export { useSeedFocus } from "./interaction/use-seed-focus";
 export { useCommitGuard } from "./interaction/use-commit-guard";
@@ -103,6 +104,7 @@ export {
   type SaveResolution,
   type SaveRejection,
   type SelectionChangeDetails,
+  type DetailRenderCtx,
   type SelectLineActionOptions,
   type CellPatch,
   type RowPatch,

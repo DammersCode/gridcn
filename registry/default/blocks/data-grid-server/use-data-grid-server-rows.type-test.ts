@@ -1,4 +1,5 @@
 import { useDataGridServerRows, type DataSourceState } from "./use-data-grid-server-rows";
+import type { UseDataGridServerRowsGroupOptions, UseDataGridServerRowsTreeOptions } from "./data-grid-server";
 
 type Row = { id: string };
 const getRowId = (row: Row) => row.id;
@@ -133,3 +134,8 @@ export function serverTree() {
   // @ts-expect-error getParentId returns a row id
   useDataGridServerRows<Node>({ getRowId: (row) => row.id, fetchRows, getParentId: (row: Node) => row.kids, hasChildren: () => true });
 }
+
+export const treeOptions: UseDataGridServerRowsTreeOptions<Node> = { getParentId: (row) => row.parent, hasChildren: (row) => row.kids };
+export const groupOptions: UseDataGridServerRowsGroupOptions<Node> = { defaultExpanded: { mode: "collapsed", ids: [] }, ...treeOptions };
+// @ts-expect-error the barrel type also needs hasChildren next to getParentId
+export const halfTree: UseDataGridServerRowsTreeOptions<Node> = { getParentId: (row: Node) => row.parent };
