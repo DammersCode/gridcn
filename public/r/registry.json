@@ -5072,6 +5072,27 @@
       ]
     },
     {
+      "name": "data-grid-tree-search-demo",
+      "type": "registry:example",
+      "title": "Data Grid Tree Search Demo",
+      "description": "A file tree of 2,050 rows with the toolbar search: the count includes the rows under closed folders, and Next and Previous open the folders of a hit and highlight it.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-toolbar"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-tree-search-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-tree-search-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-variable-heights-demo",
       "type": "registry:example",
       "title": "Data Grid Variable Heights Demo",
@@ -5213,5 +5234,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

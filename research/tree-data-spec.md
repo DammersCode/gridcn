@@ -103,8 +103,10 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
   unrelated row. `api.scrollTo(ref)` on a hidden row no-ops with the existing dev warning; `reveal`
   is the documented way in.
 - **Sort.** Sorts order siblings; the hierarchy holds. Header sort and `setSorts` work unchanged.
-- **Filter and search.** Decision 4. Quick search never filters, so it finds only visible rows;
-  `reveal` brings a match into view.
+- **Filter and search.** Decision 4. Quick search never filters. On a client tree it scans every kept
+  row in the order of the fully open tree; a hit under a closed parent has `row: -1` and its `rowId`,
+  and Next or Previous in the toolbar search and the find panel `reveal` it, which keeps the index of
+  every hit. A server tree searches the loaded rows in the view.
 - **Editing.** An edit whose row collapses away cancels (W4-01 rule). A write to the column that
   feeds `getParentId` moves the row to its new parent on the next view rebuild, exactly when a write
   to a sort column re-sorts today.

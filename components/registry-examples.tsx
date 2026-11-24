@@ -88,6 +88,7 @@ const EXAMPLES = {
   "data-grid-server-pivot-demo": dynamic(() => import("@/registry/default/examples/data-grid-server-pivot-demo")),
   "data-grid-row-grouping-demo": dynamic(() => import("@/registry/default/examples/data-grid-row-grouping-demo")),
   "data-grid-tree-data-demo": dynamic(() => import("@/registry/default/examples/data-grid-tree-data-demo")),
+  "data-grid-tree-search-demo": dynamic(() => import("@/registry/default/examples/data-grid-tree-search-demo")),
   "data-grid-variable-heights-demo": dynamic(() => import("@/registry/default/examples/data-grid-variable-heights-demo")),
   "data-grid-master-detail-demo": dynamic(() => import("@/registry/default/examples/data-grid-master-detail-demo")),
   "data-grid-pivot-demo": dynamic(() => import("@/registry/default/examples/data-grid-pivot-demo")),

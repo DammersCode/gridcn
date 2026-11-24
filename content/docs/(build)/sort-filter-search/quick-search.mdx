@@ -55,7 +55,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## What search matches [#search]
 
-The search is a literal text match that ignores case by default. It ignores spaces at both ends of the text. It reads the visible columns of the rows in the current view. A filtered-out row is not searched.
+The search is a literal text match that ignores case by default. It ignores spaces at both ends of the text. It reads the visible columns of the rows in the current view. A filtered-out row is not searched. In a [tree](/docs/rows-pages-menus/tree-data#search), it also reads the rows under closed parents, and a jump opens their parents.
 
 The search reads each cell as its search text. That is the `toSearchText` of its cell type, or else its `toText`. A column without a registered `type` matches its raw value as text. The built-in `select` type declares `toSearchText`, so a `select` column matches the choice label. Its filters match the stored value.
 

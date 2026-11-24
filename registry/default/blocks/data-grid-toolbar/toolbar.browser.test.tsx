@@ -242,6 +242,56 @@ describe("DataGridSearch", () => {
   });
 });
 
+describe("DataGridSearch in a tree", () => {
+  type Node = { id: string; parent: string | null; name: string };
+  const treeRows: Node[] = [
+    { id: "a", parent: null, name: "Alpha" },
+    { id: "a1", parent: "a", name: "Box" },
+    { id: "a1x", parent: "a1", name: "Kiwi" },
+    { id: "b", parent: null, name: "Beta" },
+    { id: "b1", parent: "b", name: "Kiwi jam" },
+  ];
+  const treeColumns = defineColumns<Node>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 160 }] as const);
+
+  it("counts the hits under closed parents, opens their parents on Next and Previous, and wraps", async () => {
+    const onExpandedChange = vi.fn();
+    await render(
+      <DataGridProvider data={treeRows} columns={treeColumns} getRowId={(r) => r.id} getParentId={(r) => r.parent} onExpandedChange={onExpandedChange}>
+        <DataGridToolbar>
+          <DataGridSearch />
+        </DataGridToolbar>
+        <ActiveCellProbe />
+        <DataGridRoot className="h-[300px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const activeRow = () => document.querySelector('[data-testid="active-cell"]')?.getAttribute("data-row");
+    const highlighted = () => gridCells().filter((c) => c.hasAttribute(GRID_ATTR.searchMatch)).map((c) => c.textContent);
+    await page.getByRole("textbox", { name: "Search grid" }).fill("kiwi");
+    await expect.element(page.getByText("1/2")).toBeInTheDocument();
+    expect(highlighted()).toEqual([]);
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("2/2")).toBeInTheDocument();
+    expect(onExpandedChange).toHaveBeenLastCalledWith({ mode: "collapsed", ids: ["b"] });
+    await expect.poll(activeRow).toBe("2");
+    await expect.poll(highlighted).toEqual(["Kiwi jam"]);
+
+    await page.getByRole("button", { name: "Previous match" }).click();
+    await expect.element(page.getByText("1/2")).toBeInTheDocument();
+    expect([...(onExpandedChange.mock.lastCall![0] as { ids: string[] }).ids].sort()).toEqual(["a", "a1", "b"]);
+    await expect.poll(activeRow).toBe("2");
+    await expect.poll(highlighted).toEqual(["Kiwi", "Kiwi jam"]);
+
+    await page.getByRole("button", { name: "Previous match" }).click();
+    await expect.element(page.getByText("2/2")).toBeInTheDocument();
+    await expect.poll(activeRow).toBe("4");
+    expect(onExpandedChange).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("DataGridSearch focusSearch action", () => {
   /** Dispatches mod+F on `target` and returns the event so tests can read `defaultPrevented`. */
   function dispatchModF(target: Element): KeyboardEvent {

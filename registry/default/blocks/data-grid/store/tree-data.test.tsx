@@ -236,6 +236,56 @@ describe("a tree grid", () => {
   });
 });
 
+describe("quick search in a tree", () => {
+  it("finds and counts the hits under closed parents, keys them by row id, and highlights only the rows in view", () => {
+    const { state, actions } = make();
+    act(() => actions.setSearch("e"));
+    expect(state().searchMatches).toEqual([
+      { row: -1, columnId: "name", rowId: "a1" },
+      { row: -1, columnId: "name", rowId: "a1x" },
+      { row: 1, columnId: "name" },
+      { row: 2, columnId: "name" },
+    ]);
+    expect([...state().searchMatchSet]).toEqual(["1:name", "2:name"]);
+    expect([...state().searchMatchRows.keys()]).toEqual([1, 2]);
+  });
+
+  it("keeps the index of each hit when reveal opens its parents", () => {
+    const onExpandedChange = vi.fn();
+    const { state, actions } = make({ onExpandedChange });
+    act(() => actions.setSearch("e"));
+    act(() => actions.reveal(state().searchMatches[1]!.rowId!));
+    expect(onExpandedChange).toHaveBeenCalledTimes(1);
+    expect(state().searchMatches).toEqual([
+      { row: 1, columnId: "name" },
+      { row: 2, columnId: "name" },
+      { row: 4, columnId: "name" },
+      { row: 5, columnId: "name" },
+    ]);
+    expect(state().searchMatchSet.has("2:name")).toBe(true);
+  });
+
+  it("finds every hit in view under a filter, which holds the kept parents open", () => {
+    const { state, actions } = make();
+    act(() => actions.setFilters([{ columnId: "name", operator: "contains", value: "a" }]));
+    act(() => actions.setSearch("e"));
+    expect(state().searchMatches).toEqual([
+      { row: 1, columnId: "name" },
+      { row: 2, columnId: "name" },
+      { row: 4, columnId: "name" },
+    ]);
+  });
+
+  it("keeps full-view rows on a paged tree and highlights only the rows of the page", () => {
+    const { state, actions } = make({ defaultPageSize: 1 } as Partial<InternalSyncProps>);
+    act(() => actions.setSearch("e"));
+    expect(state().searchMatches.map((m) => m.rowId ?? m.row)).toEqual(["a1", "a1x", 1, 2]);
+    expect(state().searchMatchSet.size).toBe(0);
+    act(() => actions.setPage(2));
+    expect([...state().searchMatchSet]).toEqual(["0:name"]);
+  });
+});
+
 describe("a parent id that a write changes", () => {
   type Parented = Row & { parentId: string | null };
   const parentColumns: ColumnDef<Parented, unknown>[] = [

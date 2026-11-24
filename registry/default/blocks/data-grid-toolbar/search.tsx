@@ -119,7 +119,13 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
       if (searchMatches.length === 0) return;
       const wrapped = ((index % searchMatches.length) + searchMatches.length) % searchMatches.length;
       setMatchIndex(wrapped);
-      const match = searchMatches[wrapped]!; // wrapped is modulo'd into [0, searchMatches.length)
+      let match = searchMatches[wrapped]!; // wrapped is modulo'd into [0, searchMatches.length)
+      // Opening the parents keeps the order of the hits, so the same index names the same hit.
+      if (match.rowId !== undefined) {
+        actions.reveal(match.rowId);
+        match = storeApi.getState().searchMatches[wrapped] ?? match;
+        if (match.row < 0) return;
+      }
       const col = columns.findIndex((c) => c.id === match.columnId);
       if (col === -1) return;
       const paged = storeApi.getState().pageSize;

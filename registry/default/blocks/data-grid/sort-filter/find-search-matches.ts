@@ -1,8 +1,8 @@
 import { searchTextReader, type CellAccessor } from "./build-view-index";
 import type { SearchOptions } from "../types";
 
-/** One search hit, in row-major order, for highlight and next/prev navigation. */
-export type SearchMatch = { row: number; columnId: string };
+/** One search hit, in row-major order, for highlight and next/prev navigation. A hit under a closed tree parent has `row: -1` and its `rowId`, which `reveal` takes. */
+export type SearchMatch = { row: number; columnId: string; rowId?: string };
 
 /**
  * The cell-text predicate behind the quick search: the trimmed `search` as a literal substring (or,

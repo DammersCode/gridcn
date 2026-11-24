@@ -27,7 +27,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
 
 afterEach(cleanup);
 
-function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationError?: (event: GridValidationErrorEvent) => void; columns?: readonly ColumnDef<Row, unknown>[]; replaceAllLimit?: number; processReplace?: UseDataGridFindReplaceOptions["processReplace"]; rows?: readonly Row[]; gateTimeoutMs?: number; onGateAborted?: (ctx: { gate: string; reason: string }) => void } = {}) {
+function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationError?: (event: GridValidationErrorEvent) => void; columns?: readonly ColumnDef<Row, unknown>[]; replaceAllLimit?: number; processReplace?: UseDataGridFindReplaceOptions["processReplace"]; rows?: readonly Row[]; getParentId?: (row: Row) => string | null; gateTimeoutMs?: number; onGateAborted?: (ctx: { gate: string; reason: string }) => void } = {}) {
   let data: readonly Row[] = props.rows ?? rows;
   let actions!: ReturnType<typeof useDataGridActions>;
   const changes: DataChange<Row>[] = [];
@@ -50,6 +50,7 @@ function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationEr
         data={data}
         columns={props.columns ?? columns}
         getRowId={(row: Row) => row.id}
+        getParentId={props.getParentId}
         plugins={[history.plugin, findReplace.plugin]}
         readOnly={props.readOnly}
         {...({ serverHeld: held } as object)}
@@ -83,6 +84,14 @@ describe("useDataGridFindReplace", () => {
     expect(screen.getByRole("dialog", { name: "Find and replace" })).toBeTruthy();
     await search("foo", "x");
     expect(screen.getByRole("status").textContent).toBe("1 of 2 cells");
+  });
+
+  it("Next to a match under a closed tree parent opens the parent and moves the active cell to it", async () => {
+    const harness = setup({ getParentId: (row) => (row.id === "c" ? "b" : null) });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 2 }));
   });
 
   it("Ctrl+F inside the panel cancels the browser find bar and selects the Find field", () => {

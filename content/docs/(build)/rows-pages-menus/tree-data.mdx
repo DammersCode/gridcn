@@ -46,7 +46,7 @@ export function OrgChart() {
 }
 ```
 
-The grid starts with every parent closed. A parent id that matches no row makes the row a top-level row, for example after a delete. A row that names itself as its parent, and rows that form a cycle, also become top-level rows, with one development warning. A row whose `getParentId` throws becomes a top-level row too. If two rows share a row id, the children of that id show under the first of them. Both cases warn once in development.
+The grid starts with every parent closed. A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws become top-level rows. If two rows share a row id, the children of that id show under the first of them. Each of these cases warns once in development. A parent id that matches no row makes the row a top-level row without a warning, for example after a delete.
 
 ## Control the tree [#control]
 
@@ -73,15 +73,19 @@ When a parent closes over the active cell, the active cell moves to that parent.
 
 ## Filter and sort [#filter-sort]
 
-A sort orders the rows among their siblings. Each child stays under its parent. Header sort and `setSorts` work as on a flat grid.
+A sort orders the rows among their siblings, and each child stays under its parent. Header sort and `setSorts` work as on a flat grid.
 
 A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, the grid shows your expanded state again. A parent that matches shows without its children unless a child also matches.
-
-Quick search never filters, so it finds only the rows in view. Call `reveal(rowId)` to bring a match under a closed parent into view.
 
 Export, column aggregates, "all matching", and the results announcement count the rows under closed parents too. The clipboard and the fill handle work on the rows in view only.
 
 `reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows.
+
+### Search a tree [#search]
+
+Quick search finds and counts every row the tree keeps, also under closed parents. Next and Previous open the parents of such a match, scroll to it, and make it the active cell. `onExpandedChange` fires as for a toggle. In `searchMatches`, such a match has `row: -1` and the `rowId` that `reveal` takes. Search the demo for `roadmap`:
+
+<ComponentPreview name="data-grid-tree-search-demo" />
 
 ## Keys, menu, and screen readers [#keys]
 
@@ -113,31 +117,15 @@ With `pageSize` set, a page holds `pageSize` top-level rows with the rows opened
 - `hasChildren(row)` returns `false` or `undefined` for a leaf, `true` for a parent, or the number of children of the parent. A number sizes the placeholder rows until the children load.
 - The `sort`, `filter`, and `search` of the spec apply to every level. Under a filter, the server returns at every level the rows that match or hold a match. The grid holds their parents open.
 
-This hook loads the tree in scroll mode:
+This hook loads the tree in scroll mode. Spread its `providerProps` on `DataGridProvider` and its `rootProps` on `DataGridRoot`:
 
 ```tsx
-import {
-  DataGridBody,
-  DataGridHeader,
-  DataGridProvider,
-  DataGridRoot,
-  defineColumns,
-} from "@/components/data-grid/data-grid";
 import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
 
-type FileRow = {
-  id: string;
-  parentId: string | null;
-  name: string;
-  childCount: number;
-};
+type FileRow = { id: string; parentId: string | null; childCount: number };
 
-const columns = defineColumns<FileRow>()([
-  { id: "name", header: "Name", accessorKey: "name" },
-]);
-
-export function FileTree() {
-  const server = useDataGridServerRows<FileRow>({
+export function useFileTree() {
+  return useDataGridServerRows<FileRow>({
     mode: "scroll",
     getRowId: (row) => row.id,
     getParentId: (row) => row.parentId,
@@ -152,25 +140,17 @@ export function FileTree() {
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });
-
-  return (
-    <DataGridProvider {...server.providerProps} columns={columns}>
-      <DataGridRoot aria-label="Files" {...server.rootProps}>
-        <DataGridHeader />
-        <DataGridBody />
-      </DataGridRoot>
-    </DataGridProvider>
-  );
 }
 ```
 
-An open parent loads its children while their rows are in view, in scroll mode and with server pagination. With server pagination, a page holds top-level rows, and the open children do not count toward the page size. A failed list closes its parent and keeps the other rows on screen. `retry()` or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
+An open parent loads its children while their rows are in view. With server pagination, a page holds top-level rows, and the open children do not count toward the page size. A failed list closes its parent and keeps the other rows. `retry()` or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
 
 On a server tree:
 
 - `expandAll()` reports `{ ok: false, reason: "server-groups" }`. Under `mode: "expanded"`, every parent stays closed. `reveal` does nothing.
 - An insert, a duplicate, a delete, and a move report the reason `server-groups`.
 - "All matching" counts the rows in the view: the loaded rows and the placeholder rows of the open lists.
+- Quick search finds only the loaded rows in the view.
 - The query layer answers a `tree` request with `unsupported`. Write the children query in your own server handler. Read the id there with `parseTreeParent(body)` and pass it to the query as a parameter. Give the query the tenant filter of the top-level query. See [parseTreeParent](/docs/contracts/server-rows-contract#parse-tree-parent).
 
 ## Limits [#limits]
