@@ -129,7 +129,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, "de
       const detailState = detail.initialState();
       return { ...detailState, rowGeometry: geometryOf({ ...s, ...detailState }).rowGeometry };
     },
-    /** Adopts the height functions of this render; true when the cached heights must be read again (a toggle, or a sampled row that differs). */
+    /** Adopts the height functions of this render; true when the store must write: the cached heights need a new read (a toggle, or a sampled row that differs), or the detail toggles a new `hasDetail`. */
     adopt(props: HeightProps): boolean {
       const detailStale = detail.adopt(props);
       const next = props.getRowHeight;

@@ -25,7 +25,6 @@ export function useDataGridDetailCellMeta(viewRow: number): DetailCellMeta {
   return useDataGridStore(
     useShallow((s) => ({
       col: treeColumnIndex({ treeColumn: s.detailToggleColumn, visibleColumns: s.visibleColumns }),
-      // shortcut: a new hasDetail that flips a row without a store write shows at the next write; upgrade when the store tracks hasDetail.
       has: _hasDetail(rowAtViewRow(s, viewRow)),
       open: s.rowGeometry.detailOf(viewRow) > 0,
     })),
