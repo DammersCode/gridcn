@@ -2,7 +2,7 @@ import type { FilterJoinOperator, FilterNode, SortSpec } from "../types";
 import { expandedTest } from "../store/group-state";
 import type { ExpandedState } from "../group-types";
 import type { TreeIndex } from "../store/tree-index";
-import { buildViewIndex, type CellAccessor } from "./build-view-index";
+import { buildViewIndex, sortRows, type CellAccessor } from "./build-view-index";
 
 /**
  * Sibling lists of the kept rows, each in display order. The list of data index `i` is
@@ -49,24 +49,18 @@ export function buildTreeSiblings(rows: readonly unknown[], accessor: CellAccess
     kept.fill(1);
   }
 
-  // shortcut: the sort covers every row, not only the kept ones; upgrade to a subset sort if a narrow filter on a huge tree gets slow.
-  const order = options.sorts.length > 0 ? buildViewIndex(n, accessor, { sorts: [...options.sorts], filters: [] }) : null;
-  const at = (position: number) => (order ? order[position]! : position);
-
   const start = new Int32Array(n + 2);
-  let total = 0;
+  const keptRows: number[] = [];
   for (let i = 0; i < n; i++) {
     if (kept[i] === 0) continue;
     const parent = parentIndex[i]!;
     start[(parent === -1 ? n : parent) + 1]!++;
-    total++;
+    keptRows.push(i);
   }
   for (let slot = 0; slot <= n; slot++) start[slot + 1]! += start[slot]!;
   const fill = start.slice(0, n + 1);
-  const list = new Int32Array(total);
-  for (let position = 0; position < n; position++) {
-    const row = at(position);
-    if (kept[row] === 0) continue;
+  const list = new Int32Array(keptRows.length);
+  for (const row of options.sorts.length > 0 ? sortRows(keptRows, n, accessor, options.sorts) : keptRows) {
     const parent = parentIndex[row]!;
     list[fill[parent === -1 ? n : parent]!++] = row;
   }

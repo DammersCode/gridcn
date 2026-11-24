@@ -17,6 +17,19 @@ export function bestMs(fn: () => unknown, runs = 5): number {
   return best;
 }
 
+/** Median of `measure(aMs, bMs)` over rounds that time `a` then `b`; a hybrid CPU moves a busy process to a slower core mid-test. */
+export function pairedMedian(a: () => unknown, b: () => unknown, measure: (aMs: number, bMs: number) => number, rounds = 5): number {
+  const results: number[] = [];
+  for (let round = 0; round < rounds; round++) {
+    const aStart = performance.now();
+    a();
+    const bStart = performance.now();
+    b();
+    results.push(measure(bStart - aStart, performance.now() - bStart));
+  }
+  return results.sort((x, y) => x - y)[Math.floor(rounds / 2)]!;
+}
+
 /** Same-run CPU speed probe for wall-clock tests that have no work mix to mirror, such as browser long-task totals. */
 export function plainLoopMs(): number {
   return bestMs(() => {

@@ -157,10 +157,13 @@ export function buildViewIndex(
     );
   }
 
-  if (opts.sorts.length === 0) return indices;
+  return opts.sorts.length === 0 ? indices : sortRows(indices, rowCount, accessor, opts.sorts);
+}
 
+/** The stable multi-column sort of {@link buildViewIndex}, over `indices` (data indices below `rowCount`). */
+export function sortRows(indices: readonly number[], rowCount: number, accessor: CellAccessor, sorts: readonly SortSpec[]): number[] {
   if (indices.length >= KEYED_SORT_MIN_ROWS) {
-    const keyed = sortByKeys(indices, accessor, opts.sorts);
+    const keyed = sortByKeys(indices, accessor, sorts);
     if (keyed) return keyed;
   }
 
@@ -168,7 +171,7 @@ export function buildViewIndex(
   // comparison in this call, instead of a lookup per comparison.
   const collator = sortCollator();
 
-  const comparators = opts.sorts.map((sort) => {
+  const comparators = sorts.map((sort) => {
     const custom = accessor.compare?.(sort.columnId);
     const dir = sort.direction === "asc" ? 1 : -1;
 

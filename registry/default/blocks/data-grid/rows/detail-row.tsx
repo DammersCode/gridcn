@@ -90,18 +90,28 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     },
     [storeApi, actions, viewRowIndex, close],
   );
-  const onFocus = useCallback(() => onFocusWithin?.(rowId, true), [onFocusWithin, rowId]);
+  const focusedRef = useRef(false);
+  const onFocus = useCallback(() => {
+    focusedRef.current = true;
+    onFocusWithin?.(rowId, true);
+  }, [onFocusWithin, rowId]);
   const onBlur = useCallback(
     (event: ReactFocusEvent<HTMLDivElement>) => {
       if (event.currentTarget.contains(event.relatedTarget)) return;
       // a window or tab switch blurs with no new target and keeps the element active
       if (event.relatedTarget === null && event.currentTarget.contains(event.currentTarget.ownerDocument.activeElement)) return;
+      focusedRef.current = false;
       onFocusWithin?.(rowId, false);
     },
     [onFocusWithin, rowId],
   );
-  // a focused detail that closes or leaves the view unmounts without a blur
-  useEffect(() => () => onFocusWithin?.(rowId, false), [onFocusWithin, rowId]);
+  // A focused detail unmounts without a blur; only it reports, so a scroll schedules no body update.
+  useEffect(
+    () => () => {
+      if (focusedRef.current) onFocusWithin?.(rowId, false);
+    },
+    [onFocusWithin, rowId],
+  );
 
   if (row === undefined) return null;
   return (

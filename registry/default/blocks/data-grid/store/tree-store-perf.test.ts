@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { computeViewIndex } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import { createRowIndexCache } from "./row-index";
@@ -24,10 +24,13 @@ describe("the store's tree view at 100k rows, 10k parents", () => {
   it("builds the tree index, the sorted siblings, and the open view within 1.3 same-run flat builds", ({ annotate }) => {
     // A new getParentId each run, so every run builds the tree index again.
     const fresh = () => ({ ...grouping, tree: { ...tree, getParentId: (row: unknown) => (row as Row).parent } });
-    const treeMs = bestMs(() => computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, fresh()), 3);
-    const limit = budget({ floor: 60, cap: 5000, k: 1.3, reference: flatMs });
-    annotate(`tree ${treeMs.toFixed(1)} ms, flat ${flatMs.toFixed(1)} ms, budget ${limit.toFixed(0)} ms`);
-    expect(treeMs).toBeLessThan(limit);
+    const share = pairedMedian(
+      () => computeViewIndex(rows, columns, sorts, []),
+      () => computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, fresh()),
+      (pairFlatMs, treeMs) => treeMs / budget({ floor: 60, cap: 5000, k: 1.3, reference: pairFlatMs }),
+    );
+    annotate(`median tree build ${share.toFixed(2)} of the budget (1.3 x the flat build of the same round)`);
+    expect(share).toBeLessThan(1);
   }, 60_000);
 
   it("re-flattens a toggle without a new sort (floor 8 ms, same-run reference)", () => {
