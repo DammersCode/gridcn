@@ -8,7 +8,7 @@ import { visibleColumnIndex } from "../columns/visible-column-index";
 import { treeRowText } from "../store/tree-label";
 import { rowAtViewRow } from "../store/view-rows";
 import type { CellType } from "../types";
-import { ExpandToggle } from "./group-toggle";
+import { ExpandToggle } from "./expand-toggle";
 
 /** What the detail toggle cell of one view row shows. */
 export type DetailCellMeta = {

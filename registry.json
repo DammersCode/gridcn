@@ -533,6 +533,11 @@
                "target": "components/data-grid/rows/group-toggle.tsx"
             },
             {
+               "path": "registry/default/blocks/data-grid/rows/expand-toggle.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid/rows/expand-toggle.tsx"
+            },
+            {
                "path": "registry/default/blocks/data-grid/rows/marker-cell.tsx",
                "type": "registry:component",
                "target": "components/data-grid/rows/marker-cell.tsx"
@@ -1011,6 +1016,11 @@
                "path": "registry/default/blocks/data-grid/store/view-shape.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/view-shape.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/view-paging.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/view-paging.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/store/known-columns.ts",

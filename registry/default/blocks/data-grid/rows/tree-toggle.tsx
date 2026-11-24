@@ -5,7 +5,7 @@ import { useDataGridActions, useDataGridLabels, type AnyColumnDef } from "../sto
 import { treeRowText } from "../store/tree-label";
 import { treeIndentSteps } from "../store/tree-shape";
 import type { CellType } from "../types";
-import { ExpandToggle } from "./group-toggle";
+import { ExpandToggle } from "./expand-toggle";
 import type { TreeCellMeta } from "./tree-cell-meta";
 
 export type DataGridTreeLeadProps = { rowId: string; tree: TreeCellMeta; value: unknown; column: AnyColumnDef; cellType: CellType | undefined };

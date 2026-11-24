@@ -5,7 +5,8 @@ import { windowView } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import { createRowIndexCache } from "./row-index";
 import { computeTreeView, keepTreeParents, reflattenTreeView, treeLeavesOf, treeRowHasChildren } from "./tree-view-dispatch";
-import { groupedPageSpan, viewRowOfSurvivingParent, viewShapeOfView } from "./view-shape";
+import { viewRowOfSurvivingParent, viewShapeOfView } from "./view-shape";
+import { groupedPageSpan } from "./view-paging";
 
 type Row = { id: string; parent: string | null; name: string };
 

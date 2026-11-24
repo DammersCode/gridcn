@@ -4,7 +4,8 @@ import { windowView } from "./compute";
 import { groupPositionAt, groupRowMetaAt } from "./group-positions";
 import { buildServerGroupView } from "./server-group-view";
 import { groupLayoutOfView, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
-import { groupedPageSpan, pageUnitsOf, registerViewShape, viewPositionAt, viewRowOfSurvivingParent, viewShapeOf, viewShapeOfView, type ViewShape } from "./view-shape";
+import { registerViewShape, viewPositionAt, viewRowOfSurvivingParent, viewShapeOf, viewShapeOfView, type ViewShape } from "./view-shape";
+import { groupedPageSpan, pageUnitsOf } from "./view-paging";
 
 const node = (id: string, depth: number, childCount: number): GroupNode => ({ id, depth, columnId: "c", key: id, label: id, count: 0, childCount, aggregates: {} });
 const registered = (view: number[], rows: GroupNode[]) => {

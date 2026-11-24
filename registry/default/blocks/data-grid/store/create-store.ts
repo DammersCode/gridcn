@@ -132,7 +132,7 @@ import { createGroupActions } from "./group-actions";
 import { EXPANDED_CUT_MESSAGE, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
 import { groupModeOf, groupingOf, heldSetOf, withGroupLayout } from "./group-view";
 import { leafViewOf } from "./group-readers";
-import { pageUnitsOf } from "./view-shape";
+import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
