@@ -13,6 +13,7 @@ import { isComposingKey } from "../interaction/is-composing-key";
 import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
 import { apiHandleOf } from "../store/api";
 import { takeDetailFocusRequest } from "../store/detail-rows";
+import { viewRowOfDataIndex } from "../store/row-index";
 import { isExpanded } from "../store/group-state";
 import { warnGroupOnce } from "../store/group-view";
 import { treeRowLabel } from "../store/tree-label";
@@ -49,7 +50,22 @@ const DetailContent = memo(function DetailContent({ renderDetail, row, rowId, vi
   return renderDetail({ row, rowId, viewRowIndex, close });
 });
 
-type DetailBoundaryProps = { row: unknown; fallback: string; onError: (error: unknown) => void; children: ReactNode };
+/** After a focused detail row unmounted: focus moves to the cell of its row, or to the grid root when the row left the view; never while the grid unmounts or focus went elsewhere. */
+function handFocusToGrid(storeApi: ReturnType<typeof useDataGridStoreApi>, actions: ReturnType<typeof useDataGridActions>, rowId: string, root: HTMLElement | null): void {
+  const active = root?.ownerDocument.activeElement;
+  if (!root?.isConnected || (active && active !== root.ownerDocument.body)) return;
+  const s = storeApi.getState();
+  const dataIndex = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
+  const viewRow = dataIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataIndex);
+  if (viewRow === -1) {
+    root.focus({ preventScroll: true });
+    return;
+  }
+  if (s.activeCell?.row !== viewRow) actions.selectCellAt({ row: viewRow, col: s.activeCell?.col ?? 0 });
+  apiHandleOf(storeApi).focus();
+}
+
+type DetailBoundaryProps ={ row: unknown; fallback: string; onError: (error: unknown) => void; children: ReactNode };
 
 /** Keeps a throw of `renderDetail` inside its detail row; a new row object renders the content again. */
 class DetailErrorBoundary extends Component<DetailBoundaryProps, { row: unknown; failed: boolean }> {
@@ -121,10 +137,15 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     [storeApi, actions, viewRowIndex, close],
   );
   const focusedRef = useRef(false);
-  const onFocus = useCallback(() => {
-    focusedRef.current = true;
-    onFocusWithin?.(rowId, true);
-  }, [onFocusWithin, rowId]);
+  const gridRootRef = useRef<HTMLElement | null>(null);
+  const onFocus = useCallback(
+    (event: ReactFocusEvent<HTMLDivElement>) => {
+      focusedRef.current = true;
+      gridRootRef.current = closestGridRoot(event.currentTarget) as HTMLElement | null;
+      onFocusWithin?.(rowId, true);
+    },
+    [onFocusWithin, rowId],
+  );
   const onBlur = useCallback(
     (event: ReactFocusEvent<HTMLDivElement>) => {
       if (event.currentTarget.contains(event.relatedTarget)) return;
@@ -138,9 +159,11 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   // A focused detail unmounts without a blur; only it reports, so a scroll schedules no body update.
   useEffect(
     () => () => {
-      if (focusedRef.current) onFocusWithin?.(rowId, false);
+      if (!focusedRef.current) return;
+      onFocusWithin?.(rowId, false);
+      handFocusToGrid(storeApi, actions, rowId, gridRootRef.current);
     },
-    [onFocusWithin, rowId],
+    [onFocusWithin, rowId, storeApi, actions],
   );
 
   if (row === undefined) return null;

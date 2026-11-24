@@ -102,7 +102,7 @@ Inside a detail row, the content keeps its keys:
 - A nested grid keeps its <kbd>Escape</kbd> and the keys of its open editor. <kbd>Mod+Enter</kbd> there toggles a detail row of the nested grid. If the nested grid has none, the outer grid closes its own detail row.
 - Arrows, <kbd>Delete</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>, typed text, and <kbd>Mod+F</kbd> never reach the outer grid.
 
-The outer grid also ignores clicks, double-clicks, context menus, and clipboard events inside a detail row. A click there keeps the active cell. While a detail row holds focus, it stays mounted after its row scrolls out of view, so a form keeps its typed text.
+The outer grid also ignores clicks, double-clicks, context menus, and clipboard events inside a detail row. A click there keeps the active cell. While a detail row holds focus, it stays mounted after its row scrolls out of view, so a form keeps its typed text. If a detail row with focus closes by any other path, such as `close()`, a delete, a filter, or a closed tree parent, focus moves to the cell of its row. If the row left the view, focus moves to the grid.
 
 ### Screen readers [#aria]
 
