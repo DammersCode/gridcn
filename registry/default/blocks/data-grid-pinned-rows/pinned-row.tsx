@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { DataGridCell } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GridColumnLayout, RenderedColumn } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { useDataGridSelector, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useDataGridSelector, viewShapeOf, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+
+const columnIndexOf = (columns: DataGridStoreState["visibleColumns"], id: string | undefined): number => (id === undefined ? 0 : Math.max(0, columns.findIndex((column) => column.id === id)));
+// A leaf tree lead and a detail toggle without a detail draw only their spacers, so the band text lines up with the data rows.
+const BAND_TREE_LEAD = { level: 1, expanded: null, held: false } as const;
+const BAND_DETAIL_TOGGLE = { has: false, open: false } as const;
 
 export type DataGridPinnedRowProps = {
   /** The band this row belongs to; part of the fallback row id. */
@@ -60,6 +65,8 @@ export function DataGridPinnedRow(props: DataGridPinnedRowProps): ReactNode {
   // Pinned rows such as aggregates often carry no id, so a throwing or empty getRowId falls back to a band id.
   const rowId = resolvePinnedRowId(getRowId, row, bandIndex, position);
   const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
+  const treeCol = useDataGridSelector((s) => (s.groupLayout === null && viewShapeOf(s) !== null ? columnIndexOf(s.visibleColumns, s.treeColumn) : -1));
+  const detailCol = useDataGridSelector((s) => (s.renderDetail ? columnIndexOf(s.visibleColumns, s.detailToggleColumn) : -1));
   return (
     <div
       role="row"
@@ -83,6 +90,8 @@ export function DataGridPinnedRow(props: DataGridPinnedRowProps): ReactNode {
           viewColumnIndex={index}
           gridColOffset={markerColOffset}
           pinnedRow
+          tree={index === treeCol ? { col: index, ...BAND_TREE_LEAD } : undefined}
+          detail={index === detailCol ? { col: index, ...BAND_DETAIL_TOGGLE } : undefined}
         />
       ))}
     </div>
