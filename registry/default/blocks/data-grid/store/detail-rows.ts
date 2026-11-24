@@ -2,7 +2,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
-import { expandedTest, isGroupRowId, normalizeExpanded, sameExpanded, toggleExpanded } from "./group-state";
+import { expandedTest, isGroupRowId, normalizeExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
 import { rememberEmitted } from "./group-sync";
 import { sampleDiffers } from "./row-samples";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
@@ -116,7 +116,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       if (!stale && renames.size === 0 && built && built.data === input.data && built.detailExpanded === input.detailExpanded && built.getRowId === input.getRowId) return { open, changed: false, renamed: null };
       let s = input;
       if (renames.size > 0) {
-        if (s.detailExpanded.ids.some((id) => renames.has(id))) s = { ...s, detailExpanded: { mode: s.detailExpanded.mode, ids: [...new Set(s.detailExpanded.ids.map((id) => renames.get(id) ?? id))] } };
+        const detailExpanded = renameExpandedIds(s.detailExpanded, renames);
+        if (detailExpanded !== s.detailExpanded) s = { ...s, detailExpanded };
         renames.clear();
       }
       const incremental = !stale && built !== null && built.detailExpanded === input.detailExpanded && built.getRowId === s.getRowId;

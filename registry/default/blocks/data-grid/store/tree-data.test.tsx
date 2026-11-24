@@ -6,6 +6,7 @@ import type { ExpandedState } from "../group-types";
 import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
 import { useDataGridStoreApi } from "./provider";
+import { getInternalActions } from "./internal-actions";
 import { fullViewOf } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import { leafCountOf, leafViewOf } from "./group-readers";
@@ -270,6 +271,56 @@ describe("a parent id that a write changes", () => {
     expect(state().viewStale).toBe(false);
     act(() => state().actions.commitCellValue({ rowId: "a2", columnId: "parentId" }, "b"));
     expect(state().viewStale).toBe(true);
+  });
+});
+
+describe("an id swap of a tree parent", () => {
+  const family = (): Row[] => [
+    { id: "p", parent: null, name: "P", n: 1 },
+    { id: "c", parent: "p", name: "C", n: 2 },
+    { id: "q", parent: null, name: "Q", n: 3 },
+  ];
+  const makeFamily = (props: Partial<InternalSyncProps> = {}) => {
+    const base = { defaultData: family(), columns, getRowId: (row: Row) => row.id, getParentId, defaultExpanded: { mode: "collapsed", ids: ["p"] }, ...props } as unknown as InternalSyncProps;
+    const store = createDataGridStore(base);
+    const shape = (s = store.getState()) => s.viewIndex.map((_, row) => `${rowIdAtViewRow(s, row)}:${viewPositionAt(s, row)?.level}`);
+    const fresh = () => shape(createDataGridStore({ ...base, defaultData: store.getState().data, defaultExpanded: store.getState().expanded } as InternalSyncProps).getState());
+    return { store, state: () => store.getState(), shape, fresh, sync: (next: Partial<InternalSyncProps>) => getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps) };
+  };
+
+  it("carries the open id to the new id without an emit and drops the child that names the old id", async () => {
+    const onExpandedChange = vi.fn();
+    const { state, shape, fresh } = makeFamily({ onExpandedChange });
+    act(() => state().actions.replaceRowId("p", { id: "px", parent: null, name: "P", n: 1 }));
+    expect(state().expanded).toEqual({ mode: "collapsed", ids: ["px"] });
+    expect(shape()).toEqual(fresh());
+    expect(shape()).toEqual(["px:1", "c:1", "q:1"]);
+    await Promise.resolve();
+    expect(onExpandedChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the children of a parent swapped with them open under the new id, also after a sort", () => {
+    const { state, shape, fresh } = makeFamily();
+    act(() => state().actions.replaceRowIds([{ oldId: "p", row: { id: "px", parent: null, name: "P", n: 1 } }, { oldId: "c", row: { id: "c", parent: "px", name: "C", n: 2 } }]));
+    expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
+    expect(shape()).toEqual(fresh());
+    act(() => state().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    expect(shape()).toEqual(["q:1", "px:1", "c:2"]);
+  });
+
+  it("adopts a row that already names the new id", () => {
+    const { state, shape } = makeFamily({ defaultData: [{ id: "p", parent: null, name: "P", n: 1 }, { id: "c", parent: "px", name: "C", n: 2 }], defaultExpanded: EXPANDED });
+    expect(shape()).toEqual(["p:1", "c:1"]);
+    act(() => state().actions.replaceRowId("p", { id: "px", parent: null, name: "P", n: 1 }));
+    expect(shape()).toEqual(["px:1", "c:2"]);
+  });
+
+  it("keeps the renamed open id through a sync with the same controlled expanded", () => {
+    const expanded: ExpandedState = { mode: "collapsed", ids: ["p"] };
+    const { state, shape, sync } = makeFamily({ expanded, defaultExpanded: undefined });
+    act(() => state().actions.replaceRowIds([{ oldId: "p", row: { id: "px", parent: null, name: "P", n: 1 } }, { oldId: "c", row: { id: "c", parent: "px", name: "C", n: 2 } }]));
+    act(() => sync({ expanded, defaultExpanded: undefined, defaultData: state().data as Row[] }));
+    expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
   });
 });
 

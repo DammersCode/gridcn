@@ -31,6 +31,7 @@ export { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRow
 import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataIndex, touchesViewInputs, type RowIndexCache } from "./row-index";
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
+import { renameExpandedIds } from "./group-state";
 import { groupingOf } from "./group-view";
 import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
@@ -1418,6 +1419,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           (hiddenCheckedRowIds as Set<string>).add(newId);
         }
       }
+      const expanded = s.getParentId && renamed.length > 0 ? renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) : s.expanded;
+      // A new id orphans the rows that name the old one and adopts the rows that name the new one.
+      const reshapesTree = renamed.length > 0 && treeViewActive(s);
       const editingSwap = s.editing ? renamed.find((entry) => entry.oldId === s.editing!.rowId) : undefined;
       const editing = editingSwap && s.editing ? { ...s.editing, rowId: editingSwap.newId } : s.editing;
       const change: DataChange<unknown> = { source: "id-swap", ops: plan.map(({ oldId, row, index }) => ({ type: "update" as const, rowId: oldId, row, prev: s.data[index] })) };
@@ -1436,10 +1440,12 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           flashingCells,
           hiddenCheckedRowIds,
           editing,
+          ...(expanded === s.expanded ? {} : { expanded }),
           ...reconcileAfterWrite(s, nextData, touched),
         }),
       );
-      if (movesPivotRows(s, touched) && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(false));
+      if (reshapesTree && !ctx.disposed) reconcileNow(false);
+      else if (movesPivotRows(s, touched) && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(false));
       saveTracker.publishSaveStatus();
     },
     clearSaveStatus() {
