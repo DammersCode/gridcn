@@ -120,10 +120,15 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   // bail the React Compiler) and read exclusively inside the handlers below.
   const isMacRef = useRef(false);
   const layoutRef = useRef(layout);
+  const pendingScrollRef = useRef<{ coord: ViewCoord; options?: ScrollCellOptions } | null>(null);
   useLayoutEffect(() => {
     isMacRef.current = isMacPlatform();
     layoutRef.current = layout;
-  }, [layout]);
+    const pending = pendingScrollRef.current;
+    if (!pending || layout.rowGeometry !== storeApi.getState().rowGeometry) return;
+    pendingScrollRef.current = null;
+    if (scrollRef.current) scrollCellIntoView(scrollRef.current, pending.coord, layout, pending.options);
+  }, [layout, scrollRef, storeApi]);
 
   // A ref, so a drag re-renders only the selection subscribers. `anchor` is the press row of a marker or checkbox drag:
   // with `pendingOffAnchor` the drag waits until the pointer leaves it, and it decides whether the click after is swallowed.
@@ -340,6 +345,12 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     (coord: ViewCoord, options?: ScrollCellOptions) => {
       const scrollElement = scrollRef.current;
       if (!scrollElement) return;
+      pendingScrollRef.current = null;
+      // A reveal or page change in this tick has a new geometry, but the old content height would clamp the scroll: wait for its commit.
+      if (!options?.withDetail && storeApi.getState().rowGeometry !== layoutRef.current.rowGeometry) {
+        pendingScrollRef.current = { coord, options };
+        return;
+      }
       // A detail that opened in this commit is in the store geometry before the layout ref catches up.
       scrollCellIntoView(scrollElement, coord, options?.withDetail ? { ...layoutRef.current, rowGeometry: storeApi.getState().rowGeometry } : layoutRef.current, options);
     },
