@@ -93,7 +93,7 @@ A sort, a filter, and a page change keep the open rows. A row that leaves `data`
 | <kbd>Escape</kbd> | Inside a detail row | Returns focus to the active cell of the row. The detail row stays open. |
 | <kbd>Mod+Enter</kbd> | Inside a detail row | Closes the detail row and returns focus to the row. |
 
-<kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Windows and Linux and <kbd>Cmd</kbd> on macOS. The keymap action is `toggleDetail`. On a row without a detail row, the grid leaves the key alone. The toggle button is outside the Tab order, so <kbd>Mod+Enter</kbd> is its keyboard path. <kbd>Enter</kbd> and <kbd>F2</kbd> edit the toggle cell as usual.
+<kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Windows and Linux and <kbd>Cmd</kbd> on macOS. The keymap action is `toggleDetail`. On a row without a detail row, the grid leaves the key alone. The toggle button is outside the Tab order, so <kbd>Mod+Enter</kbd> is its keyboard path.
 
 Inside a detail row, the content keeps its keys:
 
@@ -136,7 +136,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 ## Limits [#limits]
 
 - The height comes only from `detailHeight`. The grid never grows a detail row to its content.
-- At most 10,000 row ids differ from `mode`. With more, the grid keeps the first 10,000 and warns once in development.
+- At most 10,000 row ids differ from `mode`. At that count, a toggle of a further row does nothing. A longer `detailExpanded` keeps its first 10,000 ids and warns once in development.
 - Open detail rows count toward the browser height limit. See [Row limits](/docs/performance/row-limits#variable-heights).
 - Export, print, copy, paste, and fill hold data rows only.
 - The tests run in Chromium. Test detail rows in the other browsers that you ship to.
