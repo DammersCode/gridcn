@@ -17,10 +17,7 @@ export function bestMs(fn: () => unknown, runs = 5): number {
   return best;
 }
 
-/**
- * Median over `rounds` of `measure(aMs, bMs)`, where each round times `a` and then `b` once. A hybrid CPU moves a busy
- * process to a slower core after a few seconds, so only a pair from the same round shares a core.
- */
+/** Median of `measure(aMs, bMs)` over rounds that time `a` then `b`; a hybrid CPU moves a busy process to a slower core mid-test. */
 export function pairedMedian(a: () => unknown, b: () => unknown, measure: (aMs: number, bMs: number) => number, rounds = 5): number {
   const results: number[] = [];
   for (let round = 0; round < rounds; round++) {
