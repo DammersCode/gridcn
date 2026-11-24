@@ -41,7 +41,7 @@ The geometry keeps its identity while no height and no view row changes.
 | <span id="nested-grid-events" />Keys, clicks, context menus, and clipboard events of a grid inside a grid or inside a detail element | The outer grid ran its command | The outer grid ignores them | Listen on the nested grid. Use `isOwnEvent` of `data-grid-sdk` in a plugin that owns a root. |
 | <span id="overlay-row-tracks" />Placing a plugin overlay on rows | `rect.y - windowStart + 1` | `ctx.rowTracks(rect)` | Spread each entry into one painted part, or paint with `OverlayRect`. |
 
-An event belongs to the outer grid only when its nearest grid root is the outer root and it did not start inside the outer grid's own detail element. A widget in a detail panel, such as a form field, keeps its keys.
+An event belongs to the outer grid only in two cases. Its nearest grid root must be the outer root. It must also not start inside the detail element of the outer grid. A widget in a detail panel, such as a form field, keeps its keys.
 
 ## Default keys [#default-keys]
 
