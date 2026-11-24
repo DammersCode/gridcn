@@ -26,6 +26,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the group, tree, and detail toggles: the chevron no longer turns under reduced motion, and a focused toggle shows an outline in forced colors mode. A tree toggle that a filter holds open names the reason through the new `labels.grouping.heldOpen`.
 - Fixed a grid inside another grid showing the outer grid's edge shadows at the outer pinned edge.
 - Fixed a 1px strip between the pin-edge shadows and the header or a pinned row band at a fractional display scale, where the last row above a bottom band showed a lighter line. The four shadows now reach 1px under the band.
+- Fixed `withColumnMap` in `data-grid-server-query`: it wrote the operators to the old flat `filterOperators` key, so every mount logged a rename warning. It writes `filter.operators` and keeps the other `filter` members of the column.
 
 ## 2.1.0 - 2026-11-23
 
