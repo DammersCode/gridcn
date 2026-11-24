@@ -253,8 +253,11 @@ export function startRefresh<TData>(list: GroupList<TData>, keep: ReadonlyMap<st
   for (const block of Array.from(list.answered?.keys() ?? [])) if (!keep.has(`${list.id}|${block}`) || !list.blocks.has(block)) list.answered!.delete(block);
 }
 
+type TreeAnswer<TData> = { block: number; rows: readonly (TData | undefined)[]; total: number | undefined; stamp: number; keep: (existing: TData, offset: number) => boolean; warn: (kind: string, message: string) => void };
+
 /** Lands a block of a tree list; without `total` the count follows {@link countFromAnswers}, so the landing order never matters. */
-export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[], total: number | undefined, stamp: number, keep: (existing: TData, offset: number) => boolean, warn: (kind: string, message: string) => void): void {
+export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<TData>, answer: TreeAnswer<TData>): void {
+  const { block, rows, total, stamp, keep, warn } = answer;
   let count = total;
   if (count === undefined) {
     warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");

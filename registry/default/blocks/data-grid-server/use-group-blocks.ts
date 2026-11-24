@@ -295,7 +295,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
     const rows = displaced.size === 0 || guarded === null ? pushed : pushed.map((row, index) => (row !== undefined && guarded.has(idOf(row, range.start + index)) ? ((displaced.get(idOf(row, range.start + index)) as TData | undefined) ?? row) : row));
     const keep = (existing: TData, offset: number) => guarded?.has(idOf(existing, offset)) === true;
-    if (store.tree) landTreeAnswer(store, list, flight.block, rows, count, stamp, keep, warn);
+    if (store.tree) landTreeAnswer(store, list, { block: flight.block, rows, total: count, stamp, keep, warn });
     else landRows(store, list, flight.block, rows, count, stamp, keep);
     if (store.tree) landTreeRows(list, rows, range.start);
     if (getEngine().flight.size === 0) for (const id of displaced.keys()) if (!protectedRows()?.has(id) && !heldEdits.has(id)) displaced.delete(id);

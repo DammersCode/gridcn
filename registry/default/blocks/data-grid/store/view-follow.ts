@@ -8,6 +8,16 @@ import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-
 import { viewRowOfSurvivingParent } from "./view-shape";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 
+/** The row channel and the rebuilt view it moves into; `sameRecords` keeps data indices as identity. */
+export type CarryRowsInput = {
+  rows: CompactSelectionLike;
+  viewIndex: readonly number[];
+  data: readonly unknown[];
+  getRowId: (row: unknown, index: number) => string;
+  sameRecords: boolean;
+  visibleOnly: () => CompactSelectionLike;
+};
+
 /** One store's view-follow helpers: they carry the open edit, the cursor, and the selection into a rebuilt view. */
 export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenCheckedIgnored: (reason: string) => void) {
   let warnedHiddenCheckedCap = false;
@@ -81,15 +91,8 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
     return row === active.row && col === active.col ? active : { row, col };
   };
   /** The row channel and the hidden set carried into a rebuilt view; `visibleOnly` computes the channel when the hidden set is off. */
-  const carryRows = (
-    s: DataGridStoreState,
-    rows: CompactSelectionLike,
-    viewIndex: readonly number[],
-    data: readonly unknown[],
-    getRowId: (row: unknown, index: number) => string,
-    sameRecords: boolean,
-    visibleOnly: () => CompactSelectionLike,
-  ): { rows: CompactSelectionLike; hiddenCheckedRowIds: ReadonlySet<string>; allMatching: boolean } => {
+  const carryRows = (s: DataGridStoreState, next: CarryRowsInput): { rows: CompactSelectionLike; hiddenCheckedRowIds: ReadonlySet<string>; allMatching: boolean } => {
+    const { rows, viewIndex, data, getRowId, sameRecords, visibleOnly } = next;
     if (!hiddenCheckedRowsActive(s)) return { rows: visibleOnly(), hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching };
     const carried = carryCheckedRows({
       rows,
@@ -169,7 +172,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
         base = { ...base, current: { ...current, cell: followed } };
       }
     }
-    const carried = carryRows(s, base.rows, viewIndex, data, getRowId, sameRecords, () => remapRowChannel(base.rows, s.viewIndex, viewIndex, toNextDataRow));
+    const carried = carryRows(s, { rows: base.rows, viewIndex, data, getRowId, sameRecords, visibleOnly: () => remapRowChannel(base.rows, s.viewIndex, viewIndex, toNextDataRow) });
     const { rows, hiddenCheckedRowIds, allMatching } = carried;
     const columns = remapColumnChannel(base.columns, s.visibleColumns, visibleColumns);
     const selection = rows === base.rows && columns === base.columns ? base : { ...base, rows, columns };
