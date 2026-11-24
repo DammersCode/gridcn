@@ -28,7 +28,7 @@ import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown } from "./po
 import { type RowRangeGesture } from "../selection/row-range-gesture";
 import { getInternalActions } from "../store/internal-actions";
 import { dispatchGridAction, hasActivateCell } from "./dispatch-grid-action";
-import { pointerToCell, pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
+import { pointerToCell, pointerToCoord, scrollCellIntoView, type InteractionLayout, type ScrollCellOptions } from "./pointer-geometry";
 import { useGridKeyDown } from "./use-grid-keydown";
 import { useTouchPress } from "./use-touch-press";
 import { useClickOutsideClear } from "./use-click-outside-clear";
@@ -105,7 +105,7 @@ export type GridInteractionHandlers = {
    * programmatically, e.g. `data-grid-toolbar`'s search next/prev — never `scrollIntoView`
    * (see {@link scrollCellIntoView}'s own doc for why).
    */
-  scrollCellIntoView: (coord: ViewCoord) => void;
+  scrollCellIntoView: (coord: ViewCoord, options?: ScrollCellOptions) => void;
 };
 
 /**
@@ -344,12 +344,13 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   );
 
   const scrollActiveCellIntoView = useCallback(
-    (coord: ViewCoord) => {
+    (coord: ViewCoord, options?: ScrollCellOptions) => {
       const scrollElement = scrollRef.current;
       if (!scrollElement) return;
-      scrollCellIntoView(scrollElement, coord, layoutRef.current);
+      // A detail that opened in this commit is in the store geometry before the layout ref catches up.
+      scrollCellIntoView(scrollElement, coord, options?.withDetail ? { ...layoutRef.current, rowGeometry: storeApi.getState().rowGeometry } : layoutRef.current, options);
     },
-    [scrollRef],
+    [scrollRef, storeApi],
   );
 
   const markSelectionPointer = useCallback(

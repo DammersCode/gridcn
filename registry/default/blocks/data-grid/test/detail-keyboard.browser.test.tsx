@@ -394,6 +394,44 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
     expect(api.store.getState().detailExpanded).toEqual({ mode: "collapsed", ids: [] });
   });
 
+  it("scrolls a detail opened by keyboard on the last visible row into view", async () => {
+    await mount();
+    const last = 11;
+    expect(box(rowAt(last)).bottom).toBeLessThanOrEqual(box(root()).bottom);
+    await openByKeyboard(last);
+    await settle();
+    expect(box(detailRow(`row-${last}`)!).bottom).toBeLessThanOrEqual(box(root()).bottom + 1);
+    expect(document.activeElement).toBe(detailCell(`row-${last}`));
+  });
+
+  it("scrolls a detail opened by keyboard on the last row of the grid into view", async () => {
+    await mount();
+    root().scrollTop = root().scrollHeight;
+    await settle();
+    await openByKeyboard(19);
+    await settle();
+    expect(box(detailRow("row-19")!).bottom).toBeLessThanOrEqual(box(root()).bottom + 1);
+  });
+
+  it("shows the top of a keyboard-opened detail taller than the viewport", async () => {
+    await mount({ detailHeight: 900 });
+    // row 12 is cut by the viewport bottom
+    await openByKeyboard(12);
+    await settle();
+    const detailTop = box(detailRow("row-12")!).top;
+    expect(detailTop).toBeGreaterThanOrEqual(box(root()).top);
+    expect(detailTop).toBeLessThan(box(root()).bottom);
+  });
+
+  it("does not scroll when a press on the toggle opens a detail", async () => {
+    await mount();
+    root().scrollTop = 0;
+    await userEvent.click(cellAt(11, "c0").querySelector<HTMLElement>("[data-grid-detail-toggle]")!);
+    await expect.poll(() => detailRow("row-11")).not.toBeNull();
+    await settle();
+    expect(root().scrollTop).toBe(0);
+  });
+
   it("keeps the detail state in aria-expanded on a tree leaf that shares the toggle column", async () => {
     const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
     await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent, defaultExpanded: { mode: "expanded", ids: [] } } as never);
