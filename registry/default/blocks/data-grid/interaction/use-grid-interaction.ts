@@ -11,9 +11,9 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { type ViewCoord, type GridAction } from "../types";
-import type { DataGridStoreState, SelectionPointer } from "../store/types";
-import { isMacPlatform, isPrintableKey, matchKeymap, type KeymapEvent } from "../keyboard";
+import { type ViewCoord } from "../types";
+import type { SelectionPointer } from "../store/types";
+import { isMacPlatform } from "../keyboard";
 import type { Keymap } from "../types";
 import { safeSetPointerCapture } from "./safe-set-pointer-capture";
 import { useDataGridActions, useDataGridStoreApi } from "../store";
@@ -22,33 +22,20 @@ import {
   AUTO_SCROLL_ZONE,
   applyInlineScrollDelta,
   inlineAutoScrollStep,
-  visualArrowKey,
 } from "../virtualization/direction";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
-import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown, wasPortaledPointerDown } from "./portaled-events";
+import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown } from "./portaled-events";
 import { type RowRangeGesture } from "../selection/row-range-gesture";
 import { getInternalActions } from "../store/internal-actions";
-import { stepColumn } from "../store/group-positions";
-import { isComposingKey } from "./is-composing-key";
-import { createLongPressTimer, isDoubleTap, isTap, movedBeyondSlop, type TapSample } from "./touch-gestures";
-import { dispatchGridAction, hasActivateCell, hasCellSelection } from "./dispatch-grid-action";
+import { dispatchGridAction, hasActivateCell } from "./dispatch-grid-action";
 import { pointerToCell, pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
-import { GROUP_ROW_ACTIONS, isFromEditorInput, offersHierarchyAction } from "./event-ownership";
+import { useGridKeyDown } from "./use-grid-keydown";
+import { useTouchPress } from "./use-touch-press";
+import { useClickOutsideClear } from "./use-click-outside-clear";
 
 export { dispatchGridAction, jumpToDataBoundary, type JumpDirection } from "./dispatch-grid-action";
 export { pointerToCoord, type InteractionLayout } from "./pointer-geometry";
 
-const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
-
-/** A Tab bound to a move at the first or last column leaves the grid, so a remapped Tab never traps the keyboard. */
-function leavesGridOnTab(action: GridAction, key: string, state: DataGridStoreState): boolean {
-  if (key !== "Tab" || !state.activeCell) return false;
-  const dx = action === "moveRight" || action === "moveRightKeepSelection" ? 1 : action === "moveLeft" || action === "moveLeftKeepSelection" ? -1 : 0;
-  const { col, row } = state.activeCell;
-  return dx !== 0 && stepColumn(state, row, col, dx) === col;
-}
-
-const KEEP_RANGE_SURFACES = (["cellEditor", "headerFilterPopup", "headerMenuPopup", "findReplacePanel", "commentsPopup", "contextMenu"] as const).map((name) => gridAttrSelector(name)).join(", ");
 /** Options for {@link useGridInteraction}. */
 export type UseGridInteractionOptions = {
   scrollRef: RefObject<HTMLElement | null>;
@@ -372,143 +359,10 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     [storeApi],
   );
 
-  const lastKeyEvent = useRef<Event | null>(null);
-  const onKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLElement>) => {
-      // A key from a nested grid or this grid's detail is theirs; portaled editor keys go on to the edit checks below.
-      if (isComposingKey(event) || isForeignEvent(event)) return;
-      if (!MODIFIER_KEYS.has(event.key)) markSelectionPointer("keyboard");
-      // Base UI mounts its popup container through a React portal, so React dispatches a popup keydown twice.
-      if (lastKeyEvent.current === event.nativeEvent) return;
-      lastKeyEvent.current = event.nativeEvent;
+  const onKeyDown = useGridKeyDown({ scrollRef, keymap, isMacRef, layoutRef, pendingActionFrameRef, markSelectionPointer, scrollActiveCellIntoView });
 
-      const target = event.target as HTMLElement | null;
-      const fromEditorInput = isFromEditorInput(event);
-
-      const state = storeApi.getState();
-      const editing = state.editing;
-
-      // Arrow keys move VISUALLY: under RTL, ArrowRight goes to the next column on the screen,
-      // which is the PREVIOUS column index. Swapping the KEY here — the one place a key becomes
-      // an action — is what lets every navigation helper, and any consumer's custom keymap, stay
-      // written in logical terms (moveLeft/moveRight/extendLeft/jumpLeft). Tab/Shift+Tab are not
-      // swapped: they are already reading-order logical. Home/End need no swap either, since
-      // moveRowStart/moveRowEnd are logically named and "row start" is column 0 in both directions.
-      const keymapEvent: KeymapEvent = {
-        key: visualArrowKey(event.key, layoutRef.current.direction ?? "ltr"),
-        ctrlKey: event.ctrlKey,
-        metaKey: event.metaKey,
-        shiftKey: event.shiftKey,
-        altKey: event.altKey,
-        altGraph: event.getModifierState?.("AltGraph"),
-      };
-
-      const dispatch = (action: GridAction) =>
-        leavesGridOnTab(action, event.key, storeApi.getState()) ||
-        dispatchGridAction({
-          action,
-          actions,
-          storeApi,
-          scrollRef,
-          scrollCellIntoView: scrollActiveCellIntoView,
-          triggerKey: isPrintableKey(keymapEvent, isMacRef.current) ? keymapEvent.key : undefined,
-          preventDefault: () => event.preventDefault(),
-          headerColumnId: target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"],
-          pendingFrameRef: pendingActionFrameRef,
-        });
-
-      // While a session is open the editor owns the built-in keys; only editor-scoped commands dispatch.
-      if (editing || fromEditorInput) {
-        const commands = state.commands;
-        if (editing && commands) {
-          const action = matchKeymap(keymapEvent, keymap, isMacRef.current, (a) => {
-            const scope = commands[a]?.scope;
-            return scope === "editing" || scope === "always";
-          });
-          if (action !== null) dispatch(action);
-        }
-        return;
-      }
-
-      const commands = state.commands;
-      // An innermost pivot row never opens, so Enter falls to `edit`, which it refuses, and the arrows move.
-      const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a)) && commands?.[a]?.scope !== "editing";
-      // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
-      const action =
-        matchKeymap(keymapEvent, keymap, isMacRef.current, offered) ??
-        (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
-
-      if (action) dispatch(action);
-    },
-    [actions, keymap, markSelectionPointer, scrollActiveCellIntoView, scrollRef, storeApi],
-  );
-
-  const touchTeardownRef = useRef<(() => void) | null>(null);
-  const lastTapRef = useRef<TapSample | null>(null);
   const pressedCoordRef = useRef<ViewCoord | null>(null);
-
-  const endTouchPress = useCallback(() => {
-    touchTeardownRef.current?.();
-    touchTeardownRef.current = null;
-  }, []);
-  useEffect(() => endTouchPress, [endTouchPress]);
-
-  // A touch press resolves on release: the document listeners live only for the press, no pointer
-  // capture is taken (native pan stays in charge), and a pan, cancel, second finger, or unmount ends it.
-  const beginTouchPress = useCallback(
-    (event: ReactPointerEvent<HTMLElement>, spec: { tapKey: string; onTap: (doubleTap: boolean) => void; onLongPress?: () => void }) => {
-      if (touchTeardownRef.current) {
-        endTouchPress();
-        lastTapRef.current = null;
-        return;
-      }
-      const { pointerId } = event;
-      const start = { x: event.clientX, y: event.clientY, time: event.timeStamp };
-      const press = { fired: false };
-      const longPress = spec.onLongPress
-        ? createLongPressTimer(() => {
-            press.fired = true;
-            spec.onLongPress?.();
-          })
-        : null;
-      const onMove = (e: PointerEvent) => {
-        if (e.pointerId === pointerId && movedBeyondSlop(start, { x: e.clientX, y: e.clientY })) endTouchPress();
-      };
-      const onLost = (e: PointerEvent) => {
-        if (e.pointerId === pointerId) endTouchPress();
-      };
-      const onEnd = (e: PointerEvent) => {
-        if (e.pointerId !== pointerId) return;
-        endTouchPress();
-        // A long press is not a click: the click after its release must not sort, toggle, or select.
-        if (press.fired && e.type === "pointerup") swallowNextClick();
-        if (press.fired || e.type !== "pointerup") return;
-        const end = { x: e.clientX, y: e.clientY, time: e.timeStamp };
-        if (isTap(start, end)) {
-          const tap: TapSample = { ...end, key: spec.tapKey };
-          const doubleTap = isDoubleTap(lastTapRef.current, tap);
-          lastTapRef.current = doubleTap ? null : tap;
-          spec.onTap(doubleTap);
-        }
-      };
-      const onBlur = () => endTouchPress();
-      document.addEventListener("pointermove", onMove);
-      document.addEventListener("pointerup", onEnd);
-      document.addEventListener("pointercancel", onEnd);
-      document.addEventListener("lostpointercapture", onLost);
-      window.addEventListener("blur", onBlur);
-      touchTeardownRef.current = () => {
-        longPress?.cancel();
-        document.removeEventListener("pointermove", onMove);
-        document.removeEventListener("pointerup", onEnd);
-        document.removeEventListener("pointercancel", onEnd);
-        document.removeEventListener("lostpointercapture", onLost);
-        window.removeEventListener("blur", onBlur);
-      };
-      longPress?.arm();
-    },
-    [endTouchPress, swallowNextClick],
-  );
+  const beginTouchPress = useTouchPress(swallowNextClick);
 
   const openContextMenuFromPress = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
@@ -822,43 +676,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   useEffect(() => stopAutoScrollLoop, [stopAutoScrollLoop]);
 
-  // Click-outside clears the cell range and columns, never the checked rows; attached only while one exists.
-  useEffect(() => {
-    let attached = false;
-    let deferredClear: ReturnType<typeof setTimeout> | undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      const target = event.target as Element | null;
-      if (!target || !(target instanceof Element)) return;
-      if (scrollRef.current?.contains(target)) return;
-      if (target.closest(KEEP_RANGE_SURFACES)) return;
-      if (!storeApi.getState().editing) {
-        actions.clearCellSelection();
-        return;
-      }
-      // a portaled editor without the marker attribute reaches React after this capture listener
-      clearTimeout(deferredClear);
-      deferredClear = setTimeout(() => {
-        if (!wasPortaledPointerDown(event)) actions.clearCellSelection();
-      }, 0);
-    };
-    const setAttached = (attach: boolean) => {
-      if (attach === attached) return;
-      if (attach) document.addEventListener("pointerdown", onPointerDown, true);
-      else document.removeEventListener("pointerdown", onPointerDown, true);
-      attached = attach;
-    };
-    setAttached(hasCellSelection(storeApi.getState().selection));
-    const unsubscribe = storeApi.subscribe((state, prevState) => {
-      if (state.selection === prevState.selection) return;
-      setAttached(hasCellSelection(state.selection));
-    });
-    return () => {
-      unsubscribe();
-      clearTimeout(deferredClear);
-      setAttached(false);
-    };
-  }, [actions, scrollRef, storeApi]);
+  useClickOutsideClear(scrollRef);
 
   return useMemo(
     () => ({
