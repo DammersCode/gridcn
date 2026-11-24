@@ -9,14 +9,12 @@ export interface TreeIndex {
   readonly childList: Int32Array;
 }
 
-export interface TreeIndexOptions<TData> {
+interface TreeIndexOptions<TData> {
   /** The row index cache: first row wins a duplicate id. */
   idToIndex: ReadonlyMap<string, number>;
   getParentId: (row: TData, index: number) => string | null | undefined;
   warnOnce: (key: string, message: string) => void;
 }
-
-export const childrenOf = (tree: TreeIndex, index: number): Int32Array => tree.childList.subarray(tree.childStart[index], tree.childStart[index + 1]);
 
 /** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent and a cycle warn: a missing parent is normal after a delete or a streamed child. */
 export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], options: TreeIndexOptions<TData>): TreeIndex {

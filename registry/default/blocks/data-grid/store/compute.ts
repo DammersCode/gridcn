@@ -473,13 +473,6 @@ export function windowView(full: number[], window: ViewWindow, prev?: readonly n
  */
 export const INCREMENTAL_VIEW_ASSERT_RATE = 0.05;
 
-let incrementalAssertRate = INCREMENTAL_VIEW_ASSERT_RATE;
-
-/** @internal test seam: forces the sampled dev assertion always on (1) or off (0). */
-export function setIncrementalAssertRate(rate: number): void {
-  incrementalAssertRate = rate;
-}
-
 /**
  * Maintains `prevViewIndex` across a value patch that touched `touchedRows` (data indices) without
  * re-sorting every row: each touched row is pulled out, re-tested for filter membership, and
@@ -503,7 +496,7 @@ export function incrementalViewIndex(
   const opts = { sorts: sortState, filters: filterState };
   const result = withSortLocale(sortLocale, () => updateViewIndex(prevViewIndex, touchedRows, accessor, opts));
   if (result.viewIndex === null) return null;
-  if (isDev() && Math.random() < incrementalAssertRate) {
+  if (isDev() && Math.random() < INCREMENTAL_VIEW_ASSERT_RATE) {
     const reference = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, opts));
     if (!sameElements(result.viewIndex, reference)) {
       console.error(

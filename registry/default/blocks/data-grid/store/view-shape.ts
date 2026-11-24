@@ -3,7 +3,7 @@ import { groupViewShape } from "./group-positions";
 import { groupIndexAt, groupLayoutOfView, registerGroupLayout } from "./view-rows";
 
 /** What a view shape reads from the store next to the view. */
-export type ViewShapeState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
+type ViewShapeState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
 
 /** The row hierarchy of a view: ARIA, the cursor remap, and paging read it. Levels and positions count from 1. */
 export type ViewShape = {

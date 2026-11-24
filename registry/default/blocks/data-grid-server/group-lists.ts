@@ -28,7 +28,7 @@ export type PivotGroupRow = ServerGroupRow & { cells?: Float64Array };
 export type PivotHold = { layout: ServerPivotLayout | null; ids: readonly string[]; pending: boolean };
 
 /** The row ids and open parents of a tree store: every list holds rows, and an open row shows the list `tree:<row id>`. */
-export type TreeHold<TData> = { idOf: (row: TData, offset: number) => string; isOpen: (rowId: string) => boolean };
+type TreeHold<TData> = { idOf: (row: TData, offset: number) => string; isOpen: (rowId: string) => boolean };
 
 /** Every list of an open or loaded group, by group id. `pivot` is present only under pivot, `tree` only for a tree. */
 export type GroupStore<TData> = { groupBy: readonly string[]; blockSize: number; lists: Map<string, GroupList<TData>>; leafCount: number | null; pivot?: PivotHold; tree?: TreeHold<TData> };
