@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { cellTypes } from "../cell-types/cell-types";
 import type { ExpandedState } from "../group-types";
-import { buildTreeIndex } from "../store/tree-index";
-import type { FilterSpec, SortSpec } from "../types";
-import type { CellAccessor } from "./build-view-index";
-import { buildTreeView, type TreeSiblingsOptions } from "./build-tree-view";
+import { textAccessorFor } from "../store/text-accessor";
+import { buildTreeIndex, type TreeIndex } from "../store/tree-index";
+import type { AnyColumnDef } from "../store/types";
+import type { CellType, FilterSpec, SortSpec } from "../types";
+import { buildViewIndex, type CellAccessor } from "./build-view-index";
+import { buildTreeSiblings, buildTreeView, type TreeSiblingsOptions } from "./build-tree-view";
 
 type Row = { id: string; parent: string | null; name: string; rank: number };
 
@@ -141,5 +144,85 @@ describe("buildTreeView", () => {
     const { view } = build(chain, EXPANDED);
     expect(view.viewIndex).toHaveLength(depth);
     expect(view.level[depth - 1]).toBe(depth);
+  });
+});
+
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type RandomRow = { id: string; parent: string | null; name: string | null; int: number | null; mixed: unknown; tag: number };
+
+function randomTree(count: number, seed: number): RandomRow[] {
+  const rand = seededRandom(seed);
+  const names = ["anna", "Ben", "carla", "", "dave", "Émile", "emile", "item-10", "item-9"];
+  return Array.from({ length: count }, (_, i) => {
+    const n = rand();
+    return {
+      id: `n${i}`,
+      parent: i === 0 || rand() < 0.15 ? null : `n${Math.floor(rand() * i)}`,
+      name: n < 0.05 ? null : names[Math.floor(rand() * names.length)]!,
+      int: n < 0.08 ? null : Math.floor(rand() * 40) - 10,
+      mixed: n < 0.1 ? null : n < 0.3 ? Math.floor(rand() * 9) : names[Math.floor(rand() * names.length)],
+      tag: Math.floor(rand() * 3),
+    };
+  });
+}
+
+const randomColumns = [
+  { id: "name", header: "Name", accessorKey: "name", type: "text" },
+  { id: "int", header: "Int", accessorKey: "int", type: "number" },
+  { id: "mixed", header: "Mixed", accessorKey: "mixed" },
+  { id: "tag", header: "Tag", accessorKey: "tag", sortCompare: (a: unknown, b: unknown) => (a as RandomRow).tag - (b as RandomRow).tag },
+] as AnyColumnDef[];
+
+/** The sibling lists as a sort of every row built them: all rows sorted, then the kept ones bucketed by parent. */
+function fullSortSiblings(rows: readonly RandomRow[], accessor: CellAccessor, tree: TreeIndex, sorts: SortSpec[], filters: FilterSpec[]): number[][] {
+  const n = rows.length;
+  const kept = new Uint8Array(n);
+  for (const match of buildViewIndex(n, accessor, { sorts: [], filters })) {
+    kept[match] = 1;
+    for (let ancestor = tree.parentIndex[match]!; ancestor !== -1 && kept[ancestor] === 0; ancestor = tree.parentIndex[ancestor]!) kept[ancestor] = 1;
+  }
+  const buckets = Array.from({ length: n + 1 }, () => [] as number[]);
+  for (const row of buildViewIndex(n, accessor, { sorts, filters: [] })) {
+    const parent = tree.parentIndex[row]!;
+    if (kept[row] === 1) buckets[parent === -1 ? n : parent]!.push(row);
+  }
+  return buckets;
+}
+
+describe("buildTreeSiblings under a filter", () => {
+  const sortSets: SortSpec[][] = [
+    [{ columnId: "name", direction: "asc" }],
+    [{ columnId: "int", direction: "desc" }],
+    [{ columnId: "mixed", direction: "asc" }],
+    [{ columnId: "tag", direction: "desc" }, { columnId: "name", direction: "asc" }],
+    [{ columnId: "tag", direction: "asc" }, { columnId: "int", direction: "asc" }],
+  ];
+
+  it("orders the kept rows exactly as a sort of every row did, below and above the keyed-sort threshold", () => {
+    for (const seed of [1, 2, 3]) {
+      const rows = randomTree(1200, seed);
+      const accessor = textAccessorFor(randomColumns, rows, cellTypes as unknown as Record<string, CellType>);
+      const idToIndex = new Map(rows.map((r, i) => [r.id, i]));
+      const tree = buildTreeIndex(rows, { idToIndex, getParentId: (r) => r.parent, warnOnce: () => {} });
+      // The thresholds keep from a few rows to most of them, so the kept count straddles the keyed-sort threshold.
+      for (const threshold of [-9, -5, 0, 10, 25]) {
+        const filters: FilterSpec[] = [{ columnId: "int", operator: "lt", value: String(threshold) }];
+        for (const sorts of sortSets) {
+          const { start, list } = buildTreeSiblings(rows, accessor, tree, { sorts, filters });
+          const actual = Array.from({ length: rows.length + 1 }, (_, slot) => Array.from(list.subarray(start[slot]!, start[slot + 1]!)));
+          expect(actual, `seed ${seed}, int < ${threshold}, ${JSON.stringify(sorts)}`).toEqual(fullSortSiblings(rows, accessor, tree, sorts, filters));
+        }
+      }
+    }
   });
 });
