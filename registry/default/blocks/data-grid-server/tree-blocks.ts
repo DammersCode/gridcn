@@ -1,0 +1,25 @@
+import { isDev, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { GroupList, GroupStore } from "./group-lists";
+import { checkTreeShift, clearKeptElsewhere, landTreeAnswer } from "./tree-lists";
+
+type Rows<TData> = readonly (TData | undefined)[];
+type Warn = (kind: string, message: string) => void;
+
+export const EMPTY_TREE: ServerTreeLayout = { level: new Int32Array(0), posInSet: new Int32Array(0), setSize: new Int32Array(0), expandable: new Uint8Array(0), expanded: new Uint8Array(0), parentViewRow: new Int32Array(0), childCount: new Int32Array(0), status: [] };
+
+/** Readies a tree list for an answer: clears an open parent that moved in from another list; the failure for rows that shifted twice. */
+export function checkTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: Rows<TData>, start: number): Error | null {
+  clearKeptElsewhere(store, list, rows, start);
+  return checkTreeShift(store, list, block, rows) === "failed" ? new TypeError("fetchRows answered tree rows that shifted twice since the last reload; make the row order of each list total") : null;
+}
+
+type TreeBlock<TData> = { block: number; rows: Rows<TData>; start: number; total: number | undefined; stamp: number; keep: (existing: TData, offset: number) => boolean; warn: Warn; getParentId?: (row: TData, index: number) => string | null | undefined };
+
+/** Lands a block of a tree list and counts the leaves from the top list; in development, warns on a row filed under another parent than the requested one. */
+export function landTreeBlock<TData>(store: GroupStore<TData>, list: GroupList<TData>, answer: TreeBlock<TData>): void {
+  const { rows, start, warn, getParentId } = answer;
+  landTreeAnswer(store, list, answer);
+  if (list.id === "") store.leafCount = list.count;
+  if (!isDev() || !getParentId) return;
+  if (rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent");
+}

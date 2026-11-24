@@ -2086,6 +2086,11 @@
           "target": "components/data-grid-server/tree-lists.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid-server/tree-blocks.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-server/tree-blocks.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid-server/group-pages.ts",
           "type": "registry:component",
           "target": "components/data-grid-server/group-pages.ts"

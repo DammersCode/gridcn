@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { COLLAPSED, expandedTest, groupIdOf, holeRowId, isDev, normalizeExpanded, pivotSorts, type ExpandedState, type ServerGroupLayout, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { COLLAPSED, expandedTest, holeRowId, isDev, normalizeExpanded, pivotSorts, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, createGroupStore, evictBlock, evictPivotCells, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
 import { assertRowIdsNotReserved, readGroupsAnswer } from "./read-groups-answer";
 import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerRowsRequest, type WithRowId } from "./read-answer";
 import { unionIds, useRefreshGuard } from "./refresh-guard";
-import { groupSaveScope } from "./group-save-scope";
+import { groupListsAbove, groupSaveScope } from "./group-save-scope";
 import { useSaveRefresh, type SaveRefreshPolicy, type SaveRefreshReport } from "./save-refresh";
-import { checkTreeShift, clearKeptElsewhere, clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, landTreeAnswer, latestFailures, startRefresh, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
+import { clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, latestFailures, startRefresh, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
+import { checkTreeAnswer, EMPTY_TREE, landTreeBlock } from "./tree-blocks";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, positiveInteger } from "./scroll-core";
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
@@ -67,7 +68,6 @@ type Engine<TData> = ReturnType<typeof createEngine<TData>>;
 type ViewState<TData> = GroupView<TData> & { loading: boolean; groupCount: number | null; pivotHold?: PivotHold; laidFor?: readonly string[]; held?: true };
 
 const emptyView = <TData,>(): ViewState<TData> => ({ data: [], slots: [], owners: [], offsets: [], leafCount: 0, holes: 0, loading: false, groupCount: null });
-const EMPTY_TREE: ServerTreeLayout = { level: new Int32Array(0), posInSet: new Int32Array(0), setSize: new Int32Array(0), expandable: new Uint8Array(0), expanded: new Uint8Array(0), parentViewRow: new Int32Array(0), childCount: new Int32Array(0), status: [] };
 
 const pivotOf = <TData,>(store: GroupStore<TData>) => (store.pivot?.layout ? { pivotHold: store.pivot } : null);
 
@@ -289,15 +289,14 @@ export function useGroupBlocks<TData, TCursor = never>(
     const { heldEdits } = getEngine();
     const guarded = unionIds(unionIds(unionIds(flight.ids, savedSince(flight.mark)), protectedRows()), heldEdits.size > 0 ? heldEdits : null);
     const count = typeof read.totalRowCount === "number" ? read.totalRowCount : undefined;
-    if (store.tree) clearKeptElsewhere(store, list, read.rows, range.start);
-    if (store.tree && checkTreeShift(store, list, flight.block, read.rows) === "failed") return new TypeError("fetchRows answered tree rows that shifted twice since the last reload; make the row order of each list total");
+    const shifted = store.tree ? checkTreeAnswer(store, list, flight.block, read.rows, range.start) : null;
+    if (shifted) return shifted;
     const { displaced } = getEngine();
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
     const rows = displaced.size === 0 || guarded === null ? pushed : pushed.map((row, index) => (row !== undefined && guarded.has(idOf(row, range.start + index)) ? ((displaced.get(idOf(row, range.start + index)) as TData | undefined) ?? row) : row));
     const keep = (existing: TData, offset: number) => guarded?.has(idOf(existing, offset)) === true;
-    if (store.tree) landTreeAnswer(store, list, { block: flight.block, rows, total: count, stamp, keep, warn });
+    if (store.tree) landTreeBlock(store, list, { block: flight.block, rows, start: range.start, total: count, stamp, keep, warn, getParentId: live.current.options.getParentId });
     else landRows(store, list, flight.block, rows, count, stamp, keep);
-    if (store.tree) landTreeRows(list, rows, range.start);
     if (getEngine().flight.size === 0) for (const id of displaced.keys()) if (!protectedRows()?.has(id) && !heldEdits.has(id)) displaced.delete(id);
     return null;
   };
@@ -328,13 +327,6 @@ export function useGroupBlocks<TData, TCursor = never>(
     }
     pruneSaves([...getEngine().flight.values()].reduce<number | null>((oldest, { mark }) => (oldest === null || mark < oldest ? mark : oldest), null));
     schedulePublish();
-  };
-
-  const landTreeRows = (list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number) => {
-    if (list.id === "") getEngine().store!.leafCount = list.count;
-    const { getParentId } = live.current.options;
-    if (!isDev() || !getParentId) return;
-    if (rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent");
   };
 
   const fetchBlock = (list: GroupList<TData>, block: number) => {
@@ -471,18 +463,13 @@ export function useGroupBlocks<TData, TCursor = never>(
     const total = report.saved + report.rejected + report.failed;
     const scope = report.rejected + report.failed > 0 || total > report.changes.length ? "all" : groupSaveScope(report.changes, live.current.spec);
     if (!store || scope === "all") return refreshFor("save");
-    if (store.tree) return refreshTreeLists(store, report);
-    if (scope === "none") return;
+    if (!store.tree && scope === "none") return;
     const index = engine.idIndex ?? indexRows(store, idOf);
     engine.idIndex = index;
-    const above = new Set<string>();
-    for (const rowId of scope.rowIds) {
-      const at = index.get(rowId);
-      if (!at) return refreshFor("save");
-      for (let depth = 0; depth < at.list.path.length; depth++) above.add(depth === 0 ? "" : groupIdOf(at.list.path.slice(0, depth)));
-    }
+    const lists = store.tree ? treeSaveLists(report.changes as DataChange<TData>[], index, (row, rowId) => live.current.options.getParentId?.(row, index.get(rowId)?.offset ?? 0) || null) : groupListsAbove(scope, index);
+    if (lists === "all") return refreshFor("save");
     engine.reason = "save";
-    for (const id of above) for (const block of store.lists.get(id)?.blocks.keys() ?? []) engine.stale.add(`${id}|${block}`);
+    for (const id of lists) for (const block of store.lists.get(id)?.blocks.keys() ?? []) engine.stale.add(`${id}|${block}`);
     pump();
   };
 
@@ -520,16 +507,6 @@ export function useGroupBlocks<TData, TCursor = never>(
     }
     pump();
     schedulePublish();
-  };
-
-  const refreshTreeLists = (store: GroupStore<TData>, report: SaveRefreshReport) => {
-    const index = getEngine().idIndex ?? indexRows(store, idOf);
-    getEngine().idIndex = index;
-    const lists = treeSaveLists(report.changes as DataChange<TData>[], index, (row, rowId) => live.current.options.getParentId?.(row, index.get(rowId)?.offset ?? 0) || null);
-    if (lists === "all") return refreshFor("save");
-    getEngine().reason = "save";
-    for (const id of lists) for (const block of store.lists.get(id)?.blocks.keys() ?? []) getEngine().stale.add(`${id}|${block}`);
-    pump();
   };
 
   const retryFailed = (listId?: string) => {
