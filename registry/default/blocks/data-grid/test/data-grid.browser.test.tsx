@@ -590,7 +590,7 @@ describe("DataGrid in a real browser", () => {
       expect(activeRect.bottom).toBeLessThanOrEqual(gridRect.bottom + 1);
     });
 
-    it("mod+Enter scrolls the active cell into view without moving it", async () => {
+    it("mod+Backspace scrolls the active cell into view without moving it", async () => {
       await renderGrid(200);
       await expect.element(page.getByRole("grid")).toBeInTheDocument();
       const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
@@ -601,7 +601,7 @@ describe("DataGrid in a real browser", () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       expect(grid.scrollTop).toBeGreaterThan(0);
 
-      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", ctrlKey: true, bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 200));
 
       expect(grid.scrollTop).toBe(0);

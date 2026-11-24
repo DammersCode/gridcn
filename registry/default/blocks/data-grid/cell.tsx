@@ -28,7 +28,9 @@ import { cellTypes as defaultCellTypes } from "./cell-types/cell-types";
 import { resolveColumnValidate } from "./cell-types/capabilities";
 import { useAsyncValidate } from "./interaction/use-async-validate";
 import { EditingCellTypeContext } from "./interaction/editing-cell-type";
-import { isCellEditorEvent, isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
+import { isCellEditorEvent, isPortaledEvent } from "./interaction/portaled-events";
+import { closestGridRoot } from "./interaction/closest-grid-root";
+import { isOwnEvent } from "./interaction/event-ownership";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import { DataGridTreeLead } from "./rows/tree-toggle";
@@ -115,9 +117,13 @@ export const SEARCH_MATCH_PAINT = `${SEARCH_MATCH_COLOR} data-[search-match]:bg-
 
 const TEXT_FIELD = 'input:not([type="checkbox"],[type="radio"],[type="button"],[type="submit"],[type="reset"],[type="range"],[type="color"],[type="file"]), textarea';
 
-export function keepsFocusOutsideGrid(doc: Document): boolean {
-  const holder = doc.activeElement;
-  if (!(holder instanceof HTMLElement) || holder.closest(GRID_ROLE_SELECTOR) !== null) return false;
+/** Whether the active `cell` must leave focus where it is: in a detail or a nested grid of its grid, or in a text field outside every grid. */
+export function keepsFocusOutsideGrid(cell: Element): boolean {
+  const holder = cell.ownerDocument.activeElement;
+  if (!(holder instanceof HTMLElement)) return false;
+  const root = closestGridRoot(cell);
+  if (root?.contains(holder)) return !isOwnEvent({ target: holder }, root);
+  if (holder.closest(GRID_ROLE_SELECTOR) !== null) return false;
   return holder.matches(TEXT_FIELD) || holder.isContentEditable || holder.closest(gridAttrSelector("keepFocus")) !== null;
 }
 
@@ -212,8 +218,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     if (!isEditing) return;
     const onFocusOut = (event: FocusEvent) => {
       const target = event.relatedTarget;
-      focusLeftGridRef.current =
-        target instanceof Element && !cellRef.current?.closest(GRID_ROLE_SELECTOR)?.contains(target) && !target.closest(gridAttrSelector("cellEditor"));
+      // focus moving into this grid's detail or a nested grid leaves the grid, like a move outside it
+      focusLeftGridRef.current = target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
     };
     document.addEventListener("focusout", onFocusOut, true);
     return () => document.removeEventListener("focusout", onFocusOut, true);
@@ -230,7 +236,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     if (!isActive || isEditing || focusLeftGrid || !cellRef.current) return;
     // a seeded active cell must not steal focus on page load, so Tab starts at the page start
     if (cellRef.current.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
-    if (!keepsFocusOutsideGrid(cellRef.current.ownerDocument)) cellRef.current.focus({ preventScroll: true });
+    if (!keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
   }, [isActive, isEditing, errorMessage]);
 
   // Pinned rows never join the selection or the edit session, so they get no handlers.
@@ -248,7 +254,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   );
   const onClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
-      if (isForeignEvent(event)) return;
+      if (isCellEditorEvent(event)) return;
       interaction.onCellClick(coord, event);
       // A tree or detail toggle press opens or closes the row; the consumer never sees it as a cell click.
       if ((event.target as Element).closest("[data-grid-tree-toggle], [data-grid-detail-toggle]")) return;

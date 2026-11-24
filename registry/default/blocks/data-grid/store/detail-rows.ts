@@ -196,3 +196,17 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
 }
 
 export type DetailRows = ReturnType<typeof createDetailRows>;
+
+const detailFocusRequests = new WeakMap<object, string>();
+
+/** Marks the detail row of `rowId` to take focus when it mounts: the keyboard opened it. */
+export function requestDetailFocus(storeApi: object, rowId: string): void {
+  detailFocusRequests.set(storeApi, rowId);
+}
+
+/** Whether the mounting detail row of `rowId` takes focus; consumes the request. */
+export function takeDetailFocusRequest(storeApi: object, rowId: string): boolean {
+  if (detailFocusRequests.get(storeApi) !== rowId) return false;
+  detailFocusRequests.delete(storeApi);
+  return true;
+}

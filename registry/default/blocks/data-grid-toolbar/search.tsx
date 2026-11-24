@@ -27,6 +27,7 @@ import {
   useDataGridStoreApi,
   GRID_ATTR,
   isComposingKey,
+  isOwnEvent,
   useDataGridInputDebounce,
   useDataGridSearchCapped,
   useDataGridSearchMatches,
@@ -47,10 +48,11 @@ export type DataGridSearchProps = {
   debounceMs?: number;
 };
 
-/** True when `target` sits in this grid's DOM, or in a `[data-grid-toolbar]` that holds `input`; never in a sibling grid. */
+/** True when `target` sits in this grid's DOM outside its detail rows and nested grids, or in a `[data-grid-toolbar]` that holds `input`; never in a sibling grid. */
 function isInsideGridScope(target: EventTarget | null, instanceId: string, input: HTMLElement | null): boolean {
   if (!(target instanceof Element)) return false;
-  if (target.closest(`[${GRID_ATTR.instance}="${instanceId}"]`) !== null) return true;
+  const scope = target.closest(`[${GRID_ATTR.instance}="${instanceId}"]`);
+  if (scope !== null) return scope.hasAttribute(GRID_ATTR.toolbar) || isOwnEvent({ target }, scope);
   const toolbar = target.closest(`[${GRID_ATTR.toolbar}]`);
   return toolbar !== null && input !== null && toolbar.contains(input);
 }

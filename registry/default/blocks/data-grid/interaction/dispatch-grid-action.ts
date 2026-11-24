@@ -21,6 +21,7 @@ import { dataIndexAt, groupIndexAt } from "../store/view-rows";
 import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
 import { treeRowHeldOpen } from "../store/server-tree-view";
 import { viewShapeOf } from "../store/view-shape";
+import { requestDetailFocus } from "../store/detail-rows";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 
@@ -425,9 +426,11 @@ export function dispatchGridAction(args: {
       break;
     }
     case "toggleDetail": {
-      const target = state.activeCell ? getInternalActions(storeApi)._detailAt(state.activeCell.row) : null;
+      // without renderDetail no detail shows, so the key stays free for the content around the grid
+      const target = state.renderDetail && state.activeCell ? getInternalActions(storeApi)._detailAt(state.activeCell.row) : null;
       if (!target) break;
       preventDefault();
+      if (!target.open) requestDetailFocus(storeApi, target.rowId);
       actions.toggleDetail(target.rowId);
       break;
     }

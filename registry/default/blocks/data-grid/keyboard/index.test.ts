@@ -282,8 +282,25 @@ describe("matchKeymap - other actions", () => {
     expect(matchKeymap(makeEvent({ key: "ArrowDown", altKey: true }), DEFAULT_KEYMAP, false)).toBe("moveDownKeepSelection");
     expect(matchKeymap(makeEvent({ key: "ArrowLeft", altKey: true }), DEFAULT_KEYMAP, false)).toBe("moveLeftKeepSelection");
     expect(matchKeymap(makeEvent({ key: "ArrowRight", altKey: true }), DEFAULT_KEYMAP, false)).toBe("moveRightKeepSelection");
-    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("scrollActiveIntoView");
-    expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("scrollActiveIntoView");
+    expect(matchKeymap(makeEvent({ key: "Backspace", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("scrollActiveIntoView");
+    expect(matchKeymap(makeEvent({ key: "Backspace", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("scrollActiveIntoView");
+  });
+
+  it("binds toggleDetail to Mod+Enter, apart from openLink, toggleAllRows, and the Backspace actions", () => {
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("toggleDetail");
+    expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("toggleDetail");
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), DEFAULT_KEYMAP, true)).toBeNull();
+    expect(matchKeymap(makeEvent({ key: "Enter", altKey: true }), DEFAULT_KEYMAP, false)).toBe("openLink");
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true, shiftKey: true }), DEFAULT_KEYMAP, false)).toBe("toggleAllRows");
+    expect(matchKeymap(makeEvent({ key: "Backspace" }), DEFAULT_KEYMAP, false)).toBe("clearContents");
+    expect(matchKeymap(makeEvent({ key: "Delete" }), DEFAULT_KEYMAP, false)).toBe("clearContents");
+    expect(matchKeymap(makeEvent({ key: "Delete", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBeNull();
+    expect(matchKeymap(makeEvent({ key: "Backspace", ctrlKey: true, shiftKey: true }), DEFAULT_KEYMAP, false)).toBe("deleteRows");
+    expect(matchKeymap(makeEvent({ key: "Backspace", metaKey: true, shiftKey: true }), DEFAULT_KEYMAP, true)).toBe("deleteRows");
+    expect(matchKeymap(makeEvent({ key: "Backspace", altKey: true, ctrlKey: true }), DEFAULT_KEYMAP, false)).toBeNull();
+    for (const isMac of [false, true]) {
+      expect(sharedKeymapBindings(DEFAULT_KEYMAP, isMac).filter((s) => s.actions.includes("toggleDetail") || s.actions.includes("scrollActiveIntoView"))).toEqual([]);
+    }
   });
 
   it("returns null for an unbound key", () => {
@@ -402,7 +419,7 @@ describe("GridAction coverage", () => {
   // GridAction members that are intentionally never bound/dispatched via the keymap — an explicit
   // allowlist so a genuinely un-wired action (like insertRowBelow/duplicateRow used to be) can't
   // hide behind this exemption.
-  const CONSUMER_ONLY_ACTIONS: readonly GridAction[] = ["moveColumnTowardStart", "moveColumnTowardEnd", "widenColumn", "narrowColumn", "openCellMenu", "toggleDetail"];
+  const CONSUMER_ONLY_ACTIONS: readonly GridAction[] = ["moveColumnTowardStart", "moveColumnTowardEnd", "widenColumn", "narrowColumn", "openCellMenu"];
 
   // Actions with a dispatch handler but no DEFAULT_KEYMAP binding: triggered through the implicit
   // printable-key fallback in use-grid-interaction unless the consumer's keymap defines the action

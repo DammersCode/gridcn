@@ -18,11 +18,12 @@ import { useDataGridCommands, useDataGridSelector } from "@/registry/default/blo
 
 const INSERT_ROW_ACTIONS: ReadonlySet<string> = new Set(["insertRowAbove", "insertRowBelow"]);
 
-type WiredRowFactories = { createRow: boolean; duplicateRow: boolean };
+type WiredRowFactories = { createRow: boolean; duplicateRow: boolean; renderDetail: boolean };
 
 function isWired(action: string, commands: Record<string, GridCommand> | null, factories: WiredRowFactories): boolean {
   if (commands?.[action]) return true;
   if (INSERT_ROW_ACTIONS.has(action)) return factories.createRow;
+  if (action === "toggleDetail") return factories.renderDetail;
   return action !== "duplicateRow" || factories.duplicateRow;
 }
 
@@ -93,7 +94,8 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
   const commands = useDataGridCommands();
   const createRow = useDataGridSelector((s) => s.createRow != null);
   const duplicateRow = useDataGridSelector((s) => s.duplicateRow != null);
-  const groups = useMemo(() => groupKeymap(keymap, labels, commands, { createRow, duplicateRow }), [keymap, labels, commands, createRow, duplicateRow]);
+  const renderDetail = useDataGridSelector((s) => s.renderDetail != null);
+  const groups = useMemo(() => groupKeymap(keymap, labels, commands, { createRow, duplicateRow, renderDetail }), [keymap, labels, commands, createRow, duplicateRow, renderDetail]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen}>

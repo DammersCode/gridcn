@@ -13,6 +13,8 @@ import {
   useDataGridStoreApi,
   type AnyColumnDef,
 } from "./store";
+import { selectRowIdToViewRow } from "./store/hooks";
+import { useDataGridStore } from "./store/provider";
 import { useRowWindow } from "./virtualization/use-row-window";
 import { GRID_ORIGIN_MARGIN_ROWS, rowTrackTemplate } from "./virtualization/row-tracks";
 import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
@@ -157,6 +159,13 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   });
 
   const renderDetail = useDataGridSelector((s) => s.renderDetail);
+  // A detail that holds focus renders off-window like the active row, by row id so a view rebuild keeps it.
+  const [focusedDetailId, setFocusedDetailId] = useState<string | null>(null);
+  const onDetailFocusWithin = useCallback((rowId: string, focused: boolean) => setFocusedDetailId((held) => (focused ? rowId : held === rowId ? null : held)), []);
+  const focusedDetailRow = useDataGridStore((s) => {
+    const viewRow = focusedDetailId === null ? undefined : selectRowIdToViewRow(s).get(focusedDetailId);
+    return viewRow !== undefined && s.rowGeometry.detailOf(viewRow) > 0 ? viewRow : -1;
+  });
   useDetailShadowMask(scrollElement, viewportRef, variableGeometry, effectiveHeaderHeight);
 
   // Variable heights warn from the store at a lower cap.
@@ -223,16 +232,18 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     // the active row always renders, even off-window, so focus survives scroll
     const activeRowOffWindow = activeCell !== null && (activeCell.row < start || activeCell.row >= end) && activeCell.row < rowCount;
     if (activeRowOffWindow) indices.push(activeCell.row);
+    const detailRowOffWindow = focusedDetailRow !== -1 && (focusedDetailRow < start || focusedDetailRow >= end) && focusedDetailRow !== activeCell?.row && focusedDetailRow < rowCount;
+    if (detailRowOffWindow) indices.push(focusedDetailRow);
 
     // Dev-only invariant: the rendered set must be exactly computeWindow's [start,end) plus the
-    // off-window active row, never more/fewer — catches a regression that silently drops or
-    // duplicates rows.
+    // off-window active row and focused detail row, never more/fewer — catches a regression that
+    // silently drops or duplicates rows.
     if (isDev()) {
-      const expected = end - start + (activeRowOffWindow ? 1 : 0);
+      const expected = end - start + (activeRowOffWindow ? 1 : 0) + (detailRowOffWindow ? 1 : 0);
       warnRowCountMismatch(indices.length, expected, start, end, activeRowOffWindow);
     }
     return indices;
-  }, [start, end, activeCell, rowCount]);
+  }, [start, end, activeCell, rowCount, focusedDetailRow]);
 
   // Rows are memoized by getRowId, not viewRowIndex, so sort/filter/insert/delete reuses the right DOM row.
   const rowIds = useDataGridRowIds(viewRowIndices);
@@ -254,8 +265,9 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   if (rebaseOrigin) setOriginBase(rebasedOrigin);
   const trailingOrigin = rebaseOrigin ? rebasedOrigin : originBase;
 
-  // An active row just above the origin extends the origin down to it; the canvas translate absorbs that.
-  const gridOrigin = activeCell ? Math.max(Math.min(trailingOrigin, activeCell.row), trailingOrigin - GRID_ORIGIN_MARGIN_ROWS) : trailingOrigin;
+  // An active or focused detail row just above the origin extends the origin down to it; the canvas translate absorbs that.
+  const parkedRow = Math.min(activeCell?.row ?? Infinity, focusedDetailRow === -1 ? Infinity : focusedDetailRow);
+  const gridOrigin = parkedRow !== Infinity ? Math.max(Math.min(trailingOrigin, parkedRow), trailingOrigin - GRID_ORIGIN_MARGIN_ROWS) : trailingOrigin;
   const effectiveWindowTop = variableGeometry ? variableGeometry.offsetOf(gridOrigin) : windowTop - (start - gridOrigin) * rowHeight;
   // A parked active row borrows the off-screen track of its clamped line.
   const rowTracks = useMemo(() => (variableGeometry ? rowTrackTemplate(variableGeometry, gridOrigin) : undefined), [variableGeometry, gridOrigin]);
@@ -432,6 +444,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
                 ariaRowIndex={variableGeometry!.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
                 colSpan={layout.pins.length}
                 renderDetail={renderDetail!}
+                onFocusWithin={onDetailFocusWithin}
               />
             )}
             </Fragment>

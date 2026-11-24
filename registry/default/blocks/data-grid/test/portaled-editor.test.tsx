@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createPortal } from "react-dom";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef } from "../data-grid";
 import { useDataGridStoreApi, type DataGridStoreState } from "../store";
@@ -55,6 +55,22 @@ describe("portaled custom editor without data-grid-cell-editor", () => {
     const session = store!.getState().editing!.session;
     fireEvent.doubleClick(screen.getByTestId("portaled-editor"));
     expect(store!.getState().editing?.session).toBe(session);
+  });
+
+  it("treats a click inside the editor like its double click and context menu: no cell callback fires", () => {
+    const onCellClick = vi.fn();
+    const onCellDoubleClick = vi.fn();
+    const onCellContextMenu = vi.fn();
+    render(
+      <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ note: noteType as never }} plugins={[{ name: "capture", Mount: StoreCapture }]} onCellClick={onCellClick} onCellDoubleClick={onCellDoubleClick} onCellContextMenu={onCellContextMenu} />,
+    );
+    act(() => store!.getState().actions.startEditingAt({ col: 1, row: 1 }));
+    const editor = screen.getByTestId("portaled-editor");
+    fireEvent.click(editor);
+    fireEvent.doubleClick(editor);
+    fireEvent.contextMenu(editor);
+    expect([onCellClick, onCellDoubleClick, onCellContextMenu].map((fn) => fn.mock.calls.length)).toEqual([0, 0, 0]);
+    expect(store!.getState().editing).not.toBeNull();
   });
 
   it("still clears the selection on a press outside the grid and the editor", async () => {

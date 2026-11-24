@@ -4,7 +4,7 @@ import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { ColumnDef } from "../types";
 import { BROWSER_HEIGHT_CAP_PX, dataHeightOf } from "../virtualization/row-geometry";
 import { createDataGridStore } from "./create-store";
-import { DEFAULT_DETAIL_HEIGHT_PX } from "./detail-rows";
+import { DEFAULT_DETAIL_HEIGHT_PX, takeDetailFocusRequest } from "./detail-rows";
 import { EXPANDED } from "./group-state";
 import { getInternalActions } from "./internal-actions";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
@@ -256,6 +256,28 @@ describe("detail rows in the store", () => {
     dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault });
     expect(grid.state().detailExpanded).toEqual(open("r3"));
     expect(preventDefault).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the key alone and writes no state without renderDetail", () => {
+    const grid = makeStore({ renderDetail: undefined });
+    const preventDefault = vi.fn();
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(grid.state().detailExpanded).toEqual(open());
+  });
+
+  it("asks the detail row for focus when the action opens it, and not when it closes it", () => {
+    const grid = makeStore();
+    grid.store.setState({ activeCell: { row: 3, col: 0 } });
+    const dispatch = () => dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
+    dispatch();
+    expect(takeDetailFocusRequest(grid.store, "r2")).toBe(false);
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(true);
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(false);
+    dispatch();
+    expect(grid.state().detailExpanded).toEqual(open());
+    expect(takeDetailFocusRequest(grid.store, "r3")).toBe(false);
   });
 });
 
