@@ -154,6 +154,17 @@ describe("detail rows in the store", () => {
     expect(capped).toHaveLength(1);
   });
 
+  it("announces each open and close by toggleDetail with the name of the row, and a toggle that changes nothing stays silent", () => {
+    const grid = makeStore();
+    grid.actions().toggleDetail("r1");
+    expect(grid.state().liveAnnouncement).toMatchObject({ kind: "detailOpened", label: "1" });
+    grid.actions().toggleDetail("r1");
+    expect(grid.state().liveAnnouncement).toMatchObject({ kind: "detailClosed", label: "1" });
+    const last = grid.state().liveAnnouncement;
+    grid.actions().toggleDetail("missing");
+    expect(grid.state().liveAnnouncement).toBe(last);
+  });
+
   it("toggles in a read-only grid", () => {
     const grid = makeStore({ readOnly: true });
     grid.actions().toggleDetail("r2");

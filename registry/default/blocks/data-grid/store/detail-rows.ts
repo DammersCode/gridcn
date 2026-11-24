@@ -5,7 +5,9 @@ import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
 import { expandedTest, isGroupRowId, normalizeExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
 import { rememberEmitted } from "./group-sync";
+import { nextAnnouncement } from "./announcements";
 import { sampleDiffers } from "./row-samples";
+import { treeRowLabel } from "./tree-label";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
 import { dataIndexAt } from "./view-rows";
 
@@ -212,8 +214,13 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           const i = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
           if (i === undefined || pxOf(s.data[i], i) === 0) return;
           const next = toggleExpanded(s.detailExpanded, rowId);
-          if (next !== s.detailExpanded) commit(next);
-          else onFull();
+          if (next === s.detailExpanded) {
+            onFull();
+            return;
+          }
+          commit(next);
+          const label = treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, s.data[i]);
+          set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, expandedTest(next)(rowId) ? "detailOpened" : "detailClosed", 0, false, label) }));
         },
       };
     },

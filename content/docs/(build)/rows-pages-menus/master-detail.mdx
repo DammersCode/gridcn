@@ -106,7 +106,7 @@ The outer grid also ignores clicks, double-clicks, context menus, and clipboard 
 
 ### Screen readers [#aria]
 
-A detail row has `role="row"` and one `role="gridcell"` that spans every column through `aria-colspan`. `labels.detail.panel` names that cell. `aria-rowindex` and `aria-rowcount` count the open detail rows. The cell of the toggle column has `aria-expanded`, and the `aria-controls` of the toggle names the open detail cell. `labels.detail.expand` and `labels.detail.collapse` name the toggle. Each label receives the text of the toggle column.
+A detail row has `role="row"` and one `role="gridcell"` that spans every column through `aria-colspan`. `labels.detail.panel` names that cell. `aria-rowindex` and `aria-rowcount` count the open detail rows. The cell of the toggle column has `aria-expanded`, and the `aria-controls` of the toggle names the open detail cell. `labels.detail.expand` and `labels.detail.collapse` name the toggle. After a toggle, the live region reads `labels.detail.opened` or `labels.detail.closed`. Each label receives the text of the toggle column.
 
 ## Layout and overlays [#layout]
 
