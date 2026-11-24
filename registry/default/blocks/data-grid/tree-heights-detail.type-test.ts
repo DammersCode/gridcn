@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
+import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
 import type { ExpandedState } from "./data-grid-sdk";
 import type { DataGridStoreState } from "./store";
 
@@ -39,7 +39,31 @@ export function detailRowsRejectMisuse() {
   DataGrid({ data: rows, columns, detailHeight: (row) => row.name, renderDetail: () => null });
 }
 
-export const renderOrderDetail = (ctx: DetailRenderCtx<Row>): ReactNode => ctx.row.name;
+export function treeAndHeightsInferTheRow() {
+  DataGrid({
+    data: rows,
+    columns,
+    getParentId: (row, dataRowIndex) => (dataRowIndex > 0 ? row.parent : null),
+    treeColumn: "name",
+    defaultExpanded: open,
+    getRowHeight: (row, dataRowIndex) => row.lines * 20 + dataRowIndex,
+  });
+  const untyped: Pick<DataGridSyncProps, "getRowHeight"> = { getRowHeight: (row) => (row === null ? 1 : 2) };
+  void untyped;
+}
+
+export function treeAndHeightsRejectMisuse() {
+  // @ts-expect-error getParentId returns a row id
+  DataGrid({ data: rows, columns, getParentId: (row: Row) => row.lines });
+  // @ts-expect-error getParentId reads a Row
+  DataGrid({ data: rows, columns, getParentId: (row: { other: string }) => row.other });
+  // @ts-expect-error getRowHeight returns a number
+  DataGrid({ data: rows, columns, getRowHeight: (row: Row) => row.name });
+  // @ts-expect-error treeColumn is one column id
+  DataGrid({ data: rows, columns, getParentId: (row: Row) => row.parent, treeColumn: ["name"] });
+}
+
+export const renderOrderDetail =(ctx: DetailRenderCtx<Row>): ReactNode => ctx.row.name;
 DataGrid({ data: rows, columns, renderDetail: renderOrderDetail });
 // @ts-expect-error DetailRenderCtx carries the row type
 export const wrongDetail: DataGridProps<Row>["renderDetail"] = (ctx: DetailRenderCtx<{ other: number }>) => ctx.row.other;
