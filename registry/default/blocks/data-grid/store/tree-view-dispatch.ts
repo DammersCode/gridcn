@@ -1,6 +1,7 @@
 import type { ExpandedState } from "../group-types";
 import type { FilterNode, SortSpec } from "../types";
 import type { CellAccessor } from "../sort-filter/build-view-index";
+import type { SearchMatch } from "../sort-filter/find-search-matches";
 import { buildTreeSiblings, flattenTree, type TreeSiblings } from "../sort-filter/build-tree-view";
 import { EXPANDED, NO_GROUPS } from "./group-state";
 import type { RowIndexCache } from "./row-index";
@@ -101,6 +102,23 @@ export function treeLeavesOf(full: readonly number[]): readonly number[] | null 
   if (!build) return null;
   build.leaves ??= flattenTree(build.siblings, EXPANDED, build.rowId).viewIndex;
   return build.leaves;
+}
+
+/** Turns hit rows of {@link treeLeavesOf} `full` into rows of `full`; a hit under a closed parent gets row -1 and its row id. */
+export function treeHitsToView(matches: SearchMatch[], full: readonly number[]): void {
+  const build = buildsByView.get(full)!;
+  const leaves = treeLeavesOf(full)!;
+  // `full` is `leaves` without the rows under closed parents, in the same order.
+  let viewRow = 0;
+  let leaf = 0;
+  for (const match of matches) {
+    for (; leaf < match.row; leaf++) if (full[viewRow] === leaves[leaf]) viewRow++;
+    if (full[viewRow] === leaves[leaf]) match.row = viewRow;
+    else {
+      match.row = -1;
+      match.rowId = build.rowId(leaves[leaf]!);
+    }
+  }
 }
 
 /** The row ids of the parents of `rowId` in the tree view `full`, nearest first; `null` when `full` is no tree view or does not hold the row. */

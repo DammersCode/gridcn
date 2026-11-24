@@ -214,7 +214,13 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       if (list.length === 0) return;
       const wrapped = ((index % list.length) + list.length) % list.length;
       setCursor(wrapped);
-      const match = list[wrapped]!;
+      let match = list[wrapped]!;
+      // Opening the parents keeps the order of the hits, so the same index names the same hit.
+      if (match.rowId !== undefined) {
+        api.actions.reveal(match.rowId);
+        match = api.store.getState().searchMatches[wrapped] ?? match;
+        if (match.row < 0) return;
+      }
       const col = api.store.getState().visibleColumns.findIndex((c) => c.id === match.columnId);
       if (col === -1) return;
       const state = api.store.getState();

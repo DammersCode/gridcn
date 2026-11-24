@@ -71,6 +71,12 @@ describe("server tree view", () => {
     ]);
   });
 
+  it("searches only the rows in the view", () => {
+    const { state } = make();
+    state().actions.setSearch("c");
+    expect(state().searchMatches).toEqual([{ row: 2, columnId: "id" }]);
+  });
+
   it("emits a toggle of a parent and ignores a toggle of a leaf", () => {
     const onExpandedChange = vi.fn();
     const { state } = make({ onExpandedChange });

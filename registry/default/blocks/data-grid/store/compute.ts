@@ -31,6 +31,7 @@ import { carryViewShape, viewShapeOfView } from "./view-shape";
 import { groupedPageSpan } from "./view-paging";
 import { dataIndexOf, recordKeyAt, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { computeGroupedView, type GroupingInput } from "./group-view";
+import { treeHitsToView, treeLeavesOf } from "./tree-view-dispatch";
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { textAccessorFor } from "./text-accessor";
 import { moveGroupBlock, moveWithinGroups, type ColumnGroupModel } from "../columns/column-groups";
@@ -547,26 +548,30 @@ export function computeSearchMatches(
   // A paged grid searches its whole view: `searchMatches` rows are full-view rows, and the highlight lookups below are page rows.
   const searched = fullViewOf(viewIndex);
   const pageStart = pageStartOf(viewIndex);
-  // viewRow is always < searched.length (findSearchMatches iterates 0..searched.length)
+  const leaves = treeLeavesOf(searched);
+  // A closed tree parent hides rows that the search still finds.
+  const rows = leaves !== null && leaves.length !== searched.length ? leaves : searched;
+  // viewRow is always < rows.length (findSearchMatches iterates 0..rows.length)
   const readSearchText = searchTextReader(dataAccessor);
-  const pivotText = pivotTextReader(searched, visibleColumns, cellTypes ?? {}, locale);
+  const pivotText = pivotTextReader(rows, visibleColumns, cellTypes ?? {}, locale);
   const viewAccessor: CellAccessor = {
-    getText: (viewRow, columnId) => pivotText(viewRow, columnId) ?? dataAccessor.getText(dataIndexOf(searched, viewRow) ?? -1, columnId),
-    getSearchText: (viewRow, columnId) => pivotText(viewRow, columnId) ?? readSearchText(dataIndexOf(searched, viewRow) ?? -1, columnId),
-    getValue: (viewRow, columnId) => dataAccessor.getValue?.(dataIndexOf(searched, viewRow) ?? -1, columnId),
+    getText: (viewRow, columnId) => pivotText(viewRow, columnId) ?? dataAccessor.getText(dataIndexOf(rows, viewRow) ?? -1, columnId),
+    getSearchText: (viewRow, columnId) => pivotText(viewRow, columnId) ?? readSearchText(dataIndexOf(rows, viewRow) ?? -1, columnId),
+    getValue: (viewRow, columnId) => dataAccessor.getValue?.(dataIndexOf(rows, viewRow) ?? -1, columnId),
     filterMatch: (columnId, operator) => dataAccessor.filterMatch?.(columnId, operator),
   };
   const scanned = findSearchMatches(
-    searched.length,
+    rows.length,
     viewAccessor,
     searchText,
     visibleColumns.map((c) => c.id),
     MAX_SEARCH_MATCHES + 1,
     searchOptions,
   );
+  if (rows !== searched) treeHitsToView(scanned, searched);
   const searchMatchesCapped = scanned.length > MAX_SEARCH_MATCHES;
   const searchMatches = searchMatchesCapped ? scanned.slice(0, MAX_SEARCH_MATCHES) : scanned;
-  const onPage = searched === viewIndex ? searchMatches : searchMatches.filter((m) => m.row >= pageStart && m.row < pageStart + viewIndex.length).map((m) => ({ ...m, row: m.row - pageStart }));
+  const onPage = searched === viewIndex && rows === searched ? searchMatches : searchMatches.filter((m) => m.row >= pageStart && m.row < pageStart + viewIndex.length).map((m) => ({ ...m, row: m.row - pageStart }));
   const searchMatchSet = new Set(onPage.map((m) => searchMatchKey(m.row, m.columnId)));
   const searchMatchRows = buildSearchMatchRows(onPage, visibleColumns);
   return { searchMatches, searchMatchSet, searchMatchRows, searchMatchesCapped };
