@@ -239,7 +239,7 @@ describe("a tree grid", () => {
 describe("an insert in a tree", () => {
   type Ctx = { anchorRowId: string | null; position: "above" | "below"; parentId: string | null };
   // a3 sits last in data, after rows of other parents, so data order and tree order differ.
-  const rows = (): Row[] => [...seed(), { id: "a3", parent: "a", name: "Apricot", n: 4 }];
+  const rows = (): Row[] => [...seed(), { id: "a3", parent: "a", name: "Apricot", n: 4 }, { id: "z", parent: "gone", name: "Orphan", n: 0 }, { id: "s", parent: "s", name: "Self", n: 0 }];
   function insertAt(anchorId: string, position: "above" | "below", props: Partial<InternalSyncProps> = {}) {
     const calls: Ctx[] = [];
     const createRow = (_index: number, ctx: Ctx) => {
@@ -253,10 +253,13 @@ describe("an insert in a tree", () => {
     return { ...grid, calls, activeRowId };
   }
 
-  it("passes the anchor row, the position, and the parent of the anchor to createRow", () => {
+  it("passes the anchor row, the position, and the parent the anchor shows under (null at the top) to createRow", () => {
     expect(insertAt("a2", "below").calls).toEqual([{ anchorRowId: "a2", position: "below", parentId: "a" }]);
     expect(insertAt("b", "above").calls).toEqual([{ anchorRowId: "b", position: "above", parentId: null }]);
     expect(insertAt("c", "above").calls[0]!.parentId).toBeNull();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(insertAt("z", "above").calls[0]!.parentId).toBeNull();
+    expect(insertAt("s", "below").calls[0]!.parentId).toBeNull();
   });
 
   it.each([

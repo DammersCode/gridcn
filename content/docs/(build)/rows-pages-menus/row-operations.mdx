@@ -56,7 +56,7 @@ If a cell editor is open during an operation, the editor follows its row. An ope
 
 ## Run from code [#programmatic-actions]
 
-`useDataGridActions` returns the operations of the shortcuts and the menu. Call it below `DataGridProvider`:
+`useDataGridActions` returns the shortcut and menu operations. Call it below `DataGridProvider`:
 
 ```tsx
 import { useDataGridActions } from "@/components/data-grid/data-grid";
@@ -85,7 +85,7 @@ What the operations do to the view:
 
 - Insert and duplicate shift the selection around the new rows.
 - Under a client sort, a new row lands in its sorted position. Under `sortMode="server"`, it lands next to the row you inserted it beside.
-- Under a sort, a filter, or paging, the range collapses onto the active cell.
+- Under a sort, a filter, paging, or a tree, the range collapses onto the active cell.
 - Delete clears the selection, the active cell, and ["all matching"](/docs/rows-live-data/select-server-rows#what-ends-all-matching). Remembered checks of hidden rows stay, unless "all matching" was on.
 
 ## Shortcuts [#default-shortcuts]

@@ -32,6 +32,7 @@ import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataInd
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
 import { parentIdOf } from "./tree-index";
+import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf } from "./group-view";
 import { forEachMember } from "../selection/compact-selection";
@@ -1278,7 +1279,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const rows: unknown[] = [];
       const run = ctx.gates.begin("createRow");
       const anchorRow = anchor === undefined ? undefined : s.data[anchor];
-      const parentId = anchorRow !== undefined && s.getParentId && treeViewActive(s) ? parentIdOf(s.getParentId, anchorRow, anchor!, warnGateOnce) || null : null;
+      // An anchor at level 1 shows at the top, also when its parent id names no row, itself, or a cycle.
+      const nested = anchorRow !== undefined && treeViewActive(s) && (viewPositionAt(s, viewRowIndex)?.level ?? 1) > 1;
+      const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnGateOnce) || null : null;
       const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId };
       for (let i = 0; i < count; i++) rows.push(s.createRow(dataRowIndex + i, gateCtx));
       if (rows.some((row) => isThenable(row))) {

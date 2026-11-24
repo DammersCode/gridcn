@@ -294,7 +294,7 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * Builds a new row for `insertRow` (`index` is the data index at request time); absent makes `insertRow` a dev-warning no-op (duplicateRows/deleteRows don't need it).
    * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side.
-   * In a tree, `ctx.parentId` is the anchor's parent id (null for a root and outside a tree): a new row with that parent lands next to the anchor among its siblings.
+   * In a tree, `ctx.parentId` is the anchor's parent id (null when the anchor shows at the top and outside a tree): a new row with that parent lands next to the anchor among its siblings.
    * A promise holds the insert until every row settles; a pending promise blocks a second insert
    * and a rejection cancels it. `signal` aborts when the grid goes read-only, the row the insert
    * was anchored to is gone, or the grid unmounts; an aborted result is dropped.
