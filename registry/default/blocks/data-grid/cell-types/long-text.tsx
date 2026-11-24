@@ -21,8 +21,8 @@ function LongTextCell({ value, options }: CellRenderProps<unknown, string, GridC
   return <CellSpan text={displayText(longTextCellType, value, options)} />;
 }
 
-/** Most px the editor pads above its first line: in a tall row the display text sits far down, and the popup then starts at the text instead of the cell top. */
-const MAX_EDITOR_PAD_TOP = 16;
+/** Most px the editor pads above its first line: a tall row centers the one-line trigger far below the top, where multi-line content starts. */
+const MAX_EDITOR_PAD_TOP = 8;
 
 /** Popover + textarea (the date editor's pattern): the cell stays one line, the editor takes a real multi-line surface. Outside press commits the draft; Escape cancels. */
 function LongTextEditor({
@@ -101,7 +101,7 @@ function LongTextEditor({
         initialFocus={false}
         align="start"
         alignOffset={() => -measure().start}
-        sideOffset={() => -(measure().textBottomToCellTop - Math.max(0, measure().top - MAX_EDITOR_PAD_TOP))}
+        sideOffset={() => -measure().textBottomToCellTop}
         className="w-100 max-w-[calc(100vw-1rem)] p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
           if (e.key === "Escape" && !isComposingKey(e) && committed.tryCommit()) cancel();

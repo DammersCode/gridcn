@@ -130,7 +130,7 @@ describe("popover editors open over the cell", () => {
 });
 
 describe("long text editor in a tall row", () => {
-  it("keeps the first line on the display text without a tall padding or a scrollbar", async () => {
+  it("starts at the cell top with a short padding and no scrollbar", async () => {
     await page.viewport(1280, 800);
     const tall: Row[] = [{ id: "r0", text: "t", number: 1, date: "2026-03-04", notes: "line one\nline two\nline three", site: "https://example.com" }];
     await render(<DataGrid data={tall} columns={columns} getRowId={(r) => r.id} getRowHeight={() => 220} className="h-[400px] w-[1100px]" />);
@@ -142,11 +142,9 @@ describe("long text editor in a tall row", () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const textarea = document.querySelector("textarea")!;
     const style = getComputedStyle(textarea);
-    expect(parseFloat(style.paddingTop)).toBeLessThanOrEqual(16);
-    expect(parseFloat(style.paddingBottom)).toBeLessThanOrEqual(16);
+    expect(parseFloat(style.paddingTop)).toBeLessThanOrEqual(8);
+    expect(parseFloat(style.paddingBottom)).toBeLessThanOrEqual(8);
     expect(textarea.scrollHeight).toBeLessThanOrEqual(textarea.clientHeight);
-    const lineHeight = parseFloat(style.lineHeight);
-    const firstLineCenter = textarea.getBoundingClientRect().top + parseFloat(style.paddingTop) + lineHeight / 2;
-    expect(Math.abs(firstLineCenter - before.centerY)).toBeLessThanOrEqual(1);
+    expect(Math.abs(textarea.getBoundingClientRect().top - cell.getBoundingClientRect().top)).toBeLessThanOrEqual(0.5);
   });
 });
