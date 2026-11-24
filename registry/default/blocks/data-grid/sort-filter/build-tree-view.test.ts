@@ -7,6 +7,7 @@ import type { AnyColumnDef } from "../store/types";
 import type { CellType, FilterSpec, SortSpec } from "../types";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
 import { buildTreeSiblings, buildTreeView, type TreeSiblingsOptions } from "./build-tree-view";
+import { KEYED_SORT_MIN_ROWS } from "./keyed-sort";
 
 type Row = { id: string; parent: string | null; name: string; rank: number };
 
@@ -209,6 +210,7 @@ describe("buildTreeSiblings under a filter", () => {
   ];
 
   it("orders the kept rows exactly as a sort of every row did, below and above the keyed-sort threshold", () => {
+    const keptCounts: number[] = [];
     for (const seed of [1, 2, 3]) {
       const rows = randomTree(1200, seed);
       const accessor = textAccessorFor(randomColumns, rows, cellTypes as unknown as Record<string, CellType>);
@@ -219,10 +221,13 @@ describe("buildTreeSiblings under a filter", () => {
         const filters: FilterSpec[] = [{ columnId: "int", operator: "lt", value: String(threshold) }];
         for (const sorts of sortSets) {
           const { start, list } = buildTreeSiblings(rows, accessor, tree, { sorts, filters });
+          keptCounts.push(list.length);
           const actual = Array.from({ length: rows.length + 1 }, (_, slot) => Array.from(list.subarray(start[slot]!, start[slot + 1]!)));
           expect(actual, `seed ${seed}, int < ${threshold}, ${JSON.stringify(sorts)}`).toEqual(fullSortSiblings(rows, accessor, tree, sorts, filters));
         }
       }
     }
+    expect(Math.min(...keptCounts)).toBeLessThan(KEYED_SORT_MIN_ROWS);
+    expect(Math.max(...keptCounts)).toBeGreaterThanOrEqual(KEYED_SORT_MIN_ROWS);
   });
 });
