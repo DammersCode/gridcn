@@ -30,7 +30,7 @@ export function defaultOperatorsFor(typeName: string): BuiltInOperatorName[] {
 
 /**
  * Lists, for each column the client sees, the operators the server accepts. Pass an entry's `operators` as
- * `ColumnDef.filterOperators`, so the filter UI offers nothing the server refuses.
+ * `ColumnDef.filter.operators`, so the filter UI offers nothing the server refuses.
  */
 export function describeFilterOperators(columns: ColumnMap): ColumnMapDescriptor {
   const out: ColumnMapDescriptor = {};

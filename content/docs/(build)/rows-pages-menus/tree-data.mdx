@@ -79,7 +79,7 @@ A filter keeps each matching row and all of its parent rows. While a filter is a
 
 Export, column aggregates, "all matching", and the results announcement count the rows under closed parents too. The clipboard and the fill handle work on the rows in view only.
 
-`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows.
+`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. To insert a row next to its anchor row, give it the parent `ctx.parentId` of `createRow`.
 
 ### Search a tree [#search]
 

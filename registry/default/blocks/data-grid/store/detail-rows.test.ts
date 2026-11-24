@@ -169,6 +169,33 @@ describe("detail rows in the store", () => {
     expect(hidden.state().liveAnnouncement).toBeNull();
   });
 
+  it("does nothing under a pivot: no state, no emit, no announcement", () => {
+    const onDetailExpandedChange = vi.fn();
+    const pivotColumns = [...columns, { id: "g", header: "G", accessorFn: (row: Row) => row.n % 2, type: "number" }];
+    const grid = makeStore({ columns: pivotColumns, defaultGroupBy: ["g"], defaultPivot: { columnIds: ["n"] }, onDetailExpandedChange });
+    expect(grid.state().pivot).not.toBeNull();
+    grid.actions().toggleDetail("r1");
+    expect(grid.state().detailExpanded).toEqual(open());
+    expect(onDetailExpandedChange).not.toHaveBeenCalled();
+    expect(grid.state().liveAnnouncement).toBeNull();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ignored = makeStore({ defaultPivot: { columnIds: ["n"] } });
+    ignored.actions().toggleDetail("r1");
+    expect(ignored.state().detailExpanded).toEqual(open("r1"));
+  });
+
+  it("opens the detail of a row under a closed tree parent by id and stays silent, as the row is not in the view", () => {
+    const rows: Row[] = [{ id: "a", n: 0, parent: null }, { id: "b", n: 1, parent: "a" }];
+    const onDetailExpandedChange = vi.fn();
+    const tree = makeStore({ defaultData: rows, getParentId: (row: Row) => row.parent, onDetailExpandedChange });
+    tree.actions().toggleDetail("b");
+    expect(tree.state().detailExpanded).toEqual(open("b"));
+    expect(onDetailExpandedChange).toHaveBeenCalledTimes(1);
+    expect(tree.state().liveAnnouncement).toBeNull();
+    tree.actions().toggleGroup("a");
+    expect(detailsOf(tree.state())).toEqual([0, 240]);
+  });
+
   it("toggles in a read-only grid", () => {
     const grid = makeStore({ readOnly: true });
     grid.actions().toggleDetail("r2");

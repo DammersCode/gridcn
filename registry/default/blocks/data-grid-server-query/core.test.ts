@@ -69,10 +69,12 @@ describe("describeFilterOperators", () => {
 });
 
 describe("withColumnMap", () => {
-  it("merges operators and blocks columns the descriptor lacks", () => {
-    const merged = withColumnMap([{ id: "qty" }, { id: "computed" }, { id: "toString" }], describeFilterOperators(columns));
-    expect(merged[0]).toMatchObject({ filterable: true, sortable: true });
-    expect(merged[0]!.filterOperators).not.toContain("contains");
+  it("merges operators into filter.operators, keeps the other filter members, and blocks columns the descriptor lacks", () => {
+    const merged = withColumnMap([{ id: "qty", filter: { matchCase: true } }, { id: "computed" }, { id: "toString" }], describeFilterOperators(columns));
+    expect(merged[0]).toMatchObject({ filterable: true, sortable: true, filter: { matchCase: true } });
+    expect(merged[0]!.filter?.operators).toContain("equals");
+    expect(merged[0]!.filter?.operators).not.toContain("contains");
+    expect(merged[0]).not.toHaveProperty("filterOperators");
     expect(merged[1]).toMatchObject({ filterable: false, sortable: false });
     expect(merged[2]).toMatchObject({ filterable: false, sortable: false });
   });

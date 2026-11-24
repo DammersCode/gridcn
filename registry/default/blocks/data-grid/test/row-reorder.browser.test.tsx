@@ -640,3 +640,29 @@ describe("row reorder (marker drag)", () => {
     expect(visualOrder()[0]).toBe("Person 0");
   });
 });
+
+describe("row reorder over an open detail row", () => {
+  it.each([0.25, 0.75])("drops after the data row of the detail when released at %s of the panel height", async (fraction) => {
+    await render(
+      <div style={{ height: 600 }}>
+        <DataGrid defaultData={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[600px]" rowMarkers="reorder" renderDetail={() => <div>Detail</div>} detailHeight={120} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }} />
+      </div>,
+    );
+    await expect.element(page.getByText("Detail")).toBeInTheDocument();
+    const handle = markerCell(5).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    const target = rows().find((row) => dataCell(row).textContent === "Person 3")!.getBoundingClientRect();
+    const panel = document.querySelector<HTMLElement>(gridAttrSelector("detail"))!.getBoundingClientRect();
+    const move = async (clientX: number, clientY: number) => {
+      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX, clientY }));
+      await new Promise((r) => requestAnimationFrame(r));
+    };
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    // Arm over a data row first, as a real drag does, then move onto the panel.
+    await move(start.left + 2, target.top + target.height / 2);
+    await move(start.left + 2, panel.top + panel.height * fraction);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await new Promise((r) => requestAnimationFrame(r));
+    await expect.poll(visualOrder).toEqual(["Person 0", "Person 1", "Person 5", "Person 2", "Person 3", "Person 4", "Person 6", "Person 7"]);
+  });
+});

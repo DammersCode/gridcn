@@ -41,7 +41,7 @@ function MyGrid() {
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `createRow` | `(index: number, ctx: { signal: AbortSignal }) => TData \| Promise<TData>` | none |
+| `createRow` | `(index: number, ctx: { signal: AbortSignal; anchorRowId: string \| null; position: "above" \| "below"; parentId: string \| null }) => TData \| Promise<TData>` | none |
 | `duplicateRow` | `(row: TData, index: number, ctx: { signal: AbortSignal }) => TData \| Promise<TData>` | none |
 | `enableRowDelete` | `boolean` | `true` |
 | `onBeforeDeleteRows` | `(ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean \| Promise<boolean>` | none |
@@ -56,7 +56,7 @@ If a cell editor is open during an operation, the editor follows its row. An ope
 
 ## Run from code [#programmatic-actions]
 
-`useDataGridActions` returns the same operations that the shortcuts and the menu run. Call it below `DataGridProvider`:
+`useDataGridActions` returns the shortcut and menu operations. Call it below `DataGridProvider`:
 
 ```tsx
 import { useDataGridActions } from "@/components/data-grid/data-grid";
@@ -75,7 +75,7 @@ function AddRowButton() {
 
 - `insertRow(viewRowIndex, position)` inserts one row that `createRow` builds. `position` is `"above"` or `"below"`.
 - `insertRows(viewRowIndex, count, position)` inserts `count` rows as one change. `createRow` runs once per row. A `count` of 0 or less does nothing.
-- `duplicateRows(rowIds)` puts each copy directly after its own source row. `duplicateRowsAt(viewIndexes)` takes view row numbers.
+- `duplicateRows(rowIds)` puts each copy directly after its source row. `duplicateRowsAt(viewIndexes)` takes view row numbers.
 - `deleteRowsAt(viewIndexes)` deletes the rows at these view row numbers as one change.
 - `deleteRows(rowIds, options?)` deletes the rows with these ids as one change. The grid skips an id that matches no row. `{ source: "stream" }` deletes rows that the server removed. See [Push into a server-ordered view](/docs/rows-live-data/push-server-ordered-view).
 
@@ -85,7 +85,7 @@ What the operations do to the view:
 
 - Insert and duplicate shift the selection around the new rows.
 - Under a client sort, a new row lands in its sorted position. Under `sortMode="server"`, it lands next to the row you inserted it beside.
-- Under a sort, a filter, or paging, the range collapses onto the active cell.
+- Under a sort, a filter, paging, or a tree, the range collapses onto the active cell.
 - Delete clears the selection, the active cell, and ["all matching"](/docs/rows-live-data/select-server-rows#what-ends-all-matching). Remembered checks of hidden rows stay, unless "all matching" was on.
 
 ## Shortcuts [#default-shortcuts]

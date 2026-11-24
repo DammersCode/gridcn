@@ -67,7 +67,9 @@ type Engine<TData> = ReturnType<typeof createEngine<TData>>;
 /** `laidFor` is the `groupBy` of the layout, so a held view keeps the group columns it shows. */
 type ViewState<TData> = GroupView<TData> & { loading: boolean; groupCount: number | null; pivotHold?: PivotHold; laidFor?: readonly string[]; held?: true };
 
-const emptyView = <TData,>(): ViewState<TData> => ({ data: [], slots: [], owners: [], offsets: [], leafCount: 0, holes: 0, loading: false, groupCount: null });
+// One frozen empty array, so a layout with no rows keeps the reference the grid already holds.
+const NO_ROWS = Object.freeze([]) as never[];
+const emptyView = <TData,>(): ViewState<TData> => ({ data: NO_ROWS, slots: [], owners: [], offsets: [], leafCount: 0, holes: 0, loading: false, groupCount: null });
 
 const pivotOf = <TData,>(store: GroupStore<TData>) => (store.pivot?.layout ? { pivotHold: store.pivot } : null);
 
@@ -207,7 +209,8 @@ export function useGroupBlocks<TData, TCursor = never>(
     const laid = store.tree ? layoutTreeView(store, { isOpen, statusOf, failureOf: latestFailures(getEngine().failed), hasChildren, openAll: specHoldsParentsOpen(shownSpec), topWindow: pageWindowOf(livePages(store)), onCapped, warn }) : layoutView(store, isOpen, statusOf, pageWindowOf(livePages(store)), { onCapped });
     const engine = getEngine();
     // Group rows are `undefined`, so a landing that only fills groups keeps the array and the grid sees no data change.
-    const data = engine.view && sameRows(engine.view.data, laid.data) ? engine.view.data : laid.data;
+    const shown = engine.view?.data ?? NO_ROWS;
+    const data = sameRows(shown, laid.data) ? shown : laid.data;
     const next = { ...laid, data, loading: engine.flight.size > 0, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store), laidFor: store.groupBy } satisfies ViewState<TData>;
     engine.view = next;
     // The old view stays until the rows under the window answer; a failed top block keeps it next to the error bar.
