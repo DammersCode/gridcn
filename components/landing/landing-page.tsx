@@ -177,7 +177,7 @@ function ComparePanel() {
     <Panel
       id="compare"
       title="How gridcn compares"
-      intro="Each cell links to the page that states it. gridcn ships the editing features free. It does not build row grouping, tree data, pivoting or master-detail."
+      intro="Each cell links to the page that states it. gridcn ships the editing features free. It does not build row grouping, tree data or pivoting."
     >
       <CompareTable />
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
