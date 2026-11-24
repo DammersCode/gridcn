@@ -117,3 +117,19 @@ export function holdOptOut() {
   // @ts-expect-error enableHold is a boolean
   useDataGridServerRows<Row>({ getRowId, enableHold: "off", fetchRows: async () => ({ rows: [] as Row[], totalRowCount: 0 }) });
 }
+
+type Node = { id: string; parent: string | null; kids: number };
+
+export function serverTree() {
+  const fetchRows = async () => ({ rows: [] as Node[], totalRowCount: 0 });
+  const inferred = useDataGridServerRows({ mode: "scroll", getRowId: (row) => row.id, fetchRows, getParentId: (row) => row.parent, hasChildren: (row) => row.kids });
+  // @ts-expect-error the row type is inferred as Node
+  inferred.gridProps.getRowId({ id: "a" }, 0);
+  useDataGridServerRows<Node>({ getRowId: (row) => row.id, fetchRows, getParentId: (row) => row.parent, hasChildren: (row) => row.kids > 0 });
+  // @ts-expect-error a server tree needs getParentId next to hasChildren
+  useDataGridServerRows<Node>({ mode: "scroll", getRowId: (row) => row.id, fetchRows, hasChildren: (row: Node) => row.kids });
+  // @ts-expect-error a server tree needs hasChildren next to getParentId
+  useDataGridServerRows<Node>({ getRowId: (row) => row.id, fetchRows, getParentId: (row: Node) => row.parent });
+  // @ts-expect-error getParentId returns a row id
+  useDataGridServerRows<Node>({ getRowId: (row) => row.id, fetchRows, getParentId: (row: Node) => row.kids, hasChildren: () => true });
+}

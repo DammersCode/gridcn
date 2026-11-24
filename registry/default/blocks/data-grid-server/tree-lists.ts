@@ -8,16 +8,18 @@ export const MAX_PARENT_ID_LENGTH = 1024;
 /** Deepest level a tree lays out; a row at this level never opens. */
 export const MAX_TREE_DEPTH = 256;
 
-/** Tree options of `useDataGridServerRows`. A tree needs both, and an empty `spec.groupBy`. */
-export type UseDataGridServerRowsTreeOptions<TData> = {
-  /** The parent row id of a row; `null`, `undefined`, or `""` is a root. The grid files every row under the list it came in, and warns once in development when this names another parent. */
-  getParentId?: (row: TData, index: number) => string | null | undefined;
-  /**
-   * Whether a row can open: `false` or `undefined` is a leaf, `true` opens with one placeholder row until its children land,
-   * and a number is the child count that sizes the placeholder rows. Reflect the current spec: a parent that a filter empties is a leaf.
-   */
-  hasChildren?: (row: TData) => boolean | number | undefined;
-};
+/** Tree options of `useDataGridServerRows`: pass both or neither. A tree also needs an empty `spec.groupBy`. */
+export type UseDataGridServerRowsTreeOptions<TData> =
+  | {
+      /** The parent row id of a row; `null`, `undefined`, or `""` is a root. The grid files every row under the list it came in, and warns once in development when this names another parent. */
+      getParentId: (row: TData, index: number) => string | null | undefined;
+      /**
+       * Whether a row can open: `false` or `undefined` is a leaf, `true` opens with one placeholder row until its children land,
+       * and a number is the child count that sizes the placeholder rows. Reflect the current spec: a parent that a filter empties is a leaf.
+       */
+      hasChildren: (row: TData) => boolean | number | undefined;
+    }
+  | { getParentId?: undefined; hasChildren?: undefined };
 
 /** Whether the options lay the rows out as a tree; read once per hook, so the choice holds for its life. */
 export const treeEnabled = (options: { hasChildren?: unknown; getParentId?: unknown }) => options.hasChildren !== undefined && options.getParentId !== undefined;
