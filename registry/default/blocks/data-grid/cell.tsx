@@ -257,12 +257,11 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     },
     [interaction, coord, storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );
-  // Pure notifications, read off the store at event time (no prop threading, no re-render
-  // sensitivity) — fired regardless of readOnly and of whatever the gesture also does.
+  // Notifications read off the store at event time, fired regardless of readOnly and of whatever the gesture also does.
   const onDoubleClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
-      if (isEditorEvent(event) || fromInteractiveContent(event)) return;
-      interaction.onCellDoubleClick(coord, event);
+      if (isEditorEvent(event)) return;
+      if (!fromInteractiveContent(event)) interaction.onCellDoubleClick(coord, event);
       storeApi.getState().onCellDoubleClick?.({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent);
     },
     [interaction, coord, storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],

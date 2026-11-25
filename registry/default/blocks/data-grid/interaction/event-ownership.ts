@@ -16,7 +16,7 @@ export const GROUP_ROW_ACTIONS: ReadonlySet<GridAction> = new Set(["toggleGroupR
 function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean {
   if (s.readOnly) return false;
   const target = resolveEditTarget(s, coord);
-  return target !== null && (target.cellType.activate !== undefined || !isColumnReadOnly(target.column, target.row));
+  return target !== null && !isColumnReadOnly(target.column, target.row);
 }
 
 /**
@@ -68,10 +68,12 @@ export function fromInteractiveContent(event: { target: EventTarget | null; curr
   return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target);
 }
 
-const isActivationKey =(event: ReactKeyboardEvent<HTMLElement>) =>
+const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
   (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
-/** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger keeps only Enter and Space for its click. */
+const isCellControl = (target: HTMLElement) => target.matches(INTERACTIVE_CONTENT) && target.parentElement?.closest('[role="gridcell"]') != null;
+
+/** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger or control in a cell keeps only Enter and Space for its click. */
 export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boolean {
   const target = event.target as HTMLElement | null;
   return (
@@ -80,7 +82,8 @@ export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boole
     (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) ||
       target.isContentEditable ||
       target.closest(gridAttrSelector("cellEditor")) !== null ||
-      (isActivationKey(event) && target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, [data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]`) !== null) ||
+      (isActivationKey(event) &&
+        (isCellControl(target) || target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, [data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]`) !== null)) ||
       !event.currentTarget.contains(target))
   );
 }

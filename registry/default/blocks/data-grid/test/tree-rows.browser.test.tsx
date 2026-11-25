@@ -128,6 +128,17 @@ describe("the tree column cell", () => {
     expect(cells("name")).toHaveLength(3);
   });
 
+  it("opens and closes a parent on Enter in a read-only checkbox tree column", async () => {
+    const checkboxColumns = defineColumns<Row>()([{ id: "big", header: "Big", accessorFn: (row: Row) => row.qty > 3, type: "checkbox", readOnly: true, width: 200 }, columns[1]] as const);
+    await render(<Fixture props={{ columns: checkboxColumns }} />);
+    await expect.poll(() => cells("big")).toHaveLength(3);
+    await userEvent.click(cells("qty")[0]!);
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await expect.poll(() => cells("big")).toHaveLength(5);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => cells("big")).toHaveLength(3);
+  });
+
   for (const dir of ["ltr", "rtl"] as const) {
     it(`opens the editor of an indented row with its text on the display text (${dir})`, async () => {
       await render(<Fixture dir={dir} props={{ defaultExpanded: { mode: "collapsed", ids: ["a"] } }} />);

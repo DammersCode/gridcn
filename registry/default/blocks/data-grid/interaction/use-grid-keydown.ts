@@ -100,7 +100,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       const matched =
         matchKeymap(keymapEvent, keymap, isMacRef.current, offered) ??
         (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
-      const action = matched === "edit" && keymapEvent.key === "Enter" && offersDetailOnEnter(state) ? "toggleDetail" : matched;
+      const detailOnEnter = matched === "edit" && keymapEvent.key === "Enter" && keymap.toggleDetail?.length && offersDetailOnEnter(state);
+      const action = detailOnEnter ? "toggleDetail" : matched;
 
       if (action) dispatch(action);
     },
