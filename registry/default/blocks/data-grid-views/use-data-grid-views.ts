@@ -8,7 +8,7 @@ import {
   useDataGridSearchText,
   useDataGridSortState,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isDev, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   MAX_DOCUMENT_LENGTH,
   MAX_VIEW_FILE_LENGTH,
@@ -194,6 +194,7 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   const activeViewId = value !== undefined ? value : internalActiveId;
   const [applied, setApplied] = useState<DataGridViewState | null>(null);
   const pendingWidths = useRef<(() => void) | null>(null);
+  const warnedGroupGate = useRef(false);
   const appliedIdRef = useRef<string | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -258,6 +259,10 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
       const sanitized = sanitizeViewState(state, knownColumns).state;
       // Like the URL state: a grid without grouping props keeps its rows, so a tree never turns into group rows.
       const clean = storeApi.getState().groupingEnabled ? sanitized : { ...sanitized, groupBy: [...requestedGroupByOf(storeApi.getState())] };
+      if (sanitized.groupBy.join("\u0000") !== clean.groupBy.join("\u0000") && !warnedGroupGate.current && isDev()) {
+        warnedGroupGate.current = true;
+        console.warn("[data-grid-views] the grid has no `groupBy`, `defaultGroupBy`, or `onGroupByChange` prop, so it ignores the `groupBy` of a saved view; pass `defaultGroupBy={[]}` to let views group the grid");
+      }
       const wanted = viewPartKeys(clean);
       const now = viewPartKeys(readState());
       const pivotNow = storeApi.getState().pivotColumnIds[0];

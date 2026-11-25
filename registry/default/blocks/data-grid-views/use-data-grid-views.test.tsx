@@ -702,7 +702,7 @@ describe("saved views on a grid without grouping props", () => {
   it.each([
     ["a tree grid", { getParentId: (r: Row) => (r.id === "r1" ? "r0" : null) }],
     ["a flat grid", {}],
-  ])("selecting or importing a view with groupBy keeps %s ungrouped, without a warning, and unmodified", async (_, providerProps) => {
+  ])("selecting or importing a view with groupBy keeps %s ungrouped and unmodified, and warns once", async (_, providerProps) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { probe, groupBy } = gridSetup(providerProps);
     await ready(probe);
@@ -718,6 +718,28 @@ describe("saved views on a grid without grouping props", () => {
     expect(probe.current!.sort).toEqual([{ columnId: "age", direction: "desc" }]);
     expect(groupBy()).toEqual([]);
     expect(probe.current!.views.modified).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("defaultGroupBy={[]}");
+    warn.mockRestore();
+  });
+
+  it("keeps the grouping of an app button when a view with another groupBy opens, and warns", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { probe, groupBy } = gridSetup({});
+    await ready(probe);
+    act(() => probe.current!.actions.setGroupBy(["age"]));
+    act(() => probe.current!.views.selectView("g"));
+    expect(groupBy()).toEqual(["age"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("groups by the view without a warning when the grid passes defaultGroupBy", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { probe, groupBy } = gridSetup({ defaultGroupBy: [] });
+    await ready(probe);
+    act(() => probe.current!.views.selectView("g"));
+    expect(groupBy()).toEqual(["name"]);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
