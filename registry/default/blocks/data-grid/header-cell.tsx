@@ -41,7 +41,7 @@ export type HeaderCellRenderCtx = {
  * Per-column header cell slot, called once per visible column. It returns the CONTENTS of the
  * grid-owned header cell, which keeps its placement, pinned inset, `role`, `aria-colindex`, gestures,
  * and resize handle. The cell's sort, select, and reorder gestures ignore events that start on
- * interactive content (button, link, form control, `role="button"`, contenteditable). `Default` is the built-in contents (label, sort indicator, header menu
+ * interactive content (button, link, form control, a widget role such as `role="checkbox"`, `data-grid-control`, contenteditable). `Default` is the built-in contents (label, sort indicator, header menu
  * trigger): return it to keep them, or a custom node to replace them. Pass a stable identity. (The
  * column-level `renderCell` covers body cells — a different slot.)
  */

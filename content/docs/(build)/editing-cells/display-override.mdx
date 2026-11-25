@@ -80,7 +80,18 @@ The cell type stays `text`, so copy, paste, and export use the URL.
 
 ## Put a control in a cell [#control-in-cell]
 
-A button, a link, an input, a select, a text area, or an element with `role="button"` in your node gets its own click. A press on the control also makes the cell the active cell and starts no drag selection. A double-click or double tap on the control opens no editor, and the double-click still fires `onCellClick` and `onCellDoubleClick`. <kbd>Tab</kbd> reaches the control. <kbd>Enter</kbd> and <kbd>Space</kbd> press a focused button, and <kbd>Enter</kbd> follows a focused link. The [row actions example](/docs/row-examples/row-actions-example) puts a row of buttons in each cell.
+Your node can hold controls. A control is a button, a link, an input, a select, a text area, or an element with a widget role. The widget roles are `button`, `link`, `checkbox`, `switch`, `radio`, `combobox`, `slider`, `tab`, and `menuitem`. An element with a widget role other than `button` needs a `tabIndex` to be a control. A Base UI `Checkbox` has one. A display-only `role="checkbox"` without a `tabIndex` stays part of the cell. To make any other element a control, give it the `data-grid-control` attribute.
+
+A control gets its own click. A press on the control also makes the cell the active cell and starts no drag selection. A double-click or double tap on the control opens no editor, and the double-click still fires `onCellClick` and `onCellDoubleClick`.
+
+From the keyboard:
+
+- <kbd>Tab</kbd> reaches a control. No grid key moves the focus into a cell, so a control with `tabIndex={-1}` has no keyboard path.
+- A focused control takes <kbd>Enter</kbd> and <kbd>Space</kbd>. Both keys press a button, <kbd>Space</kbd> flips a checkbox, and <kbd>Enter</kbd> follows a link.
+- <kbd>Space</kbd> on a focused link does what a browser does on a page: the grid scrolls one page. If the link sits in the row of the active cell, the focus stays on the link.
+- The arrow keys move the active cell. A control that needs them, such as a slider, gets only its press, <kbd>Enter</kbd>, and <kbd>Space</kbd>.
+
+The [row actions example](/docs/row-examples/row-actions-example) puts a row of buttons in each cell.
 
 ## Arguments [#render-arguments]
 

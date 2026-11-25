@@ -135,6 +135,7 @@ describe("the tree column cell", () => {
     await userEvent.click(cells("qty")[0]!);
     await userEvent.keyboard("{ArrowLeft}{Enter}");
     await expect.poll(() => cells("big")).toHaveLength(5);
+    expect(await violations()).toEqual([]);
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => cells("big")).toHaveLength(3);
   });

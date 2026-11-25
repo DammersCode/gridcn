@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { keepsFocusOutsideGrid } from "../cell";
-import { isOwnEvent } from "./event-ownership";
+import { fromInteractiveContent, isOwnEvent } from "./event-ownership";
 import { isForeignEvent, markPortaledDetailEvent } from "./portaled-events";
 
 function gridRoot(instanceId: string): HTMLElement {
@@ -147,5 +147,23 @@ describe("keepsFocusOutsideGrid", () => {
     expect(keepsFocusOutsideGrid(cell)).toBe(false);
     focusable(sibling, "input").focus();
     expect(keepsFocusOutsideGrid(cell)).toBe(false);
+  });
+});
+
+describe("fromInteractiveContent", () => {
+  const pressOn = (attrs: Record<string, string>) => {
+    const cell = document.createElement("div");
+    cell.setAttribute("role", "gridcell");
+    return fromInteractiveContent({ target: child(cell, attrs), currentTarget: cell });
+  };
+
+  it("counts focusable widget roles and data-grid-control as controls, and leaves display-only roles and the marker checkbox to the grid", () => {
+    expect(pressOn({ role: "checkbox", tabindex: "0" })).toBe(true);
+    expect(pressOn({ role: "switch", tabindex: "-1" })).toBe(true);
+    expect(pressOn({ "data-grid-control": "" })).toBe(true);
+    expect(pressOn({ role: "checkbox", "data-grid-checkbox": "" })).toBe(false);
+    expect(pressOn({ role: "switch" })).toBe(false);
+    expect(pressOn({ role: "checkbox", tabindex: "-1", "data-grid-marker-checkbox": "" })).toBe(false);
+    expect(pressOn({ role: "img", tabindex: "0" })).toBe(false);
   });
 });

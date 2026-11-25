@@ -1170,6 +1170,24 @@ describe("row range checking", () => {
       expect(document.querySelector(`[${GRID_ATTR.active}]`)?.textContent).toBe("Person 0");
     });
 
+    it("Shift+PageDown moves the checked range edge by the rows a PageDown moves the active cell", async () => {
+      await render(
+        <div style={{ height: 200 }}>
+          <DataGrid data={makeRows(60)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" className="h-[200px]" />
+        </div>,
+      );
+      await expect.element(page.getByRole("grid")).toBeInTheDocument();
+      await userEvent.click(gridCells()[0]!);
+      await userEvent.keyboard("{PageDown}");
+      const pageStep = Number(document.querySelector(`[${GRID_ATTR.active}]`)?.textContent?.replace("Person ", ""));
+      expect(pageStep).toBeGreaterThan(1);
+      await userEvent.keyboard("{Control>}{Home}{/Control}");
+      await expect.poll(() => document.querySelector(`[${GRID_ATTR.active}]`)?.textContent).toBe("Person 0");
+      await userEvent.keyboard("{Shift>} {/Shift}");
+      await userEvent.keyboard("{Shift>}{PageDown}{/Shift}");
+      expect(checkedRows()).toEqual(Array.from({ length: pageStep + 1 }, (_, i) => i));
+    });
+
     it("Shift+PageDown clamps at the last row", async () => {
       await renderGrid("checkbox");
       await userEvent.click(gridCells()[2 * 10]!);
