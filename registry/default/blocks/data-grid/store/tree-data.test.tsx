@@ -325,9 +325,9 @@ describe("an insert in a tree", () => {
     expect(grid.activeRowId).toBe("a1x");
   });
 
-  it("places a row below an open parent as its first child when createRow returns the anchor as the parent", () => {
+  it.each(["above", "below"] as const)("places a row inserted %s an open parent as its first child when createRow returns the anchor as the parent", (position) => {
     const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.anchorRowId, name: "New", n: 0 }) } as Partial<InternalSyncProps>);
-    act(() => void grid.actions.insertRow(grid.rowOf("a1"), "below"));
+    act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
     expect(grid.ids().slice(0, 5)).toEqual(["a", "a1", "new", "a1x", "a2"]);
   });
 
