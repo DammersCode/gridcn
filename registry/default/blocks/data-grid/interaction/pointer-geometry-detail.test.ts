@@ -62,25 +62,41 @@ describe("pointer geometry with an open detail row", () => {
   });
 
   describe("page keys", () => {
-    function pageDownFrom0(props: Record<string, unknown>, layout?: { dataRowTop: number; pinnedBottomHeight: number }): number {
+    type Page = { layout?: { dataRowTop: number; pinnedBottomHeight: number }; action?: "pageUp" | "pageDown"; from?: number; rowHeight?: number; viewport?: number };
+    function pageFrom(props: Record<string, unknown>, { layout, action = "pageDown", from = 0, rowHeight = 36, viewport = 400 }: Page = {}): number {
       const store = createDataGridStore({
         columns: [{ id: "n", header: "N", accessorKey: "n" }],
         getRowId: (row: unknown) => (row as { id: string }).id,
-        defaultData: Array.from({ length: 20 }, (_, n) => ({ id: `r${n}`, n })),
+        defaultData: Array.from({ length: 60 }, (_, n) => ({ id: `r${n}`, n })),
         renderDetail: () => null,
         ...props,
       } as unknown as InternalSyncProps);
-      getInternalActions(store)._setRowHeight(36);
-      store.getState().actions.setActiveCellAt({ row: 0, col: 0 });
-      dispatchGridAction({ action: "pageDown", actions: store.getState().actions, storeApi: store, scrollRef: { current: scrollElement(400) }, scrollCellIntoView: () => {}, preventDefault: vi.fn(), layout });
+      getInternalActions(store)._setRowHeight(rowHeight);
+      store.getState().actions.setActiveCellAt({ row: from, col: 0 });
+      dispatchGridAction({ action, actions: store.getState().actions, storeApi: store, scrollRef: { current: scrollElement(viewport) }, scrollCellIntoView: () => {}, preventDefault: vi.fn(), layout });
       return store.getState().activeCell!.row;
     }
+    const pageDownFrom0 = (props: Record<string, unknown>, layout?: Page["layout"]) => pageFrom(props, { layout });
 
     const bands = { dataRowTop: 36, pinnedBottomHeight: 36 };
 
-    it("steps the rows that fit the viewport minus four for fixed heights", () => {
-      expect(pageDownFrom0({})).toBe(11 - 4);
-      expect(pageDownFrom0({}, bands)).toBe(11 - 4);
+    it("steps one data viewport for fixed heights, like equal variable heights", () => {
+      expect(pageDownFrom0({})).toBe(11);
+      expect(pageDownFrom0({}, bands)).toBe(9);
+    });
+
+    it("keeps the step when a detail row outside the viewport opens", () => {
+      const farOpen = { detailHeight: 100, defaultDetailExpanded: { mode: "collapsed", ids: ["r50"] } };
+      expect(pageDownFrom0(farOpen, bands)).toBe(pageDownFrom0({}, bands));
+    });
+
+    it("moves PageUp and PageDown by the same rows on equal heights", () => {
+      // A 360 px data viewport holds 11.25 rows of 32 px.
+      const page = { rowHeight: 32, viewport: 360, from: 30 };
+      expect(30 - pageFrom({}, { ...page, action: "pageUp" })).toBe(11);
+      expect(pageFrom({}, { ...page, action: "pageDown" }) - 30).toBe(11);
+      expect(30 - pageFrom({ getRowHeight: () => 32 }, { ...page, action: "pageUp" })).toBe(11);
+      expect(pageFrom({ getRowHeight: () => 32 }, { ...page, action: "pageDown" }) - 30).toBe(11);
     });
 
     it("steps by the viewport height without the header and the pinned bands for variable heights", () => {

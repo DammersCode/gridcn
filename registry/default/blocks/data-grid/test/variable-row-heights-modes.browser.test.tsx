@@ -196,7 +196,10 @@ describe("variable row heights across grid modes", () => {
     await userEvent.keyboard("{PageDown}");
     await settle();
     expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(down);
-    const up = Math.max(0, down - Math.max(1, down - rowAtY(Math.max(0, offsetOf(down) - page))));
+    // PageUp lands on the first row whose top is at or below one page up.
+    const target = offsetOf(down) - page;
+    const above = rowAtY(target);
+    const up = Math.max(0, Math.min(down - 1, offsetOf(above) < target ? above + 1 : above));
     await userEvent.keyboard("{PageUp}");
     await settle();
     expect(Number(document.activeElement?.closest<HTMLElement>('[role="row"]')?.dataset["gridRowIndex"])).toBe(up);

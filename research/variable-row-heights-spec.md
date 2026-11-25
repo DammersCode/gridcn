@@ -101,8 +101,9 @@ number ≥ 1 falls back to `rowHeight` and dev-warns once per grid.
   aligns to the top.
 - **Selection, CellRef, overlays.** Unchanged shapes; overlays follow the tracks. Range drag and
   fill drag resolve rows through `pointerToCoord` with `indexAt`.
-- **Keyboard.** `pageUp`/`pageDown` move by the rows that fit: `indexAt(offsetOf(active) ±
-  viewportHeight) − active`, at least 1. `scrollActiveIntoView` and `api.scrollTo` use `offsetOf`.
+- **Keyboard.** `pageUp`/`pageDown` move one data viewport (the viewport without the header and
+  the pinned bands), in fixed-height grids too: PageDown to `indexAt(offsetOf(active) + page)`,
+  PageUp to the first row whose top is at or below `offsetOf(active) − page`; at least 1 row. `scrollActiveIntoView` and `api.scrollTo` use `offsetOf`.
 - **Sort and filter.** A new `viewIndex` rebuilds the prefix (O(n)); heights stay cached by data
   index.
 - **Editing and streaming.** A write that changes a height updates that entry; the prefix rebuilds
