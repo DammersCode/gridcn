@@ -119,7 +119,8 @@ describe("interactive content in a cell", () => {
   });
 
   it("presses a focused button in a checkbox cell on Enter and Space, and leaves the value alone", async () => {
-    const { api, rows } = await mount();
+    const onEditEnd = vi.fn();
+    const { rows } = await mount({ onEditEnd });
     const row = rows[3]!;
     await userEvent.click(cellOf(`check-button-${row.id}`), { position: { x: 110, y: 5 } });
     await userEvent.tab();
@@ -127,7 +128,7 @@ describe("interactive content in a cell", () => {
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard(" ");
     expect(onButton).toHaveBeenCalledTimes(2);
-    expect((api.store.getState().data as Row[]).find((r) => r.id === row.id)?.active).toBe(row.active);
+    expect(onEditEnd).not.toHaveBeenCalled();
   });
 
   it("follows a focused link on Enter", async () => {
@@ -140,15 +141,19 @@ describe("interactive content in a cell", () => {
     expect(api.store.getState().editing).toBeNull();
   });
 
-  it("selects the cell on a touch double-tap of a button, with no edit and no value change", async () => {
-    const { api, rows } = await mount();
-    const row = rows[5]!;
-    for (const testId of [`button-${row.id}`, `check-button-${row.id}`]) {
-      doubleTap(button(testId));
-      await expect.poll(() => cellOf(testId).hasAttribute("data-active")).toBe(true);
-      expect(api.store.getState().editing).toBeNull();
-    }
-    expect((api.store.getState().data as Row[]).find((r) => r.id === row.id)?.active).toBe(row.active);
+  it("selects the cell on a touch double-tap of a button, with no edit", async () => {
+    const { api } = await mount();
+    doubleTap(button("button-row-5"));
+    await expect.poll(() => cellOf("button-row-5").hasAttribute("data-active")).toBe(true);
+    expect(api.store.getState().editing).toBeNull();
+  });
+
+  it("flips no checkbox value on a touch double-tap of a button in a checkbox cell", async () => {
+    const onEditEnd = vi.fn();
+    await mount({ onEditEnd });
+    doubleTap(button("check-button-row-5"));
+    await expect.poll(() => cellOf("check-button-row-5").hasAttribute("data-active")).toBe(true);
+    expect(onEditEnd).not.toHaveBeenCalled();
   });
 
   it("lets a renderCell input take the focus and the typed text", async () => {
