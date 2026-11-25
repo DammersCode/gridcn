@@ -632,4 +632,34 @@ describe("keys in a tree", () => {
     press(grid, "Enter");
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
   });
+
+  it("opens and closes a parent with Enter in a read-only tree, and leaves Space and a leaf alone", () => {
+    const grid = mount({ readOnly: true });
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    press(grid, " ");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
+    act(() => state().actions.selectCellAt({ col: 0, row: 2 }));
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("toggles on Enter when only the tree column is read-only, and edits an editable tree cell", () => {
+    const grid = mount({ columns: [{ ...columns[0]!, readOnly: true }, columns[1]!] });
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    cleanup();
+    const editable = mount();
+    press(editable, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(state().editing).not.toBeNull();
+  });
+
+  it("keeps Enter for the cell action of a tree cell whose type activates", () => {
+    const grid = mount({ columns: [{ ...columns[0]!, type: "checkbox" }, columns[1]!] });
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
+  });
 });

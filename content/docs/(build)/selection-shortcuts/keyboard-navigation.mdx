@@ -32,8 +32,8 @@ A focused header button takes only <kbd>Enter</kbd> and <kbd>Space</kbd>, with o
 - <kbd>Alt</kbd>+<kbd>Arrow</kbd> moves the active cell and keeps the selection.
 - <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Arrow</kbd> jumps along the row or column. From a non-empty cell whose neighbor is non-empty, it stops at the last non-empty cell of the run. From an empty cell, or from a non-empty cell whose neighbor is empty, it stops at the next non-empty cell. If there is none, it stops at the grid edge. With <kbd>Shift</kbd>, it scans from the far end of the selection and extends the selection to that cell.
 - <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by the visible rows minus four. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights#scroll-keys) or an open [detail row](/docs/rows-pages-menus/master-detail), they move by the height of the viewport without the header and the pinned row bands.
-- <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Backspace</kbd> scrolls the active cell into view without moving it.
-- <kbd>Enter</kbd>, <kbd>F2</kbd>, and <kbd>Space</kbd> start an edit. On a checkbox cell they toggle the value. A read-only grid does not edit.
+- <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Backspace</kbd> scrolls the active cell into view without moving it. With <kbd>Shift</kbd> added, the same keys [delete rows](/docs/rows-pages-menus/row-operations#default-shortcuts).
+- <kbd>Enter</kbd>, <kbd>F2</kbd>, and <kbd>Space</kbd> start an edit. On a checkbox cell they toggle the value. A read-only grid does not edit. In the tree column, <kbd>Enter</kbd> edits an editable cell and otherwise opens or closes the parent.
 - A printable key on the active cell starts an edit seeded with that character. A checkbox cell ignores it.
 - <kbd>Alt</kbd>+<kbd>Enter</kbd> opens the link of a link cell in a new tab.
 - <kbd>Shift</kbd>+<kbd>F10</kbd> opens the [cell menu](/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items) of the active cell on Windows and Linux. It needs `DataGridContextMenu`.

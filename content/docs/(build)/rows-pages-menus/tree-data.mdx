@@ -95,8 +95,9 @@ In the tree column, on a tree row:
 |---|---|
 | ArrowRight | Opens a closed parent. Otherwise moves right. |
 | ArrowLeft | Closes an open parent. On a child row, moves to its parent row in the same column. Otherwise moves left. |
+| Enter | Edits an editable tree cell. Otherwise opens or closes the parent. |
 
-Right-to-left layouts mirror the two keys. The keymap actions are `expandGroupRow` and `collapseGroupRow`. Enter and F2 edit the tree cell, as in a flat grid.
+Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
 The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row.
 

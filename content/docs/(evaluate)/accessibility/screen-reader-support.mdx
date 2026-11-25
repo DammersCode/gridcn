@@ -18,7 +18,7 @@ The target is WCAG 2.2 AA. gridcn makes no conformance claim and has had no conf
 
 The scroll root has `role="grid"`, a rendered row `role="row"`, a data cell `role="gridcell"`, and a column header `role="columnheader"`.
 
-While the grid groups rows or shows a tree, the root has `role="treegrid"`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`, also when only part of its set is rendered. An expandable group row has `aria-expanded`. In a tree, `aria-expanded` sits on the tree cell of each parent. See [Row grouping](/docs/rows-pages-menus/row-grouping#keys) and [Tree data](/docs/rows-pages-menus/tree-data#keys).
+While the grid groups rows or shows a tree, the root has `role="treegrid"`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`, also when only part of its set is rendered. An expandable group row has `aria-expanded`. In a tree, `aria-expanded` sits on the tree cell of each parent. In the tree column, <kbd>Enter</kbd> edits an editable cell and otherwise opens or closes the parent. <kbd>ArrowRight</kbd> and <kbd>ArrowLeft</kbd> open and close it. See [Row grouping](/docs/rows-pages-menus/row-grouping#keys) and [Tree data](/docs/rows-pages-menus/tree-data#keys).
 
 The marker column holds `gridcell` cells and a `columnheader` with a screen-reader-only label (`labels.markers.columnHeader`). A checkbox cell is a display-only `role="checkbox"` with `aria-checked`. Its `aria-label` is the `headerText`, a string header, or the column id.
 

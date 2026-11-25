@@ -224,10 +224,10 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
 
         openLink: "Open link",
         openCellMenu: "Open cell menu",
-        toggleGroupRow: "Open or close group",
+        toggleGroupRow: "Open or close a group or parent row",
         toggleDetail: "Open or close detail row",
-        expandGroupRow: "Open group",
-        collapseGroupRow: "Close group",
+        expandGroupRow: "Open a group or parent row",
+        collapseGroupRow: "Close a group or parent row",
       },
     },
     grouping: {

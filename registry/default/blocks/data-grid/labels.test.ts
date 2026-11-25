@@ -119,6 +119,11 @@ describe("deepMergeLabels", () => {
     expect(merged.keybindings).toBe(DEFAULT_LABELS.keybindings);
   });
 
+  it("names group rows and tree parents in the expansion key labels", () => {
+    const { toggleGroupRow, expandGroupRow, collapseGroupRow } = DEFAULT_LABELS.keybindings.actions;
+    expect([toggleGroupRow, expandGroupRow, collapseGroupRow]).toEqual(["Open or close a group or parent row", "Open a group or parent row", "Close a group or parent row"]);
+  });
+
   it("labels the find actions and keeps them overridable", () => {
     expect(DEFAULT_LABELS.keybindings.actions.openFind).toBe("Find");
     expect(DEFAULT_LABELS.keybindings.actions.openFindReplace).toBe("Find and replace");
