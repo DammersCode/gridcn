@@ -7,9 +7,9 @@ import type { HeaderSegment } from "./column-groups";
 import { COLUMN_BORDER } from "./column-border";
 import { columnLabelText } from "./column-format-helpers";
 import { pinnedInsetStyle } from "./pinned-inset-style";
+import { fromInteractiveContent } from "../interaction/event-ownership";
 
 const MIN_VISIBLE_LABEL_PX = 128;
-const INTERACTIVE_CONTENT = 'button, a, input, select, textarea, [role="button"], [contenteditable]:not([contenteditable="false"])';
 
 /** Props for {@link DataGridGroupHeaderCell}. */
 export type DataGridGroupHeaderCellProps = {
@@ -52,7 +52,7 @@ export function DataGridGroupHeaderCell({ segment, group, gridColOffset, width, 
     : undefined;
   const isDragging = reorder.draggingId === group.id;
   const handlePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.target instanceof Element && event.target.closest(INTERACTIVE_CONTENT)) return;
+    if (fromInteractiveContent(event)) return;
     if (headerClickBehavior === "select") onSelect(start, end, event);
     if (reorder.enabled) reorder.onPointerDown(group.id, event);
   };

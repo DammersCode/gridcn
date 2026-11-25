@@ -16,6 +16,7 @@ import type { SelectionPointer } from "../store/types";
 import { isMacPlatform } from "../keyboard";
 import type { Keymap } from "../types";
 import { safeSetPointerCapture } from "./safe-set-pointer-capture";
+import { fromInteractiveContent } from "./event-ownership";
 import { useDataGridActions, useDataGridStoreApi } from "../store";
 import {
   AUTO_SCROLL_STEP,
@@ -437,10 +438,12 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
         return;
       }
       markSelectionPointer(event.pointerType === "pen" ? "pen" : "mouse");
-      getInternalActions(storeApi)._setSelectionPress(true);
+      // A capture would retarget the click to the cell, so a control in the cell only selects it.
+      const ownsClick = fromInteractiveContent(event);
+      if (!ownsClick) getInternalActions(storeApi)._setSelectionPress(true);
       const state = storeApi.getState();
       const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      linkPressRef.current = isMultiKey && (event.target as HTMLElement | null)?.closest("a") ? coord : null;
+      linkPressRef.current = !ownsClick && isMultiKey && (event.target as HTMLElement | null)?.closest("a") ? coord : null;
 
       // Excel activation model: a click NEVER starts editing — it only
       // selects; dblclick/Enter/F2/typing edit. Only checkbox cells resolve a stationary
@@ -459,6 +462,10 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
         actions.pushRangeAt(coord);
       } else {
         actions.selectCellAt(coord);
+      }
+      if (ownsClick) {
+        pendingActiveClickRef.current = null;
+        return;
       }
 
       const plainPress = !event.shiftKey && !isMultiKey && !state.editing;

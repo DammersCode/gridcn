@@ -18,14 +18,7 @@ import { warnDev } from "./is-dev";
 import { columnHeaderText, columnLabelText as headerLabelText } from "./columns/column-format-helpers";
 import { gridAttrSelector } from "./data-attributes";
 import { isPivotColumn } from "./store/pivot-view";
-
-const INTERACTIVE_CONTENT = 'button, a, input, select, textarea, [role="button"], [contenteditable]:not([contenteditable="false"])';
-
-/** Whether an event starts on interactive content inside the header cell, which owns its own gestures. */
-function fromInteractiveContent(event: { target: EventTarget; currentTarget: EventTarget }): boolean {
-  const target = event.target instanceof Element ? event.target.closest(INTERACTIVE_CONTENT) : null;
-  return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target);
-}
+import { fromInteractiveContent } from "./interaction/event-ownership";
 
 const POPUP_SELECTOR = `${gridAttrSelector("headerMenuPopup")}, ${gridAttrSelector("headerFilterPopup")}`;
 
