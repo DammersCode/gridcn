@@ -78,8 +78,9 @@ import { useDataGridActions } from "@/components/data-grid/data-grid";
 
 function LevelSelect() {
   const actions = useDataGridActions();
+  const open = (value: string) => actions.expandToDepth(Number(value));
   return (
-    <select onChange={(event) => actions.expandToDepth(Number(event.target.value))}>
+    <select onChange={(event) => open(event.target.value)}>
       <option value="0">Closed</option>
       <option value="1">Level 1</option>
       <option value="Infinity">All levels</option>

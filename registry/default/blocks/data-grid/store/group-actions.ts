@@ -53,7 +53,7 @@ function parentLevelsOf(s: DataGridStoreState): Iterable<readonly [string, numbe
   for (let bucket = pending.pop(); bucket; bucket = pending.pop()) {
     if (groupRowExpandable(s, bucket.node)) levels.push([bucket.node.id, bucket.node.depth + 1]);
     // A spread overflows the call stack past about 100,000 child groups.
-    for (const child of bucket.groups ?? []) pending.push(child);
+    if (bucket.groups) for (const child of bucket.groups) pending.push(child);
   }
   return levels;
 }

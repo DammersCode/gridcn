@@ -125,13 +125,13 @@ describe("expandToDepth on groups", () => {
 
 describe("expandToDepth under a pivot", () => {
   it("opens and closes the group rows and keeps the pivot", () => {
-    const { state, actions } = make({ getParentId: undefined, defaultGroupBy: ["region"], defaultPivot: { columnIds: ["team"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
-    const closed = state().viewIndex.length;
+    const { state, actions } = make({ getParentId: undefined, defaultGroupBy: ["region", "team"], defaultPivot: { columnIds: ["name"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
+    expect(state().viewIndex).toHaveLength(2);
     actions.expandToDepth(1);
-    expect(state().pivotColumnIds).toEqual(["team"]);
-    expect(state().viewIndex.length).toBeGreaterThanOrEqual(closed);
+    expect(state().pivotColumnIds).toEqual(["name"]);
+    expect(state().viewIndex).toHaveLength(6);
     actions.expandToDepth(0);
-    expect(state().viewIndex).toHaveLength(closed);
+    expect(state().viewIndex).toHaveLength(2);
   });
 });
 
