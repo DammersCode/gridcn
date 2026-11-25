@@ -101,6 +101,26 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
     await expect.poll(() => detailRow("row-2")).toBeNull();
   });
 
+  it("opens no detail on Enter in a read-only toggle cell when the keymap clears toggleDetail", async () => {
+    const readOnlyColumns = columns.map((column, i) => (i === 0 ? { ...column, readOnly: true } : column));
+    const api = await mount({ columns: readOnlyColumns, keymap: { toggleDetail: [] } });
+    await userEvent.click(cellAt(2, "c1"));
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await frame();
+    await frame();
+    expect(detailRow("row-2")).toBeNull();
+    expect(api.store.getState().editing).toBeNull();
+  });
+
+  it("opens the detail on Enter in a read-only checkbox toggle cell", async () => {
+    const checkboxColumns = columns.map((column, i) => (i === 0 ? { id: "c0", header: "Active", accessorKey: "active" as const, type: "checkbox" as const, readOnly: true, width: 150 } : column));
+    const api = await mount({ columns: checkboxColumns });
+    await userEvent.click(cellAt(2, "c1"));
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await expect.poll(() => detailRow("row-2")).not.toBeNull();
+    expect((api.store.getState().data as Row[])[2]!.active).toBe(makeRows(20)[2]!.active);
+  });
+
   it("keeps Enter for editing in an editable toggle cell", async () => {
     const api = await mount();
     await userEvent.click(cellAt(2, "c1"));

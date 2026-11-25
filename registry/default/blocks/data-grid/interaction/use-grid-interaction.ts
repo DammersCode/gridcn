@@ -402,11 +402,16 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   const onCellTouchPress = useCallback(
     (coord: ViewCoord, event: ReactPointerEvent<HTMLElement>) => {
+      const ownsClick = fromInteractiveContent(event);
       const hitsCheckbox = pointerHitsCheckboxBox(event);
       beginTouchPress(event, {
         tapKey: `${coord.row}:${coord.col}`,
         onTap: (doubleTap) => {
           markSelectionPointer("touch");
+          if (ownsClick) {
+            actions.selectCellAt(coord);
+            return;
+          }
           if (doubleTap && !hitsCheckbox) {
             editCellAt(coord);
             resolvedByClickRef.current = coord;
