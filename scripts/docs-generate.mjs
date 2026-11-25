@@ -581,7 +581,7 @@ function eventsZ() {
 }
 
 // ---------------------------------------------------------------- actions
-const ACTIONS_FILE = `${BLOCKS}/data-grid/store/types.ts`;
+const ACTIONS_FILE = `${BLOCKS}/data-grid/store/action-types.ts`;
 
 // Actions whose JSDoc has no first sentence that reads well in a table cell.
 const ACTION_PURPOSE = {
