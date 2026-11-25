@@ -4,8 +4,8 @@ import { selectCell } from "../selection";
 import { flattenGroupTree, groupIdsOfRow, type GroupTree } from "../sort-filter/build-group-view";
 import { computeSearchMatches, computeViewIndex, fullViewOf, viewFilters, viewSorts, viewWindowOf, windowView } from "./compute";
 import { emitAfterWrites, resetDeferredRows, type DataWriteContext } from "./data-write";
-import { groupAnnouncementLabel, nextAnnouncement } from "./announcements";
-import { EXPANDED, COLLAPSED, expandedTest, expandedToDepth, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
+import { groupAnnouncementLabel, nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
+import { EXPANDED, COLLAPSED, expandedTest, depthExpandedState, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
 import { groupRowExpandable } from "./group-positions";
 import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-sync";
 import { groupingOf, warnGroupOnce } from "./group-view";
@@ -128,7 +128,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     const s = get();
     const normalized = normalizeExpanded(requested);
     const expanded = s.groupMode === "server" && normalized.mode === "expanded" ? COLLAPSED : normalized;
-    if (expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server": the grid keeps every group collapsed');
+    if (expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server", so the grid keeps every group collapsed. Open a group with toggleGroup(id), or pass mode "collapsed" with the open group ids.');
     if (sameExpanded(expanded, s.expanded)) return;
     set((s2) => reopen(s2, expanded));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, expanded };
@@ -152,7 +152,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
       const opens = !expandedTest(s.expanded)(groupId);
       const next = toggleExpanded(s.expanded, groupId);
       if (next === s.expanded) {
-        if (opens) set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, "groupTooManyOpen", 0) }));
+        if (opens) set(tooManyOpenAnnouncement);
         return;
       }
       commitExpanded(next);
@@ -183,13 +183,13 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
         warnGroupOnce(s.dataWrite, "expand to depth", `expandToDepth takes a whole number from 0, or Infinity; got ${depth}`);
         return { ok: false, reason: "invalid" };
       }
-      const next = depth === Infinity ? EXPANDED : expandedToDepth(parentLevelsOf(s), depth);
+      const next = depth === Infinity ? EXPANDED : depthExpandedState(parentLevelsOf(s), depth);
       if (next) {
         commitExpanded(next);
         return { ok: true };
       }
       warnGroupOnce(s.dataWrite, "expand to depth cap", `expandToDepth(${depth}) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first.`);
-      set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, "groupTooManyOpen", 0) }));
+      set(tooManyOpenAnnouncement);
       return { ok: false, reason: "limit" };
     },
     reveal(rowId) {

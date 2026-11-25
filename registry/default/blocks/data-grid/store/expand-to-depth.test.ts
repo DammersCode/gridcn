@@ -150,4 +150,12 @@ describe("expandToDepth on the server", () => {
       ['[data-grid] expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).'],
     ]);
   });
+
+  it("keeps server groups closed for an expanded mode and names the fix in the warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = grouped({ groupMode: "server", groupLayout: { rows: [], leafCount: 0 } });
+    grid.actions.setExpanded({ mode: "expanded", ids: [] });
+    expect(grid.state().expanded).toEqual(COLLAPSED);
+    expect(warn.mock.calls).toEqual([['[data-grid] expanded mode "expanded" is not available under groupMode="server", so the grid keeps every group collapsed. Open a group with toggleGroup(id), or pass mode "collapsed" with the open group ids.']]);
+  });
 });

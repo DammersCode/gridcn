@@ -55,7 +55,6 @@ import {
   withGridLocale,
   flashCellKey,
   flashKeyRowId,
-  isColumnReadOnly,
   layoutSnapshotsEqual,
   makeSelectionChangeDetails,
   memoizedMergeLabels,
@@ -87,7 +86,7 @@ import {
   NO_REMEMBERED_ROWS,
   keepsCheckedRows,
 } from "./hidden-checked-rows";
-import { resolveEditTarget } from "./commit";
+import { resolveEditTarget, writableEditTarget } from "./commit";
 import { apiHandleOf } from "./api";
 import { isThenable } from "./async-gate";
 import { createRowValidation } from "./row-validation";
@@ -468,11 +467,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       (allowed) => {
         if (!finish() || allowed === false) return;
         const now = store.getState();
-        if (now.readOnly || now.serverHeld) return;
         const coord = resolveCellRef(now, rowIndexCache, ref);
-        if (!coord) return;
-        const target = resolveEditTarget(now, coord);
-        if (!target || Boolean(target.cellType.activate) !== activation || isColumnReadOnly(target.column, target.row)) return;
+        const target = coord && writableEditTarget(now, coord);
+        if (!coord || !target || Boolean(target.cellType.activate) !== activation) return;
         const active = now.activeCell;
         if (active !== askedActive && !(active && active.row === coord.row && active.col === coord.col)) return;
         proceed(now, coord);
@@ -716,10 +713,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       _commitChange,
       _activateCellAt(coord) {
         const s = get();
-        if (s.readOnly || s.serverHeld) return;
-        const target = resolveEditTarget(s, coord);
+        const target = writableEditTarget(s, coord);
         const activate = target?.cellType.activate;
-        if (!target || !activate || isColumnReadOnly(target.column, target.row)) return;
+        if (!target || !activate) return;
         askEditStart(s, coord, s.getRowId(target.row, target.dataRowIndex), target.column.id, true, (now, at) => {
           const fresh = resolveEditTarget(now, at);
           if (!fresh) return;
@@ -1465,9 +1461,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       startEditingAt(coord, initialText) {
         const s = get();
-        if (s.readOnly || s.serverHeld) return;
-        const target = resolveEditTarget(s, coord);
-        if (!target || target.cellType.activate || isColumnReadOnly(target.column, target.row)) return;
+        const target = writableEditTarget(s, coord);
+        if (!target || target.cellType.activate) return;
         const rowId = s.getRowId(target.row, target.dataRowIndex);
         askEditStart(s, coord, rowId, target.column.id, false, (now, at) => openEditor(now, at, rowId, target.column.id, initialText));
       },

@@ -16,8 +16,10 @@ const KEYS = 200;
 const BLOCK = 200;
 const IDLE_LOOP_MS = 3;
 // Idle: 0ms of long tasks; perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold and the budget rises with the same-run loop slowdown.
-// The baseline, a grouped grid without pivot of the same size, is recorded for comparison and holds no budget.
+// The baseline is a grouped grid without pivot of the same size.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
+// Load stretches the horizontal fling while the plain loop stays at 3-5 ms, so the same-run baseline fling is the reference.
+const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 4000, k: 0.75, reference: baselineMs, ciFactor: 10 });
 
 const SUM = { columnId: "qty", reducer: "sum" } as const;
 const pivotColumns = defineColumns<Row>()([
@@ -116,7 +118,13 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     await screen.unmount();
   });
 
-  it.for<Kind>(["pivot", "baseline"])("keeps a horizontal fling within the long-task budget and mounts only the visible columns (%s)", { timeout: 120_000 }, async (kind, { annotate }) => {
+  it("keeps a horizontal fling within the long-task budget of the baseline fling and mounts only the visible columns", { timeout: 180_000 }, async ({ annotate }) => {
+    const baselineMs = await horizontalFling("baseline", annotate);
+    const pivotMs = await horizontalFling("pivot", annotate);
+    expect(pivotMs).toBeLessThan(horizontalBudgetMs(baselineMs));
+  });
+
+  async function horizontalFling(kind: Kind, annotate: (message: string) => Promise<unknown>): Promise<number> {
     const { screen } = await mount(kind);
     const grid = treegrid();
     const headers = () => grid.querySelectorAll('[role="columnheader"]');
@@ -127,15 +135,16 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
       for (const row of groupRows()) expect(cellsOf(row)).toBeLessThanOrEqual(bound);
     };
     expectOnlyVisibleColumns();
-    await measureScrollLongTasks(grid, 240, 30, "horizontal");
+    // A 30-frame warm-up after an unmounted grid left up to 2 s of long tasks in the measured fling.
+    await measureScrollLongTasks(grid, 240, 240, "horizontal");
     const { count, totalMs } = await measureScrollLongTasks(grid, 240, 240, "horizontal");
     await settle();
     await annotate(`perf ${kind} horizontal fling: longTasks=${count} total=${Math.round(totalMs)}ms mountedHeaders=${headers().length} bound=${bound}`);
-    if (kind === "pivot") expect(totalMs).toBeLessThan(longTaskBudgetMs());
     expect(grid.scrollLeft).toBeGreaterThan(0);
     expectOnlyVisibleColumns();
     await screen.unmount();
-  });
+    return totalMs;
+  }
 
   // The baseline rows re-render on a landing: their aria-setsize counts the loaded groups, because an open group would need the list count.
   it.for<Kind>(["pivot", "baseline"])("re-renders no header cell on one landing, and under pivot only the landed rows (%s)", async (kind, { annotate }) => {

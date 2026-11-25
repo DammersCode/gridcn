@@ -107,7 +107,7 @@ export function renameExpandedIds(expanded: ExpandedState, renames: ReadonlyMap<
  * The expanded state that opens each parent of `parents` (an id with its 1-based level) up to level `depth` and closes the
  * deeper ones, in the form with fewer ids; `null` when that form passes {@link MAX_EXPANDED_IDS}.
  */
-export function expandedToDepth(parents: Iterable<readonly [id: string, level: number]>, depth: number): ExpandedState | null {
+export function depthExpandedState(parents: Iterable<readonly [id: string, level: number]>, depth: number): ExpandedState | null {
   const open: string[] = [];
   const closed: string[] = [];
   for (const [id, level] of parents) (level <= depth ? open : closed).push(id);

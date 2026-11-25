@@ -652,13 +652,15 @@ describe("keys in a tree", () => {
     expect(ids()).toEqual(["a", "b", "c"]);
   });
 
-  it("toggles on Enter when only the tree column is read-only, and edits an editable tree cell", () => {
+  it("toggles on Enter when only the tree column is read-only", () => {
     const grid = mount({ columns: [{ ...columns[0]!, readOnly: true }, columns[1]!] });
     press(grid, "Enter");
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
-    cleanup();
-    const editable = mount();
-    press(editable, "Enter");
+  });
+
+  it("edits an editable tree cell on Enter", () => {
+    const grid = mount();
+    press(grid, "Enter");
     expect(ids()).toEqual(["a", "b", "c"]);
     expect(state().editing).not.toBeNull();
   });

@@ -7,6 +7,11 @@ export function nextAnnouncement(prev: LiveAnnouncement | null, kind: LiveAnnoun
   return { kind, count, seq: (prev?.seq ?? 0) + 1, ...(partial ? { partial: true as const } : {}), ...(label === undefined ? {} : { label }) };
 }
 
+/** The state patch that reads `labels.grouping.tooManyOpen` in the live region. */
+export function tooManyOpenAnnouncement(s: Pick<DataGridStoreState, "liveAnnouncement">): Pick<DataGridStoreState, "liveAnnouncement"> {
+  return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "groupTooManyOpen", 0) };
+}
+
 /** View rows that hold data; lazy holes and group rows do not count. */
 export function loadedRowCount(viewIndex: readonly number[], data: readonly unknown[]): number {
   let count = 0;

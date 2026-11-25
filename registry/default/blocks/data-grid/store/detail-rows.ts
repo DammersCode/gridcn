@@ -5,7 +5,7 @@ import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
 import { expandedTest, isGroupRowId, normalizeExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
 import { rememberEmitted } from "./group-sync";
-import { nextAnnouncement } from "./announcements";
+import { nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
 import { viewRowOfDataIndex } from "./row-index";
 import { sampleDiffers } from "./row-samples";
 import { treeRowLabel } from "./tree-label";
@@ -80,21 +80,21 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   };
 
   // Samples only rows that can be open: loaded rows of open ids, or loaded rows outside the closed ids.
-  const sampledDiffer = (s: Inputs, active: number): boolean => {
+  const sampledDiffer = (s: Inputs, activeDataIndex: number): boolean => {
     const cached = (index: number) => open?.px.get(index) ?? 0;
     const { mode, ids } = s.detailExpanded;
     if (mode === "collapsed") {
       if (ids.length === 0) return false;
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
       const at = (k: number) => index.get(ids[k]!);
-      const activeAt = s.data[active] === undefined ? -1 : ids.indexOf(s.getRowId(s.data[active], active));
+      const activeAt = s.data[activeDataIndex] === undefined ? -1 : ids.indexOf(s.getRowId(s.data[activeDataIndex], activeDataIndex));
       return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => {
         const d = at(k);
         return d !== undefined && pxOf(s.data[d], d) !== cached(d);
       }, activeAt);
     }
     const closed = new Set(ids);
-    return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i) !== cached(i), active);
+    return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i) !== cached(i), activeDataIndex);
   };
 
   /** Reads the open rows; with `previous`, a row object that `previous` already read keeps its px. */
@@ -156,7 +156,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       return { open, changed, renamed: s === input ? null : s.detailExpanded };
     },
     /** Adopts the detail functions of this render; true when the store must write: the open detail rows need a new read, or the toggles a new `hasDetail`. */
-    adopt(props: DetailProps, active = -1): boolean {
+    adopt(props: DetailProps, activeDataIndex = -1): boolean {
       if (props.detailHeight === height && props.hasDetail === has) return false;
       const hasChanged = props.hasDetail !== has;
       const numberChanged = typeof props.detailHeight !== "function" && !hasChanged;
@@ -165,7 +165,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       if (!built) return hasChanged;
       // A new number is one value for every row, so no sample can miss it; a new hasDetail re-reads every row that can be open.
       const canOpen = built.detailExpanded.mode === "expanded" || built.detailExpanded.ids.length > 0;
-      if (!(numberChanged ? open !== null : hasChanged ? canOpen : sampledDiffer(built, active))) return hasChanged;
+      if (!(numberChanged ? open !== null : hasChanged ? canOpen : sampledDiffer(built, activeDataIndex))) return hasChanged;
       stale = true;
       return true;
     },
@@ -221,7 +221,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           const next = toggleExpanded(s.detailExpanded, rowId);
           if (next === s.detailExpanded) {
             onFull();
-            if (!expandedTest(s.detailExpanded)(rowId)) set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, "groupTooManyOpen", 0) }));
+            if (!expandedTest(s.detailExpanded)(rowId)) set(tooManyOpenAnnouncement);
             return;
           }
           commit(next);
