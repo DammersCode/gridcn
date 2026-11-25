@@ -463,7 +463,10 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       } else {
         actions.selectCellAt(coord);
       }
-      if (ownsClick) return;
+      if (ownsClick) {
+        pendingActiveClickRef.current = null;
+        return;
+      }
 
       const plainPress = !event.shiftKey && !isMultiKey && !state.editing;
       if ((wasActive || (plainPress && pointerHitsCheckboxBox(event))) && !state.readOnly && hasActivateCell(state, coord)) {

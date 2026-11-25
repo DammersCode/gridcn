@@ -36,6 +36,8 @@ const columns: ColumnDef<Row>[] = [
     ),
   },
   { id: "site", header: "Site", accessorFn: (r) => `https://example.com/${r.id}`, type: "url", width: 160 },
+  { id: "note", header: "Note", accessorKey: "name", type: "text", width: 140, renderCell: ({ rowId }) => <input aria-label={`Note ${rowId}`} data-testid={`input-${rowId}`} /> },
+  { id: "link", header: "Link", accessorKey: "name", type: "text", width: 120, renderCell: ({ rowId }) => <a href={`#${rowId}`} data-testid={`link-${rowId}`}>Go</a> },
 ];
 
 async function mount() {
@@ -43,7 +45,7 @@ async function mount() {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   const rows = makeRows(10);
   await render(
-    <div style={{ height: 400, width: 700 }}>
+    <div style={{ height: 400, width: 1000 }}>
       <DataGrid ref={apiRef} data={rows} columns={columns} getRowId={(r) => r.id} className="h-100" aria-label="People" />
     </div>,
   );
@@ -88,6 +90,24 @@ describe("interactive content in a cell", () => {
     await userEvent.dblClick(button(`button-${rows[4]!.id}`));
     expect(onButton).toHaveBeenCalledTimes(2);
     expect(api.store.getState().editing).toBeNull();
+  });
+
+  it("lets a renderCell input take the focus and the typed text", async () => {
+    await mount();
+    const input = button("input-row-6") as HTMLInputElement;
+    await userEvent.click(input);
+    expect(document.activeElement).toBe(input);
+    await userEvent.keyboard("abc");
+    expect(input.value).toBe("abc");
+    expect(cellOf("input-row-6").hasAttribute("data-active")).toBe(true);
+  });
+
+  it("gives a renderCell link its click", async () => {
+    await mount();
+    const reached = vi.fn((event: Event) => event.preventDefault());
+    button("link-row-7").addEventListener("click", reached);
+    await userEvent.click(button("link-row-7"));
+    expect(reached).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a plain click on the url link a cell press", async () => {
