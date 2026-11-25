@@ -60,7 +60,7 @@ The toggle is a button in front of the cell text. A press on it fires no `onCell
 
 `detailHeight` is a number of px, or a function of the row and its [data index](/docs/concepts/state-view-index). The grid rounds the result to whole px and clamps it to 16 to 10,000 px. A result that is not a finite number of at least 1 takes 240 px and [warns once](/docs/cheatsheets-messages/messages/grid-parts#detailheight-returned-value-for-data-row-index-which) in development.
 
-Taller content scrolls inside the detail row. When the row object changes, the grid reads its height again. A new function samples the open rows and reads them all again when one sample differs. If the height depends on a value outside the row, call `refreshRowHeights()`. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights), the detail height adds to the row height.
+Taller content scrolls inside the detail row. When the row object changes, the grid reads its height again. A new function samples the open rows, the active row first, and reads all again when one differs. If the height depends on a value outside the row, call `refreshRowHeights()`. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights), the detail height adds to the row height.
 
 ## Control the open rows [#control]
 
@@ -77,6 +77,10 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 | `onDetailExpandedChange` | `(next) => void` | None |
 
 The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. Under `mode: "collapsed"`, `ids` lists the open rows. Under `mode: "expanded"`, `ids` lists the closed rows. `setDetailExpanded({ mode: "expanded", ids: [] })` opens every row. To keep one open, see [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#one-at-a-time).
+
+<Callout type="warn">
+Before you open every row of a large grid, filter or page it. Open detail rows count toward the [browser height limit](/docs/performance/row-limits#variable-heights).
+</Callout>
 
 These actions of `useDataGridActions` change the open rows:
 
@@ -102,7 +106,7 @@ Inside a detail row, the content keeps its keys:
 - A nested grid keeps its <kbd>Escape</kbd> and the keys of its open editor. <kbd>Mod+Enter</kbd> there toggles a detail row of the nested grid. If the nested grid has none, the outer grid closes its own detail row.
 - Arrows, <kbd>Delete</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>, typed text, and <kbd>Mod+F</kbd> never reach the outer grid.
 
-The outer grid also ignores clicks, double-clicks, context menus, and clipboard events inside a detail row. A click there keeps the active cell. While a detail row holds focus, it stays mounted after its row scrolls out of view, so a form keeps its typed text. If a focused detail row closes, focus moves to its row or the grid.
+The outer grid also ignores clicks, double-clicks, context menus, and clipboard events inside a detail row. A click there keeps the active cell. A detail row unmounts when its row leaves the rendered rows, unless it holds focus, so a focused form keeps its typed text. Keep other state in your app. If a focused detail row closes, focus moves to its row or the grid.
 
 ### Screen readers [#aria]
 
@@ -114,8 +118,8 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 - The pin-edge shadows of [pinned columns](/docs/columns/column-order-pinning) skip open detail rows.
 - A pointer over a detail row names no cell, and the hover tints only the data row. A range, fill, or row drag over a detail row ends at its data row.
 - The selection range, the active cell ring, the fill handle, presence, and comments split at each open row. Each piece ends at the bottom of a data row.
-- `OverlayRect`, the SDK component that paints one overlay rectangle of a plugin, splits the same way. For custom painting, [`rowTracks(rect)`](/docs/plugins/plugin-overlays#what-ctx-provides) returns one grid row placement per run of data rows.
-- When a detail row above the first visible row opens or closes, the grid moves the scroll by the difference. The first visible row keeps its place.
+- The `OverlayRect` of a plugin splits the same way. For custom painting, [`rowTracks(rect)`](/docs/plugins/plugin-overlays#what-ctx-provides) returns one grid row placement per run of data rows.
+- When a detail row above the first visible row opens or closes, the first visible row keeps its place.
 - Keyboard moves and `scrollTo` scroll the data row into view, not its detail row.
 
 ## Trees, groups, and nested grids [#combine]
@@ -137,8 +141,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 ## Limits [#limits]
 
 - The grid never grows a detail row to its content.
-- `ids` holds at most 10,000 row ids. At that count, a toggle of a further row does nothing and warns once in development. A longer `detailExpanded` keeps its first 10,000 ids and warns once in development.
-- Open detail rows count toward the browser height limit. See [Row limits](/docs/performance/row-limits#variable-heights).
+- `ids` holds at most 10,000 row ids, and a longer `detailExpanded` keeps its first 10,000. At that count, a toggle that opens a further row does nothing and reads `labels.grouping.tooManyOpen`. Both warn once in development.
 - Export, print, copy, paste, and fill hold data rows only.
 - The tests run in Chromium. Test detail rows in the other browsers you ship to.
 

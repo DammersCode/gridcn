@@ -80,17 +80,18 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   };
 
   // Samples only rows that can be open: loaded rows of open ids, or loaded rows outside the closed ids.
-  const sampledDiffer = (s: Inputs): boolean => {
+  const sampledDiffer = (s: Inputs, active: number): boolean => {
     const cached = (index: number) => open?.px.get(index) ?? 0;
     const { mode, ids } = s.detailExpanded;
     if (mode === "collapsed") {
       if (ids.length === 0) return false;
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
       const at = (k: number) => index.get(ids[k]!);
-      return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => pxOf(s.data[at(k)!], at(k)!) !== cached(at(k)!));
+      const activeAt = s.data[active] === undefined ? -1 : ids.indexOf(s.getRowId(s.data[active], active));
+      return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => pxOf(s.data[at(k)!], at(k)!) !== cached(at(k)!), activeAt);
     }
     const closed = new Set(ids);
-    return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i) !== cached(i));
+    return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i) !== cached(i), active);
   };
 
   /** Reads the open rows; with `previous`, a row object that `previous` already read keeps its px. */
@@ -152,7 +153,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       return { open, changed, renamed: s === input ? null : s.detailExpanded };
     },
     /** Adopts the detail functions of this render; true when the store must write: the open detail rows need a new read, or the toggles a new `hasDetail`. */
-    adopt(props: DetailProps): boolean {
+    adopt(props: DetailProps, active = -1): boolean {
       if (props.detailHeight === height && props.hasDetail === has) return false;
       const hasChanged = props.hasDetail !== has;
       const numberChanged = typeof props.detailHeight !== "function" && !hasChanged;
@@ -161,7 +162,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       if (!built) return hasChanged;
       // A new number is one value for every row, so no sample can miss it; a new hasDetail re-reads every row that can be open.
       const canOpen = built.detailExpanded.mode === "expanded" || built.detailExpanded.ids.length > 0;
-      if (!(numberChanged ? open !== null : hasChanged ? canOpen : sampledDiffer(built))) return hasChanged;
+      if (!(numberChanged ? open !== null : hasChanged ? canOpen : sampledDiffer(built, active))) return hasChanged;
       stale = true;
       return true;
     },
@@ -217,6 +218,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           const next = toggleExpanded(s.detailExpanded, rowId);
           if (next === s.detailExpanded) {
             onFull();
+            if (!expandedTest(s.detailExpanded)(rowId)) set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, "groupTooManyOpen", 0) }));
             return;
           }
           commit(next);

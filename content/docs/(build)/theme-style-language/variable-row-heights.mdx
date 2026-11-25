@@ -68,7 +68,7 @@ The grid does not measure rows. The height comes only from `getRowHeight`. The b
 
 When the row object changes, the grid reads the height of that row again. An edit, a paste, a stream update, and a new `data` array give a row a new object.
 
-`getRowHeight` can be an inline function. When its identity changes, the grid calls it for 32 sampled rows. If one sampled height differs from the cached height, the grid reads every row again. Otherwise it keeps the cached heights.
+`getRowHeight` can be an inline function. When its identity changes, the grid calls it for 32 sampled rows and the row of the active cell. If one of these heights differs from the cached height, the grid reads every row again. Otherwise it keeps the cached heights.
 
 A height can depend on a value outside the row, such as a set of open rows. When that value changes, call `refreshRowHeights()`. It reads every row again with the current `getRowHeight`:
 

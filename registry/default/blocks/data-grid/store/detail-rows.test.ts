@@ -143,13 +143,15 @@ describe("detail rows in the store", () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes(`detailHeight threw for data row 1, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: Error: height boom`))).toHaveLength(1);
   });
 
-  it("warns once with the fix when a toggle meets the 10,000 open ids", () => {
+  it("announces too many open and warns once with the fix when a toggle meets the 10,000 open ids", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const grid = makeStore();
     grid.actions().setDetailExpanded(open(...Array.from({ length: 10_000 }, (_, i) => `gone${i}`)));
+    const full = grid.state().detailExpanded;
     grid.actions().toggleDetail("r1");
+    expect(grid.state().liveAnnouncement).toMatchObject({ kind: "groupTooManyOpen" });
     grid.actions().toggleDetail("r2");
-    expect(grid.state().detailExpanded.ids).not.toContain("r1");
+    expect(grid.state().detailExpanded).toBe(full);
     const capped = warn.mock.calls.filter(([message]) => String(message).includes("detailExpanded holds 10,000 row ids, so toggleDetail changed nothing. The ids of removed rows stay in it: pass setDetailExpanded the ids of rows in data"));
     expect(capped).toHaveLength(1);
   });
@@ -309,6 +311,17 @@ describe("detail rows in the store", () => {
     expect(grid.state()).toBe(before);
     expect(grid.state().rowGeometry.detailOf(1)).toBe(40);
     grid.actions().refreshRowHeights();
+    expect(grid.state().rowGeometry.detailOf(1)).toBe(80);
+  });
+
+  it.each([
+    ["expanded", EXPANDED],
+    ["collapsed", open(...makeRows(100).map((r) => r.id))],
+  ])("re-reads the open rows in mode %s when a new detailHeight changes only the detail of the active row", (_, defaultDetailExpanded) => {
+    const inline = (tall: readonly string[]) => (row: Row) => (tall.includes(row.id) ? 80 : 40);
+    const grid = makeStore({ defaultData: makeRows(100), detailHeight: inline([]), defaultDetailExpanded });
+    grid.actions().setActiveCellAt({ row: 1, col: 0 });
+    grid.sync({ detailHeight: inline(["r1"]) });
     expect(grid.state().rowGeometry.detailOf(1)).toBe(80);
   });
 
