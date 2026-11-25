@@ -57,7 +57,7 @@ export function dispatchGridAction(args: {
   headerColumnId?: string;
   /** Holds the pending animation frame of a deferred action so the caller can cancel it on unmount. */
   pendingFrameRef?: RefObject<number | null>;
-  /** The header and pinned bands that a page step with variable heights leaves out of the viewport; none when omitted. */
+  /** The header and pinned bands that a page step leaves out of the viewport; none when omitted. */
   layout?: Pick<InteractionLayout, "dataRowTop" | "pinnedBottomHeight">;
 }): void {
   const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef, layout } = args;

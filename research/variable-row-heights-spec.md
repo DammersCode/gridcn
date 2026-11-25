@@ -7,7 +7,7 @@
 - **Overlays.** `overlays.tsx` uses the trailing origin; fill, presence, and comments each place rows themselves. They move onto `OverlayRect` with `rowTracks`.
 - **Height limit.** A development warning for oversized content already exists (17.8M px); this spec adjusts it instead of adding one.
 - **Server modes.** Server pagination: each page swap refills the heights. Scroll mode: a hole takes `rowHeight`, and a loaded block refills its rows and anchors the scroll. `sortMode="server"` and `filterMode="server"` change no height rule.
-- **Refresh.** `refreshRowHeights()` re-reads `getRowHeight`. A new function identity runs a 32-sample check (the `sampledRowIdsDiffer` pattern in `store/sync-props.ts`) and refills only when a sample differs, so an inline function works. A change to an unsampled row needs `refreshRowHeights()`.
+- **Refresh.** `refreshRowHeights()` re-reads `getRowHeight`. A new function identity runs a 32-sample check plus the active row (the `sampledRowIdsDiffer` pattern in `store/sync-props.ts`) and refills only when a sample differs, so an inline function works. A change to an unsampled row needs `refreshRowHeights()`.
 - **Breaking changes** land in 3.0: `InteractionLayout.rowGeometry` replaces `rowHeight`, with its own breaking changes page.
 
 ## Goal

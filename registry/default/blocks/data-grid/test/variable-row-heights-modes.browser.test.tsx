@@ -1,4 +1,5 @@
 import { page, userEvent } from "vitest/browser";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
@@ -237,5 +238,25 @@ describe("variable row heights across grid modes", () => {
     expect(target).not.toBeNull();
     expect(boxOf(target).top).toBeGreaterThanOrEqual(-1);
     expect(boxOf(target).bottom).toBeLessThanOrEqual(gridElement().clientHeight + 1);
+  });
+
+  it("grows the pressed row through a new inline getRowHeight, without refreshRowHeights", async () => {
+    const rows = makeRows(100);
+    let grow: (id: string) => void = () => {};
+    function ShowMore() {
+      const [tall, setTall] = useState<ReadonlySet<string>>(new Set());
+      grow = (id) => setTall((ids) => new Set([...ids, id]));
+      return (
+        <div style={{ height: 400, width: 800 }}>
+          <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} getRowHeight={(row: Row) => (tall.has(row.id) ? 120 : ROW_HEIGHT)} className="h-full" />
+        </div>
+      );
+    }
+    await render(<ShowMore />);
+    await expect.poll(() => mountedRows().length).toBeGreaterThan(1);
+    // Row 1 is not among the 32 evenly spaced samples of 100 rows.
+    await userEvent.click(cellAt(1, "c0"));
+    grow(rows[1]!.id);
+    await expect.poll(() => boxOf(rowAt(1)).height).toBe(120);
   });
 });

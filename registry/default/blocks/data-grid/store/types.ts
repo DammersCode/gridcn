@@ -339,12 +339,12 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * The height in px of a data row; tree rows use it too, while group rows and unloaded rows take `rowHeight`. The grid rounds each
    * result to whole px and clamps it to [16, 10,000]; a result that is not a finite number >= 1 takes `rowHeight`. A new function
-   * re-reads every row only when one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
+   * re-reads every row only when the active row or one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
    */
   getRowHeight?: (row: TData, dataRowIndex: number) => number;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
   treeColumn?: string;
-  /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when a sampled open row differs. Default 240. */
+  /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
   detailHeight?: number | ((row: TData, dataRowIndex: number) => number);
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
   hasDetail?: (row: TData) => boolean;
