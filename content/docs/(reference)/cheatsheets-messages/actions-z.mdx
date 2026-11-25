@@ -35,6 +35,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `duplicateRowsAt` | Duplicates the rows at the given view indexes through `duplicateRow`, as one change. Returns a `RowActionResult`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `editRows` | Writes whole-row patches as a user edit: `source: "edit"`, one undo entry, and one `onSave`. The `readOnly`, read-only column, and `validate` checks apply. | [Edit rows in forms](/docs/editing-cells/edit-rows-forms) |
 | `expandAll` | Opens every group, or every parent of a tree. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
+| `expandToDepth` | Opens every group row and tree parent up to `aria-level` `depth`, and closes the deeper ones. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `extendSelection` | Grows or shrinks the main range by one cell in a direction, or moves its edge to the edge of the view with `toEdge`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `extendTo` | Extends the selection to the cell named by the stable `CellRef`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `extendToAt` | Takes a `ViewCoord` in place of the `CellRef` of `extendTo`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |

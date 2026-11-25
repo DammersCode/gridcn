@@ -1,0 +1,130 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ColumnDef } from "../types";
+import { createDataGridStore } from "./create-store";
+import { COLLAPSED, EXPANDED } from "./group-state";
+import type { InternalSyncProps } from "./types";
+import { rowIdAtViewRow } from "./view-rows";
+
+type Row = { id: string; parent: string | null; name: string; region: string; team: string };
+
+const columns: ColumnDef<Row, unknown>[] = [
+  { id: "name", header: "Name", accessorKey: "name" },
+  { id: "region", header: "Region", accessorKey: "region" },
+  { id: "team", header: "Team", accessorKey: "team" },
+];
+
+// a > a1 > a1x and b > b1: parents a and b at level 1, a1 at level 2.
+const seed = (): Row[] => [
+  { id: "a", parent: null, name: "Alpha", region: "north", team: "x" },
+  { id: "a1", parent: "a", name: "Apple", region: "north", team: "y" },
+  { id: "a2", parent: "a", name: "Avocado", region: "south", team: "x" },
+  { id: "a1x", parent: "a1", name: "Axe", region: "south", team: "y" },
+  { id: "b", parent: null, name: "Beta", region: "north", team: "x" },
+  { id: "b1", parent: "b", name: "Banana", region: "south", team: "x" },
+  { id: "c", parent: null, name: "Cherry", region: "north", team: "y" },
+];
+
+function make(props: Partial<InternalSyncProps> = {}) {
+  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, getParentId: (row: Row) => row.parent, ...props } as unknown as InternalSyncProps);
+  const state = () => store.getState();
+  const ids = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
+  return { state, actions: state().actions, ids };
+}
+
+const grouped = (props: Partial<InternalSyncProps> = {}) => make({ getParentId: undefined, defaultGroupBy: ["region", "team"], ...props });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("expandToDepth in a tree", () => {
+  it.each([
+    [0, ["a", "b", "c"]],
+    [1, ["a", "a1", "a2", "b", "b1", "c"]],
+    [2, ["a", "a1", "a1x", "a2", "b", "b1", "c"]],
+    [Infinity, ["a", "a1", "a1x", "a2", "b", "b1", "c"]],
+  ])("shows the rows down to level %s + 1", (depth, view) => {
+    const { actions, ids } = make({ defaultExpanded: { mode: "collapsed", ids: ["a1"] } });
+    actions.expandToDepth(depth);
+    expect(ids()).toEqual(view);
+  });
+
+  it("stores the form with fewer ids, and acts as collapseAll at 0 and expandAll at Infinity", () => {
+    const { state, actions } = make();
+    actions.expandToDepth(1);
+    expect(state().expanded).toEqual({ mode: "expanded", ids: ["a1"] });
+    actions.expandToDepth(0);
+    expect(state().expanded).toEqual(COLLAPSED);
+    actions.expandToDepth(Infinity);
+    expect(state().expanded).toEqual(EXPANDED);
+  });
+
+  it("emits once under a controlled expanded and applies at once", () => {
+    const onExpandedChange = vi.fn();
+    const { actions, ids } = make({ expanded: COLLAPSED, onExpandedChange });
+    actions.expandToDepth(1);
+    expect(onExpandedChange.mock.calls).toEqual([[{ mode: "expanded", ids: ["a1"] }]]);
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "b1", "c"]);
+  });
+
+  it("keeps the parents that a filter holds open and counts the parents the filter hides", () => {
+    const { actions, ids } = make();
+    actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]);
+    actions.expandToDepth(0);
+    expect(ids()).toEqual(["a", "a1", "a1x"]);
+    actions.expandToDepth(1);
+    actions.setFilters([]);
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "b1", "c"]);
+  });
+
+  it("changes nothing for a negative or fractional depth and warns once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onExpandedChange = vi.fn();
+    const { state, actions } = make({ onExpandedChange });
+    for (const depth of [-1, 1.5, Number.NaN]) actions.expandToDepth(depth);
+    expect(state().expanded).toEqual(COLLAPSED);
+    expect(onExpandedChange).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a cut that needs more than 10,000 ids in both forms and announces it", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const count = 10_001;
+    const rows: Row[] = [];
+    for (let i = 0; i < count; i++) {
+      rows.push({ id: `r${i}`, parent: null, name: "", region: "", team: "" });
+      rows.push({ id: `c${i}`, parent: `r${i}`, name: "", region: "", team: "" });
+      rows.push({ id: `g${i}`, parent: `c${i}`, name: "", region: "", team: "" });
+    }
+    const { state, actions } = make({ defaultData: rows });
+    actions.expandToDepth(1);
+    expect(state().expanded).toEqual(COLLAPSED);
+    expect(state().liveAnnouncement?.kind).toBe("groupTooManyOpen");
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("expandToDepth on groups", () => {
+  it.each([
+    [0, 2],
+    [1, 6],
+    [2, 13],
+    [Infinity, 13],
+  ])("opens the group levels below %s and closes the deeper ones", (depth, rows) => {
+    const { state, actions } = grouped({ defaultExpanded: { mode: "expanded", ids: [] } });
+    actions.expandToDepth(depth);
+    expect(state().viewIndex).toHaveLength(rows);
+  });
+});
+
+describe("expandToDepth on the server", () => {
+  it("does nothing on a server tree and on server groups, and warns once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onExpandedChange = vi.fn();
+    for (const grid of [make({ groupMode: "server", onExpandedChange }), grouped({ groupMode: "server", groupLayout: { rows: [], leafCount: 0 }, onExpandedChange })]) {
+      grid.actions.expandToDepth(1);
+      grid.actions.expandToDepth(2);
+      expect(grid.state().expanded).toEqual(COLLAPSED);
+    }
+    expect(onExpandedChange).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("expandToDepth"))).toHaveLength(2);
+  });
+});

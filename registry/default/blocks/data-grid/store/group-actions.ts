@@ -5,7 +5,7 @@ import { flattenGroupTree, groupIdsOfRow, type GroupTree } from "../sort-filter/
 import { computeSearchMatches, computeViewIndex, fullViewOf, viewFilters, viewSorts, viewWindowOf, windowView } from "./compute";
 import { emitAfterWrites, resetDeferredRows, type DataWriteContext } from "./data-write";
 import { groupAnnouncementLabel, nextAnnouncement } from "./announcements";
-import { EXPANDED, COLLAPSED, expandedTest, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
+import { EXPANDED, COLLAPSED, expandedTest, expandedToDepth, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
 import { groupRowExpandable } from "./group-positions";
 import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-sync";
 import { groupingOf, warnGroupOnce } from "./group-view";
@@ -13,14 +13,14 @@ import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
 import { retryServerTreeParent, treeParentsHeldOpen } from "./server-tree-view";
 import { treeToggleAnnouncement } from "./tree-label";
-import { reflattenTreeView, treeAncestorIds, treeRowHasChildren } from "./tree-view-dispatch";
+import { reflattenTreeView, treeAncestorIds, treeParentLevels, treeRowHasChildren } from "./tree-view-dispatch";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
 
 const NO_PIVOT: readonly string[] = [];
 
-type GroupActions = Pick<DataGridActions, "setGroupBy" | "toggleGroupBy" | "setPivot" | "setExpanded" | "toggleGroup" | "expandAll" | "collapseAll" | "reveal">;
+type GroupActions = Pick<DataGridActions, "setGroupBy" | "toggleGroupBy" | "setPivot" | "setExpanded" | "toggleGroup" | "expandAll" | "collapseAll" | "expandToDepth" | "reveal">;
 
 type Deps = {
   set: StoreApi<DataGridStoreState>["setState"];
@@ -42,6 +42,19 @@ function anchorOnGroup(s: DataGridStoreState, view: readonly number[], tree: Gro
     return { activeCell: coord, selection: { ...(followed.selection ?? s.selection), current: selectCell(coord).current } };
   }
   return {};
+}
+
+/** Each group row that opens, or each tree parent, with its 1-based level; group rows under closed groups count too. */
+function parentLevelsOf(s: DataGridStoreState): Iterable<readonly [string, number]> {
+  const tree = s.groupLayout?.tree as GroupTree | undefined;
+  if (!tree) return treeParentLevels(fullViewOf(s.viewIndex)) ?? [];
+  const levels: Array<readonly [string, number]> = [];
+  const pending = [...tree.roots];
+  for (let bucket = pending.pop(); bucket; bucket = pending.pop()) {
+    if (groupRowExpandable(s, bucket.node)) levels.push([bucket.node.id, bucket.node.depth + 1]);
+    if (bucket.groups) pending.push(...bucket.groups);
+  }
+  return levels;
 }
 
 export function createGroupActions({ set, get, dataWrite, followView, memory }: Deps): GroupActions {
@@ -158,6 +171,16 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     collapseAll() {
       commitExpanded(COLLAPSED);
       return { ok: true };
+    },
+    expandToDepth(depth) {
+      const s = get();
+      if (s.groupMode === "server") return warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth is not available under groupMode="server": server groups and server trees open one parent at a time');
+      if (depth === Infinity) return commitExpanded(EXPANDED);
+      if (!Number.isInteger(depth) || depth < 0) return warnGroupOnce(s.dataWrite, "expand to depth", `expandToDepth takes a whole number from 0, or Infinity; got ${depth}`);
+      const next = expandedToDepth(parentLevelsOf(s), depth);
+      if (next) return commitExpanded(next);
+      warnGroupOnce(s.dataWrite, "expand to depth cap", `expandToDepth(${depth}) needs more than 10,000 ids in the expanded state; the grid keeps the open rows`);
+      set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, "groupTooManyOpen", 0) }));
     },
     reveal(rowId) {
       const s = get();

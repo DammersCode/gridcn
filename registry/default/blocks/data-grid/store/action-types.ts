@@ -156,6 +156,13 @@ export type DataGridActions = {
   expandAll(): GroupActionResult;
   /** Closes every group, or every parent of a tree. */
   collapseAll(): GroupActionResult;
+  /**
+   * Opens every group row and tree parent up to `aria-level` `depth`, and closes the deeper ones.
+   * Rows then show down to level `depth + 1`. `0` acts as `collapseAll()`, `Infinity` as `expandAll()`. It replaces the expanded state and emits
+   * `onExpandedChange`. It does nothing, with a development warning, for a negative or fractional depth and under
+   * `groupMode="server"`. When the cut needs more than 10,000 ids, it changes nothing and announces `groupTooManyOpen`.
+   */
+  expandToDepth(depth: number): void;
   /** Opens every parent of the tree row `rowId`, so the row enters the view. Does nothing for a row id the tree does not keep, and in a grid without a tree. */
   reveal(rowId: string): void;
   setFilters(filters: FilterNode[]): void;
