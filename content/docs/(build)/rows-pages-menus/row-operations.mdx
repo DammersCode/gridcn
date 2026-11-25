@@ -48,11 +48,11 @@ function MyGrid() {
 
 Without a factory, the operation does nothing, the context menu hides its item, and a programmatic call warns in development. `useDataGridRowOps()` from `data-grid-context-menu` returns `canCreateRow` and `canDuplicateRow`.
 
-`createRow` receives the data index of the new row. `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id.
+`createRow` receives the data index of the new row. A tree places the row under its [parent](/docs/rows-pages-menus/tree-data#filter-sort). `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id.
 
-Both factories can return a promise. The grid waits until every row settles and then writes one change. A newer insert or duplicate aborts the pending one and runs instead. A rejection cancels the operation. The grid drops a late result when it became `readOnly` or the anchor or source row is gone. `ctx.signal` aborts in those cases, when `gateTimeoutMs` runs out, and when the grid unmounts.
+Both factories can return a promise. The grid writes one change after every row settles. A newer insert or duplicate aborts the pending one and runs instead. A rejection cancels the operation. The grid drops a late result when it became `readOnly` or the anchor or source row is gone. `ctx.signal` aborts in those cases, when `gateTimeoutMs` runs out, and when the grid unmounts.
 
-If a cell editor is open during an operation, the editor follows its row. An operation that removes the edited row cancels the edit and calls `onEditEnd` with `result: "cancel"`.
+During an operation, an open cell editor follows its row. An operation that removes the edited row cancels the edit and calls `onEditEnd` with `result: "cancel"`.
 
 ## Run from code [#programmatic-actions]
 
@@ -79,7 +79,7 @@ function AddRowButton() {
 - `deleteRowsAt(viewIndexes)` deletes the rows at these view row numbers as one change.
 - `deleteRows(rowIds, options?)` deletes the rows with these ids as one change. The grid skips an id that matches no row. `{ source: "stream" }` deletes rows that the server removed. See [Push into a server-ordered view](/docs/rows-live-data/push-server-ordered-view).
 
-`api.runShortcut(action)` from `useDataGridApi` runs what the key of a keymap action runs, on the same rows as the key.
+`api.runShortcut(action)` from `useDataGridApi` runs a keymap action on the rows its key acts on.
 
 What the operations do to the view:
 

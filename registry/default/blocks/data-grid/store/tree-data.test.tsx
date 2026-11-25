@@ -325,6 +325,12 @@ describe("an insert in a tree", () => {
     expect(grid.activeRowId).toBe("a1x");
   });
 
+  it("places a row below an open parent as its first child when createRow returns the anchor as the parent", () => {
+    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.anchorRowId, name: "New", n: 0 }) } as Partial<InternalSyncProps>);
+    act(() => void grid.actions.insertRow(grid.rowOf("a1"), "below"));
+    expect(grid.ids().slice(0, 5)).toEqual(["a", "a1", "new", "a1x", "a2"]);
+  });
+
   it("keeps the active cell on its row after a duplicate of an open parent", () => {
     const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, duplicateRow: (row: Row) => ({ ...row, id: `${row.id}-copy` }) } as Partial<InternalSyncProps>);
     act(() => grid.actions.selectCellAt({ row: grid.rowOf("a1x"), col: 0 }));
