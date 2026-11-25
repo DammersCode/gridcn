@@ -5,6 +5,7 @@ import { DataGrid } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridPinnedRows, type UseDataGridPinnedRowsOptions } from "../use-data-grid-pinned-rows";
 import { aggregateRow, serverAggregateRow } from "../pinned-row-source";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { ServerGroupLayout } from "@/registry/default/blocks/data-grid/group-types";
 
 type Row = { id: string; name: string; qty: number };
 
@@ -288,5 +289,41 @@ describe("pinned rows — not navigable", () => {
     render(<PinnedGrid data={makeRows(5)} topRows={[totals]} />);
     const pinnedCell = document.querySelector(gridAttrSelector("pinnedRow"))!;
     expect(pinnedCell).not.toHaveAttribute("tabindex");
+  });
+});
+
+describe("pinned rows — under pivot", () => {
+  type Sale = { id: string; region: string; year: number; amount: number };
+  const saleColumns: readonly ColumnDef<Sale, unknown>[] = [
+    { id: "region", header: "Region", accessorKey: "region" },
+    { id: "year", header: "Year", accessorKey: "year", type: "number" },
+    { id: "amount", header: "Amount", accessorKey: "amount", type: "number", aggregate: "sum" },
+  ];
+  const layout: ServerGroupLayout = {
+    rows: [{ viewRow: 0, path: [{ columnId: "region", key: "EU" }], count: 2, childCount: 0, pivotCells: Float64Array.from([1, 2]) }],
+    leafCount: 2,
+    pivot: { columnId: "year", values: [{ columnId: "amount", reducer: "sum" }], columns: [2024, 2025].map((key) => ({ path: [key], valueIndex: 0 })), omitted: 0 },
+  };
+  const data: Sale[] = [{ id: "", region: "", year: 0, amount: 0 }];
+
+  function PivotPinnedGrid(props: UseDataGridPinnedRowsOptions) {
+    const { plugin } = useDataGridPinnedRows(props);
+    return <DataGrid data={data} columns={saleColumns} getRowId={(_r, i) => `slot-${i}`} groupBy={["region"]} groupLayout={layout} plugins={[plugin]} />;
+  }
+
+  const bandTexts = () => [...document.querySelectorAll(gridAttrSelector("pinnedRow"))].map((cell) => cell.textContent);
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 2000 });
+  });
+
+  it("renders a plain pinned row with its own groupBy cell and blank generated cells", () => {
+    render(<PivotPinnedGrid topRows={[{ id: "t", region: "All", year: 0, amount: 7 }]} />);
+    expect(bandTexts()).toEqual(["All", "", ""]);
+  });
+
+  it("renders an aggregate pinned row", () => {
+    render(<PivotPinnedGrid bottomRows={[aggregateRow({ amount: "sum" })]} />);
+    expect(bandTexts()).toHaveLength(3);
   });
 });

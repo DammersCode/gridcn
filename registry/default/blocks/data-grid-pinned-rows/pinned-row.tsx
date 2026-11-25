@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { DataGridCell } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GridColumnLayout, RenderedColumn } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { useDataGridSelector, viewShapeOf, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isPivotColumn, useDataGridSelector, viewShapeOf, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 const columnIndexOf = (columns: DataGridStoreState["visibleColumns"], id: string | undefined): number => (id === undefined ? 0 : Math.max(0, columns.findIndex((column) => column.id === id)));
 // A leaf tree lead and a detail toggle without a detail draw only their spacers, so the band text lines up with the data rows.
@@ -86,7 +86,8 @@ export function DataGridPinnedRow(props: DataGridPinnedRowProps): ReactNode {
           row={row}
           rowId={rowId}
           viewRowIndex={bandIndex}
-          column={byColumnId ? readByColumnId(column) : column}
+          // A generated pivot column has no accessor, so a plain row reads it by id.
+          column={byColumnId || isPivotColumn(column) ? readByColumnId(column) : column}
           viewColumnIndex={index}
           gridColOffset={markerColOffset}
           pinnedRow
