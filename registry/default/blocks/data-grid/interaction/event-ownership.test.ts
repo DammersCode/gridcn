@@ -157,12 +157,13 @@ describe("fromInteractiveContent", () => {
     return fromInteractiveContent({ target: child(cell, attrs), currentTarget: cell });
   };
 
-  it("counts role controls and data-grid-control as cell controls, and leaves the grid's own checkboxes to the grid", () => {
-    expect(pressOn({ role: "checkbox" })).toBe(true);
-    expect(pressOn({ role: "switch" })).toBe(true);
+  it("counts focusable widget roles and data-grid-control as controls, and leaves display-only roles and the marker checkbox to the grid", () => {
+    expect(pressOn({ role: "checkbox", tabindex: "0" })).toBe(true);
+    expect(pressOn({ role: "switch", tabindex: "-1" })).toBe(true);
     expect(pressOn({ "data-grid-control": "" })).toBe(true);
     expect(pressOn({ role: "checkbox", "data-grid-checkbox": "" })).toBe(false);
-    expect(pressOn({ role: "checkbox", "data-grid-marker-checkbox": "" })).toBe(false);
-    expect(pressOn({ role: "img" })).toBe(false);
+    expect(pressOn({ role: "switch" })).toBe(false);
+    expect(pressOn({ role: "checkbox", tabindex: "-1", "data-grid-marker-checkbox": "" })).toBe(false);
+    expect(pressOn({ role: "img", tabindex: "0" })).toBe(false);
   });
 });

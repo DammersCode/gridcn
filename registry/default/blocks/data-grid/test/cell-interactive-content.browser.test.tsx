@@ -42,6 +42,7 @@ const columns: ColumnDef<Row>[] = [
   { id: "note", header: "Note", accessorKey: "name", type: "text", width: 140, renderCell: ({ rowId }) => <input aria-label={`Note ${rowId}`} data-testid={`input-${rowId}`} /> },
   { id: "link", header: "Link", accessorKey: "name", type: "text", width: 120, renderCell: ({ rowId }) => <a href={`#${rowId}`} data-testid={`link-${rowId}`}>Go</a> },
   { id: "pick", header: "Pick", accessorKey: "name", type: "text", width: 100, renderCell: ({ rowId }) => <Checkbox data-testid={`pick-${rowId}`} aria-label={`Pick ${rowId}`} onCheckedChange={(checked) => onPick(rowId, checked)} /> },
+  { id: "flag", header: "Flag", accessorKey: "name", type: "text", width: 80, renderCell: ({ rowId }) => <span role="switch" aria-checked="false" aria-label={`Flag ${rowId}`} data-testid={`flag-${rowId}`}>off</span> },
   {
     id: "own",
     header: "Own",
@@ -223,6 +224,12 @@ describe("interactive content in a cell", () => {
     expect(onPick).toHaveBeenCalledTimes(4);
     expect(api.store.getState().editing).toBeNull();
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("keeps a press on a display-only role element a cell press, so a double-click opens the editor", async () => {
+    const { api } = await mount();
+    await userEvent.dblClick(button("flag-row-2"));
+    await expect.poll(() => api.store.getState().editing?.columnId).toBe("flag");
   });
 
   it("gives an element marked data-grid-control its click and its Enter, with no edit", async () => {
