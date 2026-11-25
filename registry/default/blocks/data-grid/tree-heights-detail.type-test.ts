@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
-import type { ExpandedState } from "./data-grid-sdk";
+import type { ExpandedState, useDataGridAnnounce } from "./data-grid-sdk";
 import type { DataGridStoreState } from "./store";
 
 type Row = { id: string; name: string; parent: string | null; lines: number };
@@ -77,4 +77,12 @@ export function overlayTracks(ctx: OverlayPluginCtx, rect: Parameters<OverlayPlu
 export function refreshFromTheHandle(api: DataGridApi<Row>) {
   api.actions.refreshRowHeights();
   api.actions.toggleDetail("a");
+}
+
+export function announceFromAPlugin(announce: ReturnType<typeof useDataGridAnnounce>) {
+  announce("groupExpanded", 4);
+  // @ts-expect-error a detail announcement needs the row label, which announce cannot pass
+  announce("detailOpened", 0);
+  // @ts-expect-error a detail announcement needs the row label, which announce cannot pass
+  announce("detailClosed", 0);
 }
