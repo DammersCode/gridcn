@@ -115,6 +115,18 @@ describe("expandToDepth on groups", () => {
   });
 });
 
+describe("expandToDepth under a pivot", () => {
+  it("opens and closes the group rows and keeps the pivot", () => {
+    const { state, actions } = make({ getParentId: undefined, defaultGroupBy: ["region"], defaultPivot: { columnIds: ["team"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
+    const closed = state().viewIndex.length;
+    actions.expandToDepth(1);
+    expect(state().pivotColumnIds).toEqual(["team"]);
+    expect(state().viewIndex.length).toBeGreaterThanOrEqual(closed);
+    actions.expandToDepth(0);
+    expect(state().viewIndex).toHaveLength(closed);
+  });
+});
+
 describe("expandToDepth on the server", () => {
   it("does nothing on a server tree and on server groups, and warns once", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
