@@ -128,7 +128,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     const s = get();
     const normalized = normalizeExpanded(requested);
     const expanded = s.groupMode === "server" && normalized.mode === "expanded" ? COLLAPSED : normalized;
-    if (expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server": the grid keeps every group collapsed');
+    if (expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server", so the grid keeps every group collapsed. Open a group with toggleGroup(id), or pass mode "collapsed" with the open group ids.');
     if (sameExpanded(expanded, s.expanded)) return;
     set((s2) => reopen(s2, expanded));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, expanded };
