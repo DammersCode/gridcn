@@ -61,7 +61,9 @@ sync (W5-12), commands and plugins.
    collapsed parent expands it; ArrowLeft on an expanded parent collapses it; ArrowLeft on any other
    row moves to its parent row (same column). Everywhere else the arrows move the cursor. The rule
    runs on the logical `moveRight`/`moveLeft` actions, so RTL mirrors it. Rejected: new bindings
-   such as `alt+Arrow` — those are the retain-move defaults.
+   such as `alt+Arrow` — those are the retain-move defaults. Enter (`toggleGroupRow`) opens or
+   closes a parent whose tree cell cannot be edited, as the APG treegrid asks; an editable tree cell
+   keeps Enter for the edit, and Space never toggles a tree row.
 
 ## API
 
@@ -78,7 +80,7 @@ onExpandedChange?: (next: ExpandedState) => void;
 
 // DataGridActions
 setExpanded(next: ExpandedState): void;
-toggleExpanded(rowId: string): void;
+toggleGroup(rowId: string): void;
 expandAll(): void;                      // { mode: "expanded", ids: [] }
 collapseAll(): void;
 reveal(rowId: string): void;            // expands every ancestor so the row enters the view
@@ -118,7 +120,7 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
   `deleteRows` deletes exactly the selected records; their children become roots (decision 5).
 - **Clipboard, fill, readOnly.** Unchanged: they work on view rows in view order. Collapsed rows are
   not copied or filled.
-- **Commands and plugins.** `toggleExpanded`, `expandAll`, `collapseAll`, `reveal` are plain actions;
+- **Commands and plugins.** `toggleGroup`, `expandAll`, `collapseAll`, `reveal` are plain actions;
   a consumer binds them through `commands`. Plugins read `viewTree` through `DataGridReadState`.
 - **Lazy loading.** Tree mode with lazy holes is not supported: holes render as roots with a dev
   error. Server-side child loading is out of scope.
@@ -151,8 +153,8 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
   (`gridAttrSelector("instance")`), so both roles match.
 - Each row: `aria-level`, `aria-setsize`, `aria-posinset` (required because only the window is in
   the DOM), and `aria-expanded` on parents.
-- The toggle is a `button` with `tabIndex={-1}` and a label from `labels.tree.expand` /
-  `labels.tree.collapse`, so a screen reader's virtual cursor can activate it.
+- The toggle is a `button` with `tabIndex={-1}` and a label from `labels.grouping.expand` /
+  `labels.grouping.collapse`, so a screen reader's virtual cursor can activate it.
 - Keys per decision 6 are listed in the keybindings dialog under navigation.
 
 ## Files to add or change

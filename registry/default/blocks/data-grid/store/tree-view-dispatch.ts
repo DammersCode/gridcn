@@ -104,21 +104,42 @@ export function treeLeavesOf(full: readonly number[]): readonly number[] | null 
   return build.leaves;
 }
 
-/** Turns hit rows of {@link treeLeavesOf} `full` into rows of `full`; a hit under a closed parent gets row -1 and its row id. */
+/** Turns hit rows of {@link treeLeavesOf} `full` into rows of `full`; a hit under a closed parent gets row -1. */
 export function treeHitsToView(matches: SearchMatch[], full: readonly number[]): void {
-  const build = buildsByView.get(full)!;
   const leaves = treeLeavesOf(full)!;
   // `full` is `leaves` without the rows under closed parents, in the same order.
   let viewRow = 0;
   let leaf = 0;
   for (const match of matches) {
     for (; leaf < match.row; leaf++) if (full[viewRow] === leaves[leaf]) viewRow++;
-    if (full[viewRow] === leaves[leaf]) match.row = viewRow;
-    else {
-      match.row = -1;
-      match.rowId = build.rowId(leaves[leaf]!);
-    }
+    match.row = full[viewRow] === leaves[leaf] ? viewRow : -1;
   }
+}
+
+/** Each parent of the tree behind the view `full` with its 1-based level, also a parent a filter hides; `null` when `full` is no tree view. */
+export function treeParentLevels(full: readonly number[]): Array<readonly [string, number]> | null {
+  const build = buildsByView.get(full);
+  if (!build) return null;
+  const { parentIndex } = build;
+  const levels = new Int32Array(parentIndex.length);
+  const chain: number[] = [];
+  const levelOf = (row: number): number => {
+    for (let at = row; at !== -1 && levels[at] === 0; at = parentIndex[at]!) chain.push(at);
+    while (chain.length > 0) {
+      const at = chain.pop()!;
+      const parent = parentIndex[at]!;
+      levels[at] = parent === -1 ? 1 : levels[parent]! + 1;
+    }
+    return levels[row]!;
+  };
+  const seen = new Uint8Array(parentIndex.length);
+  const parents: Array<readonly [string, number]> = [];
+  for (const parent of parentIndex) {
+    if (parent === -1 || seen[parent] === 1) continue;
+    seen[parent] = 1;
+    parents.push([build.rowId(parent), levelOf(parent)]);
+  }
+  return parents;
 }
 
 /** The row ids of the parents of `rowId` in the tree view `full`, nearest first; `null` when `full` is no tree view or does not hold the row. */

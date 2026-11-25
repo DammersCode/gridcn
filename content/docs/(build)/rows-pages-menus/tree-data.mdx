@@ -6,7 +6,7 @@ type: feature
 aliases: ["tree", "tree grid", "treegrid", "hierarchy", "parent row", "child rows", "getParentId", "treeColumn", "hasChildren", "reveal"]
 ---
 
-A file system, an org chart, and a bill of materials are trees: each row has one parent row or none. `getParentId` returns the id of the parent row of each row. The grid shows each parent before its children. The tree column shows an indent for the level and an expand toggle on each parent. Every tree row stays a data row, so editing, selection, and the clipboard work as on a flat grid.
+A file system, an org chart, and a bill of materials are trees: each row has one parent row or none. `getParentId` returns the id of the parent row of each row. The tree column shows an indent for the level and an expand toggle on each parent. Every tree row stays a data row, so editing, selection, and the clipboard work as on a flat grid.
 
 <ComponentPreview name="data-grid-tree-data-demo" />
 
@@ -46,7 +46,7 @@ export function OrgChart() {
 }
 ```
 
-The grid starts with every parent closed. A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws become top-level rows. If two rows share a row id, the children of that id show under the first of them. Each of these cases warns once in development. A parent id that matches no row makes the row a top-level row without a warning, for example after a delete.
+The grid starts with every parent closed. A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws become top-level rows. If two rows share a row id, the children of that id show under the first of them. Each case warns once in development. A row whose parent id matches no row is a top-level row without a warning, for example after a delete.
 
 ## Control the tree [#control]
 
@@ -67,23 +67,26 @@ These actions of `useDataGridActions` change the tree:
 - `toggleGroup(rowId)` opens a closed parent and closes an open one.
 - `setExpanded(next)` sets the whole expanded state.
 - `expandAll()` and `collapseAll()` open or close every parent.
+- `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
 - `reveal(rowId)` opens every parent of the row, so the row enters the view.
+
+To open the top-level parents on load, pass their row ids as `defaultExpanded={{ mode: "collapsed", ids }}`.
 
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still opens and closes parents.
 
 ## Filter and sort [#filter-sort]
 
-A sort orders the rows among their siblings, and each child stays under its parent. Header sort and `setSorts` work as on a flat grid.
+A sort orders the rows among their siblings, and each child stays under its parent.
 
-A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, the grid shows your expanded state again. A parent that matches shows without its children unless a child also matches.
+A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, your expanded state shows again. A parent that matches shows without its children unless a child also matches.
 
 Export, column aggregates, "all matching", and the results announcement count the rows under closed parents too. The clipboard and the fill handle work on the rows in view only.
 
-`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. To insert a row next to its anchor row, give it the parent `ctx.parentId` of `createRow`.
+`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. With the parent `ctx.parentId`, a row from `createRow` lands next to its anchor row and its subtree. With `ctx.anchorRowId`, it lands as the first child.
 
 ### Search a tree [#search]
 
-Quick search finds and counts every row the tree keeps, also under closed parents. Next and Previous open the parents of such a match, scroll to it, and make it the active cell. `onExpandedChange` fires as for a toggle. In `searchMatches`, such a match has `row: -1` and a `rowId`. Search the demo for `roadmap`:
+Quick search finds and counts every row the tree keeps, also under closed parents. Next and Previous open the parents of such a match and make it the active cell. `onExpandedChange` fires as for a toggle. In `searchMatches`, every match has its `rowId`, and a match under a closed parent has `row: -1`. Search the demo for `roadmap`:
 
 <ComponentPreview name="data-grid-tree-search-demo" />
 
@@ -95,12 +98,13 @@ In the tree column, on a tree row:
 |---|---|
 | ArrowRight | Opens a closed parent. Otherwise moves right. |
 | ArrowLeft | Closes an open parent. On a child row, moves to its parent row in the same column. Otherwise moves left. |
+| Enter | Edits an editable tree cell. Otherwise opens or closes the parent. |
 
-Right-to-left layouts mirror the two keys. The keymap actions are `expandGroupRow` and `collapseGroupRow`. Enter and F2 edit the tree cell, as in a flat grid.
+Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
 The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row.
 
-The grid root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order. `labels.grouping.expand` and `collapse` name it. When a parent opens, the live region reads `labels.grouping.expanded` with the number of its children. When a parent closes, it reads `labels.grouping.collapsed`.
+The grid root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order. `labels.grouping.expand` and `collapse` name it. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
 
 The indent of one level is the CSS variable `--grid-group-indent`, with the fallback `1rem`.
 
@@ -114,7 +118,7 @@ With `pageSize` set, a page holds `pageSize` top-level rows with the rows opened
 
 - The request carries `tree: { parentId }`. `parentId` is `null` for the top-level rows. The grid sends at most 1,024 characters.
 - The answer is a rows answer: the `rows` of that one list and its `totalRowCount`.
-- `hasChildren(row)` returns `false` or `undefined` for a leaf, `true` for a parent, or the number of children of the parent. A number sizes the placeholder rows until the children load.
+- `hasChildren(row)` returns `false` or `undefined` for a leaf, `true` for a parent, or the child count of the parent. A number sizes the placeholder rows until the children load.
 - The `sort`, `filter`, and `search` of the spec apply to every level. Under a filter, the server returns at every level the rows that match or hold a match. The grid holds their parents open.
 
 This hook loads the tree in scroll mode. Spread its `providerProps` on `DataGridProvider` and its `rootProps` on `DataGridRoot`:
@@ -147,15 +151,15 @@ An open parent loads its children while their rows are in view. With server pagi
 
 On a server tree:
 
-- `expandAll()` reports `{ ok: false, reason: "server-groups" }`. Under `mode: "expanded"`, every parent stays closed. `reveal` does nothing.
+- `expandAll()` reports `{ ok: false, reason: "server-groups" }`. Under `mode: "expanded"`, every parent stays closed. `reveal` and `expandToDepth` do nothing.
 - An insert, a duplicate, a delete, and a move report the reason `server-groups`.
 - "All matching" counts the rows in the view: the loaded rows and the placeholder rows of the open lists.
 - Quick search finds only the loaded rows in the view.
-- The query layer answers a `tree` request with `unsupported`. Write the children query in your own server handler. Read the id there with `parseTreeParent(body)` and pass it to the query as a parameter. Give the query the tenant filter of the top-level query. See [parseTreeParent](/docs/contracts/server-rows-contract#parse-tree-parent).
+- The query layer answers a `tree` request with `unsupported`. In your own handler, read the id with [`parseTreeParent(body)`](/docs/contracts/server-rows-contract#parse-tree-parent) and pass it to the children query as a parameter. Give that query the tenant filter of the top-level query.
 
 ## Limits [#limits]
 
-- `getParentId` and `groupBy` exclude each other. While `groupBy` is set, the grid groups the rows and warns once in development. A pivot needs `groupBy`, so a tree has no pivot.
+- `getParentId` and `groupBy` exclude each other. While `groupBy` is set, the grid groups the rows and warns once in development.
 - With `totalRowCount` and no server tree, for example a lazy source, the grid shows the rows flat and warns once in development.
 - The indent stops at 31 levels, and export and print show no indent. Deeper rows keep their true `aria-level`.
 - `ids` holds at most 10,000 row ids. A further toggle shows `labels.grouping.tooManyOpen`.

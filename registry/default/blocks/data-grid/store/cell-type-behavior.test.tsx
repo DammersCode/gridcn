@@ -196,7 +196,7 @@ describe("select filters match the stored value, not the label", () => {
       result.current.actions.setSearch("Dragon");
     });
     expect(result.current.store.getState().viewIndex).toEqual([0, 1]);
-    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "fruit" }]);
+    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "fruit", rowId: "2" }]);
   });
 });
 
@@ -210,7 +210,7 @@ describe("quick search falls back to the cell type's toText", () => {
     act(() => {
       result.current.actions.setSearch("#7");
     });
-    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "qty" }]);
+    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "qty", rowId: "2" }]);
   });
 });
 

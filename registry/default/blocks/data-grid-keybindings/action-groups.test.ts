@@ -39,6 +39,10 @@ describe("labelForAction", () => {
     }
   });
 
+  it("shows the group and parent row wording for the expansion keys", () => {
+    expect(labelForAction("toggleGroupRow", DEFAULT_LABELS)).toBe("Open or close a group or parent row");
+  });
+
   it("humanizes an unmapped action name as a fallback", () => {
     expect(labelForAction("someConsumerAction" as GridAction, DEFAULT_LABELS)).toBe("Some consumer action");
   });

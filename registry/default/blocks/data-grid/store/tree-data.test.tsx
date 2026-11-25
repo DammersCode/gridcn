@@ -237,14 +237,14 @@ describe("a tree grid", () => {
 });
 
 describe("quick search in a tree", () => {
-  it("finds and counts the hits under closed parents, keys them by row id, and highlights only the rows in view", () => {
+  it("finds and counts the hits under closed parents, keys every hit by row id, and highlights only the rows in view", () => {
     const { state, actions } = make();
     act(() => actions.setSearch("e"));
     expect(state().searchMatches).toEqual([
       { row: -1, columnId: "name", rowId: "a1" },
       { row: -1, columnId: "name", rowId: "a1x" },
-      { row: 1, columnId: "name" },
-      { row: 2, columnId: "name" },
+      { row: 1, columnId: "name", rowId: "b" },
+      { row: 2, columnId: "name", rowId: "c" },
     ]);
     expect([...state().searchMatchSet]).toEqual(["1:name", "2:name"]);
     expect([...state().searchMatchRows.keys()]).toEqual([1, 2]);
@@ -257,10 +257,10 @@ describe("quick search in a tree", () => {
     act(() => actions.reveal(state().searchMatches[1]!.rowId!));
     expect(onExpandedChange).toHaveBeenCalledTimes(1);
     expect(state().searchMatches).toEqual([
-      { row: 1, columnId: "name" },
-      { row: 2, columnId: "name" },
-      { row: 4, columnId: "name" },
-      { row: 5, columnId: "name" },
+      { row: 1, columnId: "name", rowId: "a1" },
+      { row: 2, columnId: "name", rowId: "a1x" },
+      { row: 4, columnId: "name", rowId: "b" },
+      { row: 5, columnId: "name", rowId: "c" },
     ]);
     expect(state().searchMatchSet.has("2:name")).toBe(true);
   });
@@ -270,16 +270,16 @@ describe("quick search in a tree", () => {
     act(() => actions.setFilters([{ columnId: "name", operator: "contains", value: "a" }]));
     act(() => actions.setSearch("e"));
     expect(state().searchMatches).toEqual([
-      { row: 1, columnId: "name" },
-      { row: 2, columnId: "name" },
-      { row: 4, columnId: "name" },
+      { row: 1, columnId: "name", rowId: "a1" },
+      { row: 2, columnId: "name", rowId: "a1x" },
+      { row: 4, columnId: "name", rowId: "b" },
     ]);
   });
 
   it("keeps full-view rows on a paged tree and highlights only the rows of the page", () => {
     const { state, actions } = make({ defaultPageSize: 1 } as Partial<InternalSyncProps>);
     act(() => actions.setSearch("e"));
-    expect(state().searchMatches.map((m) => m.rowId ?? m.row)).toEqual(["a1", "a1x", 1, 2]);
+    expect(state().searchMatches.map((m) => [m.row, m.rowId])).toEqual([[-1, "a1"], [-1, "a1x"], [1, "b"], [2, "c"]]);
     expect(state().searchMatchSet.size).toBe(0);
     act(() => actions.setPage(2));
     expect([...state().searchMatchSet]).toEqual(["0:name"]);
@@ -323,6 +323,12 @@ describe("an insert in a tree", () => {
     const grid = insertAt(anchorId, position);
     expect(grid.ids().slice(0, 7)).toEqual(view);
     expect(grid.activeRowId).toBe("a1x");
+  });
+
+  it.each(["above", "below"] as const)("places a row inserted %s an open parent as its first child when createRow returns the anchor as the parent", (position) => {
+    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.anchorRowId, name: "New", n: 0 }) } as Partial<InternalSyncProps>);
+    act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
+    expect(grid.ids().slice(0, 5)).toEqual(["a", "a1", "new", "a1x", "a2"]);
   });
 
   it("keeps the active cell on its row after a duplicate of an open parent", () => {
@@ -631,5 +637,35 @@ describe("keys in a tree", () => {
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
     press(grid, "Enter");
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+  });
+
+  it("opens and closes a parent with Enter in a read-only tree, and leaves Space and a leaf alone", () => {
+    const grid = mount({ readOnly: true });
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    press(grid, " ");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
+    act(() => state().actions.selectCellAt({ col: 0, row: 2 }));
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("toggles on Enter when only the tree column is read-only, and edits an editable tree cell", () => {
+    const grid = mount({ columns: [{ ...columns[0]!, readOnly: true }, columns[1]!] });
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    cleanup();
+    const editable = mount();
+    press(editable, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(state().editing).not.toBeNull();
+  });
+
+  it("keeps Enter for the cell action of a tree cell whose type activates", () => {
+    const grid = mount({ columns: [{ ...columns[0]!, type: "checkbox" }, columns[1]!] });
+    press(grid, "Enter");
+    expect(ids()).toEqual(["a", "b", "c"]);
   });
 });

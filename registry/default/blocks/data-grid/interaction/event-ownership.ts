@@ -1,28 +1,38 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { GridAction } from "../types";
+import type { GridAction, ViewCoord } from "../types";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { closestComposed, closestGridRoot } from "./closest-grid-root";
 import { treeColumnIndex } from "../columns/visible-column-index";
 import { groupRowExpandable } from "../store/group-positions";
+import { resolveEditTarget } from "../store/commit";
+import { isColumnReadOnly } from "../store/compute";
 import type { DataGridStoreState } from "../store/types";
 import { groupIndexAt } from "../store/view-rows";
 import { viewShapeOf } from "../store/view-shape";
 
 export const GROUP_ROW_ACTIONS: ReadonlySet<GridAction> = new Set(["toggleGroupRow", "expandGroupRow", "collapseGroupRow"]);
 
-type HierarchyState = Pick<DataGridStoreState, "activeCell" | "viewIndex" | "groupLayout" | "pivot" | "groupBy" | "treeColumn" | "visibleColumns">;
+/** Whether Enter has a cell action at `coord`: an edit, or the `activate` of the cell type. */
+function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean {
+  if (s.readOnly) return false;
+  const target = resolveEditTarget(s, coord);
+  return target !== null && (target.cellType.activate !== undefined || !isColumnReadOnly(target.column, target.row));
+}
 
 /**
- * Whether a row action of {@link GROUP_ROW_ACTIONS} applies at the active cell: all three on a group row that opens, and in the
- * tree column of a tree only ArrowRight and ArrowLeft, so that Enter and Space still edit the data row.
+ * Whether a row action of {@link GROUP_ROW_ACTIONS} applies at the active cell: all three on a group row that opens. In the
+ * tree column of a tree, ArrowRight and ArrowLeft always, and `toggleGroupRow` only on a parent whose cell has no Enter
+ * action and for a `key` other than Space, so that Enter and Space still edit an editable data row.
  */
-export function offersHierarchyAction(s: HierarchyState, action: GridAction): boolean {
+export function offersHierarchyAction(s: DataGridStoreState, action: GridAction, key?: string): boolean {
   const active = s.activeCell;
   if (!active) return false;
   const groupIndex = groupIndexAt(s.viewIndex, active.row);
   const node = groupIndex === undefined ? undefined : s.groupLayout?.rows[groupIndex];
   if (node) return groupRowExpandable(s, node);
-  return action !== "toggleGroupRow" && s.groupLayout === null && active.col === treeColumnIndex(s) && viewShapeOf(s) !== null;
+  const shape = s.groupLayout === null && active.col === treeColumnIndex(s) ? viewShapeOf(s) : null;
+  if (!shape) return false;
+  return action !== "toggleGroupRow" || (key !== " " && shape.expandable(s, active.row) && !cellTakesEnter(s, active));
 }
 
 /**

@@ -64,6 +64,13 @@ A grid takes at most four group levels. An unknown column, a `groupable: false` 
 
 The actions `setGroupBy`, `toggleGroupBy`, `setExpanded`, `toggleGroup`, `expandAll`, and `collapseAll` change the groups. A server grid answers each of them with `{ ok: false, reason: "server-groups" }` when the server lays out the groups.
 
+`expandToDepth(depth)` opens every group at `aria-level` `depth` or less and closes the deeper ones. The groups under a closed group count too. `expandToDepth(1)` shows the outer groups open and the inner groups closed. `0` acts as `collapseAll()`, and `Infinity` acts as `expandAll()`. The action replaces the expanded state and calls `onExpandedChange`. A tree takes the same action for its parents.
+
+- A negative or fractional depth does nothing and warns once in development.
+- When the result needs more than 10,000 ids, nothing changes, and the live region reads `labels.grouping.tooManyOpen`.
+- When the server lays out the groups or the tree, the action does nothing and warns once in development.
+- With a pivot, the innermost groups stay closed, as they do for a toggle.
+
 ## Keys and menus [#keys]
 
 On a group row:
