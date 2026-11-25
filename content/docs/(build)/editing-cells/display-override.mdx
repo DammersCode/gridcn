@@ -78,6 +78,10 @@ export function People({ people }: { people: Person[] }) {
 
 The cell type stays `text`, so copy, paste, and export use the URL.
 
+## Put a control in a cell [#control-in-cell]
+
+A button, a link, an input, a select, a text area, or an element with `role="button"` in your node gets its own click. A press on the control also makes the cell the active cell. The press starts no drag selection, and a double-click on the control opens no editor. The [row actions example](/docs/row-examples/row-actions-example) puts a row of buttons in each cell.
+
 ## Arguments [#render-arguments]
 
 `renderCell` receives one object:

@@ -59,7 +59,16 @@ export function isOwnEvent(event: { target: EventTarget | null }, root: Element 
   return closestGridRoot(target) === root;
 }
 
-const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
+// The url cell's link stays a cell press: a plain click selects, Ctrl+click opens it.
+const INTERACTIVE_CONTENT = 'button, a:not([data-grid-cell-link]), input, select, textarea, [role="button"], [contenteditable]:not([contenteditable="false"])';
+
+/** Whether an event starts on interactive content inside a cell or header cell, which owns its own gestures. */
+export function fromInteractiveContent(event: { target: EventTarget | null; currentTarget: EventTarget }): boolean {
+  const target = event.target instanceof Element ? event.target.closest(INTERACTIVE_CONTENT) : null;
+  return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target);
+}
+
+const isActivationKey =(event: ReactKeyboardEvent<HTMLElement>) =>
   (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 /** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger keeps only Enter and Space for its click. */

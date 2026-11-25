@@ -22,7 +22,7 @@ function UrlCell({ value, options }: CellRenderProps<unknown, string | null, Gri
   if (href === null) return <CellSpan text={text} />;
   // Not a tab stop: grid focus is roving (one focusable cell); alt+Enter (openLink) opens the active link.
   return (
-    <a href={href} tabIndex={-1} draggable={false} {...LINK_OPEN_ATTRIBUTES} className="block w-full truncate text-primary underline">
+    <a href={href} tabIndex={-1} draggable={false} data-grid-cell-link="" {...LINK_OPEN_ATTRIBUTES} className="block w-full truncate text-primary underline">
       <bdi>{text}</bdi>
     </a>
   );

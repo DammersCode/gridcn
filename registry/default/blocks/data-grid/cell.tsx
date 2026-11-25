@@ -30,7 +30,7 @@ import { useAsyncValidate } from "./interaction/use-async-validate";
 import { EditingCellTypeContext } from "./interaction/editing-cell-type";
 import { isCellEditorEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { closestGridRoot } from "./interaction/closest-grid-root";
-import { isOwnEvent } from "./interaction/event-ownership";
+import { fromInteractiveContent, isOwnEvent } from "./interaction/event-ownership";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import { DataGridTreeLead } from "./rows/tree-toggle";
@@ -261,7 +261,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   // sensitivity) — fired regardless of readOnly and of whatever the gesture also does.
   const onDoubleClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
-      if (isEditorEvent(event)) return;
+      if (isEditorEvent(event) || fromInteractiveContent(event)) return;
       interaction.onCellDoubleClick(coord, event);
       storeApi.getState().onCellDoubleClick?.({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent);
     },
