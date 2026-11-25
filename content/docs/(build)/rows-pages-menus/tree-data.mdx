@@ -151,7 +151,7 @@ An open parent loads its children while their rows are in view. With server pagi
 
 On a server tree:
 
-- `expandAll()` reports `{ ok: false, reason: "server-groups" }`. Under `mode: "expanded"`, every parent stays closed. `reveal` and `expandToDepth` do nothing.
+- `expandAll()` and `expandToDepth()` report `{ ok: false, reason: "server-groups" }`. Under `mode: "expanded"`, every parent stays closed. `reveal` does nothing.
 - An insert, a duplicate, a delete, and a move report the reason `server-groups`.
 - "All matching" counts the rows in the view: the loaded rows and the placeholder rows of the open lists.
 - Quick search finds only the loaded rows in the view.

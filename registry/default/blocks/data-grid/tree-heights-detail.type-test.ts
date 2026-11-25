@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
-import type { ExpandedState, useDataGridAnnounce } from "./data-grid-sdk";
+import type { ExpandedState, LiveAnnouncementKind, useDataGridAnnounce } from "./data-grid-sdk";
 import type { DataGridStoreState } from "./store";
 
 type Row = { id: string; name: string; parent: string | null; lines: number };
@@ -79,8 +79,18 @@ export function refreshFromTheHandle(api: DataGridApi<Row>) {
   api.actions.toggleDetail("a");
 }
 
+export function expandToDepthReportsItsResult(api: DataGridApi<Row>) {
+  const result = api.actions.expandToDepth(Infinity);
+  if (!result.ok) result.reason satisfies "server-groups" | "invalid" | "limit";
+  // @ts-expect-error depth is a number
+  api.actions.expandToDepth("1");
+  // @ts-expect-error depth is required
+  api.actions.expandToDepth();
+}
+
 export function announceFromAPlugin(announce: ReturnType<typeof useDataGridAnnounce>) {
   announce("groupExpanded", 4);
+  "detailOpened" satisfies LiveAnnouncementKind;
   // @ts-expect-error a detail announcement needs the row label, which announce cannot pass
   announce("detailOpened", 0);
   // @ts-expect-error a detail announcement needs the row label, which announce cannot pass

@@ -329,7 +329,7 @@ export type DataGridSyncProps<TData = unknown> = {
   groupMode?: "client" | "server";
   /** The group rows of a server grid, laid out by the server hook. Without it `groupMode="server"` renders ungrouped. */
   groupLayout?: ServerGroupLayout;
-  /** Fires after the user (or `toggleGroup`, `expandAll`, `collapseAll`) changes the open groups. */
+  /** Fires after the user (or `toggleGroup`, `setExpanded`, `expandAll`, `collapseAll`, `expandToDepth`, `reveal`) changes the open groups. */
   onExpandedChange?: (next: ExpandedState) => void;
   /**
    * The id of the parent row of `row`; `null`, `undefined`, and `""` make it a root. Set, the view is a tree: a filter keeps the

@@ -88,7 +88,10 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
       const at = (k: number) => index.get(ids[k]!);
       const activeAt = s.data[active] === undefined ? -1 : ids.indexOf(s.getRowId(s.data[active], active));
-      return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => pxOf(s.data[at(k)!], at(k)!) !== cached(at(k)!), activeAt);
+      return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => {
+        const d = at(k);
+        return d !== undefined && pxOf(s.data[d], d) !== cached(d);
+      }, activeAt);
     }
     const closed = new Set(ids);
     return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i) !== cached(i), active);
