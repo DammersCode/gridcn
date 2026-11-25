@@ -540,6 +540,7 @@ export function computeSearchMatches(
   cellTypes: Record<string, CellType> | undefined,
   searchOptions: Required<SearchOptions>,
   locale: string,
+  getRowId: (row: unknown, index: number) => string,
 ): Pick<DataGridStoreState, "searchMatches" | "searchMatchSet" | "searchMatchRows" | "searchMatchesCapped"> {
   if (searchText.trim() === "") {
     return { searchMatches: [], searchMatchSet: EMPTY_SEARCH_MATCH_SET, searchMatchRows: EMPTY_SEARCH_MATCH_ROWS, searchMatchesCapped: false };
@@ -568,6 +569,10 @@ export function computeSearchMatches(
     MAX_SEARCH_MATCHES + 1,
     searchOptions,
   );
+  for (const match of scanned) {
+    const dataIndex = dataIndexOf(rows, match.row);
+    if (dataIndex !== undefined && data[dataIndex] !== undefined) match.rowId = getRowId(data[dataIndex], dataIndex);
+  }
   if (rows !== searched) treeHitsToView(scanned, searched);
   const searchMatchesCapped = scanned.length > MAX_SEARCH_MATCHES;
   const searchMatches = searchMatchesCapped ? scanned.slice(0, MAX_SEARCH_MATCHES) : scanned;

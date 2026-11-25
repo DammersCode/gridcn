@@ -104,7 +104,7 @@ describe("paging the view: search and reorder", () => {
   it("quick search counts matches on every page and highlights the shown page", () => {
     const m = mount();
     act(() => m.state().actions.setSearch("9"));
-    expect(m.state().searchMatches.map((x) => x.row)).toEqual([9]);
+    expect(m.state().searchMatches).toEqual([{ row: 9, columnId: "n", rowId: "r9" }]);
     expect(m.state().searchMatchSet.size).toBe(0);
     act(() => m.state().actions.setPage(4));
     expect(m.state().searchMatchSet.size).toBe(1);

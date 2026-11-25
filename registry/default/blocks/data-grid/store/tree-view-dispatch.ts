@@ -104,20 +104,15 @@ export function treeLeavesOf(full: readonly number[]): readonly number[] | null 
   return build.leaves;
 }
 
-/** Turns hit rows of {@link treeLeavesOf} `full` into rows of `full`; a hit under a closed parent gets row -1 and its row id. */
+/** Turns hit rows of {@link treeLeavesOf} `full` into rows of `full`; a hit under a closed parent gets row -1. */
 export function treeHitsToView(matches: SearchMatch[], full: readonly number[]): void {
-  const build = buildsByView.get(full)!;
   const leaves = treeLeavesOf(full)!;
   // `full` is `leaves` without the rows under closed parents, in the same order.
   let viewRow = 0;
   let leaf = 0;
   for (const match of matches) {
     for (; leaf < match.row; leaf++) if (full[viewRow] === leaves[leaf]) viewRow++;
-    if (full[viewRow] === leaves[leaf]) match.row = viewRow;
-    else {
-      match.row = -1;
-      match.rowId = build.rowId(leaves[leaf]!);
-    }
+    match.row = full[viewRow] === leaves[leaf] ? viewRow : -1;
   }
 }
 

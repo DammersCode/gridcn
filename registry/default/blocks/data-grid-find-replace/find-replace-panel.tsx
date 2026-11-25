@@ -216,7 +216,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       setCursor(wrapped);
       let match = list[wrapped]!;
       // Opening the parents keeps the order of the hits, so the same index names the same hit.
-      if (match.rowId !== undefined) {
+      if (match.row < 0 && match.rowId !== undefined) {
         api.actions.reveal(match.rowId);
         match = api.store.getState().searchMatches[wrapped] ?? match;
         if (match.row < 0) return;

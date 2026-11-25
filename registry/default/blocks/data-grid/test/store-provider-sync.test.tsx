@@ -740,7 +740,7 @@ describe("search never filters viewIndex", () => {
 
     expect(result.current.viewIndex).toEqual(viewIndexBeforeSearch);
     expect(result.current.viewIndex).toEqual([0, 1, 2]);
-    expect(result.current.matches).toEqual([{ row: 2, columnId: "name" }]);
+    expect(result.current.matches).toEqual([{ row: 2, columnId: "name", rowId: "3" }]);
   });
 
   it("recomputes searchMatches (not viewIndex) when a matching column becomes hidden", () => {

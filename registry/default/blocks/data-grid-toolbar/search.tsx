@@ -121,7 +121,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
       setMatchIndex(wrapped);
       let match = searchMatches[wrapped]!; // wrapped is modulo'd into [0, searchMatches.length)
       // Opening the parents keeps the order of the hits, so the same index names the same hit.
-      if (match.rowId !== undefined) {
+      if (match.row < 0 && match.rowId !== undefined) {
         actions.reveal(match.rowId);
         match = storeApi.getState().searchMatches[wrapped] ?? match;
         if (match.row < 0) return;

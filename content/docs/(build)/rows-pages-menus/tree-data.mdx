@@ -83,7 +83,7 @@ Export, column aggregates, "all matching", and the results announcement count th
 
 ### Search a tree [#search]
 
-Quick search finds and counts every row the tree keeps, also under closed parents. Next and Previous open the parents of such a match, scroll to it, and make it the active cell. `onExpandedChange` fires as for a toggle. In `searchMatches`, such a match has `row: -1` and a `rowId`. Search the demo for `roadmap`:
+Quick search finds and counts every row the tree keeps, also under closed parents. Next and Previous open the parents of such a match, scroll to it, and make it the active cell. `onExpandedChange` fires as for a toggle. In `searchMatches`, every match has its `rowId`, and a match under a closed parent has `row: -1`. Search the demo for `roadmap`:
 
 <ComponentPreview name="data-grid-tree-search-demo" />
 
