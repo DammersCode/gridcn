@@ -258,6 +258,13 @@ export function resolveEditTarget(
   return { column, dataRowIndex, row, cellType };
 }
 
+/** The edit target at `coord` when an edit or an activation may start there: the grid is writable, and so is the column. */
+export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): ReturnType<typeof resolveEditTarget> {
+  if (s.readOnly || s.serverHeld) return null;
+  const target = resolveEditTarget(s, coord);
+  return target && !isColumnReadOnly(target.column, target.row) ? target : null;
+}
+
 /**
  * Applies `writes` (view-row + column-id + already-resolved value) against `s`, deduping multiple
  * writes to the same row/column (last one wins), skipping readOnly cells, unresolvable rows/columns,

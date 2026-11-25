@@ -7,7 +7,6 @@ import type { ExpandedState, GroupStoreState, PivotSpec, ServerGroupLayout } fro
 import type { ViewCellRef, ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnGroupDef, ColumnLayout, DataChange, DataGridApi, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridAction, GridCommand, GridEditEndEvent, CheckedRowsLifetime, GridSelection, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, RowMarkersMode, SelectionState, SearchOptions, SortSpec } from "../types";
 import type { DataGridLabels, DeepPartialLabels } from "../labels";
 import type { SearchMatch } from "../sort-filter";
-import type { SelectLineOptions } from "../selection";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
@@ -18,9 +17,6 @@ export type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsReorder, Updat
 import type { RowSaveStatus, SaveAck, SaveConflictContext, SaveContext, SaveRejectedContext, SaveResolution } from "./write-ack";
 export type { RowSaveStatus, SaveAck, SaveConflictContext, SaveContext, SaveRejectedContext, SaveRejection, SaveResolution } from "./write-ack";
 export type { DataGridInternalActions } from "./internal-action-types";
-
-/** The result of `actions.selectAllMatching()`. */
-export type SelectAllMatchingResult = { ok: true } | { ok: false; reason: "disabled" | "needs-across-filters" | "needs-total-row-count" | "server-held" };
 
 /** The input that wrote the current selection. */
 export type SelectionPointer = "touch" | "mouse" | "pen" | "keyboard";
@@ -596,25 +592,6 @@ export function toInternalSyncProps<TData>(props: DataGridSyncProps<TData>): Int
   return (props.getRowId ? props : { ...props, getRowId: defaultGetRowId }) as unknown as InternalSyncProps;
 }
 
-/** Options passed to selectRow/selectColumn actions; mirrors lib/selection's SelectLineOptions. */
-export type SelectLineActionOptions = SelectLineOptions;
-
-/** One rowId+columnId target, addressed the same STABLE-ROW-ID way as {@link CellPatch} (no `value` — used only to name a cell for {@link DataGridActions.setCellErrors}/{@link DataGridActions.clearCellErrors}). */
-export type CellErrorTarget = {
-  /** The row's `getRowId()` value. An id not present in `data` is stored/cleared anyway (see `cellErrors`' doc) and simply never renders. */
-  rowId: string;
-  columnId: string;
-};
-
-/** One entry for {@link DataGridActions.setCellErrors}: the target cell plus its rejection message. */
-export type CellErrorEntry = CellErrorTarget & { message: string };
-
-/** Options for {@link DataGridActions.deleteRows}. */
-export type DeleteRowsOptions = {
-  /** `"row-operation"` (default) runs the delete gate and reaches `onSave`. `"stream"` is a push from the server. */
-  source?: "row-operation" | "stream";
-};
-
 /** Full per-grid interaction + derived state; internally typed over `unknown` rows. */
 export type DataGridStoreState = Omit<
   InternalSyncProps,
@@ -894,8 +871,8 @@ export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | Data
 
 type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite";
 
-export type { DataGridActions } from "./action-types";
-import type { DataGridActions } from "./action-types";
+export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
+import type { DataGridActions, RowActionSkipReason } from "./action-types";
 
 export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed";
 
@@ -905,14 +882,8 @@ export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq:
 /** Full store shape: interaction state + the stable actions object. */
 export type DataGridStore = DataGridStoreState;
 
-/** Why a row action did nothing: the grid is read-only, a target row is unloaded, the factory prop is missing, an `onBeforeDeleteRows`, `createRow`, or `duplicateRow` gate returned `false` (`"gate-declined"`) or threw or rejected (`"gate-threw"`), or no row matched. `"server-held"` marks a row action refused while the server hook holds the rows of the previous spec. `"group-row"` marks an insert or duplicate refused on a group row, and `"server-groups"` any row operation refused while the server lays out the groups. `"view-ordered"` marks a row move refused because an active sort (client or server) or client filter owns the row order, and `"disabled"` a row move shortcut without a reorder `rowMarkers` mode. `"all-matching"` and `"hidden-rows-only"` mark a key or menu row action refused because the checked rows are not in the grid: every matching row is checked, or every checked row is outside the view. */
-export type RowActionSkipReason = "readOnly" | "unloaded-rows" | "server-held" | "no-factory" | "gate-declined" | "gate-threw" | "nothing-to-do" | "view-ordered" | "group-row" | "server-groups" | "disabled" | "all-matching" | "hidden-rows-only";
-
 /** The row actions that report through `onRowActionSkipped`; `deleteRowsAt` reports as `deleteRows`, and `reorderRows` and `moveRowsBy` as `moveRows`. */
 export type RowActionName = "insertRows" | "duplicateRows" | "deleteRows" | "moveRows";
-
-/** What `deleteRows`, `deleteRowsAt`, `insertRow(s)`, `duplicateRows`, and `duplicateRowsAt` return: `ok` once the action ran or an async gate started, else the reason it did nothing. */
-export type RowActionResult = { ok: true } | { ok: false; reason: RowActionSkipReason };
 
 export type { SyncInputs } from "./sync-inputs";
 export { syncInputsEqual, treeSyncInputs } from "./sync-inputs";

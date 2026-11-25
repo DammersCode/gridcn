@@ -86,7 +86,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     return changed;
   };
 
-  const sampledHeightsDiffer = (cache: Float64Array, active: number): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => read(readFrom[i], i) !== cache[i], active);
+  const sampledHeightsDiffer = (cache: Float64Array, activeDataIndex: number): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => read(readFrom[i], i) !== cache[i], activeDataIndex);
 
   /** The geometry for `s`, and the open ids after an id swap renamed some (null: none renamed). */
   const geometryOf = (s: Inputs): { rowGeometry: RowGeometry; renamed: DetailRowsState["detailExpanded"] | null } => {
@@ -142,13 +142,13 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
       return { ...detailState, rowGeometry: geometryOf({ ...s, ...detailState }).rowGeometry };
     },
     /** Adopts the height functions of this render; true when the store must write: the cached heights need a new read (a toggle, or a sampled row that differs), or the detail toggles a new `hasDetail`. The samples include data index `active`. */
-    adopt(props: HeightProps, active = -1): boolean {
-      const detailStale = detail.adopt(props, active);
+    adopt(props: HeightProps, activeDataIndex = -1): boolean {
+      const detailStale = detail.adopt(props, activeDataIndex);
       const next = props.getRowHeight;
       if (next === fn) return detailStale;
       const previous = fn;
       fn = next;
-      if (next && previous && heights && !sampledHeightsDiffer(heights, active)) return detailStale;
+      if (next && previous && heights && !sampledHeightsDiffer(heights, activeDataIndex)) return detailStale;
       stale = true;
       return true;
     },

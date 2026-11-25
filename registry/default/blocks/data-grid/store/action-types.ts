@@ -1,35 +1,62 @@
 import type { ColumnOrderResult } from "./column-order";
 import type { ExpandedState, GroupActionResult, PivotSpec } from "../group-types";
 import type { CellRef, ViewCoord, AutosizeOptions, ColumnLayout, ColumnPin, DataChange, FilterJoinOperator, FilterNode, GridBulkValidationError, SelectionState, SearchOptions, SortSpec } from "../types";
-import type { ExtendDirection } from "../selection";
+import type { ExtendDirection, SelectLineOptions } from "../selection";
 import type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsVerdict } from "./update-cells-types";
-import type { SelectAllMatchingResult, SelectLineActionOptions, CellErrorTarget, CellErrorEntry, DeleteRowsOptions, RowActionResult } from "./types";
+
+/** The result of `actions.selectAllMatching()`. */
+export type SelectAllMatchingResult = { ok: true } | { ok: false; reason: "disabled" | "needs-across-filters" | "needs-total-row-count" | "server-held" };
+
+/** Options passed to selectRow/selectColumn actions; mirrors lib/selection's SelectLineOptions. */
+export type SelectLineActionOptions = SelectLineOptions;
+
+/** One rowId+columnId target, addressed the same STABLE-ROW-ID way as {@link CellPatch} (no `value` — used only to name a cell for {@link DataGridActions.setCellErrors}/{@link DataGridActions.clearCellErrors}). */
+export type CellErrorTarget = {
+  /** The row's `getRowId()` value. An id not present in `data` is stored/cleared anyway (see `cellErrors`' doc) and simply never renders. */
+  rowId: string;
+  columnId: string;
+};
+
+/** One entry for {@link DataGridActions.setCellErrors}: the target cell plus its rejection message. */
+export type CellErrorEntry = CellErrorTarget & { message: string };
+
+/** Options for {@link DataGridActions.deleteRows}. */
+export type DeleteRowsOptions = {
+  /** `"row-operation"` (default) runs the delete gate and reaches `onSave`. `"stream"` is a push from the server. */
+  source?: "row-operation" | "stream";
+};
+
+/** Why a row action did nothing: the grid is read-only, a target row is unloaded, the factory prop is missing, an `onBeforeDeleteRows`, `createRow`, or `duplicateRow` gate returned `false` (`"gate-declined"`) or threw or rejected (`"gate-threw"`), or no row matched. `"server-held"` marks a row action refused while the server hook holds the rows of the previous spec. `"group-row"` marks an insert or duplicate refused on a group row, and `"server-groups"` any row operation refused while the server lays out the groups. `"view-ordered"` marks a row move refused because an active sort (client or server) or client filter owns the row order, and `"disabled"` a row move shortcut without a reorder `rowMarkers` mode. `"all-matching"` and `"hidden-rows-only"` mark a key or menu row action refused because the checked rows are not in the grid: every matching row is checked, or every checked row is outside the view. */
+export type RowActionSkipReason = "readOnly" | "unloaded-rows" | "server-held" | "no-factory" | "gate-declined" | "gate-threw" | "nothing-to-do" | "view-ordered" | "group-row" | "server-groups" | "disabled" | "all-matching" | "hidden-rows-only";
+
+/** What `deleteRows`, `deleteRowsAt`, `insertRow(s)`, `duplicateRows`, and `duplicateRowsAt` return: `ok` once the action ran or an async gate started, else the reason it did nothing. */
+export type RowActionResult = { ok: true } | { ok: false; reason: RowActionSkipReason };
 
 /** Mutations for a single grid instance, nested under the stable `actions` key. */
 export type DataGridActions = {
-   /**
-    * Moves ONLY the active cell to the cell named by the stable {@link CellRef}, leaving the selection
-    * (range, row and column channels) untouched; `null` clears it. Fires NO `onSelectionChange` (contrast
-    * `selectCell`, which sets a single-cell selection and fires it). After Escape/`clearSelection`,
-    * `selection.current` is `null` while `activeCell` still exists — read the active cell from
-    * `activeCell`, not from `selection.current.cell`.
-    */
-   setActiveCell(ref: CellRef | null): void;
-   /** View-index variant of {@link DataGridActions.setActiveCell} for callers that hold a {@link ViewCoord}. */
-   setActiveCellAt(coord: ViewCoord | null): void;
-   /** Selects the cell named by the stable {@link CellRef} as a single-cell selection. */
-   selectCell(ref: CellRef): void;
-   /** View-index variant of {@link DataGridActions.selectCell} for callers that hold a {@link ViewCoord}. */
-   selectCellAt(coord: ViewCoord): void;
-   /** Extends the selection to the cell named by the stable {@link CellRef}. */
-   extendTo(ref: CellRef): void;
-   /** View-index variant of {@link DataGridActions.extendTo} for callers that hold a {@link ViewCoord}. */
-   extendToAt(coord: ViewCoord): void;
-   extendSelection(direction: ExtendDirection, opts?: { toEdge?: boolean }): void;
-   /** Pushes a ctrl-click range to the cell named by the stable {@link CellRef}. */
-   pushRange(ref: CellRef): void;
-   /** View-index variant of {@link DataGridActions.pushRange} for callers that hold a {@link ViewCoord}. */
-   pushRangeAt(coord: ViewCoord): void;
+  /**
+   * Moves ONLY the active cell to the cell named by the stable {@link CellRef}, leaving the selection
+   * (range, row and column channels) untouched; `null` clears it. Fires NO `onSelectionChange` (contrast
+   * `selectCell`, which sets a single-cell selection and fires it). After Escape/`clearSelection`,
+   * `selection.current` is `null` while `activeCell` still exists — read the active cell from
+   * `activeCell`, not from `selection.current.cell`.
+   */
+  setActiveCell(ref: CellRef | null): void;
+  /** View-index variant of {@link DataGridActions.setActiveCell} for callers that hold a {@link ViewCoord}. */
+  setActiveCellAt(coord: ViewCoord | null): void;
+  /** Selects the cell named by the stable {@link CellRef} as a single-cell selection. */
+  selectCell(ref: CellRef): void;
+  /** View-index variant of {@link DataGridActions.selectCell} for callers that hold a {@link ViewCoord}. */
+  selectCellAt(coord: ViewCoord): void;
+  /** Extends the selection to the cell named by the stable {@link CellRef}. */
+  extendTo(ref: CellRef): void;
+  /** View-index variant of {@link DataGridActions.extendTo} for callers that hold a {@link ViewCoord}. */
+  extendToAt(coord: ViewCoord): void;
+  extendSelection(direction: ExtendDirection, opts?: { toEdge?: boolean }): void;
+  /** Pushes a ctrl-click range to the cell named by the stable {@link CellRef}. */
+  pushRange(ref: CellRef): void;
+  /** View-index variant of {@link DataGridActions.pushRange} for callers that hold a {@link ViewCoord}. */
+  pushRangeAt(coord: ViewCoord): void;
   selectRow(index: number, opts?: SelectLineActionOptions): void;
   selectColumn(index: number, opts?: SelectLineActionOptions): void;
   selectAll(): void;
