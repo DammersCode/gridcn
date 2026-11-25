@@ -49,7 +49,7 @@ import type { ServerPivotLayout } from "../group-types";
 import { EXPANDED_CUT_MESSAGE, syncGroupState, syncPivotState, type GroupSyncMemory } from "./group-sync";
 import { groupModeOf, groupingOf, heldSetOf, warnGroupOnce } from "./group-view";
 import { parentIdOf } from "./tree-index";
-import { groupLayoutOfView } from "./view-rows";
+import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { appendedPivotLayout } from "./group-patch";
 import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, isDev, warnDev } from "../is-dev";
@@ -364,7 +364,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const parentsOf = (getParentId: NonNullable<typeof s.getParentId>) => (row: unknown, index: number) => parentIdOf(getParentId, row, index, (key, message) => warnGroupOnce(s.dataWrite, key, message));
         const keepsParents = !foreignData && props.getParentId !== undefined && s.getParentId !== undefined && (props.getParentId === s.getParentId || !sampledRowIdsDiffer(nextData, parentsOf(s.getParentId), parentsOf(props.getParentId)));
         const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
-        const heightsStale = rowHeights.adopt(props);
+        const heightsStale = rowHeights.adopt(props, s.activeCell ? (dataIndexAt(s, s.activeCell.row) ?? -1) : -1);
         const nextDetailExpanded = rowHeights.detail.sync(s.detailExpanded, props.detailExpanded);
         if (idsSwapped && !memory.warnedGetRowIdSwap && isDev()) {
           memory.warnedGetRowIdSwap = true;

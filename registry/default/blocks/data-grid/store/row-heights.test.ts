@@ -109,6 +109,14 @@ describe("row geometry with getRowHeight", () => {
     expect(grid.state().rowGeometry.heightOf(1)).toBe(80);
   });
 
+  it("reads every row again when a new function changes only the height of the active row", () => {
+    const inline = (tall: readonly string[]) => (row: Row) => (tall.includes(row.id) ? 80 : 40);
+    const grid = makeStore({ defaultData: makeRows(100), getRowHeight: inline([]) });
+    grid.actions().setActiveCellAt({ row: 1, col: 0 });
+    grid.sync({ getRowHeight: inline(["r1"]) });
+    expect(grid.state().rowGeometry.heightOf(1)).toBe(80);
+  });
+
   it("reads every row again when a sampled row changes height", () => {
     const rows = makeRows(100);
     const inline = (tall: readonly string[]) => (row: Row) => (tall.includes(row.id) ? 80 : 40);

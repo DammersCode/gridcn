@@ -57,7 +57,7 @@ export function dispatchGridAction(args: {
   headerColumnId?: string;
   /** Holds the pending animation frame of a deferred action so the caller can cancel it on unmount. */
   pendingFrameRef?: RefObject<number | null>;
-  /** The header and pinned bands that a page step with variable heights leaves out of the viewport; none when omitted. */
+  /** The header and pinned bands that a page step leaves out of the viewport; none when omitted. */
   layout?: Pick<InteractionLayout, "dataRowTop" | "pinnedBottomHeight">;
 }): void {
   const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef, layout } = args;
@@ -544,22 +544,18 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
   return clampToEdge();
 }
 
-/**
- * Rows a PageUp or PageDown step moves from `fromRow`, at least 1; 10 before the scroll element mounts. Fixed heights move the
- * rows that fit the viewport minus four. Variable heights move to the row one viewport height away, without `inset` px of header and bands.
- */
+/** Rows a page step moves from `fromRow` to the row one data viewport (without `inset` px of header and bands) away, at least 1; 10 before the scroll element mounts. */
 function pageRows(scrollElement: HTMLElement | null, geometry: RowGeometry, fromRow: number, up: boolean, inset: number): number {
   if (!scrollElement) return 10;
-  const { clientHeight } = scrollElement;
-  if (geometry.uniform !== null) return Math.max(1, Math.floor(clientHeight / geometry.uniform) - PAGE_MARGIN_ROWS);
   const row = Math.max(0, Math.min(fromRow, geometry.count - 1));
   const from = geometry.offsetOf(row);
-  const page = clientHeight - inset;
-  return Math.max(1, Math.abs(geometry.indexAt(up ? from - page : from + page) - row));
+  const page = scrollElement.clientHeight - inset;
+  if (!up) return Math.max(1, geometry.indexAt(from + page) - row);
+  // PageUp lands on the first row whose top is at or below the target, so equal heights step alike both ways.
+  const target = from - page;
+  const above = geometry.indexAt(target);
+  return Math.max(1, row - (geometry.offsetOf(above) < target ? above + 1 : above));
 }
-
-/** Rows a fixed-height page step keeps back from the rows that fit the viewport: the header, the pinned bands, and some overlap. */
-const PAGE_MARGIN_ROWS = 4;
 
 /** Move/extend actions that resolve through {@link MOVE_DELTA} — kept as its own union so the map is total (no `!` needed at the call site). */
 type MoveAction = "moveUp" | "moveDown" | "moveLeft" | "moveRight" | "moveUpKeepSelection" | "moveDownKeepSelection" | "moveLeftKeepSelection" | "moveRightKeepSelection" | "extendUp" | "extendDown" | "extendLeft" | "extendRight";
