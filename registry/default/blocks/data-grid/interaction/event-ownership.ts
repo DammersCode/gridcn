@@ -59,8 +59,10 @@ export function isOwnEvent(event: { target: EventTarget | null }, root: Element 
   return closestGridRoot(target) === root;
 }
 
-// The url cell's link stays a cell press: a plain click selects, Ctrl+click opens it.
-const INTERACTIVE_CONTENT = 'button, a:not([data-grid-cell-link]), input, select, textarea, [role="button"], [contenteditable]:not([contenteditable="false"])';
+// The url cell's link stays a cell press: a plain click selects, Ctrl+click opens it. The grid's own checkboxes keep the grid's press.
+const INTERACTIVE_CONTENT =
+  'button, a:not([data-grid-cell-link]), input, select, textarea, [contenteditable]:not([contenteditable="false"]), [data-grid-control], ' +
+  '[role="button"], [role="link"], [role="checkbox"]:not([data-grid-checkbox], [data-grid-marker-checkbox]), [role="switch"], [role="radio"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]';
 
 /** Whether an event starts on interactive content inside a cell or header cell, which owns its own gestures. */
 export function fromInteractiveContent(event: { target: EventTarget | null; currentTarget: EventTarget }): boolean {

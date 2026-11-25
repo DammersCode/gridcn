@@ -24,6 +24,7 @@ The grid brings its roles, focus, and live regions. Your page adds these parts:
 | Gap | Effect | Workaround |
 |---|---|---|
 | The fill handle is pointer-only | It has no keyboard equivalent and is hidden from assistive technology. | Press Mod+D to fill down or Mod+R to fill right. Mod is Cmd on Apple platforms and Ctrl elsewhere. |
+| No key moves the focus into a cell control | A control in a [display override](/docs/editing-cells/display-override#control-in-cell) with `tabIndex={-1}` has no keyboard path. The ARIA grid pattern moves the focus into a cell on <kbd>Enter</kbd> or <kbd>F2</kbd>. The grid has no such key. | Keep each control in the Tab order, or bind its command to a key with [`commands`](/docs/selection-shortcuts/shortcut-remapping#custom-commands). |
 | Pinned rows are outside navigation | A pinned row is never the active cell. It has no `tabindex` and no `aria-selected`. | Do not put a task that needs the keyboard in a pinned row. |
 | Column reorder and resize have no default keys | The default keymap does not move or resize a column. | Bind `moveColumnTowardStart`, `moveColumnTowardEnd`, `widenColumn`, and `narrowColumn` in `keymap` to move and resize columns from the keyboard. The header menu holds the same commands. |
 | The grid has no page landmark | Region navigation cannot place the grid in a labeled region, and the axe-core `region` rule reports it. | Place the grid inside `<main>` or a labeled `<section>`. |

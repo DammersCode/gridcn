@@ -1,6 +1,8 @@
 import { userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import axe from "axe-core";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DataGrid, type DataGridApi, type DataGridProps } from "../data-grid";
 import type { ColumnDef } from "../types";
 import { makeRows, type Row } from "./perf-probe.test-helper";
@@ -8,6 +10,7 @@ import { settle } from "./scroll-origin.test-helper";
 import "@/app/global.css";
 
 const onButton = vi.fn();
+const onPick = vi.fn();
 
 const columns: ColumnDef<Row>[] = [
   { id: "name", header: "Name", accessorKey: "name", type: "text", width: 160 },
@@ -38,12 +41,26 @@ const columns: ColumnDef<Row>[] = [
   { id: "site", header: "Site", accessorFn: (r) => `https://example.com/${r.id}`, type: "url", width: 160 },
   { id: "note", header: "Note", accessorKey: "name", type: "text", width: 140, renderCell: ({ rowId }) => <input aria-label={`Note ${rowId}`} data-testid={`input-${rowId}`} /> },
   { id: "link", header: "Link", accessorKey: "name", type: "text", width: 120, renderCell: ({ rowId }) => <a href={`#${rowId}`} data-testid={`link-${rowId}`}>Go</a> },
+  { id: "pick", header: "Pick", accessorKey: "name", type: "text", width: 100, renderCell: ({ rowId }) => <Checkbox data-testid={`pick-${rowId}`} aria-label={`Pick ${rowId}`} onCheckedChange={(checked) => onPick(rowId, checked)} /> },
+  {
+    id: "own",
+    header: "Own",
+    accessorKey: "name",
+    type: "text",
+    width: 100,
+    renderCell: ({ rowId }) => (
+      <span role="img" aria-label={`Star ${rowId}`} tabIndex={0} data-grid-control="" data-testid={`own-${rowId}`} onClick={() => onButton(rowId)} onKeyDown={(event) => event.key === "Enter" && onButton(rowId)}>
+        *
+      </span>
+    ),
+  },
 ];
 
-async function mount(props: Partial<Extract<DataGridProps<Row>, { store?: undefined }>> = {}) {
+async function mount(props: Partial<Extract<DataGridProps<Row>, { store?: undefined }>> = {}, rowCount = 10) {
   onButton.mockClear();
+  onPick.mockClear();
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
-  const rows = makeRows(10);
+  const rows = makeRows(rowCount);
   await render(
     <div style={{ height: 400, width: 1000 }}>
       <DataGrid ref={apiRef} data={rows} columns={columns} getRowId={(r) => r.id} className="h-100" aria-label="People" {...props} />
@@ -56,6 +73,7 @@ async function mount(props: Partial<Extract<DataGridProps<Row>, { store?: undefi
 
 const cellOf = (testId: string) => document.querySelector(`[data-testid="${testId}"]`)!.closest<HTMLElement>('[role="gridcell"]')!;
 const button = (testId: string) => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!;
+const axeViolations = async () => (await axe.run(document.querySelector<HTMLElement>('[role="grid"]')!, { rules: { "color-contrast": { enabled: false } } })).violations.map((v) => `${v.id}: ${v.nodes.length}`);
 
 function doubleTap(target: Element) {
   const box = target.getBoundingClientRect();
@@ -106,7 +124,7 @@ describe("interactive content in a cell", () => {
     expect(onCellDoubleClick.mock.calls[0]![0]).toMatchObject({ rowId: rows[4]!.id, columnId: "action" });
   });
 
-  it("presses a focused button on Enter and Space, with no edit", async () => {
+  it("presses a focused button on Enter and Space with no edit, and moves the active cell on an arrow key", async () => {
     const { api } = await mount();
     const id = "row-1";
     await userEvent.click(cellOf(`button-${id}`), { position: { x: 150, y: 5 } });
@@ -116,6 +134,9 @@ describe("interactive content in a cell", () => {
     await userEvent.keyboard(" ");
     expect(onButton).toHaveBeenCalledTimes(2);
     expect(api.store.getState().editing).toBeNull();
+    expect(await axeViolations()).toEqual([]);
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => api.store.getState().activeCell).toEqual({ row: 2, col: 1 });
   });
 
   it("presses a focused button in a checkbox cell on Enter and Space, and leaves the value alone", async () => {
@@ -164,6 +185,7 @@ describe("interactive content in a cell", () => {
     await userEvent.keyboard("abc");
     expect(input.value).toBe("abc");
     expect(cellOf("input-row-6").hasAttribute("data-active")).toBe(true);
+    expect(await axeViolations()).toEqual([]);
   });
 
   it("gives a renderCell link its click", async () => {
@@ -172,6 +194,45 @@ describe("interactive content in a cell", () => {
     button("link-row-7").addEventListener("click", reached);
     await userEvent.click(button("link-row-7"));
     expect(reached).toHaveBeenCalledTimes(1);
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("leaves Space on a focused link to the browser, which scrolls the grid one page and keeps the focus", async () => {
+    const { api } = await mount({}, 200);
+    const reached = vi.fn((event: Event) => event.preventDefault());
+    button("link-row-2").addEventListener("click", reached);
+    await userEvent.click(cellOf("link-row-2"), { position: { x: 100, y: 5 } });
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("link-row-2"));
+    await userEvent.keyboard(" ");
+    await expect.poll(() => document.querySelector('[role="grid"]')!.scrollTop).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(button("link-row-2"));
+    expect(reached).not.toHaveBeenCalled();
+    expect(api.store.getState().editing).toBeNull();
+  });
+
+  it("gives a Base UI checkbox its click, its Space, and no editor on a double-click", async () => {
+    const { api } = await mount();
+    await userEvent.click(button("pick-row-3"));
+    expect(onPick).toHaveBeenLastCalledWith("row-3", true);
+    expect(cellOf("pick-row-3").hasAttribute("data-active")).toBe(true);
+    await userEvent.keyboard(" ");
+    expect(onPick).toHaveBeenLastCalledWith("row-3", false);
+    await userEvent.keyboard("{Enter}");
+    await userEvent.dblClick(button("pick-row-4"));
+    expect(onPick).toHaveBeenCalledTimes(4);
+    expect(api.store.getState().editing).toBeNull();
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  it("gives an element marked data-grid-control its click and its Enter, with no edit", async () => {
+    const { api } = await mount();
+    await userEvent.click(button("own-row-2"));
+    expect(onButton).toHaveBeenCalledWith("row-2");
+    expect(document.activeElement).toBe(button("own-row-2"));
+    await userEvent.keyboard("{Enter}");
+    expect(onButton).toHaveBeenCalledTimes(2);
+    expect(api.store.getState().editing).toBeNull();
   });
 
   it("keeps a plain click on the url link a cell press", async () => {

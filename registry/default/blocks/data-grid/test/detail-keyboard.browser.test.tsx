@@ -97,6 +97,7 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
     await userEvent.keyboard("{ArrowLeft}{Enter}");
     await expect.poll(() => detailRow("row-2")).not.toBeNull();
     expect(api.store.getState().editing).toBeNull();
+    expect(await axeViolations()).toEqual([]);
     await userEvent.keyboard(CHORD);
     await expect.poll(() => detailRow("row-2")).toBeNull();
   });
