@@ -58,7 +58,7 @@ An event belongs to the outer grid only in two cases. Its nearest grid root must
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
 | <span id="scroll-active-chord" />The default key of `scrollActiveIntoView` | `mod+Enter` | `mod+Backspace`. `mod+Enter` opens or closes the detail row (`toggleDetail`). | To keep `mod+Enter`, pass `keymap={{ scrollActiveIntoView: ["mod+Enter"], toggleDetail: [] }}`. Your binding wins the tie on its own. `toggleDetail: []` removes the shared key and its development warning, and turns off Enter on the toggle cell. |
-| <span id="page-step" />The step of PageUp and PageDown | The rows that fit minus four | One data viewport: the viewport without the header and pinned bands | Nothing to change. A test that counts the rows of one page step sees the new step. |
+| <span id="page-step" />The step of PageUp and PageDown | The rows that fit minus four | One data viewport: the viewport without the header and pinned bands | Nothing to change. A test that counts the rows of one page step sees the new step. Shift+PageUp and Shift+PageDown on checked rows take the same step. |
 
 ## Related
 

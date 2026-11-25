@@ -4,8 +4,7 @@ import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { closestComposed, closestGridRoot } from "./closest-grid-root";
 import { treeColumnIndex, visibleColumnIndex } from "../columns/visible-column-index";
 import { groupRowExpandable } from "../store/group-positions";
-import { resolveEditTarget } from "../store/commit";
-import { isColumnReadOnly } from "../store/compute";
+import { writableEditTarget } from "../store/commit";
 import type { DataGridStoreState } from "../store/types";
 import { groupIndexAt } from "../store/view-rows";
 import { viewShapeOf } from "../store/view-shape";
@@ -14,9 +13,7 @@ export const GROUP_ROW_ACTIONS: ReadonlySet<GridAction> = new Set(["toggleGroupR
 
 /** Whether Enter has a cell action at `coord`: an edit, or the `activate` of the cell type. */
 function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean {
-  if (s.readOnly) return false;
-  const target = resolveEditTarget(s, coord);
-  return target !== null && !isColumnReadOnly(target.column, target.row);
+  return writableEditTarget(s, coord) !== null;
 }
 
 /**
