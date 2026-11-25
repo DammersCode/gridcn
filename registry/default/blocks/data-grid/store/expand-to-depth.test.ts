@@ -49,7 +49,7 @@ describe("expandToDepth in a tree", () => {
 
   it("stores the form with fewer ids, and acts as collapseAll at 0 and expandAll at Infinity", () => {
     const { state, actions } = make();
-    actions.expandToDepth(1);
+    expect(actions.expandToDepth(1)).toEqual({ ok: true });
     expect(state().expanded).toEqual({ mode: "expanded", ids: ["a1"] });
     actions.expandToDepth(0);
     expect(state().expanded).toEqual(COLLAPSED);
@@ -79,10 +79,10 @@ describe("expandToDepth in a tree", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onExpandedChange = vi.fn();
     const { state, actions } = make({ onExpandedChange });
-    for (const depth of [-1, 1.5, Number.NaN]) actions.expandToDepth(depth);
+    for (const depth of [-1, 1.5, Number.NaN]) expect(actions.expandToDepth(depth)).toEqual({ ok: false, reason: "invalid" });
     expect(state().expanded).toEqual(COLLAPSED);
     expect(onExpandedChange).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls).toEqual([["[data-grid] expandToDepth takes a whole number from 0, or Infinity; got -1"]]);
   });
 
   it("refuses a cut that needs more than 10,000 ids in both forms and announces it", () => {
@@ -95,10 +95,10 @@ describe("expandToDepth in a tree", () => {
       rows.push({ id: `g${i}`, parent: `c${i}`, name: "", region: "", team: "" });
     }
     const { state, actions } = make({ defaultData: rows });
-    actions.expandToDepth(1);
+    expect(actions.expandToDepth(1)).toEqual({ ok: false, reason: "limit" });
     expect(state().expanded).toEqual(COLLAPSED);
     expect(state().liveAnnouncement?.kind).toBe("groupTooManyOpen");
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls).toEqual([["[data-grid] expandToDepth(1) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first."]]);
   });
 });
 
@@ -112,6 +112,14 @@ describe("expandToDepth on groups", () => {
     const { state, actions } = grouped({ defaultExpanded: { mode: "expanded", ids: [] } });
     actions.expandToDepth(depth);
     expect(state().viewIndex).toHaveLength(rows);
+  });
+
+  it("walks a group with more child groups than a spread can pass", () => {
+    const count = 1_000_000;
+    const rows: Row[] = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, parent: null, name: "", region: "north", team: `t${i}` }));
+    const { state, actions } = grouped({ defaultData: rows });
+    actions.expandToDepth(1);
+    expect(state().viewIndex).toHaveLength(count + 1);
   });
 });
 
@@ -132,11 +140,14 @@ describe("expandToDepth on the server", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onExpandedChange = vi.fn();
     for (const grid of [make({ groupMode: "server", onExpandedChange }), grouped({ groupMode: "server", groupLayout: { rows: [], leafCount: 0 }, onExpandedChange })]) {
-      grid.actions.expandToDepth(1);
+      expect(grid.actions.expandToDepth(1)).toEqual({ ok: false, reason: "server-groups" });
       grid.actions.expandToDepth(2);
       expect(grid.state().expanded).toEqual(COLLAPSED);
     }
     expect(onExpandedChange).not.toHaveBeenCalled();
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("expandToDepth"))).toHaveLength(2);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("expandToDepth"))).toEqual([
+      ['[data-grid] expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).'],
+      ['[data-grid] expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).'],
+    ]);
   });
 });

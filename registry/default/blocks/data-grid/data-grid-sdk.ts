@@ -194,7 +194,7 @@ export { deepMergeLabels, mergeLabelLayers, type DataGridFilterOperatorLabels, t
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";
 export { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector, type GridAttrName, type GridAttr, type GridAttrValue } from "./data-attributes";
 export { EMPTY_SERVER_SPEC, serverSpecOf, type ServerAggregate } from "./server-spec";
-export { defaultGetRowId } from "./store/types";
+export { defaultGetRowId, type LiveAnnouncementKind } from "./store/types";
 export { dataIndexAt, dataIndexOf, forEachDataIndex, groupIndexAt, groupLayoutOfView, rowAtViewRow, viewEntryAt, type ViewEntry } from "./store/view-rows";
 export { isPivotColumn, pivotCellAt, pivotCellText, pivotWidthsOf } from "./store/pivot-view";
 export { leafCountOf, leafViewOf, groupRowsOf } from "./store/group-readers";

@@ -124,13 +124,12 @@ export function treeParentLevels(full: readonly number[]): Array<readonly [strin
   const levels = new Int32Array(parentIndex.length);
   const chain: number[] = [];
   const levelOf = (row: number): number => {
-    for (let at = row; at !== -1 && levels[at] === 0; at = parentIndex[at]!) chain.push(at);
-    while (chain.length > 0) {
-      const at = chain.pop()!;
-      const parent = parentIndex[at]!;
-      levels[at] = parent === -1 ? 1 : levels[parent]! + 1;
+    for (let at = row; at !== -1 && levels[at] === 0; at = parentIndex[at] ?? -1) chain.push(at);
+    for (let at = chain.pop(); at !== undefined; at = chain.pop()) {
+      const parent = parentIndex[at] ?? -1;
+      levels[at] = parent === -1 ? 1 : (levels[parent] ?? 0) + 1;
     }
-    return levels[row]!;
+    return levels[row] ?? 0;
   };
   const seen = new Uint8Array(parentIndex.length);
   const parents: Array<readonly [string, number]> = [];

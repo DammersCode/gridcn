@@ -246,7 +246,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       loadFailed: (label) => `${label} failed to load`,
       retryLoad: (label) => `Retry loading ${label}`,
       heldOpen: "A filter or search holds this row open. Clear it to close the row.",
-      tooManyOpen: "Too many rows are open. Close one first.",
+      tooManyOpen: "Too many rows to open.",
     },
     detail: {
       expand: (label) => `Expand detail of ${label}`,

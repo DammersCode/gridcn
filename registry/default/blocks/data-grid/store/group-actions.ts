@@ -52,7 +52,8 @@ function parentLevelsOf(s: DataGridStoreState): Iterable<readonly [string, numbe
   const pending = [...tree.roots];
   for (let bucket = pending.pop(); bucket; bucket = pending.pop()) {
     if (groupRowExpandable(s, bucket.node)) levels.push([bucket.node.id, bucket.node.depth + 1]);
-    if (bucket.groups) pending.push(...bucket.groups);
+    // A spread overflows the call stack past about 100,000 child groups.
+    for (const child of bucket.groups ?? []) pending.push(child);
   }
   return levels;
 }
@@ -174,13 +175,22 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     },
     expandToDepth(depth) {
       const s = get();
-      if (s.groupMode === "server") return warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth is not available under groupMode="server": server groups and server trees open one parent at a time');
-      if (depth === Infinity) return commitExpanded(EXPANDED);
-      if (!Number.isInteger(depth) || depth < 0) return warnGroupOnce(s.dataWrite, "expand to depth", `expandToDepth takes a whole number from 0, or Infinity; got ${depth}`);
-      const next = expandedToDepth(parentLevelsOf(s), depth);
-      if (next) return commitExpanded(next);
-      warnGroupOnce(s.dataWrite, "expand to depth cap", `expandToDepth(${depth}) needs more than 10,000 ids in the expanded state; the grid keeps the open rows`);
+      if (s.groupMode === "server") {
+        warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).');
+        return { ok: false, reason: "server-groups" };
+      }
+      if (depth !== Infinity && (!Number.isInteger(depth) || depth < 0)) {
+        warnGroupOnce(s.dataWrite, "expand to depth", `expandToDepth takes a whole number from 0, or Infinity; got ${depth}`);
+        return { ok: false, reason: "invalid" };
+      }
+      const next = depth === Infinity ? EXPANDED : expandedToDepth(parentLevelsOf(s), depth);
+      if (next) {
+        commitExpanded(next);
+        return { ok: true };
+      }
+      warnGroupOnce(s.dataWrite, "expand to depth cap", `expandToDepth(${depth}) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first.`);
       set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, "groupTooManyOpen", 0) }));
+      return { ok: false, reason: "limit" };
     },
     reveal(rowId) {
       const s = get();
