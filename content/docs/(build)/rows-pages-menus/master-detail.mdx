@@ -94,10 +94,11 @@ A sort, a filter, and a page change keep the open rows. A row that leaves `data`
 | Key | Where | Result |
 |---|---|---|
 | <kbd>Mod+Enter</kbd> | On a data row | Opens or closes the detail row of the active row. An opened detail row scrolls into view and takes the focus. A detail row taller than the viewport shows its top. |
+| <kbd>Enter</kbd> | On the toggle cell, when it has no editor | Opens or closes the detail row. An editable cell keeps <kbd>Enter</kbd> for the edit. |
 | <kbd>Escape</kbd> | Inside a detail row | Returns focus to the active cell of the row. The detail row stays open. |
 | <kbd>Mod+Enter</kbd> | Inside a detail row | Closes the detail row and returns focus to the row. |
 
-<kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Windows and Linux and <kbd>Cmd</kbd> on macOS. The keymap action is `toggleDetail`. On a row without a detail row, the grid leaves the key alone. The toggle button is outside the Tab order, so <kbd>Mod+Enter</kbd> is its keyboard path. When the toggle button has focus, <kbd>Enter</kbd> and <kbd>Space</kbd> open or close the detail row, and the cell does not start an edit.
+<kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Windows and Linux and <kbd>Cmd</kbd> on macOS. The keymap action is `toggleDetail`. The toggle button is outside the Tab order. When it has focus, <kbd>Enter</kbd> and <kbd>Space</kbd> open or close the detail row.
 
 Inside a detail row, the content keeps its keys:
 

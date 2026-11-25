@@ -11,7 +11,7 @@ import { stepColumn } from "../store/group-positions";
 import { isComposingKey } from "./is-composing-key";
 import { dispatchGridAction } from "./dispatch-grid-action";
 import type { InteractionLayout } from "./pointer-geometry";
-import { GROUP_ROW_ACTIONS, isFromEditorInput, offersHierarchyAction } from "./event-ownership";
+import { GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnEnter, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
 
@@ -97,9 +97,10 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       // An innermost pivot row never opens, so Enter falls to `edit`, which it refuses, and the arrows move.
       const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a, keymapEvent.key)) && commands?.[a]?.scope !== "editing";
       // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
-      const action =
+      const matched =
         matchKeymap(keymapEvent, keymap, isMacRef.current, offered) ??
         (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
+      const action = matched === "edit" && keymapEvent.key === "Enter" && offersDetailOnEnter(state) ? "toggleDetail" : matched;
 
       if (action) dispatch(action);
     },

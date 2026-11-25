@@ -2,7 +2,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { GridAction, ViewCoord } from "../types";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { closestComposed, closestGridRoot } from "./closest-grid-root";
-import { treeColumnIndex } from "../columns/visible-column-index";
+import { treeColumnIndex, visibleColumnIndex } from "../columns/visible-column-index";
 import { groupRowExpandable } from "../store/group-positions";
 import { resolveEditTarget } from "../store/commit";
 import { isColumnReadOnly } from "../store/compute";
@@ -33,6 +33,12 @@ export function offersHierarchyAction(s: DataGridStoreState, action: GridAction,
   const shape = s.groupLayout === null && active.col === treeColumnIndex(s) ? viewShapeOf(s) : null;
   if (!shape) return false;
   return action !== "toggleGroupRow" || (key !== " " && shape.expandable(s, active.row) && !cellTakesEnter(s, active));
+}
+
+/** Whether Enter opens the detail row: the active cell is the detail toggle cell and has no Enter action of its own. */
+export function offersDetailOnEnter(s: DataGridStoreState): boolean {
+  const active = s.activeCell;
+  return !!s.renderDetail && !!active && active.col === visibleColumnIndex(s.visibleColumns, s.detailToggleColumn) && !cellTakesEnter(s, active);
 }
 
 /**

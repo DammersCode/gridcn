@@ -90,6 +90,25 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it("opens the detail on Enter in a toggle cell that cannot be edited, and edits in one that can", async () => {
+    const readOnlyColumns = columns.map((column, i) => (i === 0 ? { ...column, readOnly: true } : column));
+    const api = await mount({ columns: readOnlyColumns });
+    await userEvent.click(cellAt(2, "c1"));
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await expect.poll(() => detailRow("row-2")).not.toBeNull();
+    expect(api.store.getState().editing).toBeNull();
+    await userEvent.keyboard(CHORD);
+    await expect.poll(() => detailRow("row-2")).toBeNull();
+  });
+
+  it("keeps Enter for editing in an editable toggle cell", async () => {
+    const api = await mount();
+    await userEvent.click(cellAt(2, "c1"));
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await expect.poll(() => api.store.getState().editing).not.toBeNull();
+    expect(detailRow("row-2")).toBeNull();
+  });
+
   it("toggles once on Enter and once on Space on a focused toggle button, with no edit and no selection change", async () => {
     const onDataChange = vi.fn();
     const api = await mount({ onDataChange });
