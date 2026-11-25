@@ -46,7 +46,7 @@ export function OrgChart() {
 }
 ```
 
-The grid starts with every parent closed. A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws become top-level rows. If two rows share a row id, the children of that id show under the first of them. Each case warns once in development. A row whose parent id matches no row is a top-level row without a warning, for example after a delete.
+The grid starts with every parent closed. A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws become top-level rows. If two rows share a row id, the children of that id show under the first of them. Each case warns once in development. A row whose parent id matches no row is a top-level row without a warning.
 
 ## Control the tree [#control]
 
@@ -60,7 +60,7 @@ The grid starts with every parent closed. A row that names itself as its parent,
 | `defaultExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: every parent closed |
 | `onExpandedChange` | `(next) => void` | None |
 
-`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. Under `"collapsed"`, `ids` lists the open parents. Under `"expanded"`, `ids` lists the closed parents, so `{ mode: "expanded", ids: [] }` opens every parent.
+`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. Under `"collapsed"`, `ids` lists the open parents. Under `"expanded"`, `ids` lists the closed parents.
 
 These actions of `useDataGridActions` change the tree:
 
@@ -70,7 +70,7 @@ These actions of `useDataGridActions` change the tree:
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
 - `reveal(rowId)` opens every parent of the row, so the row enters the view.
 
-To open the top-level parents on load, pass their row ids as `defaultExpanded={{ mode: "collapsed", ids }}`.
+To open the top-level parents on load, pass their row ids as `defaultExpanded={{ mode: "collapsed", ids }}`. Without server rendering, `expandToDepth(1)` in a `useLayoutEffect` opens them before the first frame.
 
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still opens and closes parents.
 
