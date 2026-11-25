@@ -325,7 +325,7 @@ function keyboardShortcuts() {
   const keyName = (part) => (part === " " ? "Space" : part === "mod" ? "Mod" : part.length === 1 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1));
   const chord = (binding) => (binding === " " ? "Space" : binding.endsWith("+ ") ? `${binding.slice(0, -2).split("+").map(keyName).join("+")}+Space` : binding.split("+").map(keyName).join("+"));
   // An editable tree cell takes Enter and Space for the edit, so the group toggle row names its scope.
-  const keyScope = { toggleGroupRow: " (group rows; Enter also on a tree parent that cannot be edited)" };
+  const keyScope = { toggleGroupRow: " (group rows, and Enter on a tree parent that cannot be edited)" };
   const addOnOf = { openComments: "data-grid-comments", openFind: "data-grid-find-replace", openFindReplace: "data-grid-find-replace", focusSearch: "DataGridSearch", undo: "data-grid-history", redo: "data-grid-history", fillDown: "data-grid-fill", fillRight: "data-grid-fill" };
   const COMMON = ["moveDown", "extendDown", "selectAll", "edit", "cancel", "clearContents", "undo", "redo", "fillDown"];
   const commonRows = COMMON.map((action) => {
