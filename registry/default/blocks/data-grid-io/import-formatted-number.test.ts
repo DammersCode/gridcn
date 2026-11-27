@@ -16,18 +16,27 @@ function numberColumn(id: string, options: object): ColumnDef<Row, unknown> {
   return { id, accessorKey: id, type: "number", options } as ColumnDef<Row, unknown>;
 }
 
-async function importOne(cell: unknown, column: ColumnDef<Row, unknown>, processCellFromText?: (text: string, ctx: { fromText: (text: string) => unknown }) => unknown) {
-  const parsed = await parseImportFile(await workbookFile({ Sheet1: [[cell]] }));
+type ImportSetup = {
+  processCellFromText?: (text: string, ctx: { fromText: (text: string) => unknown }) => unknown;
+  transform?: (rows: string[][]) => string[][];
+  types?: Record<string, CellType<Row, unknown, unknown>>;
+  file?: File;
+};
+
+async function importOne(cell: unknown, column: ColumnDef<Row, unknown>, setup: ImportSetup = {}) {
+  const parsed = await parseImportFile(setup.file ?? (await workbookFile({ Sheet1: [[cell]] })));
   const { rows, rejected } = await buildImportedRows<Row>({
-    dataRows: parsed.rows,
+    dataRows: setup.transform ? setup.transform(parsed.rows) : parsed.rows,
     mapping: [{ importColumnIndex: 0, gridColumnId: column.id }],
     columns: [column],
-    cellTypes: builtinTypes,
+    cellTypes: setup.types ?? builtinTypes,
     createRow: () => ({}),
-    processCellFromText,
+    processCellFromText: setup.processCellFromText,
   });
   return { text: parsed.rows[0]![0], value: rows[0]![column.id], rejected: rejected.length };
 }
+
+const trimEveryCell = (rows: string[][]) => rows.map((row) => row.map((cell) => cell.trim()));
 
 describe("xlsx import of a formatted number into a number column", () => {
   it.each([
@@ -71,11 +80,61 @@ describe("xlsx import of a formatted number into a number column", () => {
 
   it("hands processCellFromText the formatted text and a fromText that reads the stored number", async () => {
     const seen: string[] = [];
-    const result = await importOne({ value: 1.799, style: { numFmt: '0.000 "€"' } }, numberColumn("n", eurDe), (text, ctx) => {
-      seen.push(text);
-      return ctx.fromText(text);
+    const result = await importOne({ value: 1.799, style: { numFmt: '0.000 "€"' } }, numberColumn("n", eurDe), {
+      processCellFromText: (text, ctx) => {
+        seen.push(text);
+        return ctx.fromText(text);
+      },
     });
     expect(seen).toEqual(["1.799 €"]);
     expect(result.value).toBe(1.799);
+  });
+});
+
+describe("import rows without known provenance", () => {
+  const percentCell = { value: 0.125, style: { numFmt: "0.000%" } };
+
+  it("refuses formatted text of rows a hook rebuilt, never reading it in the column's locale", async () => {
+    const result = await importOne(percentCell, numberColumn("n", percentDe), { transform: trimEveryCell });
+    expect(result.value).toBeNull();
+    expect(result.rejected).toBe(1);
+  });
+
+  it("keeps the stored number of rows a hook only filtered", async () => {
+    expect((await importOne(percentCell, numberColumn("n", percentDe), { transform: (rows) => rows.filter(() => true) })).value).toBe(0.125);
+  });
+
+  it("refuses rebuilt rows for a type that wraps the built-in number fromText", async () => {
+    const wrapped = { ...builtinTypes["number"]!, fromText: (text: string, options: unknown) => builtinTypes["number"]!.fromText(text, options) };
+    const column = { ...numberColumn("n", percentDe), type: "money" } as ColumnDef<Row, unknown>;
+    const types = { ...builtinTypes, money: wrapped };
+    expect((await importOne(percentCell, column, { transform: trimEveryCell, types })).value).toBeNull();
+    expect((await importOne(percentCell, column, { types })).value).toBeNull();
+  });
+
+  it("refuses a hook's own text in place of a cell's text, also through ctx.fromText", async () => {
+    const result = await importOne(percentCell, numberColumn("n", percentDe), { processCellFromText: (text, ctx) => ctx.fromText(` ${text}`) });
+    expect(result.value).toBeNull();
+  });
+
+  it("keeps plain number text of rebuilt rows", async () => {
+    expect((await importOne({ value: 1234.5, style: { numFmt: "#,##0.00" } }, numberColumn("n", eurDe), { transform: trimEveryCell })).value).toBe(1234.5);
+  });
+
+  it("reads csv text in the column's locale, and refuses it after a hook rebuilt the rows", async () => {
+    const file = new File(['"1.234,56 €"\n'], "prices.csv", { type: "text/csv" });
+    expect((await importOne(null, numberColumn("n", eurDe), { file })).value).toBe(1234.56);
+    expect((await importOne(null, numberColumn("n", eurDe), { file, transform: trimEveryCell })).value).toBeNull();
+  });
+
+  it.each([
+    [0.5, "h:mm"],
+    [0.5, "mm:ss"],
+    [0.5, "# ?/?"],
+    [1.5, "# ?/?"],
+    [45306, "d \"days\""],
+  ])("refuses %s under the date, time, or fraction format %s as before", async (value, numFmt) => {
+    const result = await importOne({ value, style: { numFmt } }, numberColumn("n", eurDe));
+    expect(result.value, String(result.text)).toBeNull();
   });
 });
