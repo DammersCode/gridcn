@@ -144,6 +144,8 @@ const MAX_AFFIXED_TEXT = 64;
 
 type ColumnAffixes = { symbol: string | null; code: string | null; percent: string | null; group: string | null; decimal: string; number: RegExp };
 
+type AffixKind = "currency" | "percent";
+
 const affixesOf = new WeakMap<Intl.NumberFormat, ColumnAffixes>();
 
 const normalizeSpacesAndMinus = (text: string) => text.replace(/[\u00a0\u202f]/g, " ").replaceAll("\u2212", "-");
@@ -185,31 +187,40 @@ function parseAffixedNumber(text: string, options?: NumberOptions): number | nul
   const affixes = columnAffixes(formatter, format);
   let rest = normalizeSpacesAndMinus(text).trim();
   let sign = "";
-  let currency = false;
-  let percent = false;
   const takeSign = () => {
     if (sign === "" && (rest.startsWith("-") || rest.startsWith("+"))) {
       sign = rest.charAt(0);
       rest = rest.slice(1);
     }
   };
-  const takeAffix = (atEnd: boolean) => {
+  /** Strips one affix of a kind other than `taken` at the start or the end, and names its kind. */
+  const takeAffix = (atEnd: boolean, taken: AffixKind | null): AffixKind | null => {
     const edge = (length: number) => (atEnd ? rest.slice(rest.length - length) : rest.slice(0, length));
     const strip = (length: number) => {
       rest = atEnd ? rest.slice(0, rest.length - length).trimEnd() : rest.slice(length).trimStart();
-      return true;
     };
-    if (!currency) {
-      if (affixes.symbol && edge(affixes.symbol.length) === affixes.symbol) return (currency = strip(affixes.symbol.length));
-      if (affixes.code && edge(affixes.code.length).toUpperCase() === affixes.code) return (currency = strip(affixes.code.length));
+    if (taken !== "currency") {
+      if (affixes.symbol && edge(affixes.symbol.length) === affixes.symbol) {
+        strip(affixes.symbol.length);
+        return "currency";
+      }
+      if (affixes.code && edge(affixes.code.length).toUpperCase() === affixes.code) {
+        strip(affixes.code.length);
+        return "currency";
+      }
     }
-    if (!percent && affixes.percent && edge(affixes.percent.length) === affixes.percent) return (percent = strip(affixes.percent.length));
-    return false;
+    if (taken !== "percent" && affixes.percent && edge(affixes.percent.length) === affixes.percent) {
+      strip(affixes.percent.length);
+      return "percent";
+    }
+    return null;
   };
   takeSign();
-  if (takeAffix(false)) takeSign();
-  takeAffix(true);
-  if (!currency && !percent) return null;
+  const leading = takeAffix(false, null);
+  if (leading) takeSign();
+  const trailing = takeAffix(true, leading);
+  if (!leading && !trailing) return null;
+  const percent = leading === "percent" || trailing === "percent";
   if (!affixes.number.test(rest)) throw new UnparseableTextError(`"${text}" is not a number`);
   const plain = (affixes.group ? rest.replaceAll(affixes.group, "") : rest).replace(affixes.decimal, ".");
   const parsed = Number(`${sign}${plain}`);
@@ -276,6 +287,18 @@ function percentStepOptions(options: NumberOptions): NumberOptions {
   return points;
 }
 
+/** `base` one step up or down, clamped to min/max and rounded to `decimals`. */
+function steppedValue(base: number, up: boolean, stepOptions?: NumberOptions): number {
+  const configuredStep = stepOptions?.step ?? 1;
+  const step = stepOptions?.decimals !== undefined ? Math.max(configuredStep, 10 ** -stepOptions.decimals) : configuredStep;
+  const raw = base + (up ? step : -step);
+  if (stepOptions?.decimals !== undefined) return clampToDecimals(roundToDecimals(raw, stepOptions), stepOptions, stepOptions.decimals);
+  const clamped = clampNumber(raw, stepOptions);
+  if (clamped !== raw) return clamped;
+  // float drift (0.1 + 0.2) rounds away at the finer of the draft's and the step's precision
+  return Number(raw.toFixed(Math.max(decimalPlaces(base), decimalPlaces(step))));
+}
+
 function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptions>) {
   const { value, options, pending } = props;
   const percent = options?.editAsPercent === true;
@@ -283,8 +306,12 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptio
   const toDraft = (draftValue: number | null) => (percent ? percentDraftOf(numberCellType.toText(draftValue, options)) : numberCellType.toText(draftValue, options));
   const { bindings, setDraft } = useCellEditorDraft(props, {
     toDraft,
-    // an untouched percent draft keeps the value, so the trip through percentage points never rewrites it
-    toValue: (draft) => (!percent ? numberCellType.fromText(draft, options) : draft === toDraft(value) ? value : fromPercentDraft(draft, options)),
+    toValue: (draft) => {
+      if (!percent) return numberCellType.fromText(draft, options);
+      // an untouched percent draft keeps the value, so the trip through percentage points never rewrites it
+      if (draft === toDraft(value)) return value;
+      return fromPercentDraft(draft, options);
+    },
   });
   const { ref, onKeyDown, ...rest } = bindings;
   const stepOptions = percent && options ? percentStepOptions(options) : options;
@@ -312,18 +339,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptio
         const base = stepBase(rest.value);
         if (base === null) return;
         e.preventDefault();
-        const configuredStep = stepOptions?.step ?? 1;
-        const step = stepOptions?.decimals !== undefined ? Math.max(configuredStep, 10 ** -stepOptions.decimals) : configuredStep;
-        const raw = base + (e.key === "ArrowUp" ? step : -step);
-        const clamped = clampNumber(raw, stepOptions);
-        // float drift (0.1 + 0.2) rounds away at the finer of the draft's and the step's precision
-        const next =
-          stepOptions?.decimals !== undefined
-            ? clampToDecimals(roundToDecimals(raw, stepOptions), stepOptions, stepOptions.decimals)
-            : clamped === raw
-              ? Number(raw.toFixed(Math.max(decimalPlaces(base), decimalPlaces(step))))
-              : clamped;
-        setDraft(String(next));
+        setDraft(String(steppedValue(base, e.key === "ArrowUp", stepOptions)));
       }}
       className={cn(CELL_INPUT_CLASS, "[text-align:inherit] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
     />
