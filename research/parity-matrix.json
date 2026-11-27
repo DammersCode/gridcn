@@ -3786,12 +3786,12 @@
         "PS": {
           "status": "gap",
           "track": "MS",
-          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id; your own server evaluates them. data-grid-server-query maps no list column and refuses a multiSelect column without kind, so load and save the column in your own handler."
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
         },
         "Z": {
           "status": "gap",
           "track": "MS",
-          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id; your own server evaluates them. data-grid-server-query maps no list column and refuses a multiSelect column without kind, so load and save the column in your own handler."
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
         },
         "C": {
           "status": "supported",
@@ -3802,12 +3802,12 @@
         "SS": {
           "status": "gap",
           "track": "MS",
-          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id; your own server evaluates them. data-grid-server-query maps no list column and refuses a multiSelect column without kind, so load and save the column in your own handler."
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
         },
         "FS": {
           "status": "gap",
           "track": "MS",
-          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id; your own server evaluates them. data-grid-server-query maps no list column and refuses a multiSelect column without kind, so load and save the column in your own handler."
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
         },
         "API": {
           "status": "supported",
