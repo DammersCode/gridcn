@@ -113,6 +113,7 @@ mirror the change there.
 |---|---|---|
 | active cell | The one cell that has focus and receives typing. | focused cell, cursor |
 | anchor | The cell where a selection started. | |
+| control | An element in a cell or a header that owns its press. Buttons, links, form fields, editable elements, and focusable widget roles are controls, and so is an element with `data-grid-control`. | |
 | range | A rectangle of selected cells. | |
 | filter menu | The toolbar menu where the user builds filters from filter rows and filter groups. `DataGridFilterMenu` is the built-in one. | filter builder |
 | quick search | The toolbar search that highlights matches and never filters rows. | |
