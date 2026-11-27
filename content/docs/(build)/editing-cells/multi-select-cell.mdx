@@ -85,7 +85,7 @@ A click on a choice checks or unchecks it, and the editor stays open. A click ou
 | --- | --- | --- |
 | `choices` | The choices, as strings or `{ value, label, color }` objects. | required |
 | `maxChips` | Most chips before `+N`. | `3` |
-| `labels` | Text for `search`, `noResults`, and `selectedCount`. | English |
+| `labels` | Text for `search`, `noResults`, `selectedCount`, and `moreCount`. | English |
 
 [Multi-select options](/docs/add-options/editing-cells/multi-select-options) lists every option and the label defaults.
 
@@ -117,7 +117,7 @@ Local data, client pagination, and controlled `filterState` and `sortState` work
 
 - `MultiSelectValue` is `readonly string[]`.
 - `MultiSelectOptions` holds `choices`, `maxChips`, and `labels`.
-- `MultiSelectLabels` holds the strings of the editor: `search`, `noResults`, and `selectedCount`.
+- `MultiSelectLabels` holds the strings of the editor and the `+N` indicator: `search`, `noResults`, `selectedCount`, and `moreCount`.
 
 Type the column with `defineColumns`. `accessorKey` takes a `MultiSelectValue` field, and `options` takes `MultiSelectOptions`.
 

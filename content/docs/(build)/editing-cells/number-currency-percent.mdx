@@ -72,7 +72,7 @@ A column with `format` or `locale` also reads text with its own currency or perc
 - The currency sign is the symbol of the format or its ISO code, such as `USD` or `eur`. The percent sign is the one of the locale. Each sign sits at the start or the end, and a minus sign can stand on either side of the currency sign.
 - The number uses the group and decimal symbols of the locale, with groups of three digits or no groups.
 - A percent sign moves the decimal point two places left without a float step, so `25%` stores exactly `0.25`. Then `decimals` and the `min` and `max` clamp apply.
-- No-break spaces count as spaces, and the minus sign `−` counts as `-`. Text with a currency or percent sign over 64 characters is rejected.
+- No-break spaces count as spaces, and the minus sign `−` counts as `-`. The bidi marks of he, ar, and fa text around a sign drop out. A bidi mark between the first and the last digit rejects the text. Text with a currency or percent sign over 64 characters is rejected.
 
 | Column | Text | Stores |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Import reads only the file's own text this way. A CSV cell and a text cell of a 
 
 With `editAsPercent: true`, the editor shows and reads the value in percentage points. Use it with `format: { style: "percent" }`.
 
-- A stored `0.25` opens as `25`, and a typed `25` or `25%` stores `0.25`. The editor moves the decimal point as text, so `0.07` opens as `7`.
+- A stored `0.25` opens as `25`, and a typed `25`, `25%`, or `25` with the percent sign of the locale stores `0.25`. The editor moves the decimal point as text, so `0.07` opens as `7`.
 - `decimals`, `min`, and `max` stay in stored units. With `decimals: 4`, `0.1235` opens as `12.35`, and `max: 1` stops a typed `150` at `1`.
 - <kbd>ArrowUp</kbd> and <kbd>ArrowDown</kbd> step by `step` percentage points, default `1`. The step is never smaller than the last stored decimal place, so `decimals: 1` steps by 10 points.
 - An unchanged draft keeps the value, also a value with more digits than the draft shows.

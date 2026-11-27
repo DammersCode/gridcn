@@ -135,7 +135,8 @@ export type SetValuesTogglePlanInput = {
 };
 
 /**
- * Plans the write of a column with `filter.setValues` that holds several top-level set rows; `undefined` for at most one.
+ * Plans the write of a column that holds several top-level set rows, for a column with `filter.setValues` or a partial or server
+ * value list; `undefined` for at most one.
  * Each row keeps its operator and every value no toggle names: a checked value joins every `isAnyOf` row and leaves every
  * `isNoneOf` row, and an unchecked value joins the first `isNoneOf` row, or leaves the `isAnyOf` rows when there is none.
  */
