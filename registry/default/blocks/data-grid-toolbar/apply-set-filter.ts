@@ -124,6 +124,55 @@ export function planSetFilter(input: SetFilterPlanInput): SetFilterPlan {
   return placeSetEntry(filters, existing, entry, matchCase);
 }
 
+export type SetValuesTogglePlanInput = {
+  filters: readonly FilterNode[];
+  columnId: string;
+  /** Original text per key of every value the list showed. */
+  known: ReadonlyMap<string, string>;
+  /** The user's toggles, by key to checked. */
+  toggles: ReadonlyMap<string, boolean>;
+  matchCase?: boolean;
+};
+
+/**
+ * Plans the write of a column with `filter.setValues` that holds several top-level set rows; `undefined` for at most one.
+ * Each row keeps its operator and every value no toggle names: a checked value joins every `isAnyOf` row and leaves every
+ * `isNoneOf` row, and an unchecked value joins the first `isNoneOf` row, or leaves the `isAnyOf` rows when there is none.
+ */
+export function planSetValuesToggles(input: SetValuesTogglePlanInput): SetFilterPlan | undefined {
+  const { filters, columnId, known, toggles, matchCase = false } = input;
+  const existing = filters.filter((f): f is FilterSpec => isSetFilterOf(f, columnId));
+  if (existing.length < 2) return undefined;
+  const lists = existing.map((f) => new Map(listOf(f).map((v) => [setFilterKey(v, matchCase), v])));
+  const firstNone = existing.findIndex((f) => f.operator === "isNoneOf");
+  for (const [key, on] of toggles) {
+    if (on === existing.every((f, i) => (f.operator === "isAnyOf") === lists[i]!.has(key))) continue;
+    const text = known.get(key) ?? key;
+    existing.forEach((f, i) => {
+      const list = lists[i]!;
+      if (on) {
+        if (f.operator === "isNoneOf") list.delete(key);
+        else if (!list.has(key)) list.set(key, text);
+      } else if (firstNone < 0) list.delete(key);
+    });
+    if (!on && firstNone >= 0) lists[firstNone]!.set(key, text);
+  }
+
+  const next = existing.map((f, i): FilterSpec => ({ ...f, value: [...lists[i]!.values()] }));
+  if (next.some((f) => f.value!.length > MAX_SET_FILTER_ENTRIES)) return { status: "blocked", reason: "too-many" };
+  const kept = next.filter((f) => f.operator === "isAnyOf" || f.value!.length > 0);
+  if (kept.some((f) => f.value!.length === 0) || checkedKeysFromFilters(kept, columnId, [...known.keys()], matchCase).size === 0) return { status: "blocked", reason: "none-checked" };
+  if (next.every((f, i) => sameList(f.value as string[], listOf(existing[i]!), matchCase))) return { status: "unchanged" };
+  const nextOf = new Map(existing.map((f, i) => [f as FilterNode, next[i]!]));
+  return {
+    status: "apply",
+    filters: filters.flatMap((f) => {
+      const row = nextOf.get(f);
+      return row === undefined ? [f] : kept.includes(row) ? [row] : [];
+    }),
+  };
+}
+
 export type ServerSetFilterPlanInput = {
   filters: readonly FilterNode[];
   columnId: string;
@@ -146,7 +195,7 @@ export function planServerSetFilter(input: ServerSetFilterPlanInput): SetFilterP
   const existing = filters.filter((f): f is FilterSpec => isSetFilterOf(f, columnId));
   const keepsNone = existing.length === 1 && existing[0]!.operator === "isNoneOf";
   const wanted: SetOperator = choice === "auto" ? (keepsNone ? "isNoneOf" : "isAnyOf") : choice;
-  const operator: SetOperator = wanted === "isNoneOf" && allowed.includes("isNoneOf") ? "isNoneOf" : "isAnyOf";
+  const operator: SetOperator = allowed.includes("isNoneOf") && (wanted === "isNoneOf" || !allowed.includes("isAnyOf")) ? "isNoneOf" : "isAnyOf";
   const picked = [...known].filter(([key]) => checked.has(key) === (operator === "isAnyOf")).map(([, text]) => text);
   const outside = existing.length === 1 && existing[0]!.operator === operator ? outsideValues(existing, new Set(known.keys()), matchCase) : [];
   const value = [...picked, ...outside];

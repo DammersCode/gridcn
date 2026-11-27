@@ -20,7 +20,7 @@ import {
   useDataGridSelector,
   useDataGridStoreApi,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, setValuesOperator, type SetFilterOperatorChoice, type SetFilterPlan } from "./apply-set-filter";
+import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, planSetValuesToggles, setValuesOperator, type SetFilterOperatorChoice, type SetFilterPlan } from "./apply-set-filter";
 import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
 import { useServerFilterValues, useServerFilterValuesEnabled } from "./server-filter-values";
 import { SetFilterList, filterSetOptions, useDebouncedSearch, type SetFilterOption } from "./set-filter-list";
@@ -33,7 +33,7 @@ export type DataGridHeaderFilterProps = {
   index: number;
   /** Merged into the class list of the trigger button. */
   className?: string;
-  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf`, keeps its `isNoneOf` row as `isNoneOf`, and writes nothing until a value is toggled. Default `"auto"`. */
+  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf` when the column allows it, else `isNoneOf` of the unchecked values, keeps its `isNoneOf` row as `isNoneOf`, keeps the operator of each row when it holds several set rows, and writes nothing until a value is toggled. Default `"auto"`. */
   setFilterOperator?: SetFilterOperatorChoice;
 };
 
@@ -98,6 +98,8 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
   const planFor = (filters: typeof loaded.openFilters): SetFilterPlan => {
     // For a cell with several values, rewriting a set row changes its meaning, so only a toggle writes one.
     if (hasSetValues && !toggled) return { status: "unchanged" };
+    const several = hasSetValues ? planSetValuesToggles({ filters, columnId: column.id, known, toggles: overrides, matchCase }) : undefined;
+    if (several) return several;
     const operator = hasSetValues ? setValuesOperator(filters, column.id) : setFilterOperator;
     return server
       ? planServerSetFilter({ filters, columnId: column.id, known, checked, allowed, matchCase, operator })
