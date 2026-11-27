@@ -100,7 +100,7 @@ function SelectCell({ value, options }: CellRenderProps<unknown, string | null, 
   const choice = findChoice(options?.choices, key);
   if (choice?.color) {
     return (
-      // An inline chip follows the text alignment of the cell, as CellSpan does.
+      // An inline chip follows a text alignment class of the cell.
       <span className="block w-full min-w-0">
         <ChoiceChip label={choice.label} color={choice.color} />
       </span>

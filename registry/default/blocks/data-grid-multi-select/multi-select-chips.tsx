@@ -10,7 +10,7 @@ export function MultiSelectChips({ value, options }: { value: unknown; options?:
   const shown = values.slice(0, maxChipsOf(options));
   const hidden = values.slice(shown.length);
   return (
-    // An inline box follows the text alignment of the cell, as CellSpan does.
+    // An inline box follows a text alignment class of the cell.
     <span className="block w-full min-w-0">
       <span className="inline-flex max-w-full min-w-0 items-center gap-1 overflow-hidden align-middle">
         {shown.map((entry, i) => {
