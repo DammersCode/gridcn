@@ -18,8 +18,9 @@ const IDLE_LOOP_MS = 3;
 // Idle: 0ms of long tasks; perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold and the budget rises with the same-run loop slowdown.
 // The baseline is a grouped grid without pivot of the same size.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
-// Load stretches the horizontal fling while the plain loop stays at 3-5 ms, so the same-run baseline fling is the reference.
-const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 4000, k: 0.75, reference: baselineMs, ciFactor: 10 });
+// Load stretches the horizontal fling while the plain loop stays at 3-5 ms, so a same-run fling without pivot is the reference: with two perf files in parallel it took 1310-2235 ms and the pivot 54-126 ms, a ratio under 0.08.
+const baselineCeilingMs = () => budget({ floor: 4000, cap: 4000, ciFactor: 10 });
+const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 1200, k: 0.3, reference: baselineMs, ciFactor: 10 });
 
 const SUM = { columnId: "qty", reducer: "sum" } as const;
 const pivotColumns = defineColumns<Row>()([
@@ -118,9 +119,11 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     await screen.unmount();
   });
 
-  it("keeps a horizontal fling within the long-task budget of the baseline fling and mounts only the visible columns", { timeout: 180_000 }, async ({ annotate }) => {
+  it("keeps a horizontal fling within the long-task budget of the baseline fling, the baseline within its ceiling, and mounts only the visible columns", { timeout: 180_000 }, async ({ annotate }) => {
     const baselineMs = await horizontalFling("baseline", annotate);
     const pivotMs = await horizontalFling("pivot", annotate);
+    await annotate(`perf horizontal ratio pivot/baseline=${(pivotMs / Math.max(1, baselineMs)).toFixed(2)}`);
+    expect(baselineMs).toBeLessThan(baselineCeilingMs());
     expect(pivotMs).toBeLessThan(horizontalBudgetMs(baselineMs));
   });
 
@@ -129,19 +132,32 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     const grid = treegrid();
     const headers = () => grid.querySelectorAll('[role="columnheader"]');
     const cellWidth = headers()[headers().length - 1]!.getBoundingClientRect().width;
-    const bound = Math.ceil(grid.clientWidth / cellWidth) + 5;
-    const expectOnlyVisibleColumns = () => {
-      expect(headers().length).toBeLessThanOrEqual(bound);
-      for (const row of groupRows()) expect(cellsOf(row)).toBeLessThanOrEqual(bound);
+    const visible = Math.ceil(grid.clientWidth / cellWidth);
+    const bound = visible + 5;
+    // Velocity overscan adds up to two viewports on the leading edge while the fling runs.
+    const flingBound = 3 * visible + 5;
+    const mountedCells = () => Math.max(headers().length, ...groupRows().map(cellsOf));
+    const expectOnlyVisibleColumns = () => expect(mountedCells()).toBeLessThanOrEqual(bound);
+    expectOnlyVisibleColumns();
+    let flingPeak = 0;
+    let sampling = true;
+    const sample = () => {
+      if (!sampling) return;
+      flingPeak = Math.max(flingPeak, mountedCells());
+      requestAnimationFrame(sample);
     };
-    expectOnlyVisibleColumns();
-    // A 30-frame warm-up after an unmounted grid left up to 2 s of long tasks in the measured fling.
+    requestAnimationFrame(sample);
+    // A 30-frame warm-up after an unmounted grid left up to 2 s of long tasks in the measured fling; it also carries the peak sampler.
     await measureScrollLongTasks(grid, 240, 240, "horizontal");
+    sampling = false;
     const { count, totalMs } = await measureScrollLongTasks(grid, 240, 240, "horizontal");
-    await settle();
-    await annotate(`perf ${kind} horizontal fling: longTasks=${count} total=${Math.round(totalMs)}ms mountedHeaders=${headers().length} bound=${bound}`);
+    await vi.waitFor(expectOnlyVisibleColumns, { timeout: 2000 });
+    const settled = mountedCells();
+    await annotate(`perf ${kind} horizontal fling: longTasks=${count} total=${Math.round(totalMs)}ms flingPeak=${flingPeak} flingBound=${flingBound} settled=${settled} bound=${bound}`);
     expect(grid.scrollLeft).toBeGreaterThan(0);
-    expectOnlyVisibleColumns();
+    expect(flingPeak).toBeGreaterThan(0);
+    expect(flingPeak).toBeLessThanOrEqual(flingBound);
+    expect(settled).toBeLessThanOrEqual(bound);
     await screen.unmount();
     return totalMs;
   }
