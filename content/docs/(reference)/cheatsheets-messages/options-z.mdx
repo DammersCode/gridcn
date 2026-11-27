@@ -35,6 +35,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="children-datagridpaginationbar" />`children` | Custom composition of parts. Omit to render the default layout. | `DataGridPaginationBar` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options) |
 | <span id="children-datagridstatusbar" />`children` | Extra items, rendered after the aggregates. | `DataGridStatusBar` | [Status bar options](/docs/add-options/selection-shortcuts/status-bar-options) |
 | <span id="children-datagridtoolbar" />`children` | Renders the toolbar controls inside the bar. | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
+| <span id="choices-multiselect-cell-type" />`choices` | Sets the choices of the column, as strings or `{ value, label, color }` objects. | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/editing-cells/multi-select-options#multiselectoptions) |
 | <span id="classname-datagridcolumnsmenu" />`className` | Adds a class name to the trigger button. | `DataGridColumnsMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridcolumnsmenu) |
 | <span id="classname-datagridcontextmenu" />`className` | Adds a class name to the element that wraps the grid and opens the menu. | `DataGridContextMenu` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
 | <span id="classname-datagridexportbutton" />`className` | Adds a class name to the button. | `DataGridExportButton` | [Export options](/docs/add-options/import-export/export-options) |
@@ -132,6 +133,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="labels-datagridpaginationbar" />`labels` | i18n override for this footer's strings, merged key by key over the enclosing grid's `labels.pagination` (the built-in defaults outside a `DataGridProvider`). | `DataGridPaginationBar` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options) |
 | <span id="labels-datagridstatusbar" />`labels` | i18n overrides for this bar's strings, merged over `labels.statusBar`. | `DataGridStatusBar` | [Status bar options](/docs/add-options/selection-shortcuts/status-bar-options) |
 | <span id="labels-datagridviews" />`labels` | Overrides for the menu's strings, merged key by key over the grid's `labels.views`, which sit over the built-in English defaults. | `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
+| <span id="labels-multiselect-cell-type" />`labels` | Overrides the text of the editor. | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/editing-cells/multi-select-options#multiselectoptions) |
 | <span id="labels-usedatagridcomments" />`labels` | Overrides the strings of the comments UI. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="labels-lookup-cell-type" />`labels` | Overrides the text of the editor. | lookup cell type | [Lookup options](/docs/add-options/editing-cells/lookup-options#lookupoptions) |
 | <span id="layout-datagridurlstate" />`layout` | Layout parts synced to the URL under `cols` (`order`), `hide` (`hidden`), `widths`, and `pins`. | `DataGridUrlState`, `useDataGridUrlState` | [URL state options](/docs/add-options/sort-filter-search/url-state-options#usedatagridurlstate) |
@@ -141,6 +143,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="matchcase-planreplace" />`matchCase` | Makes the match case-sensitive. | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | <span id="maxbytes-exportgrid" />`maxBytes` | With `source`: stop after the slice of rows that passes this many bytes of file text. Default 256 MiB. | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
 | <span id="maxcachedrows-usedatagridcomments" />`maxCachedRows` | Uncontrolled fetch cache bound in rows. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| <span id="maxchips-multiselect-cell-type" />`maxChips` | Sets the most chips that a cell shows before `+N`. Default `3`. | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/editing-cells/multi-select-options#multiselectoptions) |
 | <span id="maxcomments-usedatagridcomments" />`maxComments` | Default 50,000. Ceiling 500,000. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="maxcommentspercell-usedatagridcomments" />`maxCommentsPerCell` | Default 50. Ceiling 500. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="maxconcurrentfetches-usedatagridserverrows-scroll-mode" />`maxConcurrentFetches` | Most block requests in flight at once on a random access source. | `useDataGridServerRows` (scroll mode) | [Server rows options](/docs/add-options/server/server-rows-options#usedatagridserverrowsscrolloptions) |
@@ -300,11 +303,12 @@ Options of the fill handle and the history add-ons.
 
 ### Editing cells
 
-Options of the lookup cell type. A `lookup` column takes them in its `options` field.
+Options of the lookup and multi-select cell types. A `lookup` or `multiSelect` column takes them in its `options` field.
 
 | Options | Used by | Page |
 | --- | --- | --- |
 | `fetchOptions`, `debounceMs`, `minQueryLength`, `maxResults`, `unresolvedPaste`, `labels` | lookup cell type | [Lookup options](/docs/add-options/editing-cells/lookup-options#lookupoptions) |
+| `choices`, `maxChips`, `labels` | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/editing-cells/multi-select-options#multiselectoptions) |
 
 ### Import, export, and print
 

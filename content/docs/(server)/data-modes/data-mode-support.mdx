@@ -22,7 +22,7 @@ A grid feature can behave differently on a local array, on server pages and on s
 
 ## Matrix
 
-<ParityLegend statuses={["supported","n/a"]} />
+<ParityLegend statuses={["supported","gap","n/a"]} />
 
 <div className="max-w-full overflow-x-auto">
 {/* lint-ok: generated matrix */}
@@ -690,6 +690,17 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
     </tr>
+    <tr id="parity-multi-select-cell">
+      <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/editing-cells/multi-select-cell">Multi-select cell</a></th>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="gap" note={"The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."} /></td>
+      <td className="text-center"><ParityCell status="gap" note={"The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."} /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="gap" note={"The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."} /></td>
+      <td className="text-center"><ParityCell status="gap" note={"The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."} /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+    </tr>
     <tr id="parity-server-query">
       <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/data-modes/query-layer">Server query layer (ORM adapters)</a></th>
       <td className="text-center"><ParityCell status="n/a" note={"The layer runs on the consumer's server; a local array has no server."} /></td>
@@ -900,6 +911,11 @@ Mode-neutral.
 ### Async lookup cell
 
 Mode-neutral: the editor fetches options, not rows. A text filter operator sends the label text and the server compares labels. IsAnyOf and isNoneOf send the entries of the set list, which fetchFilterValues fills with keys.
+
+### Multi-select cell
+
+- Client match, sort, and header filter on local data, client pagination, and controlled filterState and sortState. The server modes need the app's own backend.
+- **PS, Z, SS, FS**: Gap (MS): The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler.
 
 ### Server query layer (ORM adapters)
 
