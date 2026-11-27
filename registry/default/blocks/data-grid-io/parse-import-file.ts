@@ -334,9 +334,10 @@ function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits,
   forEachCell((row, col, value, numFmt, isError) => {
     if (value === null) return;
     const text = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
-    grid[row]![col] = text;
-    if (typeof value === "string") markFileTextCell(grid[row]!, col, text);
-    else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredNumber(grid[row]!, col, text, value);
+    const cells = grid[row]!;
+    cells[col] = text;
+    if (typeof value === "string") markFileTextCell(cells, col, text);
+    else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredNumber(cells, col, text, value);
   });
   return grid;
 }

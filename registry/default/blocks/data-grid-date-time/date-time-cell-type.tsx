@@ -3,7 +3,7 @@
 import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DateTimeEditor } from "./date-time-editor";
 import { cachedFormatter, canonicalInstant, dayOfWall, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
-import { instantOfWall, startOfDay, wallMs, wallPartsOf } from "./zoned-time";
+import { dayParts, instantOfWall, startOfDay, wallMs, wallPartsOf } from "./zoned-time";
 
 const DAY_LABEL_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 const MAX_DAY_LABELS = 10_000;
@@ -11,7 +11,7 @@ const dayLabels = new Map<string, string>();
 
 /** The UTC midnight of the day `yyyy-mm-dd`. */
 function utcDayMs(day: string): number {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const [year, month, date] = dayParts(day);
   return wallMs({ year, month, day: date, hour: 0, minute: 0, second: 0, millisecond: 0 });
 }
 
@@ -75,7 +75,7 @@ const textOf = (value: unknown) => (typeof value === "string" ? value : "");
 function compileFilter(filter: FilterSpec, timeZone: string): Test {
   const op = filter.operator;
   const text = textOf(filter.value);
-  const pair = Array.isArray(filter.value) ? [textOf(filter.value[0]), textOf(filter.value[1])] : ["", ""];
+  const pair: [string, string] = Array.isArray(filter.value) ? [textOf(filter.value[0]), textOf(filter.value[1])] : ["", ""];
   const list = Array.isArray(filter.value) ? filter.value.filter((entry): entry is string => typeof entry === "string") : [];
   if (op === "empty" || (op === "equals" && text === "")) return blankTest(false);
   if (op === "notEmpty") return blankTest(true);
@@ -103,8 +103,8 @@ function compileFilter(filter: FilterSpec, timeZone: string): Test {
     return op === "gt" || op === "gte" ? timed((t) => t >= edge) : timed((t) => t < edge);
   }
   if (op === "isBetween") {
-    const lo = pair[0] === "" ? undefined : boundOf(pair[0]!, timeZone);
-    const hi = pair[1] === "" ? undefined : boundOf(pair[1]!, timeZone);
+    const lo = pair[0] === "" ? undefined : boundOf(pair[0], timeZone);
+    const hi = pair[1] === "" ? undefined : boundOf(pair[1], timeZone);
     if (lo === null || hi === null) return NEVER;
     if ((lo && "from" in lo) || (hi && "from" in hi)) {
       const low = lo === undefined ? -Infinity : "from" in lo ? lo.from : lo.at;

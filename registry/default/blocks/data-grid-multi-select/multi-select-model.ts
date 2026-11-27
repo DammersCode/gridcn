@@ -41,16 +41,16 @@ export const choicesOf = (options: MultiSelectOptions | undefined): readonly Cho
 
 function indexOf(options: MultiSelectOptions | undefined): ChoiceIndex {
   const choices = choicesOf(options);
-  let index = indexes.get(choices);
-  if (index) return index;
-  index = { order: new Map(), byValue: new Map(), byLowerLabel: new Map() };
+  const cached = indexes.get(choices);
+  if (cached) return cached;
+  const index: ChoiceIndex = { order: new Map(), byValue: new Map(), byLowerLabel: new Map() };
   choices.forEach((choice, position) => {
-    if (!index!.byValue.has(choice.value)) {
-      index!.byValue.set(choice.value, choice);
-      index!.order.set(choice.value, position);
+    if (!index.byValue.has(choice.value)) {
+      index.byValue.set(choice.value, choice);
+      index.order.set(choice.value, position);
     }
     const lower = choice.label.toLowerCase();
-    if (!index!.byLowerLabel.has(lower)) index!.byLowerLabel.set(lower, choice);
+    if (!index.byLowerLabel.has(lower)) index.byLowerLabel.set(lower, choice);
   });
   indexes.set(choices, index);
   return index;

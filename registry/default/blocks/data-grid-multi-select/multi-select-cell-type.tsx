@@ -27,10 +27,12 @@ function holdsAnyOf(values: MultiSelectValue, filter: FilterSpec): boolean {
 function compareValues(a: unknown, b: unknown, options: MultiSelectOptions | undefined): number {
   const left = readValues(a);
   const right = readValues(b);
-  for (let i = 0; i < Math.min(left.length, right.length); i++) {
-    const knownLeft = isKnown(left[i]!, options);
-    if (knownLeft !== isKnown(right[i]!, options)) return knownLeft ? -1 : 1;
-    const order = compareSelect(left[i]!, right[i]!, options);
+  for (const [i, entry] of left.entries()) {
+    const other = right[i];
+    if (other === undefined) break;
+    const knownLeft = isKnown(entry, options);
+    if (knownLeft !== isKnown(other, options)) return knownLeft ? -1 : 1;
+    const order = compareSelect(entry, other, options);
     if (order !== 0) return order;
   }
   return left.length - right.length;

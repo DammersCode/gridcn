@@ -182,7 +182,7 @@ function parseAffixedNumber(text: string, options?: GridCellTypes["number"]["opt
   let percent = false;
   const takeSign = () => {
     if (sign === "" && (rest.startsWith("-") || rest.startsWith("+"))) {
-      sign = rest[0]!;
+      sign = rest.charAt(0);
       rest = rest.slice(1);
     }
   };
