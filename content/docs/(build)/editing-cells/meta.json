@@ -5,6 +5,7 @@
     "editable-columns",
     "built-cell-types",
     "lookup-cell",
+    "number-currency-percent",
     "validation",
     "validate-rows-cross-field",
     "cancel-async-gates",
