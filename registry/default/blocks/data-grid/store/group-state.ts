@@ -38,7 +38,7 @@ export function groupIdOf(path: readonly GroupPathSegment[]): string {
 
 /** The stored value as a group key: empty values form the one empty group, other primitives keep their type, anything else keys by its text. */
 export function groupKeyOf(value: unknown): GroupKey {
-  if (value === null || value === undefined || value === "") return null;
+  if (value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)) return null;
   if (typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number" && Number.isFinite(value)) return value;
   return toSafeText(value);

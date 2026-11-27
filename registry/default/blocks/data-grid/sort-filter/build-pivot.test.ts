@@ -59,6 +59,12 @@ describe("buildPivot", () => {
     ]);
   });
 
+  it("counts no empty list", () => {
+    const rows = [{ g: "a", p: "k", v: [] }, { g: "a", p: "k", v: ["x"] }];
+    const { tree } = built({ leaves: indices(2), accessor: accessorOf(rows), groupBy: ["g"], pivotColumnId: "p", values: [{ columnId: "v", reducer: "count" }] });
+    expect([...tree.roots[0]!.node.pivotCells!]).toEqual([1]);
+  });
+
   it("gives the flattened view rows their cells", () => {
     const rows = indices(6).map((i) => ({ g: i % 3, p: i % 2, v: i }));
     const { tree } = built({ leaves: indices(6), accessor: accessorOf(rows), groupBy: ["g"], pivotColumnId: "p", values: [{ columnId: "v", reducer: "sum" }] });

@@ -2,8 +2,8 @@ import type { AggregateReducer } from "./group-types";
 
 export type { AggregateReducer, AggregateSpecs } from "./group-types";
 
-/** Whether `count` counts a value: anything but `null`, `undefined`, and `""`. */
-export const isCounted = (value: unknown): boolean => value !== null && value !== undefined && value !== "";
+/** Whether `count` counts a value: anything but `null`, `undefined`, `""`, and an empty array. */
+export const isCounted = (value: unknown): boolean => value !== null && value !== undefined && value !== "" && !(Array.isArray(value) && value.length === 0);
 
 /** Reduces the `value` of each of `rows` like {@link aggregateValues}, without building an array for a named reducer. */
 export function aggregateRows<TData = unknown>(reducer: AggregateReducer<TData>, rows: readonly number[], value: (row: number) => unknown, rowAt?: (row: number) => unknown): unknown {
@@ -28,7 +28,7 @@ export function aggregateRows<TData = unknown>(reducer: AggregateReducer<TData>,
 
 /**
  * Reduces `values` (one per source row, in row order) with `reducer`. `count` counts values that are
- * not `null`, `undefined`, or `""`. `sum`, `avg`, `min`, and `max` read finite numbers and skip the rest.
+ * not `null`, `undefined`, `""`, or an empty array. `sum`, `avg`, `min`, and `max` read finite numbers and skip the rest.
  * A reducer with no counted value gives `null` (`count` gives `0`). A function receives every value and
  * its rows, empty values included, and owns its result; a function that throws throws out of this call.
  */

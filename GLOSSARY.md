@@ -20,7 +20,7 @@ mirror the change there.
 | frame reorder | The `reorder: "frame"` value of `updateCells`: the values write at once, and one re-place at the next animation frame covers every patched row. | batched reorder |
 | row group | The rows that share one group key under `groupBy`. Not a column group and not a filter group. | |
 | group row | The view row that heads a row group. It holds no data. A `viewIndex` entry below 0 names it. | |
-| group key | The stored value that the rows of a row group share. `null`, `undefined`, and `""` form one empty key. | |
+| group key | The stored value that the rows of a row group share. `null`, `undefined`, `""`, and an empty array form one empty key. | |
 | group path | The group keys from the outermost level down to one row group: one `{ columnId, key }` per level. A server request names the group whose children it reads with `groupPath`. | |
 | group level | The place of a group column in `groupBy`. The first column is level 0. | |
 | child list | The rows or the groups that a server grid holds for one open row group, or for the top level. One request reads one child list, named by `groupPath`. | |
@@ -98,6 +98,7 @@ mirror the change there.
 | row marker | The narrow column at the start side that shows a row number, a checkbox, or a drag handle. | gutter |
 | drag handle | The control you drag to reorder a row or a sort entry. | grip |
 | cell type | The kind of value a column holds, for example `text` or `number`. | column type |
+| chip | The coloured label of a choice in a cell. `ChoiceChip` draws it. | |
 | accessor | The `accessorKey` or `accessorFn` that reads a column's value from a row. | |
 | band | A fixed strip of rows above or below the body, such as pinned rows. A group row never enters a band. | |
 | aggregate row | A pinned row that `aggregateRow` or `serverAggregateRow` declares. The band computes its values and reads them by column id. | totals source |

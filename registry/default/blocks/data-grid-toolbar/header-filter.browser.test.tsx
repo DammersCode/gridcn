@@ -7,7 +7,9 @@ import {
   DataGridRoot,
   DataGridHeader,
   DataGridBody,
+  cellTypes,
   defineColumns,
+  type FetchFilterValues,
   type FilterNode,
   type FilterSpec,
 } from "@/registry/default/blocks/data-grid/data-grid";
@@ -456,5 +458,77 @@ describe("DataGridHeaderFilter", () => {
     await vi.waitFor(() => expect(onFilterChange).toHaveBeenCalledTimes(1));
     expect(onFilterChange.mock.calls[0]![0]).toEqual([expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Berlin"] })]);
     await settle();
+  });
+});
+
+describe("DataGridHeaderFilter on a column with filter.setValues", () => {
+  type TagRow = { id: string; tags: string[] };
+  const holdsAny = (value: unknown, list: unknown) => Array.isArray(list) && (value as string[]).some((tag) => list.includes(tag));
+  const tagsType = {
+    ...cellTypes.text,
+    toText: (value: unknown) => (value as string[]).join(", "),
+    filter: {
+      operators: ["isAnyOf", "isNoneOf"],
+      setValues: (value: unknown) => (value as string[]).map((tag) => ({ value: tag })),
+      match: (value: unknown, filter: FilterSpec) => (filter.operator === "isAnyOf" ? holdsAny(value, filter.value) : !holdsAny(value, filter.value)),
+    },
+  };
+
+  const rows: TagRow[] = [{ id: "a", tags: ["red", "blue"] }, { id: "b", tags: ["green"] }, { id: "c", tags: ["blue"] }];
+  const noneRed: FilterSpec = { filterId: "n", columnId: "tags", operator: "isNoneOf", value: ["red"] };
+
+  async function renderTags(defaultFilterState?: FilterNode[], fetchFilterValues?: FetchFilterValues) {
+    let api!: StoreApi<DataGridStoreState>;
+    await render(
+      <DataGridProvider data={rows} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" as never, width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: tagsType } as never} defaultFilterState={defaultFilterState} fetchFilterValues={fetchFilterValues}>
+        <StoreProbe onReady={(a) => (api = a)} />
+        <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await vi.waitFor(() => expect(trigger("tags")).toBeTruthy());
+    return () => api;
+  }
+
+  it("leaves an isNoneOf row unchanged on Apply without a toggle", async () => {
+    const getApi = await renderTags([noneRed]);
+    await openFilter("tags");
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([noneRed]);
+    expect(getApi().getState().viewIndex).toEqual([1, 2]);
+  });
+
+  it("extends an isNoneOf row when an entry is unchecked", async () => {
+    const getApi = await renderTags([noneRed]);
+    await openFilter("tags");
+    await userEvent.click(options().find((o) => o.textContent?.includes("green"))!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([expect.objectContaining({ columnId: "tags", operator: "isNoneOf", value: ["green", "red"] })]);
+  });
+
+  it("keeps the values a server list never loaded when it edits an isNoneOf row", async () => {
+    const serverTags: FetchFilterValues = async () => ({ values: [{ value: "blue" }, { value: "green" }, { value: "red" }] });
+    const getApi = await renderTags([{ ...noneRed, value: ["red", "purple"] }], serverTags);
+    await userEvent.click(trigger("tags")!);
+    await vi.waitFor(() => expect(optionLabels()).toEqual(["blue", "green", "red"]));
+    await userEvent.click(options()[1]!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([expect.objectContaining({ columnId: "tags", operator: "isNoneOf", value: ["green", "red", "purple"] })]);
+  });
+
+  it("writes isAnyOf of the checked entries where auto would write a shorter isNoneOf", async () => {
+    const getApi = await renderTags();
+    await openFilter("tags");
+    expect(optionLabels()).toEqual(["blue", "green", "red"]);
+    await userEvent.click(options()[2]!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(getApi().getState().filterState).toHaveLength(1));
+    expect(getApi().getState().filterState).toEqual([expect.objectContaining({ columnId: "tags", operator: "isAnyOf", value: ["blue", "green"] })]);
+    expect(getApi().getState().viewIndex).toEqual([0, 1, 2]);
   });
 });

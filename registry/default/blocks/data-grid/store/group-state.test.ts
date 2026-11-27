@@ -43,6 +43,11 @@ describe("group ids and keys", () => {
     expect(groupKeyOf(Object.create(null))).toBe("");
     expect(groupKeyOf({ toString: () => "obj" })).toBe("obj");
   });
+
+  it("puts an empty list into the empty group", () => {
+    expect(groupKeyOf([])).toBeNull();
+    expect(groupKeyOf(["a", "b"])).toBe("a,b");
+  });
 });
 
 describe("normalizeGroupBy", () => {
@@ -93,6 +98,7 @@ describe("expanded state", () => {
 describe("aggregateValues", () => {
   it("counts values other than null, undefined, and the empty string", () => {
     expect(aggregateValues("count", [1, "", null, undefined, 0, "x"])).toBe(3);
+    expect(aggregateValues("count", [[], ["a"]])).toBe(1);
     expect(aggregateValues("count", [])).toBe(0);
   });
 

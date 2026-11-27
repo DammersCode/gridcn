@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FilterNode, FilterOperator, FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter } from "./apply-set-filter";
+import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, setValuesOperator } from "./apply-set-filter";
 
 const BOTH: FilterOperator[] = ["contains", "isAnyOf", "isNoneOf"];
 const keys = ["a", "b", "c", "d", "e", "f"];
@@ -260,5 +260,25 @@ describe("operator choice", () => {
     const known = new Map([["a", "A"], ["b", "B"], ["c", "C"]]);
     const result = planServerSetFilter({ filters: [], columnId: "city", known, checked: new Set(["a"]), allowed: BOTH, operator: "isNoneOf" });
     expect(result).toEqual({ status: "apply", filters: [{ columnId: "city", operator: "isNoneOf", value: ["B", "C"] }] });
+  });
+});
+
+describe("setValuesOperator", () => {
+  const noneRow: FilterSpec = { columnId: "tags", operator: "isNoneOf", value: ["red", "purple"] };
+
+  it("picks isAnyOf, or isNoneOf when the column holds a top-level isNoneOf row", () => {
+    expect(setValuesOperator([], "tags")).toBe("isAnyOf");
+    expect(setValuesOperator([{ columnId: "tags", operator: "isAnyOf", value: ["red"] }], "tags")).toBe("isAnyOf");
+    expect(setValuesOperator([noneRow], "tags")).toBe("isNoneOf");
+    expect(setValuesOperator([{ join: "and", filters: [noneRow] }], "tags")).toBe("isAnyOf");
+  });
+
+  it("keeps the never-loaded values of a server isNoneOf row, and leaves the row unchanged without a toggle", () => {
+    const known = new Map([["blue", "blue"], ["green", "green"], ["red", "red"]]);
+    const filters = [noneRow];
+    const serverPlan = (checked: string[]) =>
+      planServerSetFilter({ filters, columnId: "tags", known, checked: new Set(checked), allowed: BOTH, operator: setValuesOperator(filters, "tags") });
+    expect(serverPlan(["blue"])).toEqual({ status: "apply", filters: [{ columnId: "tags", operator: "isNoneOf", value: ["green", "red", "purple"] }] });
+    expect(serverPlan(["blue", "green"])).toEqual({ status: "unchanged" });
   });
 });

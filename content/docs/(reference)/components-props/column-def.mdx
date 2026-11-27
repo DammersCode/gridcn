@@ -124,6 +124,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 - `filter.matchCase` (default `false`) makes the built-in text and set operators and the header filter list respect letter case.
 - `filter.compare` orders cell text against a filter bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. A `NaN` result or a throw falls back to the default order. See [Filtering](/docs/sort-filter-search/filtering).
 - `filter.valueInput` picks the value widget of the filter row. It takes a built-in name or a component.
+- `filter.setValues(value, options)` lists the set values of a cell that holds several values. The header filter and the `isAnyOf` value list count each entry once per row. See [CellType contract](/docs/contracts/cell-type-contract#filter).
 - With `sortMode="server"`, the server orders the rows and `sortCompare` does not run. With `filterMode="server"`, the server filters and `filter.match` does not run. `filter.operators` sets the operators of the filter menu in both modes.
 
 ## Types [#types]

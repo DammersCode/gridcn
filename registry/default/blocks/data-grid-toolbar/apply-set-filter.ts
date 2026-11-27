@@ -45,6 +45,10 @@ export function checkedKeysFromFilters(filters: readonly FilterNode[], columnId:
   return checked;
 }
 
+/** The operator for a column with `filter.setValues`: `isNoneOf` when the column holds a top-level `isNoneOf` row, so the values it hides stay hidden, else `isAnyOf`. */
+export const setValuesOperator = (filters: readonly FilterNode[], columnId: string): SetOperator =>
+  filters.some((f) => isSetFilterOf(f, columnId) && f.operator === "isNoneOf") ? "isNoneOf" : "isAnyOf";
+
 function chooseOperator(checkedCount: number, uncheckedCount: number, allowed: readonly FilterOperator[], existing: SetOperator | undefined, choice: SetFilterOperatorChoice): SetOperator {
   if (choice !== "auto" && allowed.includes(choice)) return choice;
   const canAny = allowed.includes("isAnyOf");

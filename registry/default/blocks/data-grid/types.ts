@@ -308,6 +308,7 @@ type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TV
  * - filter = the raw-value predicate (`filter.match` of the column or of its cell type), else the
  *   built-in text matcher over `String(rawValue)`.
  * - fill = `toText` of the source cells, then the target column's `fromText`.
+ * - no-op write (edit, paste, fill, `updateCells`) = `isEqual` when the type declares it, else `Object.is`.
  */
 export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   Cell: FC<CellRenderProps<TData, TValue, TOptions>>;
@@ -324,6 +325,8 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   isEmpty(value: TValue): boolean;
   /** Sort comparator for this type, given the column's `options`; when absent, sorting falls back to a numeric-aware locale collation of the raw `String(value)` — not of `toText` output. */
   compare?(a: TValue, b: TValue, options?: TOptions): number;
+  /** Whether two values of this type are the same cell content; a write of an equal value is a no-op (no change, no history entry, no `onDataChange`). Default `Object.is`. A throw counts as unequal. */
+  isEqual?(a: TValue, b: TValue, options?: TOptions): boolean;
   /** Text alignment of the default `Cell` rendering, in reading direction: `"end"` is the right in a left-to-right grid. Default `"start"`. */
   align?: "start" | "center" | "end";
   /** Tabular-nums cell rendering for the end-aligned digits; number and date declare it. */
@@ -653,10 +656,12 @@ export interface GridCellTypes {
       /** Step applied by ArrowUp/ArrowDown in the editor; default 1. With `decimals`, the step is at least `10 ** -decimals`. */
       step?: number;
       decimals?: number;
-      /** Display-only locale format (currency, percent, compact); `toText`, copy, export, and the editor stay on the raw value. The grid reads one object once: pass a new object to change the format, never mutate it. */
+      /** Locale format of the shown value (currency, percent, compact); `toText`, copy, and export write the raw value. The grid reads one object once: pass a new object to change the format, never mutate it. */
       format?: Intl.NumberFormatOptions;
       /** Language of `format`; alone it implies `format: {}` (digits grouped by it). Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
       locale?: string;
+      /** The editor shows and reads the value in percent units: 0.25 edits as 25, and a typed 25 stores 0.25. `step` counts percentage points. Paste, fill, import, and copy keep the stored units. Use it with `format: { style: "percent" }`. Default `false`. */
+      editAsPercent?: boolean;
     };
   };
   checkbox: { value: boolean; options: object };
@@ -669,7 +674,15 @@ export interface GridCellTypes {
        * with `choices.find((choice) => choice.value === value)?.label`. A string is a choice whose value and label are equal.
        * Lookups are cached per array: pass a new array to change the choices, never mutate it in place.
        */
-      choices: readonly (string | { value: string; label: string })[];
+      choices: readonly (
+        | string
+        | {
+            value: string;
+            label: string;
+            /** Any CSS color, such as `var(--chart-1)`. The cell shows the choice as a tinted chip; the label stays text in `text-foreground`. */
+            color?: string;
+          }
+      )[];
     };
   };
   date: {

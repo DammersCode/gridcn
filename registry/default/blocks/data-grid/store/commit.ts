@@ -214,7 +214,7 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
     if (rejection !== undefined && column.validationMode === "warn") warning = rejection;
   }
   const prevValue = getCellValue(row, column);
-  if (Object.is(prevValue, nextValue)) {
+  if (sameCellValue(cellType, column, prevValue, nextValue)) {
     // re-committing the SAME invalid value is a deliberate keep: the flag (re)lands
     return warning === undefined
       ? { noop: true }
@@ -240,6 +240,17 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
   return warning === undefined
     ? { data: nextData, change }
     : { data: nextData, change, warnings: [{ rowId, columnId: column.id, message: warning }] };
+}
+
+/** Whether a write of `next` over `prev` changes nothing: `Object.is`, else the cell type's `isEqual`. */
+function sameCellValue(cellType: CellType | undefined, column: AnyColumnDef, prev: unknown, next: unknown): boolean {
+  if (Object.is(prev, next)) return true;
+  if (!cellType?.isEqual) return false;
+  try {
+    return cellType.isEqual(prev, next, column.options) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Looks up the column, data row, and cell type at a view coord; null when any part is unresolvable. */
@@ -268,7 +279,7 @@ export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): Ret
 /**
  * Applies `writes` (view-row + column-id + already-resolved value) against `s`, deduping multiple
  * writes to the same row/column (last one wins), skipping readOnly cells, unresolvable rows/columns,
- * and no-op values (`Object.is` against the current value). Shared by `deleteSelection` and
+ * and no-op values (`sameCellValue` against the current value). Shared by `deleteSelection` and
  * `applyCellUpdates` so both funnel through one row-edit accumulation + operation-building path.
  */
 export function computeRowEditsBatch(
@@ -292,7 +303,7 @@ export function computeRowEditsBatch(
     // explicit TData=unknown: baseRow's `undefined`-narrowed type ({} | null) would otherwise drive
     // inference instead of column's own already-unknown TData, tripping ColumnDef<unknown>'s setValue.
     const prevValue = getCellValue<unknown, typeof column>(baseRow, column);
-    if (Object.is(prevValue, write.value)) continue;
+    if (sameCellValue(s.cellTypes[column.type ?? "text"], column, prevValue, write.value)) continue;
 
     const row = setCellValue<unknown, typeof column>(baseRow, column, write.value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
@@ -326,7 +337,7 @@ export function computeRowEditsBatch(
  * through the caller-supplied `rowIndex` map (never a view index, so a patch survives an active
  * sort), and every column is resolvable, not only visible ones (a streaming producer must be able
  * to write a column the user has hidden). Unknown rows, unknown columns, unloaded rows (`"hole"`),
- * read-only cells, and `Object.is`-equal no-op writes are dropped. Under `source: "stream"` only a
+ * read-only cells, and no-op writes (`sameCellValue`) are dropped. Under `source: "stream"` only a
  * column with no `accessorKey` and no `setValue` counts as read-only, and a row whose save is in
  * flight is held with reason `"saving"`. Duplicate patches to one cell dedupe last-write-wins with `prev` held
  * at the pre-batch value.
@@ -405,7 +416,7 @@ export function computeCellPatchBatch(
     }
 
     const prevValue = getCellValue<unknown, typeof column>(baseRow, column);
-    if (Object.is(prevValue, value)) {
+    if (sameCellValue(s.cellTypes[column.type ?? "text"], column, prevValue, value)) {
       skipped.push({ patchIndex, reason: "no-op" });
       continue;
     }

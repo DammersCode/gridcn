@@ -1,7 +1,7 @@
 import type { ServerAggregate } from "./server-spec";
 import type { PivotView } from "./store/pivot-view";
 
-/** The stored value a row group shares; `null` is the empty group (`null`, `undefined`, and `""`). */
+/** The stored value a row group shares; `null` is the empty group (`null`, `undefined`, `""`, and an empty array). */
 export type GroupKey = string | number | boolean | null;
 
 /** One step of a group path: the group column and the key at that level. */
@@ -34,7 +34,7 @@ export type GroupNode = {
 type ReduceFn<TData> = { reduce(values: readonly unknown[], rows: readonly TData[]): unknown }["reduce"];
 
 /**
- * What `ColumnDef.aggregate` and the pinned-rows add-on reduce a column with. `count` counts values other than `null`, `undefined`, and `""`.
+ * What `ColumnDef.aggregate` and the pinned-rows add-on reduce a column with. `count` counts values other than `null`, `undefined`, `""`, and an empty array.
  * `sum`, `avg`, `min`, and `max` read finite numbers and skip the rest. A reducer with no counted value gives `null` (`count` gives `0`).
  * A function receives every value and its rows, empty values included, and runs on the client only.
  */
