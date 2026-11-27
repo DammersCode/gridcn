@@ -5077,6 +5077,37 @@
       ]
     },
     {
+      "name": "data-grid-server-tree-demo",
+      "type": "registry:example",
+      "title": "Data Grid Server Tree Demo",
+      "description": "A file tree loaded from a fake server through useDataGridServerRows: each open folder is one fetchRows request with tree: { parentId }.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-server"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-server-tree-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-server-tree-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/fake-remote-server.ts",
+          "type": "registry:example",
+          "target": "components/fake-remote-server.ts"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-tree-search-demo",
       "type": "registry:example",
       "title": "Data Grid Tree Search Demo",
