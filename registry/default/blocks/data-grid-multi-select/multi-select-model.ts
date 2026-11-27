@@ -99,6 +99,20 @@ export function valuesToText(value: unknown, options: MultiSelectOptions | undef
   return readValues(value).map((entry) => quoteField(entryText(entry, options))).join(", ");
 }
 
+/** The quoted field that opens at `start`, with `""` read as `"`, and the index after its closing quote. */
+function readQuotedField(text: string, start: number): { field: string; end: number } {
+  let field = "";
+  let i = start + 1;
+  for (;;) {
+    if (i >= text.length) throw new UnparseableTextError("an open quote");
+    if (text[i] === '"') {
+      if (text[i + 1] !== '"') return { field, end: i + 1 };
+      field += '"';
+      i += 2;
+    } else field += text[i++];
+  }
+}
+
 /** Splits `text` into its CSV fields in one pass; an unquoted field is trimmed and dropped when empty, a quoted one kept as written. */
 export function splitFields(text: string): string[] {
   const fields: string[] = [];
@@ -106,20 +120,11 @@ export function splitFields(text: string): string[] {
   while (i <= text.length) {
     while (text[i] === " ") i++;
     if (text[i] === '"') {
-      let field = "";
-      i++;
-      for (;;) {
-        if (i >= text.length) throw new UnparseableTextError("an open quote");
-        if (text[i] === '"') {
-          if (text[i + 1] !== '"') break;
-          field += '"';
-          i += 2;
-        } else field += text[i++];
-      }
-      i++;
+      const quoted = readQuotedField(text, i);
+      i = quoted.end;
       while (text[i] === " ") i++;
       if (i < text.length && text[i] !== ",") throw new UnparseableTextError("text after a closing quote");
-      fields.push(field);
+      fields.push(quoted.field);
     } else {
       const end = text.indexOf(",", i);
       const stop = end === -1 ? text.length : end;
