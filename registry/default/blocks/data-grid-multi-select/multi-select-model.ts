@@ -1,12 +1,14 @@
 import type { GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
 import { resolveSelectChoices, toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
-/** Text the editor shows; each field falls back to English. */
+/** Text the editor and the cell show; each field falls back to English. */
 export type MultiSelectLabels = {
   search: string;
   noResults: string;
   /** Receives the number of checked values. */
   selectedCount: (count: number) => string;
+  /** The indicator after `maxChips`; receives the number of values the cell hides. Default `+n`. */
+  moreCount: (count: number) => string;
 };
 
 /** Column `options` of the `multiSelect` cell type. */
@@ -25,6 +27,7 @@ export const DEFAULT_LABELS: MultiSelectLabels = {
   search: "Search",
   noResults: "No matches",
   selectedCount: (count) => `${count} selected`,
+  moreCount: (count) => `+${count}`,
 };
 
 export const EMPTY_VALUE: MultiSelectValue = Object.freeze([]);

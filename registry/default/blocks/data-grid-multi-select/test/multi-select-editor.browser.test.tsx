@@ -81,6 +81,11 @@ describe("multiSelect editor", () => {
     expect(tagCells()[2]!.textContent).toBe("");
   });
 
+  it("writes the +N indicator through the moreCount label", async () => {
+    await setup({ columns: [{ ...columns[1]!, options: { ...options, labels: { moreCount: (count: number) => `و${count}` } } }] });
+    expect([...tagCells()[0]!.querySelectorAll<HTMLElement>("[aria-hidden]")].some((el) => el.textContent === "و1")).toBe(true);
+  });
+
   it("wires combobox, multiselectable listbox, options, and the status line", async () => {
     await setup();
     await openEditor();

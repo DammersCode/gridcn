@@ -11,7 +11,7 @@ A `multiSelect` column takes a `MultiSelectOptions` object in its `options` fiel
 | Type | Holds |
 | --- | --- |
 | [`MultiSelectOptions`](#multiselectoptions) | The column options of the cell type. |
-| [`MultiSelectLabels`](#multiselectlabels) | The text of the editor. |
+| [`MultiSelectLabels`](#multiselectlabels) | The text of the editor and of the `+N` indicator. |
 | [`MultiSelectValue`](#multiselectvalue) | The value a cell stores. |
 
 This sample passes `choices` and no other option:
@@ -54,7 +54,7 @@ export function Tickets({ tickets }: { tickets: Ticket[] }) {
 | --- | --- | --- | --- |
 | `choices` | `readonly (string \| { value: string; label: string; color?: string })[]` | required | The choices of the column. A string is its own value and label. `color` is any CSS color, such as `var(--chart-1)`, and tints the chip of the choice. |
 | `maxChips` | `number` | `3` | The most chips that a cell shows before `+N`. A value that is not a whole number of `0` or more takes the default. |
-| `labels` | `Partial<MultiSelectLabels>` | English | The text of the editor. Each field that you leave out stays English. |
+| `labels` | `Partial<MultiSelectLabels>` | English | The text of the editor and of the `+N` indicator. Each field that you leave out stays English. |
 
 The grid caches its lookups for each `choices` array. Pass a new array to change the choices, and never change the array in place.
 
@@ -67,8 +67,9 @@ The grid caches its lookups for each `choices` array. Pass a new array to change
 | `search` | `string` | `"Search"` |
 | `noResults` | `string` | `"No matches"` |
 | `selectedCount` | `(count: number) => string` | `"2 selected"` for `2` |
+| `moreCount` | `(count: number) => string` | `"+2"` for `2` |
 
-`search` is the placeholder of the search box. `noResults` shows when no choice label holds the search text. `selectedCount` receives the number of checked values, and a live region reads its text.
+`search` is the placeholder of the search box. `noResults` shows when no choice label holds the search text. `selectedCount` receives the number of checked values, and a live region reads its text. `moreCount` receives the number of values that a cell hides after `maxChips`.
 
 ## MultiSelectValue [#multiselectvalue]
 
@@ -91,6 +92,7 @@ export const labelOptions: MultiSelectOptions = {
     search: "Suchen",
     noResults: "Keine Treffer",
     selectedCount: (count) => `${count} ausgewählt`,
+    moreCount: (count) => `+${count} weitere`,
   },
 };
 ```

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { choiceOf, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
+import { choiceOf, DEFAULT_LABELS, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
 
 /** The chips of a cell; also the trigger of the editor. */
 export function MultiSelectChips({ value, options }: { value: unknown; options?: MultiSelectOptions }) {
@@ -20,7 +20,7 @@ export function MultiSelectChips({ value, options }: { value: unknown; options?:
         {hidden.length > 0 && (
           <>
             <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
-              +{hidden.length}
+              {(options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount)(hidden.length)}
             </span>
             <span className="sr-only">{hidden.map((entry) => labelOf(entry, options)).join(", ")}</span>
           </>
