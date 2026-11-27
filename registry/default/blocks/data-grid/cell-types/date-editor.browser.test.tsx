@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -84,7 +85,11 @@ describe("date editor", () => {
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";
     try {
-      await render(<DataGrid defaultData={[{ id: "r0", joined: "2026-11-27" }]} columns={[{ ...columns[0], validate: schema }] as unknown as typeof columns} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+      await render(
+        <StrictMode>
+          <DataGrid defaultData={[{ id: "r0", joined: "2026-11-27" }]} columns={[{ ...columns[0], validate: schema }] as unknown as typeof columns} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />
+        </StrictMode>,
+      );
       await userEvent.click(cellOf());
       await userEvent.keyboard("{Enter}");
       await expect.poll(inputOf).not.toBeNull();
@@ -95,6 +100,8 @@ describe("date editor", () => {
       await expect.poll(editor).toBeNull();
       resolvers[0]!();
       await expect.poll(inputOf).not.toBeNull();
+      // Base UI moves the open focus in a microtask and a frame, so the check waits past both
+      for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
       expect(document.activeElement).toBe(outside);
     } finally {
       outside.remove();

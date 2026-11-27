@@ -12,6 +12,7 @@ import { CellSpan } from "./cell-span";
 import { COMPARISON_FILTER_OPERATORS, SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
 import { displayText } from "./display-text";
 import { useCommitGuard } from "../interaction/use-commit-guard";
+import { focusIsFree } from "../interaction/focus-is-free";
 import { useCellTextInsets } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { DataGridStoreContext } from "../store/store-context";
@@ -159,26 +160,19 @@ function DateEditor({
 
   // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
   const lastRejectionCount = useRef(rejectionCount ?? 0);
-  const reopened = useRef(false);
+  // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes, since Base UI may ask twice.
+  const reopenFocus = useRef<boolean | null>(null);
   useEffect(() => {
     if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
       committed.reset();
       // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
       if (!open) {
-        reopened.current = true;
+        reopenFocus.current = focusIsFree(triggerRef.current);
         setOpen(true);
       }
     }
     lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed, open]);
-
-  // A reopened popup takes the focus only from the grid itself or the page; an element the user moved to keeps it.
-  const initialFocus = () => {
-    if (!reopened.current) return true;
-    reopened.current = false;
-    const holder = document.activeElement;
-    return !holder || holder === document.body || holder === triggerRef.current?.closest('[role="grid"]');
-  };
+  }, [rejectionCount, committed, open, triggerRef]);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -232,6 +226,7 @@ function DateEditor({
           return;
         }
         setOpen(next);
+        if (!next) reopenFocus.current = null;
         if (next) return;
         if (details.reason === "escape-key") escape();
         else discard();
@@ -246,7 +241,7 @@ function DateEditor({
       </PopoverTrigger>
       <PopoverContent
         data-grid-cell-editor=""
-        initialFocus={initialFocus}
+        initialFocus={() => reopenFocus.current ?? true}
         align="start"
         alignOffset={() => -measure().start}
         sideOffset={() => measure().textBottomToCellBottom}
