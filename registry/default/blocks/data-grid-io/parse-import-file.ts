@@ -256,7 +256,8 @@ type CellVisitor = (row: number, col: number, value: CellValue, numFmt: string |
 function isoDateText(date: Date, separator = " "): string {
   if (Number.isNaN(date.getTime())) return "";
   const iso = date.toISOString();
-  return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : iso.slice(0, 19).replace("T", separator);
+  if (iso.endsWith("T00:00:00.000Z")) return iso.slice(0, 10);
+  return (iso.endsWith(".000Z") ? iso.slice(0, 19) : iso.slice(0, 23)).replace("T", separator);
 }
 
 /** A cell's stored value as text, with no number format: ISO 8601 dates, `true` or `false`, full-precision numbers. */

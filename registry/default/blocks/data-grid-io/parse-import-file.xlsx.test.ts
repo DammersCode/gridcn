@@ -407,6 +407,12 @@ describe("parseImportFile — valueMode raw", () => {
     await expect(parseImportFile(file)).resolves.toMatchObject({ rows: [["15/01/2024", "2024-01-15 12:30", "$1,234.50", "30.0%", "TRUE", "00123"]] });
   });
 
+  it("keeps the milliseconds of a date-time, so 14:30:59.999 does not read a second early", async () => {
+    const file = await workbookFile({ Sheet1: [[new Date(Date.UTC(2026, 10, 27, 14, 30, 59, 999)), new Date(Date.UTC(2026, 10, 27, 14, 30, 15, 250)), new Date(Date.UTC(2026, 10, 27, 14, 30))]] });
+
+    await expect(parseImportFile(file, raw)).resolves.toMatchObject({ rows: [["2026-11-27T14:30:59.999", "2026-11-27T14:30:15.250", "2026-11-27T14:30:00"]] });
+  });
+
   it("reads an error cell as empty", async () => {
     const sheet = worksheetXml('<row r="1"><c r="A1" t="e"><v>#DIV/0!</v></c><c r="B1"><v>2</v></c></row>');
 
