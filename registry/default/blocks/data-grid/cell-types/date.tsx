@@ -159,10 +159,26 @@ function DateEditor({
 
   // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
   const lastRejectionCount = useRef(rejectionCount ?? 0);
+  const reopened = useRef(false);
   useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
+    if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
+      committed.reset();
+      // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
+      if (!open) {
+        reopened.current = true;
+        setOpen(true);
+      }
+    }
     lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
+  }, [rejectionCount, committed, open]);
+
+  // A reopened popup takes the focus only from the grid itself or the page; an element the user moved to keeps it.
+  const initialFocus = () => {
+    if (!reopened.current) return true;
+    reopened.current = false;
+    const holder = document.activeElement;
+    return !holder || holder === document.body || holder === triggerRef.current?.closest('[role="grid"]');
+  };
 
   useEffect(() => {
     const el = inputRef.current;
@@ -230,6 +246,7 @@ function DateEditor({
       </PopoverTrigger>
       <PopoverContent
         data-grid-cell-editor=""
+        initialFocus={initialFocus}
         align="start"
         alignOffset={() => -measure().start}
         sideOffset={() => measure().textBottomToCellBottom}
