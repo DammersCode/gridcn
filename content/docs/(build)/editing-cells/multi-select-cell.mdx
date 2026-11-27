@@ -91,10 +91,12 @@ A click on a choice checks or unchecks it, and the editor stays open. A click ou
 
 ## Clipboard, fill, import, and export
 
-- Copy, export, and print write the labels in stored order, joined by `", "`. If a label holds a comma or a quote, or starts or ends with a space, it is in double quotes. A quote in it becomes `""`.
+- Copy, export, and print write the labels in stored order, joined by `", "`.
+- If a label is empty, or reads back as another choice, the text holds the choice value in its place. For example, two choices with the label "Open" copy as their values.
+- If an entry is empty, holds a comma or a quote, or starts or ends with a space, it is in double quotes. A quote in it becomes `""`.
 - Paste, fill, import, and find and replace read that text. Each entry matches a choice value, or else a label in any letter case. The grid drops repeated entries and stores the list in the order of `choices`.
-- If one entry matches no choice, the cell keeps its value, and the grid reports the text to `onValidationError`.
-- The grid rejects a text over 10,000 characters or with more than 1,000 entries.
+- If one entry matches no choice, the cell keeps its value, and the grid reports the text to `onValidationError`. As a result, the copy of a cell with a value outside `choices` does not paste, also not into the same grid.
+- The grid rejects a text over 10,000 characters or with more than 1,000 entries, also the copy of a cell with more text.
 - XLSX export writes the text, not a list.
 
 ## Sort, search, filter, and group

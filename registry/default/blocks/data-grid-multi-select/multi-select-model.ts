@@ -82,16 +82,24 @@ export function canonicalValues(values: readonly string[], options: MultiSelectO
   return unique.map((value, i) => [value, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([value]) => value);
 }
 
-const needsQuotes = (text: string) => text.includes(",") || text.includes('"') || text !== text.trim();
+const needsQuotes = (text: string) => text === "" || text.includes(",") || text.includes('"') || text !== text.trim();
 
-/** The CSV field form of one label: quoted with `""` for a quote when it holds `,` or `"`, or starts or ends with a space. */
+/** The CSV field form of one entry: quoted with `""` for a quote when it is empty, holds `,` or `"`, or starts or ends with a space. */
 export const quoteField = (text: string): string => (needsQuotes(text) ? `"${text.replaceAll('"', '""')}"` : text);
 
-export function valuesToText(value: unknown, options: MultiSelectOptions | undefined): string {
-  return readValues(value).map((entry) => quoteField(labelOf(entry, options))).join(", ");
+const resolveField = (field: string, index: ChoiceIndex): Choice | undefined => index.byValue.get(field) ?? index.byLowerLabel.get(field.toLowerCase());
+
+/** The label of `entry` when it reads back to `entry`, else the raw value: an empty label, or one that a value or an earlier label claims, would read as another choice. */
+function entryText(entry: string, options: MultiSelectOptions | undefined): string {
+  const label = labelOf(entry, options);
+  return label !== "" && resolveField(label, indexOf(options))?.value === entry ? label : entry;
 }
 
-/** Splits `text` into its CSV fields in one pass; an unquoted field is trimmed, a quoted one kept as written. */
+export function valuesToText(value: unknown, options: MultiSelectOptions | undefined): string {
+  return readValues(value).map((entry) => quoteField(entryText(entry, options))).join(", ");
+}
+
+/** Splits `text` into its CSV fields in one pass; an unquoted field is trimmed and dropped when empty, a quoted one kept as written. */
 export function splitFields(text: string): string[] {
   const fields: string[] = [];
   let i = 0;
@@ -115,7 +123,8 @@ export function splitFields(text: string): string[] {
     } else {
       const end = text.indexOf(",", i);
       const stop = end === -1 ? text.length : end;
-      fields.push(text.slice(i, stop).trim());
+      const field = text.slice(i, stop).trim();
+      if (field !== "") fields.push(field);
       i = stop;
     }
     if (fields.length > MAX_ENTRIES) throw new UnparseableTextError("too many entries");
@@ -125,16 +134,15 @@ export function splitFields(text: string): string[] {
   return fields;
 }
 
-/** Reads `toText` output back: each entry resolves by value, then by label in any letter case; one unknown entry rejects the cell. */
+/** Reads `toText` output back: each entry resolves by value, then by label in any letter case; one unknown entry rejects the cell. `""` is the empty value. */
 export function textToValues(text: string, options: MultiSelectOptions | undefined): MultiSelectValue {
   const trimmed = text.trim();
   if (trimmed === "") return EMPTY_VALUE;
   if (trimmed.length > MAX_TEXT_LENGTH) throw new UnparseableTextError("text too long");
-  const { byValue, byLowerLabel } = indexOf(options);
+  const index = indexOf(options);
   const values: string[] = [];
   for (const field of splitFields(trimmed)) {
-    if (field === "") continue;
-    const choice = byValue.get(field) ?? byLowerLabel.get(field.toLowerCase());
+    const choice = resolveField(field, index);
     if (!choice) throw new UnparseableTextError("not a choice");
     values.push(choice.value);
   }

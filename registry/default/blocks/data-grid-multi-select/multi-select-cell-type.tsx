@@ -37,8 +37,9 @@ function compareValues(a: unknown, b: unknown, options: MultiSelectOptions | und
 }
 
 /**
- * `multiSelect`: the cell stores the checked choice values in choice order. `toText` writes the labels joined by `", "`, a label
- * with a comma, a quote, or an outer space in quotes; `fromText` reads that text back and rejects a cell with an unknown entry.
+ * `multiSelect`: the cell stores the checked choice values in choice order. `toText` writes the labels joined by `", "`, the value
+ * in place of an empty label or one that reads back as another choice, and an empty entry, a comma, a quote, or an outer space in
+ * quotes; `fromText` reads that text back and rejects a cell with an unknown entry.
  * Sort compares the lists entry by entry with the `select` sort. The filter operators are `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`.
  */
 export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelectOptions> = {

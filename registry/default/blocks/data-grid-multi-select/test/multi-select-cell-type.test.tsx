@@ -77,6 +77,67 @@ describe("multiSelect text form", () => {
   });
 });
 
+describe("multiSelect text form with colliding labels", () => {
+  const colliding: MultiSelectOptions = {
+    choices: [
+      { value: "a", label: "b" },
+      "b",
+      { value: "x1", label: "Open" },
+      { value: "x2", label: "Open" },
+      "Bug",
+      "bug",
+      { value: "e", label: "" },
+      { value: "", label: "None" },
+      { value: "q", label: 'Say "hi", now' },
+      { value: "ui", label: "UI" },
+      "Docs",
+    ],
+  };
+  const allValues = ["a", "b", "x1", "x2", "Bug", "bug", "e", "", "q", "ui", "Docs"];
+
+  it("reads back every value alone and all values together", () => {
+    for (const value of allValues) expect(type.fromText(type.toText([value], colliding), colliding), JSON.stringify(value)).toEqual([value]);
+    expect(type.fromText(type.toText(allValues, colliding), colliding)).toEqual(allValues);
+  });
+
+  it("writes the raw value where the label reads back to another choice or is empty", () => {
+    expect(type.toText(["a", "x2", "e", "Docs"], colliding)).toBe("a, x2, e, Docs");
+    expect(type.toText(["x1", "Bug", "bug"], colliding)).toBe("Open, Bug, bug");
+  });
+
+  it("keeps an empty-string value that has an empty label", () => {
+    const blank: MultiSelectOptions = { choices: [{ value: "", label: "" }, "z"] };
+    expect(type.toText(["", "z"], blank)).toBe('"", z');
+    expect(type.fromText(type.toText(["", "z"], blank), blank)).toEqual(["", "z"]);
+  });
+
+  it("find and replace keeps the other values of the cell", () => {
+    const choices: MultiSelectOptions = { choices: [{ value: "a", label: "b" }, "b", { value: "ui", label: "UI" }, "Docs"] };
+    const rows: Row[] = [{ id: "1", tags: ["a", "Docs"] }];
+    const tagColumns = [{ id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options: choices } as AnyColumnDef];
+    const state: ReplaceState = { data: rows, viewIndex: [0], visibleColumns: tagColumns, cellTypes: allTypes as never, getRowId: (row) => (row as Row).id, selection: emptySelection() };
+    expect(planReplace(state, "Docs", "UI", {}).patches).toEqual([{ rowId: "1", columnId: "tags", value: ["a", "ui"] }]);
+  });
+
+  it("CSV export and import keep colliding and quoted labels", async () => {
+    let blob: Blob | undefined;
+    vi.stubGlobal("URL", { ...URL, createObjectURL: (b: Blob) => ((blob = b), "blob:x"), revokeObjectURL: vi.fn() });
+    const rows: Row[] = [{ id: "1", tags: ["a", "x2", "q"] }, { id: "2", tags: ["", "bug", "e"] }];
+    const tagColumns = [{ id: "id", header: "Id", accessorKey: "id" } as AnyColumnDef, { id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options: colliding } as AnyColumnDef];
+    const state = { data: rows, visibleColumns: tagColumns, viewIndex: [0, 1], cellTypes: allTypes, sortState: [], filterState: [], searchText: "" } as unknown as DataGridStoreState;
+    await exportGrid(state, { format: "csv" });
+    const parsed = await parseImportFile(new File([blob!], "x.csv"));
+    const built = await buildImportedRows<Row>({
+      dataRows: parsed.rows.slice(1),
+      mapping: [{ importColumnIndex: 0, gridColumnId: "id" }, { importColumnIndex: 1, gridColumnId: "tags" }],
+      columns: tagColumns as never,
+      cellTypes: allTypes as never,
+      createRow: (index) => ({ id: String(index), tags: [] }),
+    });
+    expect(built.rows.map((row) => row.tags)).toEqual([["a", "x2", "q"], ["bug", "e", ""]]);
+  });
+});
+
 describe("multiSelect equality, sort, and filter", () => {
   it("isEqual compares the entries in order", () => {
     expect(type.isEqual?.(["Bug", "ui"], ["Bug", "ui"])).toBe(true);
