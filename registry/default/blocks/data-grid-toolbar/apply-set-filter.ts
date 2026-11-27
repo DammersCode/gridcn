@@ -181,14 +181,14 @@ export type ServerSetFilterPlanInput = {
   checked: ReadonlySet<string>;
   allowed: readonly FilterOperator[];
   matchCase?: boolean;
-  /** Default `"auto"`: `isNoneOf` only when the column already holds one such entry. */
+  /** Default `"auto"`: `isNoneOf` when the column already holds one such entry or allows no `isAnyOf`. */
   operator?: SetFilterOperatorChoice;
 };
 
 /**
  * Plans the write for a set filter over a server value list. The list may be partial, so the entry
  * lists the checked texts (`isAnyOf`), or the unchecked texts when the column already holds one
- * `isNoneOf` entry. Existing values the lists never showed stay.
+ * `isNoneOf` entry or allows no `isAnyOf`. Existing values the lists never showed stay.
  */
 export function planServerSetFilter(input: ServerSetFilterPlanInput): SetFilterPlan {
   const { filters, columnId, known, checked, allowed, matchCase = false, operator: choice = "auto" } = input;
