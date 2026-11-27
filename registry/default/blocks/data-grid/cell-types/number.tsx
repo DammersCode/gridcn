@@ -156,7 +156,7 @@ function columnAffixes(formatter: Intl.NumberFormat, format: Intl.NumberFormatOp
   const decimal = part("decimal") ?? normalizeSpacesAndMinus(cachedNumberFormatter(`decimal|${locale}|${numberingSystem}`, () => new Intl.NumberFormat(locale, { numberingSystem }))?.formatToParts(0.5).find((p) => p.type === "decimal")?.value ?? ".");
   const group = part("group");
   const code = format.style === "currency" && typeof format.currency === "string" ? format.currency.toUpperCase() : null;
-  const digits = `(?:${group ? `\\d{1,3}(?:${escapeRegExp(group)}\\d{3})+|` : ""}\\d+)`;
+  const digits = `(?:${group ? `[1-9]\\d{0,2}(?:${escapeRegExp(group)}\\d{3})+|` : ""}\\d+)`;
   const affixes: ColumnAffixes = {
     symbol: part("currency")?.trim() || null,
     code,
