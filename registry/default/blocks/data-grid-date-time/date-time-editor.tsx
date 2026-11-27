@@ -30,7 +30,7 @@ function withPickedDay(draft: string, picked: Date): string {
   return `${day} ${time === "" ? "00:00" : time}`;
 }
 
-/** Keeps Tab in the popup: Shift+Tab on the first control or the popup goes to the last control, and Tab on the last goes to the first; a lone control keeps the browser's Tab. */
+/** Keeps Tab in the popup: Shift+Tab on the first control or the popup goes to the last control, and Tab on the last goes to the first; a lone input, before the calendar loads, keeps the focus. */
 function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   if (event.key !== "Tab" || isComposingKey(event)) return;
   const popup = event.currentTarget;
@@ -39,7 +39,7 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   const last = controls.at(-1);
   if (!first || !last) return;
   const active = document.activeElement;
-  const target = event.shiftKey ? (active === first || active === popup ? last : null) : active === last && last !== first ? first : null;
+  const target = event.shiftKey ? (active === first || active === popup ? last : null) : active === last ? first : null;
   if (!target) return;
   event.preventDefault();
   target.focus({ preventScroll: true });
