@@ -7,11 +7,12 @@ import { isPrintableKey, matchKeymap, type KeymapEvent } from "../keyboard";
 import { useDataGridActions, useDataGridStoreApi } from "../store";
 import { visualArrowKey } from "../virtualization/direction";
 import { isForeignEvent } from "./portaled-events";
+import { gridAttrSelector } from "../data-attributes";
 import { stepColumn } from "../store/group-positions";
 import { isComposingKey } from "./is-composing-key";
 import { dispatchGridAction } from "./dispatch-grid-action";
 import type { InteractionLayout } from "./pointer-geometry";
-import { GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnEnter, offersHierarchyAction } from "./event-ownership";
+import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnEnter, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
 
@@ -80,6 +81,32 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           layout: layoutRef.current,
         });
 
+      const cell = target?.closest<HTMLElement>('[role="gridcell"]');
+      const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
+      // An editor that ended its session in its own handler leaves the cell's data-editing on until the next render.
+      const controls =
+        !editing && cell?.hasAttribute("tabindex") && !cell.hasAttribute("data-editing") && plainKey && !event.defaultPrevented && (event.key === "Escape" || event.key === "Tab")
+          ? cellControls(cell)
+          : [];
+      const index = target ? controls.indexOf(target) : -1;
+      // APG grid: in a cell's control, Escape returns the focus to the cell and Tab moves among the cell's controls.
+      if (cell && target && index !== -1 && target.closest(gridAttrSelector("cellEditor")) === null) {
+        const bound = matchKeymap(keymapEvent, keymap, isMacRef.current);
+        if (event.key === "Escape" && target.getAttribute("aria-expanded") !== "true" && (bound === null || (bound === "cancel" && !state.commands?.["cancel"]))) {
+          event.preventDefault();
+          cell.focus({ preventScroll: true });
+          return;
+        }
+        if (event.key === "Tab" && bound === null) {
+          const next = controls[index + (event.shiftKey ? -1 : 1)];
+          if (next) {
+            event.preventDefault();
+            next.focus();
+            return;
+          }
+        }
+      }
+
       // While a session is open the editor owns the built-in keys; only editor-scoped commands dispatch.
       if (editing || fromEditorInput) {
         const commands = state.commands;
@@ -102,6 +129,17 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
       const detailOnEnter = matched === "edit" && keymapEvent.key === "Enter" && keymap.toggleDetail?.length && offersDetailOnEnter(state);
       const action = detailOnEnter ? "toggleDetail" : matched;
+      // APG grid: Enter or F2 on a cell with no edit of its own moves the focus to the cell's first control.
+      if (action === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === "F2") && !commands?.["edit"] && cell && target === cell && state.activeCell && !cellTakesEnter(state, state.activeCell)) {
+        const control = cellControls(cell).find((candidate) => {
+          candidate.focus();
+          return candidate.ownerDocument.activeElement === candidate;
+        });
+        if (control) {
+          event.preventDefault();
+          return;
+        }
+      }
 
       if (action) dispatch(action);
     },

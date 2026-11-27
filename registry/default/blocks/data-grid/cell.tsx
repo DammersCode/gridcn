@@ -232,8 +232,19 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     if (!isActive || isEditing || focusLeftGrid || !cellRef.current) return;
     // a seeded active cell must not steal focus on page load, so Tab starts at the page start
     if (cellRef.current.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
-    if (!keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
+    if (!cellRef.current.contains(cellRef.current.ownerDocument.activeElement) && !keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
   }, [isActive, isEditing, errorMessage]);
+  // A control that takes the focus (Tab) makes its cell active and keeps the selection, so its row stays mounted.
+  const onControlFocus = useCallback(
+    (event: ReactFocusEvent<HTMLDivElement>) => {
+      const { target, currentTarget } = event;
+      if (target === currentTarget || !currentTarget.contains(target) || !isOwnEvent(event, closestGridRoot(currentTarget))) return;
+      if (target.closest("[data-grid-tree-toggle], [data-grid-detail-toggle]")) return;
+      const active = storeApi.getState().activeCell;
+      if (active?.row !== coord.row || active.col !== coord.col) actions.setActiveCellAt(coord);
+    },
+    [actions, coord, storeApi],
+  );
 
   // Pinned rows get no handlers. Skeleton cells keep pointerdown (the store's edit paths skip a missing row)
   // but not click and double-click, which could open an editor with nothing to edit.
@@ -439,7 +450,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       // and skipping it avoids the guaranteed no-op round-trip through resolveEditTarget.
       onDoubleClick={isPinnedRow || isSkeleton ? undefined : onDoubleClick}
       onContextMenu={isPinnedRow || isSkeleton ? undefined : onContextMenu}
-      onFocus={isEditing ? onEditorFocus : undefined}
+      onFocus={isEditing ? onEditorFocus : isPinnedRow || isSkeleton ? undefined : onControlFocus}
     >
       {tree && <DataGridTreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {detail && !isSkeleton && <DataGridDetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
