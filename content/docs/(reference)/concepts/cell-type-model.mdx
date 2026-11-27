@@ -32,7 +32,7 @@ Follow these rules for the methods:
 - Store serializable primitives. Use an ISO `yyyy-mm-dd` string and not a `Date`, and a plain number and not a money object. Compare, clipboard, and JSON then stay simple, and no time zone shifts a day.
 - Choose `isEmpty` for each type. For `text`, the empty string is empty. For `number` and `checkbox`, only `null` and `undefined` are empty, so `0` and `false` are values. For a column with a comparator (`compare` or `sortCompare`), `isEmpty` decides which cells sort last. `isEmpty` also decides where <kbd>Mod</kbd>+Arrow stops, and which cells <kbd>Mod</kbd>+<kbd>A</kbd> takes as the data region.
 - Format for people in `toDisplayText`. Keep `toText` a plain string that `fromText` parses back.
-- Accept a stored value and a displayed label on paste. The `select` type writes the label in `toText`, and its `fromText` matches a pasted value first and a label second.
+- Accept a stored value and a displayed label on paste. The `select` type writes the label in `toText`, or the value where the label reads back as another choice, and its `fromText` matches a pasted value first and a label second.
 
 ### Rendering and performance [#rendering--performance]
 
