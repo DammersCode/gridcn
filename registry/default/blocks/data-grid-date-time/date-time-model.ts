@@ -4,6 +4,8 @@ import { instantOfWall, startOfDay, wallMs, wallPartsOf, type WallTime } from ".
 export type DateTimeLabels = {
   /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
   placeholder: string;
+  /** The message an editor draft that does not parse shows and announces. Default `"Not a valid date and time"`. */
+  invalid: string;
 };
 
 export type DateTimeOptions = {
@@ -16,7 +18,7 @@ export type DateTimeOptions = {
   labels?: Partial<DateTimeLabels>;
 };
 
-export const DEFAULT_LABELS: DateTimeLabels = { placeholder: "yyyy-mm-dd hh:mm" };
+export const DEFAULT_LABELS: DateTimeLabels = { placeholder: "yyyy-mm-dd hh:mm", invalid: "Not a valid date and time" };
 
 const MAX_TEXT = 40;
 // The instant grammar of data-grid-server-query, with the zone optional and the time optional.
@@ -110,6 +112,8 @@ export function parseDateTime(text: string, options: DateTimeOptions | undefined
   try {
     ms = read.kind === "instant" ? read.ms : read.kind === "day" ? startOfDay(read.day, zoneOf(options)) : instantOfWall(read.wall, zoneOf(options));
   } catch {
+    // a column without values never displays one, so the refusal raises the once-only warning
+    cachedFormatter(options?.locale ?? "en-US", zoneOf(options), options?.displayFormat ?? DEFAULT_DISPLAY_FORMAT);
     throw new UnparseableTextError("unknown time zone");
   }
   const canonical = canonicalInstant(ms);

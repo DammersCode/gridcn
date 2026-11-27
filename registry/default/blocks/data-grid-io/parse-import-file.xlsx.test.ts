@@ -314,6 +314,16 @@ describe("parseImportFile — xlsx formatted text", () => {
     expect(performance.now() - started).toBeLessThan(1_500);
   });
 
+  it("falls back to the raw value for a number format over 255 characters of unclosed [$ runs, without scanning it", async () => {
+    const file = await workbookFile({ Sheet1: [Array.from({ length: 5 }, () => ({ value: 1234.5, style: { numFmt: "[$".repeat(50_000) } }))] });
+    const started = performance.now();
+
+    const result = await parseImportFile(file);
+
+    expect(result.rows).toEqual([Array.from({ length: 5 }, () => "1234.5")]);
+    expect(performance.now() - started).toBeLessThan(1_500);
+  });
+
   it("still applies a number format of exactly 255 characters", async () => {
     const numFmt = `"${"x".repeat(252)}"0`;
     const file = await workbookFile({ Sheet1: [[{ value: 7, style: { numFmt } }]] });

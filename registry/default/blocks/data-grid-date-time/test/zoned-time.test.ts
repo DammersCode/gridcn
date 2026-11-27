@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nextDay, startOfLocalDay } from "../../data-grid-server-query/operands";
 import { instantOfWall, startOfDay, wallPartsOf, type WallTime } from "../zoned-time";
 
@@ -43,6 +43,21 @@ describe("wallPartsOf", () => {
     expect(wallPartsOf(Date.parse("0000-01-01T00:00:00.000Z"), "UTC")).toEqual(wall("0000-01-01 00:00"));
     expect(wallPartsOf(Date.parse("0026-06-15T08:00:00.000Z"), "+05:30")).toEqual(wall("0026-06-15 13:30"));
     expect(wallPartsOf(Date.parse("1969-12-31T23:59:59.999Z"), "America/New_York")).toEqual(wall("1969-12-31 18:59:59.999"));
+  });
+
+  it("reads UTC with the zero offset that Intl gives at every instant, without asking Intl", () => {
+    const texts = ["0000-01-01T00:00:00.000Z", "0026-06-15T08:00:00.000Z", "1900-06-15T12:34:56.789Z", "1970-01-01T00:00:00.000Z", "2026-03-29T01:30:00.000Z", "9999-12-31T23:59:59.999Z"];
+    const instants = texts.map(Date.parse);
+    const utcOffset = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", timeZoneName: "longOffset", year: "numeric" });
+    for (const ms of instants) expect(utcOffset.formatToParts(ms).find((part) => part.type === "timeZoneName")?.value).toMatch(/^GMT(?:[+-]00:00)?$/);
+    const formatToParts = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    try {
+      expect(instants.map((ms) => wallPartsOf(ms, "UTC"))).toEqual(texts.map((text) => wall(text.slice(0, 23).replace("T", " "))));
+      expect(instants.map((ms) => instantOfWall(wallPartsOf(ms, "UTC"), "UTC"))).toEqual(instants);
+      expect(formatToParts).not.toHaveBeenCalled();
+    } finally {
+      formatToParts.mockRestore();
+    }
   });
 });
 

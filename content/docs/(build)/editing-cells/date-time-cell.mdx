@@ -61,9 +61,9 @@ The editor opens over the cell with a typed input above a calendar. The calendar
 
 | Key | Action |
 | --- | --- |
-| <kbd>Enter</kbd> | Commit the draft and move down. A draft that the type cannot read keeps the editor open and sets `aria-invalid` on the input. |
+| <kbd>Enter</kbd> | Commit the draft and move down. A draft that the type cannot read keeps the editor open, sets `aria-invalid` on the input, and shows the `invalid` label as an alert. |
 | <kbd>Escape</kbd> | Close the editor and keep the old value. |
-| <kbd>Tab</kbd> | Move between the input and the calendar. |
+| <kbd>Tab</kbd> | Move between the input and the calendar. The focus wraps at both ends and stays in the editor. |
 
 A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input. A click outside the editor closes it and keeps the old value. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
 
@@ -89,7 +89,7 @@ The sort orders by instant, with empty cells last. The filter operators are `equ
 - A bound is a day `yyyy-mm-dd` in the column zone, or an instant with `Z` or an offset. An instant bound compares exactly.
 - A day bound covers the whole day. `equals` keeps its instants, `gt` keeps the later instants, and `lte` keeps the instants up to its end.
 - `isBetween` with a day bound runs to the end of the high day. Two instant bounds include both ends.
-- `isAnyOf` and `isNoneOf` take days, instants, and `""` for empty cells. `isNoneOf` without `""` keeps the empty cells.
+- `isAnyOf` and `isNoneOf` take days, instants, and `""` for empty cells. `""` also matches a cell without a readable day in the column zone, which the header filter lists under the blanks. `isNoneOf` without `""` keeps these cells.
 - With a bound that the type cannot read, `equals` keeps no row, `notEquals` keeps every row, and a comparison keeps no row. An empty cell never passes a comparison.
 - The header filter lists the day of each row in the column zone, in the medium date style of `locale`.
 

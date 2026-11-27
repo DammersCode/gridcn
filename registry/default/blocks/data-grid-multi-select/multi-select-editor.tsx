@@ -21,6 +21,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   const popupRef = useRef<HTMLDivElement>(null);
   const api = useDataGridApi();
   const committed = useCommitGuard();
+  const cancelled = useCommitGuard();
 
   const lastRejectionCount = useRef(rejectionCount ?? 0);
   useEffect(() => {
@@ -66,6 +67,11 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     if (committed.tryCommit()) commitValue(draft, movement);
   };
 
+  // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
+  const escape = () => {
+    if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
+  };
+
   const optionId = (index: number) => `${listId}-${index}`;
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -102,7 +108,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
       finish({ dx: 0, dy: 0 });
       return;
     }
-    if (event.key === "Escape" && committed.tryCommit()) cancel();
+    if (event.key === "Escape") escape();
   };
 
   return (
@@ -112,7 +118,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
         if (next) return;
         if (details.reason !== "escape-key") finish({ dx: 0, dy: 0 });
         else if (isComposingKey(details.event)) details.cancel();
-        else if (committed.tryCommit()) cancel();
+        else escape();
       }}
     >
       <PopoverTrigger nativeButton={false} tabIndex={-1} aria-label={columnLabelText(column)} render={<span className="block w-full min-w-0" />}>
@@ -163,7 +169,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
                 role="option"
                 aria-selected={checked}
                 data-active={index === highlighted ? "" : undefined}
-                className="flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground data-active:bg-accent data-active:text-accent-foreground"
+                className="flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground data-active:bg-accent data-active:text-accent-foreground forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-[Highlight]"
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => {
                   toggle(entry.value);

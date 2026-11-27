@@ -182,7 +182,7 @@ function parseAffixedNumber(text: string, options?: GridCellTypes["number"]["opt
   let percent = false;
   const takeSign = () => {
     if (sign === "" && (rest.startsWith("-") || rest.startsWith("+"))) {
-      sign = rest[0]!;
+      sign = rest.charAt(0);
       rest = rest.slice(1);
     }
   };
@@ -233,6 +233,7 @@ const PLAIN_DECIMAL_TEXT = /^(-?)(\d*)(?:\.(\d*))?$/;
 
 /** Moves the decimal point of a number's text two places right without a float step: `0.07` gives `7`, `1e-7` gives `1e-5`. */
 function percentDraftOf(text: string): string {
+  if (!DECIMAL_NUMBER.test(text)) return text;
   const exponent = text.search(/e/i);
   if (exponent !== -1) return `${text.slice(0, exponent)}e${Number(text.slice(exponent + 1)) + 2}`;
   const match = PLAIN_DECIMAL_TEXT.exec(text);
@@ -283,9 +284,11 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTyp
   const { ref, onKeyDown, ...rest } = bindings;
   const stepOptions = percent && options ? percentStepOptions(options) : options;
 
+  // stored data can hold text that is not a number
+  const storedNumber = typeof value === "number" ? value : null;
   const stepBase = (draft: string): number | null => {
-    if (!percent) return parseDraft(draft, options) ?? value;
-    const stored = parsePercentDraft(draft, options) ?? value;
+    if (!percent) return parseDraft(draft, options) ?? storedNumber;
+    const stored = parsePercentDraft(draft, options) ?? storedNumber;
     return stored === null ? null : shiftDecimal(stored, 2);
   };
 
@@ -347,19 +350,20 @@ export const numberCellType: CellType<unknown, number | null, GridCellTypes["num
     return formatter ? formatter.format(roundToDecimals(value, options)) : numberCellType.toText(value, options);
   },
   fromText: (text, options) => {
-    let parsed: number;
+    let parsed = Number.NaN;
+    let ambiguous: unknown = null;
     try {
       const normalized = normalizeNumberText(text);
       if (normalized === "") return null;
-      parsed = DECIMAL_NUMBER.test(normalized) ? Number(normalized) : Number.NaN;
-      if (!Number.isFinite(parsed)) throw new UnparseableTextError(`"${text}" is not a number`);
+      if (DECIMAL_NUMBER.test(normalized)) parsed = Number(normalized);
     } catch (error) {
-      // only text the bare grammar refuses reaches the affix parse, so no accepted text changes meaning
-      const affixed = parseAffixedNumber(text, options);
-      if (affixed === null) throw error;
-      parsed = affixed;
+      ambiguous = error;
     }
-    return fitToColumn(parsed, options);
+    if (Number.isFinite(parsed)) return fitToColumn(parsed, options);
+    // only text the bare grammar refuses reaches the affix parse, so no accepted text changes meaning
+    const affixed = parseAffixedNumber(text, options);
+    if (affixed === null) throw ambiguous ?? new UnparseableTextError(`"${text}" is not a number`);
+    return fitToColumn(affixed, options);
   },
   clearValue: () => null,
   isEmpty: (value) => value == null,

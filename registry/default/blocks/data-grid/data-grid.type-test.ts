@@ -624,3 +624,11 @@ _actions.updateCells([]);
 // @ts-expect-error - options.source is required
 _actions.updateRows([], {});
 _actions.updateCells([], { source: "stream" });
+
+// editAsPercent and a choice color are typed options.
+export const percentOptions: GridCellTypes["number"]["options"] = { editAsPercent: true };
+// @ts-expect-error - editAsPercent is a boolean
+export const percentOptionsText: GridCellTypes["number"]["options"] = { editAsPercent: "yes" };
+export const colorChoice: GridCellTypes["select"]["options"] = { choices: [{ value: "a", label: "A", color: "var(--chart-1)" }] };
+// @ts-expect-error - a choice color is CSS color text
+export const colorChoiceNumber: GridCellTypes["select"]["options"] = { choices: [{ value: "a", label: "A", color: 1 }] };

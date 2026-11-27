@@ -198,6 +198,16 @@ describe("number fromText of the column's own formatted text", () => {
     for (const text of legacyRejected) expect(() => fromText(text, options), JSON.stringify(text)).toThrow();
   });
 
+  it("keeps the refusal message of the bare grammar, and the affix parse's own for affixed text", () => {
+    for (const options of [undefined, usd, eurDe]) {
+      expect(() => fromText("1,234", options)).toThrow('"1,234" is ambiguous');
+      expect(() => fromText("abc", options)).toThrow('"abc" is not a number');
+      expect(() => fromText("1e999", options)).toThrow('"1e999" is not a number');
+    }
+    expect(() => fromText("$1,2,3", usd)).toThrow('"$1,2,3" is not a number');
+    expect(fromText("$1,234", usd)).toBe(1234);
+  });
+
   it.each([
     ["usd", usd, [0, 5, -5, 1234.56, 1234567.89]],
     ["eurDe", eurDe, [0, 5, -5, 1234.56, 1234567.89]],

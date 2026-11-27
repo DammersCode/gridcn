@@ -20,6 +20,8 @@ function offsetFormat(timeZone: string): Intl.DateTimeFormat {
 
 /** The offset from UTC in ms of `timeZone` at the instant; throws a `RangeError` for a zone `Intl` rejects. */
 function offsetAt(instantMs: number, timeZone: string): number {
+  // the column default; its offset is 0 at every instant, so the Intl call is skipped
+  if (timeZone === "UTC") return 0;
   const name = offsetFormat(timeZone)
     .formatToParts(instantMs)
     .find((part) => part.type === "timeZoneName")?.value;
@@ -68,8 +70,14 @@ export function instantOfWall(wall: WallTime, timeZone: string): number {
   return local - before;
 }
 
+/** The year, month, and day numbers of a `yyyy-mm-dd` text. */
+export function dayParts(day: string): [year: number, month: number, date: number] {
+  const [year = Number.NaN, month = Number.NaN, date = Number.NaN] = day.split("-").map(Number);
+  return [year, month, date];
+}
+
 /** The first instant of the day `yyyy-mm-dd` in `timeZone`; a gap at midnight starts the day at the transition. */
 export function startOfDay(day: string, timeZone: string): number {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const [year, month, date] = dayParts(day);
   return instantOfWall({ year, month, day: date, hour: 0, minute: 0, second: 0, millisecond: 0 }, timeZone);
 }
