@@ -62,7 +62,7 @@ export function Flights({ flights }: { flights: Flight[] }) {
 | `locale` | `string` | `"en-US"` | The language of `displayFormat` and of the header filter day labels. |
 | `labels` | `Partial<DateTimeLabels>` | English | The text of the editor. Each field that you leave out stays English. |
 
-The grid builds one formatter for each locale, zone, and format. A pinned `locale` and `timeZone` render the same text on the server and in the browser. A zone, a locale, or a format that `Intl` rejects shows the ISO text and logs one development warning for each such set.
+The grid builds one formatter for each locale, zone, and format. To render the same text on the server and in every browser, pin `locale` and `timeZone`, and give `displayFormat` a 24-hour clock with `hourCycle: "h23"`. The space before AM or PM differs between ICU versions. A zone, a locale, or a format that `Intl` rejects shows the ISO text and logs one development warning for each such set.
 
 ## DateTimeLabels [#datetimelabels]
 

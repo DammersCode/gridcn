@@ -71,7 +71,7 @@ A picked day replaces the day of the draft and keeps its time. A draft without a
 
 - Copy, export, and a fill source write the stored ISO text. Print shows the display text.
 - A fill repeats the source values.
-- Quick search and find and replace read the wall time in the column zone, the text of the editor input.
+- Quick search and find and replace read the wall time in the column zone, the text of the editor input. This runs in the browser only: a server that answers `searchText` matches its own text of the column.
 - Paste, fill, import, replace, and the editor read ISO text with `Z` or an offset. A `T` or a space separates the date and the time, and the seconds and the fraction are optional.
 - Text without a zone, `yyyy-mm-dd hh:mm[:ss[.fff]]`, is wall time in the column zone. A date alone, `yyyy-mm-dd`, is the start of that day in the zone. Blank text stores `null`.
 - The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects a digit other than zero past the millisecond and text over 40 characters. A rejected paste keeps the cell value.

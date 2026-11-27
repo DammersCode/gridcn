@@ -95,6 +95,20 @@ describe("dateTime editor", () => {
     expect(changes).toHaveLength(0);
   });
 
+  it("a picked day keeps the time of a draft with a T separator", async () => {
+    const input = await startEdit("2026-11-27T13:30:00.000Z");
+    input.select();
+    await userEvent.keyboard("2026-11-27T09:15");
+    await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
+    await userEvent.click(editor()!.querySelector<HTMLElement>('[data-day="2026-11-15"] button')!);
+    expect(input.value).toBe("2026-11-15 09:15");
+  });
+
+  it("keeps the display text in the cell while the editor is open", async () => {
+    await startEdit("2026-11-27T13:30:00.000Z");
+    expect(cellOf().textContent).toContain("Nov 27, 2026, 2:30 PM");
+  });
+
   it("a picked day on an empty draft starts at 00:00", async () => {
     const input = await startEdit(null);
     await expect.poll(() => editor()?.querySelector("[data-slot='calendar'] button")).not.toBeNull();

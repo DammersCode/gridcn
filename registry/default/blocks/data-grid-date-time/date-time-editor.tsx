@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { DEFAULT_LABELS, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
+import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
 
 // react-day-picker and date-fns load on the first editor open, not with every grid
 const Calendar = lazy(() => import("./date-time-calendar"));
@@ -27,7 +27,7 @@ const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 /** The draft with its day replaced by the picked one; the time stays, `00:00` when the draft has none. */
 function withPickedDay(draft: string, picked: Date): string {
   const day = `${pad(picked.getFullYear(), 4)}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}`;
-  const time = LEADING_DAY.exec(draft)?.[2]?.trim() ?? "";
+  const time = LEADING_DAY.exec(draft)?.[2]?.trim().replace(/^[Tt]/, "") ?? "";
   return `${day} ${time === "" ? "00:00" : time}`;
 }
 
@@ -100,7 +100,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
       }}
     >
       <PopoverTrigger nativeButton={false} render={<span className="block w-full min-w-0 truncate text-end" />}>
-        {opening}
+        {displayDateTime(value, options)}
       </PopoverTrigger>
       <PopoverContent
         data-grid-cell-editor=""

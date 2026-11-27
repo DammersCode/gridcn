@@ -122,6 +122,11 @@ describe("dateTime display and text forms", () => {
     }
   });
 
+  it("searches the ISO text when the wall time leaves the years 0000 to 9999", () => {
+    expect(searchText("0000-01-01T00:00:00.000Z", { timeZone: "-05:00" })).toBe("0000-01-01T00:00:00.000Z");
+    expect(searchText("9999-12-31T23:00:00.000Z", { timeZone: "+05:00" })).toBe("9999-12-31T23:00:00.000Z");
+  });
+
   it("reads the later side of a repeated hour back to the earlier side", () => {
     expect(searchText("2026-10-25T01:30:00.000Z", berlin)).toBe("2026-10-25 02:30");
     expect(fromText("2026-10-25 02:30", berlin)).toBe("2026-10-25T00:30:00.000Z");
@@ -147,6 +152,16 @@ describe("dateTime filter", () => {
 
   it.each(FILTER_CASES.map((c) => [c.operator, JSON.stringify(c.value ?? null), c] as const))("%s %s keeps the rows of the shared case table", (_, __, c) => {
     expect(keptIds(c.operator, c.value)).toEqual(c.ids);
+  });
+
+  it("covers the last day of year 9999 as a day bound", () => {
+    const rows = [{ id: 1, at: "9999-12-31T12:00:00.000Z" }, { id: 2, at: "9999-12-30T12:00:00.000Z" }];
+    const accessor = rowAccessorFor([{ ...column, options: {} }] as never, rows, types as never);
+    const kept = (operator: string) => {
+      const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator, value: "9999-12-31" } as never]);
+      return rows.filter((_, index) => keep(index)).map((row) => row.id);
+    };
+    expect([kept("equals"), kept("lte"), kept("gt"), kept("lt")]).toEqual([[1], [1, 2], [], [2]]);
   });
 
   it("reads day bounds in the column zone", () => {

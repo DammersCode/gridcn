@@ -1,57 +1,9 @@
 "use client";
 
 import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DateTimeEditor } from "./date-time-editor";
-import { canonicalInstant, dayOfWall, instantMsOf, parseDateTime, readDateTimeText, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
-import { startOfDay, wallMs, wallPartsOf } from "./zoned-time";
-
-const DEFAULT_DISPLAY_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
-const MAX_FORMATTERS = 1000;
-const MAX_WARNINGS = 100;
-
-const formatKeys = new WeakMap<object, string>();
-const formatters = new Map<string, Intl.DateTimeFormat | null>();
-const warned = new Set<string>();
-
-function formatKeyOf(format: Intl.DateTimeFormatOptions): string {
-  let key = formatKeys.get(format);
-  if (key === undefined) {
-    try {
-      key = JSON.stringify(format);
-    } catch {
-      key = "";
-    }
-    formatKeys.set(format, key);
-  }
-  return key;
-}
-
-/** One formatter per locale, zone, and format content; `null` when `Intl` rejects them, with one development warning per key. */
-function cachedFormatter(locale: string, timeZone: string, format: Intl.DateTimeFormatOptions): Intl.DateTimeFormat | null {
-  const key = `${locale}|${timeZone}|${formatKeyOf(format)}`;
-  const cached = formatters.get(key);
-  if (cached !== undefined) return cached;
-  if (formatters.size >= MAX_FORMATTERS) formatters.clear();
-  let formatter: Intl.DateTimeFormat | null = null;
-  try {
-    formatter = new Intl.DateTimeFormat(locale, { ...format, timeZone });
-  } catch (error) {
-    if (isDev() && warned.size < MAX_WARNINGS && !warned.has(key)) {
-      warned.add(key);
-      console.warn(`[data-grid-date-time] invalid timeZone, locale, or displayFormat, showing the ISO text: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-  formatters.set(key, formatter);
-  return formatter;
-}
-
-function displayDateTime(value: unknown, options: DateTimeOptions | undefined): string {
-  const ms = instantMsOf(value);
-  if (Number.isNaN(ms)) return storedText(value);
-  const formatter = cachedFormatter(options?.locale ?? "en-US", zoneOf(options), options?.displayFormat ?? DEFAULT_DISPLAY_FORMAT);
-  return formatter ? formatter.format(ms) : storedText(value);
-}
+import { cachedFormatter, canonicalInstant, dayOfWall, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
+import { instantOfWall, startOfDay, wallMs, wallPartsOf } from "./zoned-time";
 
 const DAY_LABEL_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 const MAX_DAY_LABELS = 10_000;
@@ -90,9 +42,10 @@ function boundOf(raw: string, timeZone: string): Bound | null {
   if (read?.kind === "instant") return { at: read.ms };
   if (read?.kind !== "day") return null;
   try {
-    const from = startOfDay(read.day, timeZone);
-    const next = new Date(utcDayMs(read.day) + 86_400_000).toISOString().slice(0, 10);
-    return { from, to: startOfDay(next, timeZone) };
+    // the next day by its parts: the ISO text of 10000-01-01 has a six-digit year
+    const next = new Date(utcDayMs(read.day) + 86_400_000);
+    const nextMidnight = { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate(), hour: 0, minute: 0, second: 0, millisecond: 0 };
+    return { from: startOfDay(read.day, timeZone), to: instantOfWall(nextMidnight, timeZone) };
   } catch {
     return null;
   }
