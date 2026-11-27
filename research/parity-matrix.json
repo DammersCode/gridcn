@@ -3868,7 +3868,7 @@
           "evidence": [
             "tests/server-query/date-time-cell.test.ts"
           ],
-          "note": "Server set values need storage \"native\" and an IANA zone on PostgreSQL with Drizzle or Kysely; Prisma refuses them (HTTP 501); SQLite lists UTC days. Pivot on a time column is refused on every adapter, and group-by on Prisma without PostgreSQL."
+          "note": "Server set values need storage \"native\" and an IANA zone on PostgreSQL with Drizzle or Kysely; Prisma refuses them, and SQLite refuses them unless timeZone is UTC (HTTP 501). Pivot on a time column is refused on every adapter, and group-by on Prisma without PostgreSQL."
         },
         "API": {
           "status": "supported",

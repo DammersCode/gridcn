@@ -75,6 +75,14 @@ describe.each(adapters)("%s on %s answers a dateTime column for filterMode serve
     expect(answer.rows.map((row) => row["at"])).toEqual(CASE_ROWS.map((row) => row.at));
   });
 
+  it.runIf(engine === "sqlite")("refuses set values in a zone other than UTC, and lists UTC days in UTC", async () => {
+    await expect(make().filterValues({ columnId: "at", query: "", filters: [] })).rejects.toMatchObject({ code: "unsupported" });
+    const utc = createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteEvents, columns: columnsOf("sqlite") });
+    const answer = await utc.filterValues({ columnId: "at", query: "", filters: [] });
+    const client = new Set(CASE_ROWS.flatMap((row) => dateTimeCellType.filter!.setValues!(row.at, {}).map((entry) => entry.value)));
+    expect(answer.values.map((entry) => entry.value).filter((value) => value !== "").sort()).toEqual([...client].sort());
+  });
+
   it.runIf(engine === "pg")("lists set values as the days the client setValues lists", async () => {
     const answer = await make().filterValues({ columnId: "at", query: "", filters: [] });
     const client = new Set(CASE_ROWS.flatMap((row) => dateTimeCellType.filter!.setValues!(row.at, { timeZone: CASE_ZONE }).map((entry) => entry.value)));
