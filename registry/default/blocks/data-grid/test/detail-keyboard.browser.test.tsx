@@ -108,7 +108,7 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
     await userEvent.click(cellAt(2, "c1"));
     await userEvent.keyboard("{ArrowLeft}{Enter}");
     await expect.poll(() => detailRow("row-2")).not.toBeNull();
-    expect(document.activeElement?.textContent).not.toBe("Go");
+    await expect.poll(() => document.activeElement).toBe(detailCell("row-2"));
   });
 
   it("opens no detail on Enter in a read-only toggle cell when the keymap clears toggleDetail", async () => {

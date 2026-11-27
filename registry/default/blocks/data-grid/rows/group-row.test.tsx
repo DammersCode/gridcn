@@ -129,6 +129,17 @@ describe("a grouped grid", () => {
     });
     expect(groupRows()[0]!.querySelector("[data-active]")).not.toBeNull();
   });
+
+  it("makes the group row of a focused renderGroupLabel control active and keeps the focus on the control", () => {
+    mount({ defaultGroupBy: ["region"] }, { renderGroupLabel: (ctx: { label: string }) => <button type="button">{`Act ${ctx.label}`}</button> });
+    act(() => {
+      fireEvent.pointerDown(screen.getByText("Act north"));
+    });
+    const control = screen.getByRole("button", { name: "Act south" });
+    act(() => control.focus());
+    expect(groupRows()[1]!.querySelector("[data-active]")).not.toBeNull();
+    expect(document.activeElement).toBe(control);
+  });
 });
 
 describe("a grid that does not group", () => {

@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { COLUMN_BORDER } from "./columns/column-border";
 import { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector } from "./data-attributes";
-import type { CellType } from "./types";
+import type { CellType, ViewCoord } from "./types";
 import type { CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
 import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./store";
@@ -30,7 +30,7 @@ import { useAsyncValidate } from "./interaction/use-async-validate";
 import { EditingCellTypeContext } from "./interaction/editing-cell-type";
 import { isCellEditorEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { closestGridRoot } from "./interaction/closest-grid-root";
-import { fromInteractiveContent, isOwnEvent } from "./interaction/event-ownership";
+import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent, isOwnEvent } from "./interaction/event-ownership";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import { DataGridTreeLead } from "./rows/tree-toggle";
@@ -112,6 +112,21 @@ const SEARCH_MATCH_COLOR =
 export const SEARCH_MATCH_PAINT = `${SEARCH_MATCH_COLOR} data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_60%,transparent)] dark:data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_25%,transparent)]`;
 
 const TEXT_FIELD = 'input:not([type="checkbox"],[type="radio"],[type="button"],[type="submit"],[type="reset"],[type="range"],[type="color"],[type="file"]), textarea';
+
+/** A cell's focus handler: a control that takes the focus (Tab) makes the cell at `coord` active and keeps the selection, so its row stays mounted. */
+export function useControlFocus(coord: ViewCoord): (event: ReactFocusEvent<HTMLDivElement>) => void {
+  const storeApi = useDataGridStoreApi();
+  return useCallback(
+    (event: ReactFocusEvent<HTMLDivElement>) => {
+      const { target, currentTarget } = event;
+      if (target === currentTarget || !currentTarget.contains(target) || !isOwnEvent(event, closestGridRoot(currentTarget))) return;
+      if (target.closest(EXPAND_TOGGLE_SELECTOR)) return;
+      const { activeCell, actions } = storeApi.getState();
+      if (activeCell?.row !== coord.row || activeCell.col !== coord.col) actions.setActiveCellAt(coord);
+    },
+    [coord, storeApi],
+  );
+}
 
 /** Whether the active `cell` must leave focus where it is: in a detail or a nested grid of its grid, or in a text field outside every grid. */
 export function keepsFocusOutsideGrid(cell: Element): boolean {
@@ -234,17 +249,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     if (cellRef.current.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
     if (!cellRef.current.contains(cellRef.current.ownerDocument.activeElement) && !keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
   }, [isActive, isEditing, errorMessage]);
-  // A control that takes the focus (Tab) makes its cell active and keeps the selection, so its row stays mounted.
-  const onControlFocus = useCallback(
-    (event: ReactFocusEvent<HTMLDivElement>) => {
-      const { target, currentTarget } = event;
-      if (target === currentTarget || !currentTarget.contains(target) || !isOwnEvent(event, closestGridRoot(currentTarget))) return;
-      if (target.closest("[data-grid-tree-toggle], [data-grid-detail-toggle]")) return;
-      const active = storeApi.getState().activeCell;
-      if (active?.row !== coord.row || active.col !== coord.col) actions.setActiveCellAt(coord);
-    },
-    [actions, coord, storeApi],
-  );
+  const onControlFocus = useControlFocus(coord);
 
   // Pinned rows get no handlers. Skeleton cells keep pointerdown (the store's edit paths skip a missing row)
   // but not click and double-click, which could open an editor with nothing to edit.
@@ -260,7 +265,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       if (isCellEditorEvent(event)) return;
       interaction.onCellClick(coord, event);
       // A tree or detail toggle press opens or closes the row; the consumer never sees it as a cell click.
-      if ((event.target as Element).closest("[data-grid-tree-toggle], [data-grid-detail-toggle]")) return;
+      if ((event.target as Element).closest(EXPAND_TOGGLE_SELECTOR)) return;
       // A notification next to the select or toggle, read at click time so a new callback re-renders no cell.
       // Skeleton and pinned cells never attach this handler, so `row` and `value` are real.
       const s = storeApi.getState();

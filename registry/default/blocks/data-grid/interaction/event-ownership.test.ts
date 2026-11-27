@@ -187,4 +187,14 @@ describe("cellControls", () => {
     control(cell, "a", { href: "#b", "data-grid-cell-link": "" });
     expect(cellControls(cell)).toEqual([link, input]);
   });
+
+  it("adds a tabindex element inside a data-grid-control wrapper, and leaves out a nested grid's controls", () => {
+    const grid = child(document.createElement("div"), { role: "grid", "data-grid-instance": "outer" });
+    const cell = child(grid, { role: "gridcell" });
+    const wrapper = child(cell, { "data-grid-control": "" });
+    const inner = child(wrapper, { tabindex: "-1" });
+    const nested = child(child(cell, { role: "treegrid", "data-grid-instance": "inner" }), { role: "columnheader" });
+    nested.append(document.createElement("button"));
+    expect(cellControls(cell)).toEqual([wrapper, inner]);
+  });
 });

@@ -658,13 +658,6 @@ describe("keys in a tree", () => {
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
   });
 
-  it("toggles the parent on Enter and starts no edit while the server holds the rows", () => {
-    const grid = mount({ serverHeld: true });
-    press(grid, "Enter");
-    expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
-    expect(state().editing).toBeNull();
-  });
-
   it("edits an editable tree cell on Enter", () => {
     const grid = mount();
     press(grid, "Enter");

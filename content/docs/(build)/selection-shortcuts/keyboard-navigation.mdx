@@ -70,7 +70,7 @@ The first <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd> selects the data region ar
 
 ## Escape key [#escape-clears-the-selection]
 
-With no editor open, <kbd>Esc</kbd> (`cancel`) clears the whole selection: the cell range and its stack, the checked rows, and the selected columns. When a control in a cell has the focus, <kbd>Esc</kbd> returns the focus to the cell and keeps the selection. To keep a selection across <kbd>Esc</kbd>, unbind `cancel`. The built-in text editors still cancel an edit on <kbd>Esc</kbd>.
+With no editor open, <kbd>Esc</kbd> (`cancel`) clears the whole selection: the cell range and its stack, the checked rows, and the selected columns. When a control in a cell has the focus, <kbd>Esc</kbd> returns the focus to the cell and keeps the selection. With a `cancel` command in `commands`, <kbd>Esc</kbd> on a button runs the command, and an input keeps <kbd>Esc</kbd>. To keep a selection across <kbd>Esc</kbd>, unbind `cancel`. The built-in text editors still cancel an edit on <kbd>Esc</kbd>.
 
 The following example unbinds `cancel`:
 

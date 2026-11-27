@@ -1,8 +1,10 @@
-import { userEvent } from "vitest/browser";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DataGrid, type DataGridApi, type DataGridProps } from "../data-grid";
 import type { ColumnDef } from "../types";
 import { makeRows, type Row } from "./perf-probe.test-helper";
@@ -268,6 +270,175 @@ describe("interactive content in a cell", () => {
     window.removeEventListener("keydown", keydown);
     // at the last control the grid leaves Tab to the browser
     expect(keydown).toHaveLastReturnedWith(false);
+  });
+
+  it("skips cell controls that cannot take the focus on Tab and Shift+Tab, and reaches a focusable element inside a data-grid-control wrapper", async () => {
+    const mixed: ColumnDef<Row> = {
+      id: "mixed",
+      header: "Mixed",
+      accessorKey: "name",
+      readOnly: true,
+      width: 300,
+      renderCell: ({ rowId }) => (
+        <>
+          <button type="button" tabIndex={-1} data-testid={`a-${rowId}`}>A</button>
+          <button type="button" hidden>H</button>
+          <span data-grid-control="">S</span>
+          <a>N</a>
+          <span data-grid-control="">
+            <button type="button" tabIndex={-1} data-testid={`b-${rowId}`}>B</button>
+          </span>
+          <span data-grid-control="">
+            <span role="img" aria-label="C" tabIndex={-1} data-testid={`c-${rowId}`}>C</span>
+          </span>
+        </>
+      ),
+    };
+    const wrapped: ColumnDef<Row> = {
+      id: "wrapped",
+      header: "Wrapped",
+      accessorKey: "name",
+      readOnly: true,
+      width: 120,
+      renderCell: ({ rowId }) => (
+        <div data-grid-control="">
+          <span role="img" aria-label="W" tabIndex={-1} data-testid={`w-${rowId}`}>W</span>
+        </div>
+      ),
+    };
+    await mount({ columns: [columns[0]!, mixed, wrapped] });
+    const cell = cellOf("a-row-2");
+    await userEvent.click(cell, { position: { x: 280, y: 5 } });
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(button("a-row-2"));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("b-row-2"));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("c-row-2"));
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(button("b-row-2"));
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(button("a-row-2"));
+    button("c-row-2").focus();
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(cell);
+    await userEvent.click(cellOf("w-row-3"), { position: { x: 100, y: 5 } });
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(button("w-row-3"));
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(cellOf("w-row-3"));
+  });
+
+  it("scrolls a far-scrolled active cell into view before Enter or Tab focuses its control", async () => {
+    const pair: ColumnDef<Row> = {
+      id: "pair",
+      header: "Pair",
+      accessorKey: "name",
+      readOnly: true,
+      width: 160,
+      renderCell: ({ rowId }) => (
+        <>
+          <button type="button" tabIndex={-1} data-testid={`first-${rowId}`}>A</button>
+          <button type="button" tabIndex={-1} data-testid={`second-${rowId}`}>B</button>
+        </>
+      ),
+    };
+    await mount({ columns: [columns[0]!, pair] }, 2000);
+    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    const header = document.querySelector<HTMLElement>('[role="columnheader"]')!;
+    const inView = (element: HTMLElement) => {
+      const box = element.getBoundingClientRect();
+      return box.top >= header.getBoundingClientRect().bottom - 1 && box.bottom <= grid.getBoundingClientRect().bottom + 1;
+    };
+    const scrollAway = async () => {
+      grid.scrollTop = 40_000;
+      await expect.poll(() => grid.scrollTop).toBeGreaterThan(30_000);
+    };
+    await userEvent.click(cellOf("first-row-2"), { position: { x: 150, y: 5 } });
+    await scrollAway();
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(button("first-row-2"));
+    await expect.poll(() => inView(button("first-row-2"))).toBe(true);
+    expect(grid.scrollTop).toBeLessThan(200);
+    await scrollAway();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("second-row-2"));
+    await expect.poll(() => inView(button("second-row-2"))).toBe(true);
+    expect(grid.scrollTop).toBeLessThan(200);
+  });
+
+  it("keeps Escape and Tab in a control that prevents them in its own onKeyDown, and leaves Tab to the browser's order when the control stops it", async () => {
+    const keep = (event: ReactKeyboardEvent) => {
+      if (event.key === "Escape" || event.key === "Tab") event.preventDefault();
+    };
+    const own: ColumnDef<Row> = {
+      id: "own",
+      header: "Own",
+      accessorKey: "name",
+      readOnly: true,
+      width: 300,
+      renderCell: ({ rowId }) => (
+        <>
+          <input aria-label={`Keep ${rowId}`} data-testid={`keep-${rowId}`} onKeyDown={keep} />
+          <button type="button" data-testid={`press-${rowId}`} onKeyDown={keep}>P</button>
+          <input aria-label={`Order ${rowId}`} data-testid={`order-${rowId}`} onKeyDown={(event) => event.key === "Tab" && event.stopPropagation()} />
+          <button type="button" tabIndex={-1} data-testid={`skipped-${rowId}`}>S</button>
+        </>
+      ),
+    };
+    await mount({ columns: [columns[0]!, own] });
+    await userEvent.click(button("keep-row-2"));
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(button("keep-row-2"));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("keep-row-2"));
+    button("press-row-2").focus();
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(button("press-row-2"));
+    button("order-row-2").focus();
+    await userEvent.tab();
+    expect(document.activeElement).not.toBe(button("skipped-row-2"));
+    expect(document.activeElement).not.toBe(button("order-row-2"));
+  });
+
+  // Like a click away during a pending validation: the active cell follows the focus, and a later commit leaves it there.
+  it("keeps the focus on a control in another cell that a Tab out of a rejected edit reaches, makes that cell active, and leaves the edit open", async () => {
+    const strict: ColumnDef<Row> = { ...columns[0]!, validate: (value: unknown) => (value === "bad" ? "not allowed" : null) } as ColumnDef<Row>;
+    const { api } = await mount({ columns: [strict, columns[1]!] });
+    await userEvent.dblClick(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="2"] [data-column-id="name"]')!);
+    const input = document.querySelector<HTMLInputElement>('[role="gridcell"][data-editing="true"] input')!;
+    await userEvent.clear(input);
+    await userEvent.type(input, "bad");
+    await userEvent.tab();
+    await settle();
+    const { editing, editingError, activeCell } = api.store.getState();
+    expect({ editing: editing?.columnId, editingError, activeCell }).toEqual({ editing: "name", editingError: "not allowed", activeCell: { row: 2, col: 1 } });
+    expect(document.activeElement).toBe(button("button-row-2"));
+  });
+
+  it("leaves the clicked cell active when a closing popup returns the focus to its trigger in another cell", async () => {
+    const menu: ColumnDef<Row> = {
+      id: "menu",
+      header: "Menu",
+      accessorKey: "name",
+      readOnly: true,
+      width: 160,
+      renderCell: ({ rowId }) => (
+        <Popover>
+          <PopoverTrigger data-testid={`trigger-${rowId}`}>Open</PopoverTrigger>
+          <PopoverContent>Panel {rowId}</PopoverContent>
+        </Popover>
+      ),
+    };
+    const { api } = await mount({ columns: [columns[0]!, menu] });
+    await userEvent.click(button("trigger-row-2"));
+    await expect.element(page.getByText("Panel row-2")).toBeVisible();
+    const other = document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="5"] [data-column-id="name"]')!;
+    await userEvent.click(other);
+    await expect.poll(() => document.body.textContent?.includes("Panel row-2")).toBe(false);
+    await settle();
+    expect(api.store.getState().activeCell).toEqual({ row: 5, col: 0 });
+    expect(document.activeElement).toBe(other);
   });
 
   it("returns the focus from a renderCell input to its cell on Escape", async () => {
