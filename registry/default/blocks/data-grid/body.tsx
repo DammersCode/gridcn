@@ -141,7 +141,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowMarkers = useDataGridRowMarkers();
   const rowCount = useDataGridRowCount();
   const activeCell = useDataGridActiveCell();
-  const hasViewShape = useDataGridSelector((s) => viewShapeOf(s) !== null);
+  // Changes with the hierarchy, not only with its presence: the compiled build reuses the rows while no render input changes.
+  const shapeKey = useDataGridSelector((s) => (viewShapeOf(s) === null ? null : (s.groupLayout ?? s.viewIndex)));
   // A uniform geometry changes identity only with the row count or row height, which re-render the body anyway.
   const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
   // Null while the rows are uniform (no getRowHeight, no open detail row in view).
@@ -380,7 +381,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         {viewRowIndices.map((viewRowIndex, i) => {
           const key = rowIds[i] ?? viewRowIndex;
           const rowId = rowIds[i];
-          const state = hasViewShape ? storeApi.getState() : null;
+          const state = shapeKey === null ? null : storeApi.getState();
           if (state !== null && rowId !== undefined && groupIndexAt(state.viewIndex, viewRowIndex) !== undefined) {
             return (
               <DataGridGroupRow
