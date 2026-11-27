@@ -79,6 +79,12 @@ export const lookupCellType: CellType<unknown, LookupValue, LookupOptions> = {
   clearValue: () => null,
   isEmpty: (value) => readLookup(value) === null,
   compare: (a, b) => sortCollator().compare(labelOf(a), labelOf(b)),
+  isEqual: (a, b) => {
+    const left = readLookup(a);
+    const right = readLookup(b);
+    if (left === null || right === null) return left === right;
+    return left.value === right.value && left.label === right.label && isUnresolved(a) === isUnresolved(b);
+  },
   toSearchText: (value) => labelOf(value),
   filter: {
     operators: [...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS],

@@ -308,6 +308,7 @@ type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TV
  * - filter = the raw-value predicate (`filter.match` of the column or of its cell type), else the
  *   built-in text matcher over `String(rawValue)`.
  * - fill = `toText` of the source cells, then the target column's `fromText`.
+ * - no-op write (edit, paste, fill, `updateCells`) = `isEqual` when the type declares it, else `Object.is`.
  */
 export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   Cell: FC<CellRenderProps<TData, TValue, TOptions>>;
@@ -324,6 +325,8 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   isEmpty(value: TValue): boolean;
   /** Sort comparator for this type, given the column's `options`; when absent, sorting falls back to a numeric-aware locale collation of the raw `String(value)` — not of `toText` output. */
   compare?(a: TValue, b: TValue, options?: TOptions): number;
+  /** Whether two values of this type are the same cell content; a write of an equal value is a no-op (no change, no history entry, no `onDataChange`). Default `Object.is`. A throw counts as unequal. */
+  isEqual?(a: TValue, b: TValue, options?: TOptions): boolean;
   /** Text alignment of the default `Cell` rendering, in reading direction: `"end"` is the right in a left-to-right grid. Default `"start"`. */
   align?: "start" | "center" | "end";
   /** Tabular-nums cell rendering for the end-aligned digits; number and date declare it. */

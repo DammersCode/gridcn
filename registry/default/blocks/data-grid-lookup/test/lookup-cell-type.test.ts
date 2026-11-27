@@ -105,3 +105,17 @@ describe("lookupCellType filter", () => {
     expect(match(acme, spec("contains", "c1"))).toBe(false);
   });
 });
+
+describe("lookupCellType isEqual", () => {
+  it("treats a pasted copy of the same key and label as equal, so the write is a no-op", () => {
+    expect(lookupCellType.isEqual?.(acme, { value: "c1", label: "Acme" })).toBe(true);
+    expect(lookupCellType.isEqual?.(null, null)).toBe(true);
+  });
+
+  it("tells apart another key, another label, an empty cell, and an unresolved key", () => {
+    expect(lookupCellType.isEqual?.(acme, globex)).toBe(false);
+    expect(lookupCellType.isEqual?.(acme, { value: "c1", label: "Acme Inc" })).toBe(false);
+    expect(lookupCellType.isEqual?.(acme, null)).toBe(false);
+    expect(lookupCellType.isEqual?.({ value: "c1", label: "" }, { value: "c1", label: "c1" })).toBe(false);
+  });
+});

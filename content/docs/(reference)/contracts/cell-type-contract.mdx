@@ -23,6 +23,7 @@ The type takes three parameters: the row type, the value type, and the options t
 | `isEmpty` | Yes | Says whether a value counts as empty |
 | `toDisplayText` | No | A formatted text for display only |
 | `compare` | No | The sort comparator |
+| `isEqual` | No | Says whether two values are the same cell content. A write of an equal value is a no-op: no change, no history entry, no `onDataChange`. Default `Object.is`. A throw counts as unequal |
 | `align` | No | `"start"`, `"center"`, or `"end"` |
 | `numeric` | No | Renders digits with fixed width |
 | `toSearchText` | No | The text that quick search reads |
