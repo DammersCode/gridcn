@@ -65,7 +65,8 @@ export function resolveFilterMatch(
   const owner = column.filter?.match ? column.filter : typeOf(column, cellTypes)?.filter;
   if (!owner?.match) return undefined;
   if (SET_FILTER_OPERATORS.includes(operator as BuiltInFilterOperator) && !owner.operators?.includes(operator as BuiltInFilterOperator)) return undefined;
-  return owner.match;
+  const { match } = owner;
+  return (value, filter) => match(value, filter, column.options);
 }
 
 /** The custom operators a column registers in `filter.operators` (or its cell type does), by id; a built-in id never shadows. */
