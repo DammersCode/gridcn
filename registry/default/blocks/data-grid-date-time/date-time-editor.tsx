@@ -11,7 +11,7 @@ import { dayParts, pad } from "./zoned-time";
 // react-day-picker and date-fns load on the first editor open, not with every grid
 const Calendar = lazy(() => import("./date-time-calendar"));
 
-const LEADING_DAY = /^\s*(\d{4}-\d{2}-\d{2})(.*)$/s;
+const LEADING_DAY = /^\s*(\d{4}-\d{2}-\d{2})([\s\S]*)$/;
 
 /** The local-midnight `Date` of the draft's leading day for the calendar; `undefined` without one. */
 function calendarDay(draft: string): Date | undefined {
