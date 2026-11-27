@@ -1551,6 +1551,11 @@
           "target": "components/data-grid-date-time/date-time-model.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid-date-time/date-time-filter.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-date-time/date-time-filter.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid-date-time/zoned-time.ts",
           "type": "registry:component",
           "target": "components/data-grid-date-time/zoned-time.ts"
@@ -5416,5 +5421,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }
