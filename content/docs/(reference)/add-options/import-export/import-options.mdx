@@ -69,7 +69,7 @@ A file with an `.xlsx` or `.xls` name goes to the Excel parser. The parser then 
 - A boolean comes in as `TRUE` or `FALSE`. An error cell comes in as its code, such as `#DIV/0!`.
 - An XLS cell has no number format. A date comes in as an ISO date such as `2024-01-15`, and a date with a time comes in as `2024-01-15 13:45:00`.
 
-`valueMode: "raw"` in `importDefaults` (or in the options of `parseImportFile`) reads the stored value of each cell instead of its formatted text. A number comes in as `String(n)`, a date as ISO 8601 (`2024-01-15`, or `2024-01-15T13:45:00` with a time, and `2024-01-15T13:45:00.250` when the milliseconds are not zero), and a boolean as `true` or `false`. An XLSX error cell comes in empty. A string stays as it is. CSV files ignore `valueMode`. The default is `"formatted"`.
+`valueMode: "raw"` in `importDefaults` (or in the options of `parseImportFile`) reads the stored value of each cell instead of its formatted text. A number comes in as `String(n)`, a date as ISO 8601 (`2024-01-15`, or `2024-01-15T13:45:00.250` with a time), and a boolean as `true` or `false`. An XLSX error cell comes in empty. A string stays as it is. CSV files ignore `valueMode`. The default is `"formatted"`.
 
 Rows a hook rebuilds read only plain numbers in `number` columns.
 
