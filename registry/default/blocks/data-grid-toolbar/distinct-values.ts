@@ -124,7 +124,7 @@ function collectSetEntries(
       const key = matchCase ? text : text.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      add(key, text, toSafeText(entry.label) || text);
+      add(key, text, toSafeText(entry?.label) || text);
     }
   }
   const byLabel = (a: DistinctValue, b: DistinctValue) => sortCollator().compare(a.label, b.label);

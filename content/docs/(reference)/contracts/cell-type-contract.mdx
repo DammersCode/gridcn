@@ -61,7 +61,7 @@ const compare = (a: string, b: string) => sortCollator().compare(a, b);
 
 ### Cell [#cell]
 
-`Cell` receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`. It runs for every visible cell and mounts again while the user scrolls. Keep its work small, and cache any formatter outside the component. `CellSpan` truncates text and applies `align`. `ChoiceChip({ label, color })` from `data-grid-sdk` draws a choice label as a chip, and `color` tints it. `displayText(type, value, options)` returns `toDisplayText ?? toText`.
+`Cell` receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`. It runs for every visible cell and mounts again while the user scrolls. Keep its work small, and cache any formatter outside the component. `CellSpan` truncates text and applies `align`. `ChoiceChip({ label, color, className })` from `data-grid-sdk` draws a choice label as a chip, and `color` tints it. `displayText(type, value, options)` returns `toDisplayText ?? toText`.
 
 ### Editor [#editor]
 
@@ -111,7 +111,7 @@ A type with `activate` has no editor session. Enter, F2, Space, a stationary cli
 - `compare(text, bound)` orders cell text against a filter bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. A `NaN` result or a throw falls back to the default order.
 - `valueInput` picks the value widget: `"text"`, `"number"`, `"date"`, `"boolean"`, `"choices"`, or a component. A component receives `FilterValueInputProps`: `column`, `operator`, `value`, and `onValueChange`. It renders for every operator that takes a value. `value` is a string, a `[from, to]` pair for `isBetween`, or a `string[]` for `isAnyOf` and `isNoneOf`.
 - `matchCase` (default `false`) makes the built-in text and set operators respect letter case.
-- `setValues(value, options)` returns the set values of one cell as `{ value, label }` entries, for a cell that holds several values. The header filter and the `isAnyOf` value list count each entry once per row, and an empty list counts as a blank. The entries sort by `compare` over their `value`, else by `label`. With `setValues`, the header filter writes `isAnyOf` only. Declare `match` for `isAnyOf` and `isNoneOf` beside it, because the built-in set match reads the whole cell text.
+- `setValues(value, options)` returns the set values of one cell as `{ value, label }` entries, for a cell that holds several values. The header filter and the `isAnyOf` value list count each entry once per row, and an empty list counts as a blank. The entries sort by `compare` over their `value`, else by `label`. With `setValues`, the header filter writes `isAnyOf` when the column allows it, and an `isNoneOf` row of the column stays `isNoneOf`. Apply writes nothing until the user toggles a value. Declare `match` for `isAnyOf` and `isNoneOf` beside it, because the built-in set match reads the whole cell text.
 
 A custom type offers no set operators by default. List `isAnyOf` and `isNoneOf` in `filter.operators` to add them. Your `match` then receives them.
 

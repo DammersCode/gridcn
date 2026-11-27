@@ -86,8 +86,9 @@ export type CellTypeFilter = {
   /**
    * The set values one cell holds, for the header filter and the `isAnyOf` value list: the list counts each entry once per row,
    * and an empty result counts as a blank. Entries sort by `filter.compare` over their `value`, else by `label`. With
-   * `setValues`, the header filter writes `isAnyOf` only. Declare `filter.match` for `isAnyOf` and `isNoneOf` beside it:
-   * the built-in set match reads the whole cell text.
+   * `setValues`, the header filter writes `isAnyOf` when the column allows it, keeps an `isNoneOf` row of the column as `isNoneOf`, and writes
+   * nothing until a value is toggled. Declare `filter.match` for `isAnyOf` and `isNoneOf` beside it: the built-in set
+   * match reads the whole cell text.
    */
   setValues?: (value: unknown, options: unknown) => readonly FilterValue[];
 };

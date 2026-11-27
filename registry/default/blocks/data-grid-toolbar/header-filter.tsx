@@ -20,7 +20,7 @@ import {
   useDataGridSelector,
   useDataGridStoreApi,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, type SetFilterOperatorChoice } from "./apply-set-filter";
+import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, setValuesOperator, type SetFilterOperatorChoice, type SetFilterPlan } from "./apply-set-filter";
 import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
 import { useServerFilterValues, useServerFilterValuesEnabled } from "./server-filter-values";
 import { SetFilterList, filterSetOptions, useDebouncedSearch, type SetFilterOption } from "./set-filter-list";
@@ -33,7 +33,7 @@ export type DataGridHeaderFilterProps = {
   index: number;
   /** Merged into the class list of the trigger button. */
   className?: string;
-  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` always writes `isAnyOf`. Default `"auto"`. */
+  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf`, keeps its `isNoneOf` row as `isNoneOf`, and writes nothing until a value is toggled. Default `"auto"`. */
   setFilterOperator?: SetFilterOperatorChoice;
 };
 
@@ -75,27 +75,34 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
   const options: readonly SetFilterOption[] = server ? server.options : localOptions;
 
   const known = server ? server.known : loaded.texts;
-  const checked = useMemo<ReadonlySet<string>>(() => {
+  const initiallyChecked = useMemo<ReadonlySet<string>>(() => {
     // A server list may be partial, so without a set entry nothing starts checked.
     const hasEntry = loaded.openFilters.some((node) => isOwnSetFilter(node, column.id));
-    const next = server ? (hasEntry ? checkedKeysFromFilters(loaded.openFilters, column.id, [...known.keys()], matchCase) : new Set<string>()) : new Set(loaded.initiallyChecked);
+    return server ? (hasEntry ? checkedKeysFromFilters(loaded.openFilters, column.id, [...known.keys()], matchCase) : new Set<string>()) : loaded.initiallyChecked;
+  }, [server, known, loaded.openFilters, loaded.initiallyChecked, column.id, matchCase]);
+  const checked = useMemo<ReadonlySet<string>>(() => {
+    const next = new Set(initiallyChecked);
     for (const [key, on] of overrides) {
       if (on) next.add(key);
       else next.delete(key);
     }
     return next;
-  }, [server, known, loaded.openFilters, loaded.initiallyChecked, column.id, overrides, matchCase]);
+  }, [initiallyChecked, overrides]);
   const [applyBlocked, setApplyBlocked] = useState(false);
   const visible = useMemo(() => (server ? options : filterSetOptions(options, query)), [server, options, query]);
   const checkedVisible = visible.reduce((count, option) => count + (checked.has(option.key) ? 1 : 0), 0);
 
   const allowed = resolveFilterOperators(column, cellTypes[column.type ?? "text"]);
-  // For a cell with several values, an isNoneOf of the unchecked entries is not the complement of the checked ones.
-  const operator = columnSetValues(column, cellTypes) ? "isAnyOf" : setFilterOperator;
-  const planFor = (filters: typeof loaded.openFilters) =>
-    server
+  const hasSetValues = columnSetValues(column, cellTypes) !== undefined;
+  const toggled = [...overrides].some(([key, on]) => on !== initiallyChecked.has(key));
+  const planFor = (filters: typeof loaded.openFilters): SetFilterPlan => {
+    // For a cell with several values, rewriting a set row changes its meaning, so only a toggle writes one.
+    if (hasSetValues && !toggled) return { status: "unchanged" };
+    const operator = hasSetValues ? setValuesOperator(filters, column.id) : setFilterOperator;
+    return server
       ? planServerSetFilter({ filters, columnId: column.id, known, checked, allowed, matchCase, operator })
       : planSetFilter({ filters, columnId: column.id, keys: loaded.keys, texts: loaded.texts, checked, allowed, matchCase, operator });
+  };
   const plan = planFor(loaded.openFilters);
   const tooMany = applyBlocked || (plan.status === "blocked" && plan.reason === "too-many");
   const canApply = plan.status !== "blocked";

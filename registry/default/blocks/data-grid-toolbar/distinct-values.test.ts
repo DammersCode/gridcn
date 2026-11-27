@@ -213,6 +213,11 @@ describe("distinctColumnValues with filter.setValues", () => {
     expect(summary(distinctColumnValues(tagInput([{ tags: null }, { tags: ["a"] }], { setValues }), "tags"))).toEqual([["", "", 1], ["a", "a", 1]]);
   });
 
+  it("reads a null entry as a blank instead of throwing", () => {
+    const setValues = () => [null, { value: "a" }] as never;
+    expect(summary(distinctColumnValues(tagInput([{ tags: ["a"] }], { setValues }), "tags"))).toEqual([["", "", 1], ["a", "a", 1]]);
+  });
+
   it("prefers the column's setValues over the cell type's", () => {
     const column = { filter: { setValues: () => [{ value: "own", label: "Own" }] } };
     expect(summary(distinctColumnValues(tagInput([{ tags: ["a"] }], {}, column), "tags"))).toEqual([["own", "Own", 1]]);
