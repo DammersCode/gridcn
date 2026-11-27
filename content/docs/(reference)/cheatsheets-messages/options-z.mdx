@@ -94,6 +94,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="detectseries-usedatagridfill" />`detectSeries` | Replaces the built-in series detector. | `useDataGridFill` | [Fill handle options](/docs/add-options/clipboard-undo/fill-handle-options) |
 | <span id="direction-printgrid" />`direction` | Reading direction of the printed page. | `printGrid` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | <span id="disabled-usedatagridfill" />`disabled` | Turns the fill feature off. The handle hides and `fillDown` and `fillRight` do nothing. Default `false`. | `useDataGridFill` | [Fill handle options](/docs/add-options/clipboard-undo/fill-handle-options) |
+| <span id="displayformat-datetime-cell-type" />`displayFormat` | Sets the `Intl.DateTimeFormatOptions` of the shown value. Default `{ dateStyle: "medium", timeStyle: "short" }`. | `dateTime` (cell type) | [Date-time options](/docs/add-options/editing-cells/date-time-options#datetimeoptions) |
 | <span id="enabledefaultview-usedatagridviews" />`enableDefaultView` | Open the default view after load when the grid still holds its start state and `value` and `defaultValue` are unset. | `useDataGridViews`, `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
 | <span id="enabledelete-usedatagridcomments" />`enableDelete` | Shows delete. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="enableedit-usedatagridcomments" />`enableEdit` | Shows edit. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
@@ -133,12 +134,14 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="labels-datagridpaginationbar" />`labels` | i18n override for this footer's strings, merged key by key over the enclosing grid's `labels.pagination` (the built-in defaults outside a `DataGridProvider`). | `DataGridPaginationBar` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options) |
 | <span id="labels-datagridstatusbar" />`labels` | i18n overrides for this bar's strings, merged over `labels.statusBar`. | `DataGridStatusBar` | [Status bar options](/docs/add-options/selection-shortcuts/status-bar-options) |
 | <span id="labels-datagridviews" />`labels` | Overrides for the menu's strings, merged key by key over the grid's `labels.views`, which sit over the built-in English defaults. | `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
+| <span id="labels-datetime-cell-type" />`labels` | Overrides the placeholder of the editor input. | `dateTime` (cell type) | [Date-time options](/docs/add-options/editing-cells/date-time-options#datetimeoptions) |
 | <span id="labels-multiselect-cell-type" />`labels` | Overrides the text of the editor. | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/editing-cells/multi-select-options#multiselectoptions) |
 | <span id="labels-usedatagridcomments" />`labels` | Overrides the strings of the comments UI. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="labels-lookup-cell-type" />`labels` | Overrides the text of the editor. | lookup cell type | [Lookup options](/docs/add-options/editing-cells/lookup-options#lookupoptions) |
 | <span id="layout-datagridurlstate" />`layout` | Layout parts synced to the URL under `cols` (`order`), `hide` (`hidden`), `widths`, and `pins`. | `DataGridUrlState`, `useDataGridUrlState` | [URL state options](/docs/add-options/sort-filter-search/url-state-options#usedatagridurlstate) |
 | <span id="limits-usedatagridimportpreview" />`limits` | Size, row, column, cell, and unpacked-size bounds for every parse. Omitted fields use `DEFAULT_IMPORT_LIMITS`. | `useDataGridImportPreview` | [Import options](/docs/add-options/import-export/import-options#usedatagridimportpreview) |
 | <span id="loaddelayms-usedatagridserverrows-scroll-mode" />`loadDelayMs` | Milliseconds a block stays in the wanted range before its request starts. | `useDataGridServerRows` (scroll mode) | [Server rows options](/docs/add-options/server/server-rows-options#usedatagridserverrowsscrolloptions) |
+| <span id="locale-datetime-cell-type" />`locale` | Sets the language of `displayFormat` and of the header filter days. Default `"en-US"`. | `dateTime` (cell type) | [Date-time options](/docs/add-options/editing-cells/date-time-options#datetimeoptions) |
 | <span id="mapping-buildimportedrows" />`mapping` | Lists one entry for each file column: the grid column id, or `null` to skip the file column. | `buildImportedRows` | [Import options](/docs/add-options/import-export/import-options#buildimportedrows) |
 | <span id="matchcase-planreplace" />`matchCase` | Makes the match case-sensitive. | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | <span id="maxbytes-exportgrid" />`maxBytes` | With `source`: stop after the slice of rows that passes this many bytes of file text. Default 256 MiB. | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
@@ -256,6 +259,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="specs-datagridaggregatereporter" />`specs` | The aggregate to compute for each column. | `DataGridAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#datagridaggregatereporterprops) |
 | <span id="status-usedatagridpinnedrows" />`status` | Dims both bands while the server values load, go stale, or fail. | `useDataGridPinnedRows` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridpinnedrowsoptions) |
 | <span id="storage-usedatagridviews" />`storage` | Where views persist. | `useDataGridViews`, `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
+| <span id="timezone-datetime-cell-type" />`timeZone` | Sets the IANA zone or fixed offset that the cell shows and reads wall time in. Default `"UTC"`. | `dateTime` (cell type) | [Date-time options](/docs/add-options/editing-cells/date-time-options#datetimeoptions) |
 | <span id="title-printgrid" />`title` | Printed as an `<h1>` heading and the document title. | `printGrid` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | <span id="toprows-usedatagridpinnedrows" />`topRows` | Rows pinned in a sticky band directly under the header, a SEPARATE array from `data`, not indices into it. | `useDataGridPinnedRows` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridpinnedrowsoptions) |
 | <span id="totalrowcount-usedatagridserverpager" />`totalRowCount` | Row count across all pages. `null` when the server sends no count. | `useDataGridServerPager` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options#server-pager) |
@@ -303,12 +307,13 @@ Options of the fill handle and the history add-ons.
 
 ### Editing cells
 
-Options of the lookup and multi-select cell types. A `lookup` or `multiSelect` column takes them in its `options` field.
+Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` column takes them in its `options` field.
 
 | Options | Used by | Page |
 | --- | --- | --- |
 | `fetchOptions`, `debounceMs`, `minQueryLength`, `maxResults`, `unresolvedPaste`, `labels` | lookup cell type | [Lookup options](/docs/add-options/editing-cells/lookup-options#lookupoptions) |
 | `choices`, `maxChips`, `labels` | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/editing-cells/multi-select-options#multiselectoptions) |
+| `timeZone`, `displayFormat`, `locale`, `labels` | `dateTime` (cell type) | [Date-time options](/docs/add-options/editing-cells/date-time-options#datetimeoptions) |
 
 ### Import, export, and print
 

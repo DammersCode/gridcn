@@ -104,6 +104,8 @@ mirror the change there.
 | aggregate row | A pinned row that `aggregateRow` or `serverAggregateRow` declares. The band computes its values and reads them by column id. | totals source |
 | server aggregate | A value for a band that a server computes for the whole result of the current spec. | |
 | lookup | A cell type whose options a server searches as the user types. It stores a value and a label. | |
+| instant | One point in time, the same in every time zone. A `dateTime` cell stores it as UTC ISO text, such as `2026-11-27T13:30:00.000Z`. | |
+| wall time | The date and time that a clock in one time zone shows, such as `2026-11-27 14:30` in Berlin. On a daylight saving change, one wall time names two instants or none. | |
 | column group | A named set of columns, or of other groups, that share one header above their own headers. `columnGroups` defines it. | column span, super header |
 | header row | One level of the header block. Group levels come first, and the column headers fill the last row. | |
 | start side, end side | The two ends of the inline axis. The start side is the `pin: "start"` zone, the end side the `pin: "end"` zone; in a left-to-right page start is left and end is right, in a right-to-left page the reverse. | left side, right side (for pin sides), pinned left, pinned right |

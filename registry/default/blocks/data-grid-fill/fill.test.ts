@@ -93,6 +93,15 @@ describe("detectSeries", () => {
     expect(detectSeries(["Day 1", "Day 2"])!.extrapolate(2)).toBe("Day 3");
   });
 
+  it("finds no series in ISO date-times, so a fill copies them", () => {
+    expect(detectSeries(["2026-11-27T13:30:00.000Z", "2026-11-27T13:30:00.500Z"])).toBeNull();
+    expect(detectSeries(["2026-11-27T13:30:00.001Z", "2026-11-27T13:30:00.002Z"])).toBeNull();
+    expect(detectSeries(["2026-11-27T14:30:00+01:00", "2026-11-27T14:30:00+02:00"])).toBeNull();
+    expect(detectSeries(["2026-11-27 14:30", "2026-11-27 14:31"])).toBeNull();
+    expect(detectSeries(["2026-11-27t14:30:01", "2026-11-27t14:30:02"])).toBeNull();
+    expect(detectSeries(["A-09", "A-10"])!.extrapolate(91)).toBe("A-100");
+  });
+
   it("composes with a custom detector that falls back to the built-in one", () => {
     const detectWeekdays = (values: readonly string[]): SeriesDescriptor | null => {
       const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

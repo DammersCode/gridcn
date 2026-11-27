@@ -10,8 +10,12 @@ const columns = defineColumns<Row>()([{ id: "amount", header: "Amount", accessor
 
 const cellOf = () => document.querySelector<HTMLElement>('[role="gridcell"][data-column-id="amount"]')!;
 
-async function startEdit(rows: Row[], onDataChange?: (rows: readonly Row[]) => void): Promise<HTMLInputElement> {
-  await render(<DataGrid defaultData={rows} onDataChange={onDataChange} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[400px]" />);
+const percentColumns = defineColumns<Row>()([
+  { id: "amount", header: "Amount", accessorKey: "amount", type: "number", width: 140, options: { format: { style: "percent" }, editAsPercent: true, max: 1 } },
+] as const);
+
+async function startEdit(rows: Row[], onDataChange?: (rows: readonly Row[]) => void, gridColumns: typeof columns | typeof percentColumns = columns): Promise<HTMLInputElement> {
+  await render(<DataGrid defaultData={rows} onDataChange={onDataChange} columns={gridColumns} getRowId={(r) => r.id} className="h-[200px] w-[400px]" />);
   await userEvent.click(cellOf());
   await userEvent.keyboard("{F2}");
   await expect.poll(() => cellOf().querySelector("input")).not.toBeNull();
@@ -39,5 +43,16 @@ describe("number editor", () => {
     await userEvent.keyboard("99{Escape}");
     await expect.poll(() => cellOf().querySelector("input")).toBeNull();
     expect(changes).toHaveLength(0);
+  });
+
+  it("edits a percent column in percentage points with editAsPercent", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit([{ id: "r0", amount: 0.25 }], (rows) => changes.push(rows), percentColumns);
+    expect(input.value).toBe("25");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(input.value).toBe("26");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => changes.at(-1)?.[0]?.amount).toBe(0.26);
+    expect(cellOf().textContent).toBe("26%");
   });
 });

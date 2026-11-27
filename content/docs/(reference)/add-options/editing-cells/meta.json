@@ -3,6 +3,7 @@
   "icon": "SquarePen",
   "pages": [
     "lookup-options",
-    "multi-select-options"
+    "multi-select-options",
+    "date-time-options"
   ]
 }

@@ -9,7 +9,7 @@ import {
 import { generateDemoRows, type DemoRow } from "./demo-data";
 
 /** The shared demo row plus the fields the currency, link, and notes columns read. */
-type CellTypesDemoRow = DemoRow & { price: number; level: number; link: string; notes: string };
+type CellTypesDemoRow = DemoRow & { price: number; level: number; link: string; notes: string; discount: number };
 
 function makeRows(): CellTypesDemoRow[] {
   return generateDemoRows(8).map((row, i) => ({
@@ -18,6 +18,7 @@ function makeRows(): CellTypesDemoRow[] {
     level: 30 + i * 9,
     link: i % 4 === 0 ? "javascript:alert(1)" : `https://example.com/user-${i}`,
     notes: i % 5 === 0 ? "First line\nSecond line\nThird line" : "Short note",
+    discount: [0, 0.05, 0.1, 0.15][i % 4]!,
   }));
 }
 
@@ -84,6 +85,15 @@ export const cellTypesDemoColumns = defineColumns<CellTypesDemoRow>()([
     type: "number",
     options: { format: { style: "currency", currency: "USD" } },
     width: 80,
+    flex: 1,
+  },
+  {
+    id: "discount",
+    header: "Percent",
+    accessorKey: "discount",
+    type: "number",
+    options: { format: { style: "percent" }, editAsPercent: true, min: 0, max: 1 },
+    width: 60,
     flex: 1,
   },
   { id: "link", header: "Link", accessorKey: "link", type: "url", width: 90, flex: 1 },

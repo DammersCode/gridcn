@@ -377,6 +377,7 @@ export const MESSAGES = [
       { text: "[data-grid-presence] setPresenceHighlights: dropped an entry — missing or malformed range (need finite x, y, width, height)", file: "registry/default/blocks/data-grid-presence/presence-store.ts", find: "missing or malformed range (need finite x, y, width, height)", fix: "Send finite numbers for `x`, `y`, `width`, and `height`.", page: "/docs/add-options/server/presence-options" },
       { text: "[data-grid-presence] presence entry \"<id>\" references column \"<columnId>\" which is not in the visible columns (hidden or unknown); the entry is dropped", file: "registry/default/blocks/data-grid-presence/use-data-grid-presence.ts", find: "which is not in the visible columns (hidden or unknown); the entry is dropped", fix: "Send entries for visible columns only.", page: "/docs/rows-live-data/show-presence" },
       { text: "[data-grid-presence] rows or columns moved while a view-space presence entry is active — its highlight position is now stale; use rowId-native presence entries for a live feed", file: "registry/default/blocks/data-grid-presence/use-data-grid-presence.ts", find: "rows or columns moved while a view-space presence entry is active", fix: "Use entries with a row id and a column id.", page: "/docs/rows-live-data/show-presence" },
+      { text: "[data-grid-date-time] invalid timeZone, locale, or displayFormat, showing the ISO text: <reason>", file: "registry/default/blocks/data-grid-date-time/date-time-model.ts", find: "invalid timeZone, locale, or displayFormat, showing the ISO text", fix: "Pass an IANA zone or a fixed offset as `timeZone`, a BCP 47 language tag as `locale`, and `Intl.DateTimeFormatOptions` that `Intl` accepts as `displayFormat`.", page: "/docs/editing-cells/date-time-cell#wall-time" },
     ],
   },
   {
@@ -494,4 +495,5 @@ export const OMITTED = [
   { file: `${B}/data-grid-server-query-supabase/create-supabase-grid-query.ts`, line: "declares a custom operator, which the Supabase adapter does not render", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-supabase/create-supabase-grid-query.ts`, line: "createSupabaseGridQuery: `maxRows` must be a positive integer", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-supabase/create-supabase-grid-query.ts`, line: "rows plus the look-ahead row exceeds", reason: QUERY_LAYER },
+  { file: `${B}/data-grid-date-time/zoned-time.ts`, line: "throw new RangeError(`no UTC offset for the time zone", reason: "every caller catches it: the text is rejected, or the cell shows the ISO text" },
 ];

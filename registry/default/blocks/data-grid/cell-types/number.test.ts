@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { GridCellTypes } from "../types";
 import { numberCellType } from "./number";
 import { displayText } from "./display-text";
 
@@ -308,5 +311,129 @@ describe("number fromText of the column's own formatted text", () => {
     expect(() => fromText(`$${"1".repeat(200_000)}`, usd)).toThrow();
     expect(() => fromText(`${"1,".repeat(100_000)}1%`, percentUs)).toThrow();
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe("number editAsPercent editor", () => {
+  type Options = GridCellTypes["number"]["options"];
+  const percent: Options = { format: { style: "percent" }, editAsPercent: true };
+
+  afterEach(cleanup);
+
+  function openEditor(value: number | null, options: Options, initialText?: string) {
+    const onChange = vi.fn();
+    const Editor = numberCellType.Editor!;
+    render(
+      createElement(Editor, {
+        value,
+        options,
+        initialText,
+        row: {},
+        rowId: "r",
+        columnId: "col",
+        column: { id: "col", header: "Col", options },
+        onChange,
+        commit: vi.fn(),
+        commitValue: vi.fn(),
+        cancel: vi.fn(),
+      }),
+    );
+    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const type = (text: string) => fireEvent.change(input, { target: { value: text } });
+    const key = (name: string) => fireEvent.keyDown(input, { key: name });
+    return { input, onChange, type, key };
+  }
+
+  it.each([
+    [0.25, "25"],
+    [0.07, "7"],
+    [-0.1, "-10"],
+    [1, "100"],
+    [0, "0"],
+    [null, ""],
+    [1e-7, "1e-5"],
+  ])("seeds %s as %s percentage points", (value, draft) => {
+    expect(openEditor(value, percent).input.value).toBe(draft);
+  });
+
+  it("shifts a decimal-string value as text", () => {
+    expect(openEditor("0.075" as unknown as number, percent).input.value).toBe("7.5");
+  });
+
+  it("stores a typed 25 as 0.25 and a typed 25% through the column format", () => {
+    const bare = openEditor(0.5, percent);
+    bare.type("25");
+    bare.key("Enter");
+    expect(bare.onChange).toHaveBeenCalledWith(0.25);
+    cleanup();
+    const signed = openEditor(0.5, percent);
+    signed.type("12.5%");
+    signed.key("Enter");
+    expect(signed.onChange).toHaveBeenCalledWith(0.125);
+  });
+
+  it("drafts 0.1235 as 12.35 with decimals 4 and rounds a typed draft in stored units", () => {
+    const editor = openEditor(0.1235, { ...percent, decimals: 4 });
+    expect(editor.input.value).toBe("12.35");
+    editor.type("12.3456");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(0.1235);
+  });
+
+  it("clamps in stored units after the shift", () => {
+    const editor = openEditor(0.5, { ...percent, max: 1 });
+    editor.type("150");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(1);
+  });
+
+  it("steps the draft by percentage points within min and max", () => {
+    const editor = openEditor(0.25, { ...percent, max: 0.26 });
+    editor.key("ArrowUp");
+    expect(editor.input.value).toBe("26");
+    editor.key("ArrowUp");
+    expect(editor.input.value).toBe("26");
+    editor.key("ArrowDown");
+    expect(editor.input.value).toBe("25");
+    cleanup();
+    const fine = openEditor(0.1235, { ...percent, decimals: 4, step: 0.1 });
+    fine.key("ArrowUp");
+    expect(fine.input.value).toBe("12.45");
+  });
+
+  it("leaves an empty cell empty on ArrowUp", () => {
+    const editor = openEditor(null, percent);
+    editor.key("ArrowUp");
+    expect(editor.input.value).toBe("");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("steps by the stored precision when decimals is below 2, so the draft shows the stored value", () => {
+    const editor = openEditor(0.3, { ...percent, decimals: 1 });
+    expect(editor.input.value).toBe("30");
+    editor.key("ArrowUp");
+    expect(editor.input.value).toBe("40");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(0.4);
+  });
+
+  it("commits the opening value when the draft is unchanged", () => {
+    const editor = openEditor(0.123456, { ...percent, decimals: 2 });
+    expect(editor.input.value).toBe("12");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(0.123456);
+  });
+
+  it("keeps the editor open on a draft that does not parse", () => {
+    const editor = openEditor(0.5, percent);
+    editor.type("12 apples");
+    editor.key("Enter");
+    expect(editor.onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps paste and copy in stored units", () => {
+    expect(numberCellType.toText(0.25, percent)).toBe("0.25");
+    expect(numberCellType.fromText("25", percent)).toBe(25);
   });
 });

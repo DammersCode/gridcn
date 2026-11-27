@@ -107,7 +107,7 @@ A type with `activate` has no editor session. Enter, F2, Space, a stationary cli
 `filter` holds six optional members. Each falls back to the default for the type name.
 
 - `operators` replaces the operator list of the filter menu.
-- `match(value, filter)` is a predicate over the raw value. It replaces the text matcher.
+- `match(value, filter, options)` is a predicate over the raw value. It receives the `options` of the column and replaces the text matcher.
 - `compare(text, bound)` orders cell text against a filter bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. A `NaN` result or a throw falls back to the default order.
 - `valueInput` picks the value widget: `"text"`, `"number"`, `"date"`, `"boolean"`, `"choices"`, or a component. A component receives `FilterValueInputProps`: `column`, `operator`, `value`, and `onValueChange`. It renders for every operator that takes a value. `value` is a string, a `[from, to]` pair for `isBetween`, or a `string[]` for `isAnyOf` and `isNoneOf`.
 - `matchCase` (default `false`) makes the built-in text and set operators respect letter case.

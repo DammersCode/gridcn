@@ -1,0 +1,85 @@
+---
+title: Date-time options
+icon: CalendarClock
+description: Look up the column options of the dateTime cell type and the text of its editor.
+type: reference
+aliases: ["datetimeoptions", "datetimelabels"]
+---
+
+A `dateTime` column takes a `DateTimeOptions` object in its `options` field. Every option has a default. The stored value, the zone rules, and the editor are on [Date-time cell](/docs/editing-cells/date-time-cell).
+
+| Type | Holds |
+| --- | --- |
+| [`DateTimeOptions`](#datetimeoptions) | The column options of the cell type. |
+| [`DateTimeLabels`](#datetimelabels) | The text of the editor. |
+
+This sample shows the instants in New York time, in British English, with a 24-hour clock:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { dateTimeCellType } from "@/components/data-grid-date-time/data-grid-date-time";
+
+type Flight = { id: string; departs: string | null };
+
+const columns = defineColumns<Flight>()([
+  {
+    id: "departs",
+    header: "Departs",
+    accessorKey: "departs",
+    type: "dateTime",
+    options: {
+      timeZone: "America/New_York",
+      locale: "en-GB",
+      displayFormat: {
+        dateStyle: "medium",
+        timeStyle: "short",
+        hourCycle: "h23",
+      },
+      labels: { placeholder: "yyyy-mm-dd hh:mm (New York)" },
+    },
+  },
+]);
+
+export function Flights({ flights }: { flights: Flight[] }) {
+  return (
+    <DataGrid
+      defaultData={flights}
+      cellTypes={{ dateTime: dateTimeCellType }}
+      columns={columns}
+    />
+  );
+}
+```
+
+## DateTimeOptions [#datetimeoptions]
+
+{/* props: DateTimeOptions */}
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `timeZone` | `string` | `"UTC"` | The IANA zone or fixed offset that the cell shows and reads wall time in. `"UTC"` is also the default of the query layer, so the server and the browser read a day the same way. |
+| `displayFormat` | `Intl.DateTimeFormatOptions` | `{ dateStyle: "medium", timeStyle: "short" }` | The format of the shown value. The cell always formats in the column `timeZone`. Pass a new object to change it. |
+| `locale` | `string` | `"en-US"` | The language of `displayFormat` and of the header filter day labels. |
+| `labels` | `Partial<DateTimeLabels>` | English | The text of the editor. Each field that you leave out stays English. |
+
+The grid builds one formatter for each locale, zone, and format. To render the same text on the server and in every browser, pin `locale` and `timeZone`, and give `displayFormat` a 24-hour clock with `hourCycle: "h23"`. The space before AM or PM differs between ICU versions. A zone, a locale, or a format that `Intl` rejects shows the ISO text and logs one development warning for each such set.
+
+## DateTimeLabels [#datetimelabels]
+
+{/* props: DateTimeLabels */}
+
+| Prop | Type | English text |
+| --- | --- | --- |
+| `placeholder` | `string` | `"yyyy-mm-dd hh:mm"` |
+
+The calendar keeps the month and day names that react-day-picker gives it.
+
+## Stored value [#stored-value]
+
+The cell stores `string | null`: the canonical `toISOString()` text, such as `2026-11-27T13:30:00.000Z`. `defineColumns` checks that `accessorKey` names a field of that type.
+
+## Related
+
+- [Date-time cell](/docs/editing-cells/date-time-cell): the zone rules, the editor keys, and the server mapping.
+- [Cell type contract](/docs/contracts/cell-type-contract): the shape that `dateTimeCellType` implements.
+- [Labels and i18n](/docs/theme-style-language/labels-i18n): the label groups of the grid.

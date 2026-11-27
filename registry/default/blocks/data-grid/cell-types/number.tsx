@@ -221,14 +221,73 @@ function parseDraft(draft: string, options?: GridCellTypes["number"]["options"])
   }
 }
 
+type NumberOptions = GridCellTypes["number"]["options"];
+
+/** Rounds to `decimals` and clamps to min/max, the last step of every parse. */
+function fitToColumn(value: number, options?: NumberOptions): number {
+  if (options?.decimals !== undefined) return clampToDecimals(roundToDecimals(value, options), options, options.decimals);
+  return clampNumber(value, options);
+}
+
+const PLAIN_DECIMAL_TEXT = /^(-?)(\d*)(?:\.(\d*))?$/;
+
+/** Moves the decimal point of a number's text two places right without a float step: `0.07` gives `7`, `1e-7` gives `1e-5`. */
+function percentDraftOf(text: string): string {
+  const exponent = text.search(/e/i);
+  if (exponent !== -1) return `${text.slice(0, exponent)}e${Number(text.slice(exponent + 1)) + 2}`;
+  const match = PLAIN_DECIMAL_TEXT.exec(text);
+  if (!match || text === "") return text;
+  const [, sign = "", whole = "", fraction = ""] = match;
+  const digits = `${whole}${fraction.padEnd(2, "0")}`;
+  const point = whole.length + 2;
+  const rest = digits.slice(point);
+  return `${sign}${digits.slice(0, point).replace(/^0+(?=\d)/, "")}${rest === "" ? "" : `.${rest}`}`;
+}
+
+/** A percent draft in stored units: a draft with `%` reads through the column format, a bare one moves two places left before the round and clamp. */
+function fromPercentDraft(draft: string, options?: NumberOptions): number | null {
+  if (draft.includes("%")) return numberCellType.fromText(draft, options);
+  const parsed = numberCellType.fromText(draft, undefined);
+  return parsed === null ? null : fitToColumn(shiftDecimal(parsed, -2), options);
+}
+
+function parsePercentDraft(draft: string, options?: NumberOptions): number | null {
+  try {
+    return fromPercentDraft(draft, options);
+  } catch {
+    return null;
+  }
+}
+
+/** The step, bounds, and precision in percentage points. */
+function percentStepOptions(options: NumberOptions): NumberOptions {
+  const points: NumberOptions = {};
+  if (options.step !== undefined) points.step = options.step;
+  // below 2 stored decimals the points step in tens or hundreds, so the draft never shows a value the commit rounds away
+  if (options.decimals !== undefined) points.decimals = options.decimals - 2;
+  if (options.min !== undefined) points.min = shiftDecimal(options.min, 2);
+  if (options.max !== undefined) points.max = shiftDecimal(options.max, 2);
+  return points;
+}
+
 function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTypes["number"]["options"]>) {
   const { value, options, pending } = props;
+  const percent = options?.editAsPercent === true;
   // seed with `toText` so `decimals` rounding matches; `format` stays display-only
+  const toDraft = (draftValue: number | null) => (percent ? percentDraftOf(numberCellType.toText(draftValue, options)) : numberCellType.toText(draftValue, options));
   const { bindings, setDraft } = useCellEditorDraft(props, {
-    toDraft: (draftValue) => numberCellType.toText(draftValue, options),
-    toValue: (draft) => numberCellType.fromText(draft, options),
+    toDraft,
+    // an untouched percent draft keeps the value, so the trip through percentage points never rewrites it
+    toValue: (draft) => (!percent ? numberCellType.fromText(draft, options) : draft === toDraft(value) ? value : fromPercentDraft(draft, options)),
   });
   const { ref, onKeyDown, ...rest } = bindings;
+  const stepOptions = percent && options ? percentStepOptions(options) : options;
+
+  const stepBase = (draft: string): number | null => {
+    if (!percent) return parseDraft(draft, options) ?? value;
+    const stored = parsePercentDraft(draft, options) ?? value;
+    return stored === null ? null : shiftDecimal(stored, 2);
+  };
 
   return (
     <Input
@@ -242,17 +301,17 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTyp
         if (pending || isComposingKey(e)) return;
         // step the draft; a cleared draft falls back to the committed value, so an empty
         // cell with a null value has no step base and stays untouched
-        const base = parseDraft(rest.value, options) ?? value;
+        const base = stepBase(rest.value);
         if (base === null) return;
         e.preventDefault();
-        const configuredStep = options?.step ?? 1;
-        const step = options?.decimals !== undefined ? Math.max(configuredStep, 10 ** -options.decimals) : configuredStep;
+        const configuredStep = stepOptions?.step ?? 1;
+        const step = stepOptions?.decimals !== undefined ? Math.max(configuredStep, 10 ** -stepOptions.decimals) : configuredStep;
         const raw = base + (e.key === "ArrowUp" ? step : -step);
-        const clamped = clampNumber(raw, options);
+        const clamped = clampNumber(raw, stepOptions);
         // float drift (0.1 + 0.2) rounds away at the finer of the draft's and the step's precision
         const next =
-          options?.decimals !== undefined
-            ? clampToDecimals(roundToDecimals(raw, options), options, options.decimals)
+          stepOptions?.decimals !== undefined
+            ? clampToDecimals(roundToDecimals(raw, stepOptions), stepOptions, stepOptions.decimals)
             : clamped === raw
               ? Number(raw.toFixed(Math.max(decimalPlaces(base), decimalPlaces(step))))
               : clamped;
@@ -300,8 +359,7 @@ export const numberCellType: CellType<unknown, number | null, GridCellTypes["num
       if (affixed === null) throw error;
       parsed = affixed;
     }
-    if (options?.decimals !== undefined) return clampToDecimals(roundToDecimals(parsed, options), options, options.decimals);
-    return clampNumber(parsed, options);
+    return fitToColumn(parsed, options);
   },
   clearValue: () => null,
   isEmpty: (value) => value == null,
