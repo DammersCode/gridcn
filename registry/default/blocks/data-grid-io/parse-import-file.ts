@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
+import { keepStoredNumber } from "./stored-numbers";
 
 /** CSV delimiter choices exposed in the import dialog; `undefined` means auto-detect. */
 export type CsvDelimiter = "," | ";" | "\t" | "|";
@@ -319,7 +320,10 @@ function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits,
   assertWithinLimits(rowCount, columnCount, limits);
   const grid = Array.from({ length: rowCount }, () => new Array<string>(columnCount).fill(""));
   forEachCell((row, col, value, numFmt, isError) => {
-    if (value !== null) grid[row]![col] = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
+    if (value === null) return;
+    const text = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
+    grid[row]![col] = text;
+    if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value)) keepStoredNumber(grid[row]!, col, text, value);
   });
   return grid;
 }

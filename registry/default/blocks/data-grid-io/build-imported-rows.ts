@@ -1,6 +1,8 @@
 import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { createWarnOnce, isDev, isThenable, parseWithHook, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { storedNumberOf } from "./stored-numbers";
 
 /** One import-column -> grid-column mapping entry; `null` skips the import column. */
 export type ImportColumnMapping = { importColumnIndex: number; gridColumnId: string | null };
@@ -247,16 +249,30 @@ function buildCellsForRange<TData>(
       if (!cellType) continue;
 
       const text = sourceRow[importColumnIndex] ?? "";
+      const parseText = numberTextOf(sourceRow, importColumnIndex, text, cellType.fromText);
       // as never: validate is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText
-        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, warnOnceFor(processCellFromText))
-        : safeFromText(cellType, text, column.options, columnValidate);
+        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => cellType.fromText(raw === text ? parseText : raw, column.options) }), columnValidate, warnOnceFor(processCellFromText))
+        : safeFromText(cellType, parseText, column.options, columnValidate);
       items.push({ validate: parsed.validate as never, value: parsed.value, row: rows[rowIndex] });
       cells.push({ rowIndex, importColumnIndex, column, clearedValue: cellType.clearValue(column.options), warn: column.validationMode === "warn" });
     }
   }
   return { items, cells };
+}
+
+/** The text a number column parses: the formatted xlsx text when plain number grammar reads it, else the cell's stored number. */
+function numberTextOf(sourceRow: readonly string[], index: number, text: string, fromText: unknown): string {
+  if (fromText !== numberCellType.fromText) return text;
+  const stored = storedNumberOf(sourceRow, index, text);
+  if (stored === undefined) return text;
+  try {
+    numberCellType.fromText(text, undefined);
+    return text;
+  } catch {
+    return String(stored);
+  }
 }
 
 const hookWarnings = new WeakMap<object, ReturnType<typeof createWarnOnce>>();
