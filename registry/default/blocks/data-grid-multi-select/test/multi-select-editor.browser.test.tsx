@@ -1,4 +1,4 @@
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
@@ -403,5 +403,39 @@ describe("multiSelect writes through the grid", () => {
     resolvers[0]!();
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
     expect(written(onDataChange)).toEqual(["Bug", "ui", "docs", "Perf"]);
+  });
+
+  it("closes on Escape while an async validation is pending and writes nothing", async () => {
+    const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<never>(() => {}) } };
+    const onDataChange = vi.fn();
+    const pendingColumns = [{ ...columns[1]!, validate: schema }] as unknown as readonly ColumnDef<Row, unknown>[];
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <DataGrid data={rows} columns={pendingColumns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    await openEditor();
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(combobox()?.readOnly).toBe(true));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(combobox).toBeNull();
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("multiSelect editor in forced-colors mode", () => {
+  afterEach(async () => {
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "none" }] });
+  });
+
+  it("outlines the highlighted option, which forced colors strip of its background", async () => {
+    await setup();
+    await openEditor();
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await userEvent.keyboard("{ArrowDown}");
+    const highlighted = document.querySelector<HTMLElement>('[role="option"][data-active]')!;
+    expect(getComputedStyle(highlighted).outlineStyle).toBe("solid");
+    expect(getComputedStyle(option("Docs")).outlineStyle).toBe("none");
   });
 });

@@ -30,6 +30,17 @@ function isRealIsoDate(iso: string): boolean {
   return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
 }
 
+/** Moves Tab and Shift+Tab from the last or first control of the popup to the other end, so the focus never leaves for the trigger in the cell. */
+function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || isComposingKey(event)) return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+  const [first, last] = [controls[0], controls.at(-1)];
+  const target = event.shiftKey ? document.activeElement === first && last : document.activeElement === last && first;
+  if (!target) return;
+  event.preventDefault();
+  target.focus({ preventScroll: true });
+}
+
 const MONTH_NAME_PREFIXES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /** True when the input itself names the parsed year, month, and day, so `Date` did not roll an invalid day into the next month. */
@@ -140,6 +151,7 @@ function DateEditor({
   const calendarTrigger = options?.calendarTrigger === true;
   const [calendarOpen, setCalendarOpen] = useState(!calendarTrigger);
   const committed = useCommitGuard();
+  const cancelled = useCommitGuard();
 
   // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
   const lastRejectionCount = useRef(rejectionCount ?? 0);
@@ -162,6 +174,11 @@ function DateEditor({
     commit(movement);
   };
 
+  // after Enter the commit guard has fired, so a pending validation takes its own one-shot cancel
+  const discard = () => {
+    if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
+  };
+
   const inputProps = {
     ref: inputRef,
     value: text,
@@ -177,7 +194,7 @@ function DateEditor({
       if (e.key === "Enter") {
         commitValue(dateCellType.fromText(text, options), { dx: 0, dy: 1 });
       } else if (e.key === "Escape") {
-        if (committed.tryCommit()) cancel();
+        discard();
       }
     },
     "aria-label": columnLabelText(column),
@@ -192,11 +209,12 @@ function DateEditor({
           return;
         }
         setOpen(next);
-        if (!next && committed.tryCommit()) cancel();
+        if (!next) discard();
       }}
     >
       <PopoverTrigger
         nativeButton={false}
+        tabIndex={-1}
         render={<span ref={triggerRef} className="block w-full min-w-0 truncate text-end" />}
       >
         {displayText(dateCellType, value, options)}
@@ -208,9 +226,8 @@ function DateEditor({
         sideOffset={() => measure().textBottomToCellBottom}
         className="w-auto p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
-          if (e.key === "Escape" && !isComposingKey(e)) {
-            if (committed.tryCommit()) cancel();
-          }
+          if (e.key === "Escape" && !isComposingKey(e)) discard();
+          wrapTab(e);
         }}
       >
         <div className={cn("p-2", calendarOpen && "pb-0", calendarTrigger && "min-w-56")}>

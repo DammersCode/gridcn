@@ -132,6 +132,61 @@ describe("dateTime editor", () => {
     expect(changes).toHaveLength(0);
   });
 
+  it("announces a draft that does not parse with a message linked to the input, and clears it on typing", async () => {
+    const input = await startEdit("2026-11-27T13:30:00.000Z");
+    input.select();
+    await userEvent.keyboard("next Friday{Enter}");
+    const message = editor()?.querySelector<HTMLElement>('[role="alert"]');
+    expect(message?.textContent).toBe("Not a valid date and time");
+    expect(input.getAttribute("aria-describedby")).toBe(message?.id);
+    await userEvent.keyboard("x");
+    expect(editor()?.querySelector('[role="alert"]')).toBeNull();
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("shows the invalid message of the column labels", async () => {
+    const labelled = defineColumns<Row>()([{ id: "at", header: "Starts", accessorKey: "at", type: "dateTime", options: { labels: { invalid: "Kein Datum" } }, width: 220 }] as const);
+    await render(<DataGrid defaultData={[{ id: "r0", at: null }]} columns={labelled} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(inputOf).not.toBeNull();
+    await userEvent.keyboard("soon{Enter}");
+    expect(editor()?.querySelector('[role="alert"]')?.textContent).toBe("Kein Datum");
+  });
+
+  it("keeps Tab and Shift+Tab inside the editor, wrapping at both ends", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
+    await expect.poll(() => editor()?.querySelector("[data-slot='calendar'] button")).not.toBeNull();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(editor()?.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(input);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(input);
+    expect(editor()).not.toBeNull();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("closes on Escape while an async validation is pending, ignores a day pick then, and writes nothing", async () => {
+    const changes: (readonly Row[])[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<never>(() => {}) } };
+    const pendingColumns = [{ ...columns[0], validate: schema }] as unknown as typeof columns;
+    await render(<DataGrid defaultData={[{ id: "r0", at: "2026-11-27T13:30:00.000Z" }]} onDataChange={(rows) => changes.push(rows)} columns={pendingColumns} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(inputOf).not.toBeNull();
+    inputOf()!.select();
+    await userEvent.keyboard("2026-11-28 09:00{Enter}");
+    await expect.poll(() => inputOf()?.readOnly).toBe(true);
+    await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
+    await userEvent.click(editor()!.querySelector<HTMLElement>('[data-day="2026-11-15"] button')!);
+    expect(inputOf()?.value).toBe("2026-11-28 09:00");
+    inputOf()!.focus();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(editor).toBeNull();
+    expect(changes).toHaveLength(0);
+  });
+
   it("leaves Enter and Escape of an IME composition to the composition", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));

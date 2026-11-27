@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
@@ -31,14 +31,27 @@ function withPickedDay(draft: string, picked: Date): string {
   return `${day} ${time === "" ? "00:00" : time}`;
 }
 
+/** Moves Tab and Shift+Tab from the last or first control of the popup to the other end, so the focus never leaves for the trigger in the cell. */
+function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || isComposingKey(event)) return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+  const [first, last] = [controls[0], controls.at(-1)];
+  const target = event.shiftKey ? document.activeElement === first && last : document.activeElement === last && first;
+  if (!target) return;
+  event.preventDefault();
+  target.focus({ preventScroll: true });
+}
+
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits, Escape or a click outside discards, and a picked day changes the draft only. */
 export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | null, DateTimeOptions>) {
   const labels = deepMergeLabels(DEFAULT_LABELS, options?.labels);
   const inputRef = useRef<HTMLInputElement>(null);
+  const invalidId = useId();
   const opening = value == null ? "" : wallText(value, options);
   const [text, setText] = useState(initialText ?? opening);
   const [invalid, setInvalid] = useState(false);
   const committed = useCommitGuard();
+  const cancelled = useCommitGuard();
 
   const lastRejectionCount = useRef(rejectionCount ?? 0);
   useEffect(() => {
@@ -71,8 +84,9 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
     commit({ dx: 0, dy: 1 });
   };
 
+  // after Enter the commit guard has fired, so a pending validation takes its own one-shot cancel
   const discard = () => {
-    if (committed.tryCommit()) cancel();
+    if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -99,7 +113,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         if (!next) discard();
       }}
     >
-      <PopoverTrigger nativeButton={false} render={<span className="block w-full min-w-0 truncate text-end" />}>
+      <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate text-end" />}>
         {displayDateTime(value, options)}
       </PopoverTrigger>
       <PopoverContent
@@ -108,6 +122,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         className="w-auto gap-0 p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key === "Escape" && !isComposingKey(event)) discard();
+          wrapTab(event);
         }}
       >
         <div className="p-2 pb-0">
@@ -123,11 +138,17 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
             readOnly={pending}
             aria-busy={pending || undefined}
             aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? invalidId : undefined}
             aria-label={columnLabelText(column)}
             dir="auto"
             placeholder={labels.placeholder}
             className="h-8 w-full"
           />
+          {invalid && (
+            <p id={invalidId} role="alert" className="px-1 pt-1 text-xs text-destructive">
+              {labels.invalid}
+            </p>
+          )}
         </div>
         <Suspense fallback={<div aria-busy="true" className="h-72 w-64" />}>
           <Calendar
@@ -135,7 +156,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
             selected={selected}
             defaultMonth={selected}
             onSelect={(date) => {
-              if (!date) return;
+              if (!date || pending) return;
               setText((draft) => withPickedDay(draft, date));
               setInvalid(false);
               inputRef.current?.focus({ preventScroll: true });

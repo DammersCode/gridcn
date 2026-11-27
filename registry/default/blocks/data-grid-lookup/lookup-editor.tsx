@@ -20,6 +20,17 @@ import {
   type LookupValue,
 } from "./lookup-model";
 
+/** Moves Tab and Shift+Tab from the last or first control of the popup to the other end, so the focus never leaves for the trigger in the cell. */
+function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || isComposingKey(event)) return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+  const [first, last] = [controls[0], controls.at(-1)];
+  const target = event.shiftKey ? document.activeElement === first && last : document.activeElement === last && first;
+  if (!target) return;
+  event.preventDefault();
+  target.focus({ preventScroll: true });
+}
+
 type Fetched = { status: "idle" | "loading" | "ready" | "error"; options: readonly LookupOption[] };
 
 /** Opens on edit start. Typing searches `fetchOptions` after a pause; arrow keys move, Enter or a click picks, Escape cancels. */
@@ -32,6 +43,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const committed = useCommitGuard();
+  const cancelled = useCommitGuard();
   const current = readLookup(value);
 
   const lastRejectionCount = useRef(rejectionCount ?? 0);
@@ -91,6 +103,11 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
     commit({ dx: 0, dy: 0 });
   };
 
+  // after Enter the commit guard has fired, so a pending validation takes its own one-shot cancel
+  const discard = () => {
+    if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
+  };
+
   const typingPending = input.inputValue !== query;
   const list = fetched.options;
   const activeOption = list[Math.min(active, list.length - 1)];
@@ -112,7 +129,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       return;
     }
     if (event.key === "Escape") {
-      if (committed.tryCommit()) cancel();
+      discard();
       return;
     }
     input.inputProps.onKeyDown(event);
@@ -132,13 +149,13 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
           details.cancel();
           return;
         }
-        if (!next && committed.tryCommit()) cancel();
+        if (!next) discard();
       }}
     >
-      <PopoverTrigger nativeButton={false} render={<span className="block w-full min-w-0 truncate" />}>
+      <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate" />}>
         {current?.label ?? ""}
       </PopoverTrigger>
-      <PopoverContent data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none">
+      <PopoverContent data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
         <div className="p-1.5">
           <Input
             ref={inputRef}
@@ -167,7 +184,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
               aria-selected={index === Math.min(active, list.length - 1)}
               data-active={index === Math.min(active, list.length - 1) ? "" : undefined}
               data-current={option.value === current?.value ? "" : undefined}
-              className="cursor-default truncate rounded-md px-2 py-1.5 text-sm data-active:bg-accent data-active:text-accent-foreground data-current:font-medium"
+              className="cursor-default truncate rounded-md px-2 py-1.5 text-sm data-active:bg-accent data-active:text-accent-foreground data-current:font-medium forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-[Highlight]"
               onPointerDown={(event) => event.preventDefault()}
               onPointerEnter={() => setActive(index)}
               onClick={() => pick(option)}
