@@ -20,14 +20,19 @@ import {
   type LookupValue,
 } from "./lookup-model";
 
-/** Moves Shift+Tab from the first control of the popup to its last one, so the focus never goes to the trigger in the cell; Tab keeps the browser's move. */
-function wrapShiftTab(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "Tab" || !event.shiftKey || isComposingKey(event)) return;
-  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+/** Keeps Tab in the popup: Shift+Tab on the first control or the popup goes to the last control, and Tab on the last goes to the first; a lone control keeps the browser's Tab. */
+function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || isComposingKey(event)) return;
+  const popup = event.currentTarget;
+  const controls = [...popup.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+  const first = controls[0];
   const last = controls.at(-1);
-  if (!last || document.activeElement !== controls[0]) return;
+  if (!first || !last) return;
+  const active = document.activeElement;
+  const target = event.shiftKey ? (active === first || active === popup ? last : null) : active === last && last !== first ? first : null;
+  if (!target) return;
   event.preventDefault();
-  last.focus({ preventScroll: true });
+  target.focus({ preventScroll: true });
 }
 
 type Fetched = { status: "idle" | "loading" | "ready" | "error"; options: readonly LookupOption[] };
@@ -102,8 +107,11 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
     commit({ dx: 0, dy: 0 });
   };
 
-  // after Enter the commit guard has fired, so a pending validation takes its own one-shot cancel
   const discard = () => {
+    if (committed.tryCommit()) cancel();
+  };
+  // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
+  const escape = () => {
     if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
   };
 
@@ -128,7 +136,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       return;
     }
     if (event.key === "Escape") {
-      discard();
+      escape();
       return;
     }
     input.inputProps.onKeyDown(event);
@@ -148,13 +156,15 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
           details.cancel();
           return;
         }
-        if (!next) discard();
+        if (next) return;
+        if (details.reason === "escape-key") escape();
+        else discard();
       }}
     >
       <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate" />}>
         {current?.label ?? ""}
       </PopoverTrigger>
-      <PopoverContent data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapShiftTab}>
+      <PopoverContent data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
         <div className="p-1.5">
           <Input
             ref={inputRef}

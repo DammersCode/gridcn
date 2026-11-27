@@ -67,8 +67,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     if (committed.tryCommit()) commitValue(draft, movement);
   };
 
-  // after Enter the commit guard has fired, so a pending validation takes its own one-shot cancel
-  const discard = () => {
+  // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
+  const escape = () => {
     if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
   };
 
@@ -108,7 +108,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
       finish({ dx: 0, dy: 0 });
       return;
     }
-    if (event.key === "Escape") discard();
+    if (event.key === "Escape") escape();
   };
 
   return (
@@ -118,7 +118,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
         if (next) return;
         if (details.reason !== "escape-key") finish({ dx: 0, dy: 0 });
         else if (isComposingKey(details.event)) details.cancel();
-        else discard();
+        else escape();
       }}
     >
       <PopoverTrigger nativeButton={false} tabIndex={-1} aria-label={columnLabelText(column)} render={<span className="block w-full min-w-0" />}>

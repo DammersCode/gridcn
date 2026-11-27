@@ -89,7 +89,7 @@ The sort orders by instant, with empty cells last. The filter operators are `equ
 - A bound is a day `yyyy-mm-dd` in the column zone, or an instant with `Z` or an offset. An instant bound compares exactly.
 - A day bound covers the whole day. `equals` keeps its instants, `gt` keeps the later instants, and `lte` keeps the instants up to its end.
 - `isBetween` with a day bound runs to the end of the high day. Two instant bounds include both ends.
-- `isAnyOf` and `isNoneOf` take days, instants, and `""` for empty cells. `isNoneOf` without `""` keeps the empty cells.
+- `isAnyOf` and `isNoneOf` take days, instants, and `""` for empty cells. `""` also matches a cell without a readable day in the column zone, which the header filter lists under the blanks. `isNoneOf` without `""` keeps these cells.
 - With a bound that the type cannot read, `equals` keeps no row, `notEquals` keeps every row, and a comparison keeps no row. An empty cell never passes a comparison.
 - The header filter lists the day of each row in the column zone, in the medium date style of `locale`.
 

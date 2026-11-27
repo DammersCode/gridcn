@@ -167,7 +167,7 @@ describe("dateTime editor", () => {
     expect(changes).toHaveLength(0);
   });
 
-  it("closes on Escape while an async validation is pending, ignores a day pick then, and writes nothing", async () => {
+  it("while an async validation is pending, ignores a day pick and a click outside, closes on Escape, and writes nothing", async () => {
     const changes: (readonly Row[])[] = [];
     const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<never>(() => {}) } };
     const pendingColumns = [{ ...columns[0], validate: schema }] as unknown as typeof columns;
@@ -181,6 +181,8 @@ describe("dateTime editor", () => {
     await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
     await userEvent.click(editor()!.querySelector<HTMLElement>('[data-day="2026-11-15"] button')!);
     expect(inputOf()?.value).toBe("2026-11-28 09:00");
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    expect(editor()).not.toBeNull();
     inputOf()!.focus();
     await userEvent.keyboard("{Escape}");
     await expect.poll(editor).toBeNull();

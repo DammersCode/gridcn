@@ -30,14 +30,19 @@ function isRealIsoDate(iso: string): boolean {
   return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
 }
 
-/** Moves Shift+Tab from the first control of the popup to its last one, so the focus never goes to the trigger in the cell; Tab keeps the browser's move. */
-function wrapShiftTab(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "Tab" || !event.shiftKey || isComposingKey(event)) return;
-  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+/** Keeps Tab in the popup: Shift+Tab on the first control or the popup goes to the last control, and Tab on the last goes to the first; a lone control keeps the browser's Tab. */
+function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || isComposingKey(event)) return;
+  const popup = event.currentTarget;
+  const controls = [...popup.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+  const first = controls[0];
   const last = controls.at(-1);
-  if (!last || document.activeElement !== controls[0]) return;
+  if (!first || !last) return;
+  const active = document.activeElement;
+  const target = event.shiftKey ? (active === first || active === popup ? last : null) : active === last && last !== first ? first : null;
+  if (!target) return;
   event.preventDefault();
-  last.focus({ preventScroll: true });
+  target.focus({ preventScroll: true });
 }
 
 const MONTH_NAME_PREFIXES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -173,8 +178,11 @@ function DateEditor({
     commit(movement);
   };
 
-  // after Enter the commit guard has fired, so a pending validation takes its own one-shot cancel
   const discard = () => {
+    if (committed.tryCommit()) cancel();
+  };
+  // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
+  const escape = () => {
     if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
   };
 
@@ -193,7 +201,7 @@ function DateEditor({
       if (e.key === "Enter") {
         commitValue(dateCellType.fromText(text, options), { dx: 0, dy: 1 });
       } else if (e.key === "Escape") {
-        discard();
+        escape();
       }
     },
     "aria-label": columnLabelText(column),
@@ -208,7 +216,9 @@ function DateEditor({
           return;
         }
         setOpen(next);
-        if (!next) discard();
+        if (next) return;
+        if (details.reason === "escape-key") escape();
+        else discard();
       }}
     >
       <PopoverTrigger
@@ -225,8 +235,8 @@ function DateEditor({
         sideOffset={() => measure().textBottomToCellBottom}
         className="w-auto p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
-          if (e.key === "Escape" && !isComposingKey(e)) discard();
-          wrapShiftTab(e);
+          if (e.key === "Escape" && !isComposingKey(e)) escape();
+          wrapTab(e);
         }}
       >
         <div className={cn("p-2", calendarOpen && "pb-0", calendarTrigger && "min-w-56")}>

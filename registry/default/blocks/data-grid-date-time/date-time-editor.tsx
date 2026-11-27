@@ -32,12 +32,16 @@ function withPickedDay(draft: string, picked: Date): string {
   return `${day} ${time === "" ? "00:00" : time}`;
 }
 
-/** Moves Tab and Shift+Tab from the last or first control of the popup to the other end, so the focus never leaves for the trigger in the cell. */
+/** Keeps Tab in the popup: Shift+Tab on the first control or the popup goes to the last control, and Tab on the last goes to the first; a lone control keeps the browser's Tab. */
 function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   if (event.key !== "Tab" || isComposingKey(event)) return;
-  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
-  const [first, last] = [controls[0], controls.at(-1)];
-  const target = event.shiftKey ? document.activeElement === first && last : document.activeElement === last && first;
+  const popup = event.currentTarget;
+  const controls = [...popup.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (!first || !last) return;
+  const active = document.activeElement;
+  const target = event.shiftKey ? (active === first || active === popup ? last : null) : active === last && last !== first ? first : null;
   if (!target) return;
   event.preventDefault();
   target.focus({ preventScroll: true });
@@ -85,8 +89,11 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
     commit({ dx: 0, dy: 1 });
   };
 
-  // after Enter the commit guard has fired, so a pending validation takes its own one-shot cancel
   const discard = () => {
+    if (committed.tryCommit()) cancel();
+  };
+  // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
+  const escape = () => {
     if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
   };
 
@@ -97,7 +104,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
       event.preventDefault();
       commitDraft();
     } else if (event.key === "Escape") {
-      discard();
+      escape();
     }
   };
 
@@ -111,7 +118,9 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
           details.cancel();
           return;
         }
-        if (!next) discard();
+        if (next) return;
+        if (details.reason === "escape-key") escape();
+        else discard();
       }}
     >
       <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate text-end" />}>
@@ -122,7 +131,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         align="start"
         className="w-auto gap-0 p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-          if (event.key === "Escape" && !isComposingKey(event)) discard();
+          if (event.key === "Escape" && !isComposingKey(event)) escape();
           wrapTab(event);
         }}
       >

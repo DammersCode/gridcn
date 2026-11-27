@@ -211,6 +211,49 @@ describe("lookup editor", () => {
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
+  it("leaves a click outside to a pending validation: the editor stays open until Escape", async () => {
+    const onDataChange = vi.fn();
+    const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<never>(() => {}) } };
+    const columns = [{ id: "customer", header: "Customer", accessorKey: "customer", type: "lookup", options: makeOptions(), validate: schema, width: 200 }] as unknown as readonly ColumnDef<Row, unknown>[];
+    await render(
+      <div style={{ width: 400, height: 240 }}>
+        <DataGrid data={[{ id: "r1", customer: acme }]} columns={columns} getRowId={(r) => r.id} cellTypes={{ lookup: lookupCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    await openEditor();
+    await expect.element(page.getByRole("option", { name: "Globex" })).toBeVisible();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>("[role=combobox]")?.readOnly).toBe(true));
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    expect(document.querySelector("[role=combobox]")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(document.querySelector("[role=combobox]")).toBeNull());
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the query and the editor on Shift+Tab to Retry and then Tab", async () => {
+    await setup(makeOptions({ fetchOptions: async () => Promise.reject(new Error("offline")) }));
+    await openEditor();
+    await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await userEvent.keyboard("Gl");
+    await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement?.textContent).toBe("Retry");
+    await userEvent.keyboard("{Tab}");
+    const input = document.querySelector<HTMLInputElement>("[role=combobox]");
+    expect(document.activeElement).toBe(input);
+    expect(input?.value).toBe("Gl");
+  });
+
+  it("closes on Tab from the input when it is the only control, as in 2.1", async () => {
+    const { onDataChange } = await setup(makeOptions());
+    await openEditor();
+    await expect.element(page.getByRole("option", { name: "Globex" })).toBeVisible();
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(document.querySelector("[role=combobox]")).toBeNull());
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+
   it("keeps Shift+Tab inside the editor", async () => {
     await setup(makeOptions());
     await openEditor();
