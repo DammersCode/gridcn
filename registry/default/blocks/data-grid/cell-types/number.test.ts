@@ -350,6 +350,7 @@ describe("number editAsPercent editor", () => {
     [-0.1, "-10"],
     [1, "100"],
     [0, "0"],
+    [null, ""],
     [1e-7, "1e-5"],
   ])("seeds %s as %s percentage points", (value, draft) => {
     expect(openEditor(value, percent).input.value).toBe(draft);
@@ -398,6 +399,23 @@ describe("number editAsPercent editor", () => {
     const fine = openEditor(0.1235, { ...percent, decimals: 4, step: 0.1 });
     fine.key("ArrowUp");
     expect(fine.input.value).toBe("12.45");
+  });
+
+  it("leaves an empty cell empty on ArrowUp", () => {
+    const editor = openEditor(null, percent);
+    editor.key("ArrowUp");
+    expect(editor.input.value).toBe("");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("steps by the stored precision when decimals is below 2, so the draft shows the stored value", () => {
+    const editor = openEditor(0.3, { ...percent, decimals: 1 });
+    expect(editor.input.value).toBe("30");
+    editor.key("ArrowUp");
+    expect(editor.input.value).toBe("40");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(0.4);
   });
 
   it("commits the opening value when the draft is unchanged", () => {

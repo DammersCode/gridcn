@@ -18,7 +18,7 @@ function makeRows(): CellTypesDemoRow[] {
     level: 30 + i * 9,
     link: i % 4 === 0 ? "javascript:alert(1)" : `https://example.com/user-${i}`,
     notes: i % 5 === 0 ? "First line\nSecond line\nThird line" : "Short note",
-    discount: (i % 4) * 0.05,
+    discount: [0, 0.05, 0.1, 0.15][i % 4]!,
   }));
 }
 

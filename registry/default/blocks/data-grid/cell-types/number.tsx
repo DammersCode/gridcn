@@ -236,7 +236,7 @@ function percentDraftOf(text: string): string {
   const exponent = text.search(/e/i);
   if (exponent !== -1) return `${text.slice(0, exponent)}e${Number(text.slice(exponent + 1)) + 2}`;
   const match = PLAIN_DECIMAL_TEXT.exec(text);
-  if (!match) return text;
+  if (!match || text === "") return text;
   const [, sign = "", whole = "", fraction = ""] = match;
   const digits = `${whole}${fraction.padEnd(2, "0")}`;
   const point = whole.length + 2;
@@ -263,7 +263,8 @@ function parsePercentDraft(draft: string, options?: NumberOptions): number | nul
 function percentStepOptions(options: NumberOptions): NumberOptions {
   const points: NumberOptions = {};
   if (options.step !== undefined) points.step = options.step;
-  if (options.decimals !== undefined) points.decimals = Math.max(0, options.decimals - 2);
+  // below 2 stored decimals the points step in tens or hundreds, so the draft never shows a value the commit rounds away
+  if (options.decimals !== undefined) points.decimals = options.decimals - 2;
   if (options.min !== undefined) points.min = shiftDecimal(options.min, 2);
   if (options.max !== undefined) points.max = shiftDecimal(options.max, 2);
   return points;
