@@ -2,7 +2,7 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
-import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -364,15 +364,16 @@ describe("multiSelect writes through the grid", () => {
   it("re-arms the editor after a rejected commit, so a fixed list commits", async () => {
     const onDataChange = vi.fn();
     const limited: readonly ColumnDef<Row, unknown>[] = [{ ...columns[1]!, validate: (value: unknown) => ((value as string[]).length > 3 ? "At most 3" : null) }];
+    const apiRef: { current: DataGridApi<Row> | null } = { current: null };
     await render(
       <div style={{ width: 420, height: 300 }}>
-        <DataGrid data={rows} columns={limited} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+        <DataGrid ref={apiRef} data={rows} columns={limited} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
       </div>,
     );
     await openEditor();
     await userEvent.click(option("Perf"));
     await userEvent.keyboard("{Enter}");
-    await new Promise((r) => setTimeout(r, 100));
+    await expect.poll(() => apiRef.current?.store.getState().editingError).toBe("At most 3");
     expect(onDataChange).not.toHaveBeenCalled();
     expect(combobox()).not.toBeNull();
     await userEvent.click(option("Perf"));

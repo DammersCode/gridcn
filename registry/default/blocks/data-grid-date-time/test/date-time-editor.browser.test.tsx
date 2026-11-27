@@ -196,7 +196,7 @@ describe("dateTime editor", () => {
     await userEvent.keyboard("2026-01-01 10:00");
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 229, bubbles: true, cancelable: true }));
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(inputOf()).toBe(input);
     expect(changes).toHaveLength(0);
     await userEvent.keyboard("{Enter}");

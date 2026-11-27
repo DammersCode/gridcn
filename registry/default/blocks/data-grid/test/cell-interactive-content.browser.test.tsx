@@ -413,7 +413,7 @@ describe("interactive content in a cell", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "bad");
     await userEvent.tab();
-    await settle();
+    await expect.poll(() => api.store.getState().activeCell).toEqual({ row: 2, col: 1 });
     const { editing, editingError, activeCell } = api.store.getState();
     expect({ editing: editing?.columnId, editingError, activeCell }).toEqual({ editing: "name", editingError: "not allowed", activeCell: { row: 2, col: 1 } });
     expect(document.activeElement).toBe(button("button-row-2"));
