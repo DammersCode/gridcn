@@ -24,4 +24,13 @@ describe("data-grid-server-tree-demo", () => {
     await expect.element(page.getByText('tree: { parentId: "p0.0" }')).toBeInTheDocument();
     expect(cellOf("file-000.ts")!.hasAttribute("aria-expanded")).toBe(false);
   });
+
+  it("sends the sort to the server, which orders the top-level rows", async () => {
+    await render(<DataGridServerTreeDemo />);
+    await expect.poll(() => cellOf("project-8")).toBeDefined();
+    const header = page.getByRole("columnheader", { name: "Name" });
+    await header.click();
+    await header.click();
+    await expect.poll(() => document.querySelector('[role="gridcell"]')?.textContent).toBe("project-8");
+  });
 });

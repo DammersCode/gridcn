@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
-import { createRemoteServer, type RemoteSort } from "./fake-remote-server";
+import { createRemoteServer } from "./fake-remote-server";
 
 type FileRow = { id: string; parentId: string | null; name: string; size: number | null; childCount: number };
 
@@ -40,7 +40,7 @@ export default function DataGridServerTreeDemo(): ReactNode {
       const parentId = tree?.parentId ?? null;
       setLastParent(parentId);
       const filters = [parentId === null ? { columnId: "parentId", operator: "empty" } : { columnId: "parentId", operator: "equals", value: parentId }];
-      const list = await remote.fetchRange({ start, end, filters, sorts: spec.sorts as RemoteSort[], signal });
+      const list = await remote.fetchRange({ start, end, filters, sorts: spec.sorts, signal });
       return { rows: list.rows, totalRowCount: list.total };
     },
   });
