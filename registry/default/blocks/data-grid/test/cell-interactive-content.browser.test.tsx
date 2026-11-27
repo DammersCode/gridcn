@@ -386,15 +386,18 @@ describe("interactive content in a cell", () => {
         </>
       ),
     };
-    await mount({ columns: [columns[0]!, own] });
+    const { api } = await mount({ columns: [columns[0]!, own] });
     await userEvent.click(button("keep-row-2"));
     await userEvent.keyboard("{Escape}");
     expect(document.activeElement).toBe(button("keep-row-2"));
+    expect(api.store.getState().selection.current).not.toBeNull();
     await userEvent.tab();
     expect(document.activeElement).toBe(button("keep-row-2"));
     button("press-row-2").focus();
     await userEvent.keyboard("{Escape}");
     expect(document.activeElement).toBe(button("press-row-2"));
+    // as in 2.1, the grid's cancel still clears the selection
+    expect(api.store.getState().selection.current).toBeNull();
     button("order-row-2").focus();
     await userEvent.tab();
     expect(document.activeElement).not.toBe(button("skipped-row-2"));
@@ -416,7 +419,10 @@ describe("interactive content in a cell", () => {
     expect(document.activeElement).toBe(button("button-row-2"));
   });
 
-  it("leaves the clicked cell active when a closing popup returns the focus to its trigger in another cell", async () => {
+  it.for([
+    ["a click", false],
+    ["the keyboard", true],
+  ] as const)("gives no focus back to the trigger of a popup that %s opened when a click on another cell closes it, so that cell stays active and focused", async ([, byKeyboard]) => {
     const menu: ColumnDef<Row> = {
       id: "menu",
       header: "Menu",
@@ -431,12 +437,22 @@ describe("interactive content in a cell", () => {
       ),
     };
     const { api } = await mount({ columns: [columns[0]!, menu] });
-    await userEvent.click(button("trigger-row-2"));
+    const trigger = button("trigger-row-2");
+    if (byKeyboard) {
+      trigger.focus();
+      await userEvent.keyboard("{Enter}");
+    } else {
+      await userEvent.click(trigger);
+    }
     await expect.element(page.getByText("Panel row-2")).toBeVisible();
+    const triggerFocus = vi.fn();
+    trigger.addEventListener("focus", triggerFocus);
     const other = document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="5"] [data-column-id="name"]')!;
     await userEvent.click(other);
     await expect.poll(() => document.body.textContent?.includes("Panel row-2")).toBe(false);
     await settle();
+    trigger.removeEventListener("focus", triggerFocus);
+    expect(triggerFocus).not.toHaveBeenCalled();
     expect(api.store.getState().activeCell).toEqual({ row: 5, col: 0 });
     expect(document.activeElement).toBe(other);
   });

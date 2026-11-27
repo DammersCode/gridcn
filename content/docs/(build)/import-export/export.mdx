@@ -129,7 +129,7 @@ export function useUploadWorkbook() {
 - Each cell shows the display text of its cell type (`toDisplayText`, else `toText`), so a formatted value prints as it reads on screen.
 - A cell aligns with the `align` of its cell type, in reading direction, so an end-aligned number stays at the end in a right-to-left page.
 - A `cellClassName` does not reach the printed table.
-- Print and export never write a detail row, and a tree row has no indent. Under a pivot, they write the pivot rows: see [Pivot server rows](/docs/data-modes/pivot-server-rows#limits).
+- Outside a pivot, print and export write data rows only. A detail row never shows, and a tree row has no indent. Under a pivot, they write the pivot rows: see [Pivot server rows](/docs/data-modes/pivot-server-rows#limits).
 - A call while a print frame is open replaces that frame and aborts a `source` that is still loading.
 - Print does nothing during server rendering.
 - `title` prints as a heading and sets the document title.
