@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { parseImportFile } from "./parse-import-file";
 import { forgedBoundSheetOffsets, forgedXlsFile, inlineCell, withEntries, workbookFile, worksheetXml, xlsxWithWorksheet } from "./xlsx-fixtures.test-helper";
 
@@ -321,7 +322,8 @@ describe("parseImportFile — xlsx formatted text", () => {
     const result = await parseImportFile(file);
 
     expect(result.rows).toEqual([Array.from({ length: 5 }, () => "1234.5")]);
-    expect(performance.now() - started).toBeLessThan(1_500);
+    // measured: about 50 ms; scanning the format takes many seconds
+    expect(performance.now() - started).toBeLessThan(1_500 * ciFactor(2));
   });
 
   it("still applies a number format of exactly 255 characters", async () => {

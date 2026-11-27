@@ -82,6 +82,7 @@ describe("distinctColumnValues perf", () => {
       for (const value of at) counts.set(value.slice(0, 10), (counts.get(value.slice(0, 10)) ?? 0) + 1);
       return counts;
     });
+    // measured: about 300 ms idle, 362 ms under coverage; the budget leaves room for a loaded runner
     const limit = budget({ floor: 400, cap: 1200, k: 100, reference: referenceMs });
     const elapsed = bestMs(input, limit, "at");
     expect(distinctColumnValues(input, "at").values).toHaveLength(365);

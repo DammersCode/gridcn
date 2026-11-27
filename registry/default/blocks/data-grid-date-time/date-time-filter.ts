@@ -32,6 +32,18 @@ function boundOf(raw: string, timeZone: string): Bound | null {
   }
 }
 
+/** Two days inside the four-digit years, so no zone offset moves an instant past them. */
+const SURE_DAY = { from: utcDayMs("0001-01-01"), to: utcDayMs("9999-12-30") };
+
+function zoneReads(timeZone: string): boolean {
+  try {
+    wallPartsOf(0, timeZone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type Test = (value: unknown) => boolean;
 const ALWAYS: Test = () => true;
 const NEVER: Test = () => false;
@@ -96,7 +108,12 @@ function listTest(negate: boolean, list: readonly string[], timeZone: string): T
   }
   const hasBlank = list.includes("");
   // the set list counts a value without a day as a blank, so the set operators do too
-  const noDay: Test = (value) => dayOf(value, timeZone) === null;
+  // read the wall day only near the year limits, because it costs one Intl call per row in a named zone
+  const zoneOk = zoneReads(timeZone);
+  const noDay: Test = (value) => {
+    const ms = instantMsOf(value);
+    return zoneOk && ms >= SURE_DAY.from && ms < SURE_DAY.to ? false : dayOf(value, timeZone) === null;
+  };
   if (!negate) {
     if (spans.length === 0 && exact.size === 0) return hasBlank ? noDay : NEVER;
     const inAny = (t: number) => exact.has(t) || spans.some((span) => t >= span.from && t < span.to);
