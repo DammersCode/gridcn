@@ -104,6 +104,37 @@ describe("dateTime editor", () => {
     expect(input.value).toBe("2026-11-15 09:15");
   });
 
+  it("a touch tap on a day replaces the day of the draft, keeps the focus in the input, and does not commit", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
+    await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
+    const day = editor()!.querySelector<HTMLElement>('[data-day="2026-11-15"] button')!;
+    const box = day.getBoundingClientRect();
+    const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    day.dispatchEvent(new PointerEvent("pointerdown", init));
+    day.dispatchEvent(new PointerEvent("pointerup", init));
+    day.click();
+    await expect.poll(() => input.value).toBe("2026-11-15 14:30");
+    expect(document.activeElement).toBe(input);
+    expect(editor()).not.toBeNull();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("aligns the shown value to the end edge, the left, in a right-to-left page", async () => {
+    document.documentElement.dir = "rtl";
+    try {
+      await startEdit("2026-11-27T13:30:00.000Z");
+      const trigger = cellOf().querySelector<HTMLElement>(".truncate")!;
+      expect(getComputedStyle(trigger).textAlign).toBe("end");
+      const text = document.createRange();
+      text.selectNodeContents(trigger);
+      expect(text.getBoundingClientRect().left - trigger.getBoundingClientRect().left).toBeLessThan(2);
+      await userEvent.keyboard("{Escape}");
+    } finally {
+      document.documentElement.dir = "";
+    }
+  });
+
   it("keeps the display text in the cell while the editor is open", async () => {
     await startEdit("2026-11-27T13:30:00.000Z");
     expect(cellOf().textContent).toContain("Nov 27, 2026, 2:30 PM");

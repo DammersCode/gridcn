@@ -53,6 +53,15 @@ const combobox = () => document.querySelector<HTMLInputElement>('[role="combobox
 const option = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent === name)!;
 const written = (spy: { mock: { calls: unknown[][] } }, index = 0) => (spy.mock.calls[0]?.[0] as Row[] | undefined)?.[index]?.tags;
 
+/** A touch tap as the browser sends it: pointer events with pointerType touch, then the click. */
+function tap(target: HTMLElement) {
+  const box = target.getBoundingClientRect();
+  const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+  target.dispatchEvent(new PointerEvent("pointerdown", init));
+  target.dispatchEvent(new PointerEvent("pointerup", init));
+  target.click();
+}
+
 async function openEditor(rowIndex = 0) {
   await userEvent.dblClick(tagCells()[rowIndex]!);
   await expect.poll(combobox).not.toBeNull();
@@ -131,6 +140,15 @@ describe("multiSelect editor", () => {
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
     expect(written(onDataChange, 2)).toEqual(["docs"]);
+  });
+
+  it("a touch tap toggles an option, keeps the popover open, and keeps the focus in the combobox", async () => {
+    await setup();
+    await openEditor(2);
+    tap(option("Perf"));
+    await expect.poll(() => option("Perf").getAttribute("aria-selected")).toBe("true");
+    expect(combobox()).not.toBeNull();
+    expect(document.activeElement).toBe(combobox());
   });
 
   it("lists an unknown stored value so it can be unchecked", async () => {
@@ -222,6 +240,21 @@ describe("multiSelect editor", () => {
     const chip = cell.querySelector('[data-slot="choice-chip"]')!;
     const padding = parseFloat(getComputedStyle(cell).paddingRight);
     expect(cell.getBoundingClientRect().right - padding - chip.getBoundingClientRect().right).toBeLessThan(2);
+  });
+
+  it("starts the chips at the right edge and puts +N at their visual end in a right-to-left page", async () => {
+    document.documentElement.dir = "rtl";
+    try {
+      await setup();
+      const cell = tagCells()[0]!;
+      const chips = [...cell.querySelectorAll('[data-slot="choice-chip"]')].map((chip) => chip.getBoundingClientRect());
+      const more = [...cell.querySelectorAll<HTMLElement>("[aria-hidden]")].find((el) => el.textContent === "+1")!.getBoundingClientRect();
+      expect(cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight) - chips[0]!.right).toBeLessThan(2);
+      expect(chips[1]!.right).toBeLessThanOrEqual(chips[0]!.left);
+      expect(more.right).toBeLessThanOrEqual(chips[1]!.left);
+    } finally {
+      document.documentElement.dir = "";
+    }
   });
 
   it("a click outside commits the toggles", async () => {

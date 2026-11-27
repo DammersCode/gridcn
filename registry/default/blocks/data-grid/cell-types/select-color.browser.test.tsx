@@ -88,4 +88,23 @@ describe("select choice colours in the browser", () => {
     expect(getComputedStyle(dotOf("Done")!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     expect(dotOf("Later")).toBeNull();
   });
+
+  it("puts the editor's dot on the right of its label in a right-to-left page", async () => {
+    document.documentElement.dir = "rtl";
+    try {
+      await mount();
+      await userEvent.dblClick(cellAt(0, "status"));
+      await expect.element(page.getByRole("option", { name: "Done" })).toBeVisible();
+      const done = q('[role="option"]').find((option) => option.textContent === "Done")!;
+      const dot = done.querySelector<HTMLElement>("[aria-hidden]:not(svg)")!.getBoundingClientRect();
+      const text = document.createTreeWalker(done, NodeFilter.SHOW_TEXT).nextNode()!;
+      const label = document.createRange();
+      label.selectNodeContents(text);
+      expect(text.textContent).toBe("Done");
+      expect(dot.left).toBeGreaterThanOrEqual(label.getBoundingClientRect().right - 1);
+      await userEvent.keyboard("{Escape}");
+    } finally {
+      document.documentElement.dir = "";
+    }
+  });
 });
