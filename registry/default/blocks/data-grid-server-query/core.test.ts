@@ -47,6 +47,13 @@ describe("defineColumnMap", () => {
     expect(() => defineColumnMap({ id: { type: "text", primaryKey: true, native: "enum" } })).toThrow(/choices/);
     expect(() => defineColumnMap({ id: { type: "text", primaryKey: true, aggregate: "sum" } })).toThrow(/sum/);
   });
+
+  it("refuses a multiSelect column without kind and keeps a declared kind", () => {
+    expect(() => defineColumnMap({ id: { type: "text", primaryKey: true }, tags: { type: "multiSelect" } })).toThrow(
+      'defineColumnMap: column "tags" has type "multiSelect", which holds a list; data-grid-server-query maps no list column. Leave it out of the map and load and save it in your own handler',
+    );
+    expect(defineColumnMap({ id: { type: "text", primaryKey: true }, tags: { type: "multiSelect", kind: "text" } })).toBeDefined();
+  });
 });
 
 describe("describeFilterOperators", () => {

@@ -1,0 +1,150 @@
+import type { GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
+import { resolveSelectChoices, toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+
+/** Text the editor shows; each field falls back to English. */
+export type MultiSelectLabels = {
+  search: string;
+  noResults: string;
+  /** Receives the number of checked values. */
+  selectedCount: (count: number) => string;
+};
+
+/** Column `options` of the `multiSelect` cell type. */
+export type MultiSelectOptions = {
+  /** Same shape as `select` choices, `color` included. The cell stores choice values. Pass a new array to change them. */
+  choices: GridCellTypes["select"]["options"]["choices"];
+  /** Chips shown before "+N"; default 3. */
+  maxChips?: number;
+  labels?: Partial<MultiSelectLabels>;
+};
+
+/** A `multiSelect` cell stores the checked choice values in choice order; `[]` is empty. */
+export type MultiSelectValue = readonly string[];
+
+export const DEFAULT_LABELS: MultiSelectLabels = {
+  search: "Search",
+  noResults: "No matches",
+  selectedCount: (count) => `${count} selected`,
+};
+
+export const EMPTY_VALUE: MultiSelectValue = Object.freeze([]);
+export const MAX_TEXT_LENGTH = 10_000;
+export const MAX_ENTRIES = 1_000;
+const DEFAULT_MAX_CHIPS = 3;
+
+type Choice = ReturnType<typeof resolveSelectChoices>[number];
+type ChoiceIndex = { order: Map<string, number>; byValue: Map<string, Choice>; byLowerLabel: Map<string, Choice> };
+
+const indexes = new WeakMap<readonly Choice[], ChoiceIndex>();
+
+export const choicesOf = (options: MultiSelectOptions | undefined): readonly Choice[] => resolveSelectChoices(options?.choices);
+
+function indexOf(options: MultiSelectOptions | undefined): ChoiceIndex {
+  const choices = choicesOf(options);
+  let index = indexes.get(choices);
+  if (index) return index;
+  index = { order: new Map(), byValue: new Map(), byLowerLabel: new Map() };
+  choices.forEach((choice, position) => {
+    if (!index!.byValue.has(choice.value)) {
+      index!.byValue.set(choice.value, choice);
+      index!.order.set(choice.value, position);
+    }
+    const lower = choice.label.toLowerCase();
+    if (!index!.byLowerLabel.has(lower)) index!.byLowerLabel.set(lower, choice);
+  });
+  indexes.set(choices, index);
+  return index;
+}
+
+/** The stored values of a raw cell value: anything that is not an array reads as empty. */
+export function readValues(value: unknown): MultiSelectValue {
+  if (!Array.isArray(value) || value.length === 0) return EMPTY_VALUE;
+  return value.every((entry) => typeof entry === "string") ? (value as MultiSelectValue) : value.map(toSafeText);
+}
+
+export const choiceOf = (value: string, options: MultiSelectOptions | undefined): Choice | undefined => indexOf(options).byValue.get(value);
+
+export const labelOf = (value: string, options: MultiSelectOptions | undefined): string => choiceOf(value, options)?.label ?? value;
+
+export const isKnown = (value: string, options: MultiSelectOptions | undefined): boolean => indexOf(options).byValue.has(value);
+
+export function maxChipsOf(options: MultiSelectOptions | undefined): number {
+  const max = options?.maxChips;
+  return typeof max === "number" && Number.isInteger(max) && max >= 0 ? max : DEFAULT_MAX_CHIPS;
+}
+
+/** Each value once, known values in choice order, then unknown values in their own order. */
+export function canonicalValues(values: readonly string[], options: MultiSelectOptions | undefined): MultiSelectValue {
+  if (values.length === 0) return EMPTY_VALUE;
+  const { order } = indexOf(options);
+  const unique = [...new Set(values)];
+  const rank = (value: string) => order.get(value) ?? Number.MAX_SAFE_INTEGER;
+  return unique.map((value, i) => [value, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([value]) => value);
+}
+
+const needsQuotes = (text: string) => text === "" || text.includes(",") || text.includes('"') || text !== text.trim();
+
+/** The CSV field form of one entry: quoted with `""` for a quote when it is empty, holds `,` or `"`, or starts or ends with a space. */
+export const quoteField = (text: string): string => (needsQuotes(text) ? `"${text.replaceAll('"', '""')}"` : text);
+
+const resolveField = (field: string, index: ChoiceIndex): Choice | undefined => index.byValue.get(field) ?? index.byLowerLabel.get(field.toLowerCase());
+
+/** The label of `entry` when it reads back to `entry`, else the raw value: an empty label, or one that a value or an earlier label claims, would read as another choice. */
+function entryText(entry: string, options: MultiSelectOptions | undefined): string {
+  const label = labelOf(entry, options);
+  return label !== "" && resolveField(label, indexOf(options))?.value === entry ? label : entry;
+}
+
+export function valuesToText(value: unknown, options: MultiSelectOptions | undefined): string {
+  return readValues(value).map((entry) => quoteField(entryText(entry, options))).join(", ");
+}
+
+/** Splits `text` into its CSV fields in one pass; an unquoted field is trimmed and dropped when empty, a quoted one kept as written. */
+export function splitFields(text: string): string[] {
+  const fields: string[] = [];
+  let i = 0;
+  while (i <= text.length) {
+    while (text[i] === " ") i++;
+    if (text[i] === '"') {
+      let field = "";
+      i++;
+      for (;;) {
+        if (i >= text.length) throw new UnparseableTextError("an open quote");
+        if (text[i] === '"') {
+          if (text[i + 1] !== '"') break;
+          field += '"';
+          i += 2;
+        } else field += text[i++];
+      }
+      i++;
+      while (text[i] === " ") i++;
+      if (i < text.length && text[i] !== ",") throw new UnparseableTextError("text after a closing quote");
+      fields.push(field);
+    } else {
+      const end = text.indexOf(",", i);
+      const stop = end === -1 ? text.length : end;
+      const field = text.slice(i, stop).trim();
+      if (field !== "") fields.push(field);
+      i = stop;
+    }
+    if (fields.length > MAX_ENTRIES) throw new UnparseableTextError("too many entries");
+    if (i >= text.length) break;
+    i++;
+  }
+  return fields;
+}
+
+/** Reads `toText` output back: each entry resolves by value, then by label in any letter case; one unknown entry rejects the cell. `""` is the empty value. */
+export function textToValues(text: string, options: MultiSelectOptions | undefined): MultiSelectValue {
+  const trimmed = text.trim();
+  if (trimmed === "") return EMPTY_VALUE;
+  if (trimmed.length > MAX_TEXT_LENGTH) throw new UnparseableTextError("text too long");
+  const index = indexOf(options);
+  const values: string[] = [];
+  for (const field of splitFields(trimmed)) {
+    const choice = resolveField(field, index);
+    if (!choice) throw new UnparseableTextError("not a choice");
+    values.push(choice.value);
+  }
+  return canonicalValues(values, options);
+}

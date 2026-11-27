@@ -2,6 +2,7 @@
   "title": "Editing cells",
   "icon": "SquarePen",
   "pages": [
-    "lookup-options"
+    "lookup-options",
+    "multi-select-options"
   ]
 }

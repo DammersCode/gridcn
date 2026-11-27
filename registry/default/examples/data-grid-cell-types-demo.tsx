@@ -58,11 +58,11 @@ export const cellTypesDemoColumns = defineColumns<CellTypesDemoRow>()([
     type: "select",
     options: {
       choices: [
-        "Admin",
-        "User",
-        "Editor",
-        "Viewer",
-        "Manager",
+        { value: "Admin", label: "Admin", color: "var(--chart-1)" },
+        { value: "User", label: "User", color: "var(--chart-2)" },
+        { value: "Editor", label: "Editor", color: "var(--chart-3)" },
+        { value: "Viewer", label: "Viewer", color: "var(--chart-4)" },
+        { value: "Manager", label: "Manager", color: "var(--chart-5)" },
       ],
     },
     width: 55,

@@ -1,0 +1,53 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { multiSelectCellType, type MultiSelectValue } from "@/registry/default/blocks/data-grid-multi-select/data-grid-multi-select";
+
+type Ticket = { id: string; title: string; labels: MultiSelectValue };
+
+const columns = defineColumns<Ticket>()([
+  { id: "title", header: "Title", accessorKey: "title", width: 180, flex: 1 },
+  {
+    id: "labels",
+    header: "Labels",
+    accessorKey: "labels",
+    type: "multiSelect",
+    width: 260,
+    flex: 2,
+    options: {
+      choices: [
+        { value: "bug", label: "Bug", color: "var(--chart-1)" },
+        { value: "feature", label: "Feature", color: "var(--chart-2)" },
+        { value: "docs", label: "Docs", color: "var(--chart-3)" },
+        { value: "ui", label: "UI", color: "var(--chart-4)" },
+        { value: "perf", label: "Performance", color: "var(--chart-5)" },
+      ],
+    },
+  },
+]);
+
+const INITIAL: Ticket[] = [
+  { id: "t1", title: "Login button overlaps", labels: ["bug", "ui"] },
+  { id: "t2", title: "Export to PDF", labels: ["feature"] },
+  { id: "t3", title: "Slow first paint", labels: ["bug", "docs", "ui", "perf"] },
+  { id: "t4", title: "Write the setup guide", labels: [] },
+];
+
+/**
+ * A `multiSelect` column: double-click or press Enter on a Labels cell, type to filter, press Enter or click to check a label, and press
+ * Enter again to save. The third row shows three chips and "+1". Copy a cell and paste it into another to copy its labels.
+ */
+export default function DataGridMultiSelectDemo(): ReactNode {
+  const [data, setData] = useState<readonly Ticket[]>(INITIAL);
+  return (
+    <div className="h-[220px] w-full overflow-hidden rounded-md border border-border">
+      <DataGridProvider data={data} onDataChange={setData} columns={columns} getRowId={(row) => row.id} cellTypes={{ multiSelect: multiSelectCellType }}>
+        <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>
+    </div>
+  );
+}

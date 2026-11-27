@@ -49,6 +49,7 @@ const EXAMPLES = {
   "data-grid-pinned-rows-demo": dynamic(() => import("@/registry/default/examples/data-grid-pinned-rows-demo")),
   "data-grid-server-totals-demo": dynamic(() => import("@/registry/default/examples/data-grid-server-totals-demo")),
   "data-grid-lookup-demo": dynamic(() => import("@/registry/default/examples/data-grid-lookup-demo")),
+  "data-grid-multi-select-demo": dynamic(() => import("@/registry/default/examples/data-grid-multi-select-demo")),
   "data-grid-conditional-styling-demo": dynamic(() => import("@/registry/default/examples/data-grid-conditional-styling-demo")),
   "data-grid-styling-patterns-demo": dynamic(() => import("@/registry/default/examples/data-grid-styling-patterns-demo")),
   "data-grid-lazy-demo": dynamic(() => import("@/registry/default/examples/data-grid-lazy-demo")),

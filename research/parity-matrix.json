@@ -3765,6 +3765,60 @@
       "doc": "/docs/editing-cells/lookup-cell"
     },
     {
+      "id": "multi-select-cell",
+      "feature": "Multi-select cell",
+      "options": [],
+      "note": "Client match, sort, and header filter on local data, client pagination, and controlled filterState and sortState. The server modes need the app's own backend.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-cell-type.test.tsx",
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-editor.browser.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-editor.browser.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "Z": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-editor.browser.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "FS": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-cell-type.test.tsx"
+          ]
+        }
+      },
+      "doc": "/docs/editing-cells/multi-select-cell"
+    },
+    {
       "id": "server-query",
       "feature": "Server query layer (ORM adapters)",
       "options": [],
