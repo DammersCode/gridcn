@@ -87,7 +87,7 @@ function collectDistinctValues(state: DistinctValuesInput, columnId: string, exc
 function safeEntriesAt(entriesAt: (row: number) => readonly FilterValue[], row: number): readonly FilterValue[] {
   try {
     const entries = entriesAt(row);
-    return Array.isArray(entries) ? entries : [];
+    return Array.isArray(entries) ? (entries as readonly FilterValue[]) : [];
   } catch {
     return [];
   }
