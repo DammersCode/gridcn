@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { isComposingKey } from "../interaction/is-composing-key";
 import { toSafeText } from "./safe-text";
 import { UnparseableTextError } from "./safe-from-text";
 import {
@@ -109,10 +110,14 @@ function SelectCell({ value, options }: CellRenderProps<unknown, string | null, 
   return <CellSpan text={choice?.label ?? key} />;
 }
 
+const OPEN_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
+
 /** Opens on mount; picking an option commits immediately (no separate confirm step). */
-function SelectEditor({ value, options, onChange, commit, cancel, column, rejectionCount }: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
+function SelectEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount }: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
   const [open, setOpen] = useState(true);
   const committed = useCommitGuard();
+  const cancelled = useCommitGuard();
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
   const lastRejectionCount = useRef(rejectionCount ?? 0);
@@ -120,6 +125,27 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, reject
     if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
     lastRejectionCount.current = rejectionCount ?? 0;
   }, [rejectionCount, committed]);
+
+  // A pick closes the list and the grid focuses the cell, so while the edit waits on a validation or holds a rejected pick, the cell's keys are this editor's.
+  useEffect(() => {
+    const cell = open ? null : triggerRef.current?.closest<HTMLElement>('[role="gridcell"]');
+    if (!cell) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isComposingKey(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Escape") {
+        if (!(pending ? cancelled : committed).tryCommit()) return;
+        // the edit ends here, so the grid must not read this Escape as its own cancel of the selection
+        event.stopPropagation();
+        cancel();
+      } else if (!pending && OPEN_KEYS.has(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(true);
+      }
+    };
+    cell.addEventListener("keydown", onKeyDown);
+    return () => cell.removeEventListener("keydown", onKeyDown);
+  }, [open, pending, cancel, cancelled, committed]);
 
   return (
     <Select
@@ -136,7 +162,10 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, reject
         commit({ dx: 0, dy: 0 });
       }}
     >
-      <SelectTrigger aria-label={columnLabelText(column)} className="size-full justify-start rounded-[inherit] border-none p-0 text-sm shadow-none outline-none focus-visible:ring-0 [&_svg]:hidden">
+      <SelectTrigger
+        ref={triggerRef}
+        aria-label={columnLabelText(column)}
+        className="size-full justify-start rounded-[inherit] border-none p-0 text-sm shadow-none outline-none focus-visible:ring-0 [&_svg]:hidden">
         <SelectValue placeholder="" />
       </SelectTrigger>
       <SelectContent data-grid-cell-editor="">

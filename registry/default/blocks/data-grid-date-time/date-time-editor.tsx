@@ -3,10 +3,10 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCommitGuard, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
-import { dayParts } from "./zoned-time";
+import { dayParts, pad } from "./zoned-time";
 
 // react-day-picker and date-fns load on the first editor open, not with every grid
 const Calendar = lazy(() => import("./date-time-calendar"));
@@ -23,8 +23,6 @@ function calendarDay(draft: string): Date | undefined {
   return local;
 }
 
-const pad = (n: number, width = 2) => String(n).padStart(width, "0");
-
 /** The draft with its day replaced by the picked one; the time stays, `00:00` when the draft has none. */
 function withPickedDay(draft: string, picked: Date): string {
   const day = `${pad(picked.getFullYear(), 4)}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}`;
@@ -32,7 +30,7 @@ function withPickedDay(draft: string, picked: Date): string {
   return `${day} ${time === "" ? "00:00" : time}`;
 }
 
-/** Keeps Tab in the popup: Shift+Tab on the first control or the popup goes to the last control, and Tab on the last goes to the first; a lone control keeps the browser's Tab. */
+/** Keeps Tab in the popup: Shift+Tab on the first control or the popup goes to the last control, and Tab on the last goes to the first; a lone input, before the calendar loads, keeps the focus. */
 function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   if (event.key !== "Tab" || isComposingKey(event)) return;
   const popup = event.currentTarget;
@@ -41,7 +39,7 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   const last = controls.at(-1);
   if (!first || !last) return;
   const active = document.activeElement;
-  const target = event.shiftKey ? (active === first || active === popup ? last : null) : active === last && last !== first ? first : null;
+  const target = event.shiftKey ? (active === first || active === popup ? last : null) : active === last ? first : null;
   if (!target) return;
   event.preventDefault();
   target.focus({ preventScroll: true });
@@ -64,13 +62,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
     lastRejectionCount.current = rejectionCount ?? 0;
   }, [rejectionCount, committed]);
 
-  useEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    const end = el.value.length;
-    el.setSelectionRange(end, end);
-  }, []);
+  useSeedFocus(inputRef, initialText);
 
   const commitDraft = () => {
     let next: string | null;

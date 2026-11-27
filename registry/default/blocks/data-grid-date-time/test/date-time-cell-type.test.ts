@@ -94,9 +94,12 @@ describe("dateTime display and text forms", () => {
     expect(display(null, berlin)).toBe("");
   });
 
+  // the warning is once per zone and module, so a retry or a repeat takes a zone of its own
+  let badZoneRun = 0;
+
   it("shows the ISO text for an invalid zone and warns once", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const options = { timeZone: "Mars/Olympus" };
+    const options = { timeZone: `Mars/Olympus-${++badZoneRun}` };
     expect(display("2026-11-27T13:30:00.000Z", options)).toBe("2026-11-27T13:30:00.000Z");
     expect(display("2026-11-28T13:30:00.000Z", options)).toBe("2026-11-28T13:30:00.000Z");
     expect(warn).toHaveBeenCalledTimes(1);
@@ -105,7 +108,7 @@ describe("dateTime display and text forms", () => {
 
   it("warns once about an invalid zone that refuses zone-less text, also on a column with no values", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const options = { timeZone: "Europe/Berln" };
+    const options = { timeZone: `Europe/Berln-${++badZoneRun}` };
     expect(() => dateTimeCellType.fromText!("2026-01-01 10:00", options)).toThrow("unknown time zone");
     expect(() => dateTimeCellType.fromText!("2026-01-02", options)).toThrow("unknown time zone");
     expect(warn).toHaveBeenCalledTimes(1);

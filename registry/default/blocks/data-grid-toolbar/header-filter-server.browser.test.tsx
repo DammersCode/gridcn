@@ -124,6 +124,42 @@ describe("DataGridHeaderFilter with fetchFilterValues", () => {
     expect(getApi().getState().filterState).toEqual([]);
   });
 
+  it("edits each top-level set row on a toggle and keeps the values the list never showed", async () => {
+    const getApi = await renderGrid(serverValues, [
+      { columnId: "city", operator: "isAnyOf", value: ["Berlin", "Paris", "Madrid"] },
+      { columnId: "city", operator: "isNoneOf", value: ["Rome", "Oslo"] },
+    ]);
+    await open("city");
+    await vi.waitFor(() => expect(status()).toBe("2 of 4 selected"));
+    await userEvent.click(document.querySelectorAll<HTMLElement>(`${gridAttrSelector("headerFilterPopup")} [role="option"]`)[1]!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([
+      expect.objectContaining({ columnId: "city", operator: "isAnyOf", value: ["Berlin", "Paris", "Madrid", "Bonn"] }),
+      expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Rome", "Oslo"] }),
+    ]);
+  });
+
+  it("edits each top-level set row on a toggle over the loaded rows of filterMode server, and keeps the values they lack", async () => {
+    const getApi = await renderGrid(
+      undefined as unknown as FetchFilterValues,
+      [
+        { columnId: "city", operator: "isAnyOf", value: ["Berlin", "Bonn", "Madrid"] },
+        { columnId: "city", operator: "isNoneOf", value: ["Oslo"] },
+      ],
+      "server",
+    );
+    await open("city");
+    await vi.waitFor(() => expect(optionLabels()).toEqual(["Berlin", "Bonn"]));
+    await userEvent.click(document.querySelectorAll<HTMLElement>(`${gridAttrSelector("headerFilterPopup")} [role="option"]`)[1]!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([
+      expect.objectContaining({ columnId: "city", operator: "isAnyOf", value: ["Berlin", "Bonn", "Madrid"] }),
+      expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Oslo", "Bonn"] }),
+    ]);
+  });
+
   it("never asks the provider for a column with declared choices", async () => {
     const fetchFilterValues = vi.fn<FetchFilterValues>(async () => ({ values: [] }));
     await renderGrid(fetchFilterValues);

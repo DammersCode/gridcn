@@ -12,7 +12,12 @@ import { displayText } from "./display-text";
 import { createFormatterCache, formatKey } from "./formatter-cache";
 import { compareNumbers } from "../sort-filter/builtin-compare";
 
+type NumberOptions = GridCellTypes["number"]["options"];
+
 const IMPLIED_NUMBER_FORMAT: Intl.NumberFormatOptions = {};
+
+/** The column's format; a locale alone implies the default grouped format. */
+const columnFormat = (options?: NumberOptions): Intl.NumberFormatOptions | undefined => options?.format ?? (options?.locale ? IMPLIED_NUMBER_FORMAT : undefined);
 
 const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
@@ -30,7 +35,7 @@ function normalizeNumberText(text: string): string {
 }
 
 /** Clamps a parsed number into the column's configured min/max, if any. */
-function clampNumber(value: number, options?: GridCellTypes["number"]["options"]): number {
+function clampNumber(value: number, options?: NumberOptions): number {
   let clamped = value;
   if (options?.min !== undefined) clamped = Math.max(clamped, options.min);
   if (options?.max !== undefined) clamped = Math.min(clamped, options.max);
@@ -44,7 +49,7 @@ function shiftDecimal(value: number, places: number): number {
 }
 
 /** Rounds to the column's configured decimal precision, if any; never returns `-0`. */
-function roundToDecimals(value: number, options?: GridCellTypes["number"]["options"]): number {
+function roundToDecimals(value: number, options?: NumberOptions): number {
   if (options?.decimals === undefined || !Number.isFinite(value)) return value;
   const rounded = shiftDecimal(Math.round(shiftDecimal(value, options.decimals)), -options.decimals);
   return rounded === 0 ? 0 : rounded;
@@ -65,7 +70,7 @@ function boundToDecimals(bound: number, decimals: number, inward: (n: number) =>
 }
 
 /** Clamps into min/max, pulling each bound inward to the column's decimals so the result never exceeds it. */
-function clampToDecimals(value: number, options: GridCellTypes["number"]["options"], decimals: number): number {
+function clampToDecimals(value: number, options: NumberOptions, decimals: number): number {
   let clamped = value;
   if (options?.min !== undefined) clamped = Math.max(clamped, boundToDecimals(options.min, decimals, Math.ceil));
   if (options?.max !== undefined) clamped = Math.min(clamped, boundToDecimals(options.max, decimals, Math.floor));
@@ -85,6 +90,8 @@ function getNumberFormatter(format: Intl.NumberFormatOptions, locale: string, de
   lastFormatterOf.set(format, { locale, decimals, formatter });
   return formatter;
 }
+
+const formatterOf = (format: Intl.NumberFormatOptions, options?: NumberOptions) => getNumberFormatter(format, options?.locale ?? "en-US", options?.decimals);
 
 function buildNumberFormatter(format: Intl.NumberFormatOptions, locale: string, decimals: number | undefined): Intl.NumberFormat | null {
   return cachedNumberFormatter(`${locale}|${decimals ?? ""}|${formatKey(format)}`, () => {
@@ -137,9 +144,22 @@ const MAX_AFFIXED_TEXT = 64;
 
 type ColumnAffixes = { symbol: string | null; code: string | null; percent: string | null; group: string | null; decimal: string; number: RegExp };
 
+type AffixKind = "currency" | "percent";
+
 const affixesOf = new WeakMap<Intl.NumberFormat, ColumnAffixes>();
 
-const normalizeSpacesAndMinus = (text: string) => text.replace(/[\u00a0\u202f]/g, " ").replaceAll("\u2212", "-");
+const BIDI_MARKS = /[\u200e\u200f\u061c]/g;
+
+/** Drops the bidi marks Intl writes around signs and affixes in he, ar, and fa; a mark between the first and the last digit stays, so that text is refused. */
+function dropOuterBidiMarks(text: string): string {
+  const first = text.search(/\d/);
+  if (first === -1) return text.replace(BIDI_MARKS, "");
+  let last = text.length - 1;
+  while (last > first && !/\d/.test(text.charAt(last))) last--;
+  return text.slice(0, first).replace(BIDI_MARKS, "") + text.slice(first, last + 1) + text.slice(last + 1).replace(BIDI_MARKS, "");
+}
+
+const normalizeSpacesAndMinus = (text: string) => dropOuterBidiMarks(text).replace(/[\u00a0\u202f]/g, " ").replaceAll("\u2212", "-");
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -170,58 +190,65 @@ function columnAffixes(formatter: Intl.NumberFormat, format: Intl.NumberFormatOp
 }
 
 /** Parses text that carries the column's own currency or percent affix with the locale's separators; `null` when no affix is present. */
-function parseAffixedNumber(text: string, options?: GridCellTypes["number"]["options"]): number | null {
-  const format = options?.format ?? (options?.locale ? IMPLIED_NUMBER_FORMAT : undefined);
+function parseAffixedNumber(text: string, options?: NumberOptions): number | null {
+  const format = columnFormat(options);
   if (!format || text.length > MAX_AFFIXED_TEXT) return null;
-  const formatter = getNumberFormatter(format, options?.locale ?? "en-US", options?.decimals);
+  const formatter = formatterOf(format, options);
   if (!formatter) return null;
   const affixes = columnAffixes(formatter, format);
   let rest = normalizeSpacesAndMinus(text).trim();
   let sign = "";
-  let currency = false;
-  let percent = false;
   const takeSign = () => {
     if (sign === "" && (rest.startsWith("-") || rest.startsWith("+"))) {
       sign = rest.charAt(0);
       rest = rest.slice(1);
     }
   };
-  const takeAffix = (atEnd: boolean) => {
+  /** Strips one affix of a kind other than `taken` at the start or the end, and names its kind. */
+  const takeAffix = (atEnd: boolean, taken: AffixKind | null): AffixKind | null => {
     const edge = (length: number) => (atEnd ? rest.slice(rest.length - length) : rest.slice(0, length));
     const strip = (length: number) => {
       rest = atEnd ? rest.slice(0, rest.length - length).trimEnd() : rest.slice(length).trimStart();
-      return true;
     };
-    if (!currency) {
-      if (affixes.symbol && edge(affixes.symbol.length) === affixes.symbol) return (currency = strip(affixes.symbol.length));
-      if (affixes.code && edge(affixes.code.length).toUpperCase() === affixes.code) return (currency = strip(affixes.code.length));
+    if (taken !== "currency") {
+      if (affixes.symbol && edge(affixes.symbol.length) === affixes.symbol) {
+        strip(affixes.symbol.length);
+        return "currency";
+      }
+      if (affixes.code && edge(affixes.code.length).toUpperCase() === affixes.code) {
+        strip(affixes.code.length);
+        return "currency";
+      }
     }
-    if (!percent && affixes.percent && edge(affixes.percent.length) === affixes.percent) return (percent = strip(affixes.percent.length));
-    return false;
+    if (taken !== "percent" && affixes.percent && edge(affixes.percent.length) === affixes.percent) {
+      strip(affixes.percent.length);
+      return "percent";
+    }
+    return null;
   };
   takeSign();
-  if (takeAffix(false)) takeSign();
-  takeAffix(true);
-  if (!currency && !percent) return null;
+  const leading = takeAffix(false, null);
+  if (leading) takeSign();
+  const trailing = takeAffix(true, leading);
+  if (!leading && !trailing) return null;
+  const percent = leading === "percent" || trailing === "percent";
   if (!affixes.number.test(rest)) throw new UnparseableTextError(`"${text}" is not a number`);
   const plain = (affixes.group ? rest.replaceAll(affixes.group, "") : rest).replace(affixes.decimal, ".");
   const parsed = Number(`${sign}${plain}`);
   return percent ? shiftDecimal(parsed, -2) : parsed;
 }
 
-function NumberCell({ value, options }: CellRenderProps<unknown, number | null, GridCellTypes["number"]["options"]>) {
+function NumberCell({ value, options }: CellRenderProps<unknown, number | null, NumberOptions>) {
   return <CellSpan text={displayText(numberCellType, value, options)} />;
 }
 
-function parseDraft(draft: string, options?: GridCellTypes["number"]["options"]): number | null {
+function parseDraft(draft: string, options?: NumberOptions): number | null {
   try {
     return numberCellType.fromText(draft, options);
   } catch {
     return null;
   }
 }
-
-type NumberOptions = GridCellTypes["number"]["options"];
 
 /** Rounds to `decimals` and clamps to min/max, the last step of every parse. */
 function fitToColumn(value: number, options?: NumberOptions): number {
@@ -245,9 +272,17 @@ function percentDraftOf(text: string): string {
   return `${sign}${digits.slice(0, point).replace(/^0+(?=\d)/, "")}${rest === "" ? "" : `.${rest}`}`;
 }
 
-/** A percent draft in stored units: a draft with `%` reads through the column format, a bare one moves two places left before the round and clamp. */
+/** True when the draft holds the percent sign of the column's format, such as `٪` in ar-SA. */
+function hasColumnPercentSign(draft: string, options?: NumberOptions): boolean {
+  const format = columnFormat(options);
+  const formatter = format && formatterOf(format, options);
+  const sign = formatter ? columnAffixes(formatter, format).percent : null;
+  return sign !== null && draft.includes(sign);
+}
+
+/** A percent draft in stored units: a draft with `%` or the column's percent sign reads through the column format, a bare one moves two places left before the round and clamp. */
 function fromPercentDraft(draft: string, options?: NumberOptions): number | null {
-  if (draft.includes("%")) return numberCellType.fromText(draft, options);
+  if (draft.includes("%") || hasColumnPercentSign(draft, options)) return numberCellType.fromText(draft, options);
   const parsed = numberCellType.fromText(draft, undefined);
   return parsed === null ? null : fitToColumn(shiftDecimal(parsed, -2), options);
 }
@@ -271,15 +306,31 @@ function percentStepOptions(options: NumberOptions): NumberOptions {
   return points;
 }
 
-function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTypes["number"]["options"]>) {
+/** `base` one step up or down, clamped to min/max and rounded to `decimals`. */
+function steppedValue(base: number, up: boolean, stepOptions?: NumberOptions): number {
+  const configuredStep = stepOptions?.step ?? 1;
+  const step = stepOptions?.decimals !== undefined ? Math.max(configuredStep, 10 ** -stepOptions.decimals) : configuredStep;
+  const raw = base + (up ? step : -step);
+  if (stepOptions?.decimals !== undefined) return clampToDecimals(roundToDecimals(raw, stepOptions), stepOptions, stepOptions.decimals);
+  const clamped = clampNumber(raw, stepOptions);
+  if (clamped !== raw) return clamped;
+  // float drift (0.1 + 0.2) rounds away at the finer of the draft's and the step's precision
+  return Number(raw.toFixed(Math.max(decimalPlaces(base), decimalPlaces(step))));
+}
+
+function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptions>) {
   const { value, options, pending } = props;
   const percent = options?.editAsPercent === true;
   // seed with `toText` so `decimals` rounding matches; `format` stays display-only
   const toDraft = (draftValue: number | null) => (percent ? percentDraftOf(numberCellType.toText(draftValue, options)) : numberCellType.toText(draftValue, options));
   const { bindings, setDraft } = useCellEditorDraft(props, {
     toDraft,
-    // an untouched percent draft keeps the value, so the trip through percentage points never rewrites it
-    toValue: (draft) => (!percent ? numberCellType.fromText(draft, options) : draft === toDraft(value) ? value : fromPercentDraft(draft, options)),
+    toValue: (draft) => {
+      if (!percent) return numberCellType.fromText(draft, options);
+      // an untouched percent draft keeps the value, so the trip through percentage points never rewrites it
+      if (draft === toDraft(value)) return value;
+      return fromPercentDraft(draft, options);
+    },
   });
   const { ref, onKeyDown, ...rest } = bindings;
   const stepOptions = percent && options ? percentStepOptions(options) : options;
@@ -307,18 +358,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTyp
         const base = stepBase(rest.value);
         if (base === null) return;
         e.preventDefault();
-        const configuredStep = stepOptions?.step ?? 1;
-        const step = stepOptions?.decimals !== undefined ? Math.max(configuredStep, 10 ** -stepOptions.decimals) : configuredStep;
-        const raw = base + (e.key === "ArrowUp" ? step : -step);
-        const clamped = clampNumber(raw, stepOptions);
-        // float drift (0.1 + 0.2) rounds away at the finer of the draft's and the step's precision
-        const next =
-          stepOptions?.decimals !== undefined
-            ? clampToDecimals(roundToDecimals(raw, stepOptions), stepOptions, stepOptions.decimals)
-            : clamped === raw
-              ? Number(raw.toFixed(Math.max(decimalPlaces(base), decimalPlaces(step))))
-              : clamped;
-        setDraft(String(next));
+        setDraft(String(steppedValue(base, e.key === "ArrowUp", stepOptions)));
       }}
       className={cn(CELL_INPUT_CLASS, "[text-align:inherit] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
     />
@@ -326,7 +366,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTyp
 }
 
 /** `number`: comma-decimal and grouped-thousands parse that rejects ambiguous or non-numeric text, min/max clamp, decimals rounding, plain `String()` serialization; `options.format` (implied as `{}` by `options.locale` alone) renders locale formatting — copy, export, and the editor seed keep the raw value, and `fromText` also reads text with the column's own currency or percent sign in the locale's separators. */
-export const numberCellType: CellType<unknown, number | null, GridCellTypes["number"]["options"]> = {
+export const numberCellType: CellType<unknown, number | null, NumberOptions> = {
   Cell: NumberCell,
   Editor: NumberEditor,
   numeric: true,
@@ -338,15 +378,14 @@ export const numberCellType: CellType<unknown, number | null, GridCellTypes["num
   },
   toDisplayText: (value, options) => {
     if (value == null) return "";
-    // a locale alone implies the default grouped format
-    const format = options?.format ?? (options?.locale ? IMPLIED_NUMBER_FORMAT : undefined);
+    const format = columnFormat(options);
     if (format && isDecimalText(value)) {
-      const formatter = getNumberFormatter(format, options?.locale ?? "en-US", options?.decimals);
+      const formatter = formatterOf(format, options);
       const rounded = options?.decimals === undefined ? value : (roundDecimalText(value, options.decimals) as Intl.StringNumericLiteral);
       return formatter ? formatter.format(rounded) : numberCellType.toText(value, options);
     }
     if (!format || typeof value !== "number") return numberCellType.toText(value, options);
-    const formatter = getNumberFormatter(format, options?.locale ?? "en-US", options?.decimals);
+    const formatter = formatterOf(format, options);
     return formatter ? formatter.format(roundToDecimals(value, options)) : numberCellType.toText(value, options);
   },
   fromText: (text, options) => {

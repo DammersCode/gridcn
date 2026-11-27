@@ -156,7 +156,7 @@ describe("multiSelect equality, sort, and filter", () => {
     const pool: MultiSelectValue[] = [["Bug"], ["Bug", "ui"], ["docs", "pad"], ["ui"], [], ["quote", "docs"], ["legacy"]];
     const values = Array.from({ length: 100_000 }, (_, i) => pool[(i * 7919) % pool.length]!);
     const ms = bestMs(() => values.map((_, i) => i).sort((a, b) => type.compare!(values[a]!, values[b]!, options)), 3);
-    // The 3-column sort budget of the view-index perf test; an O(n) lookup per compare would blow past it.
+    // Measured about 100 ms locally (best of 3); an O(n) lookup per compare would blow past the 10x headroom.
     expect(ms).toBeLessThan(1000 * ciFactor(2));
   });
 

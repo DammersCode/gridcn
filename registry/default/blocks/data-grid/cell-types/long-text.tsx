@@ -5,6 +5,7 @@ import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "
 import { CellSpan } from "./cell-span";
 import { TEXT_FILTER_OPERATORS } from "./capabilities";
 import { useCommitGuard } from "../interaction/use-commit-guard";
+import { focusIsFree } from "../interaction/focus-is-free";
 import { useCellTextInsets } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { columnLabelText } from "../columns/column-format-helpers";
@@ -43,10 +44,19 @@ function LongTextEditor({
 
   // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
   const lastRejectionCount = useRef(rejectionCount ?? 0);
+  // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes.
+  const reopenFocus = useRef<boolean | null>(null);
   useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
+    if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
+      committed.reset();
+      // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
+      if (!open) {
+        reopenFocus.current = focusIsFree(triggerRef.current);
+        setOpen(true);
+      }
+    }
     lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
+  }, [rejectionCount, committed, open, triggerRef]);
 
   // The portal commits its content one render after mount; a mount effect would read a null ref.
   const setTextareaRef = useCallback((el: HTMLTextAreaElement | null) => {
@@ -55,6 +65,7 @@ function LongTextEditor({
     // first line sits on the display text, so opening the editor moves nothing
     const { start, top } = measure();
     el.style.padding = `${Math.min(top, MAX_EDITOR_PAD_TOP)}px ${start}px`;
+    if (reopenFocus.current === false) return;
     el.focus({ preventScroll: true });
     const end = el.value.length;
     el.setSelectionRange(end, end);
@@ -85,6 +96,7 @@ function LongTextEditor({
         }
         setOpen(next);
         if (!next) {
+          reopenFocus.current = null;
           // Escape cancels the edit; any other close (outside press) commits the draft.
           // commitValue owns the one-shot guard; cancel is idempotent.
           if (details.reason === "escape-key") cancel();

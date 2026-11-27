@@ -388,6 +388,11 @@
                "target": "components/data-grid/interaction/use-seed-focus.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/interaction/focus-is-free.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/interaction/focus-is-free.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/is-dev.ts",
                "type": "registry:component",
                "target": "components/data-grid/is-dev.ts"
@@ -1549,6 +1554,11 @@
                "path": "registry/default/blocks/data-grid-date-time/date-time-model.ts",
                "type": "registry:component",
                "target": "components/data-grid-date-time/date-time-model.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-date-time/date-time-filter.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-date-time/date-time-filter.ts"
             },
             {
                "path": "registry/default/blocks/data-grid-date-time/zoned-time.ts",

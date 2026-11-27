@@ -2,7 +2,7 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
-import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -53,6 +53,15 @@ const combobox = () => document.querySelector<HTMLInputElement>('[role="combobox
 const option = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent === name)!;
 const written = (spy: { mock: { calls: unknown[][] } }, index = 0) => (spy.mock.calls[0]?.[0] as Row[] | undefined)?.[index]?.tags;
 
+/** A touch tap as the browser sends it: pointer events with pointerType touch, then the click. */
+function tap(target: HTMLElement) {
+  const box = target.getBoundingClientRect();
+  const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+  target.dispatchEvent(new PointerEvent("pointerdown", init));
+  target.dispatchEvent(new PointerEvent("pointerup", init));
+  target.click();
+}
+
 async function openEditor(rowIndex = 0) {
   await userEvent.dblClick(tagCells()[rowIndex]!);
   await expect.poll(combobox).not.toBeNull();
@@ -70,6 +79,17 @@ describe("multiSelect editor", () => {
     expect(cell.querySelector(".sr-only")?.textContent).toBe("Docs");
     expect(tagCells()[3]!.textContent).toContain("legacy");
     expect(tagCells()[2]!.textContent).toBe("");
+  });
+
+  it("writes the +N indicator through the moreCount label", async () => {
+    await setup({ columns: [{ ...columns[1]!, options: { ...options, labels: { moreCount: (count: number) => `و${count}` } } }] });
+    expect([...tagCells()[0]!.querySelectorAll<HTMLElement>("[aria-hidden]")].some((el) => el.textContent === "و1")).toBe(true);
+  });
+
+  it("names the hidden labels in the title of the +N indicator", async () => {
+    await setup({ columns: [{ ...columns[1]!, options: { ...options, maxChips: 1 } }] });
+    const more = [...tagCells()[0]!.querySelectorAll<HTMLElement>("[aria-hidden]")].find((el) => el.textContent === "+2")!;
+    expect(more.title).toBe("UI, Docs");
   });
 
   it("wires combobox, multiselectable listbox, options, and the status line", async () => {
@@ -131,6 +151,15 @@ describe("multiSelect editor", () => {
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
     expect(written(onDataChange, 2)).toEqual(["docs"]);
+  });
+
+  it("a touch tap toggles an option, keeps the popover open, and keeps the focus in the combobox", async () => {
+    await setup();
+    await openEditor(2);
+    tap(option("Perf"));
+    await expect.poll(() => option("Perf").getAttribute("aria-selected")).toBe("true");
+    expect(combobox()).not.toBeNull();
+    expect(document.activeElement).toBe(combobox());
   });
 
   it("lists an unknown stored value so it can be unchecked", async () => {
@@ -222,6 +251,21 @@ describe("multiSelect editor", () => {
     const chip = cell.querySelector('[data-slot="choice-chip"]')!;
     const padding = parseFloat(getComputedStyle(cell).paddingRight);
     expect(cell.getBoundingClientRect().right - padding - chip.getBoundingClientRect().right).toBeLessThan(2);
+  });
+
+  it("starts the chips at the right edge and puts +N at their visual end in a right-to-left page", async () => {
+    document.documentElement.dir = "rtl";
+    try {
+      await setup();
+      const cell = tagCells()[0]!;
+      const chips = [...cell.querySelectorAll('[data-slot="choice-chip"]')].map((chip) => chip.getBoundingClientRect());
+      const more = [...cell.querySelectorAll<HTMLElement>("[aria-hidden]")].find((el) => el.textContent === "+1")!.getBoundingClientRect();
+      expect(cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight) - chips[0]!.right).toBeLessThan(2);
+      expect(chips[1]!.right).toBeLessThanOrEqual(chips[0]!.left);
+      expect(more.right).toBeLessThanOrEqual(chips[1]!.left);
+    } finally {
+      document.documentElement.dir = "";
+    }
   });
 
   it("a click outside commits the toggles", async () => {
@@ -364,15 +408,16 @@ describe("multiSelect writes through the grid", () => {
   it("re-arms the editor after a rejected commit, so a fixed list commits", async () => {
     const onDataChange = vi.fn();
     const limited: readonly ColumnDef<Row, unknown>[] = [{ ...columns[1]!, validate: (value: unknown) => ((value as string[]).length > 3 ? "At most 3" : null) }];
+    const apiRef: { current: DataGridApi<Row> | null } = { current: null };
     await render(
       <div style={{ width: 420, height: 300 }}>
-        <DataGrid data={rows} columns={limited} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+        <DataGrid ref={apiRef} data={rows} columns={limited} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
       </div>,
     );
     await openEditor();
     await userEvent.click(option("Perf"));
     await userEvent.keyboard("{Enter}");
-    await new Promise((r) => setTimeout(r, 100));
+    await expect.poll(() => apiRef.current?.store.getState().editingError).toBe("At most 3");
     expect(onDataChange).not.toHaveBeenCalled();
     expect(combobox()).not.toBeNull();
     await userEvent.click(option("Perf"));

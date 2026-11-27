@@ -1,7 +1,7 @@
 "use client";
 
 import { ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { choiceOf, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
+import { choiceOf, DEFAULT_LABELS, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
 
 /** The chips of a cell; also the trigger of the editor. */
 export function MultiSelectChips({ value, options }: { value: unknown; options?: MultiSelectOptions }) {
@@ -9,6 +9,7 @@ export function MultiSelectChips({ value, options }: { value: unknown; options?:
   if (values.length === 0) return null;
   const shown = values.slice(0, maxChipsOf(options));
   const hidden = values.slice(shown.length);
+  const hiddenLabels = hidden.map((entry) => labelOf(entry, options)).join(", ");
   return (
     // An inline box follows a text alignment class of the cell.
     <span className="block w-full min-w-0">
@@ -19,10 +20,10 @@ export function MultiSelectChips({ value, options }: { value: unknown; options?:
         })}
         {hidden.length > 0 && (
           <>
-            <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
-              +{hidden.length}
+            <span aria-hidden title={hiddenLabels} className="shrink-0 text-xs text-muted-foreground">
+              {(options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount)(hidden.length)}
             </span>
-            <span className="sr-only">{hidden.map((entry) => labelOf(entry, options)).join(", ")}</span>
+            <span className="sr-only">{hiddenLabels}</span>
           </>
         )}
       </span>

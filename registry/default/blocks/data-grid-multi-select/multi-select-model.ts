@@ -1,12 +1,14 @@
 import type { GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
 import { resolveSelectChoices, toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
-/** Text the editor shows; each field falls back to English. */
+/** Text the editor and the cell show; each field falls back to English. */
 export type MultiSelectLabels = {
   search: string;
   noResults: string;
   /** Receives the number of checked values. */
   selectedCount: (count: number) => string;
+  /** The indicator after `maxChips`; receives the number of values the cell hides. Default `+n`. */
+  moreCount: (count: number) => string;
 };
 
 /** Column `options` of the `multiSelect` cell type. */
@@ -25,6 +27,7 @@ export const DEFAULT_LABELS: MultiSelectLabels = {
   search: "Search",
   noResults: "No matches",
   selectedCount: (count) => `${count} selected`,
+  moreCount: (count) => `+${count}`,
 };
 
 export const EMPTY_VALUE: MultiSelectValue = Object.freeze([]);
@@ -39,7 +42,7 @@ const indexes = new WeakMap<readonly Choice[], ChoiceIndex>();
 
 export const choicesOf = (options: MultiSelectOptions | undefined): readonly Choice[] => resolveSelectChoices(options?.choices);
 
-function indexOf(options: MultiSelectOptions | undefined): ChoiceIndex {
+function choiceIndexOf(options: MultiSelectOptions | undefined): ChoiceIndex {
   const choices = choicesOf(options);
   const cached = indexes.get(choices);
   if (cached) return cached;
@@ -62,11 +65,11 @@ export function readValues(value: unknown): MultiSelectValue {
   return value.every((entry) => typeof entry === "string") ? (value as MultiSelectValue) : value.map(toSafeText);
 }
 
-export const choiceOf = (value: string, options: MultiSelectOptions | undefined): Choice | undefined => indexOf(options).byValue.get(value);
+export const choiceOf = (value: string, options: MultiSelectOptions | undefined): Choice | undefined => choiceIndexOf(options).byValue.get(value);
 
 export const labelOf = (value: string, options: MultiSelectOptions | undefined): string => choiceOf(value, options)?.label ?? value;
 
-export const isKnown = (value: string, options: MultiSelectOptions | undefined): boolean => indexOf(options).byValue.has(value);
+export const isKnown = (value: string, options: MultiSelectOptions | undefined): boolean => choiceIndexOf(options).byValue.has(value);
 
 export function maxChipsOf(options: MultiSelectOptions | undefined): number {
   const max = options?.maxChips;
@@ -76,7 +79,7 @@ export function maxChipsOf(options: MultiSelectOptions | undefined): number {
 /** Each value once, known values in choice order, then unknown values in their own order. */
 export function canonicalValues(values: readonly string[], options: MultiSelectOptions | undefined): MultiSelectValue {
   if (values.length === 0) return EMPTY_VALUE;
-  const { order } = indexOf(options);
+  const { order } = choiceIndexOf(options);
   const unique = [...new Set(values)];
   const rank = (value: string) => order.get(value) ?? Number.MAX_SAFE_INTEGER;
   return unique.map((value, i) => [value, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([value]) => value);
@@ -92,11 +95,25 @@ const resolveField = (field: string, index: ChoiceIndex): Choice | undefined => 
 /** The label of `entry` when it reads back to `entry`, else the raw value: an empty label, or one that a value or an earlier label claims, would read as another choice. */
 function entryText(entry: string, options: MultiSelectOptions | undefined): string {
   const label = labelOf(entry, options);
-  return label !== "" && resolveField(label, indexOf(options))?.value === entry ? label : entry;
+  return label !== "" && resolveField(label, choiceIndexOf(options))?.value === entry ? label : entry;
 }
 
 export function valuesToText(value: unknown, options: MultiSelectOptions | undefined): string {
   return readValues(value).map((entry) => quoteField(entryText(entry, options))).join(", ");
+}
+
+/** The quoted field that opens at `start`, with `""` read as `"`, and the index after its closing quote. */
+function readQuotedField(text: string, start: number): { field: string; end: number } {
+  let field = "";
+  let i = start + 1;
+  for (;;) {
+    if (i >= text.length) throw new UnparseableTextError("an open quote");
+    if (text[i] === '"') {
+      if (text[i + 1] !== '"') return { field, end: i + 1 };
+      field += '"';
+      i += 2;
+    } else field += text[i++];
+  }
 }
 
 /** Splits `text` into its CSV fields in one pass; an unquoted field is trimmed and dropped when empty, a quoted one kept as written. */
@@ -106,20 +123,11 @@ export function splitFields(text: string): string[] {
   while (i <= text.length) {
     while (text[i] === " ") i++;
     if (text[i] === '"') {
-      let field = "";
-      i++;
-      for (;;) {
-        if (i >= text.length) throw new UnparseableTextError("an open quote");
-        if (text[i] === '"') {
-          if (text[i + 1] !== '"') break;
-          field += '"';
-          i += 2;
-        } else field += text[i++];
-      }
-      i++;
+      const quoted = readQuotedField(text, i);
+      i = quoted.end;
       while (text[i] === " ") i++;
       if (i < text.length && text[i] !== ",") throw new UnparseableTextError("text after a closing quote");
-      fields.push(field);
+      fields.push(quoted.field);
     } else {
       const end = text.indexOf(",", i);
       const stop = end === -1 ? text.length : end;
@@ -139,7 +147,7 @@ export function textToValues(text: string, options: MultiSelectOptions | undefin
   const trimmed = text.trim();
   if (trimmed === "") return EMPTY_VALUE;
   if (trimmed.length > MAX_TEXT_LENGTH) throw new UnparseableTextError("text too long");
-  const index = indexOf(options);
+  const index = choiceIndexOf(options);
   const values: string[] = [];
   for (const field of splitFields(trimmed)) {
     const choice = resolveField(field, index);

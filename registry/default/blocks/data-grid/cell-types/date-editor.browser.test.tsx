@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -57,6 +58,54 @@ describe("date editor", () => {
     await expect.poll(editor).toBeNull();
     resolvers[0]!();
     await expect.poll(() => changes.at(-1)?.[0]?.joined).toBe("2026-11-28");
+  });
+
+  it("opens the popup again with the focus in the input when a validation rejects after a click outside closed it", async () => {
+    const changes: (readonly Row[])[] = [];
+    const resolvers: (() => void)[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<{ issues: { message: string }[] }>((resolve) => resolvers.push(() => resolve({ issues: [{ message: "taken" }] }))) } };
+    const input = await startEdit([{ ...columns[0], validate: schema }] as unknown as typeof columns, (rows) => changes.push(rows));
+    input.select();
+    await userEvent.keyboard("2026-11-28{Enter}");
+    await expect.poll(() => inputOf()?.readOnly).toBe(true);
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await expect.poll(editor).toBeNull();
+    resolvers[0]!();
+    await expect.poll(inputOf).not.toBeNull();
+    await expect.poll(() => document.activeElement).toBe(inputOf());
+    expect(inputOf()?.value).toBe("2026-11-28");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(editor).toBeNull();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("opens the popup again but leaves the focus on a button outside the grid that the user moved to before a validation rejects", async () => {
+    const resolvers: (() => void)[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<{ issues: { message: string }[] }>((resolve) => resolvers.push(() => resolve({ issues: [{ message: "taken" }] }))) } };
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.textContent = "outside";
+    try {
+      await render(
+        <StrictMode>
+          <DataGrid defaultData={[{ id: "r0", joined: "2026-11-27" }]} columns={[{ ...columns[0], validate: schema }] as unknown as typeof columns} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />
+        </StrictMode>,
+      );
+      await userEvent.click(cellOf());
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(inputOf).not.toBeNull();
+      inputOf()!.select();
+      await userEvent.keyboard("2026-11-28{Enter}");
+      await expect.poll(() => inputOf()?.readOnly).toBe(true);
+      await userEvent.click(outside);
+      await expect.poll(editor).toBeNull();
+      resolvers[0]!();
+      await expect.poll(inputOf).not.toBeNull();
+      // Base UI moves the open focus in a microtask and a frame, so the check waits past both
+      for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
   });
 
   it("closes on Escape while an async validation is pending and writes nothing", async () => {

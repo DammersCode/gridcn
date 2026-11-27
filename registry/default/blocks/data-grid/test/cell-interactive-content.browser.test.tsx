@@ -396,12 +396,12 @@ describe("interactive content in a cell", () => {
     button("press-row-2").focus();
     await userEvent.keyboard("{Escape}");
     expect(document.activeElement).toBe(button("press-row-2"));
-    // as in 2.1, the grid's cancel still clears the selection
+    // the grid's cancel clears the selection
     expect(api.store.getState().selection.current).toBeNull();
     button("order-row-2").focus();
     await userEvent.tab();
-    expect(document.activeElement).not.toBe(button("skipped-row-2"));
-    expect(document.activeElement).not.toBe(button("order-row-2"));
+    // the browser's order skips the tabIndex -1 button and reaches the next row's first control
+    expect(document.activeElement).toBe(button("keep-row-3"));
   });
 
   // Like a click away during a pending validation: the active cell follows the focus, and a later commit leaves it there.
@@ -413,7 +413,7 @@ describe("interactive content in a cell", () => {
     await userEvent.clear(input);
     await userEvent.type(input, "bad");
     await userEvent.tab();
-    await settle();
+    await expect.poll(() => api.store.getState().activeCell).toEqual({ row: 2, col: 1 });
     const { editing, editingError, activeCell } = api.store.getState();
     expect({ editing: editing?.columnId, editingError, activeCell }).toEqual({ editing: "name", editingError: "not allowed", activeCell: { row: 2, col: 1 } });
     expect(document.activeElement).toBe(button("button-row-2"));

@@ -33,6 +33,12 @@ function focusFirst(candidates: readonly HTMLElement[]): boolean {
   return false;
 }
 
+/** APG grid: Enter or F2 on a focused cell with no edit of its own moves the focus to the cell's first control; true when it did. */
+function enterCellControl(key: string, state: DataGridStoreState, cell: HTMLElement | null | undefined, target: HTMLElement | null): boolean {
+  if ((key !== "Enter" && key !== "F2") || state.commands?.["edit"] || !cell || target !== cell || !state.activeCell) return false;
+  return !cellTakesEnter(state, state.activeCell) && focusFirst(cellControls(cell));
+}
+
 type UseGridKeyDownOptions = {
   scrollRef: RefObject<HTMLElement | null>;
   keymap: Keymap;
@@ -136,8 +142,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
       const detailOnEnter = matched === "edit" && keymapEvent.key === "Enter" && keymap.toggleDetail?.length && offersDetailOnEnter(state);
       const action = detailOnEnter ? "toggleDetail" : matched;
-      // APG grid: Enter or F2 on a cell with no edit of its own moves the focus to the cell's first control.
-      if (action === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === "F2") && !commands?.["edit"] && cell && target === cell && state.activeCell && !cellTakesEnter(state, state.activeCell) && focusFirst(cellControls(cell))) {
+      if (action === "edit" && state.activeCell && enterCellControl(keymapEvent.key, state, cell, target)) {
         event.preventDefault();
         scrollActiveCellIntoView(state.activeCell);
         return;
