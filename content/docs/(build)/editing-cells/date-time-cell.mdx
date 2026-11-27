@@ -107,7 +107,8 @@ The query layer refuses these requests with `QueryError("unsupported")`, HTTP 50
 
 - A pivot on a time column, on every adapter.
 - A group-by or a cursor-page sort on a time column, on Prisma with a database other than PostgreSQL.
-- Server set values of a time column on Prisma, on SQLite with a `timeZone` other than `"UTC"`, and on PostgreSQL with Drizzle or Kysely without `storage: "native"` or with a fixed offset as `timeZone`.
+- Server set values of a time column on Prisma, and on SQLite with a `timeZone` other than `"UTC"`.
+- Server set values of a time column on PostgreSQL with Drizzle or Kysely, without `storage: "native"` or with a fixed-offset `timeZone`.
 
 Server set values fill the header filter and the `isAnyOf` list under `filterMode="server"` without `fetchFilterValues`. SQLite lists them as UTC days, so it answers only with `timeZone: "UTC"`.
 
