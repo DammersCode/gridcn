@@ -396,7 +396,7 @@ describe("interactive content in a cell", () => {
     button("press-row-2").focus();
     await userEvent.keyboard("{Escape}");
     expect(document.activeElement).toBe(button("press-row-2"));
-    // as in 2.1, the grid's cancel still clears the selection
+    // the grid's cancel clears the selection
     expect(api.store.getState().selection.current).toBeNull();
     button("order-row-2").focus();
     await userEvent.tab();

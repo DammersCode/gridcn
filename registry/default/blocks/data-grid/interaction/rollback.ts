@@ -58,7 +58,7 @@ export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSourc
     const cells: NonNullable<typeof op.cells> = [];
     for (const cell of [...op.cells].reverse()) {
       const column = columnsById.get(cell.columnId);
-      // shortcut: reference check, not `isEqual`; a `data` rebuilt between the write and the rollback skips this cell's revert.
+      // shortcut: reference check, not `isEqual`; a `data` rebuilt between the write and the rollback skips this cell's revert; compare with the cell type's `isEqual` when a rebuilt `data` must revert.
       if (!column || !Object.is(getCellValue(row, column as never), cell.value)) continue;
       row = setCellValue<TData, never>(row, column as never, cell.prev as never);
       cells.push({ columnId: cell.columnId, value: cell.prev, prev: cell.value });
