@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toSafeText } from "./safe-text";
 import { UnparseableTextError } from "./safe-from-text";
 import {
@@ -10,13 +10,14 @@ import {
 } from "@/components/ui/select";
 import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "../types";
 import { CellSpan } from "./cell-span";
+import { ChoiceChip } from "./choice-chip";
 import { SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
 import { useCommitGuard } from "../interaction/use-commit-guard";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { defaultCompareText } from "../sort-filter/default-compare-text";
 import { sortCollator } from "../sort-filter/sort-collator";
 
-type Choice = { value: string; label: string };
+type Choice = { value: string; label: string; color?: string };
 type ChoiceInput = GridCellTypes["select"]["options"]["choices"];
 type ChoiceIndex = { byValue: Map<string, Choice>; byLowerLabel: Map<string, Choice> };
 
@@ -96,7 +97,9 @@ export function compareSelect(a: string | null, b: string | null, options?: Grid
 
 function SelectCell({ value, options }: CellRenderProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
   const key = toSafeText(value);
-  return <CellSpan text={findChoice(options?.choices, key)?.label ?? key} />;
+  const choice = findChoice(options?.choices, key);
+  if (choice?.color) return <ChoiceChip label={choice.label} color={choice.color} />;
+  return <CellSpan text={choice?.label ?? key} />;
 }
 
 /** Opens on mount; picking an option commits immediately (no separate confirm step). */
@@ -132,6 +135,7 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, reject
       <SelectContent data-grid-cell-editor="">
         {resolveSelectChoices(options?.choices).map((choice) => (
           <SelectItem key={choice.value} value={choice.value}>
+            {choice.color && <span aria-hidden className="size-2 shrink-0 self-center rounded-full bg-(--choice-color)" style={{ "--choice-color": choice.color } as CSSProperties} />}
             {choice.label}
           </SelectItem>
         ))}
