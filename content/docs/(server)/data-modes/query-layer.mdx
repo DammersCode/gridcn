@@ -44,7 +44,7 @@ export const salesQuery = createDrizzleGridQuery({
 });
 ```
 
-A column with `serverOnly` is never selected, filtered, sorted, or searched for the client. A request that names it gets the same `unknown-column` error as a column that does not exist. With Kysely, write the map with `defineColumnMap` and pass the table name and the dialect to `createKyselyGridQuery`. The [reference](/docs/contracts/query-layer-reference#column-map) lists every column option.
+A column with `serverOnly` is never selected, filtered, sorted, or searched for the client. A request that names it gets an `unknown-column` error. With Kysely, write the map with `defineColumnMap` and pass the table name and the dialect to `createKyselyGridQuery`. The [reference](/docs/contracts/query-layer-reference#column-map) lists every column option. Load and save a [multi-select](/docs/editing-cells/multi-select-cell) column in your own handler, outside the map.
 
 ## Add the route [#route]
 

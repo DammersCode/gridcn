@@ -123,6 +123,7 @@ function fail(id: string, message: string): never {
 
 function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
   const kind = spec.kind ?? BUILT_IN_KINDS.get(spec.type);
+  if (kind === undefined && spec.type === "multiSelect") fail(id, `has type "multiSelect", which holds a list; data-grid-server-query maps no list column. Leave it out of the map and load and save it in your own handler`);
   if (kind === undefined) return fail(id, `has type "${spec.type}"; declare \`kind\` for a custom cell type`);
   if (spec.field !== undefined && (typeof spec.field !== "string" || spec.field === "")) fail(id, "has an empty field");
   if (kind === "number") {
