@@ -475,8 +475,6 @@ export const OMITTED = [
   { file: `${B}/data-grid-server-query-prisma/create-prisma-grid-query.ts`, line: "throw new Error(`createPrismaGridQuery: column \"${column.id}\" is a native enum", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-prisma/render-prisma.ts`, line: "if (node === undefined) throw new Error(\"gridcn Prisma adapter: an undefined value would drop a filt", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-prisma/render-prisma.ts`, line: "if (inOr && keys.length === 0) throw new Error(\"gridcn Prisma adapter: an empty filter inside OR wou", reason: QUERY_LAYER },
-  { file: `${B}/data-grid-server-query/render-sql.ts`, line: "throw new Error(\"Set values on a time column need native tim", reason: QUERY_LAYER },
-  { file: `${B}/data-grid-server-query/render-sql.ts`, line: "throw new Error(\"Set values on PostgreSQL need an IANA time ", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query/render-sql.ts`, line: "throw new Error(\"timeZone holds characters a zone name never", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query/row-scope.ts`, line: "throw new Error(`rowScope: the value for \"${column.id}\" is m", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query/row-scope.ts`, line: "throw new Error(\"rowScope: must return a plain object\");", reason: QUERY_LAYER },

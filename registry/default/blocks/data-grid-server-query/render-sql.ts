@@ -1,4 +1,5 @@
 import { isTextual, type PlanColumn } from "./column-map";
+import { QueryError } from "./errors";
 import type { AdapterCapabilities } from "./create-grid-query";
 import { LIKE_ESCAPE, escapeLike } from "./like";
 import type { GroupsPlan, Operand, OrderTerm, Predicate, Test, ValuesPlan } from "./plan";
@@ -203,8 +204,8 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
   function dayKey(column: PlanColumn, timeZone = "UTC"): S {
     const col = ref(column);
     if (pg) {
-      if (column.storage !== "native") throw new Error("Set values on a time column need native timestamps on PostgreSQL");
-      if (/^[+-]/.test(timeZone)) throw new Error("Set values on PostgreSQL need an IANA time zone, not a fixed offset");
+      if (column.storage !== "native") throw new QueryError("unsupported", ["columnId"], 'map the column with storage: "native" to list its set values on PostgreSQL');
+      if (/^[+-]/.test(timeZone)) throw new QueryError("unsupported", ["columnId"], "pass an IANA zone, not a fixed offset, as timeZone to list set values of a time column on PostgreSQL");
       if (!/^[A-Za-z0-9_+\-/:]+$/.test(timeZone)) throw new Error("timeZone holds characters a zone name never has");
       return cat(raw("("), col, raw(` AT TIME ZONE '${timeZone}')::date::text`));
     }
