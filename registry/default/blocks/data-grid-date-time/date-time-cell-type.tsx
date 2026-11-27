@@ -170,7 +170,9 @@ export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions>
       if (Number.isNaN(ms) || canonicalInstant(ms) === null) return [];
       const columnOptions = options as DateTimeOptions | undefined;
       try {
-        const day = dayOfWall(wallPartsOf(ms, zoneOf(columnOptions)));
+        const wall = wallPartsOf(ms, zoneOf(columnOptions));
+        if (wall.year < 0 || wall.year > 9999) return [];
+        const day = dayOfWall(wall);
         return [{ value: day, label: dayLabel(day, columnOptions?.locale ?? "en-US") }];
       } catch {
         return [];

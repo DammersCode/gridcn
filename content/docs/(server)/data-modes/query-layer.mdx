@@ -6,7 +6,7 @@ type: feature
 aliases: ["orm", "drizzle", "kysely", "sql injection", "column map", "row scope", "tenant", "fetchRows server", "query plan"]
 ---
 
-A server grid sends its sort, filter tree, search text, and row range to your route. Your route must turn them into a query. A hand-written translation misses cases: LIKE wildcards, empty values, NULL rows, number bounds, and columns that must stay hidden. The query layer does this work once. A column map lists the columns a request can name. The layer checks the request against the map and builds a query plan. An ORM adapter runs the plan.
+A server grid sends its sort, filter tree, search text, and row range to your route. Your route must turn them into a query. A hand-written translation misses cases such as LIKE wildcards, NULL rows, and hidden columns. A column map lists the columns a request can name. The layer checks the request against the map and builds a query plan. An ORM adapter runs the plan.
 
 <ComponentPreview name="data-grid-server-query-demo" />
 

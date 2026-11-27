@@ -7,7 +7,7 @@ const NUMERIC_RE = /^-?\d+(\.\d+)?$/;
 const PADDED_INT_RE = /^\d+$/;
 const EPSILON = 1e-9;
 const ISO_DATE_PREFIX_RE = /^[0-9]{4}-[0-9]{2}-$/;
-const ISO_DATE_TIME_PREFIX_RE = /[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}:/;
+const ISO_DATE_TIME_PREFIX_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}:[0-9:.]*(?:[+-][0-9:]*)?$/;
 /** Longest digit run a double holds exactly; longer ids would extrapolate to wrong digits, so they tile. */
 const MAX_EXACT_DIGITS = 15;
 

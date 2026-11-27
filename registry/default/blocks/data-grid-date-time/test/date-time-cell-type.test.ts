@@ -234,3 +234,11 @@ describe("dateTime import", () => {
     expect(await importInto(parsed.rows.slice(1), berlin, 1)).toEqual({ values, rejected: 0 });
   });
 });
+
+describe("header filter days outside the years 0000 to 9999", () => {
+  it("lists no day for a wall year that no filter bound can read", () => {
+    const setValues = dateTimeCellType.filter!.setValues!;
+    expect(setValues("9999-12-31T23:00:00.000Z", { timeZone: "+05:00" })).toEqual([]);
+    expect(setValues("0000-01-01T00:00:00.000Z", { timeZone: "-05:00" })).toEqual([]);
+  });
+});

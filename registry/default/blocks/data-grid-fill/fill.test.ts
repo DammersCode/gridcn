@@ -99,6 +99,10 @@ describe("detectSeries", () => {
     expect(detectSeries(["2026-11-27T14:30:00+01:00", "2026-11-27T14:30:00+02:00"])).toBeNull();
     expect(detectSeries(["2026-11-27 14:30", "2026-11-27 14:31"])).toBeNull();
     expect(detectSeries(["2026-11-27t14:30:01", "2026-11-27t14:30:02"])).toBeNull();
+    expect(detectSeries(["2026-11-27T14:30:00+0100", "2026-11-27T14:30:00+0200"])).toBeNull();
+    expect(detectSeries(["2026-11-27T14:30:00-05:00", "2026-11-27T14:30:01-05:00"])).toBeNull();
+    expect(detectSeries(["2026-11-27 09:00 Batch 1", "2026-11-27 09:00 Batch 2"])!.extrapolate(2)).toBe("2026-11-27 09:00 Batch 3");
+    expect(detectSeries(["Run 2026-11-27T13:30 #1", "Run 2026-11-27T13:30 #2"])!.extrapolate(2)).toBe("Run 2026-11-27T13:30 #3");
     expect(detectSeries(["A-09", "A-10"])!.extrapolate(91)).toBe("A-100");
   });
 
