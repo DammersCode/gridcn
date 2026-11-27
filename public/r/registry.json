@@ -58,6 +58,11 @@
           "target": "components/data-grid/cell-types/cell-types.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/cell-types/choice-chip.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/cell-types/choice-chip.tsx"
+        },
+        {
           "path": "registry/default/blocks/data-grid/cell-types/checkbox.tsx",
           "type": "registry:component",
           "target": "components/data-grid/cell-types/checkbox.tsx"
