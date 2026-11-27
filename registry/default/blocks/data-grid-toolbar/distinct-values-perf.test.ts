@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cellTypes, type AnyColumnDef, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/data-grid-date-time";
 import { distinctColumnValues, type DistinctValuesInput } from "./distinct-values";
 import { bestMs as fastestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
@@ -40,12 +41,12 @@ function plainCount(data: readonly PlainRow[]): Map<string, number> {
 }
 
 /** Best of up to {@link MAX_RUNS} runs after a warmup, stopping at the first run within `budgetMs`: load only slows single runs. */
-function bestMs(input: DistinctValuesInput, budgetMs: number): number {
-  distinctColumnValues(input, "city");
+function bestMs(input: DistinctValuesInput, budgetMs: number, columnId = "city"): number {
+  distinctColumnValues(input, columnId);
   let best = Infinity;
   for (let i = 0; i < MAX_RUNS && best >= budgetMs; i++) {
     const start = performance.now();
-    distinctColumnValues(input, "city");
+    distinctColumnValues(input, columnId);
     best = Math.min(best, performance.now() - start);
   }
   return best;
@@ -64,6 +65,26 @@ describe("distinctColumnValues perf", () => {
     const limit = budget({ floor: budgetMs, cap: budgetMs * 3, k, reference: referenceMs });
     const elapsed = bestMs(input, limit);
     expect(distinctColumnValues(input, "city").values.length).toBeLessThanOrEqual(cardinality);
+    expect(elapsed).toBeLessThan(limit);
+  });
+
+  it("lists the days of a dateTime column with setValues over 100k rows within budget", () => {
+    const DAY_MS = 86_400_000;
+    const at = Array.from({ length: ROWS }, (_, i) => new Date(Date.UTC(2026, 0, 1) + (i % 365) * DAY_MS + (i % 1440) * 60_000).toISOString());
+    const input: DistinctValuesInput = {
+      data: at.map((value) => ({ at: value })),
+      columns: [{ id: "at", accessorKey: "at", header: "At", type: "dateTime" }] as AnyColumnDef[],
+      cellTypes: { ...cellTypes, dateTime: dateTimeCellType } as DistinctValuesInput["cellTypes"],
+      filterState: [],
+    };
+    const referenceMs = fastestMs(() => {
+      const counts = new Map<string, number>();
+      for (const value of at) counts.set(value.slice(0, 10), (counts.get(value.slice(0, 10)) ?? 0) + 1);
+      return counts;
+    });
+    const limit = budget({ floor: 400, cap: 1200, k: 100, reference: referenceMs });
+    const elapsed = bestMs(input, limit, "at");
+    expect(distinctColumnValues(input, "at").values).toHaveLength(365);
     expect(elapsed).toBeLessThan(limit);
   });
 });

@@ -7,7 +7,7 @@ import { integer, pgTable, timestamp } from "drizzle-orm/pg-core";
 import { integer as sqliteInteger, sqliteTable, text as sqliteText } from "drizzle-orm/sqlite-core";
 import { Kysely, PGliteDialect, SqliteDialect } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { defineColumnMap, type RowsAnswer, type ValuesAnswer } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
+import { defineColumnMap, handleGridRequest, type RowsAnswer, type ValuesAnswer } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
 import { createDrizzleGridQuery } from "@/registry/default/blocks/data-grid-server-query-drizzle/data-grid-server-query-drizzle";
 import { createKyselyGridQuery } from "@/registry/default/blocks/data-grid-server-query-kysely/data-grid-server-query-kysely";
 import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/data-grid-date-time";
@@ -87,5 +87,22 @@ describe.each(adapters)("%s on %s answers a dateTime column for filterMode serve
     const answer = await make().filterValues({ columnId: "at", query: "", filters: [] });
     const client = new Set(CASE_ROWS.flatMap((row) => dateTimeCellType.filter!.setValues!(row.at, { timeZone: CASE_ZONE }).map((entry) => entry.value)));
     expect(answer.values.map((entry) => entry.value).filter((value) => value !== "").sort()).toEqual([...client].sort());
+  });
+});
+
+describe("PostgreSQL set values of a time column", () => {
+  const textColumns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, at: { type: "date", time: true, storage: "iso-text" } });
+  const refusing: [string, () => Query][] = [
+    ["drizzle with a fixed offset", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgEvents, columns: columnsOf("pg"), timeZone: "+05:30" }) as unknown as Query],
+    ["kysely with a fixed offset", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "events", dialect: "pg", columns: columnsOf("pg"), timeZone: "+05:30" }) as unknown as Query],
+    ["drizzle without native storage", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgEvents, columns: textColumns, timeZone: CASE_ZONE }) as unknown as Query],
+    ["kysely without native storage", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "events", dialect: "pg", columns: textColumns, timeZone: CASE_ZONE }) as unknown as Query],
+  ];
+
+  it.each(refusing)("refuses %s as unsupported, which answers HTTP 501", async (_name, make) => {
+    const query = make();
+    await expect(query.filterValues({ columnId: "at", query: "", filters: [] })).rejects.toMatchObject({ name: "QueryError", code: "unsupported" });
+    const response = await handleGridRequest(new Request("http://x/values", { method: "POST", body: JSON.stringify({ columnId: "at", query: "", filters: [] }) }), query.filterValues);
+    expect(response.status).toBe(501);
   });
 });

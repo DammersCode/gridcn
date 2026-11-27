@@ -48,7 +48,7 @@ A column with `serverOnly` is never selected, filtered, sorted, or searched for 
 
 ## Add the route [#route]
 
-`handleGridRequest` reads the body with a size cap, runs the query, and answers JSON. It passes `req.signal` to the query, which stops before it starts when the request is already aborted. A running statement is not cancelled, so set a `statement_timeout` in PostgreSQL. A refused request becomes a 400 with an error code and no value. Any other error becomes a 500 with no message:
+`handleGridRequest` reads the body with a size cap, runs the query, and answers JSON. It passes `req.signal` to the query, which stops before it starts when the request is already aborted. A running statement is not cancelled, so set a `statement_timeout` in PostgreSQL. A refused request becomes a 400, 413, or 501 with an error code and no value. Any other error becomes a 500 with no message:
 
 ```ts title="app/api/sales/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";

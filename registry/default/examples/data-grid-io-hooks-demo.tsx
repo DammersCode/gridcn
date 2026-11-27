@@ -61,6 +61,9 @@ function parseEuro(text: string): number | null {
   return toNumber(text.replace(/^EUR\s*/, "").replace(",", "."));
 }
 
+/** Returns a row that needs no trim as it came, so its cells keep their file text. */
+const trimRow = (row: string[]): string[] => (row.every((cell) => cell === cell.trim()) ? row : row.map((cell) => cell.trim()));
+
 function Toggle(props: { id: string; label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }): ReactNode {
   const { id, label, hint, checked, onChange } = props;
   return (
@@ -239,7 +242,7 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
 
   return (
     <div className="flex flex-col gap-3">
-      <Toggle id="hooks-clean" label="Clean the rows" hint="processImportRows trims every cell and drops empty rows." checked={clean} onChange={setClean} />
+      <Toggle id="hooks-clean" label="Clean the rows" hint="processImportRows trims every cell and drops empty rows. A row it keeps as it came still reads the file's number formats." checked={clean} onChange={setClean} />
       <Toggle id="hooks-euro" label="Read “EUR 12,50” as a number" hint="processCellFromText parses the price column." checked={euro} onChange={setEuro} />
       <Toggle id="hooks-fail" label="Server fails" hint="onImport rejects; onImportError and the dialog show why." checked={failing} onChange={setFailing} />
       <div className="flex items-center gap-2">
@@ -268,7 +271,7 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
         file={file}
         createRow={() => ({ id: `new-${counter.current++}`, name: "", price: null, qty: null, note: "" })}
         importDefaults={{ defaultHeaderRow: headerRow }}
-        processImportRows={clean ? ({ rows }) => rows.map((row) => row.map((cell) => cell.trim())).filter((row) => row.some((cell) => cell !== "")) : undefined}
+        processImportRows={clean ? ({ rows }) => rows.map(trimRow).filter((row) => row.some((cell) => cell !== "")) : undefined}
         processCellFromText={euro ? (text, { column, fromText }) => (column.id === "price" ? parseEuro(text) : fromText(text)) : undefined}
         onImport={onImport}
         onImportError={(error) => setServerError(error instanceof Error ? error.message : String(error))}

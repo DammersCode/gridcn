@@ -477,10 +477,10 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
   const rows: TagRow[] = [{ id: "a", tags: ["red", "blue"] }, { id: "b", tags: ["green"] }, { id: "c", tags: ["blue"] }];
   const noneRed: FilterSpec = { filterId: "n", columnId: "tags", operator: "isNoneOf", value: ["red"] };
 
-  async function renderTags(defaultFilterState?: FilterNode[], fetchFilterValues?: FetchFilterValues) {
+  async function renderTags(defaultFilterState?: FilterNode[], fetchFilterValues?: FetchFilterValues, data = rows) {
     let api!: StoreApi<DataGridStoreState>;
     await render(
-      <DataGridProvider data={rows} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" as never, width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: tagsType } as never} defaultFilterState={defaultFilterState} fetchFilterValues={fetchFilterValues}>
+      <DataGridProvider data={data} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" as never, width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: tagsType } as never} defaultFilterState={defaultFilterState} fetchFilterValues={fetchFilterValues}>
         <StoreProbe onReady={(a) => (api = a)} />
         <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
           <DataGridHeader />
@@ -530,5 +530,70 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
     await vi.waitFor(() => expect(getApi().getState().filterState).toHaveLength(1));
     expect(getApi().getState().filterState).toEqual([expect.objectContaining({ columnId: "tags", operator: "isAnyOf", value: ["blue", "green"] })]);
     expect(getApi().getState().viewIndex).toEqual([0, 1, 2]);
+  });
+
+  const anyBlueGreen: FilterSpec = { filterId: "y", columnId: "tags", operator: "isAnyOf", value: ["blue", "green"] };
+
+  it("keeps an isAnyOf and an isNoneOf row apart on a toggle, so rows with untouched entries stay", async () => {
+    const withYellow: TagRow[] = [...rows, { id: "d", tags: ["blue", "yellow"] }];
+    const getApi = await renderTags([anyBlueGreen, noneRed], undefined, withYellow);
+    expect(getApi().getState().viewIndex).toEqual([1, 2, 3]);
+    await openFilter("tags");
+    await userEvent.click(options().find((o) => o.textContent?.includes("green"))!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([anyBlueGreen, { ...noneRed, value: ["red", "green"] }]);
+    expect(getApi().getState().viewIndex).toEqual([2, 3]);
+  });
+
+  it("keeps the never-loaded values of both rows when a server list edits them", async () => {
+    const serverTags: FetchFilterValues = async () => ({ values: [{ value: "blue" }, { value: "green" }, { value: "red" }] });
+    const noneRedPurple: FilterSpec = { ...noneRed, value: ["red", "purple"] };
+    const anyWithTeal: FilterSpec = { ...anyBlueGreen, value: ["blue", "green", "teal"] };
+    const getApi = await renderTags([anyWithTeal, noneRedPurple], serverTags);
+    await userEvent.click(trigger("tags")!);
+    await vi.waitFor(() => expect(optionLabels()).toEqual(["blue", "green", "red"]));
+    await userEvent.click(options()[1]!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([anyWithTeal, { ...noneRedPurple, value: ["red", "purple", "green"] }]);
+  });
+
+  describe("on a column that allows only isAnyOf", () => {
+    const onlyAny = { ...tagsType, filter: { ...tagsType.filter, operators: ["isAnyOf"] } };
+
+    async function renderOnlyAny(defaultFilterState: FilterNode[]) {
+      let api!: StoreApi<DataGridStoreState>;
+      await render(
+        <DataGridProvider data={rows} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" as never, width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: onlyAny } as never} defaultFilterState={defaultFilterState}>
+          <StoreProbe onReady={(a) => (api = a)} />
+          <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>,
+      );
+      await vi.waitFor(() => expect(trigger("tags")).toBeTruthy());
+      return () => api;
+    }
+
+    it("writes nothing on Apply without a toggle", async () => {
+      const getApi = await renderOnlyAny([noneRed]);
+      await openFilter("tags");
+      await userEvent.click(button("Apply"));
+      await vi.waitFor(() => expect(popup()).toBeNull());
+      expect(getApi().getState().filterState).toEqual([noneRed]);
+    });
+
+    it("writes nothing when a value is toggled and toggled back", async () => {
+      const getApi = await renderOnlyAny([noneRed]);
+      await openFilter("tags");
+      const green = () => options().find((o) => o.textContent?.includes("green"))!;
+      await userEvent.click(green());
+      await userEvent.click(green());
+      await userEvent.click(button("Apply"));
+      await vi.waitFor(() => expect(popup()).toBeNull());
+      expect(getApi().getState().filterState).toEqual([noneRed]);
+    });
   });
 });
