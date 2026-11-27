@@ -73,7 +73,7 @@ export const ADDONS = [
   { name: "data-grid-sort-list", adds: "A sort button and a popover that lists the applied sorts.", guides: [A("/docs/sort-filter-search/sorting", "Sorting")], options: [A("/docs/add-options/sort-filter-search/sort-list-options", "Sort list options")] },
   { name: "data-grid-status-bar", adds: "Count, sum, average, minimum, and maximum of the selected cells.", guides: [A("/docs/selection-shortcuts/status-bar", "Status bar")], options: [A("/docs/add-options/selection-shortcuts/status-bar-options", "Status bar options")] },
   { name: "data-grid-lookup", adds: "The `lookup` cell type: a column whose options a server searches as the user types.", guides: [A("/docs/editing-cells/lookup-cell", "Lookup cell")], options: [A("/docs/add-options/editing-cells/lookup-options", "Lookup options")] },
-  { name: "data-grid-multi-select", adds: "The `multiSelect` cell type: a column that holds several choices per cell as chips.", guides: [A("/docs/editing-cells/multi-select-cell", "Multi-select cell")], options: [A("/docs/add-options/editing-cells/multi-select-options", "Multi-select options")] },
+  { name: "data-grid-multi-select", adds: "The `multiSelect` cell type: a column that holds several choices per cell as chips.", guides: [A("/docs/editing-cells/multi-select-cell", "Multi-select column")], options: [A("/docs/add-options/editing-cells/multi-select-options", "Multi-select options")] },
   { name: "data-grid-find-replace", adds: "A panel that finds text and replaces one match or all matches.", guides: [A("/docs/sort-filter-search/find-replace", "Find and replace")], options: [A("/docs/add-options/sort-filter-search/find-replace-options", "Find and replace options")] },
 ];
 
