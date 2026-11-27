@@ -34,6 +34,18 @@ function DateTimeCell({ value, options }: CellRenderProps<unknown, string | null
 
 const isBlank = (value: unknown) => value == null || value === "";
 
+/** The day `yyyy-mm-dd` of the value in the zone; `null` without an instant, outside the years 0000 to 9999 there, or for a zone `Intl` rejects. */
+function dayOf(value: unknown, timeZone: string): string | null {
+  const ms = instantMsOf(value);
+  if (Number.isNaN(ms) || canonicalInstant(ms) === null) return null;
+  try {
+    const wall = wallPartsOf(ms, timeZone);
+    return wall.year < 0 || wall.year > 9999 ? null : dayOfWall(wall);
+  } catch {
+    return null;
+  }
+}
+
 type Bound = { from: number; to: number } | { at: number };
 
 /** A filter bound: a day in the column zone spans its first instant to the next day's, an instant with an offset is exact; `null` for any other text. */
@@ -113,14 +125,20 @@ function compileFilter(filter: FilterSpec, timeZone: string): Test {
     else if (bound) spans.push(bound);
   }
   const hasBlank = list.includes("");
+  // the set list counts a value without a day as a blank, so the set operators do too
+  const noDay: Test = (value) => dayOf(value, timeZone) === null;
   const inAny = (t: number) => exact.has(t) || spans.some((span) => t >= span.from && t < span.to);
   if (op === "isAnyOf") {
-    if (spans.length === 0 && exact.size === 0) return hasBlank ? blankTest(false) : NEVER;
-    return (value) => (hasBlank && isBlank(value)) || inAny(instantMsOf(value));
+    if (spans.length === 0 && exact.size === 0) return hasBlank ? noDay : NEVER;
+    return (value) => inAny(instantMsOf(value)) || (hasBlank && noDay(value));
   }
-  if (spans.length === 0 && exact.size === 0) return hasBlank ? blankTest(true) : ALWAYS;
+  if (spans.length === 0 && exact.size === 0) return hasBlank ? (value) => !noDay(value) : ALWAYS;
   const outsideAll = (t: number) => !exact.has(t) && spans.every((span) => t < span.from || t >= span.to);
-  return (value) => (isBlank(value) ? !hasBlank : outsideAll(instantMsOf(value)));
+  return (value) => {
+    const t = instantMsOf(value);
+    if (Number.isNaN(t)) return !hasBlank;
+    return outsideAll(t) && !(hasBlank && noDay(value));
+  };
 }
 
 const compiled = new WeakMap<FilterSpec, { timeZone: string; test: Test }>();
@@ -166,17 +184,9 @@ export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions>
     match: (value, filter, options) => filterTest(filter, zoneOf(options as DateTimeOptions | undefined))(value),
     compare: compareText,
     setValues: (value, options) => {
-      const ms = instantMsOf(value);
-      if (Number.isNaN(ms) || canonicalInstant(ms) === null) return [];
       const columnOptions = options as DateTimeOptions | undefined;
-      try {
-        const wall = wallPartsOf(ms, zoneOf(columnOptions));
-        if (wall.year < 0 || wall.year > 9999) return [];
-        const day = dayOfWall(wall);
-        return [{ value: day, label: dayLabel(day, columnOptions?.locale ?? "en-US") }];
-      } catch {
-        return [];
-      }
+      const day = dayOf(value, zoneOf(columnOptions));
+      return day === null ? [] : [{ value: day, label: dayLabel(day, columnOptions?.locale ?? "en-US") }];
     },
   },
 };

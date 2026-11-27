@@ -103,6 +103,15 @@ describe("dateTime display and text forms", () => {
     expect(warn.mock.calls[0]![0]).toContain("[data-grid-date-time] invalid timeZone, locale, or displayFormat, showing the ISO text");
   });
 
+  it("warns once about an invalid zone that refuses zone-less text, also on a column with no values", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const options = { timeZone: "Europe/Berln" };
+    expect(() => dateTimeCellType.fromText!("2026-01-01 10:00", options)).toThrow("unknown time zone");
+    expect(() => dateTimeCellType.fromText!("2026-01-02", options)).toThrow("unknown time zone");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("[data-grid-date-time] invalid timeZone");
+  });
+
   it("copies the stored text and a Date as its ISO text", () => {
     expect(dateTimeCellType.toText("2026-11-27T13:30:00.000Z")).toBe("2026-11-27T13:30:00.000Z");
     expect(dateTimeCellType.toText(new Date("2026-11-27T13:30:00.000Z") as never)).toBe("2026-11-27T13:30:00.000Z");
@@ -178,6 +187,28 @@ describe("dateTime filter", () => {
     expect(setValues(null, {})).toEqual([]);
     expect(setValues("soon", {})).toEqual([]);
     expect(["2026-03-29", "2026-03-28", "2025-12-31"].sort(dateTimeCellType.filter!.compare!)).toEqual(["2025-12-31", "2026-03-28", "2026-03-29"]);
+  });
+
+  it("matches a value that the set list counts as blank as a blank in isAnyOf and isNoneOf", () => {
+    const rows = [
+      { id: 1, at: "2026-11-27T10:00:00.000Z" },
+      { id: 2, at: "2026-11-28T10:00:00.000Z" },
+      { id: 3, at: "2026-11-27T10:00:00.123456Z" },
+      { id: 4, at: "9999-12-31T23:00:00.000Z" },
+      { id: 5, at: null },
+    ];
+    const zoned = { ...column, options: { timeZone: "+05:00" } } as ColumnDef<unknown, unknown>;
+    const accessor = rowAccessorFor([zoned] as never, rows, types as never);
+    const kept = (operator: string, value: unknown) => {
+      const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator, value } as never]);
+      return rows.filter((_, index) => keep(index)).map((row) => row.id);
+    };
+    expect(rows.map((row) => dateTimeCellType.filter!.setValues!(row.at, { timeZone: "+05:00" }).length)).toEqual([1, 1, 0, 0, 0]);
+    expect(kept("isAnyOf", ["", "2026-11-27"])).toEqual([1, 3, 4, 5]);
+    expect(kept("isAnyOf", [""])).toEqual([3, 4, 5]);
+    expect(kept("isNoneOf", [""])).toEqual([1, 2]);
+    expect(kept("isNoneOf", ["", "2026-11-27"])).toEqual([2]);
+    expect(kept("isNoneOf", ["2026-11-27"])).toEqual([2, 3, 4, 5]);
   });
 });
 

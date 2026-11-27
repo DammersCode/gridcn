@@ -20,6 +20,8 @@ function offsetFormat(timeZone: string): Intl.DateTimeFormat {
 
 /** The offset from UTC in ms of `timeZone` at the instant; throws a `RangeError` for a zone `Intl` rejects. */
 function offsetAt(instantMs: number, timeZone: string): number {
+  // the column default; its offset is 0 at every instant, so the Intl call is skipped
+  if (timeZone === "UTC") return 0;
   const name = offsetFormat(timeZone)
     .formatToParts(instantMs)
     .find((part) => part.type === "timeZoneName")?.value;
