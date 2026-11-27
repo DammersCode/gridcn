@@ -110,6 +110,8 @@ function SelectCell({ value, options }: CellRenderProps<unknown, string | null, 
   return <CellSpan text={choice?.label ?? key} />;
 }
 
+const OPEN_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
+
 /** Opens on mount; picking an option commits immediately (no separate confirm step). */
 function SelectEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount }: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
   const [open, setOpen] = useState(true);
@@ -124,19 +126,26 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, pendin
     lastRejectionCount.current = rejectionCount ?? 0;
   }, [rejectionCount, committed]);
 
-  // A pick closes the list and the grid focuses the cell, so Escape during a pending validation reaches the cell, not this editor.
+  // A pick closes the list and the grid focuses the cell, so while the edit waits on a validation or holds a rejected pick, the cell's keys are this editor's.
   useEffect(() => {
-    const cell = pending ? triggerRef.current?.closest<HTMLElement>('[role="gridcell"]') : null;
+    const cell = open ? null : triggerRef.current?.closest<HTMLElement>('[role="gridcell"]');
     if (!cell) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || isComposingKey(event) || !cancelled.tryCommit()) return;
-      // the edit ends here, so the grid must not read this Escape as its own cancel of the selection
-      event.stopPropagation();
-      cancel();
+      if (isComposingKey(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Escape") {
+        if (!(pending ? cancelled : committed).tryCommit()) return;
+        // the edit ends here, so the grid must not read this Escape as its own cancel of the selection
+        event.stopPropagation();
+        cancel();
+      } else if (!pending && OPEN_KEYS.has(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(true);
+      }
     };
     cell.addEventListener("keydown", onKeyDown);
     return () => cell.removeEventListener("keydown", onKeyDown);
-  }, [pending, cancel, cancelled]);
+  }, [open, pending, cancel, cancelled, committed]);
 
   return (
     <Select
