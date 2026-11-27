@@ -95,9 +95,13 @@ describe("number display formatting", () => {
     expect(displayText(numberCellType, 1234.5, { format: { style: "currency", currency: "USD" } })).toBe("$1,234.50");
   });
 
+  // the formatter cache and its warning are per format content and module, so a retry or a repeat takes content of its own
+  let formatRun = 0;
+  const freshDigits = () => ({ maximumSignificantDigits: (++formatRun % 21) + 1 });
+
   it("an invalid format falls back to the raw text and dev-warns once per options object", () => {
     const warnSpy = vi.spyOn(console, "warn");
-    const bad = { style: "currency" as const }; // no currency
+    const bad = { style: "currency" as const, ...freshDigits() }; // no currency
     expect(toDisplayText(5, { format: bad })).toBe("5");
     expect(toDisplayText(5, { format: bad })).toBe("5");
     expect(warnSpy).toHaveBeenCalledTimes(1);
@@ -107,14 +111,15 @@ describe("number display formatting", () => {
   it("two equal fresh format literals warn once and build the failing formatter once", () => {
     const warnSpy = vi.spyOn(console, "warn");
     const constructorSpy = vi.spyOn(Intl, "NumberFormat");
-    for (let i = 0; i < 3; i++) expect(toDisplayText(7, { format: { style: "unit" as const } })).toBe("7");
+    const digits = freshDigits();
+    for (let i = 0; i < 3; i++) expect(toDisplayText(7, { format: { style: "unit" as const, ...digits } })).toBe("7");
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(constructorSpy).toHaveBeenCalledTimes(1);
   });
 
   it("builds one formatter per equal options and reuses it across renders and decimals", () => {
     const constructorSpy = vi.spyOn(Intl, "NumberFormat");
-    const format: Intl.NumberFormatOptions = { style: "currency", currency: "CHF" };
+    const format: Intl.NumberFormatOptions = { style: "currency", currency: "CHF", ...freshDigits() };
     toDisplayText(1, { format });
     toDisplayText(2, { format });
     toDisplayText(3, { format: { ...format } });
@@ -122,7 +127,7 @@ describe("number display formatting", () => {
     toDisplayText(3, { format, decimals: 0 });
     expect(constructorSpy).toHaveBeenCalledTimes(2);
     // different options are a fresh cache entry
-    toDisplayText(1, { format: { style: "currency", currency: "SEK" } });
+    toDisplayText(1, { format: { ...format, currency: "SEK" } });
     expect(constructorSpy).toHaveBeenCalledTimes(3);
   });
 });
@@ -272,11 +277,13 @@ describe("number fromText of the column's own formatted text", () => {
   });
 
   it("reads the bidi marks Intl writes around signs and affixes, and refuses a mark between digits", () => {
-    expect(fromText("‏‎-1,234.50 ‏₪", ilsHe)).toBe(-1234.5);
-    expect(fromText("‎-10‎%‎", percentAr)).toBe(-0.1);
-    expect(() => fromText("1‎234 ₪", ilsHe)).toThrow();
-    expect(() => fromText("1‎‏234 ₪", ilsHe)).toThrow();
-    expect(() => fromText("‎5", ilsHe)).toThrow();
+    expect(fromText("\u200f\u200e-1,234.50 \u200f₪", ilsHe)).toBe(-1234.5);
+    expect(fromText("\u200e-10\u200e%\u200e", percentAr)).toBe(-0.1);
+    expect(() => fromText("1\u200e234 ₪", ilsHe)).toThrow();
+    expect(() => fromText("1\u200e\u200f234 ₪", ilsHe)).toThrow();
+    expect(() => fromText("\u200e5", ilsHe)).toThrow();
+    expect(() => fromText("1\u200f,234 \u20aa", ilsHe)).toThrow();
+    expect(() => fromText("1,234\u200e.50 \u20aa", ilsHe)).toThrow();
   });
 
   it("reads XLSX formatted text on a currency and a percent column", () => {
