@@ -245,6 +245,7 @@ export const TERM_PAGES = {
   plugin: "/docs/plugins/plugin-shape",
   "row marker": "/docs/rows-pages-menus/row-markers",
   "cell type": "/docs/concepts/cell-type-model",
+  chip: "/docs/contracts/cell-type-contract#cell",
   accessor: "/docs/components-props/column-def#values",
   band: "/docs/rows-pages-menus/pinned-rows",
   "column group": "/docs/columns/column-headers-groups",
