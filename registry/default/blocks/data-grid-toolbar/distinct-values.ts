@@ -118,12 +118,13 @@ function collectSetEntries(
     if (!passes(row)) continue;
     const entries = safeEntriesAt(entriesAt, row);
     if (entries.length === 0) add("", "", "");
-    const seen = new Set<string>();
+    // A single entry needs no duplicate check; most cells hold one.
+    const seen = entries.length > 1 ? new Set<string>() : undefined;
     for (const entry of entries) {
       const text = toSafeText(entry?.value);
       const key = matchCase ? text : text.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seen?.has(key)) continue;
+      seen?.add(key);
       add(key, text, toSafeText(entry?.label) || text);
     }
   }
