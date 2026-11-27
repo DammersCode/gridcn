@@ -944,7 +944,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const allWarnings = writtenWarnings.length > 0 ? [...batch.warnings, ...writtenWarnings] : batch.warnings;
     const cellErrors = allWarnings.length > 0 ? mergeCellErrors(validated, allWarnings) : validated;
 
-    // Fast path: one set() writing `data` alone, so only touched rows re-render and view-derived state keeps its identity.
+    // Fast path: no view rebuild, so view-derived state keeps its identity; a grouped view still gets fresh aggregates.
     if (reorder !== "immediate") {
       // Recorded for `"never"` too, so a later reconcile stays correct when the caller's assertion was wrong.
       rememberDeferredRows(ctx, batch.touchedRows);

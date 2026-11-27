@@ -112,6 +112,16 @@ describe("import rows without known provenance", () => {
     expect((await importOne(percentCell, column, { types })).value).toBeNull();
   });
 
+  it("gives a custom type with its own parser no format and locale for a cell that is not the file's own text", async () => {
+    const seen: unknown[] = [];
+    const own = { ...builtinTypes["text"]!, fromText: (text: string, options: unknown) => (seen.push(options), text) };
+    const column = { id: "m", accessorKey: "m", type: "money", options: { ...eurDe, parseLocale: "de-DE" } } as unknown as ColumnDef<Row, unknown>;
+    const types = { ...builtinTypes, money: own };
+    await importOne("1,5", column, { types });
+    await importOne("1,5", column, { types, transform: trimEveryCell });
+    expect(seen).toEqual([column.options, { format: undefined, locale: undefined, parseLocale: "de-DE" }]);
+  });
+
   it("refuses a hook's own text in place of a cell's text, also through ctx.fromText", async () => {
     const result = await importOne(percentCell, numberColumn("n", percentDe), { processCellFromText: (text, ctx) => ctx.fromText(` ${text}`) });
     expect(result.value).toBeNull();

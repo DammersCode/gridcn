@@ -88,4 +88,27 @@ describe("select editor", () => {
       outside.remove();
     }
   });
+
+  it("runs an editing-scoped command on Enter after a rejected pick, and still opens the list", async () => {
+    let runs = 0;
+    await render(<DataGrid defaultData={[{ id: "r0", status: "Open" }]} columns={rejectingColumns} getRowId={(r) => r.id} commands={{ logKey: { run: () => void runs++, scope: "editing" } }} keymap={{ logKey: ["Enter"] } as never} className="h-[320px] w-[420px]" />);
+    await userEvent.dblClick(cellOf());
+    await userEvent.click(page.getByRole("option", { name: "Done" }));
+    await expect.poll(() => cellOf().textContent).toContain("taken");
+    await expect.poll(() => document.activeElement).toBe(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.querySelector('[role="listbox"]')).not.toBeNull();
+    expect(runs).toBe(1);
+  });
+
+  it.each(["{Control>}{Escape}{/Control}", "{Alt>}{Escape}{/Alt}"])("ends a pending check on %s", async (chord) => {
+    const apiRef: { current: DataGridApi<Row> | null } = { current: null };
+    await render(<DataGrid ref={apiRef} defaultData={[{ id: "r0", status: "Open" }]} columns={columns} getRowId={(r) => r.id} className="h-[320px] w-[420px]" />);
+    await userEvent.dblClick(cellOf());
+    await userEvent.click(page.getByRole("option", { name: "Done" }));
+    await expect.poll(() => document.querySelector('[role="listbox"]')).toBeNull();
+    await expect.poll(() => document.activeElement).toBe(cellOf());
+    await userEvent.keyboard(chord);
+    await expect.poll(() => apiRef.current?.store.getState().editing).toBeNull();
+  });
 });

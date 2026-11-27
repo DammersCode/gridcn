@@ -131,15 +131,15 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, pendin
     const cell = open ? null : triggerRef.current?.closest<HTMLElement>('[role="gridcell"]');
     if (!cell) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isComposingKey(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isComposingKey(event)) return;
       if (event.key === "Escape") {
         if (!(pending ? cancelled : committed).tryCommit()) return;
         // the edit ends here, so the grid must not read this Escape as its own cancel of the selection
         event.stopPropagation();
         cancel();
-      } else if (!pending && OPEN_KEYS.has(event.key)) {
+      } else if (!pending && OPEN_KEYS.has(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        // the key goes on to the grid, which runs an editing-scoped command bound to it
         event.preventDefault();
-        event.stopPropagation();
         setOpen(true);
       }
     };
