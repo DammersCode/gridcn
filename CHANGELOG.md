@@ -61,7 +61,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed a fill from ISO date-time text, such as `2026-11-27T13:30:00.000Z`: the fill counted up the last digits of the seconds, fraction, or offset, so `.000Z` and `.500Z` wrote `.1000Z`. The fill copies date-times, as it copies ISO dates.
 - Fixed the XLS and XLSX import of a date-time with milliseconds, for `valueMode: "raw"` and for a cell without a number format: the text dropped them, so `14:30:59.999` read as `14:30:59`. The text keeps the milliseconds when they are not zero, such as `2024-01-15T13:45:00.250`.
 - Fixed Escape and a click outside in the `date` and `data-grid-lookup` editors while an async `validate` runs after Enter: they did nothing, so the editor stayed open. They close the editor and keep the old value.
-- Fixed Tab and Shift+Tab in the `date` and `data-grid-lookup` editors: Shift+Tab from the input moved the focus to the cell behind the open editor. The focus wraps at both ends of the editor.
+- Fixed Shift+Tab in the `date` and `data-grid-lookup` editors: from the input it moved the focus to the cell behind the open editor. It moves to the last control of the editor, and Tab works as before.
 - Fixed the highlighted option of the `data-grid-lookup` editor in forced-colors mode: it looked like the other options. It shows a `Highlight` outline.
 
 ## 2.1.0 - 2026-11-23

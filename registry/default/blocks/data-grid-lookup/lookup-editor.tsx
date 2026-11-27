@@ -20,15 +20,14 @@ import {
   type LookupValue,
 } from "./lookup-model";
 
-/** Moves Tab and Shift+Tab from the last or first control of the popup to the other end, so the focus never leaves for the trigger in the cell. */
-function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "Tab" || isComposingKey(event)) return;
+/** Moves Shift+Tab from the first control of the popup to its last one, so the focus never goes to the trigger in the cell; Tab keeps the browser's move. */
+function wrapShiftTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || !event.shiftKey || isComposingKey(event)) return;
   const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
-  const [first, last] = [controls[0], controls.at(-1)];
-  const target = event.shiftKey ? document.activeElement === first && last : document.activeElement === last && first;
-  if (!target) return;
+  const last = controls.at(-1);
+  if (!last || document.activeElement !== controls[0]) return;
   event.preventDefault();
-  target.focus({ preventScroll: true });
+  last.focus({ preventScroll: true });
 }
 
 type Fetched = { status: "idle" | "loading" | "ready" | "error"; options: readonly LookupOption[] };
@@ -155,7 +154,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate" />}>
         {current?.label ?? ""}
       </PopoverTrigger>
-      <PopoverContent data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
+      <PopoverContent data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapShiftTab}>
         <div className="p-1.5">
           <Input
             ref={inputRef}

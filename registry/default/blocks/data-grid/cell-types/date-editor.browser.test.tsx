@@ -21,15 +21,13 @@ async function startEdit(gridColumns: typeof columns, onDataChange?: (rows: read
 }
 
 describe("date editor", () => {
-  it("keeps Tab and Shift+Tab inside the editor, wrapping at both ends", async () => {
+  it("moves Shift+Tab from the input to the last control of the editor, not to the cell behind it", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit(columns, (rows) => changes.push(rows));
     await expect.poll(() => editor()?.querySelector("[data-slot='calendar'] button")).not.toBeNull();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(editor()?.contains(document.activeElement)).toBe(true);
     expect(document.activeElement).not.toBe(input);
-    await userEvent.keyboard("{Tab}");
-    expect(document.activeElement).toBe(input);
     expect(changes).toHaveLength(0);
   });
 

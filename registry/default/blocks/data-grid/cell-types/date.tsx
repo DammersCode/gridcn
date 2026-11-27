@@ -30,15 +30,14 @@ function isRealIsoDate(iso: string): boolean {
   return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
 }
 
-/** Moves Tab and Shift+Tab from the last or first control of the popup to the other end, so the focus never leaves for the trigger in the cell. */
-function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== "Tab" || isComposingKey(event)) return;
+/** Moves Shift+Tab from the first control of the popup to its last one, so the focus never goes to the trigger in the cell; Tab keeps the browser's move. */
+function wrapShiftTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Tab" || !event.shiftKey || isComposingKey(event)) return;
   const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input, button, [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.matches(":disabled"));
-  const [first, last] = [controls[0], controls.at(-1)];
-  const target = event.shiftKey ? document.activeElement === first && last : document.activeElement === last && first;
-  if (!target) return;
+  const last = controls.at(-1);
+  if (!last || document.activeElement !== controls[0]) return;
   event.preventDefault();
-  target.focus({ preventScroll: true });
+  last.focus({ preventScroll: true });
 }
 
 const MONTH_NAME_PREFIXES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -227,7 +226,7 @@ function DateEditor({
         className="w-auto p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
           if (e.key === "Escape" && !isComposingKey(e)) discard();
-          wrapTab(e);
+          wrapShiftTab(e);
         }}
       >
         <div className={cn("p-2", calendarOpen && "pb-0", calendarTrigger && "min-w-56")}>
