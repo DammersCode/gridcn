@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { COLUMN_BORDER } from "../columns/column-border";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { pinnedInsetStyle } from "../columns/pinned-inset-style";
-import { keepsFocusOutsideGrid, SEARCH_MATCH_PAINT } from "../cell";
+import { keepsFocusOutsideGrid, SEARCH_MATCH_PAINT, useControlFocus } from "../cell";
 import { GRID_ATTR, GRID_ROLE_SELECTOR } from "../data-attributes";
 import type { GroupLabelCtx, GroupNode } from "../group-types";
 import { cellLayer, GRID_LAYER } from "../layers";
@@ -73,11 +73,12 @@ function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, is
   const { interaction } = useDataGridRootContext();
   const ref = useRef<HTMLDivElement>(null);
   const coord = useMemo(() => ({ col, row: viewRowIndex }), [col, viewRowIndex]);
+  const onControlFocus = useControlFocus(coord);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!isActive || !el) return;
     if (el.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
-    if (!keepsFocusOutsideGrid(el)) el.focus({ preventScroll: true });
+    if (!el.contains(el.ownerDocument.activeElement) && !keepsFocusOutsideGrid(el)) el.focus({ preventScroll: true });
   }, [isActive]);
   const style: CSSProperties = {
     gridColumn: span === undefined ? startTrack : `${startTrack} / span ${span}`,
@@ -103,6 +104,7 @@ function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, is
       style={style}
       onPointerDown={(event) => interaction.onCellPointerDown(coord, event)}
       onClick={(event) => interaction.onCellClick(coord, event)}
+      onFocus={onControlFocus}
     >
       {children}
     </div>

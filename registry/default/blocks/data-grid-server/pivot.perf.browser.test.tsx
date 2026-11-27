@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type ColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { measureScrollLongTasks } from "@/registry/default/blocks/data-grid/test/perf-probe.test-helper";
+import { VELOCITY_OVERSCAN_CAP_PX } from "@/registry/default/blocks/data-grid/virtualization/velocity-estimator";
 import { fakeServer, type Answer, type Row } from "./group-fake-server.test-helper";
 import { MAX_PIVOT_CELLS } from "./group-lists";
 import type { ServerRowsRequest } from "./read-answer";
@@ -134,8 +135,8 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     const cellWidth = headers()[headers().length - 1]!.getBoundingClientRect().width;
     const visible = Math.ceil(grid.clientWidth / cellWidth);
     const bound = visible + 5;
-    // Velocity overscan adds up to two viewports on the leading edge while the fling runs.
-    const flingBound = 3 * visible + 5;
+    // Velocity overscan adds two viewports or the px cap, whichever is more, on the leading edge while the fling runs.
+    const flingBound = visible + Math.max(2 * visible, Math.ceil(VELOCITY_OVERSCAN_CAP_PX / cellWidth)) + 5;
     const mountedCells = () => Math.max(headers().length, ...groupRows().map(cellsOf));
     const expectOnlyVisibleColumns = () => expect(mountedCells()).toBeLessThanOrEqual(bound);
     expectOnlyVisibleColumns();
@@ -148,8 +149,11 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     };
     requestAnimationFrame(sample);
     // A 30-frame warm-up after an unmounted grid left up to 2 s of long tasks in the measured fling; it also carries the peak sampler.
-    await measureScrollLongTasks(grid, 240, 240, "horizontal");
-    sampling = false;
+    try {
+      await measureScrollLongTasks(grid, 240, 240, "horizontal");
+    } finally {
+      sampling = false;
+    }
     const { count, totalMs } = await measureScrollLongTasks(grid, 240, 240, "horizontal");
     await vi.waitFor(expectOnlyVisibleColumns, { timeout: 2000 });
     const settled = mountedCells();

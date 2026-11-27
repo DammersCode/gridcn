@@ -15,6 +15,7 @@ const columns: ColumnDef<Row, unknown>[] = [
       <>
         <button type="button" tabIndex={-1}>{`A ${rowId}`}</button>
         <button type="button" tabIndex={-1}>{`B ${rowId}`}</button>
+        <input aria-label={`C ${rowId}`} />
       </>
     ),
   },
@@ -69,7 +70,7 @@ describe("keys into and inside the controls of a read-only cell", () => {
     expect(document.activeElement).toBe(grid.first);
   });
 
-  it("runs an edit or cancel command in place of the focus moves", () => {
+  it("runs an edit or cancel command in place of the focus moves, and leaves Escape to an input under a cancel command", () => {
     const edit = vi.fn();
     const cancel = vi.fn();
     const grid = mount({ commands: { edit: { run: edit }, cancel: { run: cancel } } });
@@ -80,6 +81,11 @@ describe("keys into and inside the controls of a read-only cell", () => {
     grid.press(grid.first, "Escape");
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(grid.first);
+    const input = screen.getByRole("textbox", { name: "C r0" });
+    input.focus();
+    grid.press(input, "Escape");
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(input);
   });
 
   it("moves the active cell on a Tab that the keymap binds to moveRight", () => {

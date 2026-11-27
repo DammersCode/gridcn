@@ -24,6 +24,15 @@ function leavesGridOnTab(action: GridAction, key: string, state: DataGridStoreSt
   return dx !== 0 && stepColumn(state, row, col, dx) === col;
 }
 
+/** Focuses the first of `candidates` that takes the focus, with no scroll; false when none does. */
+function focusFirst(candidates: readonly HTMLElement[]): boolean {
+  for (const candidate of candidates) {
+    candidate.focus({ preventScroll: true });
+    if (candidate.ownerDocument.activeElement === candidate) return true;
+  }
+  return false;
+}
+
 type UseGridKeyDownOptions = {
   scrollRef: RefObject<HTMLElement | null>;
   keymap: Keymap;
@@ -88,7 +97,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         !editing && cell?.hasAttribute("tabindex") && !cell.hasAttribute("data-editing") && plainKey && !event.defaultPrevented && (event.key === "Escape" || event.key === "Tab")
           ? cellControls(cell)
           : [];
-      const index = target ? controls.indexOf(target) : -1;
+      // The innermost entry that holds the target, so a focused child of a data-grid-control wrapper counts.
+      const index = target ? controls.findLastIndex((control) => control.contains(target)) : -1;
       // APG grid: in a cell's control, Escape returns the focus to the cell and Tab moves among the cell's controls.
       if (cell && target && index !== -1 && target.closest(gridAttrSelector("cellEditor")) === null) {
         const bound = matchKeymap(keymapEvent, keymap, isMacRef.current);
@@ -97,13 +107,10 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           cell.focus({ preventScroll: true });
           return;
         }
-        if (event.key === "Tab" && bound === null) {
-          const next = controls[index + (event.shiftKey ? -1 : 1)];
-          if (next) {
-            event.preventDefault();
-            next.focus();
-            return;
-          }
+        if (event.key === "Tab" && bound === null && focusFirst(event.shiftKey ? controls.slice(0, index).reverse() : controls.slice(index + 1))) {
+          event.preventDefault();
+          if (state.activeCell) scrollActiveCellIntoView(state.activeCell);
+          return;
         }
       }
 
@@ -130,15 +137,10 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       const detailOnEnter = matched === "edit" && keymapEvent.key === "Enter" && keymap.toggleDetail?.length && offersDetailOnEnter(state);
       const action = detailOnEnter ? "toggleDetail" : matched;
       // APG grid: Enter or F2 on a cell with no edit of its own moves the focus to the cell's first control.
-      if (action === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === "F2") && !commands?.["edit"] && cell && target === cell && state.activeCell && !cellTakesEnter(state, state.activeCell)) {
-        const control = cellControls(cell).find((candidate) => {
-          candidate.focus();
-          return candidate.ownerDocument.activeElement === candidate;
-        });
-        if (control) {
-          event.preventDefault();
-          return;
-        }
+      if (action === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === "F2") && !commands?.["edit"] && cell && target === cell && state.activeCell && !cellTakesEnter(state, state.activeCell) && focusFirst(cellControls(cell))) {
+        event.preventDefault();
+        scrollActiveCellIntoView(state.activeCell);
+        return;
       }
 
       if (action) dispatch(action);

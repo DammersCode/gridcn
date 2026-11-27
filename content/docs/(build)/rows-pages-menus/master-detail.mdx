@@ -143,7 +143,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 
 - The grid never grows a detail row to its content.
 - `ids` holds at most 10,000 row ids, and a longer `detailExpanded` keeps its first 10,000. At that count, a toggle that opens a further row does nothing and reads `labels.grouping.tooManyOpen`. Both warn once in development.
-- Export, print, copy, paste, and fill hold data rows only.
+- Export, print, copy, paste, and fill skip detail rows.
 - The tests run in Chromium. Test detail rows in the other browsers you ship to.
 
 ## Related

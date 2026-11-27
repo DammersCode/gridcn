@@ -80,15 +80,15 @@ The cell type stays `text`, so copy, paste, and export use the URL.
 
 ## Put a control in a cell [#control-in-cell]
 
-Your node can hold controls. A control is a button, a link, an input, a select, a text area, an editable element, or an element with a widget role. The widget roles are `button`, `link`, `checkbox`, `switch`, `radio`, `combobox`, `slider`, `tab`, and `menuitem`. An element with a widget role other than `button` needs a `tabIndex` to be a control. A Base UI `Checkbox` has one. A display-only `role="checkbox"` without a `tabIndex` stays part of the cell. To make any other element a control, give it the `data-grid-control` attribute.
+Your node can hold controls. A control is a button, a link, an input, a select, a text area, an editable element, or an element with a widget role. The widget roles are `button`, `link`, `checkbox`, `switch`, `radio`, `combobox`, `slider`, `tab`, and `menuitem`. An element with a widget role other than `button` needs a `tabIndex` to be a control. A Base UI `Checkbox` has one. A display-only `role="checkbox"` without a `tabIndex` stays part of the cell. To make any other element a control, give it the `data-grid-control` attribute, which also makes each element with a `tabIndex` inside it a control.
 
 A control gets its own click. A press on the control also makes the cell the active cell and starts no drag selection. A double-click or double tap on the control opens no editor, and the double-click still fires `onCellClick` and `onCellDoubleClick`.
 
 From the keyboard:
 
-- <kbd>Tab</kbd> reaches a control. When a control takes the focus, its cell becomes the active cell.
+- <kbd>Tab</kbd> reaches a control. When a control takes the focus, its cell becomes the active cell. The selection stays, so <kbd>Shift</kbd>+<kbd>Arrow</kbd> extends that selection.
 - On a cell that cannot be edited, <kbd>Enter</kbd> or <kbd>F2</kbd> moves the focus to the first control of the cell. This also works for a control with `tabIndex={-1}`. On an editable cell, both keys start an edit. On a tree parent and on the detail toggle cell, <kbd>Enter</kbd> opens or closes the row.
-- In a control, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move to the next or the previous control of the same cell. At the last or the first control, the browser moves the focus on. <kbd>Escape</kbd> returns the focus to the cell.
+- In a control, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move to the next or the previous control of the same cell. They skip a control that cannot take the focus, such as a hidden button. At the last or the first control, the browser moves the focus on. <kbd>Escape</kbd> returns the focus to the cell.
 - A focused control takes <kbd>Enter</kbd> and <kbd>Space</kbd>. Both keys press a button, <kbd>Space</kbd> flips a checkbox, and <kbd>Enter</kbd> follows a link.
 - <kbd>Space</kbd> on a focused link does what a browser does on a page: the grid scrolls one page, and the focus stays on the link.
 - An input, a select, a text area, and an editable element take every key except <kbd>Escape</kbd> and <kbd>Tab</kbd>. On any other control, the arrow keys move the active cell, so a `role="slider"` element gets only its press, <kbd>Enter</kbd>, and <kbd>Space</kbd>.

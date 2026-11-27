@@ -16,7 +16,7 @@ import type { SelectionPointer } from "../store/types";
 import { isMacPlatform } from "../keyboard";
 import type { Keymap } from "../types";
 import { safeSetPointerCapture } from "./safe-set-pointer-capture";
-import { fromInteractiveContent } from "./event-ownership";
+import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent } from "./event-ownership";
 import { useDataGridActions, useDataGridStoreApi } from "../store";
 import {
   AUTO_SCROLL_STEP,
@@ -45,7 +45,6 @@ export type UseGridInteractionOptions = {
 };
 
 const TOUCH_CHECKBOX_SLOP_PX = 4;
-const EXPAND_TOGGLE_SELECTOR = "[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]";
 
 function pointerHitsCheckboxBox(event: ReactPointerEvent<HTMLElement>): boolean {
   const box = event.currentTarget.querySelector(gridAttrSelector("checkboxBox"))?.getBoundingClientRect();

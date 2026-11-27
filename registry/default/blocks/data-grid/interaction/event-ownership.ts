@@ -67,18 +67,21 @@ export function fromInteractiveContent(event: { target: EventTarget | null; curr
   return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target);
 }
 
-/** The controls of `cell` in DOM order that a key moves the focus to: its own, without the group, tree, and detail toggles. */
+export const EXPAND_TOGGLE_SELECTOR = "[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]";
+
+/** The key targets of `cell` in DOM order: its controls and each `tabindex` element in a `data-grid-control`, without toggles, disabled controls, or a nested cell's or grid's controls; a hidden entry still refuses the focus. */
 export function cellControls(cell: Element): HTMLElement[] {
-  return Array.from(cell.querySelectorAll<HTMLElement>(INTERACTIVE_CONTENT)).filter(
-    (control) => !control.matches("[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle], :disabled") && control.closest('[role="gridcell"]') === cell,
+  const grid = closestGridRoot(cell);
+  return Array.from(cell.querySelectorAll<HTMLElement>(`${INTERACTIVE_CONTENT}, [data-grid-control] [tabindex]`)).filter(
+    (control) => !control.matches(`${EXPAND_TOGGLE_SELECTOR}, :disabled`) && control.closest('[role="gridcell"]') === cell && closestGridRoot(control) === grid,
   );
 }
 
-const isActivationKey =(event: ReactKeyboardEvent<HTMLElement>) =>
+const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
   (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 // The marker header checkbox keeps the grid's keys.
-function isCellControl(target: HTMLElement): boolean {
+function isHostedControl(target: HTMLElement): boolean {
   const control = target.closest(INTERACTIVE_CONTENT);
   const host = target.closest('[role="gridcell"], [role="columnheader"]:not([data-grid-marker-header])');
   return control !== null && host !== null && control !== host && host.contains(control);
@@ -94,7 +97,7 @@ export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boole
       target.isContentEditable ||
       target.closest(gridAttrSelector("cellEditor")) !== null ||
       (isActivationKey(event) &&
-        (isCellControl(target) || target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, [data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]`) !== null)) ||
+        (isHostedControl(target) || target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, ${EXPAND_TOGGLE_SELECTOR}`) !== null)) ||
       !event.currentTarget.contains(target))
   );
 }
