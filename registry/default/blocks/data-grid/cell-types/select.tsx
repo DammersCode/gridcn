@@ -164,10 +164,10 @@ export const selectCellType: CellType<unknown, string | null, GridCellTypes["sel
   toText: (value, options) => {
     if (value == null) return "";
     const key = toSafeText(value);
-    const label = findChoice(options?.choices, key)?.label;
-    if (label === undefined) return key;
-    const trimmed = label.trim();
-    return trimmed !== "" && findChoice(options?.choices, trimmed)?.value === key ? label : key;
+    const choice = findChoice(options?.choices, key);
+    if (!choice) return key;
+    const trimmed = choice.label.trim();
+    return trimmed !== "" && findChoice(options?.choices, trimmed) === choice ? choice.label : key;
   },
   toDisplayText: labelText,
   // search the label, like the display — the stored value is an opaque choice id

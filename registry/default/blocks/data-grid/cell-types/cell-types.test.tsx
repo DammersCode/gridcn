@@ -289,6 +289,7 @@ describe("selectCellType text round trip", () => {
   it("keeps the label as text for choices without collisions, and in display, search, and sort", () => {
     const options = { choices: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }, "Gamma"] };
     expect(options.choices.map((c) => selectCellType.toText(typeof c === "string" ? c : c.value, options))).toEqual(["Alpha", "Beta", "Gamma"]);
+    expect(selectCellType.toText("alpha", options)).toBe("Alpha");
     const colliding = { choices: [{ value: "a", label: "b" }, { value: "b", label: "z" }] };
     expect(selectCellType.toDisplayText!("a", colliding)).toBe("b");
     expect(selectCellType.toSearchText!("a", colliding)).toBe("b");
