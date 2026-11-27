@@ -98,7 +98,14 @@ export function compareSelect(a: string | null, b: string | null, options?: Grid
 function SelectCell({ value, options }: CellRenderProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
   const key = toSafeText(value);
   const choice = findChoice(options?.choices, key);
-  if (choice?.color) return <ChoiceChip label={choice.label} color={choice.color} />;
+  if (choice?.color) {
+    return (
+      // An inline chip follows the text alignment of the cell, as CellSpan does.
+      <span className="block w-full min-w-0">
+        <ChoiceChip label={choice.label} color={choice.color} />
+      </span>
+    );
+  }
   return <CellSpan text={choice?.label ?? key} />;
 }
 

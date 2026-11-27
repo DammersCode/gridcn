@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -70,7 +70,16 @@ describe("select choice colours in the browser", () => {
     await expect.poll(() => radiusOf(chip())).toBeGreaterThan(0);
   });
 
-  it("the editor shows a dot before a coloured choice and none before a plain one", async () => {
+  it("a chip follows a text alignment class of the column", async () => {
+    const endColumns = defineColumns<Row>()([{ id: "status", header: "Status", accessorKey: "status", type: "select", width: 200, cellClassName: "text-end", options: { choices: [{ value: "open", label: "Open", color: "var(--chart-1)" }] } }] as const);
+    await render(<DataGrid data={data.slice(0, 1)} columns={endColumns} getRowId={(r) => r.id} className="h-[200px] w-[400px]" />);
+    const cell = await vi.waitFor(() => document.querySelector<HTMLElement>('[role="gridcell"][data-column-id="status"]')!);
+    const chip = cell.querySelector('[data-slot="choice-chip"]')!;
+    const padding = parseFloat(getComputedStyle(cell).paddingRight);
+    expect(cell.getBoundingClientRect().right - padding - chip.getBoundingClientRect().right).toBeLessThan(2);
+  });
+
+  it("the editor shows a dot before a colored choice and none before a plain one", async () => {
     await mount();
     await userEvent.dblClick(cellAt(0, "status"));
     await expect.element(page.getByRole("option", { name: "Done" })).toBeVisible();

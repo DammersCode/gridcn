@@ -34,12 +34,21 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   const [active, setActive] = useState(initialText ? 0 : -1);
 
   // Unknown stored values stay listed, so the user can uncheck them.
-  const entries = useMemo<readonly Entry[]>(() => [...choicesOf(options), ...opening.filter((entry) => !isKnown(entry, options)).map((entry) => ({ value: entry, label: entry }))], [options, opening]);
+  const entries = useMemo(() => {
+    const byValue = new Map<string, Entry>();
+    for (const choice of choicesOf(options)) if (!byValue.has(choice.value)) byValue.set(choice.value, choice);
+    for (const entry of opening) if (!isKnown(entry, options) && !byValue.has(entry)) byValue.set(entry, { value: entry, label: entry });
+    return [...byValue.values()];
+  }, [options, opening]);
   const list = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return needle === "" ? entries : entries.filter((entry) => entry.label.toLowerCase().includes(needle));
   }, [entries, query]);
   const highlighted = active >= 0 && active < list.length ? active : -1;
+
+  useEffect(() => {
+    if (highlighted >= 0) document.getElementById(`${listId}-${highlighted}`)?.scrollIntoView({ block: "nearest" });
+  }, [highlighted, listId]);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -84,6 +93,12 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
       setActive(-1);
       return;
     }
+    // Base UI moves Shift+Tab focus to the trigger, which keeps the popup open; both directions commit and return to the cell.
+    if (event.key === "Tab") {
+      event.preventDefault();
+      finish({ dx: 0, dy: 0 });
+      return;
+    }
     if (event.key === "Escape" && committed.tryCommit()) cancel();
   };
 
@@ -97,7 +112,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
         else if (committed.tryCommit()) cancel();
       }}
     >
-      <PopoverTrigger nativeButton={false} render={<span className="flex w-full min-w-0" />}>
+      <PopoverTrigger nativeButton={false} tabIndex={-1} aria-label={columnLabelText(column)} render={<span className="block w-full min-w-0" />}>
         <MultiSelectChips value={draft} options={options} />
       </PopoverTrigger>
       <PopoverContent

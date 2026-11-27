@@ -28,17 +28,18 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
   { id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options, width: 220 },
 ];
 
-type GridProps = { defaultPageSize?: number; filterState?: FilterNode[]; rowMarkers?: "checkbox" };
+type GridProps = { defaultPageSize?: number; filterState?: FilterNode[]; rowMarkers?: "checkbox"; columns?: readonly ColumnDef<Row, unknown>[] };
 
 async function setup(props: GridProps = {}) {
   const onDataChange = vi.fn();
   await render(
-    <div>
+    <main>
       <button type="button">outside</button>
       <div style={{ width: 420, height: 300 }}>
         <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} {...props} />
       </div>
-    </div>,
+      <button type="button">after</button>
+    </main>,
   );
   await expect.element(page.getByRole("grid")).toBeInTheDocument();
   return { onDataChange };
@@ -157,6 +158,67 @@ describe("multiSelect editor", () => {
     expect(written(onDataChange)).toEqual(["ui", "docs"]);
     await expect.poll(combobox).toBeNull();
     await expect.poll(() => document.activeElement).toBe(tagCells()[0]);
+  });
+
+  it("Shift+Tab commits the toggles", async () => {
+    const { onDataChange } = await setup();
+    await openEditor();
+    await userEvent.click(option("Bug"));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange)).toEqual(["ui", "docs"]);
+    await expect.poll(combobox).toBeNull();
+    await expect.poll(() => document.activeElement).toBe(tagCells()[0]);
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    await expect.poll(() => document.activeElement?.textContent).toBe("outside");
+  });
+
+  it("a second Tab after a Tab commit leaves the grid", async () => {
+    await setup();
+    await openEditor();
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(() => document.activeElement).toBe(tagCells()[0]);
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(() => document.activeElement?.textContent).toBe("after");
+  });
+
+  it("a click on another cell commits the toggles and makes that cell active", async () => {
+    const { onDataChange } = await setup();
+    await openEditor();
+    await userEvent.click(option("Perf"));
+    const other = document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="name"]')[2]!;
+    await userEvent.click(other);
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange)).toEqual(["Bug", "ui", "docs", "Perf"]);
+    await expect.poll(() => document.activeElement).toBe(other);
+  });
+
+  it("axe finds no violation in the page while the editor is open on an empty cell", async () => {
+    await setup();
+    await openEditor(2);
+    const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    await userEvent.keyboard("{Escape}");
+  });
+
+  it("scrolls the highlighted option into view in a long list", async () => {
+    const many = Array.from({ length: 40 }, (_, i) => `Choice ${i}`);
+    await setup({ columns: [{ id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options: { choices: many }, width: 220 }] });
+    await openEditor();
+    await userEvent.keyboard("{End}");
+    const list = document.querySelector('[role="listbox"]')!.getBoundingClientRect();
+    const last = option("Choice 39").getBoundingClientRect();
+    expect(last.bottom).toBeLessThanOrEqual(list.bottom + 1);
+    expect(last.top).toBeGreaterThanOrEqual(list.top - 1);
+    await userEvent.keyboard("{Escape}");
+  });
+
+  it("chips follow a text alignment class of the column", async () => {
+    await setup({ columns: [{ id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options, width: 260, cellClassName: "text-end" }] });
+    const cell = tagCells()[1]!;
+    const chip = cell.querySelector('[data-slot="choice-chip"]')!;
+    const padding = parseFloat(getComputedStyle(cell).paddingRight);
+    expect(cell.getBoundingClientRect().right - padding - chip.getBoundingClientRect().right).toBeLessThan(2);
   });
 
   it("a click outside commits the toggles", async () => {
