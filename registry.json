@@ -1512,6 +1512,51 @@
          ]
       },
       {
+         "name": "data-grid-multi-select",
+         "type": "registry:block",
+         "title": "Data Grid Multi Select",
+         "description": "Multi-select cell type for the gridcn data grid: a list of choice values per cell, shown as colored chips, with a searchable checklist editor, label text for copy and paste, and set filters.",
+         "author": "gridcn",
+         "dependencies": [
+            "lucide-react@^1.46.0"
+         ],
+         "registryDependencies": [
+            "DammersCode/gridcn/data-grid",
+            "input",
+            "popover"
+         ],
+         "files": [
+            {
+               "path": "registry/default/blocks/data-grid-multi-select/data-grid-multi-select.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-multi-select/data-grid-multi-select.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-multi-select/multi-select-cell-type.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid-multi-select/multi-select-cell-type.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-multi-select/multi-select-chips.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid-multi-select/multi-select-chips.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-multi-select/multi-select-editor.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid-multi-select/multi-select-editor.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-multi-select/multi-select-model.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-multi-select/multi-select-model.ts"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
          "name": "data-grid-history",
          "type": "registry:block",
          "title": "Data Grid History",
@@ -3314,6 +3359,27 @@
                "path": "registry/default/examples/data-grid-lookup-demo.tsx",
                "type": "registry:example",
                "target": "components/data-grid-lookup-demo.tsx"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
+         "name": "data-grid-multi-select-demo",
+         "type": "registry:example",
+         "title": "Data Grid Multi Select Demo",
+         "description": "A labels column that stores several choices per ticket, shows them as colored chips, and edits them in a searchable checklist.",
+         "author": "gridcn",
+         "registryDependencies": [
+            "DammersCode/gridcn/data-grid",
+            "DammersCode/gridcn/data-grid-multi-select"
+         ],
+         "files": [
+            {
+               "path": "registry/default/examples/data-grid-multi-select-demo.tsx",
+               "type": "registry:example",
+               "target": "components/data-grid-multi-select-demo.tsx"
             }
          ],
          "categories": [

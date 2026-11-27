@@ -1,0 +1,72 @@
+"use client";
+
+import type { CellType, FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { compareSelect, toSafeText } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MultiSelectChips } from "./multi-select-chips";
+import { MultiSelectEditor } from "./multi-select-editor";
+import { EMPTY_VALUE, isKnown, labelOf, readValues, textToValues, valuesToText, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
+
+const filterLists = new WeakMap<FilterSpec, ReadonlySet<string> | null>();
+
+function filterList(filter: FilterSpec): ReadonlySet<string> | null {
+  let list = filterLists.get(filter);
+  if (list === undefined) {
+    list = Array.isArray(filter.value) ? new Set(filter.value.map((entry) => toSafeText(entry).toLowerCase())) : null;
+    filterLists.set(filter, list);
+  }
+  return list;
+}
+
+function holdsAnyOf(values: MultiSelectValue, filter: FilterSpec): boolean {
+  const list = filterList(filter);
+  if (!list) return false;
+  if (values.length === 0) return list.has("");
+  return values.some((entry) => list.has(entry.toLowerCase()));
+}
+
+function compareValues(a: unknown, b: unknown, options: MultiSelectOptions | undefined): number {
+  const left = readValues(a);
+  const right = readValues(b);
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const knownLeft = isKnown(left[i]!, options);
+    if (knownLeft !== isKnown(right[i]!, options)) return knownLeft ? -1 : 1;
+    const order = compareSelect(left[i]!, right[i]!, options);
+    if (order !== 0) return order;
+  }
+  return left.length - right.length;
+}
+
+/**
+ * `multiSelect`: the cell stores the checked choice values in choice order. `toText` writes the labels joined by `", "`, a label
+ * with a comma, a quote, or an outer space in quotes; `fromText` reads that text back and rejects a cell with an unknown entry.
+ * Sort compares the lists entry by entry with the `select` sort. The filter operators are `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`.
+ */
+export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelectOptions> = {
+  Cell: MultiSelectChips,
+  Editor: MultiSelectEditor,
+  toText: valuesToText,
+  toSearchText: valuesToText,
+  fromText: textToValues,
+  clearValue: () => EMPTY_VALUE,
+  isEmpty: (value) => readValues(value).length === 0,
+  isEqual: (a, b) => {
+    const left = readValues(a);
+    const right = readValues(b);
+    return left.length === right.length && left.every((entry, i) => entry === right[i]);
+  },
+  compare: compareValues,
+  filter: {
+    operators: ["isAnyOf", "isNoneOf", "empty", "notEmpty"],
+    valueInput: "choices",
+    match: (value, filter) => {
+      const values = readValues(value);
+      if (filter.operator === "isAnyOf") return holdsAnyOf(values, filter);
+      if (filter.operator === "isNoneOf") return !holdsAnyOf(values, filter);
+      if (filter.operator === "empty") return values.length === 0;
+      if (filter.operator === "notEmpty") return values.length > 0;
+      return false;
+    },
+    setValues: (value, options) => readValues(value).map((entry) => ({ value: entry, label: labelOf(entry, options as MultiSelectOptions | undefined) })),
+  },
+  align: "start",
+};

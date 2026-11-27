@@ -73,6 +73,7 @@ export const ADDONS = [
   { name: "data-grid-sort-list", adds: "A sort button and a popover that lists the applied sorts.", guides: [A("/docs/sort-filter-search/sorting", "Sorting")], options: [A("/docs/add-options/sort-filter-search/sort-list-options", "Sort list options")] },
   { name: "data-grid-status-bar", adds: "Count, sum, average, minimum, and maximum of the selected cells.", guides: [A("/docs/selection-shortcuts/status-bar", "Status bar")], options: [A("/docs/add-options/selection-shortcuts/status-bar-options", "Status bar options")] },
   { name: "data-grid-lookup", adds: "The `lookup` cell type: a column whose options a server searches as the user types.", guides: [A("/docs/editing-cells/lookup-cell", "Lookup cell")], options: [A("/docs/add-options/editing-cells/lookup-options", "Lookup options")] },
+  { name: "data-grid-multi-select", adds: "The `multiSelect` cell type: a column that holds several choices per cell as chips.", guides: [A("/docs/editing-cells/multi-select-cell", "Multi-select cell")], options: [A("/docs/add-options/editing-cells/multi-select-options", "Multi-select options")] },
   { name: "data-grid-find-replace", adds: "A panel that finds text and replaces one match or all matches.", guides: [A("/docs/sort-filter-search/find-replace", "Find and replace")], options: [A("/docs/add-options/sort-filter-search/find-replace-options", "Find and replace options")] },
 ];
 
@@ -84,7 +85,7 @@ export const FEATURE_SINCE = {
   "1.2.0": ["find-replace", "filter-values", "column-groups", "touch"],
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
-  Unreleased: ["tree-data", "row-heights", "detail"],
+  Unreleased: ["tree-data", "row-heights", "detail", "multi-select-cell"],
 };
 
 const F = (guide, reference, item) => ({ item, guide, reference });
@@ -147,6 +148,7 @@ export const FEATURES = {
   revalidate: F(["/docs/scroll-mode/refresh-server-rows#revalidate"], ["/docs/add-options/server/server-rows-options"], "data-grid-server"),
   "page-prefetch": F(["/docs/server-pagination/tune-page-loading#prefetch"], ["/docs/add-options/server/server-rows-options"], "data-grid-server"),
   "lookup-cell": F(["/docs/editing-cells/lookup-cell"], ["/docs/add-options/editing-cells/lookup-options"], "data-grid-lookup"),
+  "multi-select-cell": F(["/docs/editing-cells/multi-select-cell"], ["/docs/add-options/editing-cells/multi-select-options"], "data-grid-multi-select"),
   "zero-row-header": F(["/docs/selection-shortcuts/keyboard-navigation"], ["/docs/accessibility/screen-reader-support"]),
   "input-debounce": F(["/docs/types-hooks/use-debounced-input"], ["/docs/types-hooks/use-debounce"], "use-debounce"),
 };
@@ -525,9 +527,10 @@ export const OPTION_GROUPS = [
   },
   {
     title: "Editing cells",
-    intro: "Options of the lookup cell type. A `lookup` column takes them in its `options` field.",
+    intro: "Options of the lookup and multi-select cell types. A `lookup` or `multiSelect` column takes them in its `options` field.",
     rows: [
       { names: ["fetchOptions","debounceMs","minQueryLength","maxResults","unresolvedPaste","labels"], owners: ["lookup cell type"], page: "/docs/add-options/editing-cells/lookup-options#lookupoptions" },
+      { names: ["choices","maxChips","labels"], owners: ["multiSelect cell type"], page: "/docs/add-options/editing-cells/multi-select-options#multiselectoptions" },
     ],
   },
   {
@@ -670,6 +673,9 @@ export const OPTION_PURPOSE = {
   "lookup cell type.maxResults": "Sets the most options that the editor shows. Default `50`.",
   "lookup cell type.unresolvedPaste": "Sets what happens to a pasted text that matches no known option: `\"reject\"`, `\"clear\"`, or `\"keep\"`. Default `\"reject\"`.",
   "lookup cell type.labels": "Overrides the text of the editor.",
+  "multiSelect cell type.choices": "Sets the choices of the column, as strings or `{ value, label, color }` objects.",
+  "multiSelect cell type.maxChips": "Sets the most chips that a cell shows before `+N`. Default `3`.",
+  "multiSelect cell type.labels": "Overrides the text of the editor.",
   "DataGridExportButton.className": "Adds a class name to the button.",
   "exportGrid.columns": "Lists the ids of the columns to export, in order. Default: the visible columns.",
   "exportGrid.formatCell": "Replaces the value of each exported cell after its cell type made the text.",
