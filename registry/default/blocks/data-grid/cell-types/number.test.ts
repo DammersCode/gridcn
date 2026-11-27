@@ -189,7 +189,9 @@ describe("number fromText of the column's own formatted text", () => {
   const percentUs: NumberOptions = { format: { style: "percent" }, locale: "en-US" };
   const percentDe: NumberOptions = { format: { style: "percent" }, locale: "de-DE" };
   const percentTr: NumberOptions = { format: { style: "percent" }, locale: "tr-TR" };
-  const formattedColumns = { usd, eurDe, eurFr, jpy, chf, inr, percentUs, percentDe, percentTr, localeOnly: { locale: "de-DE" } };
+  const ilsHe: NumberOptions = { format: { style: "currency", currency: "ILS" }, locale: "he-IL" };
+  const percentAr: NumberOptions = { format: { style: "percent", numberingSystem: "latn" }, locale: "ar" };
+  const formattedColumns = { usd, eurDe, eurFr, jpy, chf, inr, percentUs, percentDe, percentTr, ilsHe, percentAr, localeOnly: { locale: "de-DE" } };
 
   const legacyAccepted = ["42", "-3.5", "+7", " 1,5 ", ".5", "5.", "1e3", "-2.5E-2", "1,234.50", "1,234,567", "-1,234.5", "1.234,50", "1.234.567,5", "1.234", "25", "  ", "7".repeat(70)];
   const legacyRejected = ["1,234", "abc", "Infinity", "0x10", "1_000", "--1", ".", "\u22125", "1\u00a0234"];
@@ -219,6 +221,8 @@ describe("number fromText of the column's own formatted text", () => {
     ["percentUs", percentUs, [0.25, 0.05, -0.1]],
     ["percentDe", percentDe, [0.25, 0.05, -0.1]],
     ["percentTr", percentTr, [0.25, 0.05, -0.1]],
+    ["ilsHe", ilsHe, [0, 5, -5, 1234.56, 1234567.89]],
+    ["percentAr", percentAr, [0.25, 0.05, -0.1]],
     ["percentUs decimals 4", { ...percentUs, decimals: 4 }, [0.1235]],
   ] as const)("reads its own display text back on the %s column", (_, options, values) => {
     for (const value of values) expect(fromText(toDisplayText(value, options), options), toDisplayText(value, options)).toBe(value);
@@ -265,6 +269,14 @@ describe("number fromText of the column's own formatted text", () => {
   it("reads the formatter's own symbols for ja-JP and de-CH", () => {
     expect(fromText(toDisplayText(1234567, jpy), jpy)).toBe(1234567);
     expect(fromText(toDisplayText(-1234567.89, chf), chf)).toBe(-1234567.89);
+  });
+
+  it("reads the bidi marks Intl writes around signs and affixes, and refuses a mark between digits", () => {
+    expect(fromText("‏‎-1,234.50 ‏₪", ilsHe)).toBe(-1234.5);
+    expect(fromText("‎-10‎%‎", percentAr)).toBe(-0.1);
+    expect(() => fromText("1‎234 ₪", ilsHe)).toThrow();
+    expect(() => fromText("1‎‏234 ₪", ilsHe)).toThrow();
+    expect(() => fromText("‎5", ilsHe)).toThrow();
   });
 
   it("reads XLSX formatted text on a currency and a percent column", () => {
@@ -383,6 +395,13 @@ describe("number editAsPercent editor", () => {
     signed.type("12.5%");
     signed.key("Enter");
     expect(signed.onChange).toHaveBeenCalledWith(0.125);
+  });
+
+  it("reads a typed draft with the column's own percent sign through the column format", () => {
+    const editor = openEditor(0.5, { format: { style: "percent", numberingSystem: "latn" }, locale: "ar-SA", editAsPercent: true });
+    editor.type("12.5٪");
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(0.125);
   });
 
   it("drafts 0.1235 as 12.35 with decimals 4 and rounds a typed draft in stored units", () => {

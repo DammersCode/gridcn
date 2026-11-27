@@ -148,7 +148,10 @@ type AffixKind = "currency" | "percent";
 
 const affixesOf = new WeakMap<Intl.NumberFormat, ColumnAffixes>();
 
-const normalizeSpacesAndMinus = (text: string) => text.replace(/[\u00a0\u202f]/g, " ").replaceAll("\u2212", "-");
+// Intl writes bidi marks around signs and affixes in he, ar, and fa; a mark between two digits stays, so that text is refused.
+const BIDI_MARKS_OFF_DIGITS = /(?<![\d‎‏؜])[‎‏؜]+|[‎‏؜]+(?![\d‎‏؜])/g;
+
+const normalizeSpacesAndMinus = (text: string) => text.replace(BIDI_MARKS_OFF_DIGITS, "").replace(/[\u00a0\u202f]/g, " ").replaceAll("\u2212", "-");
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -262,8 +265,16 @@ function percentDraftOf(text: string): string {
 }
 
 /** A percent draft in stored units: a draft with `%` reads through the column format, a bare one moves two places left before the round and clamp. */
+/** True when the draft holds the percent sign of the column's format, such as `٪` in ar-SA. */
+function hasColumnPercentSign(draft: string, options?: NumberOptions): boolean {
+  const format = columnFormat(options);
+  const formatter = format && formatterOf(format, options);
+  const sign = formatter ? columnAffixes(formatter, format).percent : null;
+  return sign !== null && draft.includes(sign);
+}
+
 function fromPercentDraft(draft: string, options?: NumberOptions): number | null {
-  if (draft.includes("%")) return numberCellType.fromText(draft, options);
+  if (draft.includes("%") || hasColumnPercentSign(draft, options)) return numberCellType.fromText(draft, options);
   const parsed = numberCellType.fromText(draft, undefined);
   return parsed === null ? null : fitToColumn(shiftDecimal(parsed, -2), options);
 }
