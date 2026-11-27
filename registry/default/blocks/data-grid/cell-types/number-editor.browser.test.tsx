@@ -55,4 +55,22 @@ describe("number editor", () => {
     await expect.poll(() => changes.at(-1)?.[0]?.amount).toBe(0.26);
     expect(cellOf().textContent).toBe("26%");
   });
+
+  it("seeds a stored text that is not a number as it is, and steps nothing from it", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit([{ id: "r0", amount: "see note" as never }], (rows) => changes.push(rows), percentColumns);
+    expect(input.value).toBe("see note");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(input.value).toBe("see note");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => cellOf().querySelector("input")).toBeNull();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("steps nothing from a stored text that is not a number without editAsPercent", async () => {
+    const input = await startEdit([{ id: "r0", amount: "see note" as never }]);
+    expect(input.value).toBe("see note");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(input.value).toBe("see note");
+  });
 });

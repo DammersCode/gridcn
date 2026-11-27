@@ -317,7 +317,7 @@ const ONE_NUMBER = /^[^\d]*\d[\d,]*(?:\.\d+)?[^\d]*$/;
 
 /** True for a number, currency, or percent format whose text shows one number: no date, time, fraction, or text section. */
 function isPlainNumberFormat(numFmt: string, text: string): boolean {
-  return numFmt !== "General" && !DATE_TIME_OR_FRACTION_TOKEN.test(fractionView(numFmt)) && ONE_NUMBER.test(text);
+  return numFmt !== "General" && numFmt.length <= MAX_NUMBER_FORMAT_LENGTH && !DATE_TIME_OR_FRACTION_TOKEN.test(fractionView(numFmt)) && ONE_NUMBER.test(text);
 }
 
 /** Builds the string grid from A1 to the last non-empty cell, after checking that box against the limits. */
