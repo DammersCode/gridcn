@@ -1,18 +1,14 @@
 "use client";
 
-import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { DateTimeEditor } from "./date-time-editor";
-import { cachedFormatter, canonicalInstant, dayOfWall, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
-import { dayParts, instantOfWall, midnight, startOfDay, wallMs, wallPartsOf } from "./zoned-time";
+import { dayOf, filterTest, isBlank } from "./date-time-filter";
+import { cachedFormatter, displayDateTime, parseDateTime, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
+import { utcDayMs } from "./zoned-time";
 
 const DAY_LABEL_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 const MAX_DAY_LABELS = 10_000;
 const dayLabels = new Map<string, string>();
-
-/** The UTC midnight of the day `yyyy-mm-dd`. */
-function utcDayMs(day: string): number {
-  return wallMs(midnight(...dayParts(day)));
-}
 
 /** The day `yyyy-mm-dd` in the medium date style of the locale; the day text when `Intl` rejects the locale. */
 function dayLabel(day: string, locale: string): string {
@@ -29,124 +25,6 @@ function dayLabel(day: string, locale: string): string {
 
 function DateTimeCell({ value, options }: CellRenderProps<unknown, string | null, DateTimeOptions>) {
   return <CellSpan text={displayDateTime(value, options)} />;
-}
-
-const isBlank = (value: unknown) => value == null || value === "";
-
-/** The day `yyyy-mm-dd` of the value in the zone; `null` without an instant, outside the years 0000 to 9999 there, or for a zone `Intl` rejects. */
-function dayOf(value: unknown, timeZone: string): string | null {
-  const ms = instantMsOf(value);
-  if (Number.isNaN(ms) || canonicalInstant(ms) === null) return null;
-  try {
-    const wall = wallPartsOf(ms, timeZone);
-    return wall.year < 0 || wall.year > 9999 ? null : dayOfWall(wall);
-  } catch {
-    return null;
-  }
-}
-
-type Bound = { from: number; to: number } | { at: number };
-
-/** A filter bound: a day in the column zone spans its first instant to the next day's, an instant with an offset is exact; `null` for any other text. */
-function boundOf(raw: string, timeZone: string): Bound | null {
-  const read = readDateTimeText(raw.trim());
-  if (read?.kind === "instant") return { at: read.ms };
-  if (read?.kind !== "day") return null;
-  try {
-    // the next day by its parts: the ISO text of 10000-01-01 has a six-digit year
-    const next = new Date(utcDayMs(read.day) + 86_400_000);
-    return { from: startOfDay(read.day, timeZone), to: instantOfWall(midnight(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()), timeZone) };
-  } catch {
-    return null;
-  }
-}
-
-type Test = (value: unknown) => boolean;
-const ALWAYS: Test = () => true;
-const NEVER: Test = () => false;
-const blankTest = (negate: boolean): Test => (value) => isBlank(value) !== negate;
-const timed = (test: (ms: number) => boolean): Test => (value) => test(instantMsOf(value));
-
-const textOf = (value: unknown) => (typeof value === "string" ? value : "");
-
-/** The filter test, rule for rule the `compileDate` of `data-grid-server-query` on a `time` column, so a client and a server filter keep the same rows. */
-function compileFilter(filter: FilterSpec, timeZone: string): Test {
-  const op = filter.operator;
-  const text = textOf(filter.value);
-  const pair: [string, string] = Array.isArray(filter.value) ? [textOf(filter.value[0]), textOf(filter.value[1])] : ["", ""];
-  const list = Array.isArray(filter.value) ? filter.value.filter((entry): entry is string => typeof entry === "string") : [];
-  if (op === "empty" || (op === "equals" && text === "")) return blankTest(false);
-  if (op === "notEmpty") return blankTest(true);
-  if (op === "notEquals" && text === "") return blankTest(true);
-  if ((op === "gt" || op === "gte") && text === "") return NEVER;
-  if ((op === "lt" || op === "lte") && text === "") return blankTest(true);
-  if (op === "isBetween" && pair[0] === "" && pair[1] === "") return blankTest(true);
-  if (op === "isAnyOf" && list.length === 0) return NEVER;
-  if (op === "isNoneOf" && list.length === 0) return ALWAYS;
-
-  if (op === "equals" || op === "notEquals") {
-    const bound = boundOf(text, timeZone);
-    if (!bound) return op === "equals" ? NEVER : ALWAYS;
-    if ("at" in bound) return op === "equals" ? timed((t) => t === bound.at) : (value) => isBlank(value) || instantMsOf(value) !== bound.at;
-    return op === "equals" ? timed((t) => t >= bound.from && t < bound.to) : (value) => isBlank(value) || timed((t) => t < bound.from || t >= bound.to)(value);
-  }
-  if (op === "gt" || op === "gte" || op === "lt" || op === "lte") {
-    const bound = boundOf(text, timeZone);
-    if (!bound) return NEVER;
-    if ("at" in bound) {
-      const at = bound.at;
-      return timed(op === "gt" ? (t) => t > at : op === "gte" ? (t) => t >= at : op === "lt" ? (t) => t < at : (t) => t <= at);
-    }
-    const edge = op === "gt" || op === "lte" ? bound.to : bound.from;
-    return op === "gt" || op === "gte" ? timed((t) => t >= edge) : timed((t) => t < edge);
-  }
-  if (op === "isBetween") {
-    const lo = pair[0] === "" ? undefined : boundOf(pair[0], timeZone);
-    const hi = pair[1] === "" ? undefined : boundOf(pair[1], timeZone);
-    if (lo === null || hi === null) return NEVER;
-    if ((lo && "from" in lo) || (hi && "from" in hi)) {
-      const low = lo === undefined ? -Infinity : "from" in lo ? lo.from : lo.at;
-      const high = hi === undefined ? Infinity : "to" in hi ? hi.to : hi.at;
-      return timed((t) => t >= low && t < high);
-    }
-    const low = lo?.at ?? -Infinity;
-    const high = hi?.at ?? Infinity;
-    return timed((t) => t >= low && t <= high);
-  }
-  if (op !== "isAnyOf" && op !== "isNoneOf") return NEVER;
-  const spans: { from: number; to: number }[] = [];
-  const exact = new Set<number>();
-  for (const entry of list) {
-    if (entry === "") continue;
-    const bound = boundOf(entry, timeZone);
-    if (bound && "at" in bound) exact.add(bound.at);
-    else if (bound) spans.push(bound);
-  }
-  const hasBlank = list.includes("");
-  // the set list counts a value without a day as a blank, so the set operators do too
-  const noDay: Test = (value) => dayOf(value, timeZone) === null;
-  const inAny = (t: number) => exact.has(t) || spans.some((span) => t >= span.from && t < span.to);
-  if (op === "isAnyOf") {
-    if (spans.length === 0 && exact.size === 0) return hasBlank ? noDay : NEVER;
-    return (value) => inAny(instantMsOf(value)) || (hasBlank && noDay(value));
-  }
-  if (spans.length === 0 && exact.size === 0) return hasBlank ? (value) => !noDay(value) : ALWAYS;
-  const outsideAll = (t: number) => !exact.has(t) && spans.every((span) => t < span.from || t >= span.to);
-  return (value) => {
-    const t = instantMsOf(value);
-    if (Number.isNaN(t)) return !hasBlank;
-    return outsideAll(t) && !(hasBlank && noDay(value));
-  };
-}
-
-const compiled = new WeakMap<FilterSpec, { timeZone: string; test: Test }>();
-
-function filterTest(filter: FilterSpec, timeZone: string): Test {
-  const cached = compiled.get(filter);
-  if (cached?.timeZone === timeZone) return cached.test;
-  const test = compileFilter(filter, timeZone);
-  compiled.set(filter, { timeZone, test });
-  return test;
 }
 
 const DATE_TIME_OPERATORS: readonly BuiltInFilterOperator[] = ["equals", "notEquals", "gt", "gte", "lt", "lte", "isBetween", "isAnyOf", "isNoneOf", "empty", "notEmpty"];

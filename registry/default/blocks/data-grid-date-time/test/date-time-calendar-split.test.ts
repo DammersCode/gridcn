@@ -6,7 +6,7 @@ const ITEM = join(process.cwd(), "registry/default/blocks/data-grid-date-time");
 
 describe("date-time editor bundle", () => {
   it("loads the calendar on demand, so a grid without an open date-time editor ships no date picker", () => {
-    for (const file of ["date-time-editor.tsx", "date-time-cell-type.tsx", "date-time-model.ts", "zoned-time.ts", "data-grid-date-time.ts"]) {
+    for (const file of ["date-time-editor.tsx", "date-time-cell-type.tsx", "date-time-filter.ts", "date-time-model.ts", "zoned-time.ts", "data-grid-date-time.ts"]) {
       expect(readFileSync(join(ITEM, file), "utf8"), file).not.toMatch(/^import[^;]*["']@\/components\/ui\/calendar["']/m);
     }
     expect(readFileSync(join(ITEM, "date-time-editor.tsx"), "utf8")).toMatch(/import\(\s*["']\.\/date-time-calendar["']\s*\)/);

@@ -82,6 +82,9 @@ export function dayParts(day: string): [year: number, month: number, date: numbe
   return [year, month, date];
 }
 
+/** The UTC midnight of the day `yyyy-mm-dd`. */
+export const utcDayMs = (day: string): number => wallMs(midnight(...dayParts(day)));
+
 /** The first instant of the day `yyyy-mm-dd` in `timeZone`; a gap at midnight starts the day at the transition. */
 export function startOfDay(day: string, timeZone: string): number {
   return instantOfWall(midnight(...dayParts(day)), timeZone);
