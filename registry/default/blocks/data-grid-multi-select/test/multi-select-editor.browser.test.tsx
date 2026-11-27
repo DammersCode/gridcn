@@ -86,6 +86,12 @@ describe("multiSelect editor", () => {
     expect([...tagCells()[0]!.querySelectorAll<HTMLElement>("[aria-hidden]")].some((el) => el.textContent === "و1")).toBe(true);
   });
 
+  it("names the hidden labels in the title of the +N indicator", async () => {
+    await setup({ columns: [{ ...columns[1]!, options: { ...options, maxChips: 1 } }] });
+    const more = [...tagCells()[0]!.querySelectorAll<HTMLElement>("[aria-hidden]")].find((el) => el.textContent === "+2")!;
+    expect(more.title).toBe("UI, Docs");
+  });
+
   it("wires combobox, multiselectable listbox, options, and the status line", async () => {
     await setup();
     await openEditor();
