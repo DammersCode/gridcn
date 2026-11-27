@@ -1512,6 +1512,55 @@
       ]
     },
     {
+      "name": "data-grid-date-time",
+      "type": "registry:block",
+      "title": "Data Grid Date Time",
+      "description": "Date-time cell type for the gridcn data grid: an instant stored as canonical ISO text, shown and typed as wall time in an IANA zone or fixed offset, with DST-safe parsing, day filters that match data-grid-server-query, and a lazy calendar editor.",
+      "author": "gridcn",
+      "dependencies": [],
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "calendar",
+        "input",
+        "popover"
+      ],
+      "files": [
+        {
+          "path": "registry/default/blocks/data-grid-date-time/data-grid-date-time.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-date-time/data-grid-date-time.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-date-time/date-time-cell-type.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid-date-time/date-time-cell-type.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-date-time/date-time-editor.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid-date-time/date-time-editor.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-date-time/date-time-calendar.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid-date-time/date-time-calendar.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-date-time/date-time-model.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-date-time/date-time-model.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-date-time/zoned-time.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-date-time/zoned-time.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-history",
       "type": "registry:block",
       "title": "Data Grid History",
@@ -3314,6 +3363,27 @@
           "path": "registry/default/examples/data-grid-lookup-demo.tsx",
           "type": "registry:example",
           "target": "components/data-grid-lookup-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-date-time-demo",
+      "type": "registry:example",
+      "title": "Data Grid Date Time Demo",
+      "description": "One instant per row in a Berlin and a New York dateTime column, each showing and reading wall time in its own zone.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-date-time"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-date-time-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-date-time-demo.tsx"
         }
       ],
       "categories": [

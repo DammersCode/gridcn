@@ -701,6 +701,17 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
     </tr>
+    <tr id="parity-date-time-cell">
+      <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/editing-cells/date-time-cell">Date-time cell (data-grid-date-time)</a></th>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+    </tr>
   </tbody>
 </table>
 </div>
@@ -905,6 +916,10 @@ Mode-neutral: the editor fetches options, not rows. A text filter operator sends
 
 - **L**: n/a: The layer runs on the consumer's server. A local array has no server.
 - **PC**: n/a: Client pagination pages data the grid already holds.
+
+### Date-time cell (data-grid-date-time)
+
+The cell stores the canonical ISO instant. The client reads filter days and header-filter days in the column timeZone. data-grid-server-query maps the column as a date column with time: true. Its timeZone option must name the same zone.
 
 ## Related
 

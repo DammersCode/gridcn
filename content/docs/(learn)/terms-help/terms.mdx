@@ -79,6 +79,7 @@ A term row links to the page that explains it.
 | id list test | The `ids` test: exact primary-key membership, bound as one parameter. | [Query the selected rows](/docs/rows-live-data/query-selected-rows#which-rows-match) |
 | id swap | Replacing the client id of a row with the id the server assigned, through `actions.replaceRowId`. | [Save edits](/docs/save-server/save-edits#id-swap) |
 | import check | The server answer to `checkImport`: the rows it refuses and the counts it reports, read before `onImport` runs. `parseImportRows` is the query-layer side. | [Import options](/docs/add-options/import-export/import-options#checkimport) |
+| instant | One point in time, the same in every time zone. A `dateTime` cell stores it as UTC ISO text, such as `2026-11-27T13:30:00.000Z`. | [Date-time cell](/docs/editing-cells/date-time-cell#stored-value) |
 | jump | A scroll of more than the viewport height plus 1,600 px in one scroll tick. After a jump, the grid mounts only the base overscan. | [Virtualization](/docs/performance/virtualization) |
 | keep range | The wanted range grown by one more block on each side. Scroll mode aborts and evicts only blocks outside it. | [Tune row retention](/docs/scroll-mode/tune-row-retention) |
 | key test | The `key` test: a raw comparison in the sort order of the database. | [Page queries by cursor](/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes) |
@@ -153,6 +154,7 @@ A term row links to the page that explains it.
 | value query | The text a `fetchFilterValues` request carries as `query`. The server lists the values that match it. | [Server rows contract](/docs/contracts/server-rows-contract) |
 | view index | A row's position in the sorted and filtered list the user sees, on the shown page of a paged grid. With `groupBy`, an entry below 0 names a group row. | [State and view index](/docs/concepts/state-view-index) |
 | virtualization | Draw only the rows and columns in view, plus overscan. | [Virtualization](/docs/performance/virtualization) |
+| wall time | The date and time that a clock in one time zone shows, such as `2026-11-27 14:30` in Berlin. On a daylight saving change, one wall time names two instants or none. | [Date-time cell](/docs/editing-cells/date-time-cell#wall-time) |
 | wanted range | The rendered rows grown by `overscan` on each side and rounded out to blocks. Scroll mode loads the blocks of it. | [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling) |
 | write id | The random id (`writeId`) that the add-on puts on each comment write. A record with the pending write id is the echo of that write. | [Add comments to cells](/docs/rows-pages-menus/add-comments#share-changes) |
 | write refusal | One refused row or cell of a validated change, in the shape of a `SaveRejection`. | [Validate server saves](/docs/save-server/validate-server-saves#checks) |
@@ -450,6 +452,9 @@ A search word in this table opens the page that answers it.
 | `DataGridViewsStorage` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options) |
 | `dataset key` | [Undo and redo options](/docs/add-options/clipboard-undo/undo-redo-options) |
 | `date picker` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `datetime` | [Date-time cell](/docs/editing-cells/date-time-cell) |
+| `datetimelabels` | [Date-time options](/docs/add-options/editing-cells/date-time-options) |
+| `datetimeoptions` | [Date-time options](/docs/add-options/editing-cells/date-time-options) |
 | `debounce text field` | [useDebouncedInput](/docs/types-hooks/use-debounced-input) |
 | `debounced input` | [useDebouncedInput](/docs/types-hooks/use-debounced-input) |
 | `declare module` | [TypeScript generics](/docs/types-hooks/typescript-generics) |
@@ -487,6 +492,7 @@ A search word in this table opens the page that answers it.
 | `edit conflict` | [Handle refused saves](/docs/save-server/handle-refused-saves) |
 | `edit form` | [Edit rows in forms](/docs/editing-cells/edit-rows-forms) |
 | `edit row in dialog` | [Edit rows in forms](/docs/editing-cells/edit-rows-forms) |
+| `editAsPercent` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
 | `editor rules` | [Cell type model](/docs/concepts/cell-type-model) |
 | `empty grid` | [Fix install problems](/docs/terms-help/fix-install-problems) |
 | `empty state` | [Loading state](/docs/theme-style-language/loading-state) |
@@ -653,6 +659,7 @@ A search word in this table opens the page that answers it.
 | `migration` | [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn) |
 | `mobile` | [Density and small screens](/docs/theme-style-language/density-small-screens) |
 | `module augmentation` | [TypeScript generics](/docs/types-hooks/typescript-generics) |
+| `money column` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
 | `monorepo` | [Fix install problems](/docs/terms-help/fix-install-problems) |
 | `mouse selection` | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `multi row action` | [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions) |
@@ -721,6 +728,7 @@ A search word in this table opens the page that answers it.
 | `patch rows` | [Operation engine contract](/docs/contracts/operation-engine-contract) |
 | `pdf page size` | [Print example](/docs/basic-examples/print-example) |
 | `percent` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `percent column` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
 | `performance numbers` | [Benchmark results](/docs/performance/benchmark-results) |
 | `permissions` | [Lock cells by role](/docs/editing-cells/lock-cells-role) |
 | `persist column layout` | [Save a column layout](/docs/columns/column-layout) |
@@ -973,6 +981,8 @@ A search word in this table opens the page that answers it.
 | `tick rows` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `time of day` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
 | `time picker` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `time zone column` | [Date-time cell](/docs/editing-cells/date-time-cell) |
+| `timestamp` | [Date-time cell](/docs/editing-cells/date-time-cell) |
 | `toggleDetail` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `toolbar slots` | [Toolbar](/docs/sort-filter-search/toolbar) |
 | `tooltip provider` | [Fix install problems](/docs/terms-help/fix-install-problems) |
