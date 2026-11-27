@@ -174,9 +174,9 @@ describe("dateTime find and replace and fill", () => {
     expect(planReplace(state, "14:30", "16:45").patches.map((patch) => patch.value)).toEqual(["2026-11-27T15:45:00.000Z"]);
   });
 
-  it("repeats instants a day apart, and counts up instants that differ only in their milliseconds", () => {
+  it("repeats the source instants in a fill, also ones that differ only in their milliseconds", () => {
     expect(detectSeries(["2026-11-27T13:30:00.000Z", "2026-11-28T13:30:00.000Z"])).toBeNull();
-    expect(detectSeries(["2026-11-27T13:30:00.001Z", "2026-11-27T13:30:00.002Z"])?.extrapolate(2)).toBe("2026-11-27T13:30:00.003Z");
+    expect(detectSeries(["2026-11-27T13:30:00.000Z", "2026-11-27T13:30:00.500Z"])).toBeNull();
   });
 });
 

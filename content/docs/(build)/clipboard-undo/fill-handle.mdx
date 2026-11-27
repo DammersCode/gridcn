@@ -44,7 +44,7 @@ If the source cells form a series, the fill continues the series instead:
 - **Zero-padded numbers.** `001, 002` continues as `003, 004` and keeps the width.
 - **Text with a trailing number.** `Item 1, Item 2` continues as `Item 3, Item 4`.
 
-A series needs two source cells, because one value has no step. An integer with more than 15 digits is an identifier, so the fill copies it. Dates have no series of their own: the fill copies ISO dates such as `2026-01-30, 2026-01-31`. A custom detector below continues real dates.
+A series needs two source cells, because one value has no step. An integer with more than 15 digits is an identifier, so the fill copies it. Dates have no series of their own: the fill copies ISO dates such as `2026-01-30, 2026-01-31`, and ISO date-times such as `2026-11-27T13:30:00.000Z`. A custom detector below continues real dates.
 
 A vertical fill checks the series per column. A horizontal fill checks it per row. The series applies to a column or row only when the `fromText` of each target cell reads every generated value. A `select` column reads a value that names a choice. A `date` column reads a valid date inside `min` and `max`, so it rejects a date after `max`. If `fromText` rejects one generated value, the fill repeats the source in that column or row instead. A value that `validate` rejects is reported and not copied:
 
