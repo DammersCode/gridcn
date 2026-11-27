@@ -3,6 +3,7 @@ import {
   ArrowUpDown,
   BookmarkCheck,
   Blocks,
+  CalendarClock,
   Clipboard,
   Command,
   Braces,
@@ -67,6 +68,7 @@ export const addOnTiles: AddOnTile[] = [
   { block: "data-grid-pagination", icon: ListOrdered, title: "Client pagination", href: "/docs/rows-pages-menus/client-pagination" },
   { block: "data-grid-server", icon: Database, title: "Server rows", href: "/docs/data-modes/query-server-rows" },
   { block: "data-grid-lookup", icon: ScanSearch, title: "Lookup cell", href: "/docs/editing-cells/lookup-cell" },
+  { block: "data-grid-date-time", icon: CalendarClock, title: "Date-time cell", href: "/docs/editing-cells/date-time-cell" },
 ];
 
 export const COMPARISON_DATE = "2026-11-16";

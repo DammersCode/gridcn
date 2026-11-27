@@ -102,6 +102,7 @@ const EXAMPLES = {
   "data-grid-views-demo": dynamic(() => import("@/registry/default/examples/data-grid-views-demo")),
   "data-grid-status-bar-demo": dynamic(() => import("@/registry/default/examples/data-grid-status-bar-demo")),
   "data-grid-detail-panel-demo": dynamic(() => import("@/registry/default/examples/data-grid-detail-panel-demo")),
+  "data-grid-date-time-demo": dynamic(() => import("@/registry/default/examples/data-grid-date-time-demo")),
 } satisfies Record<string, ComponentType>;
 
 export type RegistryExampleName = keyof typeof EXAMPLES;

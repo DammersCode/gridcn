@@ -1,0 +1,75 @@
+/** A wall clock reading: what a clock in a time zone shows. */
+export type WallTime = { year: number; month: number; day: number; hour: number; minute: number; second: number; millisecond: number };
+
+const DAY_MS = 86_400_000;
+const MAX_ZONES = 1000;
+const OFFSET_TEXT = /^GMT(?:([+-])(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+
+const offsetFormats = new Map<string, Intl.DateTimeFormat>();
+
+// The offset name, not the wall parts: Intl writes year 0 as year 1 BC, and its parts drop the milliseconds.
+function offsetFormat(timeZone: string): Intl.DateTimeFormat {
+  let format = offsetFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset", year: "numeric" });
+    if (offsetFormats.size >= MAX_ZONES) offsetFormats.clear();
+    offsetFormats.set(timeZone, format);
+  }
+  return format;
+}
+
+/** The offset from UTC in ms of `timeZone` at the instant; throws a `RangeError` for a zone `Intl` rejects. */
+function offsetAt(instantMs: number, timeZone: string): number {
+  const name = offsetFormat(timeZone)
+    .formatToParts(instantMs)
+    .find((part) => part.type === "timeZoneName")?.value;
+  const match = OFFSET_TEXT.exec(name ?? "");
+  if (!match) throw new RangeError(`no UTC offset for the time zone ${timeZone}`);
+  if (match[1] === undefined) return 0;
+  const ms = (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)) * 1000;
+  return match[1] === "-" ? -ms : ms;
+}
+
+/** The wall time as ms since the epoch read as UTC; `setUTCFullYear` keeps the years 0 to 99. */
+export function wallMs(wall: WallTime): number {
+  const date = new Date(0);
+  date.setUTCFullYear(wall.year, wall.month - 1, wall.day);
+  date.setUTCHours(wall.hour, wall.minute, wall.second, wall.millisecond);
+  return date.getTime();
+}
+
+/** The wall time a clock in `timeZone` shows at the instant. */
+export function wallPartsOf(instantMs: number, timeZone: string): WallTime {
+  const date = new Date(instantMs + offsetAt(instantMs, timeZone));
+  return {
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth() + 1,
+    day: date.getUTCDate(),
+    hour: date.getUTCHours(),
+    minute: date.getUTCMinutes(),
+    second: date.getUTCSeconds(),
+    millisecond: date.getUTCMilliseconds(),
+  };
+}
+
+/**
+ * The instant of a wall time in `timeZone`, with the "compatible" rule of Temporal: a wall time that
+ * occurs twice (fall back) is the earlier instant; one that a gap skips (spring forward) takes the
+ * offset before the gap, so it lands the gap length later.
+ */
+export function instantOfWall(wall: WallTime, timeZone: string): number {
+  const local = wallMs(wall);
+  const before = offsetAt(local - DAY_MS, timeZone);
+  const after = offsetAt(local + DAY_MS, timeZone);
+  const earlier = local - Math.max(before, after);
+  const later = local - Math.min(before, after);
+  if (earlier + offsetAt(earlier, timeZone) === local) return earlier;
+  if (later + offsetAt(later, timeZone) === local) return later;
+  return local - before;
+}
+
+/** The first instant of the day `yyyy-mm-dd` in `timeZone`; a gap at midnight starts the day at the transition. */
+export function startOfDay(day: string, timeZone: string): number {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  return instantOfWall({ year, month, day: date, hour: 0, minute: 0, second: 0, millisecond: 0 }, timeZone);
+}

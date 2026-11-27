@@ -1,0 +1,116 @@
+import { toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { instantOfWall, startOfDay, wallMs, wallPartsOf, type WallTime } from "./zoned-time";
+
+export type DateTimeLabels = {
+  /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
+  placeholder: string;
+};
+
+export type DateTimeOptions = {
+  /** IANA zone or fixed offset the cell shows and reads wall time in. Default `"UTC"`, the default of the `data-grid-server-query` `timeZone`, so the server and the browser read a day the same way. */
+  timeZone?: string;
+  /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
+  displayFormat?: Intl.DateTimeFormatOptions;
+  /** Language of `displayFormat`. Default `"en-US"`. */
+  locale?: string;
+  labels?: Partial<DateTimeLabels>;
+};
+
+export const DEFAULT_LABELS: DateTimeLabels = { placeholder: "yyyy-mm-dd hh:mm" };
+
+const MAX_TEXT = 40;
+// The instant grammar of data-grid-server-query, with the zone optional and the time optional.
+const DATE_TIME_TEXT = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[-+]\d{2}(?::?\d{2})?)?)?$/i;
+
+/** What a text names: a day, an instant (a zone or offset is part of it), or a wall time without a zone. */
+export type DateTimeText = { kind: "day"; day: string } | { kind: "instant"; ms: number } | { kind: "wall"; wall: WallTime };
+
+function isRealDay(year: number, month: number, day: number): boolean {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/** Reads `yyyy-mm-dd`, `yyyy-mm-dd hh:mm[:ss[.fff]]`, and the same with `Z` or an offset; `null` for any other text, a part out of range, or a nonzero digit past the millisecond. */
+export function readDateTimeText(text: string): DateTimeText | null {
+  if (text.length > MAX_TEXT) return null;
+  const match = DATE_TIME_TEXT.exec(text);
+  if (!match) return null;
+  const [, yearText = "", monthText = "", dayText = "", hour, minute, second = "00", fraction = "", zone] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (!isRealDay(year, month, day)) return null;
+  if (hour === undefined) return { kind: "day", day: `${yearText}-${monthText}-${dayText}` };
+  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59 || /[1-9]/.test(fraction.slice(3))) return null;
+  const wall: WallTime = { year, month, day, hour: Number(hour), minute: Number(minute), second: Number(second), millisecond: Number(fraction.padEnd(3, "0").slice(0, 3)) };
+  if (zone === undefined) return { kind: "wall", wall };
+  if (zone.toUpperCase() === "Z") return { kind: "instant", ms: wallMs(wall) };
+  const digits = zone.slice(1).replace(":", "");
+  const offsetHours = Number(digits.slice(0, 2));
+  const offsetMinutes = Number(digits.slice(2) || "0");
+  if (offsetHours > 23 || offsetMinutes > 59) return null;
+  const offset = (offsetHours * 60 + offsetMinutes) * 60_000;
+  return { kind: "instant", ms: wallMs(wall) - (zone.startsWith("-") ? -offset : offset) };
+}
+
+export const zoneOf = (options: DateTimeOptions | undefined): string => options?.timeZone ?? "UTC";
+
+const MIN_INSTANT = Date.parse("0000-01-01T00:00:00.000Z");
+const MAX_INSTANT = Date.parse("9999-12-31T23:59:59.999Z");
+
+/** The canonical `toISOString` text of the instant, or `null` outside the years 0000 to 9999. */
+export function canonicalInstant(ms: number): string | null {
+  return Number.isFinite(ms) && ms >= MIN_INSTANT && ms <= MAX_INSTANT ? new Date(ms).toISOString() : null;
+}
+
+/** The instant a stored value holds in ms, `NaN` for a value that holds none. */
+export function instantMsOf(value: unknown): number {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value !== "string") return Number.NaN;
+  const read = readDateTimeText(value);
+  return read?.kind === "instant" ? read.ms : Number.NaN;
+}
+
+/** The stored text: the string as it is, a `Date` as its ISO text. */
+export function storedText(value: unknown): string {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  return toSafeText(value);
+}
+
+const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+
+/** `yyyy-mm-dd` of a wall time. */
+export const dayOfWall = (wall: WallTime) => `${pad(wall.year, 4)}-${pad(wall.month)}-${pad(wall.day)}`;
+
+/** The wall time in the column zone as `yyyy-mm-dd hh:mm`, plus `:ss` and `.sss` when they are not zero; the stored text for a value without an instant or a zone `Intl` rejects. */
+export function wallText(value: unknown, options: DateTimeOptions | undefined): string {
+  const ms = instantMsOf(value);
+  if (Number.isNaN(ms)) return storedText(value);
+  let wall: WallTime;
+  try {
+    wall = wallPartsOf(ms, zoneOf(options));
+  } catch {
+    return storedText(value);
+  }
+  const seconds = wall.second !== 0 || wall.millisecond !== 0 ? `:${pad(wall.second)}` : "";
+  const fraction = wall.millisecond !== 0 ? `.${pad(wall.millisecond, 3)}` : "";
+  return `${dayOfWall(wall)} ${pad(wall.hour)}:${pad(wall.minute)}${seconds}${fraction}`;
+}
+
+/** Parses typed, pasted, filled, and imported text to the canonical instant: zone-less text is wall time in the column zone, a date alone is the start of that day there. */
+export function parseDateTime(text: string, options: DateTimeOptions | undefined): string | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  const read = readDateTimeText(trimmed);
+  if (!read) throw new UnparseableTextError("not a date and time");
+  let ms: number;
+  try {
+    ms = read.kind === "instant" ? read.ms : read.kind === "day" ? startOfDay(read.day, zoneOf(options)) : instantOfWall(read.wall, zoneOf(options));
+  } catch {
+    throw new UnparseableTextError("unknown time zone");
+  }
+  const canonical = canonicalInstant(ms);
+  if (canonical === null) throw new UnparseableTextError("outside the years 0000 to 9999");
+  return canonical;
+}
