@@ -1901,6 +1901,11 @@
           "target": "components/data-grid-io/normalize-limit.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid-io/stored-numbers.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-io/stored-numbers.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid-io/export-source.ts",
           "type": "registry:component",
           "target": "components/data-grid-io/export-source.ts"
