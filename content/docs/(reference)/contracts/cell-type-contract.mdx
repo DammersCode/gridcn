@@ -102,13 +102,14 @@ A type with `activate` has no editor session. Enter, F2, Space, a stationary cli
 
 ### filter [#filter]
 
-`filter` holds five optional members. Each falls back to the default for the type name.
+`filter` holds six optional members. Each falls back to the default for the type name.
 
 - `operators` replaces the operator list of the filter menu.
 - `match(value, filter)` is a predicate over the raw value. It replaces the text matcher.
 - `compare(text, bound)` orders cell text against a filter bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. A `NaN` result or a throw falls back to the default order.
 - `valueInput` picks the value widget: `"text"`, `"number"`, `"date"`, `"boolean"`, `"choices"`, or a component. A component receives `FilterValueInputProps`: `column`, `operator`, `value`, and `onValueChange`. It renders for every operator that takes a value. `value` is a string, a `[from, to]` pair for `isBetween`, or a `string[]` for `isAnyOf` and `isNoneOf`.
 - `matchCase` (default `false`) makes the built-in text and set operators respect letter case.
+- `setValues(value, options)` returns the set values of one cell as `{ value, label }` entries, for a cell that holds several values. The header filter and the `isAnyOf` value list count each entry once per row, and an empty list counts as a blank. The entries sort by `compare` over their `value`, else by `label`. With `setValues`, the header filter writes `isAnyOf` only. Declare `match` for `isAnyOf` and `isNoneOf` beside it, because the built-in set match reads the whole cell text.
 
 A custom type offers no set operators by default. List `isAnyOf` and `isNoneOf` in `filter.operators` to add them. Your `match` then receives them.
 

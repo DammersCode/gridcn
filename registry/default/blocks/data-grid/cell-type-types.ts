@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { ColumnDef } from "./types";
 import type { AnyColumnDef } from "./store/types";
-import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, FilterSpec } from "./filter-spec";
+import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, FilterSpec, FilterValue } from "./filter-spec";
 
 /**
  * Editor contract: the editor holds its own draft. `commitValue(value, movement?)` validates and applies a value, closes the
@@ -83,6 +83,13 @@ export type CellTypeFilter = {
   valueInput?: CellTypeValueInput | ComponentType<FilterValueInputProps>;
   /** The built-in text and set operators, and the header filter's value list, respect letter case. Default `false`. */
   matchCase?: boolean;
+  /**
+   * The set values one cell holds, for the header filter and the `isAnyOf` value list: the list counts each entry once per row,
+   * and an empty result counts as a blank. Entries sort by `filter.compare` over their `value`, else by `label`. With
+   * `setValues`, the header filter writes `isAnyOf` only. Declare `filter.match` for `isAnyOf` and `isNoneOf` beside it:
+   * the built-in set match reads the whole cell text.
+   */
+  setValues?: (value: unknown, options: unknown) => readonly FilterValue[];
 };
 
 /** The filter capabilities of one column: the shape of {@link CellTypeFilter}. */

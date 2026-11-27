@@ -21,7 +21,7 @@ import {
   useDataGridStoreApi,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, type SetFilterOperatorChoice } from "./apply-set-filter";
-import { columnMatchCase, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
+import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
 import { useServerFilterValues, useServerFilterValuesEnabled } from "./server-filter-values";
 import { SetFilterList, filterSetOptions, useDebouncedSearch, type SetFilterOption } from "./set-filter-list";
 
@@ -33,7 +33,7 @@ export type DataGridHeaderFilterProps = {
   index: number;
   /** Merged into the class list of the trigger button. */
   className?: string;
-  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. Default `"auto"`. */
+  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` always writes `isAnyOf`. Default `"auto"`. */
   setFilterOperator?: SetFilterOperatorChoice;
 };
 
@@ -90,10 +90,12 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
   const checkedVisible = visible.reduce((count, option) => count + (checked.has(option.key) ? 1 : 0), 0);
 
   const allowed = resolveFilterOperators(column, cellTypes[column.type ?? "text"]);
+  // For a cell with several values, an isNoneOf of the unchecked entries is not the complement of the checked ones.
+  const operator = columnSetValues(column, cellTypes) ? "isAnyOf" : setFilterOperator;
   const planFor = (filters: typeof loaded.openFilters) =>
     server
-      ? planServerSetFilter({ filters, columnId: column.id, known, checked, allowed, matchCase, operator: setFilterOperator })
-      : planSetFilter({ filters, columnId: column.id, keys: loaded.keys, texts: loaded.texts, checked, allowed, matchCase, operator: setFilterOperator });
+      ? planServerSetFilter({ filters, columnId: column.id, known, checked, allowed, matchCase, operator })
+      : planSetFilter({ filters, columnId: column.id, keys: loaded.keys, texts: loaded.texts, checked, allowed, matchCase, operator });
   const plan = planFor(loaded.openFilters);
   const tooMany = applyBlocked || (plan.status === "blocked" && plan.reason === "too-many");
   const canApply = plan.status !== "blocked";

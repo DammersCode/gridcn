@@ -180,6 +180,53 @@ describe("distinctColumnValues with a custom list row", () => {
   });
 });
 
+describe("distinctColumnValues with filter.setValues", () => {
+  const LABELS: Record<string, string> = { a: "Alpha", b: "Beta", c: "Gamma" };
+  const RANK: Record<string, number> = { c: 0, b: 1, a: 2 };
+  const tags = (filter: object) => ({
+    ...cellTypes.text,
+    toText: (value: unknown) => (Array.isArray(value) ? value.join(", ") : ""),
+    filter: { setValues: (value: unknown) => (value as string[]).map((tag) => ({ value: tag, label: LABELS[tag.toLowerCase()] })), ...filter },
+  });
+  const tagInput = (data: readonly unknown[], filter: object = {}, column: Partial<AnyColumnDef> = {}): DistinctValuesInput => ({
+    ...input(data),
+    columns: [{ id: "tags", accessorKey: "tags", header: "Tags", type: "tags" as never, ...column }] as AnyColumnDef[],
+    cellTypes: { ...cellTypes, tags: tags(filter) } as DistinctValuesInput["cellTypes"],
+  });
+
+  it("counts each entry once per row, lowercases keys, and counts an empty list as a blank", () => {
+    const data = [{ tags: ["b", "a"] }, { tags: ["a", "a"] }, { tags: [] }, { tags: ["C"] }, { tags: ["c"] }];
+    expect(summary(distinctColumnValues(tagInput(data), "tags"))).toEqual([["", "", 1], ["a", "Alpha", 2], ["b", "Beta", 1], ["c", "Gamma", 2]]);
+  });
+
+  it("sorts the entries by filter.compare over their value", () => {
+    const compare = (a: string, b: string) => RANK[a.toLowerCase()]! - RANK[b.toLowerCase()]!;
+    const data = [{ tags: ["a", "b"] }, { tags: ["c"] }];
+    expect(distinctColumnValues(tagInput(data, { compare }), "tags").values.map((v) => v.text)).toEqual(["c", "b", "a"]);
+  });
+
+  it("counts a row whose setValues throws as one blank", () => {
+    const setValues = (value: unknown) => {
+      if (value === null) throw new Error("boom");
+      return (value as string[]).map((tag) => ({ value: tag }));
+    };
+    expect(summary(distinctColumnValues(tagInput([{ tags: null }, { tags: ["a"] }], { setValues }), "tags"))).toEqual([["", "", 1], ["a", "a", 1]]);
+  });
+
+  it("prefers the column's setValues over the cell type's", () => {
+    const column = { filter: { setValues: () => [{ value: "own", label: "Own" }] } };
+    expect(summary(distinctColumnValues(tagInput([{ tags: ["a"] }], {}, column), "tags"))).toEqual([["own", "Own", 1]]);
+  });
+
+  it("stops adding entry keys at the cap and keeps counting known ones", () => {
+    const many = Array.from({ length: DISTINCT_VALUES_CAP + 5 }, (_, i) => `t${i}`);
+    const result = distinctColumnValues(tagInput([{ tags: many }, { tags: ["t0"] }]), "tags");
+    expect(result.capped).toBe(true);
+    expect(result.values).toHaveLength(DISTINCT_VALUES_CAP);
+    expect(result.values.find((v) => v.key === "t0")?.count).toBe(2);
+  });
+});
+
 describe("distinctColumnValues under a root or join", () => {
   const data: Row[] = [{ city: "Berlin", age: 10 }, { city: "Bonn", age: 99 }, { city: "Koeln", age: 5 }];
   const ageEntry: FilterNode = { columnId: "age", operator: "gt", value: "50" };
