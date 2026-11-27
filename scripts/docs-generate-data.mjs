@@ -250,6 +250,7 @@ export const TERM_PAGES = {
   "column group": "/docs/columns/column-headers-groups",
   "active cell": "/docs/selection-shortcuts/keyboard-navigation",
   anchor: "/docs/concepts/selection-model",
+  control: "/docs/editing-cells/display-override#control-in-cell",
   range: "/docs/concepts/selection-model",
   "quick search": "/docs/sort-filter-search/quick-search",
   "find and replace": "/docs/sort-filter-search/find-replace",

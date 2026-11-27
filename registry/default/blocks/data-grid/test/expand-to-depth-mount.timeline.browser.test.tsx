@@ -40,10 +40,14 @@ describe("expandToDepth called in a layout effect after mount", () => {
     requestAnimationFrame(sample);
     const root = createRoot(host);
     root.render(<OpenOnLoad api={createRef<DataGridApi<Row>>()} />);
-    await expect.poll(() => frames.length).toBeGreaterThan(5);
-    recording = false;
-    expect(frames.filter((frame) => frame.children === 0)).toEqual([]);
-    root.unmount();
-    host.remove();
+    try {
+      await expect.poll(() => frames.length).toBeGreaterThan(5);
+      recording = false;
+      expect(frames.filter((frame) => frame.children === 0)).toEqual([]);
+    } finally {
+      recording = false;
+      root.unmount();
+      host.remove();
+    }
   });
 });

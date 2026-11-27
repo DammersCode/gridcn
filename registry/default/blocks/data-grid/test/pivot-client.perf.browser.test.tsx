@@ -13,8 +13,9 @@ const KEYS = 200;
 const IDLE_LOOP_MS = 3;
 // Idle: 0ms of long tasks; perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold and the budget rises with the same-run loop slowdown.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
-// Load stretches the horizontal fling while the plain loop stays at 3-5 ms, so a same-run fling of the grid without pivot is the reference.
-const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 4000, k: 0.75, reference: baselineMs, ciFactor: 10 });
+// Load stretches the horizontal fling while the plain loop stays at 3-5 ms, so a same-run fling without pivot is the reference: with two perf files in parallel it took 1310-2235 ms and the pivot 54-126 ms, a ratio under 0.08.
+const baselineCeilingMs = () => budget({ floor: 4000, cap: 4000, ciFactor: 10 });
+const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 1200, k: 0.3, reference: baselineMs, ciFactor: 10 });
 
 type Row = { id: string; region: string; year: string; qty: number };
 
@@ -51,7 +52,6 @@ async function fling(direction: "vertical" | "horizontal", pivot: boolean, annot
   // A short warm-up after an unmounted grid leaves its long tasks in the measured fling.
   await measureScrollLongTasks(grid, 240, 240, direction);
   const { count, totalMs } = await measureScrollLongTasks(grid, 240, 240, direction);
-  await settle();
   await annotate(`perf client ${pivot ? "pivot" : "baseline"} ${direction} fling: longTasks=${count} total=${Math.round(totalMs)}ms`);
   expect(direction === "vertical" ? grid.scrollTop : grid.scrollLeft).toBeGreaterThan(0);
   await screen.unmount();
@@ -72,9 +72,12 @@ describe("a client pivot of 100,000 rows into 5,000 group rows x 200 generated c
     expect(await fling("vertical", true, annotate)).toBeLessThan(longTaskBudgetMs());
   });
 
-  it("keeps a horizontal fling within the long-task budget of the same grid without pivot", { timeout: 180_000 }, async ({ annotate }) => {
+  it("keeps a horizontal fling within the long-task budget of the same grid without pivot, and that grid within its ceiling", { timeout: 180_000 }, async ({ annotate }) => {
     const baselineMs = await fling("horizontal", false, annotate);
-    expect(await fling("horizontal", true, annotate)).toBeLessThan(horizontalBudgetMs(baselineMs));
+    const pivotMs = await fling("horizontal", true, annotate);
+    await annotate(`perf client horizontal ratio pivot/baseline=${(pivotMs / Math.max(1, baselineMs)).toFixed(2)}`);
+    expect(baselineMs).toBeLessThan(baselineCeilingMs());
+    expect(pivotMs).toBeLessThan(horizontalBudgetMs(baselineMs));
   });
 
   it("re-renders only the group row that holds an edited row, and no header cell", { timeout: 120_000 }, async ({ annotate }) => {

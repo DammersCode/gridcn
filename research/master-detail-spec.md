@@ -8,7 +8,7 @@
 - **Height.** `detailHeight` uses the same sampled identity check and `refreshRowHeights()` as row heights. `"auto"` height stays out: the grid never measures a row, so the estimate-versus-measure loops of other grids cannot happen.
 - **Terms.** `detail row` is the glossary term. The recipe page `open-detail-panel` keeps its title.
 - **Shipping.** Core or add-on is decided at the detail step, once the geometry and overlay seams exist.
-- **Breaking changes** land in 3.0, with their own breaking changes page.
+- **Breaking changes** land in 2.2, with their own breaking changes page.
 - **Tracks (step 13a).** One track per view row stays; an open detail row is a sibling `role="row"` on the same grid line
   (data row `align-self: start` at its data height, detail row `align-self: end`). A row parked below the window starts its
   detail below its data part, so a tall detail never covers rendered rows. This replaces decision 1's separate track.
