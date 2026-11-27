@@ -79,7 +79,7 @@ export type FilterValueInputProps = {
 export type CellTypeFilter = {
   operators?: readonly (BuiltInFilterOperator | CustomFilterOperator)[];
   match?: (value: unknown, filter: FilterSpec, options?: unknown) => boolean;
-  compare?:(text: string, bound: string) => number;
+  compare?: (text: string, bound: string) => number;
   valueInput?: CellTypeValueInput | ComponentType<FilterValueInputProps>;
   /** The built-in text and set operators, and the header filter's value list, respect letter case. Default `false`. */
   matchCase?: boolean;

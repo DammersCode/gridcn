@@ -80,7 +80,7 @@ Case does not matter, unless the column sets `filter.matchCase`. Every value is 
 The `filter` object of a column changes this behavior for that column:
 
 - `filter.operators` replaces the list of operators the filter menu offers.
-- `filter.match(value, filter)` replaces the built-in test. It receives the raw cell value and returns whether the row passes. A thrown error fails the row.
+- `filter.match(value, filter, options)` replaces the built-in test. It receives the raw cell value and the `options` of the column, and returns whether the row passes. A thrown error fails the row.
 - With `filter.match`, the set operators `isAnyOf` and `isNoneOf` still use the built-in set match on the cell text, and the header filter button stays. Your `match` receives the set operators only when `filter.operators` lists them.
 - `filter.matchCase: true` makes the text and set operators and the header filter list respect case.
 - `filterable: false` keeps the column out of the filter menu and the header filter.
