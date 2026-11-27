@@ -400,8 +400,8 @@ describe("interactive content in a cell", () => {
     expect(api.store.getState().selection.current).toBeNull();
     button("order-row-2").focus();
     await userEvent.tab();
-    expect(document.activeElement).not.toBe(button("skipped-row-2"));
-    expect(document.activeElement).not.toBe(button("order-row-2"));
+    // the browser's order skips the tabIndex -1 button and reaches the next row's first control
+    expect(document.activeElement).toBe(button("keep-row-3"));
   });
 
   // Like a click away during a pending validation: the active cell follows the focus, and a later commit leaves it there.
