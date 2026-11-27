@@ -2,7 +2,9 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
-import { DataGrid, type ColumnDef, type FilterNode } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
+import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "@/registry/default/blocks/data-grid/test/paint-parity.test-helper";
 import { multiSelectCellType } from "../multi-select-cell-type";
@@ -28,7 +30,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
   { id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options, width: 220 },
 ];
 
-type GridProps = { defaultPageSize?: number; filterState?: FilterNode[]; rowMarkers?: "checkbox"; columns?: readonly ColumnDef<Row, unknown>[] };
+type GridProps = { defaultPageSize?: number; filterState?: FilterNode[]; sortState?: SortSpec[]; rowMarkers?: "checkbox"; columns?: readonly ColumnDef<Row, unknown>[] };
 
 async function setup(props: GridProps = {}) {
   const onDataChange = vi.fn();
@@ -45,6 +47,7 @@ async function setup(props: GridProps = {}) {
   return { onDataChange };
 }
 
+const names = () => [...document.querySelectorAll('[role="gridcell"][data-column-id="name"]')].map((cell) => cell.textContent);
 const tagCells = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="tags"]')];
 const combobox = () => document.querySelector<HTMLInputElement>('[role="combobox"]');
 const option = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent === name)!;
@@ -299,6 +302,106 @@ describe("multiSelect across client modes", () => {
   it("a controlled filterState with isAnyOf keeps the rows that hold any of the values", async () => {
     await setup({ filterState: [{ columnId: "tags", operator: "isAnyOf", value: ["ui", ""] }] });
     await expect.poll(() => tagCells().length).toBe(3);
-    expect([...document.querySelectorAll(`[role="gridcell"][data-column-id="name"]`)].map((cell) => cell.textContent)).toEqual(["one", "two", "three"]);
+    expect(names()).toEqual(["one", "two", "three"]);
+  });
+
+  it("a controlled sortState orders the lists by their labels, empty last", async () => {
+    await setup({ sortState: [{ columnId: "tags", direction: "asc" }] });
+    await expect.poll(names).toEqual(["one", "four", "two", "three"]);
+  });
+
+  it("client pagination (defaultPageSize) pages the filtered and sorted rows", async () => {
+    await setup({ defaultPageSize: 2, filterState: [{ columnId: "tags", operator: "isAnyOf", value: ["ui", "perf"] }], sortState: [{ columnId: "tags", direction: "asc" }] });
+    await expect.poll(names).toEqual(["one", "four"]);
+  });
+
+  it("the header filter lists each value with its row count and writes isAnyOf through the UI", async () => {
+    const onFilterChange = vi.fn();
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onFilterChange={onFilterChange}>
+        <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const trigger = await vi.waitFor(() => document.querySelector<HTMLElement>(`[data-column-id="tags"] ${gridAttrSelector("headerFilterTrigger")}`)!);
+    await userEvent.click(trigger);
+    const popup = () => document.querySelector<HTMLElement>(gridAttrSelector("headerFilterPopup"))!;
+    const entries = () => [...popup().querySelectorAll<HTMLElement>('[role="option"]')];
+    await vi.waitFor(() => expect(entries().length).toBe(6));
+    expect(entries().map((entry) => entry.textContent)).toEqual(["(Blanks)1", "Bug1", "Docs1", "legacy1", "Perf1", "UI2"]);
+    await userEvent.click(entries().find((entry) => entry.textContent === "UI2")!);
+    await userEvent.click([...popup().querySelectorAll("button")].find((b) => b.textContent === "Apply")!);
+    await vi.waitFor(() => expect(onFilterChange).toHaveBeenCalled());
+    expect(onFilterChange.mock.calls.at(-1)![0]).toEqual([expect.objectContaining({ columnId: "tags", operator: "isAnyOf", value: expect.arrayContaining(["", "Bug", "docs", "legacy", "Perf"]) })]);
+    await expect.poll(names).toEqual(["one", "three", "four"]);
+  });
+});
+
+describe("multiSelect writes through the grid", () => {
+  it("Ctrl+D fills the source tags down the selection", async () => {
+    const onDataChange = vi.fn();
+    function Harness() {
+      const { plugin } = useDataGridFill();
+      return <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} plugins={[plugin]} />;
+    }
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <Harness />
+      </div>,
+    );
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await userEvent.click(tagCells()[0]!);
+    await userEvent.keyboard("{Shift>}");
+    await userEvent.click(tagCells()[2]!);
+    await userEvent.keyboard("{/Shift}");
+    await userEvent.keyboard("{Control>}d{/Control}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect((onDataChange.mock.calls[0]![0] as Row[]).map((row) => row.tags)).toEqual([["Bug", "ui", "docs"], ["Bug", "ui", "docs"], ["Bug", "ui", "docs"], ["Perf", "legacy"]]);
+  });
+
+  it("re-arms the editor after a rejected commit, so a fixed list commits", async () => {
+    const onDataChange = vi.fn();
+    const limited: readonly ColumnDef<Row, unknown>[] = [{ ...columns[1]!, validate: (value: unknown) => ((value as string[]).length > 3 ? "At most 3" : null) }];
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <DataGrid data={rows} columns={limited} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    await openEditor();
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("{Enter}");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(combobox()).not.toBeNull();
+    await userEvent.click(option("Perf"));
+    await userEvent.click(option("Bug"));
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange)).toEqual(["ui", "docs"]);
+  });
+
+  it("ignores Enter toggles and option clicks while an async validation is pending", async () => {
+    const resolvers: (() => void)[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => new Promise<{ value: unknown }>((resolve) => resolvers.push(() => resolve({ value }))) } };
+    const onDataChange = vi.fn();
+    const pendingColumns = [{ ...columns[1]!, validate: schema }] as unknown as readonly ColumnDef<Row, unknown>[];
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <DataGrid data={rows} columns={pendingColumns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    await openEditor();
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(combobox()?.readOnly).toBe(true));
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await userEvent.click(option("Docs"));
+    expect(option("Bug").getAttribute("aria-selected")).toBe("true");
+    expect(option("Docs").getAttribute("aria-selected")).toBe("true");
+    resolvers[0]!();
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange)).toEqual(["Bug", "ui", "docs", "Perf"]);
   });
 });

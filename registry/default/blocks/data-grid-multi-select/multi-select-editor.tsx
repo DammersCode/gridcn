@@ -58,7 +58,9 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     el.setSelectionRange(end, end);
   }, []);
 
-  const toggle = (entry: string) => setDraft((current) => (current.includes(entry) ? current.filter((v) => v !== entry) : canonicalValues([...current, entry], options)));
+  const toggle = (entry: string) => {
+    if (!pending) setDraft((current) => (current.includes(entry) ? current.filter((v) => v !== entry) : canonicalValues([...current, entry], options)));
+  };
 
   const finish = (movement: { dx: number; dy: number }) => {
     if (committed.tryCommit()) commitValue(draft, movement);
