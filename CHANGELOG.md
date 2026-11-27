@@ -52,6 +52,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed a 1px strip between the pin-edge shadows and the header or a pinned row band at a fractional display scale, where the last row above a bottom band showed a lighter line. The four shadows now reach 1px under the band.
 - Fixed `withColumnMap` in `data-grid-server-query`: it wrote the operators to the old flat `filterOperators` key, so every mount logged a rename warning. It writes `filter.operators` and keeps the other `filter` members of the column.
 - Fixed a touch long-press on a group, tree, or detail toggle: it opened no context menu, and the release opened or closed the row. Like elsewhere in the cell, it fires `contextmenu`, and the release does nothing. A tap still opens or closes the row.
+- Added `editAsPercent` to the options of the `number` cell type: the editor shows and reads the value in percentage points, so `0.25` edits as `25` and a typed `25` or `25%` stores `0.25`. ArrowUp and ArrowDown step by `step` percentage points, and `min`, `max`, and `decimals` stay in stored units. A draft left as it opened keeps the value. Paste, fill, import, copy, and filter bounds keep the stored units.
 
 ## 2.1.0 - 2026-11-23
 
