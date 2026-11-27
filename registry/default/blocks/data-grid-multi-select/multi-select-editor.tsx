@@ -85,6 +85,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     }
     if (event.key === "Enter") {
       event.preventDefault();
+      if (pending) return;
       const entry = list[highlighted];
       if (!entry) {
         finish({ dx: 0, dy: 1 });
