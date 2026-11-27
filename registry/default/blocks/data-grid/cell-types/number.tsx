@@ -251,6 +251,14 @@ function fromPercentDraft(draft: string, options?: NumberOptions): number | null
   return parsed === null ? null : fitToColumn(shiftDecimal(parsed, -2), options);
 }
 
+function parsePercentDraft(draft: string, options?: NumberOptions): number | null {
+  try {
+    return fromPercentDraft(draft, options);
+  } catch {
+    return null;
+  }
+}
+
 /** The step, bounds, and precision in percentage points. */
 function percentStepOptions(options: NumberOptions): NumberOptions {
   const points: NumberOptions = {};
@@ -276,12 +284,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTyp
 
   const stepBase = (draft: string): number | null => {
     if (!percent) return parseDraft(draft, options) ?? value;
-    let stored: number | null;
-    try {
-      stored = fromPercentDraft(draft, options) ?? value;
-    } catch {
-      stored = value;
-    }
+    const stored = parsePercentDraft(draft, options) ?? value;
     return stored === null ? null : shiftDecimal(stored, 2);
   };
 
