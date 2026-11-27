@@ -660,9 +660,11 @@ export interface GridCellTypes {
       format?: Intl.NumberFormatOptions;
       /** Language of `format`; alone it implies `format: {}` (digits grouped by it). Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
       locale?: string;
+      /** The editor shows and reads the value in percent units: 0.25 edits as 25, and a typed 25 stores 0.25. `step` counts percentage points. Paste, fill, import, and copy keep the stored units. Use it with `format: { style: "percent" }`. Default `false`. */
+      editAsPercent?: boolean;
     };
   };
-  checkbox: { value: boolean; options: object };
+  checkbox:{ value: boolean; options: object };
   select: {
     value: string | null;
     options: {
@@ -672,7 +674,15 @@ export interface GridCellTypes {
        * with `choices.find((choice) => choice.value === value)?.label`. A string is a choice whose value and label are equal.
        * Lookups are cached per array: pass a new array to change the choices, never mutate it in place.
        */
-      choices: readonly (string | { value: string; label: string })[];
+      choices: readonly (
+        | string
+        | {
+            value: string;
+            label: string;
+            /** Any CSS color, such as `var(--chart-1)`. The cell shows the choice as a tinted chip; the label stays text in `text-foreground`. */
+            color?: string;
+          }
+      )[];
     };
   };
   date: {

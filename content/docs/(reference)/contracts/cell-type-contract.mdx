@@ -55,11 +55,13 @@ import { sortCollator } from "@/components/data-grid/data-grid-sdk";
 const compare = (a: string, b: string) => sortCollator().compare(a, b);
 ```
 
+`compareSelect(a, b, options)` from `data-grid-sdk` is the `compare` of `select`. It orders stored values by the labels of their `choices`, so a type that stores choice values sorts like `select`.
+
 ## Members [#the-contract-member-by-member]
 
 ### Cell [#cell]
 
-`Cell` receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`. It runs for every visible cell and mounts again while the user scrolls. Keep its work small, and cache any formatter outside the component. `CellSpan` truncates text and applies `align`. `displayText(type, value, options)` returns `toDisplayText ?? toText`.
+`Cell` receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`. It runs for every visible cell and mounts again while the user scrolls. Keep its work small, and cache any formatter outside the component. `CellSpan` truncates text and applies `align`. `ChoiceChip({ label, color })` from `data-grid-sdk` draws a choice label as a chip, and `color` tints it. `displayText(type, value, options)` returns `toDisplayText ?? toText`.
 
 ### Editor [#editor]
 
