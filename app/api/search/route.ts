@@ -18,7 +18,7 @@ const pageFacts: ReadonlyMap<string, SearchPageFacts> = new Map(
 );
 
 // The engine stops at its item limit, so ask for more items than the dialog shows before the reorder.
-const engineLimit = 200;
+const engineLimit = 400;
 const resultLimit = 60;
 
 export async function GET(request: Request) {

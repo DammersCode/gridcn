@@ -30,7 +30,7 @@ for (const [url, page] of pages) {
 const server = initAdvancedSearch({ indexes, language: "english" });
 
 async function topPages(query: string, count = 3) {
-  const ranked = rankSearchResults(query, await server.search(query, { limit: 200 }), facts);
+  const ranked = rankSearchResults(query, await server.search(query, { limit: 400 }), facts);
   return ranked.filter((result) => result.type === "page").slice(0, count).map((result) => result.url);
 }
 
