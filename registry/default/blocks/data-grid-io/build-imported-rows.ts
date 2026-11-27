@@ -1,6 +1,8 @@
 import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { createWarnOnce, isDev, isThenable, parseWithHook, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { cellOriginOf } from "./cell-origin";
 
 /** One import-column -> grid-column mapping entry; `null` skips the import column. */
 export type ImportColumnMapping = { importColumnIndex: number; gridColumnId: string | null };
@@ -90,6 +92,9 @@ export const IMPORT_CANCELLED_MESSAGE = "import-cancelled";
  * cell is parsed through its column's cell type `fromText` and checked by `column.validate` (or the
  * cell type's `validate`) — invalid values are cleared via `clearValue()` rather than dropping the
  * whole row, and every rejected cell is listed in the result's `rejected`.
+ *
+ * Only a cell that is still the parser's own text reads a currency or percent `format` in its locale;
+ * any other cell parses without `format` and `locale`, and a formatted xlsx number whose text is not a plain number imports its stored number.
  *
  * Always returns a Promise, and a throw rejects it. Imports above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows
  * (or with `processCellFromText`) are built in chunks that yield to the event loop, so the dialog repaints
@@ -247,16 +252,40 @@ function buildCellsForRange<TData>(
       if (!cellType) continue;
 
       const text = sourceRow[importColumnIndex] ?? "";
+      const origin = cellOriginOf(sourceRow, importColumnIndex, text);
+      const plainOptions = withoutLocaleReading(column.options);
+      const options = origin === "file-text" ? column.options : plainOptions;
+      const parseText = typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text) ? String(origin) : text;
       // as never: validate is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText
-        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, warnOnceFor(processCellFromText))
-        : safeFromText(cellType, text, column.options, columnValidate);
+        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, warnOnceFor(processCellFromText))
+        : safeFromText(cellType, parseText, options, columnValidate);
       items.push({ validate: parsed.validate as never, value: parsed.value, row: rows[rowIndex] });
       cells.push({ rowIndex, importColumnIndex, column, clearedValue: cellType.clearValue(column.options), warn: column.validationMode === "warn" });
     }
   }
   return { items, cells };
+}
+
+function readsAsPlainNumber(text: string): boolean {
+  try {
+    numberCellType.fromText(text, undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const plainOptionsOf = new WeakMap<object, unknown>();
+
+/** The options without a currency or percent `format` and without `locale`, so text that is not the file's own reads in the plain number grammar. */
+function withoutLocaleReading(options: unknown): unknown {
+  const style = (options as { format?: { style?: unknown } } | undefined)?.format?.style;
+  if (style !== "currency" && style !== "percent") return options;
+  let plain = plainOptionsOf.get(options as object);
+  if (plain === undefined) plainOptionsOf.set(options as object, (plain = { ...(options as object), format: undefined, locale: undefined }));
+  return plain;
 }
 
 const hookWarnings = new WeakMap<object, ReturnType<typeof createWarnOnce>>();

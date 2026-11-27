@@ -208,3 +208,23 @@ describe("parseReturnedPatches", () => {
     expect(parse(patches).patches).toEqual(patches);
   });
 });
+
+describe("planReplace on a number column with a currency format", () => {
+  const priceColumn = { id: "qty", header: "Price", accessorKey: "qty", type: "number", options: { format: { style: "currency", currency: "EUR" }, locale: "de-DE" } } as AnyColumnDef;
+  const priceState = (qty: number) => makeState([{ id: "a", name: "x", qty, tag: null }], { visibleColumns: [priceColumn] });
+
+  it("never re-reads the stored text in the column's locale after a partial replace", () => {
+    const plan = planReplace(priceState(123.456), "6", "6 €", {});
+    expect(plan.patches).toEqual([]);
+    expect(plan.skipped).toEqual([expect.objectContaining({ reason: "unparseable" })]);
+  });
+
+  it("reads a whole-cell replacement in the column's locale", () => {
+    expect(planReplace(priceState(5), "5", "1.234,56 €", {}).patches).toEqual([{ rowId: "a", columnId: "qty", value: 1234.56 }]);
+    expect(planReplace(priceState(123.456), "123.456", "1.234 €", { wholeCell: true }).patches).toEqual([{ rowId: "a", columnId: "qty", value: 1234 }]);
+  });
+
+  it("keeps a partial replace the bare grammar reads", () => {
+    expect(planReplace(priceState(123.456), "6", "7", {}).patches).toEqual([{ rowId: "a", columnId: "qty", value: 123.457 }]);
+  });
+});

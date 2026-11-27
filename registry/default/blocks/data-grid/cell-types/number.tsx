@@ -133,6 +133,82 @@ function exactFormatter(decimals: number): Intl.NumberFormat | null {
   return formatter;
 }
 
+const MAX_AFFIXED_TEXT = 64;
+
+type ColumnAffixes = { symbol: string | null; code: string | null; percent: string | null; group: string | null; decimal: string; number: RegExp };
+
+const affixesOf = new WeakMap<Intl.NumberFormat, ColumnAffixes>();
+
+const normalizeSpacesAndMinus = (text: string) => text.replace(/[\u00a0\u202f]/g, " ").replaceAll("\u2212", "-");
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function columnAffixes(formatter: Intl.NumberFormat, format: Intl.NumberFormatOptions): ColumnAffixes {
+  const cached = affixesOf.get(formatter);
+  if (cached) return cached;
+  const parts = formatter.formatToParts(-1234567.891);
+  const part = (type: Intl.NumberFormatPartTypes) => {
+    const value = parts.find((p) => p.type === type)?.value;
+    return value === undefined ? null : normalizeSpacesAndMinus(value);
+  };
+  const { locale, numberingSystem } = formatter.resolvedOptions();
+  // a format without fraction digits (percent, JPY) emits no decimal part; the locale's plain one stands in
+  const decimal = part("decimal") ?? normalizeSpacesAndMinus(cachedNumberFormatter(`decimal|${locale}|${numberingSystem}`, () => new Intl.NumberFormat(locale, { numberingSystem }))?.formatToParts(0.5).find((p) => p.type === "decimal")?.value ?? ".");
+  const group = part("group");
+  const code = format.style === "currency" && typeof format.currency === "string" ? format.currency.toUpperCase() : null;
+  const digits = `(?:${group ? `[1-9]\\d{0,2}(?:${escapeRegExp(group)}\\d{3})+|` : ""}\\d+)`;
+  const affixes: ColumnAffixes = {
+    symbol: part("currency")?.trim() || null,
+    code,
+    percent: part("percentSign")?.trim() || null,
+    group,
+    decimal,
+    number: new RegExp(`^${digits}(?:${escapeRegExp(decimal)}\\d+)?$`),
+  };
+  affixesOf.set(formatter, affixes);
+  return affixes;
+}
+
+/** Parses text that carries the column's own currency or percent affix with the locale's separators; `null` when no affix is present. */
+function parseAffixedNumber(text: string, options?: GridCellTypes["number"]["options"]): number | null {
+  const format = options?.format ?? (options?.locale ? IMPLIED_NUMBER_FORMAT : undefined);
+  if (!format || text.length > MAX_AFFIXED_TEXT) return null;
+  const formatter = getNumberFormatter(format, options?.locale ?? "en-US", options?.decimals);
+  if (!formatter) return null;
+  const affixes = columnAffixes(formatter, format);
+  let rest = normalizeSpacesAndMinus(text).trim();
+  let sign = "";
+  let currency = false;
+  let percent = false;
+  const takeSign = () => {
+    if (sign === "" && (rest.startsWith("-") || rest.startsWith("+"))) {
+      sign = rest[0]!;
+      rest = rest.slice(1);
+    }
+  };
+  const takeAffix = (atEnd: boolean) => {
+    const edge = (length: number) => (atEnd ? rest.slice(rest.length - length) : rest.slice(0, length));
+    const strip = (length: number) => {
+      rest = atEnd ? rest.slice(0, rest.length - length).trimEnd() : rest.slice(length).trimStart();
+      return true;
+    };
+    if (!currency) {
+      if (affixes.symbol && edge(affixes.symbol.length) === affixes.symbol) return (currency = strip(affixes.symbol.length));
+      if (affixes.code && edge(affixes.code.length).toUpperCase() === affixes.code) return (currency = strip(affixes.code.length));
+    }
+    if (!percent && affixes.percent && edge(affixes.percent.length) === affixes.percent) return (percent = strip(affixes.percent.length));
+    return false;
+  };
+  takeSign();
+  if (takeAffix(false)) takeSign();
+  takeAffix(true);
+  if (!currency && !percent) return null;
+  if (!affixes.number.test(rest)) throw new UnparseableTextError(`"${text}" is not a number`);
+  const plain = (affixes.group ? rest.replaceAll(affixes.group, "") : rest).replace(affixes.decimal, ".");
+  const parsed = Number(`${sign}${plain}`);
+  return percent ? shiftDecimal(parsed, -2) : parsed;
+}
+
 function NumberCell({ value, options }: CellRenderProps<unknown, number | null, GridCellTypes["number"]["options"]>) {
   return <CellSpan text={displayText(numberCellType, value, options)} />;
 }
@@ -187,7 +263,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, GridCellTyp
   );
 }
 
-/** `number`: comma-decimal and grouped-thousands parse that rejects ambiguous or non-numeric text, min/max clamp, decimals rounding, plain `String()` serialization; `options.format` (implied as `{}` by `options.locale` alone) renders display-only locale formatting — copy, export, and the editor keep the raw value. */
+/** `number`: comma-decimal and grouped-thousands parse that rejects ambiguous or non-numeric text, min/max clamp, decimals rounding, plain `String()` serialization; `options.format` (implied as `{}` by `options.locale` alone) renders locale formatting — copy, export, and the editor seed keep the raw value, and `fromText` also reads text with the column's own currency or percent sign in the locale's separators. */
 export const numberCellType: CellType<unknown, number | null, GridCellTypes["number"]["options"]> = {
   Cell: NumberCell,
   Editor: NumberEditor,
@@ -212,10 +288,18 @@ export const numberCellType: CellType<unknown, number | null, GridCellTypes["num
     return formatter ? formatter.format(roundToDecimals(value, options)) : numberCellType.toText(value, options);
   },
   fromText: (text, options) => {
-    const normalized = normalizeNumberText(text);
-    if (normalized === "") return null;
-    const parsed = DECIMAL_NUMBER.test(normalized) ? Number(normalized) : Number.NaN;
-    if (!Number.isFinite(parsed)) throw new UnparseableTextError(`"${text}" is not a number`);
+    let parsed: number;
+    try {
+      const normalized = normalizeNumberText(text);
+      if (normalized === "") return null;
+      parsed = DECIMAL_NUMBER.test(normalized) ? Number(normalized) : Number.NaN;
+      if (!Number.isFinite(parsed)) throw new UnparseableTextError(`"${text}" is not a number`);
+    } catch (error) {
+      // only text the bare grammar refuses reaches the affix parse, so no accepted text changes meaning
+      const affixed = parseAffixedNumber(text, options);
+      if (affixed === null) throw error;
+      parsed = affixed;
+    }
     if (options?.decimals !== undefined) return clampToDecimals(roundToDecimals(parsed, options), options, options.decimals);
     return clampNumber(parsed, options);
   },

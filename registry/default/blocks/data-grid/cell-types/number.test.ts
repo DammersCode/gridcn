@@ -171,3 +171,142 @@ describe("number fromText input validation", () => {
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
+
+describe("number fromText of the column's own formatted text", () => {
+  const fromText = numberCellType.fromText!;
+  const toDisplayText = numberCellType.toDisplayText!;
+  type NumberOptions = Parameters<typeof fromText>[1];
+  const usd: NumberOptions = { format: { style: "currency", currency: "USD" }, locale: "en-US" };
+  const eurDe: NumberOptions = { format: { style: "currency", currency: "EUR" }, locale: "de-DE" };
+  const eurFr: NumberOptions = { format: { style: "currency", currency: "EUR" }, locale: "fr-FR" };
+  const jpy: NumberOptions = { format: { style: "currency", currency: "JPY" }, locale: "ja-JP" };
+  const chf: NumberOptions = { format: { style: "currency", currency: "CHF" }, locale: "de-CH" };
+  const inr: NumberOptions = { format: { style: "currency", currency: "INR" }, locale: "en-IN" };
+  const percentUs: NumberOptions = { format: { style: "percent" }, locale: "en-US" };
+  const percentDe: NumberOptions = { format: { style: "percent" }, locale: "de-DE" };
+  const percentTr: NumberOptions = { format: { style: "percent" }, locale: "tr-TR" };
+  const formattedColumns = { usd, eurDe, eurFr, jpy, chf, inr, percentUs, percentDe, percentTr, localeOnly: { locale: "de-DE" } };
+
+  const legacyAccepted = ["42", "-3.5", "+7", " 1,5 ", ".5", "5.", "1e3", "-2.5E-2", "1,234.50", "1,234,567", "-1,234.5", "1.234,50", "1.234.567,5", "1.234", "25", "  ", "7".repeat(70)];
+  const legacyRejected = ["1,234", "abc", "Infinity", "0x10", "1_000", "--1", ".", "\u22125", "1\u00a0234"];
+
+  it.each(Object.entries(formattedColumns))("text accepted without a format keeps its value on the %s column", (_, options) => {
+    for (const text of legacyAccepted) expect(fromText(text, options), JSON.stringify(text)).toBe(fromText(text, undefined));
+    for (const text of legacyRejected) expect(() => fromText(text, options), JSON.stringify(text)).toThrow();
+  });
+
+  it.each([
+    ["usd", usd, [0, 5, -5, 1234.56, 1234567.89]],
+    ["eurDe", eurDe, [0, 5, -5, 1234.56, 1234567.89]],
+    ["eurFr", eurFr, [0, 5, -5, 1234.56, 1234567.89]],
+    ["chf", chf, [0, 5, -5, 1234.56, 1234567.89]],
+    ["jpy", jpy, [0, 5, -5, 1234, 1234567]],
+    ["inr", inr, [0, 5, -5, 1234.56]],
+    ["percentUs", percentUs, [0.25, 0.05, -0.1]],
+    ["percentDe", percentDe, [0.25, 0.05, -0.1]],
+    ["percentTr", percentTr, [0.25, 0.05, -0.1]],
+    ["percentUs decimals 4", { ...percentUs, decimals: 4 }, [0.1235]],
+  ] as const)("reads its own display text back on the %s column", (_, options, values) => {
+    for (const value of values) expect(fromText(toDisplayText(value, options), options), toDisplayText(value, options)).toBe(value);
+  });
+
+  it.each([
+    ["$1,234.56", usd, 1234.56],
+    ["$1,234", usd, 1234],
+    ["-$5", usd, -5],
+    ["$-5", usd, -5],
+    ["+$5", usd, 5],
+    ["USD 5", usd, 5],
+    ["usd5", usd, 5],
+    ["5 USD", usd, 5],
+    ["$ 1234.5", usd, 1234.5],
+    ["$1,234.50", usd, 1234.5],
+    ["$0.25", usd, 0.25],
+    ["$0", usd, 0],
+    ["1.234,56 €", eurDe, 1234.56],
+    ["0,50 €", eurDe, 0.5],
+    ["1.234 €", eurDe, 1234],
+    ["-5 €", eurDe, -5],
+    ["€5", eurDe, 5],
+    ["EUR 1.234,5", eurDe, 1234.5],
+    ["1\u202f234,56\u00a0€", eurFr, 1234.56],
+    ["1 234,56 €", eurFr, 1234.56],
+    ["\u22125,00 €", eurFr, -5],
+    ["CHF-5.00", chf, -5],
+    ["CHF 5", chf, 5],
+    ["₹1,234.56", inr, 1234.56],
+    ["25%", percentUs, 0.25],
+    ["12.5%", percentUs, 0.125],
+    ["%25", percentUs, 0.25],
+    ["-1,250%", percentUs, -12.5],
+    ["25 %", percentDe, 0.25],
+    ["12,5 %", percentDe, 0.125],
+    ["%25", percentTr, 0.25],
+    ["-%10", percentTr, -0.1],
+    ["%12,5", percentTr, 0.125],
+  ] as const)("reads %s", (text, options, expected) => {
+    expect(fromText(text, options)).toBe(expected);
+  });
+
+  it("reads the formatter's own symbols for ja-JP and de-CH", () => {
+    expect(fromText(toDisplayText(1234567, jpy), jpy)).toBe(1234567);
+    expect(fromText(toDisplayText(-1234567.89, chf), chf)).toBe(-1234567.89);
+  });
+
+  it("reads XLSX formatted text on a currency and a percent column", () => {
+    expect(fromText("$1,234.50", usd)).toBe(1234.5);
+    expect(fromText("12.5%", percentUs)).toBe(0.125);
+  });
+
+  it("rounds and clamps an affixed value like a bare one", () => {
+    expect(fromText("$1.239", { ...usd, decimals: 2 })).toBe(1.24);
+    expect(fromText("$500", { ...usd, max: 100 })).toBe(100);
+    expect(fromText("150%", { ...percentUs, max: 1 })).toBe(1);
+  });
+
+  it.each([
+    ["€5", usd],
+    ["5%", usd],
+    ["US$5", usd],
+    ["$1.2K", usd],
+    ["$5 kg", usd],
+    ["($5)", usd],
+    ["($5.00)", { ...usd, format: { style: "currency", currency: "USD", currencySign: "accounting" } }],
+    ["$1e3", usd],
+    ["1E3%", percentUs],
+    ["$", usd],
+    ["usd", usd],
+    ["%", percentUs],
+    ["-$-5", usd],
+    ["--$5", usd],
+    ["$$5", usd],
+    ["$5$", usd],
+    ["5$%", usd],
+    ["$5-", usd],
+    ["- $5", usd],
+    ["$1,23,456", usd],
+    ["$1,2345", usd],
+    ["$0,500", usd],
+    ["0.500 €", eurDe],
+    ["$1,234.", usd],
+    ["$.5", usd],
+    ["$,5", usd],
+    ["$1.234,56", usd],
+    ["1,234.56 €", eurDe],
+    ["¥5", jpy],
+    ["₹12,34,567.89", inr],
+    ["25%%", percentUs],
+    ["$5", percentUs],
+    ["25%", { locale: "de-DE" }],
+    [`$${"1".repeat(64)}`, usd],
+  ] as const)("refuses %s", (text, options) => {
+    expect(() => fromText(text, options)).toThrow();
+  });
+
+  it("refuses a long affixed digit run in linear time", () => {
+    const start = performance.now();
+    expect(() => fromText(`$${"1".repeat(200_000)}`, usd)).toThrow();
+    expect(() => fromText(`${"1,".repeat(100_000)}1%`, percentUs)).toThrow();
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
+import { markFileTextCell, markFileTextRow, markStoredNumber } from "./cell-origin";
 
 /** CSV delimiter choices exposed in the import dialog; `undefined` means auto-detect. */
 export type CsvDelimiter = "," | ";" | "\t" | "|";
@@ -178,7 +179,9 @@ function parseCsvText(text: string, csvDelimiter: CsvDelimiter | undefined, limi
     newline,
     skipEmptyLines: true,
     step: (result, parser) => {
-      rows.push(result.data.map((cell) => cell ?? ""));
+      const row = result.data.map((cell) => cell ?? "");
+      markFileTextRow(row);
+      rows.push(row);
       if (result.data.length > columns) columns = result.data.length;
       if (rows.length > limits.maxRows || columns > limits.maxColumns || rows.length * columns > limits.maxCells) {
         exceeded = true;
@@ -307,6 +310,15 @@ function cellText(value: CellValue, numFmt: string | undefined, formatValue: For
   return value;
 }
 
+const DATE_TIME_OR_FRACTION_TOKEN = /[dmyhsDMYHS/@]/;
+
+const ONE_NUMBER = /^[^\d]*\d[\d,]*(?:\.\d+)?[^\d]*$/;
+
+/** True for a number, currency, or percent format whose text shows one number: no date, time, fraction, or text section. */
+function isPlainNumberFormat(numFmt: string, text: string): boolean {
+  return numFmt !== "General" && !DATE_TIME_OR_FRACTION_TOKEN.test(fractionView(numFmt)) && ONE_NUMBER.test(text);
+}
+
 /** Builds the string grid from A1 to the last non-empty cell, after checking that box against the limits. */
 function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits, formatValue: FormatValue, valueMode: ImportValueMode = "formatted"): string[][] {
   let rowCount = 0;
@@ -319,7 +331,11 @@ function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits,
   assertWithinLimits(rowCount, columnCount, limits);
   const grid = Array.from({ length: rowCount }, () => new Array<string>(columnCount).fill(""));
   forEachCell((row, col, value, numFmt, isError) => {
-    if (value !== null) grid[row]![col] = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
+    if (value === null) return;
+    const text = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
+    grid[row]![col] = text;
+    if (typeof value === "string") markFileTextCell(grid[row]!, col, text);
+    else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredNumber(grid[row]!, col, text, value);
   });
   return grid;
 }

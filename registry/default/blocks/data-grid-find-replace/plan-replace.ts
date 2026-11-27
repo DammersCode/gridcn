@@ -1,4 +1,4 @@
-import { type AnyColumnDef, type CellPatch, type CellRef, type SearchOptions } from "@/registry/default/blocks/data-grid/data-grid";
+import { numberCellType, type AnyColumnDef, type CellPatch, type CellRef, type SearchOptions } from "@/registry/default/blocks/data-grid/data-grid";
 import { createTextMatcher, dataIndexOf, fullViewOf, isColumnReadOnly, isUnparseable, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Longest find or replacement text; longer input is cut. */
@@ -39,15 +39,21 @@ type ColumnPlan = {
   column: AnyColumnDef;
   readValue: (row: unknown) => unknown;
   readText: (value: unknown) => string;
-  fromText: (text: string) => { value: unknown; unparseable: boolean };
+  fromText: (text: string, partial?: boolean) => { value: unknown; unparseable: boolean };
   isEmpty: (value: unknown) => boolean;
 };
+
+/** Options without `format` and `locale` for the built-in number type: a partial replace keeps the stored text's plain grammar. */
+function partialReplaceOptions(cellType: ReplaceState["cellTypes"][string], options: unknown): unknown {
+  return cellType.fromText === numberCellType.fromText ? { ...(options as object), format: undefined, locale: undefined } : options;
+}
 
 function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]): ColumnPlan | null {
   const cellType = cellTypes[column.type ?? "text"];
   if (!cellType || cellType.activate) return null;
   const toText = cellType.toSearchText ?? cellType.toText;
   const options = column.options;
+  const partialOptions = partialReplaceOptions(cellType, options);
   const { accessorFn, accessorKey } = column;
   return {
     column,
@@ -60,8 +66,8 @@ function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]):
         return toSafeText(value);
       }
     },
-    fromText: (text) => {
-      const parsed = safeFromText(cellType, text, options, undefined);
+    fromText: (text, partial = false) => {
+      const parsed = safeFromText(cellType, text, partial ? partialOptions : options, undefined);
       return { value: parsed.value, unparseable: isUnparseable(parsed) };
     },
     isEmpty: (value) => cellType.isEmpty(value),
@@ -159,7 +165,7 @@ export function planReplace(
     }
     const next = replaced.text;
     if (next === text) return true;
-    const { value, unparseable } = entry.fromText(next);
+    const { value, unparseable } = entry.fromText(next, !wholeCell && next !== to);
     if (unparseable || (next.trim() !== "" && entry.isEmpty(value))) {
       plan.skipped.push({ ref, reason: "unparseable" });
       return true;
