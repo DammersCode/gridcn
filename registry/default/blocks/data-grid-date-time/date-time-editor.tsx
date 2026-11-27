@@ -119,6 +119,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         {displayDateTime(value, options)}
       </PopoverTrigger>
       <PopoverContent
+        aria-label={columnLabelText(column)}
         data-grid-cell-editor=""
         align="start"
         className="w-auto gap-0 p-0 data-open:animate-none data-closed:animate-none"

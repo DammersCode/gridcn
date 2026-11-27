@@ -240,6 +240,7 @@ function DateEditor({
         {displayText(dateCellType, value, options)}
       </PopoverTrigger>
       <PopoverContent
+        aria-label={columnLabelText(column)}
         data-grid-cell-editor=""
         initialFocus={() => reopenFocus.current ?? true}
         align="start"

@@ -164,7 +164,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate" />}>
         {current?.label ?? ""}
       </PopoverTrigger>
-      <PopoverContent data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
+      <PopoverContent aria-label={columnLabelText(column)} data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
         <div className="p-1.5">
           <Input
             ref={inputRef}

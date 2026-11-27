@@ -59,7 +59,16 @@ An event belongs to the outer grid only in two cases. Its nearest grid root must
 |---|---|---|---|
 | <span id="scroll-active-chord" />The default key of `scrollActiveIntoView` | `mod+Enter` | `mod+Backspace`. `mod+Enter` opens or closes the detail row (`toggleDetail`). | To keep `mod+Enter`, pass `keymap={{ scrollActiveIntoView: ["mod+Enter"], toggleDetail: [] }}`. Your binding wins the tie on its own. `toggleDetail: []` removes the shared key and its development warning, and turns off Enter on the toggle cell. |
 | <span id="page-step" />The step of PageUp and PageDown | The rows that fit minus four | One data viewport: the viewport without the header and pinned bands | Nothing to change. A test that counts the rows of one page step sees the new step. Shift+PageUp and Shift+PageDown on checked rows take the same step. |
+| <span id="popover-tab-wrap" /><kbd>Tab</kbd> on the last control of the `date` popover, or of the lookup popover with Retry | The editor closes | The focus goes to the first control | Press <kbd>Escape</kbd> to close the editor. |
 | <span id="cell-control-keys" />Escape and Tab in a `renderCell` control | An input keeps Escape, and Escape on a button clears the selection. Tab follows the order of the browser and skips a `tabIndex={-1}` control. | Escape returns the focus to the cell and keeps the selection. Tab and Shift+Tab move among the controls of the cell, also `tabIndex={-1}` ones, and skip a control that cannot take the focus. | To keep Escape or Tab in the control, call `event.preventDefault()` in its `onKeyDown`. Escape on a button then clears the selection, as in 2.1. To leave Tab to the order of the browser, call `event.stopPropagation()` for Tab. |
+
+## Import [#import]
+
+An import passes fewer options to `fromText` for some cells:
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="import-format-options" />`fromText` on a column with a currency or percent `format`, for a cell that is not the file's own text | Gets all column options | Gets the options without `format` and `locale` | In a custom type, read the locale from your own option, such as `options.parseLocale`. Or keep the rows that your hook does not change. |
 
 ## Related
 

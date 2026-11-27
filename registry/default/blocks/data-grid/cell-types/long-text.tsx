@@ -108,6 +108,7 @@ function LongTextEditor({
         {displayText(longTextCellType, value, options)}
       </PopoverTrigger>
       <PopoverContent
+        aria-label={columnLabelText(column)}
         data-grid-cell-editor=""
         // Base UI's open-focus wins the rAF race and resets the caret; the mount effect owns focus.
         initialFocus={false}
