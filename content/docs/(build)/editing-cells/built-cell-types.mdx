@@ -61,7 +61,7 @@ const columns = defineColumns<Person>()([
     type: "select",
     options: {
       choices: [
-        { value: "admin", label: "Admin" },
+        { value: "admin", label: "Admin", color: "var(--chart-1)" },
         { value: "user", label: "User" },
       ],
     },
@@ -74,7 +74,7 @@ export function People({ people }: { people: Person[] }) {
 }
 ```
 
-A `date` cell turns text that names no real day into an empty value. A `number` cell rejects text that is not a number: see [Number formatting](#number-formatting). A column `validate` can refuse the empty value. See [Validation](/docs/editing-cells/validation).
+A `date` cell turns text that names no real day into an empty value. A `number` cell rejects text that is not a number: see [Number, currency, and percent](/docs/editing-cells/number-currency-percent#paste). A column `validate` can refuse the empty value. See [Validation](/docs/editing-cells/validation).
 
 ## Number formatting [#number-formatting]
 
@@ -114,7 +114,7 @@ const columns = defineColumns<Task>()([
 
 A `select` cell stores the choice `value`, and a filter matches it. Display, search, sort, and copy use the `label`. A string is its own value and label. Other values show as they are.
 
-A choice with a `color`, any CSS color such as `var(--chart-1)`, shows as a tinted chip. Only the display reads `color`.
+A choice with a `color`, any CSS color such as `var(--chart-1)`, shows as a tinted chip. The editor list shows a dot of that color. Sort, filter, copy, paste, and export do not read `color`.
 
 Paste accepts a choice value, or a label in any letter case. Other text leaves the cell unchanged, and the grid reports it to `onValidationError`. Blank text empties the cell. Picking a choice commits at once.
 
