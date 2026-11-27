@@ -144,32 +144,37 @@ export function planSetValuesToggles(input: SetValuesTogglePlanInput): SetFilter
   const { filters, columnId, known, toggles, matchCase = false } = input;
   const existing = filters.filter((f): f is FilterSpec => isSetFilterOf(f, columnId));
   if (existing.length < 2) return undefined;
-  const lists = existing.map((f) => new Map(listOf(f).map((v) => [setFilterKey(v, matchCase), v])));
-  const firstNone = existing.findIndex((f) => f.operator === "isNoneOf");
+  const rows = existing.map((spec) => ({ spec, list: new Map(listOf(spec).map((v) => [setFilterKey(v, matchCase), v])) }));
+  const firstNone = rows.find((row) => row.spec.operator === "isNoneOf");
+  const check = (key: string, text: string) => {
+    for (const { spec, list } of rows) {
+      if (spec.operator === "isNoneOf") list.delete(key);
+      else if (!list.has(key)) list.set(key, text);
+    }
+  };
+  const uncheck = (key: string, text: string) => {
+    if (firstNone) firstNone.list.set(key, text);
+    else for (const { list } of rows) list.delete(key);
+  };
   for (const [key, on] of toggles) {
-    if (on === existing.every((f, i) => (f.operator === "isAnyOf") === lists[i]!.has(key))) continue;
-    const text = known.get(key) ?? key;
-    existing.forEach((f, i) => {
-      const list = lists[i]!;
-      if (on) {
-        if (f.operator === "isNoneOf") list.delete(key);
-        else if (!list.has(key)) list.set(key, text);
-      } else if (firstNone < 0) list.delete(key);
-    });
-    if (!on && firstNone >= 0) lists[firstNone]!.set(key, text);
+    if (on === rows.every(({ spec, list }) => (spec.operator === "isAnyOf") === list.has(key))) continue;
+    (on ? check : uncheck)(key, known.get(key) ?? key);
   }
 
-  const next = existing.map((f, i): FilterSpec => ({ ...f, value: [...lists[i]!.values()] }));
-  if (next.some((f) => f.value!.length > MAX_SET_FILTER_ENTRIES)) return { status: "blocked", reason: "too-many" };
-  const kept = next.filter((f) => f.operator === "isAnyOf" || f.value!.length > 0);
-  if (kept.some((f) => f.value!.length === 0) || checkedKeysFromFilters(kept, columnId, [...known.keys()], matchCase).size === 0) return { status: "blocked", reason: "none-checked" };
-  if (next.every((f, i) => sameList(f.value as string[], listOf(existing[i]!), matchCase))) return { status: "unchanged" };
-  const nextOf = new Map(existing.map((f, i) => [f as FilterNode, next[i]!]));
+  const next = rows.map(({ spec, list }) => {
+    const values = [...list.values()];
+    return { before: spec, values, spec: { ...spec, value: values } };
+  });
+  if (next.some((row) => row.values.length > MAX_SET_FILTER_ENTRIES)) return { status: "blocked", reason: "too-many" };
+  const kept = next.filter((row) => row.spec.operator === "isAnyOf" || row.values.length > 0);
+  if (kept.some((row) => row.values.length === 0) || checkedKeysFromFilters(kept.map((row) => row.spec), columnId, [...known.keys()], matchCase).size === 0) return { status: "blocked", reason: "none-checked" };
+  if (next.every((row) => sameList(row.values, listOf(row.before), matchCase))) return { status: "unchanged" };
+  const nextOf = new Map(next.map((row) => [row.before as FilterNode, row]));
   return {
     status: "apply",
     filters: filters.flatMap((f) => {
       const row = nextOf.get(f);
-      return row === undefined ? [f] : kept.includes(row) ? [row] : [];
+      return row === undefined ? [f] : kept.includes(row) ? [row.spec] : [];
     }),
   };
 }
