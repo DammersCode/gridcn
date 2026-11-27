@@ -33,7 +33,7 @@ export type DataGridHeaderFilterProps = {
   index: number;
   /** Merged into the class list of the trigger button. */
   className?: string;
-  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf` when the column allows it, else `isNoneOf` of the unchecked values, keeps its `isNoneOf` row as `isNoneOf`, keeps the operator of each row when it holds several set rows, and writes nothing until a value is toggled. Default `"auto"`. */
+  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf` when the column allows it, else `isNoneOf` of the unchecked values, keeps its `isNoneOf` row as `isNoneOf`, keeps the operator of each row when it holds several set rows, and writes nothing until a value is toggled. A server or partial value list on a column with several set rows also keeps the operator of each row. Default `"auto"`. */
   setFilterOperator?: SetFilterOperatorChoice;
 };
 
@@ -98,7 +98,8 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
   const planFor = (filters: typeof loaded.openFilters): SetFilterPlan => {
     // For a cell with several values, rewriting a set row changes its meaning, so only a toggle writes one.
     if (hasSetValues && !toggled) return { status: "unchanged" };
-    const several = hasSetValues ? planSetValuesToggles({ filters, columnId: column.id, known, toggles: overrides, matchCase }) : undefined;
+    // a partial list cannot rebuild several set rows into one, so each row takes the toggles
+    const several = hasSetValues || server || loaded.partial ? planSetValuesToggles({ filters, columnId: column.id, known, toggles: overrides, matchCase }) : undefined;
     if (several) return several;
     const operator = hasSetValues ? setValuesOperator(filters, column.id) : setFilterOperator;
     return server
