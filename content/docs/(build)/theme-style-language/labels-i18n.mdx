@@ -6,7 +6,7 @@ type: feature
 aliases: ["translation", "rtl", "right to left", "language", "translate", "translate the ui", "localize"]
 ---
 
-Every user-facing string lives in one typed `DataGridLabels` object with English defaults, except the text of the lookup editor and the comments popover. Pass a partial `labels` object to translate it. Lookup columns take their own labels, listed under [Coverage by group](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages. The grid has no i18n dependency.
+Every user-facing string lives in one typed `DataGridLabels` object with English defaults, except some add-on text. Pass a partial `labels` object to translate it. The lookup, multi-select, and date-time editors and the comments popover take [their own labels](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages.
 
 <ComponentPreview name="data-grid-i18n-demo" />
 
@@ -55,7 +55,7 @@ Setting `toolbar.searchPlaceholder` leaves every other `toolbar` string and ever
 
 ### Reading effective labels
 
-Call `useDataGridLabels()` under `DataGridProvider` to read the merged labels. Your own controls then use the same copy as the grid:
+Call `useDataGridLabels()` under `DataGridProvider` to give your own controls the merged labels:
 
 ```tsx
 import { useDataGridLabels } from "@/components/data-grid/data-grid";
@@ -86,7 +86,7 @@ function ClearFiltersButton() {
 | `statusBar` | count, sum, average, minimum, maximum, selection text | `data-grid-status-bar` |
 | `views` | the saved views button and menu | `data-grid-views` |
 | `findReplace` | panel fields, buttons, status lines | `data-grid-find-replace` |
-| `options.labels` of a lookup column | the lookup editor | `data-grid-lookup`, [lookup cell](/docs/editing-cells/lookup-cell) |
+| `options.labels` of a lookup, `multiSelect`, or `dateTime` column | the editor | [`data-grid-lookup`](/docs/editing-cells/lookup-cell), [`data-grid-multi-select`](/docs/add-options/editing-cells/multi-select-options), [`data-grid-date-time`](/docs/add-options/editing-cells/date-time-options#datetimelabels) |
 | `labels` of `useDataGridComments` | the comments popover, its menu item, and its announcements | `data-grid-comments`, [Comments labels](/docs/add-options/server/comments-labels) |
 
 [Labels reference](/docs/components-props/labels) lists every field of every group.
@@ -97,7 +97,7 @@ function ClearFiltersButton() {
 
 ## Full German example
 
-Every key that this override leaves out keeps its English default:
+All other keys keep their English default:
 
 ```tsx
 import type { DeepPartialLabels } from "@/components/data-grid/data-grid";
@@ -134,7 +134,7 @@ const de: DeepPartialLabels = {
 
 ## Wire an i18n library [#wiring-a-real-i18n-library]
 
-`labels` is a plain object, so it works with any i18n library. Build it from your translate function:
+`labels` is a plain object. Build it with the translate function of any i18n library:
 
 ```tsx
 import {

@@ -121,7 +121,7 @@ export const cellTypesDemoColumns = defineColumns<CellTypesDemoRow>()([
 /**
  * Every built-in cell type in one grid, plus a read-only column, a `validate` rule (Validated rejects
  * under-18 edits), a clamped number column (Clamped keeps 18 to 100), a formatted currency column
- * (display-only locale formatting), a `url` column (its one `javascript:` value renders as plain text), a `longText` column (popover editor), and
+ * (it reads its own formatted text), a percent column edited in percentage points, a `url` column (its one `javascript:` value renders as plain text), a `longText` column (popover editor), and
  * a `renderCell` override on the logins column that keeps the number type's edit/sort/clipboard pipeline but
  * renders a progress bar instead of plain text.
  */
@@ -132,7 +132,7 @@ export default function DataGridCellTypesDemo(): ReactNode {
     <div className="w-full flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
         Try each column's editor: Read-only refuses edits, Validated rejects an age under 18,
-        Clamped moves a value into 18 to 100, Currency edits the raw number behind its locale format, Link opens with alt+Enter (its
+        Clamped moves a value into 18 to 100, Currency accepts a pasted $1,234.56, Percent edits 25 for 25%, Link opens with alt+Enter (its
         javascript: row stays plain text), Notes opens a multi-line editor, and renderCell shows
         a progress bar.
       </p>

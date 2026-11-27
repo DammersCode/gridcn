@@ -3915,14 +3915,14 @@
           "evidence": [
             "tests/server-query/date-time-cell.test.ts"
           ],
-          "note": "Prisma on a database other than PostgreSQL refuses a cursor-page sort on a time column (HTTP 501)."
+          "note": "Prisma on PostgreSQL, which reads time values in milliseconds, refuses a cursor-page sort on a time column (HTTP 501)."
         },
         "FS": {
           "status": "supported",
           "evidence": [
             "tests/server-query/date-time-cell.test.ts"
           ],
-          "note": "Server set values need storage \"native\" and an IANA zone on PostgreSQL with Drizzle or Kysely; Prisma refuses them, and SQLite refuses them unless timeZone is UTC (HTTP 501). Pivot on a time column is refused on every adapter, and group-by on Prisma without PostgreSQL."
+          "note": "Server set values need storage \"native\" and an IANA zone on PostgreSQL with Drizzle or Kysely; Prisma refuses them, and SQLite refuses them unless timeZone is UTC (HTTP 501). Pivot on a time column is refused on every adapter, and group-by on a time column on Prisma with PostgreSQL."
         },
         "API": {
           "status": "supported",
