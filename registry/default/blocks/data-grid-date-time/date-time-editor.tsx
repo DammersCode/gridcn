@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCommitGuard, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
 import { dayParts } from "./zoned-time";
@@ -64,13 +64,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
     lastRejectionCount.current = rejectionCount ?? 0;
   }, [rejectionCount, committed]);
 
-  useEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    const end = el.value.length;
-    el.setSelectionRange(end, end);
-  }, []);
+  useSeedFocus(inputRef, initialText);
 
   const commitDraft = () => {
     let next: string | null;

@@ -5,7 +5,7 @@ import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useCommitGuard, useDataGridApi, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCommitGuard, useDataGridApi, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { ChoiceChip, columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
 import { canonicalValues, choicesOf, DEFAULT_LABELS, isKnown, readValues, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
@@ -51,13 +51,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     if (highlighted >= 0) document.getElementById(`${listId}-${highlighted}`)?.scrollIntoView({ block: "nearest" });
   }, [highlighted, listId]);
 
-  useEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    const end = el.value.length;
-    el.setSelectionRange(end, end);
-  }, []);
+  useSeedFocus(inputRef, initialText);
 
   const toggle = (entry: string) => {
     if (!pending) setDraft((current) => (current.includes(entry) ? current.filter((v) => v !== entry) : canonicalValues([...current, entry], options)));
