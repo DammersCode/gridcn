@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { keepsFocusOutsideGrid } from "../cell";
-import { fromInteractiveContent, isOwnEvent } from "./event-ownership";
+import { cellControls, fromInteractiveContent, isOwnEvent } from "./event-ownership";
 import { isForeignEvent, markPortaledDetailEvent } from "./portaled-events";
 
 function gridRoot(instanceId: string): HTMLElement {
@@ -165,5 +165,26 @@ describe("fromInteractiveContent", () => {
     expect(pressOn({ role: "switch" })).toBe(false);
     expect(pressOn({ role: "checkbox", tabindex: "-1", "data-grid-marker-checkbox": "" })).toBe(false);
     expect(pressOn({ role: "img", tabindex: "0" })).toBe(false);
+  });
+});
+
+describe("cellControls", () => {
+  it("lists the cell's own enabled controls in order, without the group, tree, and detail toggles, the url link, or a nested cell's controls", () => {
+    const cell = child(document.createElement("div"), { role: "gridcell" });
+    const control = (parent: Element, tag: string, attrs: Record<string, string> = {}) => {
+      const element = document.createElement(tag);
+      for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+      parent.append(element);
+      return element;
+    };
+    control(cell, "button", { "data-grid-group-toggle": "" });
+    control(cell, "button", { "data-grid-tree-toggle": "" });
+    control(cell, "button", { "data-grid-detail-toggle": "" });
+    const link = control(cell, "a", { href: "#a" });
+    control(cell, "button", { disabled: "" });
+    const input = control(cell, "input");
+    control(child(cell, { role: "gridcell" }), "button");
+    control(cell, "a", { href: "#b", "data-grid-cell-link": "" });
+    expect(cellControls(cell)).toEqual([link, input]);
   });
 });

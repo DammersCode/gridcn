@@ -102,6 +102,15 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
     await expect.poll(() => detailRow("row-2")).toBeNull();
   });
 
+  it("opens the detail on Enter in a read-only toggle cell that holds a control, and leaves the focus off the control", async () => {
+    const readOnlyColumns = columns.map((column, i) => (i === 0 ? { ...column, readOnly: true, renderCell: () => <button type="button" tabIndex={-1}>Go</button> } : column));
+    await mount({ columns: readOnlyColumns });
+    await userEvent.click(cellAt(2, "c1"));
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await expect.poll(() => detailRow("row-2")).not.toBeNull();
+    expect(document.activeElement?.textContent).not.toBe("Go");
+  });
+
   it("opens no detail on Enter in a read-only toggle cell when the keymap clears toggleDetail", async () => {
     const readOnlyColumns = columns.map((column, i) => (i === 0 ? { ...column, readOnly: true } : column));
     const api = await mount({ columns: readOnlyColumns, keymap: { toggleDetail: [] } });

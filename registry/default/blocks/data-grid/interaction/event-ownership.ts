@@ -12,7 +12,7 @@ import { viewShapeOf } from "../store/view-shape";
 export const GROUP_ROW_ACTIONS: ReadonlySet<GridAction> = new Set(["toggleGroupRow", "expandGroupRow", "collapseGroupRow"]);
 
 /** Whether Enter has a cell action at `coord`: an edit, or the `activate` of the cell type. */
-function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean {
+export function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean {
   return writableEditTarget(s, coord) !== null;
 }
 
@@ -67,10 +67,22 @@ export function fromInteractiveContent(event: { target: EventTarget | null; curr
   return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target);
 }
 
-const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
+/** The controls of `cell` in DOM order that a key moves the focus to: its own, without the group, tree, and detail toggles. */
+export function cellControls(cell: Element): HTMLElement[] {
+  return Array.from(cell.querySelectorAll<HTMLElement>(INTERACTIVE_CONTENT)).filter(
+    (control) => !control.matches("[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle], :disabled") && control.closest('[role="gridcell"]') === cell,
+  );
+}
+
+const isActivationKey =(event: ReactKeyboardEvent<HTMLElement>) =>
   (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
-const isCellControl = (target: HTMLElement) => target.matches(INTERACTIVE_CONTENT) && target.parentElement?.closest('[role="gridcell"]') != null;
+// The marker header checkbox keeps the grid's keys.
+function isCellControl(target: HTMLElement): boolean {
+  const control = target.closest(INTERACTIVE_CONTENT);
+  const host = target.closest('[role="gridcell"], [role="columnheader"]:not([data-grid-marker-header])');
+  return control !== null && host !== null && control !== host && host.contains(control);
+}
 
 /** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger or control in a cell keeps only Enter and Space for its click. */
 export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boolean {

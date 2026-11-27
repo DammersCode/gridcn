@@ -212,6 +212,116 @@ describe("interactive content in a cell", () => {
     expect(api.store.getState().editing).toBeNull();
   });
 
+  it("makes the cell of a link in another row active on Shift+Tab, with no scroll, and keeps the link focused through Space", async () => {
+    const { api } = await mount({ columns: [columns[0]!, columns[5]!] }, 200);
+    await userEvent.click(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="6"] [data-column-id="name"]')!);
+    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    const scrollTop = grid.scrollTop;
+    const selection = api.store.getState().selection;
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(button("link-row-5"));
+    await expect.poll(() => api.store.getState().activeCell).toEqual({ row: 5, col: 1 });
+    expect(grid.scrollTop).toBe(scrollTop);
+    expect(api.store.getState().selection).toBe(selection);
+    expect(document.activeElement).toBe(button("link-row-5"));
+    await userEvent.keyboard(" ");
+    await expect.poll(() => grid.scrollTop).toBeGreaterThan(scrollTop);
+    grid.scrollTop = 4000;
+    await settle();
+    expect(document.activeElement).toBe(button("link-row-5"));
+    expect(button("link-row-5").isConnected).toBe(true);
+  });
+
+  it("moves the focus into a read-only cell's controls on Enter and F2, among them on Tab, and back to the cell on Escape", async () => {
+    const pair: ColumnDef<Row> = {
+      id: "pair",
+      header: "Pair",
+      accessorKey: "name",
+      readOnly: true,
+      width: 160,
+      renderCell: ({ rowId }) => (
+        <>
+          <button type="button" tabIndex={-1} data-testid={`first-${rowId}`}>A</button>
+          <button type="button" tabIndex={-1} data-testid={`second-${rowId}`}>B</button>
+        </>
+      ),
+    };
+    const { api } = await mount({ columns: [columns[0]!, pair] });
+    const cell = cellOf("first-row-2");
+    await userEvent.click(cell, { position: { x: 150, y: 5 } });
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(button("first-row-2"));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("second-row-2"));
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(button("first-row-2"));
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(cell);
+    await userEvent.keyboard("{F2}");
+    expect(document.activeElement).toBe(button("first-row-2"));
+    expect(api.store.getState().activeCell).toEqual({ row: 2, col: 1 });
+    expect(api.store.getState().editing).toBeNull();
+    await userEvent.tab();
+    const keydown = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+    window.addEventListener("keydown", keydown);
+    await userEvent.tab();
+    window.removeEventListener("keydown", keydown);
+    // at the last control the grid leaves Tab to the browser
+    expect(keydown).toHaveLastReturnedWith(false);
+  });
+
+  it("returns the focus from a renderCell input to its cell on Escape", async () => {
+    await mount();
+    await userEvent.click(button("input-row-6"));
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(cellOf("input-row-6"));
+  });
+
+  it("gives a header button, a Base UI checkbox, and a data-grid-control element their own Enter and Space, with no edit and no sort", async () => {
+    const onHeader = vi.fn();
+    const { api } = await mount({
+      columns: [columns[0]!],
+      renderHeaderCell: (_ctx, defaultContent) => (
+        <>
+          {defaultContent}
+          <button type="button" data-testid="head-button" onClick={() => onHeader("button")}>B</button>
+          <Checkbox data-testid="head-check" aria-label="Head check" onCheckedChange={() => onHeader("check")} />
+          <span role="img" aria-label="Head star" tabIndex={0} data-grid-control="" data-testid="head-own" onKeyDown={(event) => event.key === "Enter" && onHeader("own")}>*</span>
+        </>
+      ),
+    });
+    await userEvent.click(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="1"] [data-column-id="name"]')!);
+    button("head-button").focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    button("head-check").focus();
+    await userEvent.keyboard(" ");
+    button("head-own").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onHeader.mock.calls.map(([name]) => name)).toEqual(["button", "button", "check", "own"]);
+    expect(api.store.getState().editing).toBeNull();
+    expect(api.store.getState().sortState).toEqual([]);
+  });
+
+  it("keeps the grid's keys on the marker header checkbox", async () => {
+    const { api } = await mount({ rowMarkers: "checkbox" });
+    const selectAll = () => document.querySelector<HTMLElement>('[data-grid-marker-header] [role="checkbox"]')!;
+    const keydown = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+    window.addEventListener("keydown", keydown);
+    selectAll().focus();
+    await userEvent.keyboard(" ");
+    window.removeEventListener("keydown", keydown);
+    expect(keydown).toHaveLastReturnedWith(true);
+    expect(api.store.getState().editing).toBeNull();
+  });
+
+  it("keeps Enter an edit on an editable cell that holds a control", async () => {
+    const { api } = await mount();
+    await userEvent.click(cellOf("button-row-1"), { position: { x: 150, y: 5 } });
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => api.store.getState().editing?.columnId).toBe("action");
+  });
+
   it("gives a Base UI checkbox its click, its Space, and no editor on a double-click", async () => {
     const { api } = await mount();
     await userEvent.click(button("pick-row-3"));
