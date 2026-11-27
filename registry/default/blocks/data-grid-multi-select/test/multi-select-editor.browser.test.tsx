@@ -89,6 +89,11 @@ describe("multiSelect editor", () => {
     expect(input.getAttribute("aria-activedescendant")).toBe(option("Perf").id);
     const results = await axe.run(document.querySelector(gridAttrSelector("cellEditor"))!, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.keyboard("zzz");
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    const status = document.querySelector(`${gridAttrSelector("cellEditor")} [role="status"]`)!;
+    expect([...status.children].map((line) => line.textContent)).toEqual(["No matches", "3 selected"]);
     await userEvent.keyboard("{Escape}");
   });
 

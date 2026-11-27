@@ -123,7 +123,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
             }}
             onKeyDown={onKeyDown}
             role="combobox"
-            aria-expanded
+            aria-expanded={list.length > 0}
             aria-autocomplete="list"
             aria-controls={listId}
             aria-activedescendant={highlighted >= 0 ? optionId(highlighted) : undefined}
@@ -159,8 +159,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
           })}
         </ul>
         <div role="status" aria-live="polite" className="flex flex-col gap-0.5 border-t px-3 py-2 text-xs text-muted-foreground">
-          {list.length === 0 && <span>{labels.noResults}</span>}
-          <span>{labels.selectedCount(draft.length)}</span>
+          {list.length === 0 && <div>{labels.noResults}</div>}
+          <div>{labels.selectedCount(draft.length)}</div>
         </div>
       </PopoverContent>
     </Popover>
