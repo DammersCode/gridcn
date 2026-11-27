@@ -70,6 +70,12 @@ export function instantOfWall(wall: WallTime, timeZone: string): number {
   return local - before;
 }
 
+/** `n` in decimal digits, zero-padded to `width`. */
+export const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+
+/** The midnight wall time of a day. */
+export const midnight = (year: number, month: number, day: number): WallTime => ({ year, month, day, hour: 0, minute: 0, second: 0, millisecond: 0 });
+
 /** The year, month, and day numbers of a `yyyy-mm-dd` text. */
 export function dayParts(day: string): [year: number, month: number, date: number] {
   const [year = Number.NaN, month = Number.NaN, date = Number.NaN] = day.split("-").map(Number);
@@ -78,6 +84,5 @@ export function dayParts(day: string): [year: number, month: number, date: numbe
 
 /** The first instant of the day `yyyy-mm-dd` in `timeZone`; a gap at midnight starts the day at the transition. */
 export function startOfDay(day: string, timeZone: string): number {
-  const [year, month, date] = dayParts(day);
-  return instantOfWall({ year, month, day: date, hour: 0, minute: 0, second: 0, millisecond: 0 }, timeZone);
+  return instantOfWall(midnight(...dayParts(day)), timeZone);
 }

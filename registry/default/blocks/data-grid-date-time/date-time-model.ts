@@ -1,5 +1,5 @@
 import { isDev, toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { instantOfWall, startOfDay, wallMs, wallPartsOf, type WallTime } from "./zoned-time";
+import { instantOfWall, pad, startOfDay, wallMs, wallPartsOf, type WallTime } from "./zoned-time";
 
 export type DateTimeLabels = {
   /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
@@ -79,8 +79,6 @@ export function storedText(value: unknown): string {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
   return toSafeText(value);
 }
-
-const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
 /** `yyyy-mm-dd` of a wall time. */
 export const dayOfWall = (wall: WallTime) => `${pad(wall.year, 4)}-${pad(wall.month)}-${pad(wall.day)}`;

@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useCommitGuard, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
-import { dayParts } from "./zoned-time";
+import { dayParts, pad } from "./zoned-time";
 
 // react-day-picker and date-fns load on the first editor open, not with every grid
 const Calendar = lazy(() => import("./date-time-calendar"));
@@ -22,8 +22,6 @@ function calendarDay(draft: string): Date | undefined {
   local.setFullYear(year, month - 1, date);
   return local;
 }
-
-const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
 /** The draft with its day replaced by the picked one; the time stays, `00:00` when the draft has none. */
 function withPickedDay(draft: string, picked: Date): string {

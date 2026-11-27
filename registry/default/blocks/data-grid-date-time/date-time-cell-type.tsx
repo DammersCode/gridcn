@@ -3,7 +3,7 @@
 import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DateTimeEditor } from "./date-time-editor";
 import { cachedFormatter, canonicalInstant, dayOfWall, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
-import { dayParts, instantOfWall, startOfDay, wallMs, wallPartsOf } from "./zoned-time";
+import { dayParts, instantOfWall, midnight, startOfDay, wallMs, wallPartsOf } from "./zoned-time";
 
 const DAY_LABEL_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 const MAX_DAY_LABELS = 10_000;
@@ -11,8 +11,7 @@ const dayLabels = new Map<string, string>();
 
 /** The UTC midnight of the day `yyyy-mm-dd`. */
 function utcDayMs(day: string): number {
-  const [year, month, date] = dayParts(day);
-  return wallMs({ year, month, day: date, hour: 0, minute: 0, second: 0, millisecond: 0 });
+  return wallMs(midnight(...dayParts(day)));
 }
 
 /** The day `yyyy-mm-dd` in the medium date style of the locale; the day text when `Intl` rejects the locale. */
@@ -56,8 +55,7 @@ function boundOf(raw: string, timeZone: string): Bound | null {
   try {
     // the next day by its parts: the ISO text of 10000-01-01 has a six-digit year
     const next = new Date(utcDayMs(read.day) + 86_400_000);
-    const nextMidnight = { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate(), hour: 0, minute: 0, second: 0, millisecond: 0 };
-    return { from: startOfDay(read.day, timeZone), to: instantOfWall(nextMidnight, timeZone) };
+    return { from: startOfDay(read.day, timeZone), to: instantOfWall(midnight(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()), timeZone) };
   } catch {
     return null;
   }
