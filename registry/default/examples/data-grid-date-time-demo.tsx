@@ -25,7 +25,7 @@ export const dateTimeDemoColumns = defineColumns<Session>()([
 
 /**
  * One instant per row in two `dateTime` columns: each shows and reads wall time in its own zone. Press Enter on a
- * time to type `2026-03-29 02:30` (a Berlin time that the spring-forward gap skips, stored as 03:30) or to pick a day.
+ * time, type `2026-03-29 02:30` (a Berlin time that the spring-forward gap skips, stored as 03:30) or pick a day, then press Enter.
  */
 export default function DataGridDateTimeDemo(): ReactNode {
   const [data, setData] = useState<readonly Session[]>(INITIAL);

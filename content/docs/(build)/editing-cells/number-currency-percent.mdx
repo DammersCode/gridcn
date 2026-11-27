@@ -67,7 +67,7 @@ Text without a currency or percent sign reads the same in every column:
 - `1,234` can mean `1234` or `1.234`, so the type rejects it. `1.234` stores `1.234`, also on a `de-DE` column.
 - A bare `25` on a percent column stores `25`. The copy of a percent cell writes `0.25`, so a copy and paste keeps the value.
 
-A column with `format` or `locale` also reads text with its own currency or percent sign. This applies to paste, fill, find and replace, the editor, and import:
+A column with `format` or `locale` also reads text with its own currency or percent sign. This applies to paste, fill, find and replace, the editor, and import. A replace that keeps part of the cell text reads only plain numbers. The signs and numbers follow these rules:
 
 - The currency sign is the symbol of the format or its ISO code, such as `USD` or `eur`. The percent sign is the one of the locale. Each sign sits at the start or the end, and a minus sign can stand on either side of the currency sign.
 - The number uses the group and decimal symbols of the locale, with groups of three digits or no groups.
@@ -91,7 +91,7 @@ The type rejects any other shape, so a wrong guess never changes a value:
 
 A rejected paste or fill leaves the cell unchanged. A rejected typed value keeps the editor open. To read other formats, set `processCellFromClipboard` for paste, or `processCellFromText` for import.
 
-Import reads only the file's own text this way. A CSV cell and a text cell of a workbook read with the currency and percent signs of the column. A numeric XLSX cell in a number, currency, or percent format imports its stored number, unless its text is a plain number. A row that `processImportRows` or `parseFile` builds as a new array, and a cell text that a hook changes, read only as plain numbers.
+Import reads only the file's own text this way. A CSV cell and a text cell of a workbook read with the currency and percent signs of the column. A numeric XLSX cell in a number, currency, or percent format imports its stored number when its text is not a plain number. A row that `processImportRows` or `parseFile` builds as a new array, and a cell text that a hook changes, read only as plain numbers.
 
 ## Edit a percent in percentage points [#edit-as-percent]
 

@@ -47,7 +47,7 @@ A cell holds the text of `Date.prototype.toISOString()`, such as `2026-11-27T13:
 
 ## Wall time and time zones [#wall-time]
 
-`timeZone` takes an IANA zone, such as `"Europe/Berlin"`, or a fixed offset, such as `"+05:30"`. The default is `"UTC"`. The cell shows the instant through `Intl.DateTimeFormat` in that zone, with `displayFormat` in the language of `locale`. If `Intl` rejects the zone, the locale, or the format, the cell shows the ISO text and logs one development warning.
+`timeZone` takes an IANA zone, such as `"Europe/Berlin"`, or a fixed offset, such as `"+05:30"`. The default is `"UTC"`. The cell shows the instant through `Intl.DateTimeFormat` in that zone, with `displayFormat` in the language of `locale`. If `Intl` rejects the zone, the locale, or the format, the cell shows the ISO text and logs one development warning. For the same text on the server and in the browser, pin `locale` and `timeZone`, and use `hourCycle: "h23"` in `displayFormat`. See [DateTimeOptions](/docs/add-options/editing-cells/date-time-options#datetimeoptions).
 
 On a daylight saving change, one wall time can name two instants or none. The type reads typed and pasted wall time with these rules:
 
@@ -65,7 +65,7 @@ The editor opens over the cell with a typed input above a calendar. The calendar
 | <kbd>Escape</kbd> | Close the editor and keep the old value. |
 | <kbd>Tab</kbd> | Move between the input and the calendar. The focus wraps at both ends and stays in the editor. |
 
-A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input. A click outside the editor closes it and keeps the old value. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
+A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input. A click outside the editor closes it and keeps the old value. While an async check is pending, the editor stays open, and <kbd>Escape</kbd> cancels the edit. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
 
 ## Clipboard, fill, import, and export [#text-forms]
 
@@ -106,7 +106,7 @@ The grid sends the filter values and the sort column as they are, and your serve
 The query layer refuses these requests with `QueryError("unsupported")`, HTTP 501:
 
 - A pivot on a time column, on every adapter.
-- A group-by or a cursor-page sort on a time column, on Prisma with a database other than PostgreSQL.
+- A group-by or a cursor-page sort on a time column, on Prisma with PostgreSQL, which reads time values in milliseconds.
 - Server set values of a time column on Prisma, and on SQLite with a `timeZone` other than `"UTC"`.
 - Server set values of a time column on PostgreSQL with Drizzle or Kysely, without `storage: "native"` or with a fixed-offset `timeZone`.
 
@@ -117,4 +117,4 @@ Server set values fill the header filter and the `isAnyOf` list under `filterMod
 - [Date-time options](/docs/add-options/editing-cells/date-time-options): every option and label.
 - [Built-in cell types](/docs/editing-cells/built-cell-types): the `date` type for a day without a time.
 - [Query layer](/docs/data-modes/query-layer): the column map and the factory options.
-- [Header filter](/docs/sort-filter-search/header-filter): the day list of a time column.
+- [Header filter](/docs/sort-filter-search/header-filter): the set filter of a column.

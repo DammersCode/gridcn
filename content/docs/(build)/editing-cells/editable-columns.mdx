@@ -23,7 +23,7 @@ Checkbox cells have no editor. A click on the box toggles the value. A click els
 
 ## Commit or cancel an edit [#commit-cancel]
 
-While an editor is open, the editor owns the built-in keys. Built-in grid shortcuts do not run, so <kbd>Shift</kbd>+<kbd>Enter</kbd> never moves up and <kbd>Tab</kbd> keeps its native focus move. In the `date` popover, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> wrap at its ends and keep the focus in the popover. A custom command with `scope: "editing"` or `"always"` still runs. See [Custom commands](/docs/selection-shortcuts/shortcut-remapping#custom-commands).
+While an editor is open, the editor owns the built-in keys. Built-in grid shortcuts do not run, so <kbd>Shift</kbd>+<kbd>Enter</kbd> never moves up and <kbd>Tab</kbd> keeps its native focus move. In the `date`, `dateTime`, and lookup popovers, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> wrap and keep the focus inside. The lookup popover wraps while it shows Retry. A custom command with `scope: "editing"` or `"always"` still runs. See [Custom commands](/docs/selection-shortcuts/shortcut-remapping#custom-commands).
 
 | Editor | Commits | Cancels |
 |---|---|---|
@@ -31,6 +31,8 @@ While an editor is open, the editor owns the built-in keys. Built-in grid shortc
 | `select` | Picking a choice stays in place | <kbd>Escape</kbd>, or closing the list without a pick |
 | `date` | <kbd>Enter</kbd> on the typed date moves down. Picking a day stays in place | <kbd>Escape</kbd>, or closing the popover |
 | `longText` | <kbd>Enter</kbd> moves down. A click away stays in place | <kbd>Escape</kbd> |
+
+While an async check of a `date` edit is pending, closing the popover does not cancel the edit, and <kbd>Escape</kbd> does.
 
 In a `longText` editor, <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> insert a line break. A rejected value keeps the editor open. See [Validation](/docs/editing-cells/validation).
 
