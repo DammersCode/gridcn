@@ -317,6 +317,11 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   toText(value: TValue, options?: TOptions): string;
   /** Optional display-only rendering (e.g. locale-formatted dates); the cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, autosize, header filter set values, and the status bar read `toDisplayText ?? toText`. */
   toDisplayText?(value: TValue, options?: TOptions): string;
+  /**
+   * For a cell that shows `ChoiceChip`s on one line: the labels of its chips and, when the cell hides values, the widest `+N` text it can
+   * reserve beside them. Autosize then fits the chips; `null` measures the value as text. A column with `renderCell` is measured as text.
+   */
+  chips?(value: TValue, options?: TOptions): { labels: readonly string[]; overflow?: string } | null;
   /** Parse from paste/import/typing. Call `rejectText()` for text it cannot parse: the cell keeps its value on paste, fill, import, and replace, and the grid reports the text. Return `clearValue()`'s result only to empty the cell on purpose. */
   fromText(text: string, options?: TOptions): TValue;
   /** Runs once per column before a paste calls `fromText`, with the column's distinct texts. A promise holds the paste as the `resolveTexts` gate. */

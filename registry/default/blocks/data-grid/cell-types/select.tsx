@@ -110,6 +110,12 @@ function SelectCell({ value, options }: CellRenderProps<unknown, string | null, 
   return <CellSpan text={choice?.label ?? key} />;
 }
 
+/** A choice with a colour shows as a chip; other values show as text. */
+function selectChips(value: unknown, options: GridCellTypes["select"]["options"] | undefined) {
+  const choice = findChoice(options?.choices, toSafeText(value));
+  return choice?.color ? { labels: [choice.label] } : null;
+}
+
 const OPEN_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
 
 /** Opens on mount; picking an option commits immediately (no separate confirm step). */
@@ -183,6 +189,7 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, pendin
 /** `select`: fromText resolves pasted option values first, then labels (case-insensitive) so pasted labels round-trip; other text is rejected. */
 export const selectCellType: CellType<unknown, string | null, GridCellTypes["select"]["options"]> = {
   Cell: SelectCell,
+  chips: selectChips,
   Editor: SelectEditor,
   toText: (value, options) => {
     if (value == null) return "";

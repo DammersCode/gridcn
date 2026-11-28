@@ -6,6 +6,7 @@ import { displayText } from "../cell-types/display-text";
 import { getCellValue } from "./column-helpers";
 import { columnHeaderText, columnLabelText } from "./column-format-helpers";
 import { CELL_PADDING_BUFFER, DEFAULT_CELL_INLINE_PADDING, measureTextWidths } from "./measure-column-text";
+import { createChipRowMeasure, type ChipMetrics } from "./measure-chips";
 import { clampColumnWidth } from "./resolve-column-width";
 import { dataIndexOf, groupIndexAt, groupLayoutOfView } from "../store/view-rows";
 import type { DataGridGroupingLabels } from "../labels";
@@ -88,6 +89,8 @@ export type AutosizeFonts = {
   treeToggleWidth?: number;
   /** Width (px) of a detail toggle; defaults to 24. */
   detailToggleWidth?: number;
+  /** The styles of a chip and its row; without them, a chip column is measured as text. */
+  chip?: ChipMetrics;
 };
 
 /**
@@ -155,6 +158,8 @@ export function computeAutosizeWidths(
   for (const column of targets) {
     const cellType = cellTypes[column.type ?? "text"] ?? textFallback;
     const cellTexts = new Set<string>();
+    const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, fonts.chip) : null;
+    let chipWidth = 0;
     // Data texts with a tree or detail toggle in front, keyed by the lead width.
     const ledTexts = new Map<number, Set<string>>();
     // Label texts keyed by the indent and toggle width in front of them.
@@ -174,10 +179,15 @@ export function computeAutosizeWidths(
       }
       if (rowValue === undefined) continue; // lazy hole
       const value = getCellValue<unknown, AnyColumnDef>(rowValue, column);
-      const text = displayText(cellType, value, column.options).slice(0, MAX_SAMPLE_TEXT_LENGTH);
       const lead =
         (column.id === treeColumnId ? treeIndentSteps(treeShape!.position(shapeState, row)?.level ?? 1) * groupIndent + treeToggleWidth : 0) +
         (column.id === detailColumnId ? detailToggleWidth : 0);
+      const chipRow = measureChipRow?.(value) ?? null;
+      if (chipRow !== null) {
+        chipWidth = Math.max(chipWidth, lead + chipRow);
+        continue;
+      }
+      const text = displayText(cellType, value, column.options).slice(0, MAX_SAMPLE_TEXT_LENGTH);
       if (lead > 0) (ledTexts.get(lead) ?? ledTexts.set(lead, new Set()).get(lead)!).add(text);
       else if (text) cellTexts.add(text);
     }
@@ -188,7 +198,7 @@ export function computeAutosizeWidths(
       ? measureTextWidths([headerText], fonts.headerFont) + (sortedColumnIds.has(column.id) ? SORTED_HEADER_AFFORDANCE : 0) + (hasHeaderMenu ? HEADER_MENU_AFFORDANCE : 0) + (hasHeaderFilter && offersSetFilter(column, cellType) ? HEADER_FILTER_AFFORDANCE : 0)
       : 0;
     // A group row paints `font-medium`, the weight of the header font.
-    let cellWidth = measureTextWidths([...cellTexts], fonts.cellFont);
+    let cellWidth = Math.max(chipWidth, measureTextWidths([...cellTexts], fonts.cellFont));
     for (const [lead, texts] of labelTexts) cellWidth = Math.max(cellWidth, lead + measureTextWidths([...texts], fonts.headerFont));
     for (const [lead, texts] of ledTexts) cellWidth = Math.max(cellWidth, lead + measureTextWidths([...texts], fonts.cellFont));
     result.push([column.id, clampColumnWidth(column, Math.max(headerWidth, cellWidth) + (fonts.cellPadding ?? DEFAULT_CELL_INLINE_PADDING) + CELL_PADDING_BUFFER)]);

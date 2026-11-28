@@ -94,6 +94,8 @@ exports[`lists the runtime names of the \`data-grid\` barrel so an addition is a
 
 exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-on surface, so an addition is a visible diff 1`] = `
 [
+  "CHOICE_CHIP_OVERFLOW_CLASS",
+  "CHOICE_CHIP_ROW_CLASS",
   "COLLAPSED",
   "COLUMN_WIDTH_STEP",
   "COMPARISON_FILTER_OPERATORS",

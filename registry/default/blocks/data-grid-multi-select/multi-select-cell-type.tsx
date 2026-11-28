@@ -4,7 +4,7 @@ import type { CellType, FilterSpec } from "@/registry/default/blocks/data-grid/d
 import { compareSelect, toSafeText } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
 import { MultiSelectEditor } from "./multi-select-editor";
-import { EMPTY_VALUE, isKnown, labelOf, readValues, textToValues, valuesToText, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
+import { EMPTY_VALUE, isKnown, labelOf, readValues, textToValues, valuesToText, type MultiSelectOptions, type MultiSelectValue, chipsOfValue } from "./multi-select-model";
 
 const filterLists = new WeakMap<FilterSpec, ReadonlySet<string> | null>();
 
@@ -46,6 +46,7 @@ function compareValues(a: unknown, b: unknown, options: MultiSelectOptions | und
  */
 export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelectOptions> = {
   Cell: MultiSelectChips,
+  chips: chipsOfValue,
   Editor: MultiSelectEditor,
   toText: valuesToText,
   toSearchText: valuesToText,

@@ -77,6 +77,28 @@ export function maxChipsOf(options: MultiSelectOptions | undefined): number {
   return typeof max === "number" && Number.isInteger(max) && max >= 0 ? Math.min(max, MAX_RENDERED_CHIPS) : MAX_RENDERED_CHIPS;
 }
 
+/** The chips a cell can show for `values` and the widest `+N` it can reserve beside them; empty when none can be hidden. */
+export function chipTextsOf(values: readonly string[], options: MultiSelectOptions | undefined): { labels: string[]; more: string; total: number } {
+  const labels = values.slice(0, maxChipsOf(options)).map((entry) => labelOf(entry, options));
+  const moreCount = options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount;
+  // the cell shows from 1 to all candidates; a plural form may be longer for a smaller count
+  const more = labels.reduce((longest, _, index) => {
+    const hidden = values.length - (index + 1);
+    const text = hidden > 0 ? moreCount(hidden) : "";
+    return text.length > longest.length ? text : longest;
+  }, "");
+  return { labels, more, total: values.length };
+}
+
+/** What autosize fits: every candidate chip, and the reserved `+N` where `maxChips` hides values. */
+export function chipsOfValue(value: unknown, options: MultiSelectOptions | undefined): { labels: readonly string[]; overflow?: string } | null {
+  const values = readValues(value);
+  if (values.length === 0) return null;
+  const { labels, more } = chipTextsOf(values, options);
+  if (labels.length === values.length) return { labels };
+  return { labels, overflow: more || (options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount)(values.length) };
+}
+
 /** Each value once, known values in choice order, then unknown values in their own order. */
 export function canonicalValues(values: readonly string[], options: MultiSelectOptions | undefined): MultiSelectValue {
   if (values.length === 0) return EMPTY_VALUE;

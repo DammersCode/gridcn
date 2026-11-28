@@ -198,6 +198,11 @@
           "target": "components/data-grid/columns/autosize-columns.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/columns/measure-chips.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/columns/measure-chips.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/columns/measure-column-text.ts",
           "type": "registry:component",
           "target": "components/data-grid/columns/measure-column-text.ts"

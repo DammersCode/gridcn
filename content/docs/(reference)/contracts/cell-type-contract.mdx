@@ -6,7 +6,7 @@ type: reference
 aliases: ["cell type api", "cell type interface"]
 ---
 
-A cell type is one object. Two components draw and edit the value. Four value functions drive the clipboard, the fill handle, delete, search, sort, and import and export. Optional members add behavior. One generic implementation in the grid runs against this contract for every type.
+A cell type is one object. Two components draw and edit the value. Four value functions drive the clipboard, the fill handle, delete, search, sort, and import and export. Optional members add behavior.
 
 ## CellType [#celltypetdata-tvalue-toptions]
 
@@ -22,6 +22,7 @@ The type takes three parameters: the row type, the value type, and the options t
 | `clearValue` | Yes | The empty value of the type |
 | `isEmpty` | Yes | Says whether a value counts as empty |
 | `toDisplayText` | No | A formatted text for display only |
+| `chips` | No | Chip labels and `+N` of a one-line chip cell, for autosize. `null` means text |
 | `compare` | No | The sort comparator |
 | `isEqual` | No | Says whether two values are the same cell content. A write of an equal value is a no-op: no change, no history entry, no `onDataChange`. Default `Object.is`. A throw counts as unequal |
 | `align` | No | `"start"`, `"center"`, or `"end"` |
@@ -38,7 +39,8 @@ Each feature reads the value through its own member. One override does not reach
 
 | Feature | Reads |
 |---|---|
-| Print, autosize, set values of the header filter | `toDisplayText`, else `toText` (a custom `Cell` shows what it renders) |
+| Print, set values of the header filter | `toDisplayText`, else `toText` (a custom `Cell` shows what it renders) |
+| Autosize | `chips` without `renderCell`, else `toDisplayText`, else `toText` |
 | Status bar totals of one column | `toDisplayText`, else a number format |
 | Clipboard copy and export | `toText`. Export with `text: "display"` reads `toDisplayText`, else `toText` |
 | Sort | The column's `sortCompare`, else `compare`, else a numeric-aware collation of `String(value)` |
@@ -86,7 +88,7 @@ The optional `message` of `rejectText` is the text that `onValidationError` and 
 
 `clearValue` is the value that Delete writes into a cleared cell.
 
-`isEmpty` decides how Select All and the Ctrl or Cmd plus Arrow jump read a blank cell. For a type or column with a comparator, it also decides which values sort last. It also sets the status bar `count`. It also sets which text the Replace skip treats as unparseable.
+`isEmpty` decides how Select All and the Ctrl or Cmd plus Arrow jump read a blank cell. For a type or column with a comparator, it also decides which values sort last. It also sets the status bar `count` and the text that the Replace skip treats as unparseable.
 
 The built-in types differ: `""` is empty for `text`. For `number` and `checkbox`, only `null` and `undefined` are empty, so `0` and `false` are values. With a comparator, empty values sort last in both directions, and `compare` never receives one. A fill writes no series to a column or row when `fromText` returns an empty value for a generated text that is not blank.
 
