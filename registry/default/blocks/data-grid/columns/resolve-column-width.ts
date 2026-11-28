@@ -98,19 +98,16 @@ export function distributeFlexWidths(
     active = stillActive;
   }
 
-  // Largest-remainder rounding to whole px (templates are whole px): the sum matches `available` unless the caps leave space free.
-  const widths = baseWidths.slice();
-  for (const i of flexIndices) widths[i] = exact[i]!;
-  const floors = widths.map(Math.floor);
-  let remainder = available - floors.reduce((a, b) => a + b, 0);
-  const order = flexIndices.map((i) => ({ i, frac: widths[i]! - floors[i]! })).sort((a, b) => b.frac - a.frac);
-  const result = floors.slice();
-  for (const { i } of order) {
-    if (remainder <= 0) break;
-    // a column at its cap leaves the remainder free, as distribution did
-    if (result[i]! + 1 > maxWidths[i]!) continue;
-    result[i]! += 1;
-    remainder -= 1;
-  }
+  // Whole px (templates are whole px), rounded per column edge, so no edge is more than half a px off the CSS shares of the first paint.
+  let exactEdge = 0;
+  let edge = 0;
+  const result = exact.map((width, i) => {
+    exactEdge += width;
+    const rounded = Math.round(exactEdge) - edge;
+    // a column at its cap leaves the pixel free, as distribution did
+    const kept = rounded > maxWidths[i]! ? rounded - 1 : rounded;
+    edge += kept;
+    return kept;
+  });
   return result;
 }

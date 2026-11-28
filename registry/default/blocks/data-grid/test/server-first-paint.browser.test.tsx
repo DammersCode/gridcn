@@ -158,6 +158,21 @@ describe("server HTML and first paint match the measured grid", () => {
     await expectStableFirstPaint(grid(columns, { className: "h-[300px] w-fit" }), "display: inline-block");
   });
 
+  it("leaves the container layout after the mount, also while the grid has no width", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    host.style.display = "none";
+    const root = hydrateRoot(host, <div />, { onRecoverableError: () => {} });
+    try {
+      flushSync(() => root.render(grid(nestedColumns, { className: "h-[300px] w-fit" })));
+      // without containment, a browser with no contain-intrinsic-inline-size can size a shrink-to-fit root and measure it
+      await expect.poll(() => host.querySelector('[role="grid"]')).not.toBeNull();
+      await expect.poll(() => [...host.querySelectorAll<HTMLElement>("*")].filter((el) => el.style.containerType !== "").length).toBe(0);
+    } finally {
+      root.unmount();
+      host.remove();
+    }
+  });
+
   it("shows an open detail row with its content and keeps its data row at the row height", async () => {
     const columns: readonly ColumnDef<Row, unknown>[] = [
       { id: "name", header: "Name", accessorKey: "name", width: 300 },

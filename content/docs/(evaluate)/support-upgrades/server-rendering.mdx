@@ -8,6 +8,8 @@ aliases: ["ssr", "hydration", "hydration mismatch", "server components", "server
 
 In the Next.js App Router, the server renders each client component to HTML, and the browser hydrates that HTML. If the first browser render differs from the server HTML, hydration fails. This page lists what the grid renders on the server and the rules that keep both renders equal.
 
+Until the grid mounts, its content box is a CSS size container. A container query or a `cqi` unit inside a cell reads that box in the server HTML, and your own container after the mount.
+
 ## What the server renders [#server-html]
 
 `data-grid.tsx` starts with `"use client"`, so render the grid from a client component. The server HTML holds:

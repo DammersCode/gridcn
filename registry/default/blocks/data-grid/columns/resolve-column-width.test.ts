@@ -79,6 +79,36 @@ describe("distributeFlexWidths", () => {
   });
 });
 
+describe("flex rounding", () => {
+  it("keeps every column edge within half a pixel of the exact share", () => {
+    for (const [count, available] of [[6, 603], [8, 1366], [7, 1003]] as const) {
+      const base = Array.from({ length: count }, () => 100);
+      const measured = distributeFlexWidths(base, base.map(() => 1), base.map(() => Infinity), available);
+      let edge = 0;
+      measured.forEach((width, i) => {
+        edge += width;
+        expect(Math.abs(edge - (available / count) * (i + 1))).toBeLessThanOrEqual(0.5);
+      });
+      expect(edge).toBe(available);
+    }
+  });
+});
+
+describe("flex rounding", () => {
+  it("keeps every column edge within half a pixel of the exact share", () => {
+    for (const [count, available] of [[6, 603], [8, 1366], [7, 1003]] as const) {
+      const base = Array.from({ length: count }, () => 100);
+      const measured = distributeFlexWidths(base, base.map(() => 1), base.map(() => Infinity), available);
+      let edge = 0;
+      measured.forEach((width, i) => {
+        edge += width;
+        expect(Math.abs(edge - (available / count) * (i + 1))).toBeLessThanOrEqual(0.5);
+      });
+      expect(edge).toBe(available);
+    }
+  });
+});
+
 describe("flexShares", () => {
   const expectSameWidths = (base: number[], flexes: (number | undefined)[], maxWidths: number[]) => {
     const { shares, cap } = flexShares(base, flexes, maxWidths, base.map((_, i) => (i === base.length - 1 ? "end" : undefined)))!;

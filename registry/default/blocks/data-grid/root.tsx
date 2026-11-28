@@ -355,7 +355,10 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
 
   // Unmeasured (server HTML, hydration): the content box is clientWidth wide, so `100cqi` stands in for it (a `cqi` of the root counts its scrollbar).
   // The intrinsic size keeps a shrink-to-fit root at the content width; the track keeps the scroll range.
-  const unmeasured = !dimensions.clientWidth;
+  // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.
+  const [mounted, setMounted] = useState(false);
+  useLayoutEffect(() => setMounted(true), []);
+  const unmeasured = !mounted && !dimensions.clientWidth;
   const contentStyle: CSSProperties = {
     position: "relative",
     display: "flow-root", // keeps the track's top margin inside this box
