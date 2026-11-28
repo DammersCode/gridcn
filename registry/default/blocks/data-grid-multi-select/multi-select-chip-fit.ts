@@ -7,7 +7,7 @@ export type ChipMeasures = {
   /** The width of `+N`; `0` when every value has a chip. */
   overflow: number;
   /** The indexes of the chips the box shortens; their widths are only close to the natural ones. */
-  shortened: ReadonlySet<number>;
+  shortened?: ReadonlySet<number>;
 };
 
 /** The count of chips shown for one set of texts (`key`) in a box of one size and font. */
@@ -61,7 +61,7 @@ export function rememberMeasures(columnId: string | undefined, element: Element,
   const font = fontOf(element);
   rememberWidth(font, measured.gap);
   if (texts.more !== "") rememberWidth(moreKey(font, texts.more), measured.overflow);
-  measured.chips.forEach((width, i) => !measured.shortened.has(i) && rememberWidth(chipKey(font, texts.labels[i]!), width));
+  measured.chips.forEach((width, i) => !measured.shortened?.has(i) && rememberWidth(chipKey(font, texts.labels[i]!), width));
   if (columnId !== undefined) columnBoxes.set(columnId, { available: measured.available, size: sizeOf(element), font });
 }
 
