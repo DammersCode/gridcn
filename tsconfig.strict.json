@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "plugins": [],
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true
+  },
+  "files": ["registry/default/blocks/data-grid/strict-flags.type-test.tsx"],
+  "include": ["env.d.ts", "registry/default/**/*.ts", "registry/default/**/*.tsx", "components/ui/**/*.tsx"],
+  "exclude": [
+    "node_modules",
+    "registry/**/test/**",
+    "registry/**/*.test.*",
+    "registry/**/*.type-test.*",
+    "registry/**/*.test-helper.*",
+    "registry/**/*.bench.*"
+  ]
+}

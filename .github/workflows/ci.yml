@@ -44,6 +44,10 @@ jobs:
       - name: Typecheck (TypeScript 5.9 consumer baseline)
         run: pnpm types:check:ts5
 
+      # The shipped source under the stricter flags a consumer can turn on (tsconfig.strict.json).
+      - name: Typecheck strict (TypeScript 7 and 5.9)
+        run: pnpm types:check:strict && pnpm types:check:strict:ts5
+
       - name: Lint (oxlint + import boundaries)
         run: pnpm lint
 

@@ -19,6 +19,8 @@ gridcn needs React 19 and one of these browsers or later: Chrome or Edge 117, Sa
 | Vite | React and Tailwind 4 | The install test has a Vite mode that builds a `shadcn create -t vite` app. |
 | Node.js | 20.18.1 or later | The floor of shadcn CLI 4.21, the version CI tests. A later CLI can raise it. Next.js 16 needs 20.9. CI runs Node.js 24. |
 
+The registry source compiles with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, and `erasableSyntaxOnly`. Every optional property of a gridcn type takes `undefined`. With `exactOptionalPropertyTypes`, the shadcn `calendar` and `sonner` components report one error each. In `calendar`, add `| undefined` to the `locale` prop of `CalendarDayButton`. In `sonner`, cast `theme` to `NonNullable<ToasterProps["theme"]>`.
+
 `data-grid-io` installs `hucre`, which declares Node.js 24 or later. On an older Node.js, npm and pnpm print an engine warning, and Yarn 1 stops the install.
 
 The grid renders on the server and hydrates in the browser. [Render the grid on the server](/docs/support-upgrades/server-rendering) lists what the server HTML holds.
