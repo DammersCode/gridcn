@@ -1,4 +1,4 @@
-import Papa from "papaparse";
+import type Papa from "papaparse";
 import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
 import { markFileTextCell, markFileTextRow, markStoredNumber } from "./cell-origin";
@@ -168,16 +168,16 @@ function countChar(text: string, char: string): number {
  * first: every field boundary is a delimiter, so one row cannot hold more fields than that. `step` then
  * stops the real parser at the first row, column, or cell breach.
  */
-function parseCsvText(text: string, csvDelimiter: CsvDelimiter | undefined, limits: GridLimits): ParsedImportFile {
+function parseCsvText(papa: typeof Papa, text: string, csvDelimiter: CsvDelimiter | undefined, limits: GridLimits): ParsedImportFile {
   const sample = text.slice(0, CSV_SAMPLE_CHARS);
   const newline = detectNewline(sample);
   const delimiter =
-    csvDelimiter ?? ((Papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [",", ";", "	", "|"] }).meta.delimiter as CsvDelimiter | undefined) || ",");
+    csvDelimiter ?? ((papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [",", ";", "	", "|"] }).meta.delimiter as CsvDelimiter | undefined) || ",");
   if (countChar(text, delimiter) > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
   const rows: string[][] = [];
   let columns = 0;
   let exceeded = false;
-  Papa.parse<string[]>(text, {
+  papa.parse<string[]>(text, {
     delimiter,
     newline,
     skipEmptyLines: true,
@@ -655,7 +655,7 @@ async function parseExcelFile(file: File, sheetName: string | undefined, limits:
 
 /**
  * Parses a `.csv`, `.tsv`, `.xlsx`, or `.xls` file into a normalized 2D string grid. CSV/TSV goes
- * through papaparse (delimiter auto-detect + override); Excel formats go through a
+ * through a dynamically-imported papaparse (delimiter auto-detect + override); Excel formats go through a
  * dynamically-imported hucre (it never loads for CSV-only consumers), the `sheetName` sheet
  * or the first one. `.xls` means Excel 97-2003 (BIFF8); other `.xls` flavours reject. `signal`
  * aborts the file read when set; an aborted parse rejects with an AbortError.
@@ -669,9 +669,9 @@ export async function parseImportFile(file: File, options: ParseImportFileOption
     return parseExcelFile(file, options.sheetName, { ...limits, maxDecompressedBytes }, options.valueMode === "raw" ? "raw" : "formatted", signal);
   }
   if (isCsvFile(file)) {
-    const text = await readCsvText(file, options.csvEncoding);
+    const [text, { default: papa }] = await Promise.all([readCsvText(file, options.csvEncoding), import("papaparse")]);
     if (signal?.aborted) throw abortError();
-    const parsed = parseCsvText(text, options.csvDelimiter, limits);
+    const parsed = parseCsvText(papa, text, options.csvDelimiter, limits);
     let columns = 0;
     for (const row of parsed.rows) if (row.length > columns) columns = row.length;
     assertWithinLimits(parsed.rows.length, columns, limits);
