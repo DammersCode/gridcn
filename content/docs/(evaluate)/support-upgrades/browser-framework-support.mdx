@@ -6,7 +6,7 @@ type: reference
 aliases: ["compatibility", "system requirements", "supported browsers"]
 ---
 
-gridcn targets current Chromium, Firefox, and Safari, and React 19. Automated browser tests run in Chromium only.
+gridcn needs React 19 and one of these browsers or later: Chrome or Edge 117, Safari 16.4, Firefox 128. Automated browser tests run in Chromium only.
 
 ## Framework floors
 
@@ -27,7 +27,17 @@ The shadcn CLI and a `components.json` file are the install path. The `data-grid
 
 ## Browsers [#browser-support]
 
-The browser suite runs real Chromium through Playwright. Test your own flows in every engine you ship to. Firefox and Safari are outside the automated suite.
+Each browser version is the first that has every feature the grid needs:
+
+| Browser | Version | Source |
+|---|---|---|
+| Chrome and Edge | 117 or later | Each row lays out its cells with CSS subgrid. |
+| Safari | 16.4 or later | Tailwind CSS 4 builds its CSS for this version. |
+| Firefox | 128 or later | Tailwind CSS 4 builds its CSS for this version. |
+
+The server HTML sizes the flex columns with container query units, which these versions support. `data-grid-io` also calls `AbortSignal.any()` for an import, and for an export or a print with a `signal`.
+
+The browser suite runs real Chromium through Playwright. Firefox and Safari are outside the automated suite. Test your own flows in every engine you ship to.
 
 ## Browser API fallbacks
 

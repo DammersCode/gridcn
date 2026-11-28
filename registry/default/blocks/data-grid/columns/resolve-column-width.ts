@@ -29,21 +29,15 @@ export function clampColumnWidth(column: AnyColumnDef, width: number): number {
  * Each column's share of the growth, so `base + share * min(cap, leftover)` matches {@link distributeFlexWidths}
  * up to its whole-px rounding: lets CSS grow the flex columns before the viewport is measured. `cap` is the room
  * of a single growing column below its `maxWidth`. Null when no column grows, or when CSS cannot follow the
- * result: a growing column with a pin, or a `maxWidth` among several growing columns (a capped share moves on).
+ * result: a `maxWidth` among several growing columns (a capped share moves on).
  */
-export function flexShares(
-  baseWidths: number[],
-  flexes: (number | undefined)[],
-  maxWidths: number[],
-  pins: (AnyColumnDef["pin"] | undefined)[],
-): { shares: number[]; cap: number } | null {
+export function flexShares(baseWidths: number[], flexes: (number | undefined)[], maxWidths: number[]): { shares: number[]; cap: number } | null {
   let total = 0;
   let count = 0;
   let cap = Number.POSITIVE_INFINITY;
   for (let i = 0; i < flexes.length; i++) {
     const flex = flexes[i];
     if (flex === undefined || flex <= 0) continue;
-    if (pins[i]) return null;
     total += flex;
     count += 1;
     // the parallel arrays have one entry per column
