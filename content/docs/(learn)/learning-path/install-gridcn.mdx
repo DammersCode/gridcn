@@ -70,17 +70,19 @@ The table lists the npm packages and the items that each add-on installs:
 | `data-grid-sort-list` | `@dnd-kit/dom`, `@dnd-kit/react`, `lucide-react` | None |
 | `data-grid-context-menu` | `lucide-react`, `@base-ui/react`, `zustand` | None |
 | `data-grid-comments` | `@base-ui/react`, `zustand` | None |
-| `data-grid-find-replace` | `lucide-react` | `use-debounce` |
+| `data-grid-find-replace` | `lucide-react` | `use-debounce`, `data-grid-pagination` |
 | `data-grid-io` | `hucre`, `papaparse`, `lucide-react`, and the dev package `@types/papaparse` | `dropzone` |
 | `data-grid-url-state` | `nuqs` | `data-grid-pagination` |
 | `data-grid-server` | None | `data-grid-pagination` |
 | `data-grid-pagination` | `lucide-react` | None |
 | `data-grid-lookup` | None | `use-debounce` |
-| `data-grid-comments` | `zustand`, `@base-ui/react` | None |
-| `data-grid-views` | `lucide-react` | None |
-| `data-grid-comments` | `zustand`, `@base-ui/react` | None |
+| `data-grid-views`, `data-grid-multi-select` | `lucide-react` | None |
 | `data-grid-fill`, `data-grid-presence`, `data-grid-pinned-rows` | `zustand` | None |
-| `data-grid-history`, `data-grid-keybindings`, `data-grid-status-bar` | None | None |
+| `data-grid-history`, `data-grid-keybindings`, `data-grid-status-bar`, `data-grid-date-time` | None | None |
+| `data-grid-server-query` | None | None |
+| `data-grid-server-query-drizzle` | `drizzle-orm` | `data-grid-server-query` |
+| `data-grid-server-query-kysely` | `kysely` | `data-grid-server-query` |
+| `data-grid-server-query-prisma`, `data-grid-server-query-supabase` | None | `data-grid-server-query` |
 
 To pin a release, see [Pin a release](/docs/support-upgrades/version-policy-changelog#pinned-installs). If an install fails or the grid renders without styles, see [Fix install problems](/docs/terms-help/fix-install-problems).
 

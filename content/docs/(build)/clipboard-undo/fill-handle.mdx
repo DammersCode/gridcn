@@ -99,7 +99,7 @@ Pass these options to `useDataGridFill`. Every option is optional:
 | Prop | Type | Default |
 | --- | --- | --- |
 | `disabled` | `boolean` | `false` |
-| `processFill` | `(ctx: ProcessFillContext) => string[][] \| false` | none |
+| `processFill` | `(ctx: ProcessFillContext) => string[][] \| false \| Promise<string[][] \| false>` | none |
 | `detectSeries` | `(values: readonly string[]) => SeriesDescriptor \| null` | built-in detector |
 
 ### disabled [#turning-fill-off]

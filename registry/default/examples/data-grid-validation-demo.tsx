@@ -232,8 +232,8 @@ export default function DataGridValidationDemo(): ReactNode {
         </li>
         <li>
           <span className="font-medium text-foreground">Paste:</span> copy a column of ages (some
-          under 18) and paste it onto Age. Valid cells commit and invalid cells drop. Notes drops
-          its invalid cells on paste too.
+          under 18) and paste it onto Age. Valid cells commit and invalid cells drop. Notes keeps
+          its invalid cells on paste and flags them.
         </li>
       </ul>
       <div className="h-80 overflow-hidden rounded-md border border-border">

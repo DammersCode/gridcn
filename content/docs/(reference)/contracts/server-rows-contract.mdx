@@ -72,8 +72,8 @@ The [Server rows example](/docs/server-data-examples/server-rows-example) shows 
 2. Send the spec to your API. Make one request for each view state.
 3. Pass the answer as `data`. Pass the count to the pager as `totalRowCount`, and pass the same count to the provider as `totalRowCount` (`null` when the server sends none). A `totalRowCount` makes `sortMode` and `filterMode` default to `"server"`, so a spec restored at mount never sorts or filters the window on the client. Set `sortMode="client"` or `filterMode="client"` to override one. A grid without `totalRowCount` keeps the `"client"` default, so set both props to `"server"` there.
 
-Set `headerClickBehavior="sort"` so that a header click sorts. The default, `"select"`, makes a
-header click select the column and sort nothing.
+With `totalRowCount`, a header click sorts. Without it, a header click selects the column and sorts
+nothing, so set `headerClickBehavior="sort"`.
 
 ### Sort
 

@@ -48,7 +48,7 @@ Out of scope:
 - Vulnerabilities in your own app, in your data source, or in dependencies that gridcn does not pin.
 - Denial of service through data volume you chose to load, beyond the [import limits](/docs/import-export/import#import-limits).
 
-gridcn pins `hucre` to an exact version. The other packages install from a version range.
+The `data-grid-io` registry item names an exact `hucre` version. With npm, the shadcn CLI writes it to your `package.json` as a `^` range. Remove the `^` to pin it. The other packages install from a version range.
 
 Untrusted input means imported CSV, XLSX, and XLS files, clipboard content, and URL state. It also means saved-view files, stored view documents, cell values shown as text or links, and CSV export. The request bodies that `parseServerSpec` reads are untrusted too. [Check the spec on your server](/docs/data-modes/query-server-rows#parse-the-spec) bounds them.
 

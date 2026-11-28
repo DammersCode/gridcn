@@ -660,7 +660,7 @@ export const OPTION_PURPOSE = {
   "DataGridPrintButton.className": "Adds a class name to the print button.",
   "DataGridImportDialog.open": "Shows the dialog when `true`.",
   "DataGridImportDialog.onOpenChange": "Fires with the new open state when the dialog opens or closes.",
-  "buildImportedRows.mapping": "Lists one entry for each file column: the grid column id, or `null` to skip the file column.",
+  "buildImportedRows.mapping": "Lists one `{ importColumnIndex, gridColumnId }` entry for each file column. A `gridColumnId` of `null` skips the file column.",
   "buildImportedRows.columns": "The grid columns that receive the imported values.",
   "buildImportedRows.cellTypes": "Custom cell types that parse the imported text, keyed by `ColumnDef.type`.",
   "DataGridAggregateReporter.specs": "The aggregate to compute for each column.",

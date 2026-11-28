@@ -87,7 +87,8 @@ export type QueryExecutor<TWhere, TOrder> = {
   /**
    * Turns one validated write value into the driver's value, such as a `BigInt` for int8 or a `Date` for a time. The
    * value is `null` or what `validateChange` checked: a number or digit text, a `YYYY-MM-DD` day, an ISO instant, text,
-   * or a boolean. Without it the `values` of a validated change stay in those forms.
+   * or a boolean. Without it the `values` of a validated change stay in those forms. It must be synchronous: a returned
+   * promise becomes the written value.
    */
   nativeValue?(column: PlanColumn, value: unknown): unknown;
 };

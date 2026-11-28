@@ -62,7 +62,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | Required | Stable identity of the column. Duplicate ids trigger a development warning. |
-| `header` | `string \| ReactNode` | Required | A string header shows a sort arrow while the column is sorted, also on a `sortable: false` column. A node renders as given, with no sort arrow. |
+| `header` | `string \| ReactNode` | Required | A string or node header shows a sort arrow while the column is sorted, also on a `sortable: false` column. Set `sortIndicator: false` when a node header draws its own arrow. |
 | `headerText` | `string` | text of a node `header` | Plain-text name for a node header. The screen reader label, the menus, export, import matching, and autosize read it. Without it, they read the text of the elements in the node. When the node has no text, the screen reader label, the menus, export, and import matching read the column id, and autosize measures no header. |
 | `accessorKey` | `keyof TData` (string keys) | none | Row field that holds the value. |
 | `accessorFn` | `(row) => TValue` | none | Computes the value from the row. |
@@ -96,7 +96,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 
 `readOnly: true` blocks edits. A function receives the row. The grid-wide `readOnly` prop overrides every column.
 
-`renderCell` changes the display only. The cell type still handles editing, copy, and sorting. It receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
+`renderCell` changes the display only. The cell type still handles editing, copy, and sorting. It receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`. `renderCell` and a function `aggregate` must be synchronous. An async `renderCell` crashes the grid, and an async `aggregate` shows `[object Promise]` in each group row.
 
 ## Validation [#validation]
 
