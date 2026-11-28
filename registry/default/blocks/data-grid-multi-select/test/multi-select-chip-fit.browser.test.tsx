@@ -295,6 +295,24 @@ describe("multiSelect chips fit the column", () => {
     measured.mockRestore();
   });
 
+  it("keeps no width of any shortened chip, also when two labels are wider than the column", async () => {
+    const long = ["The first label that no narrow column can show whole", "The second label that no narrow column can show whole"];
+    const grid = (tags: MultiSelectValue, width: number) => (
+      <div style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={[{ id: "r1", tags }, { id: "r2", tags: ["Tiny"] }]} columns={[{ ...columnsOf({ choices: [...long, "Tiny"] })[0]!, id: "long", width } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>
+    );
+    const first = await render(grid(long, 130));
+    await frames();
+    await first.unmount();
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await render(grid([long[0]!, "Tiny"], 130));
+    await frames();
+    // neither long width is known, so the cell with one of them measures again
+    expect(chipRectReads(measured)).toBeGreaterThan(0);
+    measured.mockRestore();
+  });
+
   it("shows at most maxChips, also in a wide column", async () => {
     const { resize } = await setup({ choices: labels, maxChips: 2 });
     resize(800);
