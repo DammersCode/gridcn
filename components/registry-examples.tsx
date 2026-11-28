@@ -14,6 +14,7 @@ const EXAMPLES = {
   "data-grid-stream-rate-demo": dynamic(() => import("@/registry/default/examples/data-grid-stream-rate-demo")),
   "data-grid-demo": dynamic(() => import("@/registry/default/examples/data-grid-demo")),
   "data-grid-cell-types-demo": dynamic(() => import("@/registry/default/examples/data-grid-cell-types-demo")),
+  "data-grid-number-format-demo": dynamic(() => import("@/registry/default/examples/data-grid-number-format-demo")),
   "data-grid-date-picker-demo": dynamic(() => import("@/registry/default/examples/data-grid-date-picker-demo")),
   "data-grid-sorting-filtering-demo": dynamic(() => import("@/registry/default/examples/data-grid-sorting-filtering-demo")),
   "data-grid-filter-operators-demo": dynamic(() => import("@/registry/default/examples/data-grid-filter-operators-demo")),
