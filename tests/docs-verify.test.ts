@@ -326,6 +326,20 @@ describe("verify-docs-structure", () => {
     expect(failures).toEqual(['icon "Pin" is also the icon of content/docs/(build)/a.mdx', "no icon (every sidebar entry needs one)", "no icon (every sidebar entry needs one)"]);
   });
 
+  it("fails a page or folder icon that lucide-react does not export", () => {
+    const root = fixture({
+      "content/docs/a.mdx": page("A", "x", "icon: LetterText\n"),
+      "content/docs/b.mdx": page("B", "x", "icon: TextInitial\n"),
+      "content/docs/folder/meta.json": JSON.stringify({ title: "Folder", icon: "NoSuchIcon", pages: [] }),
+    });
+    const failures = runStructure({ root }).failures.filter((f) => f.includes("lucide-react"));
+    expect(failures).toEqual(['content/docs/a.mdx: icon "LetterText" is not in the icons of lucide-react', 'content/docs/folder/meta.json: icon "NoSuchIcon" is not in the icons of lucide-react']);
+  });
+
+  it("finds every page and folder icon of the docs in lucide-react", () => {
+    expect((structureMod.unknownIconFailures as (root: string) => string[])(process.cwd())).toEqual([]);
+  });
+
   it("fails an MDX expression in prose and passes comments and expressions in code ticks", () => {
     const root = fixture({
       "content/docs/bad.mdx": page("Bad", "The label reads {name} here."),
