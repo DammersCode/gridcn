@@ -2683,6 +2683,46 @@
          ]
       },
       {
+         "name": "data-grid-select-checkbox-demo",
+         "type": "registry:example",
+         "title": "Data Grid Select Checkbox Demo",
+         "description": "A select column with a color on each choice and a checkbox column.",
+         "author": "gridcn",
+         "registryDependencies": [
+            "DammersCode/gridcn/data-grid"
+         ],
+         "files": [
+            {
+               "path": "registry/default/examples/data-grid-select-checkbox-demo.tsx",
+               "type": "registry:example",
+               "target": "components/data-grid-select-checkbox-demo.tsx"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
+         "name": "data-grid-text-url-demo",
+         "type": "registry:example",
+         "title": "Data Grid Text URL Demo",
+         "description": "A text column, a url column with short link text and one unsafe value, and a longText column with a textarea editor.",
+         "author": "gridcn",
+         "registryDependencies": [
+            "DammersCode/gridcn/data-grid"
+         ],
+         "files": [
+            {
+               "path": "registry/default/examples/data-grid-text-url-demo.tsx",
+               "type": "registry:example",
+               "target": "components/data-grid-text-url-demo.tsx"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
          "name": "data-grid-date-picker-demo",
          "type": "registry:example",
          "title": "Data Grid Date Picker Demo",

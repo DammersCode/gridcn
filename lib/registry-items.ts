@@ -34,6 +34,8 @@ export type RegistryItemName =
   | "data-grid-linked-grids-demo"
   | "data-grid-cell-types-demo"
   | "data-grid-number-format-demo"
+  | "data-grid-select-checkbox-demo"
+  | "data-grid-text-url-demo"
   | "data-grid-date-picker-demo"
   | "data-grid-announcements-demo"
   | "data-grid-checked-rows-demo"
