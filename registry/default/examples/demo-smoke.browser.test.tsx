@@ -44,10 +44,12 @@ import RowReorderDemo from "./data-grid-row-reorder-demo";
 import ServerSideDemo from "./data-grid-server-side-demo";
 import HeaderFilterDemo from "./data-grid-header-filter-demo";
 import ServerFilterDemo from "./data-grid-server-filter-demo";
+import SelectCheckboxDemo from "./data-grid-select-checkbox-demo";
 import SortListDemo from "./data-grid-sort-list-demo";
 import SortingFilteringDemo from "./data-grid-sorting-filtering-demo";
 import StreamingDemo from "./data-grid-streaming-demo";
 import StylingPatternsDemo from "./data-grid-styling-patterns-demo";
+import TextUrlDemo from "./data-grid-text-url-demo";
 import UrlStateDemo from "./data-grid-url-state-demo";
 import ValidationDemo from "./data-grid-validation-demo";
 
@@ -110,10 +112,12 @@ const DEMOS: readonly [string, ReactNode][] = [
   ["server-side", <ServerSideDemo key="server-side" />],
   ["header-filter", <HeaderFilterDemo key="header-filter" />],
   ["server-filter", <ServerFilterDemo key="server-filter" />],
+  ["select-checkbox", <SelectCheckboxDemo key="select-checkbox" />],
   ["sort-list", <SortListDemo key="sort-list" />],
   ["sorting-filtering", <SortingFilteringDemo key="sorting-filtering" />],
   ["streaming", <StreamingDemo key="streaming" />],
   ["styling-patterns", <StylingPatternsDemo key="styling-patterns" />],
+  ["text-url", <TextUrlDemo key="text-url" />],
   ["url-state", <UrlStateDemo key="url-state" />],
   ["validation", <ValidationDemo key="validation" />],
 ];
