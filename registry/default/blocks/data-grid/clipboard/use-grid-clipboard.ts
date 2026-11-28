@@ -634,7 +634,7 @@ function clipboardTarget(event: ClipboardEvent, root: Element): Element | null {
   const origin = clipboardOrigin(event);
   const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
   const focusRoot = active === null ? null : closestGridRoot(active);
-  if (origin !== null && root.contains(origin)) return focusRoot === null || root.contains(focusRoot) ? origin : null;
+  if (origin !== null && event.composedPath().includes(root)) return focusRoot === null || root.contains(focusRoot) ? origin : null;
   return active !== null && isOwnEvent({ target: active }, root) ? active : null;
 }
 
@@ -723,8 +723,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
     const handlers = { copy: onCopy, cut: onCut, paste: onPaste };
     const inside = (event: Event) => handlers[event.type as keyof typeof handlers](event as ClipboardEvent, root);
     const outside = (event: Event) => {
-      const origin = clipboardOrigin(event as ClipboardEvent);
-      if (origin === null || !root.contains(origin)) inside(event);
+      if (!event.composedPath().includes(root)) inside(event);
     };
     const doc = root.ownerDocument;
     for (const type of Object.keys(handlers)) {

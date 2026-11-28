@@ -44,15 +44,17 @@ function mount(transition: boolean) {
   const plugin: DataGridPlugin = {
     name: "probe",
     Mount: function ProbeMount() {
-      const store = useDataGridStoreApi() as unknown as StoreApi;
-      probe.store = store;
-      useLayoutEffect(() => probe.onCommit?.(store));
+      probe.store = useDataGridStoreApi() as unknown as StoreApi;
       return null;
     },
   };
   function App() {
     const [data, setData] = useState<readonly Row[]>(makeRows);
     probe.data = data;
+    // The consumer re-renders on each data change, also when the React Compiler keeps the grid's children.
+    useLayoutEffect(() => {
+      if (probe.store) probe.onCommit?.(probe.store);
+    });
     return (
       <DataGrid
         aria-label="Rows"
