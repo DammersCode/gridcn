@@ -102,8 +102,9 @@ export function keymapContentEqual(a: Keymap | undefined, b: Keymap | undefined)
   for (let i = 0; i < ka.length; i++) {
     const key = ka[i]! as GridAction;
     if (key !== kb[i]) return false;
-    const ba = a?.[key] ?? [];
-    const bb = b?.[key] ?? [];
+    // both lists hold only defined entries, so a key present in both has a list on each side
+    const ba = a![key]!;
+    const bb = b![key]!;
     if (ba.length !== bb.length) return false;
     for (let j = 0; j < ba.length; j++) if (ba[j] !== bb[j]) return false;
   }
