@@ -57,4 +57,23 @@ describe("longText editor", () => {
       outside.remove();
     }
   });
+
+  it("keeps the focus in the popup when a sync validation rejects on a click on the header", async () => {
+    const columns = defineColumns<Row>()([{ id: "notes", header: "Notes", accessorKey: "notes", type: "longText", width: 220, validate: (value) => (value === "new" ? "taken" : null) }] as const);
+    await render(
+      <StrictMode>
+        <DataGrid defaultData={[{ id: "r0", notes: "old" }]} columns={columns} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />
+      </StrictMode>,
+    );
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(textareaOf).not.toBeNull();
+    textareaOf()!.select();
+    await userEvent.keyboard("new");
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await frames(10);
+    await expect.poll(textareaOf).not.toBeNull();
+    expect(textareaOf()?.value).toBe("new");
+    expect(document.activeElement).toBe(textareaOf());
+  });
 });

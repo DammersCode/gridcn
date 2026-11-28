@@ -53,6 +53,8 @@ function LongTextEditor({
       if (!open) {
         reopenFocus.current = focusIsFree(triggerRef.current);
         setOpen(true);
+        // a sync rejection lands before the popup unmounts, so its ref does not run again
+        if (reopenFocus.current) textareaRef.current?.focus({ preventScroll: true });
       }
     }
     lastRejectionCount.current = rejectionCount ?? 0;

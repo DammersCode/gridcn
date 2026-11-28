@@ -126,7 +126,7 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, pendin
     lastRejectionCount.current = rejectionCount ?? 0;
   }, [rejectionCount, committed]);
 
-  // A pick closes the list and the grid focuses the cell, so while the edit waits on a validation or holds a rejected pick, the cell's keys are this editor's.
+  // A pick closes the list and the grid focuses the cell, so while the edit waits on a validation or holds a rejected pick, this editor reads the cell's keys.
   useEffect(() => {
     const cell = open ? null : triggerRef.current?.closest<HTMLElement>('[role="gridcell"]');
     if (!cell) return;
@@ -134,8 +134,8 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, pendin
       if (isComposingKey(event)) return;
       if (event.key === "Escape") {
         if (!(pending ? cancelled : committed).tryCommit()) return;
-        // the edit ends here, so the grid must not read this Escape as its own cancel of the selection
-        event.stopPropagation();
+        // the grid must not read a plain Escape as its cancel of the selection; a chord stays for an editing-scoped command
+        if (!event.ctrlKey && !event.metaKey && !event.altKey) event.stopPropagation();
         cancel();
       } else if (!pending && OPEN_KEYS.has(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         // the key goes on to the grid, which runs an editing-scoped command bound to it
