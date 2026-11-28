@@ -21,7 +21,7 @@ export const FINDER = [
   {
     id: "editing--access",
     title: "Editing and access",
-    pages: [["/docs/editing-cells/editable-columns", "Make a column editable or read-only"], ["/docs/editing-cells/edit-rows-forms", "Edit a whole row in a form"], ["/docs/editing-cells/validation", "Validate cells and whole rows"], ["/docs/editing-cells/lock-cells-role", "Lock cells by user role"], ["/docs/editing-cells/lookup-cell", "Search options on a server while the user types"], ["/docs/editing-cells/built-cell-types", "Use date, select, and other cell types"]],
+    pages: [["/docs/editing-cells/editable-columns", "Make a column editable or read-only"], ["/docs/editing-cells/edit-rows-forms", "Edit a whole row in a form"], ["/docs/editing-cells/validation", "Validate cells and whole rows"], ["/docs/editing-cells/lock-cells-role", "Lock cells by user role"], ["/docs/cell-types/lookup-cell", "Search options on a server while the user types"], ["/docs/cell-types/built-cell-types", "Use date, select, and other cell types"]],
   },
   {
     id: "ui-patterns",
@@ -72,9 +72,9 @@ export const ADDONS = [
   { name: "data-grid-views", adds: "Saved views: named sorts, filters, search, and column layouts that persist in a storage adapter.", guides: [A("/docs/sort-filter-search/saved-views", "Saved views")], options: [A("/docs/add-options/sort-filter-search/saved-views-options", "Saved views options")] },
   { name: "data-grid-sort-list", adds: "A sort button and a popover that lists the applied sorts.", guides: [A("/docs/sort-filter-search/sorting", "Sorting")], options: [A("/docs/add-options/sort-filter-search/sort-list-options", "Sort list options")] },
   { name: "data-grid-status-bar", adds: "Count, sum, average, minimum, and maximum of the selected cells.", guides: [A("/docs/selection-shortcuts/status-bar", "Status bar")], options: [A("/docs/add-options/selection-shortcuts/status-bar-options", "Status bar options")] },
-  { name: "data-grid-lookup", adds: "The `lookup` cell type: a column whose options a server searches as the user types.", guides: [A("/docs/editing-cells/lookup-cell", "Lookup cell")], options: [A("/docs/add-options/editing-cells/lookup-options", "Lookup options")] },
-  { name: "data-grid-multi-select", adds: "The `multiSelect` cell type: a column that holds several choices per cell as chips.", guides: [A("/docs/editing-cells/multi-select-cell", "Multi-select column")], options: [A("/docs/add-options/editing-cells/multi-select-options", "Multi-select options")] },
-  { name: "data-grid-date-time", adds: "The `dateTime` cell type: an instant that each column shows and reads as wall time in its own time zone.", guides: [A("/docs/editing-cells/date-time-cell", "Date-time cell")], options: [A("/docs/add-options/editing-cells/date-time-options", "Date-time options")] },
+  { name: "data-grid-lookup", adds: "The `lookup` cell type: a column whose options a server searches as the user types.", guides: [A("/docs/cell-types/lookup-cell", "Lookup cell")], options: [A("/docs/add-options/cell-types/lookup-options", "Lookup options")] },
+  { name: "data-grid-multi-select", adds: "The `multiSelect` cell type: a column that holds several choices per cell as chips.", guides: [A("/docs/cell-types/multi-select-cell", "Multi-select column")], options: [A("/docs/add-options/cell-types/multi-select-options", "Multi-select options")] },
+  { name: "data-grid-date-time", adds: "The `dateTime` cell type: an instant that each column shows and reads as wall time in its own time zone.", guides: [A("/docs/cell-types/date-time-cell", "Date-time cell")], options: [A("/docs/add-options/cell-types/date-time-options", "Date-time options")] },
   { name: "data-grid-find-replace", adds: "A panel that finds text and replaces one match or all matches.", guides: [A("/docs/sort-filter-search/find-replace", "Find and replace")], options: [A("/docs/add-options/sort-filter-search/find-replace-options", "Find and replace options")] },
 ];
 
@@ -148,9 +148,9 @@ export const FEATURES = {
   "fetch-limits": F(["/docs/scroll-mode/tune-row-retention"], ["/docs/add-options/server/server-rows-options#fetch-limits"], "data-grid-server"),
   revalidate: F(["/docs/scroll-mode/refresh-server-rows#revalidate"], ["/docs/add-options/server/server-rows-options"], "data-grid-server"),
   "page-prefetch": F(["/docs/server-pagination/tune-page-loading#prefetch"], ["/docs/add-options/server/server-rows-options"], "data-grid-server"),
-  "lookup-cell": F(["/docs/editing-cells/lookup-cell"], ["/docs/add-options/editing-cells/lookup-options"], "data-grid-lookup"),
-  "multi-select-cell": F(["/docs/editing-cells/multi-select-cell"], ["/docs/add-options/editing-cells/multi-select-options"], "data-grid-multi-select"),
-  "date-time-cell": F(["/docs/editing-cells/date-time-cell"], ["/docs/add-options/editing-cells/date-time-options"], "data-grid-date-time"),
+  "lookup-cell": F(["/docs/cell-types/lookup-cell"], ["/docs/add-options/cell-types/lookup-options"], "data-grid-lookup"),
+  "multi-select-cell": F(["/docs/cell-types/multi-select-cell"], ["/docs/add-options/cell-types/multi-select-options"], "data-grid-multi-select"),
+  "date-time-cell": F(["/docs/cell-types/date-time-cell"], ["/docs/add-options/cell-types/date-time-options"], "data-grid-date-time"),
   "zero-row-header": F(["/docs/selection-shortcuts/keyboard-navigation"], ["/docs/accessibility/screen-reader-support"]),
   "input-debounce": F(["/docs/types-hooks/use-debounced-input"], ["/docs/types-hooks/use-debounce"], "use-debounce"),
 };
@@ -238,9 +238,9 @@ export const TERM_PAGES = {
   "aggregate row": "/docs/rows-pages-menus/pinned-rows",
   "save conflict": "/docs/save-server/handle-refused-saves#resolve-a-conflict",
   "id swap": "/docs/save-server/save-edits#id-swap",
-  lookup: ["/docs/editing-cells/lookup-cell", "A cell type whose options a server searches as the user types."],
-  instant: "/docs/editing-cells/date-time-cell#stored-value",
-  "wall time": "/docs/editing-cells/date-time-cell#wall-time",
+  lookup: ["/docs/cell-types/lookup-cell", "A cell type whose options a server searches as the user types."],
+  instant: "/docs/cell-types/date-time-cell#stored-value",
+  "wall time": "/docs/cell-types/date-time-cell#wall-time",
   "custom operator": "/docs/sort-filter-search/filtering#custom-operators",
   seed: "/docs/events-state/event-shapes#controlled-pairs",
   virtualization: "/docs/performance/virtualization",
@@ -530,12 +530,14 @@ export const OPTION_GROUPS = [
     ],
   },
   {
-    title: "Editing cells",
+    title: "Cell types",
+    // The released anchor of this group.
+    id: "editing-cells",
     intro: "Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` column takes them in its `options` field.",
     rows: [
-      { names: ["fetchOptions","debounceMs","minQueryLength","maxResults","unresolvedPaste","labels"], owners: ["lookup cell type"], page: "/docs/add-options/editing-cells/lookup-options#lookupoptions" },
-      { names: ["choices","maxChips","labels"], owners: ["multiSelect cell type"], page: "/docs/add-options/editing-cells/multi-select-options#multiselectoptions" },
-      { names: ["timeZone","displayFormat","locale","labels"], owners: ["dateTime cell type"], page: "/docs/add-options/editing-cells/date-time-options#datetimeoptions" },
+      { names: ["fetchOptions","debounceMs","minQueryLength","maxResults","unresolvedPaste","labels"], owners: ["lookup cell type"], page: "/docs/add-options/cell-types/lookup-options#lookupoptions" },
+      { names: ["choices","maxChips","labels"], owners: ["multiSelect cell type"], page: "/docs/add-options/cell-types/multi-select-options#multiselectoptions" },
+      { names: ["timeZone","displayFormat","locale","labels"], owners: ["dateTime cell type"], page: "/docs/add-options/cell-types/date-time-options#datetimeoptions" },
     ],
   },
   {

@@ -116,7 +116,7 @@ Each add-on is a separate registry item that depends on the core `data-grid`, ex
 | `data-grid-url-state` | Sort, filter, search, pagination, and column layout state synced to the URL | [URL state](https://gridcn.vercel.app/docs/sort-filter-search/url-state) |
 | `data-grid-server` | One server data source: pages or scroll-loaded row blocks, with the spec, races, and errors handled | [Load rows while scrolling](https://gridcn.vercel.app/docs/scroll-mode/load-rows-while-scrolling) |
 | `data-grid-pagination` | Composable pagination footer (`DataGridPaginationBar` plus parts) | [Client pagination](https://gridcn.vercel.app/docs/rows-pages-menus/client-pagination), [server pagination](https://gridcn.vercel.app/docs/server-pagination/load-rows-page) |
-| `data-grid-lookup` | Lookup cell: remote options with search as you type, value and label stored together | [Lookup cell](https://gridcn.vercel.app/docs/editing-cells/lookup-cell) |
+| `data-grid-lookup` | Lookup cell: remote options with search as you type, value and label stored together | [Lookup cell](https://gridcn.vercel.app/docs/cell-types/lookup-cell) |
 | `data-grid-views` | Saved views of sort, filters, search, and column layout | [Saved views](https://gridcn.vercel.app/docs/sort-filter-search/saved-views) |
 | `use-debounce` | The `useDebounce` and `useDebouncedInput` hooks that the toolbar, find and replace, and lookup use | [useDebounce](https://gridcn.vercel.app/docs/types-hooks/use-debounce) |
 | `is-composing-key` | `isComposingKey(event)`: tells a key of an IME composition from a plain key, for Enter and Escape handlers | [isComposingKey](https://gridcn.vercel.app/docs/types-hooks/is-composing-key) |

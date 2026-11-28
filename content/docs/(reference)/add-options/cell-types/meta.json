@@ -1,6 +1,6 @@
 {
-  "title": "Editing cells",
-  "icon": "SquarePen",
+  "title": "Cell types",
+  "icon": "Shapes",
   "pages": [
     "lookup-options",
     "multi-select-options",
