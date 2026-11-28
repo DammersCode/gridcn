@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MAX_WRITE_REJECTIONS } from "@/registry/default/blocks/data-grid/store/write-ack";
 import { type ValidatedChange, type WriteCounts, defineColumnMap } from "./data-grid-server-query";
 import { DEFAULT_LIMITS, createGridQuery, type Predicate, type QueryExecutor } from "./data-grid-server-query-sdk";
+import { QueryError } from "./errors";
 import { handleGridRequest } from "./handle-grid-request";
 
 const post = (bytes: number) => new Request("http://x/", { method: "POST", body: JSON.stringify({ pad: "x".repeat(bytes) }) });
@@ -117,5 +118,26 @@ describe("handleGridRequest with save", () => {
     const capped = createGridQuery<Record<string, unknown>, never, Predicate>({ columns, executor, limits: { maxChangeBytes: 64 } });
     const response = await handleGridRequest(saveRequest([update("1", [["name", "x".repeat(100)]])]), capped.save(async () => ({ updates: [1], deletes: [], moves: [] })));
     expect(response.status).toBe(413);
+  });
+});
+
+describe("handleGridRequest server log", () => {
+  it("logs a thrown error on the server, keeps it out of the answer, and logs no refusal or aborted request", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const error = new TypeError("Transaction function cannot return a promise");
+      const response = await handleGridRequest(post(8), async () => {
+        throw error;
+      });
+      expect({ status: response.status, text: await response.text() }).toEqual({ status: 500, text: JSON.stringify({ error: "server-error" }) });
+      expect(log.mock.calls).toEqual([["gridcn query layer: handleGridRequest answered 500 server-error:", error]]);
+      log.mockClear();
+      expect((await handleGridRequest(post(8), async () => Promise.reject(new QueryError("invalid-request")))).status).toBe(400);
+      const aborted = new Request("http://x/", { method: "POST", body: "{}", signal: AbortSignal.abort() });
+      expect((await handleGridRequest(aborted, async (_input, opts) => Promise.reject(opts?.signal?.reason))).status).toBe(500);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 });
