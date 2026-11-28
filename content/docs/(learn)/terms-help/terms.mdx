@@ -79,14 +79,14 @@ A term row links to the page that explains it.
 | id list test | The `ids` test: exact primary-key membership, bound as one parameter. | [Query the selected rows](/docs/rows-live-data/query-selected-rows#which-rows-match) |
 | id swap | Replacing the client id of a row with the id the server assigned, through `actions.replaceRowId`. | [Save edits](/docs/save-server/save-edits#id-swap) |
 | import check | The server answer to `checkImport`: the rows it refuses and the counts it reports, read before `onImport` runs. `parseImportRows` is the query-layer side. | [Import options](/docs/add-options/import-export/import-options#checkimport) |
-| instant | One point in time, the same in every time zone. A `dateTime` cell stores it as UTC ISO text, such as `2026-11-27T13:30:00.000Z`. | [Date-time cell](/docs/editing-cells/date-time-cell#stored-value) |
+| instant | One point in time, the same in every time zone. A `dateTime` cell stores it as UTC ISO text, such as `2026-11-27T13:30:00.000Z`. | [Date-time cell](/docs/cell-types/date-time-cell#stored-value) |
 | jump | A scroll of more than the viewport height plus 1,600 px in one scroll tick. After a jump, the grid mounts only the base overscan. | [Virtualization](/docs/performance/virtualization) |
 | keep range | The wanted range grown by one more block on each side. Scroll mode aborts and evicts only blocks outside it. | [Tune row retention](/docs/scroll-mode/tune-row-retention) |
 | key test | The `key` test: a raw comparison in the sort order of the database. | [Page queries by cursor](/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes) |
 | keyset cursor | The opaque string of key texts and a plan hash that resumes a page after the last row. | [Page queries by cursor](/docs/scroll-mode/page-queries-cursor#how-the-cursor-resumes) |
 | live region announcement | The text the grid's live region reads to a screen reader: a row move, the number of checked rows, or the result count. The region waits 500 ms after the last change. | [Screen reader support](/docs/accessibility/screen-reader-support) |
 | long-press | A touch press held for 500 ms without moving more than 10 px. It opens the context menu. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
-| lookup | A cell type whose options a server searches as the user types. | [Lookup cell](/docs/editing-cells/lookup-cell) |
+| lookup | A cell type whose options a server searches as the user types. | [Lookup cell](/docs/cell-types/lookup-cell) |
 | `moveUpKeepSelection` | Moves the active cell and keeps the selection. | [Keyboard shortcuts](/docs/cheatsheets-messages/keyboard-shortcuts) |
 | native fragment | A piece of SQL in the type of one ORM, such as the `sql` fragment of Drizzle. `where(plan)`, `orderBy(plan)`, and `customOperators` use it. | [Query layer](/docs/data-modes/query-layer#custom-operators) |
 | operation | One record of a change to one row: `insert`, `update`, `delete`, or `move`. `DataChange.ops` holds a batch. | [Data change events](/docs/events-state/data-change-events#datachange) |
@@ -154,7 +154,7 @@ A term row links to the page that explains it.
 | value query | The text a `fetchFilterValues` request carries as `query`. The server lists the values that match it. | [Server rows contract](/docs/contracts/server-rows-contract) |
 | view index | A row's position in the sorted and filtered list the user sees, on the shown page of a paged grid. With `groupBy`, an entry below 0 names a group row. | [State and view index](/docs/concepts/state-view-index) |
 | virtualization | Draw only the rows and columns in view, plus overscan. | [Virtualization](/docs/performance/virtualization) |
-| wall time | The date and time that a clock in one time zone shows, such as `2026-11-27 14:30` in Berlin. On a daylight saving change, one wall time names two instants or none. | [Date-time cell](/docs/editing-cells/date-time-cell#wall-time) |
+| wall time | The date and time that a clock in one time zone shows, such as `2026-11-27 14:30` in Berlin. On a daylight saving change, one wall time names two instants or none. | [Date-time cell](/docs/cell-types/date-time-cell#wall-time) |
 | wanted range | The rendered rows grown by `overscan` on each side and rounded out to blocks. Scroll mode loads the blocks of it. | [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling) |
 | write id | The random id (`writeId`) that the add-on puts on each comment write. A record with the pending write id is the echo of that write. | [Add comments to cells](/docs/rows-pages-menus/add-comments#share-changes) |
 | write refusal | One refused row or cell of a validated change, in the shape of a `SaveRejection`. | [Validate server saves](/docs/save-server/validate-server-saves#checks) |
@@ -316,11 +316,11 @@ A search word in this table opens the page that answers it.
 | `arrow keys` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | `asian language typing` | [isComposingKey](/docs/types-hooks/is-composing-key) |
 | `assistive technology` | [Screen reader support](/docs/accessibility/screen-reader-support) |
-| `async select` | [Lookup cell](/docs/editing-cells/lookup-cell) |
+| `async select` | [Lookup cell](/docs/cell-types/lookup-cell) |
 | `async validation` | [Row validation and async checks](/docs/editing-cells/validate-rows-cross-field) |
 | `auth gated cells` | [Lock cells by role](/docs/editing-cells/lock-cells-role) |
 | `auto size columns` | [Column sizing](/docs/columns/column-sizing) |
-| `autocomplete cell` | [Lookup cell](/docs/editing-cells/lookup-cell) |
+| `autocomplete cell` | [Lookup cell](/docs/cell-types/lookup-cell) |
 | `autofill` | [Fill handle](/docs/clipboard-undo/fill-handle) |
 | `autofill options` | [Fill handle options](/docs/add-options/clipboard-undo/fill-handle-options) |
 | `autosize` | [Column sizing](/docs/columns/column-sizing) |
@@ -332,7 +332,7 @@ A search word in this table opens the page that answers it.
 | `block failed` | [Recover from load errors](/docs/scroll-mode/recover-load-errors) |
 | `blocksize` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | `bookmark view` | [URL state](/docs/sort-filter-search/url-state) |
-| `boolean column` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `boolean column` | [Select and checkbox](/docs/cell-types/select-checkbox) |
 | `border radius` | [Colors and radius](/docs/theme-style-language/colors-radius) |
 | `brand color` | [Colors and radius](/docs/theme-style-language/colors-radius) |
 | `breaking changes` | [2.0 breaking changes](/docs/support-upgrades/breaking-changes-2-0) |
@@ -343,6 +343,7 @@ A search word in this table opens the page that answers it.
 | `bundle size` | [Bundle size](/docs/performance/bundle-cost) |
 | `button bar` | [Toolbar](/docs/sort-filter-search/toolbar) |
 | `button column` | [Row actions example](/docs/row-examples/row-actions-example) |
+| `calendar cell` | [Date cell](/docs/cell-types/date-cell) |
 | `callback log` | [Event log example](/docs/basic-examples/event-log-example) |
 | `callbacks` | [Events A to Z](/docs/cheatsheets-messages/events-z) |
 | `cancel paste request` | [Gate cancellation and timeouts](/docs/editing-cells/cancel-async-gates) |
@@ -362,7 +363,7 @@ A search word in this table opens the page that answers it.
 | `center column` | [Style overrides](/docs/theme-style-language/style-overrides) |
 | `change keyboard shortcut` | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
 | `changed rows` | [Style overrides](/docs/theme-style-language/style-overrides) |
-| `checkbox column` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `checkbox column` | [Select and checkbox](/docs/cell-types/select-checkbox) |
 | `checkbox selection` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `checked row ids` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `checked rows across pages` | [Select server rows](/docs/rows-live-data/select-server-rows) |
@@ -391,6 +392,7 @@ A search word in this table opens the page that answers it.
 | `column menu` | [Context menu](/docs/rows-pages-menus/context-menu) |
 | `column options` | [ColumnDef](/docs/components-props/column-def) |
 | `column state` | [Column and viewport events](/docs/events-state/column-viewport-events) |
+| `column type` | [Built-in cell types](/docs/cell-types/built-cell-types) |
 | `column width` | [Column sizing](/docs/columns/column-sizing) |
 | `comment keyboard shortcuts` | [Comments labels and hooks](/docs/add-options/server/comments-labels) |
 | `comment labels` | [Comments labels and hooks](/docs/add-options/server/comments-labels) |
@@ -427,7 +429,7 @@ A search word in this table opens the page that answers it.
 | `csvEncoding` | [Control the import](/docs/import-export/control-import) |
 | `ctrl h` | [Find and replace](/docs/sort-filter-search/find-replace) |
 | `ctrl z` | [Undo and redo](/docs/clipboard-undo/undo-redo) |
-| `currency` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
+| `currency` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
 | `cursor event` | [Selection and cell events](/docs/events-state/selection-cell-events) |
 | `cursor paging` | [Tune page loading](/docs/server-pagination/tune-page-loading) |
 | `cursors` | [Show presence](/docs/rows-live-data/show-presence) |
@@ -451,10 +453,10 @@ A search word in this table opens the page that answers it.
 | `DataGridPlugin type` | [Plugin API](/docs/plugins/plugin-contract) |
 | `DataGridViewsStorage` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options) |
 | `dataset key` | [Undo and redo options](/docs/add-options/clipboard-undo/undo-redo-options) |
-| `date picker` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
-| `datetime` | [Date-time cell](/docs/editing-cells/date-time-cell) |
-| `datetimelabels` | [Date-time options](/docs/add-options/editing-cells/date-time-options) |
-| `datetimeoptions` | [Date-time options](/docs/add-options/editing-cells/date-time-options) |
+| `date picker` | [Date cell](/docs/cell-types/date-cell) |
+| `datetime` | [Date-time cell](/docs/cell-types/date-time-cell) |
+| `datetimelabels` | [Date-time options](/docs/add-options/cell-types/date-time-options) |
+| `datetimeoptions` | [Date-time options](/docs/add-options/cell-types/date-time-options) |
 | `debounce text field` | [useDebouncedInput](/docs/types-hooks/use-debounced-input) |
 | `debounced input` | [useDebouncedInput](/docs/types-hooks/use-debounced-input) |
 | `declare module` | [TypeScript generics](/docs/types-hooks/typescript-generics) |
@@ -484,15 +486,15 @@ A search word in this table opens the page that answers it.
 | `drag to select` | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `draw over cells` | [Plugin overlays](/docs/plugins/plugin-overlays) |
 | `drizzle` | [Query layer](/docs/data-modes/query-layer) |
-| `dropdown` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
-| `dropdown column` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `dropdown` | [Select and checkbox](/docs/cell-types/select-checkbox) |
+| `dropdown column` | [Select and checkbox](/docs/cell-types/select-checkbox) |
 | `dropped frames` | [Performance guidance](/docs/performance/performance-guidance) |
 | `duration` | [Display override](/docs/editing-cells/display-override) |
 | `edit activation` | [Editable columns](/docs/editing-cells/editable-columns) |
 | `edit conflict` | [Handle refused saves](/docs/save-server/handle-refused-saves) |
 | `edit form` | [Edit rows in forms](/docs/editing-cells/edit-rows-forms) |
 | `edit row in dialog` | [Edit rows in forms](/docs/editing-cells/edit-rows-forms) |
-| `editAsPercent` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
+| `editAsPercent` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
 | `editor rules` | [Cell type model](/docs/concepts/cell-type-model) |
 | `empty grid` | [Fix install problems](/docs/terms-help/fix-install-problems) |
 | `empty state` | [Loading state](/docs/theme-style-language/loading-state) |
@@ -523,7 +525,7 @@ A search word in this table opens the page that answers it.
 | `fetch data from api` | [Load server rows](/docs/server-path/load-server-rows) |
 | `fetchAggregates` | [Show totals from a server](/docs/data-modes/show-server-totals) |
 | `fetchComments` | [Comments options](/docs/add-options/server/comments-options) |
-| `fetchoptions` | [Lookup options](/docs/add-options/editing-cells/lookup-options) |
+| `fetchoptions` | [Lookup options](/docs/add-options/cell-types/lookup-options) |
 | `fetchrows answer` | [Server rows contract](/docs/contracts/server-rows-contract) |
 | `fetchRows server` | [Query layer](/docs/data-modes/query-layer) |
 | `fill options` | [Fill handle options](/docs/add-options/clipboard-undo/fill-handle-options) |
@@ -538,7 +540,7 @@ A search word in this table opens the page that answers it.
 | `find in grid` | [Quick search](/docs/sort-filter-search/quick-search) |
 | `fixed header` | [Column headers and groups](/docs/columns/column-headers-groups) |
 | `footer parts` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options) |
-| `foreign key column` | [Lookup cell](/docs/editing-cells/lookup-cell) |
+| `foreign key column` | [Lookup cell](/docs/cell-types/lookup-cell) |
 | `form` | [Edit rows in forms](/docs/editing-cells/edit-rows-forms) |
 | `formula injection` | [Export](/docs/import-export/export) |
 | `freeze columns` | [Column order and pinning](/docs/columns/column-order-pinning) |
@@ -594,6 +596,7 @@ A search word in this table opens the page that answers it.
 | `huge data` | [Performance guidance](/docs/performance/performance-guidance) |
 | `hydration` | [Render the grid on the server](/docs/support-upgrades/server-rendering) |
 | `hydration mismatch` | [Render the grid on the server](/docs/support-upgrades/server-rendering) |
+| `hyperlink` | [Text, long text, and URL](/docs/cell-types/text-long-text-url) |
 | `i18n example` | [Right-to-left example](/docs/style-examples/right-left-example) |
 | `icon in cell` | [Display override](/docs/editing-cells/display-override) |
 | `id from api` | [Change server rows](/docs/rows-live-data/change-server-rows) |
@@ -625,7 +628,7 @@ A search word in this table opens the page that answers it.
 | `kilobytes` | [Bundle size](/docs/performance/bundle-cost) |
 | `known issues` | [Accessibility gaps](/docs/accessibility/accessibility-gaps) |
 | `kysely` | [Query layer](/docs/data-modes/query-layer) |
-| `labels column` | [Multi-select column](/docs/editing-cells/multi-select-cell) |
+| `labels column` | [Multi-select column](/docs/cell-types/multi-select-cell) |
 | `laggy` | [Performance guidance](/docs/performance/performance-guidance) |
 | `language` | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
 | `large dataset` | [Performance guidance](/docs/performance/performance-guidance) |
@@ -634,6 +637,7 @@ A search word in this table opens the page that answers it.
 | `lift store` | [DataGridProvider](/docs/components-props/data-grid-provider) |
 | `limitations` | [Accessibility gaps](/docs/accessibility/accessibility-gaps) |
 | `line numbers` | [Row markers](/docs/rows-pages-menus/row-markers) |
+| `link column` | [Text, long text, and URL](/docs/cell-types/text-long-text-url) |
 | `linked grids` | [Link multiple grids](/docs/recipes-custom-code/link-multiple-grids) |
 | `list of add-ons` | [Add-ons A to Z](/docs/fit-features/add-ons-a-z) |
 | `live region demo` | [Screen reader announcements example](/docs/basic-examples/screen-reader-announcements-example) |
@@ -644,7 +648,7 @@ A search word in this table opens the page that answers it.
 | `loading spinner` | [Loading state](/docs/theme-style-language/loading-state) |
 | `localization` | [Labels](/docs/components-props/labels) |
 | `localize` | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
-| `lookupoptions` | [Lookup options](/docs/add-options/editing-cells/lookup-options) |
+| `lookupoptions` | [Lookup options](/docs/add-options/cell-types/lookup-options) |
 | `make a column editable` | [Editable columns](/docs/editing-cells/editable-columns) |
 | `manual row order` | [Row order](/docs/rows-pages-menus/row-order) |
 | `many rows` | [Performance guidance](/docs/performance/performance-guidance) |
@@ -660,19 +664,20 @@ A search word in this table opens the page that answers it.
 | `migration` | [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn) |
 | `mobile` | [Density and small screens](/docs/theme-style-language/density-small-screens) |
 | `module augmentation` | [TypeScript generics](/docs/types-hooks/typescript-generics) |
-| `money column` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
+| `money column` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
 | `monorepo` | [Fix install problems](/docs/terms-help/fix-install-problems) |
 | `mouse selection` | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `multi row action` | [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions) |
-| `multi select` | [Multi-select column](/docs/editing-cells/multi-select-cell) |
+| `multi select` | [Multi-select column](/docs/cell-types/multi-select-cell) |
 | `multi sort` | [Sorting](/docs/sort-filter-search/sorting) |
 | `multi-column sort` | [Sorting](/docs/sort-filter-search/sorting) |
 | `multi-field edit` | [Edit rows in forms](/docs/editing-cells/edit-rows-forms) |
 | `multi-select cells` | [Selection model](/docs/concepts/selection-model) |
+| `multiline text` | [Text, long text, and URL](/docs/cell-types/text-long-text-url) |
 | `multiplayer` | [Show presence](/docs/rows-live-data/show-presence) |
-| `multiple choices` | [Multi-select column](/docs/editing-cells/multi-select-cell) |
-| `multiselectlabels` | [Multi-select options](/docs/add-options/editing-cells/multi-select-options) |
-| `multiselectoptions` | [Multi-select options](/docs/add-options/editing-cells/multi-select-options) |
+| `multiple choices` | [Multi-select column](/docs/cell-types/multi-select-cell) |
+| `multiselectlabels` | [Multi-select options](/docs/add-options/cell-types/multi-select-options) |
+| `multiselectoptions` | [Multi-select options](/docs/add-options/cell-types/multi-select-options) |
 | `named view` | [Saved views](/docs/sort-filter-search/saved-views) |
 | `nested grid` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `nested grid edits` | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) |
@@ -687,8 +692,8 @@ A search word in this table opens the page that answers it.
 | `noResults announcement` | [Live region messages](/docs/accessibility/live-region-messages) |
 | `not-found` | [Validate server saves](/docs/save-server/validate-server-saves) |
 | `nothing renders` | [Fix install problems](/docs/terms-help/fix-install-problems) |
-| `number cell` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
-| `number format` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `number cell` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
+| `number format` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
 | `nuqs` | [URL state options](/docs/add-options/sort-filter-search/url-state-options) |
 | `observe edits` | [Plugin events](/docs/plugins/plugin-events) |
 | `ok false` | [Handle row action results](/docs/rows-live-data/handle-row-action-results) |
@@ -731,8 +736,8 @@ A search word in this table opens the page that answers it.
 | `paste from a spreadsheet` | [Clipboard](/docs/clipboard-undo/clipboard) |
 | `patch rows` | [Operation engine contract](/docs/contracts/operation-engine-contract) |
 | `pdf page size` | [Print example](/docs/basic-examples/print-example) |
-| `percent` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
-| `percent column` | [Number, currency, and percent](/docs/editing-cells/number-currency-percent) |
+| `percent` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
+| `percent column` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
 | `performance numbers` | [Benchmark results](/docs/performance/benchmark-results) |
 | `permissions` | [Lock cells by role](/docs/editing-cells/lock-cells-role) |
 | `persist column layout` | [Save a column layout](/docs/columns/column-layout) |
@@ -881,7 +886,7 @@ A search word in this table opens the page that answers it.
 | `select a range` | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `select all matching server` | [Query the selected rows](/docs/rows-live-data/query-selected-rows) |
 | `select all pages` | [Select server rows](/docs/rows-live-data/select-server-rows) |
-| `select cell` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| `select cell` | [Select and checkbox](/docs/cell-types/select-checkbox) |
 | `select every row` | [Select server rows](/docs/rows-live-data/select-server-rows) |
 | `select rows` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `selected rows` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
@@ -907,7 +912,7 @@ A search word in this table opens the page that answers it.
 | `server group by` | [Group server rows](/docs/data-modes/group-server-rows) |
 | `server grouping` | [Group server rows](/docs/data-modes/group-server-rows) |
 | `server html` | [Render the grid on the server](/docs/support-upgrades/server-rendering) |
-| `server options` | [Lookup cell](/docs/editing-cells/lookup-cell) |
+| `server options` | [Lookup cell](/docs/cell-types/lookup-cell) |
 | `server pagination` | [Load rows by page](/docs/server-pagination/load-rows-page) |
 | `server pivot` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
 | `server refresh` | [Refresh server rows](/docs/scroll-mode/refresh-server-rows) |
@@ -967,8 +972,8 @@ A search word in this table opens the page that answers it.
 | `system requirements` | [Browser and framework support](/docs/support-upgrades/browser-framework-support) |
 | `tab key` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | `tab order` | [Keyboard test coverage](/docs/accessibility/keyboard-test-coverage) |
-| `tag column` | [Multi-select column](/docs/editing-cells/multi-select-cell) |
-| `tags` | [Multi-select column](/docs/editing-cells/multi-select-cell) |
+| `tag column` | [Multi-select column](/docs/cell-types/multi-select-cell) |
+| `tags` | [Multi-select column](/docs/cell-types/multi-select-cell) |
 | `tailwind` | [Install gridcn](/docs/learning-path/install-gridcn) |
 | `tall rows` | [Variable row heights](/docs/theme-style-language/variable-row-heights) |
 | `tanstack query` | [Fetch with a cache](/docs/data-modes/fetch-cache) |
@@ -979,15 +984,16 @@ A search word in this table opens the page that answers it.
 | `test the grid` | [Test a grid in your app](/docs/recipes-custom-code/test-grid-in-app) |
 | `testing library` | [Test a grid in your app](/docs/recipes-custom-code/test-grid-in-app) |
 | `text align` | [Style overrides](/docs/theme-style-language/style-overrides) |
+| `textarea` | [Text, long text, and URL](/docs/cell-types/text-long-text-url) |
 | `theme` | [Colors and radius](/docs/theme-style-language/colors-radius) |
 | `theme the grid` | [Styling model](/docs/concepts/styling-model) |
 | `theme tokens` | [Style contract](/docs/contracts/style-contract) |
 | `throttle value` | [useDebounce](/docs/types-hooks/use-debounce) |
 | `tick rows` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
-| `time of day` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
-| `time picker` | [Date-time cell](/docs/editing-cells/date-time-cell) |
-| `time zone column` | [Date-time cell](/docs/editing-cells/date-time-cell) |
-| `timestamp` | [Date-time cell](/docs/editing-cells/date-time-cell) |
+| `time of day` | [Built-in cell types](/docs/cell-types/built-cell-types) |
+| `time picker` | [Date-time cell](/docs/cell-types/date-time-cell) |
+| `time zone column` | [Date-time cell](/docs/cell-types/date-time-cell) |
+| `timestamp` | [Date-time cell](/docs/cell-types/date-time-cell) |
 | `toggleDetail` | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `toolbar slots` | [Toolbar](/docs/sort-filter-search/toolbar) |
 | `tooltip provider` | [Fix install problems](/docs/terms-help/fix-install-problems) |
