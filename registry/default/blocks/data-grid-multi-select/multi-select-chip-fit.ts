@@ -6,6 +6,8 @@ export type ChipMeasures = {
   chips: readonly number[];
   /** The width of `+N`; `0` when every value has a chip. */
   overflow: number;
+  /** The index of a chip the box shortens; its width is only close to the natural one. */
+  shortened?: number;
 };
 
 /** The count of chips shown for one set of texts (`key`) in a box of one size and font. */
@@ -17,8 +19,8 @@ const widths = new Map<string, number>();
 // the last measured box of each column: a mounting cell computes its count before it can read its own box
 const columnBoxes = new Map<string, { available: number; size: string; font: string }>();
 
-const chipKey = (font: string, text: string) => `${font}\n${text}`;
-const moreKey = (font: string, text: string) => `${font}\n+\n${text}`;
+const chipKey = (font: string, text: string) => `chip\n${font}\n${text}`;
+const moreKey = (font: string, text: string) => `more\n${font}\n${text}`;
 
 function rememberWidth(key: string, width: number): void {
   widths.delete(key);
@@ -57,14 +59,14 @@ export function rememberMeasures(columnId: string | undefined, element: Element,
   const font = fontOf(element);
   rememberWidth(font, measured.gap);
   if (texts.more !== "") rememberWidth(moreKey(font, texts.more), measured.overflow);
-  measured.chips.forEach((width, i) => rememberWidth(chipKey(font, texts.labels[i]!), width));
+  measured.chips.forEach((width, i) => i !== measured.shortened && rememberWidth(chipKey(font, texts.labels[i]!), width));
   if (columnId !== undefined) columnBoxes.set(columnId, { available: measured.available, size: sizeOf(element), font });
 }
 
-/** The font that sets the chip widths: another font, as in a second grid or after a theme switch, gives other widths. */
+/** The text style that sets the chip widths, as a second grid or a `cellClassName` can change it. A mounted cell reads it again only when its texts or its box size change. */
 function fontOf(element: Element): string {
-  const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(element);
-  return `${fontWeight} ${fontSize} ${letterSpacing} ${fontFamily}`;
+  const style = getComputedStyle(element);
+  return [style.fontStyle, style.fontVariant, style.fontWeight, style.fontStretch, style.fontSize, style.fontFeatureSettings, style.letterSpacing, style.wordSpacing, style.textTransform, style.fontFamily].join(" ");
 }
 
 /** The box size and font a fit belongs to. */
@@ -110,15 +112,19 @@ export function measureChips(box: HTMLElement): ChipMeasures | null {
   // rects include a transform of a parent, such as a dialog that zooms in; every width here is in layout pixels
   const scale = box.getBoundingClientRect().width / available || 1;
   const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
-  const chips = [...row.querySelectorAll<HTMLElement>('[data-slot="choice-chip"]')].map((chip) => {
+  let shortened: number | undefined;
+  const chips = [...row.querySelectorAll<HTMLElement>('[data-slot="choice-chip"]')].map((chip, i) => {
     const label = chip.firstElementChild;
-    return widthOf(chip) + (label ? label.scrollWidth - label.clientWidth : 0);
+    const cut = label ? label.scrollWidth - label.clientWidth : 0;
+    if (cut > 0) shortened = i;
+    return widthOf(chip) + cut;
   });
   const overflow = row.querySelector('[data-slot="chip-overflow"]');
   return {
     available,
     gap: Number.parseFloat(getComputedStyle(row).columnGap) || 0,
     chips,
+    shortened,
     overflow: overflow ? widthOf(overflow) : 0,
   };
 }

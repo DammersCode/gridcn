@@ -87,7 +87,7 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
           return <ChoiceChip key={i} label={choice?.label ?? entry} color={choice?.color} className={shown.length > 1 ? "shrink-0" : undefined} />;
         })}
         {(measuring ? widest !== "" : hidden.length > 0) && (
-          <span aria-hidden data-slot="chip-overflow" title={hiddenLabels || undefined} className={cn("shrink-0 text-xs text-muted-foreground", measuring && "invisible")}>
+          <span aria-hidden data-slot="chip-overflow" title={hiddenLabels || undefined} className={cn("shrink-0 text-xs text-muted-foreground tabular-nums", measuring && "invisible")}>
             {measuring ? widest : moreCount(hidden.length)}
           </span>
         )}

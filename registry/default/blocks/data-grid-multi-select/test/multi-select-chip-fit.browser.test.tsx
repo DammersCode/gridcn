@@ -254,6 +254,28 @@ describe("multiSelect chips fit the column", () => {
     measured.mockRestore();
   });
 
+  it("keeps the widths of an uppercase column away from a column in normal case", async () => {
+    const column = (cellClassName?: string) => [{ ...columnsOf({ choices: labels })[0]!, width: 360, cellClassName } as ColumnDef<Row, unknown>];
+    const grid = (cellClassName?: string) => (
+      <div style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={rows} columns={column(cellClassName)} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>
+    );
+    const plain = await render(grid());
+    await frames();
+    const inNormalCase = chips().length;
+    await plain.unmount();
+    const upper = await render(grid("uppercase"));
+    await frames();
+    // the cell must not count with the widths of the normal case
+    await expectWholeChips(chips().length);
+    await upper.unmount();
+    await render(grid());
+    await frames();
+    expect(chips()).toHaveLength(inNormalCase);
+    await expectWholeChips(inNormalCase);
+  });
+
   it("shows at most maxChips, also in a wide column", async () => {
     const { resize } = await setup({ choices: labels, maxChips: 2 });
     resize(800);
