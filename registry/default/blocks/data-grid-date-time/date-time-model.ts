@@ -15,7 +15,7 @@ export type DateTimeOptions = {
   displayFormat?: Intl.DateTimeFormatOptions | undefined;
   /** Language of `displayFormat`. Default `"en-US"`. */
   locale?: string | undefined;
-  labels?: Partial<DateTimeLabels> | undefined;
+  labels?: { [K in keyof DateTimeLabels]?: DateTimeLabels[K] | undefined } | undefined;
 };
 
 export const DEFAULT_LABELS: DateTimeLabels = { placeholder: "yyyy-mm-dd hh:mm", invalid: "Not a valid date and time" };

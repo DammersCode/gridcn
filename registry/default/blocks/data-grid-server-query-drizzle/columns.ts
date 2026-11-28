@@ -67,7 +67,8 @@ export function columnsFromDrizzleTable<TTable extends Table, Id extends keyof T
     if (!column) throw new Error(`columnsFromDrizzleTable: the table has no column "${id}"`);
     const generated = specFor(id, column);
     if (primaries.length > 1) generated.primaryKey = false;
-    specs[id] = { ...generated, ...(overrides && Object.hasOwn(overrides, id) ? overrides[id] : {}) };
+    const override = Object.entries((overrides && Object.hasOwn(overrides, id) ? overrides[id] : undefined) ?? {}).filter(([, value]) => value !== undefined);
+    specs[id] = { ...generated, ...(Object.fromEntries(override) as Partial<ColumnSpec>) };
   }
   const tieBreaker = options.tieBreaker ?? (primaries.length > 1 ? primaries : undefined);
   return defineColumnMap(specs, tieBreaker ? { tieBreaker } : {}) as unknown as ColumnMap<Id>;

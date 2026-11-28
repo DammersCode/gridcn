@@ -42,7 +42,7 @@ export type DataGridPaginationBarProps = (BarControls | { [K in keyof BarControl
    * i18n override for this footer's strings, merged key by key over the enclosing grid's
    * `labels.pagination` (the built-in defaults outside a `DataGridProvider`).
    */
-  labels?: Partial<DataGridPaginationLabels> | undefined;
+  labels?: { [K in keyof DataGridPaginationLabels]?: DataGridPaginationLabels[K] | undefined } | undefined;
   /** How many numbered page buttons the default layout shows at once (forwarded to `DataGridPaginationPages`; ignored with `children`). Default 5. */
   windowSize?: number | undefined;
   /** Custom composition of parts; omit to render the default layout (range, page-size, first/prev/pages/next/last). */
