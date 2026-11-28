@@ -22,7 +22,7 @@ const optionalUndefined = {
       const type = annotation?.typeAnnotation;
       if (!type || hasUndefined(type)) return;
       const text = context.sourceCode.getText(type);
-      const wrapped = needsParens(type) && !/^\(.*\)$/s.test(text) ? `(${text})` : text;
+      const wrapped = needsParens(type) ? `(${text})` : text;
       context.report({
         node: type,
         messageId: "missing",
