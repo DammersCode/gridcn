@@ -78,6 +78,12 @@ A direct write waits for an async Standard Schema:
 |---|---|---|---|
 | <span id="async-schema-direct-writes" />`commitCellValue` and a checkbox toggle on a column whose `validate` schema returns a promise | Write at once and ignore the answer | Write after the answer, and refuse the value on issues | Read the written value in `onDataChange`, which fires after the answer. A refused toggle fires `onValidationError` with `source: "edit"`. |
 
+## Controlled data [#controlled-data]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="controlled-data-late-echo" />An `onDataChange` that skips its setter for a write that lands before the previous write renders | The grid drops the skipped write at the next render | The grid keeps the skipped write | To refuse a write, set a new array, such as a copy of your current rows. |
+
 ## Column widths [#column-widths]
 
 Flex widths round in another way:

@@ -39,7 +39,7 @@ function PaginatedSwrGrid(): ReactNode {
 
   const { data, isLoading, mutate } = useSWR(
     ["rows", page, pageSize] as [string, number, number],
-    (key) => server.fetchPage({ page: key[1], pageSize: key[2] }),
+    (key): Promise<{ rows: readonly DemoRow[]; total: number }> => server.fetchPage({ page: key[1], pageSize: key[2] }),
     { keepPreviousData: true },
   );
 
@@ -56,7 +56,7 @@ function PaginatedSwrGrid(): ReactNode {
 
   const onDataChange = useCallback(
     (next: readonly DemoRow[]) => {
-      void mutate({ rows: [...next], total: data?.total ?? server.total }, { revalidate: false });
+      void mutate({ rows: next, total: data?.total ?? server.total }, { revalidate: false });
     },
     [data?.total, mutate, server],
   );

@@ -31,6 +31,7 @@ export function OrdersGrid() {
   const orders = useQuery<Order[]>({
     queryKey: ["orders"],
     queryFn: () => fetch("/api/orders").then((response) => response.json()),
+    structuralSharing: false,
   });
   const save = useMutation({
     mutationFn: async (change: DataChange<Order>) => {
@@ -54,7 +55,7 @@ export function OrdersGrid() {
 }
 ```
 
-The grid shows each change at once, and `onDataChange` keeps the cache in step. If the request fails, the grid reverts the change and calls `onDataChange` again with the reverted rows. See [Revert or refetch after a save](/docs/save-server/save-revert).
+The grid shows each change at once, and `onDataChange` keeps the cache in step. `structuralSharing: false` makes the cache store `next` as it is. With structural sharing, React Query stores a copy, and the grid treats each change as new data. If the request fails, the grid reverts the change and calls `onDataChange` again with the reverted rows. See [Revert or refetch after a save](/docs/save-server/save-revert).
 
 Edits are server state. `onSave` sends each change, and `onDataChange` writes the cache. The invalidation then shows what the server holds. With SWR, call the `mutate` that `useSWR` returns in place of `invalidateQueries`.
 

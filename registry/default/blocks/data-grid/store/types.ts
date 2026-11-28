@@ -48,7 +48,8 @@ export type DataGridSyncProps<TData = unknown> = {
    * Controlled row array (React `value` semantics): the app owns it, and every mutation
    * (edit/paste/fill/delete/row-ops) shows at once and reaches it only through `onDataChange`. An
    * unstored change lasts until the next sync of `data` (a new `data` array, or a change of another
-   * view input such as `columns` or `sortState`) replaces it. Mutually exclusive with
+   * view input such as `columns` or `sortState`) replaces it. An unstored change that follows an
+   * earlier change before the app rendered it lasts until a new `data` array. Mutually exclusive with
    * `defaultData`; when both are given, `data` wins (dev-mode warns once). Omit `data` and pass
    * `defaultData` instead for the uncontrolled mode.
    */
