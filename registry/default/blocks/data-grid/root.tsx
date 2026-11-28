@@ -353,17 +353,20 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     isolation: "isolate",
   };
 
+  // Unmeasured (server HTML, hydration): the content box is clientWidth wide, so `100cqi` stands in for it (a `cqi` of the root counts its scrollbar).
+  // The intrinsic size keeps a shrink-to-fit root at the content width; the track keeps the scroll range.
+  const unmeasured = !dimensions.clientWidth;
   const contentStyle: CSSProperties = {
     position: "relative",
     display: "flow-root", // keeps the track's top margin inside this box
-    width: totalWidth,
     height: contentHeight,
-    minWidth: dimensions.clientWidth, minHeight: dimensions.clientHeight, overflowAnchor: "none",
+    ...(unmeasured ? { width: "100%", containerType: "inline-size", containIntrinsicInlineSize: `${totalWidth}px` } : { width: totalWidth, minWidth: dimensions.clientWidth }),
+    minHeight: dimensions.clientHeight, overflowAnchor: "none",
   };
 
   // In flow, never absolute or clipped: Firefox skips painting a sticky viewport in such a box. The margin stops at the last scroll position, so shrunken content cannot extend the range.
   const trackTop = "min(var(--grid-track-top, 0px), var(--grid-track-limit))";
-  const stickyTrackStyle: CSSProperties & Record<string, string> = { position: "relative", "--grid-track-top": "0px", marginTop: trackTop, height: `calc(100% - ${trackTop})`, "--grid-track-limit": `${Math.max(0, contentHeight - dimensions.clientHeight)}px` };
+  const stickyTrackStyle: CSSProperties & Record<string, string> = { position: "relative", "--grid-track-top": "0px", marginTop: trackTop, height: `calc(100% - ${trackTop})`, "--grid-track-limit": `${Math.max(0, contentHeight - dimensions.clientHeight)}px`, ...(unmeasured && { minWidth: `${totalWidth}px` }) };
 
   const viewportStyle: CSSProperties & Record<string, string | number> = {
     position: "sticky",
@@ -375,8 +378,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     overflow: "hidden",
     "--grid-track-top": "initial", "--grid-track-limit": "initial", // stops the track variables restyling the cells
     "--grid-row-height": `${rowHeight}px`,
-    "--grid-viewport-width": `${dimensions.clientWidth}px`,
-    "--grid-content-width": `${totalWidth}px`,
+    "--grid-viewport-width": unmeasured ? "100cqi" : `${dimensions.clientWidth}px`,
+    "--grid-content-width": layout.unmeasuredCss?.contentWidth ?? `${totalWidth}px`,
     // Sign of the horizontal scroll transform: grid tracks and inset-inline-* mirror under dir=rtl but `transform` stays physical,
     // so the transforms multiply the scroll offset by this and the per-tick scroll write is identical in both directions.
     "--grid-dir": directionSign(direction),
@@ -386,8 +389,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
     viewportStyle[`--grid-pin-left-${i}`] = `${leftOffsets[i]}px`;
     viewportStyle[`--grid-pin-right-${i}`] = `${rightOffsets[i]}px`;
-    viewportStyle[`--grid-track-left-${i}`] = `${lefts[i]}px`;
-    viewportStyle[`--grid-track-right-${i}`] = `${rights[i]}px`;
+    viewportStyle[`--grid-track-left-${i}`] = layout.unmeasuredCss?.trackLefts[i] ?? `${lefts[i]}px`;
+    viewportStyle[`--grid-track-right-${i}`] = layout.unmeasuredCss?.trackRights[i] ?? `${rights[i]}px`;
   });
 
   // Virtualized columns, in display order, with their real index preserved for grid placement.

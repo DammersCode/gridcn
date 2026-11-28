@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distributeFlexWidths, resolveColumnWidth } from "./resolve-column-width";
+import { distributeFlexWidths, flexShares, resolveColumnWidth } from "./resolve-column-width";
 
 describe("resolveColumnWidth", () => {
   it("uses the live override when present", () => {
@@ -48,6 +48,11 @@ describe("distributeFlexWidths", () => {
     expect(result[1]).toBe(result[2]);
   });
 
+  it("keeps every column at or below its maxWidth when the caps leave space free", () => {
+    expect(distributeFlexWidths([100, 300, 80], [undefined, 1, undefined], [Infinity, 700, 90], 1500)).toEqual([100, 700, 80]);
+    expect(distributeFlexWidths([100, 100], [1, 1], [150.5, 180], 1000)).toEqual([150, 180]);
+  });
+
   it("never shrinks a column below its base width", () => {
     const result = distributeFlexWidths([100, 100], [1, undefined], [Infinity, Infinity], 350);
     expect(result[1]).toBe(100);
@@ -71,5 +76,32 @@ describe("distributeFlexWidths", () => {
     expect(result[0]).toBe(100);
     expect(result[1]).toBe(100);
     expect(result[2]).toBe(300);
+  });
+});
+
+describe("flexShares", () => {
+  const expectSameWidths = (base: number[], flexes: (number | undefined)[], maxWidths: number[]) => {
+    const { shares, cap } = flexShares(base, flexes, maxWidths, base.map((_, i) => (i === base.length - 1 ? "end" : undefined)))!;
+    const total = base.reduce((a, b) => a + b, 0);
+    for (let available = 0; available <= 2000; available += 37) {
+      const measured = distributeFlexWidths(base, flexes, maxWidths, available);
+      const growth = Math.min(cap, Math.max(0, available - total));
+      base.forEach((width, i) => expect(Math.abs(width + shares[i]! * growth - measured[i]!)).toBeLessThan(1));
+    }
+  };
+
+  it("matches distributeFlexWidths within its rounding at every available width", () => {
+    expectSameWidths([100, 300, 120, 80], [1, 2, 0.5, undefined], [Infinity, Infinity, Infinity, Infinity]);
+  });
+
+  it("caps a single growing column at its maxWidth like distributeFlexWidths", () => {
+    expectSameWidths([100, 300, 80], [undefined, 1, undefined], [Infinity, 700, 90]);
+  });
+
+  it("is null when no column grows, a growing column has a pin, or several grow and one has a maxWidth", () => {
+    expect(flexShares([100, 100], [undefined, 0], [Infinity, Infinity], [undefined, undefined])).toBeNull();
+    expect(flexShares([100, 100], [1, 1], [400, Infinity], [undefined, undefined])).toBeNull();
+    expect(flexShares([100, 100], [1, undefined], [Infinity, Infinity], ["start", undefined])).toBeNull();
+    expect(flexShares([100, 100], [1, undefined], [Infinity, 200], [undefined, "end"])).toEqual({ shares: [1, 0], cap: Infinity });
   });
 });
