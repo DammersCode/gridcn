@@ -864,6 +864,32 @@ describe("multiplayer presence: rect budget (maxRects / onExcessRects)", () => {
     expect(onExcess).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it("sends a rejecting onExcessRects to console.error, like its throw", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    let setPresenceHighlights: ReturnType<typeof useDataGridPresence>["setPresenceHighlights"] | null = null;
+    function Harness() {
+      const { plugin, setPresenceHighlights: setHighlights } = useDataGridPresence({ maxRects: 1, onExcessRects: () => Promise.reject(new Error("consumer bug")) });
+      setPresenceHighlights = setHighlights;
+      return (
+        <DataGridProvider data={makeRows(5)} columns={columns} getRowId={(r) => r.id} plugins={[plugin]}>
+          <DataGridRoot aria-label="Test">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    render(<Harness />);
+    act(() => {
+      setPresenceHighlights!([{ id: "big", color: "#f00", rowIds: ["0", "2"], columnIds: ["name", "qty"] }]);
+    });
+    await act(async () => {});
+    expect(error).toHaveBeenCalledWith("[data-grid-presence] onExcessRects threw", expect.objectContaining({ message: "consumer bug" }));
+    warn.mockRestore();
+    error.mockRestore();
+  });
 });
 
 /** Captures `actions` from inside the provider tree — used to drive filter changes for the rowId-filtered-out test. */

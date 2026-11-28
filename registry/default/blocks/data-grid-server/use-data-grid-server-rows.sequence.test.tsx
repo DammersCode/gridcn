@@ -284,6 +284,13 @@ describe("scroll mode, sequential: errors and retry", () => {
     await settled(result);
     expect(result.current.gridProps.data[3]).toEqual({ id: "r3" });
   });
+
+  it("a rejecting onLoaded goes to console.error, like its throw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = mount(keyset(25), { onLoaded: () => Promise.reject(new Error("consumer bug")) });
+    await settled(result);
+    await waitFor(() => expect(error).toHaveBeenCalledWith("[data-grid-server] onLoaded threw", expect.objectContaining({ message: "consumer bug" })));
+  });
 });
 
 describe("scroll mode, sequential: spec, aborts, and races", () => {

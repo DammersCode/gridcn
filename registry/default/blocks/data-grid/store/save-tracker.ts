@@ -3,7 +3,7 @@ import { isThenable } from "./async-gate";
 import { buildRollback } from "../interaction/rollback";
 import { createWarnOnce, warnDev } from "../is-dev";
 import type { DataWriteContext } from "./data-write";
-import { EMPTY_SAVE_STATUS, readRejections, refusedOps, reportCallbackError, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
+import { callIsolated, EMPTY_SAVE_STATUS, readRejections, refusedOps, reportCallbackError, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
 
@@ -307,11 +307,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         publishSaveStatus();
         const onSaveRejected = get().onSaveRejected;
         if (!onSaveRejected) return;
-        try {
-          onSaveRejected({ change, rejected, error: failed ? error : null, reverted });
-        } catch (callbackError) {
-          reportCallbackError("onSaveRejected threw:", callbackError);
-        }
+        callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
       };
       if (waiting.length === 0) {
         finish();

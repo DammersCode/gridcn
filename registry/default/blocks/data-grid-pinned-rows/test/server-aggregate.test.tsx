@@ -245,6 +245,21 @@ describe("DataGridServerAggregateReporter", () => {
       logged.mockRestore();
     }
   });
+
+  it("sends a rejecting onChange to console.error, like its throw", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(
+        <DataGrid data={data} columns={columns} getRowId={(r) => r.id}>
+          <DataGridServerAggregateReporter debounceMs={0} fetchAggregates={() => new Promise(() => {})} onChange={() => Promise.reject(new Error("consumer bug"))} />
+        </DataGrid>,
+      );
+      await act(async () => {});
+      expect(logged).toHaveBeenCalledWith("[data-grid-pinned-rows] onChange threw", expect.objectContaining({ message: "consumer bug" }));
+    } finally {
+      logged.mockRestore();
+    }
+  });
 });
 
 describe("useDataGridServerAggregate with a __proto__ column id", () => {

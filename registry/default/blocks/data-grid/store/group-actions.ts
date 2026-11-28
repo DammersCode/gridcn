@@ -93,9 +93,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     const s = get();
     const groupBy = normalizeGroupBy(requested, s.columns);
     if (sameGroupBy(groupBy, requestedGroupByOf(s))) return;
-    const resetPage = () => {
-      if (s.pageSize !== null && s.page !== 1) s.onPageChange?.(1);
-    };
+    const resetPage = () => s.pageSize !== null && s.page !== 1 && s.onPageChange?.(1);
     // A pivot needs groupBy, so the last ungroup turns it off too.
     const pivotOff = groupBy.length === 0 && s.pivotColumnIds.length > 0 ? { columnIds: NO_PIVOT } : null;
     const emitPivotOff = () => pivotOff && s.onPivotChange?.(pivotOff);
@@ -119,9 +117,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     set((s2) => regroup(s2, s2.groupBy, pivotColumnIds));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, pivotColumnIds };
     if (s.pivotControlled) rememberEmitted(memory.group.pivotEcho, emitted);
-    emitAfterWrites(dataWrite, () => s.onPivotChange?.(emitted), () => {
-      if (s.pageSize !== null && s.page !== 1) s.onPageChange?.(1);
-    });
+    emitAfterWrites(dataWrite, () => s.onPivotChange?.(emitted), () => s.pageSize !== null && s.page !== 1 && s.onPageChange?.(1));
   };
 
   const commitExpanded = (requested: ExpandedState): void => {

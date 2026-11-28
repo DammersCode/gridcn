@@ -160,6 +160,19 @@ describe("undo over rows that are not loaded", () => {
     expect(h.announcement()).toMatchObject({ kind: "historyBlocked" });
     error.mockRestore();
   });
+
+  it("sends a rejecting onSkip to console.error, like its throw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = setup({ onSkip: () => Promise.reject(new Error("boom")) }, { getRowId: holeTolerantRowId as never });
+    const prev = initialRows[1]!;
+    h.commit(editChange("b", { ...prev, name: "Bobby" }, prev));
+    h.swapData(sparseWithout(1));
+
+    act(() => h.history().undo());
+    await act(async () => {});
+    expect(error).toHaveBeenCalledWith("[data-grid-history] onSkip threw:", expect.objectContaining({ message: "boom" }));
+    error.mockRestore();
+  });
 });
 
 describe("undo and redo over a server page", () => {

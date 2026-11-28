@@ -8,7 +8,7 @@ import {
   useDataGridSearchText,
   useDataGridSortState,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isDev, isThenable, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   MAX_DOCUMENT_LENGTH,
   MAX_VIEW_FILE_LENGTH,
@@ -101,10 +101,12 @@ export type UseDataGridViewsResult = {
 /** Calls a consumer callback; a throw must not break the hook. */
 function callSafely<T>(callback: ((arg: T) => void) | undefined, arg: T): void {
   if (!callback) return;
+  const report = (cause: unknown) => console.error("[data-grid-views] a callback threw", cause);
   try {
-    callback(arg);
+    const result: unknown = callback(arg);
+    if (isThenable(result)) void result.then(undefined, report);
   } catch (cause) {
-    console.error("[data-grid-views] a callback threw", cause);
+    report(cause);
   }
 }
 

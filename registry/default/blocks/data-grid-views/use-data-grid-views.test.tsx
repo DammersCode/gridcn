@@ -459,6 +459,16 @@ describe("useDataGridViews", () => {
     expect(probe.current!.sort).toEqual([]);
   });
 
+  it("sends a rejecting onValueChange to console.error, like its throw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { probe } = setup({ storage: createMemoryViewsStorage(seeded()), value: null, onValueChange: () => Promise.reject(new Error("consumer bug")) });
+    await ready(probe);
+    act(() => probe.current!.views.selectView("a"));
+    await act(async () => {});
+    expect(error).toHaveBeenCalledWith("[data-grid-views] a callback threw", expect.objectContaining({ message: "consumer bug" }));
+    error.mockRestore();
+  });
+
   it("does not load a document in an unknown format and keeps it from being overwritten", async () => {
     const save = vi.fn();
     const storage: DataGridViewsStorage = { load: () => ({ version: 9, views: [] }), save };

@@ -367,10 +367,12 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     aborted: (gate, reason) => {
       const onGateAborted = store.getState().onGateAborted;
       if (onGateAborted) {
+        const report = (error: unknown) => console.error("[data-grid] onGateAborted threw:", error);
         try {
-          onGateAborted({ gate, reason });
+          const result: unknown = onGateAborted({ gate, reason });
+          if (isThenable(result)) void result.then(undefined, report);
         } catch (error) {
-          console.error("[data-grid] onGateAborted threw:", error);
+          report(error);
         }
       }
     },
@@ -1367,9 +1369,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           if (!s.pageSizeControlled || !s.pageControlled) {
             set((s2) => rebuildPageView(s2, s2.pageControlled ? s2.page : 1, s2.pageSizeControlled ? s2.pageSize : null));
           }
-          emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(null), () => {
-            if (s.page !== 1) s.onPageChange?.(1);
-          });
+          emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(null), () => s.page !== 1 && s.onPageChange?.(1));
           return;
         }
         if (!Number.isFinite(pageSize) || pageSize < 1) return;
@@ -1380,9 +1380,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.pageSizeControlled || !s.pageControlled) {
           set((s2) => rebuildPageView(s2, s2.pageControlled ? s2.page : page, s2.pageSizeControlled ? s2.pageSize : size));
         }
-        emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(size), () => {
-          if (page !== s.page) s.onPageChange?.(page);
-        });
+        emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(size), () => page !== s.page && s.onPageChange?.(page));
       },
       setSorts(sorts) {
         commitSorts(get(), sorts);
@@ -1409,9 +1407,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             };
           });
         }
-        emitAfterWrites(dataWrite, () => s.onFilterChange?.(withIds), () => {
-          if (resetPage) s.onPageChange?.(1);
-        });
+        emitAfterWrites(dataWrite, () => s.onFilterChange?.(withIds), () => resetPage && s.onPageChange?.(1));
       },
       setFilterJoin(join) {
         const s = get();
@@ -1434,9 +1430,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             };
           });
         }
-        emitAfterWrites(dataWrite, () => s.onFilterJoinChange?.(next), () => {
-          if (resetPage) s.onPageChange?.(1);
-        });
+        emitAfterWrites(dataWrite, () => s.onFilterJoinChange?.(next), () => resetPage && s.onPageChange?.(1));
       },
       setSearch(text, options) {
         const s = get();

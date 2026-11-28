@@ -20,7 +20,7 @@ import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
 import type { GateRun, GateTracker } from "./gate-signal";
 import { createSaveTracker } from "./save-tracker";
-import { reportCallbackError, type SaveAck } from "./write-ack";
+import { callIsolated, type SaveAck } from "./write-ack";
 import { withMoveNeighbors } from "./move-neighbors";
 import { NO_REMEMBERED_ROWS, withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { applyChange } from "../interaction/history";
@@ -86,7 +86,7 @@ export type DataWriteContext = {
   /** Dev-warns at most once per grid that a write reached controlled `data` with no `onDataChange` or `onSave`. */
   warnedUnreceivedWrite: boolean;
   /** `onDataChange` calls waiting for the outermost write to return; see {@link writeThenEmit}. */
-  pendingEmits: (() => void)[];
+  pendingEmits: (() => unknown)[];
   /** How many {@link writeThenEmit} writes are running, nested through store subscribers. */
   writeDepth: number;
   /** The grid's imperative handle, handed to plugin `onDataChange` observers; set at store creation, before any write can run. */
@@ -153,11 +153,7 @@ export function writeThenEmit(
   const observers = s.plugins.observers;
   const pluginApi = ctx.pluginApi;
   ctx.pendingEmits.push(() => {
-    try {
-      onDataChange?.(next, change);
-    } catch (error) {
-      reportCallbackError("onDataChange threw:", error);
-    }
+    callIsolated("onDataChange threw:", () => onDataChange?.(next, change));
     if (onSave) {
       const controller = new AbortController();
       try {
@@ -169,13 +165,7 @@ export function writeThenEmit(
     }
     if (observers.length > 0 && pluginApi) {
       const observerCtx = { api: pluginApi };
-      for (const observer of observers) {
-        try {
-          observer(next, change, observerCtx);
-        } catch (error) {
-          reportCallbackError("a plugin onDataChange observer threw; the change was applied and the remaining observers still run", error);
-        }
-      }
+      for (const observer of observers) callIsolated("a plugin onDataChange observer threw; the change was applied and the remaining observers still run", () => observer(next, change, observerCtx));
     }
   });
   ctx.writeDepth += 1;
@@ -188,12 +178,8 @@ export function writeThenEmit(
 }
 
 /** Runs a store listener's consumer callback; a throw logs, since a throw inside a store listener skips the store's other listeners. */
-export function emitFromListener(label: string, emit: () => void): void {
-  try {
-    emit();
-  } catch (error) {
-    reportCallbackError(`${label} threw:`, error);
-  }
+export function emitFromListener(label: string, emit: () => unknown): void {
+  callIsolated(`${label} threw:`, emit);
 }
 
 /** Most patches (and, for a delete, row ids) that one `"stream"` call takes. Patches past it skip with reason `"limit"`; delete ids past it drop with a dev warning. */
@@ -206,20 +192,14 @@ const STREAM_REJECTION_SCAN_LIMIT = 16;
 const HELD_GESTURE_SOURCES: ReadonlySet<DataChange<unknown>["source"]> = new Set(["paste", "fill", "cut", "delete", "replace", "row-operation", "history", "import"]);
 
 /** Queues `emits` behind the pending emits; runs the queue at once when no store write is in progress. */
-export function emitAfterWrites(ctx: DataWriteContext, ...emits: (() => void)[]): void {
+export function emitAfterWrites(ctx: DataWriteContext, ...emits: (() => unknown)[]): void {
   ctx.pendingEmits.push(...emits);
   if (ctx.writeDepth === 0) flushEmits(ctx);
 }
 
 /** Delivers every queued emit even when one throws; a throw goes to `reportCallbackError`. */
 function flushEmits(ctx: DataWriteContext): void {
-  for (let emit = ctx.pendingEmits.shift(); emit; emit = ctx.pendingEmits.shift()) {
-    try {
-      emit();
-    } catch (error) {
-      reportCallbackError("a callback threw:", error);
-    }
-  }
+  for (let emit = ctx.pendingEmits.shift(); emit; emit = ctx.pendingEmits.shift()) callIsolated("a callback threw:", emit);
 }
 
 /**
