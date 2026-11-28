@@ -350,7 +350,15 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     warnDev(`checkedRowsLifetime="across-filters" falls back to "until-cleared" ${reason}`);
   };
   // `rowId -> dataIndex` for updateCells: row moves invalidate it, value patches keep it warm.
-  const rowIndexCache = createRowIndexCache();
+  // A tree warns on its own duplicate ids; the store is not readable until createStore returns.
+  let isTree = () => init.getParentId !== undefined;
+  const rowIndexCache = createRowIndexCache(
+    isDev()
+      ? (rowId) => {
+          if (!isTree()) warnStoreOnce("duplicate row id", `getRowId returned the same id "${rowId}" for more than one row, so a write by that id changes only the first of those rows. Return a unique id for every row.`);
+        }
+      : undefined,
+  );
   const announceChecked = (s: DataGridStoreState, next: Parameters<typeof checkedChange>[1]) =>
     checkedChange(s, next, () => rowIndexCache.resolve(s.data, s.getRowId));
   const flashExpiry = new Map<string, number>();
@@ -1552,5 +1560,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const loaded = loadedRowCount(view, state.data);
     store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "results", loaded, loaded < view.length) });
   });
+  isTree = () => store.getState().getParentId !== undefined;
   return store;
 }
