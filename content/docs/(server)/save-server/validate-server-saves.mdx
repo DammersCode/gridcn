@@ -15,7 +15,7 @@ aliases: ["validatechange", "save route", "write validation", "not-found", "quer
 3. Pass `query.save(apply)` and the session as `context` to `handleGridRequest`.
 4. In `onSave`, post `{ ops: change.ops }` and return the answer.
 
-The route writes to your database, so it must authenticate the request. `ordersQuery` sets `rowScope`, as in [Limit rows to a tenant](/docs/data-modes/query-layer#row-scope). The session reaches `rowScope` and the second argument of `apply` as `context`.
+The route writes to your database, so it must authenticate the request. `ordersQuery` sets `rowScope`, as in [Limit rows to a tenant](/docs/data-modes/query-layer#row-scope). `rowScope` receives the session, and `apply` receives it as `context` in its second argument.
 
 This route saves the changes of an orders grid with Drizzle on PostgreSQL, through a driver with async transactions:
 
