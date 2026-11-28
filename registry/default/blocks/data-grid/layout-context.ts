@@ -2,7 +2,7 @@ import { createContext, use, useMemo, type CSSProperties, type ReactElement, typ
 import type { GroupLabelCtx } from "./group-types";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
 import { useDataGridColumnWidths, useDataGridRowMarkers, type AnyColumnDef } from "./store";
-import { resolveColumnWidth, distributeFlexWidths } from "./columns/resolve-column-width";
+import { resolveColumnWidth, distributeFlexWidths, flexShares } from "./columns/resolve-column-width";
 import { encodeTemplate } from "./columns/column-format-helpers";
 import { pinLeftOffsets, pinRightOffsets } from "./columns/pin-offsets";
 import type { ColumnGroupModel, HeaderSegment } from "./columns/column-groups";
@@ -48,13 +48,33 @@ export type GridColumnLayout = {
   totalWidth: number;
   /** 0 when `rowMarkers` is 'none' — no marker track is added. */
   markerWidth: number;
+  /** Set before the viewport is measured while flex columns grow: the track edges and content width as CSS lengths that grow with the client width (`100cqi` of the content box), like `template`. */
+  unmeasuredCss?: { trackLefts: string[]; trackRights: string[]; contentWidth: string };
 };
+
+/** The template and track edges as CSS that grows each column by its share of the leftover client width. */
+function unmeasuredFlexLayout(widths: number[], shares: number[], markerWidth: number): { template: string; css: NonNullable<GridColumnLayout["unmeasuredCss"]> } {
+  const total = widths.reduce((a, b) => a + b, 0) + markerWidth;
+  const length = (px: number, share: number) => (share === 0 ? `${px}px` : `calc(${px}px + max(0px, 100cqi - ${total}px) * ${share})`);
+  const lefts = trackLefts(widths);
+  const shareLefts = trackLefts(shares);
+  // shares, lefts, and shareLefts have one entry per column
+  const tracks = widths.map((width, i) => length(width, shares[i]!));
+  return {
+    template: (markerWidth > 0 ? [`${markerWidth}px`, ...tracks] : tracks).join(" "),
+    css: {
+      trackLefts: lefts.map((left, i) => length(left + markerWidth, shareLefts[i]!)),
+      trackRights: lefts.map((left, i) => length(left + markerWidth + widths[i]!, shareLefts[i]! + shares[i]!)),
+      contentWidth: `max(100cqi, ${total}px)`,
+    },
+  };
+}
 
 /**
  * Computes shared column layout (widths, pin offsets, grid-template string) from live width
  * overrides. `availableWidth` is the viewport's clientWidth (excludes the scrollbar) used to
- * distribute `flex` leftover space; 0 on first render/SSR before measurement, which correctly
- * bails flex distribution to base widths until the real measurement lands.
+ * distribute `flex` leftover space; 0 on first render/SSR before measurement, where CSS grows the
+ * flex columns instead (`unmeasuredCss`), or base widths hold when CSS cannot follow (`flexShares`).
  */
 export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number): GridColumnLayout {
   const ids = useMemo(() => columns.map((c) => c.id), [columns]);
@@ -70,9 +90,12 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
     const widths = distributeFlexWidths(baseWidths, flexes, maxWidths, Math.max(0, availableWidth - mWidth));
     const pins = columns.map((c) => c.pin);
     const lefts = trackLefts(widths).map((l) => l + mWidth);
+    const shares = availableWidth > 0 ? null : flexShares(flexes, maxWidths, pins);
+    const unmeasured = shares && unmeasuredFlexLayout(widths, shares, mWidth);
     const dataTemplate = encodeTemplate(widths);
     return {
-      template: mWidth > 0 ? `${mWidth}px ${dataTemplate}` : dataTemplate,
+      template: unmeasured?.template ?? (mWidth > 0 ? `${mWidth}px ${dataTemplate}` : dataTemplate),
+      ...(unmeasured && { unmeasuredCss: unmeasured.css }),
       // the marker column is always pinned-left before any pinned data column, so every
       // pin-left offset shifts by its width; pin-right is unaffected (marker never pins right).
       leftOffsets: pinLeftOffsets(widths, pins).map((o) => o + mWidth),

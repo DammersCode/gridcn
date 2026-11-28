@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distributeFlexWidths, resolveColumnWidth } from "./resolve-column-width";
+import { distributeFlexWidths, flexShares, resolveColumnWidth } from "./resolve-column-width";
 
 describe("resolveColumnWidth", () => {
   it("uses the live override when present", () => {
@@ -71,5 +71,26 @@ describe("distributeFlexWidths", () => {
     expect(result[0]).toBe(100);
     expect(result[1]).toBe(100);
     expect(result[2]).toBe(300);
+  });
+});
+
+describe("flexShares", () => {
+  it("matches distributeFlexWidths within its rounding at every available width", () => {
+    const base = [100, 300, 80, 120];
+    const flexes = [1, 2, undefined, 0.5];
+    const maxWidths = base.map(() => Infinity);
+    const shares = flexShares(flexes, maxWidths, [undefined, undefined, "end", undefined])!;
+    const total = base.reduce((a, b) => a + b, 0);
+    for (let available = 0; available <= 2000; available += 37) {
+      const measured = distributeFlexWidths(base, flexes, maxWidths, available);
+      base.forEach((width, i) => expect(Math.abs(width + shares[i]! * Math.max(0, available - total) - measured[i]!)).toBeLessThan(1));
+    }
+  });
+
+  it("is null when no column grows, or a growing column has a maxWidth or a pin", () => {
+    expect(flexShares([undefined, 0], [Infinity, Infinity], [undefined, undefined])).toBeNull();
+    expect(flexShares([1, undefined], [400, Infinity], [undefined, undefined])).toBeNull();
+    expect(flexShares([1, undefined], [Infinity, Infinity], ["start", undefined])).toBeNull();
+    expect(flexShares([1, undefined], [Infinity, 200], [undefined, "end"])).toEqual([1, 0]);
   });
 });

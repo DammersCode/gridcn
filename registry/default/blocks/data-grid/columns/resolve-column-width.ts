@@ -26,6 +26,22 @@ export function clampColumnWidth(column: AnyColumnDef, width: number): number {
 }
 
 /**
+ * Each column's share of the leftover space, so `base + share * leftover` matches {@link distributeFlexWidths}
+ * up to its whole-px rounding: lets CSS grow the flex columns before the viewport is measured. Null when no
+ * column grows, or when CSS cannot follow the result: a growing column with a finite `maxWidth` or a pin.
+ */
+export function flexShares(flexes: (number | undefined)[], maxWidths: number[], pins: (AnyColumnDef["pin"] | undefined)[]): number[] | null {
+  let total = 0;
+  for (let i = 0; i < flexes.length; i++) {
+    const flex = flexes[i];
+    if (flex === undefined || flex <= 0) continue;
+    if (Number.isFinite(maxWidths[i]) || pins[i]) return null;
+    total += flex;
+  }
+  return total > 0 ? flexes.map((flex) => (flex !== undefined && flex > 0 ? flex / total : 0)) : null;
+}
+
+/**
  * Grows `baseWidths` to fill positive leftover viewport space, proportional to `flexes`
  * (standard flexbox grow resolution: distribute leftover proportionally, clamp at maxWidth,
  * drop clamped columns from the active set and redistribute their unused share among the rest,

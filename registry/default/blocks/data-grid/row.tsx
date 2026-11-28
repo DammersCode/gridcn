@@ -13,6 +13,7 @@ import { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-met
 import { useDataGridDetailCellMeta, type DetailCellMeta } from "./rows/detail-toggle";
 import type { GridColumnLayout, MarkerCellRenderer, RenderedColumn } from "./layout-context";
 import type { RowMarkersMode } from "./types";
+import { dataHeightOf } from "./virtualization/row-geometry";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
 
 export type DataGridRowProps = {
@@ -88,6 +89,11 @@ export const DataGridRow = memo(function DataGridRow({
   const row = useDataGridRow(viewRowIndex);
   // context only, no store subscription: the mark changes with the row object, which already re-renders the row
   const storeApi = useDataGridStoreApi();
+  // Mount-time data part of a shared detail track, so the server HTML has it; body.tsx rewrites it imperatively.
+  const [initialDataHeight] = useState(() => {
+    const geometry = storeApi.getState().rowGeometry;
+    return geometry.detailOf(viewRowIndex) > 0 ? dataHeightOf(geometry, viewRowIndex) : 0;
+  });
   // ONE subscription for the whole row's interactive cell state (not one per cell). Referentially
   // stable across ticks that don't touch this row (see useDataGridRowCellState's comparator), so
   // this memoized row only re-renders when its own active/editing/search/selection state changed.
@@ -123,6 +129,7 @@ export const DataGridRow = memo(function DataGridRow({
         gridColumn: "1 / -1",
         // Mount-time line only; body.tsx rewrites it imperatively (see doc comment above).
         gridRowStart: initialGridLine,
+        ...(initialDataHeight > 0 && { height: initialDataHeight, alignSelf: "start" }),
       }}
     >
       {rowMarkers !== "none" && (

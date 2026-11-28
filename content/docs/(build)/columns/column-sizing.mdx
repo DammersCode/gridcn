@@ -161,6 +161,8 @@ export const columns = defineColumns<Row>()([
 
 Here `email` grows twice as fast as `name`, and `age` stays at 80 px. `maxWidth` caps the growth, and the other flex columns take the unused share. A flex column never gets narrower than its `width`.
 
+The server HTML already shows the flex widths, so the columns do not move when the page loads. When a flex column has a `maxWidth` or a `pin`, the columns keep their `width` in the server HTML. They grow when the grid measures its box in the browser.
+
 A flex column that the user resizes keeps the new width and leaves the flex share. An autosize pass stores the width of each column whose width it changes, so it also fixes a flex column. Pass `columnIds` to leave the flex columns out. `resetColumnWidth` puts a column back.
 
 ## Server mode
