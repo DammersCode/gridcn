@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-text-url-demo",
+  "title": "Data Grid Text URL Demo",
+  "author": "gridcn",
+  "description": "A text column, a url column with short link text and one unsafe value, and a longText column with a textarea editor.",
+  "registryDependencies": [
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-text-url-demo.tsx",
+      "content": "\"use client\";\n\nimport { useState, type ReactNode } from \"react\";\nimport { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\n\ntype Page = { id: string; title: string; site: string | null; notes: string };\n\nexport const textUrlDemoColumns = defineColumns<Page>()([\n  { id: \"title\", header: \"Title\", accessorKey: \"title\", type: \"text\", width: 140, flex: 1 },\n  {\n    id: \"site\",\n    header: \"Site\",\n    accessorKey: \"site\",\n    type: \"url\",\n    options: { label: (url) => url.replace(/^https?:\\/\\//, \"\") },\n    width: 170,\n  },\n  {\n    id: \"notes\",\n    header: \"Notes\",\n    accessorKey: \"notes\",\n    type: \"longText\",\n    options: { maxLength: 2000, placeholder: \"Add a note\" },\n    width: 200,\n    flex: 1,\n  },\n]);\n\nconst INITIAL: Page[] = [\n  { id: \"p1\", title: \"Home\", site: \"https://example.com\", notes: \"Hero text\\nNew photo\\nCheck the footer links\" },\n  { id: \"p2\", title: \"Pricing\", site: \"https://example.com/pricing\", notes: \"Add the yearly plan\" },\n  { id: \"p3\", title: \"Contact\", site: \"mailto:hello@example.com\", notes: \"\" },\n  { id: \"p4\", title: \"Old campaign\", site: \"javascript:alert(1)\", notes: \"This value is not a safe link\" },\n];\n\n/**\n * Press Enter on a Notes cell to open the textarea, and Shift+Enter in it for a line break. Press Alt+Enter on a Site cell to open the link. The javascript: value of Old campaign shows as plain text.\n */\nexport default function DataGridTextUrlDemo(): ReactNode {\n  const [data, setData] = useState<readonly Page[]>(INITIAL);\n  return (\n    <div className=\"h-[220px] w-full overflow-hidden rounded-md border border-border\">\n      <DataGridProvider data={data} onDataChange={setData} columns={textUrlDemoColumns} getRowId={(row) => row.id}>\n        <DataGridRoot className=\"h-full rounded-none border-none\">\n          <DataGridHeader />\n          <DataGridBody />\n        </DataGridRoot>\n      </DataGridProvider>\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-text-url-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}
