@@ -3762,7 +3762,7 @@
           ]
         }
       },
-      "doc": "/docs/editing-cells/lookup-cell"
+      "doc": "/docs/cell-types/lookup-cell"
     },
     {
       "id": "multi-select-cell",
@@ -3816,7 +3816,7 @@
           ]
         }
       },
-      "doc": "/docs/editing-cells/multi-select-cell"
+      "doc": "/docs/cell-types/multi-select-cell"
     },
     {
       "id": "server-query",
@@ -3931,7 +3931,7 @@
           ]
         }
       },
-      "doc": "/docs/editing-cells/date-time-cell"
+      "doc": "/docs/cell-types/date-time-cell"
     }
   ]
 }

@@ -1,0 +1,14 @@
+{
+  "title": "Cell types",
+  "icon": "Shapes",
+  "pages": [
+    "built-cell-types",
+    "text-long-text-url",
+    "number-currency-percent",
+    "select-checkbox",
+    "date-cell",
+    "date-time-cell",
+    "multi-select-cell",
+    "lookup-cell"
+  ]
+}

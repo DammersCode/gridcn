@@ -3,11 +3,6 @@
   "icon": "SquarePen",
   "pages": [
     "editable-columns",
-    "built-cell-types",
-    "lookup-cell",
-    "multi-select-cell",
-    "date-time-cell",
-    "number-currency-percent",
     "validation",
     "validate-rows-cross-field",
     "cancel-async-gates",
