@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { render } from "vitest-browser-react";
+import { DataGrid, type ColumnDef, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { multiSelectCellType } from "../multi-select-cell-type";
+import type { MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
+import "@/app/global.css";
+
+type Row = { id: string; tags: MultiSelectValue };
+
+const labels = ["Accessibility", "Backend", "Documentation", "Performance", "Security"];
+const rows: Row[] = [
+  { id: "r1", tags: labels },
+  { id: "r2", tags: ["Accessibility"] },
+];
+
+const columnsOf = (options: MultiSelectOptions): readonly ColumnDef<Row, unknown>[] => [{ id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options, width: 240 }];
+
+async function setup(options: MultiSelectOptions = { choices: labels }) {
+  const apiRef: { current: DataGridApi<Row> | null } = { current: null };
+  await render(
+    <div style={{ width: 900, height: 300 }}>
+      <DataGrid ref={apiRef} defaultData={rows} columns={columnsOf(options)} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+    </div>,
+  );
+  return { resize: (width: number) => apiRef.current!.store.getState().actions.setColumnWidth("tags", width) };
+}
+
+const cell = (row = 0) => document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="tags"]')[row]!;
+const chips = (row = 0) => [...cell(row).querySelectorAll<HTMLElement>('[data-slot="choice-chip"]')];
+const more = () => cell().querySelector<HTMLElement>('[data-slot="chip-overflow"]');
+const truncated = (chip: HTMLElement) => chip.querySelector("bdi")!.scrollWidth > chip.querySelector("bdi")!.clientWidth;
+
+/** Every shown chip is whole and inside the cell, and `+N` counts the rest. */
+async function expectWholeChips(count: number) {
+  await expect.poll(() => chips().length).toBe(count);
+  expect(chips().map(truncated)).toEqual(chips().map(() => false));
+  const edge = cell().getBoundingClientRect().right;
+  for (const el of [...chips(), ...(more() ? [more()!] : [])]) expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
+  expect(more()?.textContent ?? null).toBe(count < labels.length ? `+${labels.length - count}` : null);
+  expect(cell().querySelector(".sr-only")?.textContent ?? "").toBe(labels.slice(count).join(", "));
+}
+
+describe("multiSelect chips fit the column", () => {
+  afterEach(() => {
+    document.documentElement.style.removeProperty("--radius");
+    document.documentElement.style.removeProperty("font-size");
+  });
+
+  it.each([
+    ["the default theme", "", ""],
+    ["a round theme with a larger base font", "1rem", "20px"],
+  ])("keeps whole chips and counts the rest as the column resizes, in %s", async (_name, radius, fontSize) => {
+    if (radius) document.documentElement.style.setProperty("--radius", radius);
+    if (fontSize) document.documentElement.style.fontSize = fontSize;
+    const { resize } = await setup();
+
+    resize(800);
+    await expectWholeChips(labels.length);
+    const widths = chips().map((chip) => chip.getBoundingClientRect().width);
+
+    resize(320);
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    const narrow = chips().length;
+    expect(narrow).toBeGreaterThanOrEqual(1);
+    await expectWholeChips(narrow);
+    expect(chips().map((chip) => chip.getBoundingClientRect().width)).toEqual(widths.slice(0, narrow));
+
+    resize(800);
+    await expectWholeChips(labels.length);
+  });
+
+  it("shortens only a lone chip that does not fit", async () => {
+    const { resize } = await setup();
+    resize(80);
+    await expect.poll(() => chips().length).toBe(1);
+    expect(truncated(chips()[0]!)).toBe(true);
+    expect(more()?.textContent).toBe("+4");
+    expect(more()!.getBoundingClientRect().right).toBeLessThanOrEqual(cell().getBoundingClientRect().right);
+  });
+
+  it("follows a flex column when only the grid gets narrower", async () => {
+    await render(
+      <div data-testid="frame" style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, flex: 1 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>,
+    );
+    await expectWholeChips(labels.length);
+    document.querySelector<HTMLElement>('[data-testid="frame"]')!.style.width = "320px";
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    await expectWholeChips(chips().length);
+  });
+
+  it("shows at most maxChips, also in a wide column", async () => {
+    const { resize } = await setup({ choices: labels, maxChips: 2 });
+    resize(800);
+    await expectWholeChips(2);
+  });
+});

@@ -13,8 +13,7 @@ const columns = defineColumns<Ticket>()([
     header: "Labels",
     accessorKey: "labels",
     type: "multiSelect",
-    width: 260,
-    flex: 2,
+    width: 220,
     options: {
       choices: [
         { value: "bug", label: "Bug", color: "var(--chart-1)" },
@@ -30,13 +29,13 @@ const columns = defineColumns<Ticket>()([
 const INITIAL: Ticket[] = [
   { id: "t1", title: "Login button overlaps", labels: ["bug", "ui"] },
   { id: "t2", title: "Export to PDF", labels: ["feature"] },
-  { id: "t3", title: "Slow first paint", labels: ["bug", "docs", "ui", "perf"] },
+  { id: "t3", title: "Slow first paint", labels: ["bug", "feature", "docs", "ui", "perf"] },
   { id: "t4", title: "Write the setup guide", labels: [] },
 ];
 
 /**
  * A `multiSelect` column: double-click or press Enter on a Labels cell, type to filter, press Enter or click to check a label, and press
- * Enter again to save. The third row shows three chips and "+1". Copy a cell and paste it into another to copy its labels.
+ * Enter again to save. The third row counts the labels that do not fit as "+N": drag the edge of the Labels column to see more or fewer. Copy a cell and paste it into another to copy its labels.
  */
 export default function DataGridMultiSelectDemo(): ReactNode {
   const [data, setData] = useState<readonly Ticket[]>(INITIAL);

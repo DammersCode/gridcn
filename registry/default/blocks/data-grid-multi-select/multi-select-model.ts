@@ -7,7 +7,7 @@ export type MultiSelectLabels = {
   noResults: string;
   /** Receives the number of checked values. */
   selectedCount: (count: number) => string;
-  /** The indicator after `maxChips`; receives the number of values the cell hides. Default `+n`. */
+  /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. */
   moreCount: (count: number) => string;
 };
 
@@ -15,7 +15,7 @@ export type MultiSelectLabels = {
 export type MultiSelectOptions = {
   /** Same shape as `select` choices, `color` included. The cell stores choice values. Pass a new array to change them. */
   choices: GridCellTypes["select"]["options"]["choices"];
-  /** Chips shown before "+N"; default 3. */
+  /** The most chips a cell shows. Without it, the cell shows every chip that fits whole, then "+N". */
   maxChips?: number;
   labels?: Partial<MultiSelectLabels>;
 };
@@ -33,7 +33,8 @@ export const DEFAULT_LABELS: MultiSelectLabels = {
 export const EMPTY_VALUE: MultiSelectValue = Object.freeze([]);
 export const MAX_TEXT_LENGTH = 10_000;
 export const MAX_ENTRIES = 1_000;
-const DEFAULT_MAX_CHIPS = 3;
+// bounds the chips a cell renders to measure them
+const MAX_RENDERED_CHIPS = 20;
 
 type Choice = ReturnType<typeof resolveSelectChoices>[number];
 type ChoiceIndex = { order: Map<string, number>; byValue: Map<string, Choice>; byLowerLabel: Map<string, Choice> };
@@ -73,7 +74,7 @@ export const isKnown = (value: string, options: MultiSelectOptions | undefined):
 
 export function maxChipsOf(options: MultiSelectOptions | undefined): number {
   const max = options?.maxChips;
-  return typeof max === "number" && Number.isInteger(max) && max >= 0 ? max : DEFAULT_MAX_CHIPS;
+  return typeof max === "number" && Number.isInteger(max) && max >= 0 ? Math.min(max, MAX_RENDERED_CHIPS) : MAX_RENDERED_CHIPS;
 }
 
 /** Each value once, known values in choice order, then unknown values in their own order. */

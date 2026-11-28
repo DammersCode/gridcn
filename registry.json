@@ -1596,6 +1596,11 @@
                "target": "components/data-grid-multi-select/multi-select-cell-type.tsx"
             },
             {
+               "path": "registry/default/blocks/data-grid-multi-select/multi-select-chip-fit.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-multi-select/multi-select-chip-fit.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-multi-select/multi-select-chips.tsx",
                "type": "registry:component",
                "target": "components/data-grid-multi-select/multi-select-chips.tsx"

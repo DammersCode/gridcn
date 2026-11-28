@@ -70,7 +70,7 @@ async function openEditor(rowIndex = 0) {
 describe("multiSelect editor", () => {
   afterEach(() => document.documentElement.style.removeProperty("--radius"));
 
-  it("shows maxChips chips, then +N with the hidden labels for assistive technology", async () => {
+  it("shows at most maxChips chips, then +N with the hidden labels for assistive technology", async () => {
     await setup();
     const cell = tagCells()[0]!;
     expect([...cell.querySelectorAll('[data-slot="choice-chip"]')].map((chip) => chip.textContent)).toEqual(["Bug", "UI"]);

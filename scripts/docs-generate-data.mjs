@@ -679,7 +679,7 @@ export const OPTION_PURPOSE = {
   "lookup cell type.unresolvedPaste": "Sets what happens to a pasted text that matches no known option: `\"reject\"`, `\"clear\"`, or `\"keep\"`. Default `\"reject\"`.",
   "lookup cell type.labels": "Overrides the text of the editor.",
   "multiSelect cell type.choices": "Sets the choices of the column, as strings or `{ value, label, color }` objects.",
-  "multiSelect cell type.maxChips": "Sets the most chips that a cell shows before `+N`. Default `3`.",
+  "multiSelect cell type.maxChips": "Sets the most chips that a cell shows. Without it, the cell shows each chip that fits whole, then `+N`.",
   "multiSelect cell type.labels": "Overrides the text of the editor and the `+N` text of the cell.",
   "dateTime cell type.timeZone": "Sets the IANA zone or fixed offset that the cell shows and reads wall time in. Default `\"UTC\"`.",
   "dateTime cell type.displayFormat": "Sets the `Intl.DateTimeFormatOptions` of the shown value. Default `{ dateStyle: \"medium\", timeStyle: \"short\" }`.",

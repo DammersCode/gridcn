@@ -59,7 +59,7 @@ A cell holds a `readonly string[]` of choice values in the order of `choices`, f
 
 A stored value that is not in `choices` stays in the cell. The cell shows its raw text, the editor lists it after the choices, and the user can uncheck it.
 
-The cell shows the first `maxChips` values as chips on one line, then `+N` for the rest. Assistive technology reads every label.
+The cell shows chips on one line at their full width. It shows each chip that fits the column whole, then `+N` for the rest, and the count follows a column resize. Only a single chip that does not fit is shortened. Assistive technology reads every label.
 
 ## Editing
 
@@ -84,7 +84,7 @@ A click on a choice checks or unchecks it, and the editor stays open. A click ou
 | Option | Effect | Default |
 | --- | --- | --- |
 | `choices` | The choices, as strings or `{ value, label, color }` objects. | required |
-| `maxChips` | Most chips before `+N`. | `3` |
+| `maxChips` | Most chips, also in a wide column. | no limit |
 | `labels` | Text for `search`, `noResults`, `selectedCount`, and `moreCount`. | English |
 
 [Multi-select options](/docs/add-options/editing-cells/multi-select-options) lists every option and the label defaults.
