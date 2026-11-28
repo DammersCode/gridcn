@@ -77,6 +77,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed ArrowUp and ArrowDown in the `number` editor on a cell that holds text that is not a number: the editor threw. The keys change nothing.
 - Fixed the highlighted option of the `data-grid-lookup` editor in forced-colors mode: it looked like the other options. It shows a `Highlight` outline.
 - Fixed flex columns in the server HTML: they kept their `width` until the grid measured its box in the browser, and then grew, so the columns moved when the page loaded. The server HTML grows them already, also a pinned flex column. A grid with several flex columns where one has a `maxWidth` still grows them after the measurement.
+- Fixed the rounding of flex column widths: each column edge is now at most half a pixel from its exact share. Where the free width does not divide evenly, the spare pixel can go to another flex column than in 2.1, so a test or a visual snapshot of exact widths can differ by 1px.
+- Fixed the calendar of the `date` editor: it let a click commit a day outside `min` and `max`. Those days are disabled.
 - Fixed a flex column that reached its `maxWidth`: it rendered 1px wider than `maxWidth` when the grid had free width left.
 - Fixed pinned-end columns in the server HTML: they sat outside the visible part of the grid until the grid measured its box in the browser. They sit at the end of the visible part from the start.
 

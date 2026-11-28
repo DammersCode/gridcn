@@ -176,10 +176,12 @@ describe("server HTML and first paint match the measured grid", () => {
     host.style.display = "none";
     const root = hydrateRoot(host, <div />, { onRecoverableError: () => {} });
     try {
-      flushSync(() => root.render(grid(nestedColumns, { className: "h-[300px] w-fit" })));
+      flushSync(() => root.render(grid([{ ...nestedColumns[0]!, flex: 1 }, nestedColumns[1]!], { className: "h-[300px] w-fit" })));
       // without containment, a browser with no contain-intrinsic-inline-size can size a shrink-to-fit root and measure it
       await expect.poll(() => host.querySelector('[role="grid"]')).not.toBeNull();
       await expect.poll(() => [...host.querySelectorAll<HTMLElement>("*")].filter((el) => el.style.containerType !== "").length).toBe(0);
+      // without a container, a cqi would read an outer box or the page
+      expect(host.innerHTML).not.toContain("cqi");
     } finally {
       root.unmount();
       host.remove();

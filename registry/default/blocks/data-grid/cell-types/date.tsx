@@ -105,6 +105,13 @@ function isoDatePartToLocalDate(isoDate: string | null): Date | undefined {
   return new Date(year, month - 1, day);
 }
 
+/** The calendar days outside `min` and `max`, which `fromText` also refuses. */
+function outsideRange(options: GridCellTypes["date"]["options"] | undefined) {
+  const min = isoDatePartToLocalDate(options?.min ?? null);
+  const max = isoDatePartToLocalDate(options?.max ?? null);
+  return [...(min ? [{ before: min }] : []), ...(max ? [{ after: max }] : [])];
+}
+
 /** Local-midnight `Date` back to its ISO `yyyy-mm-dd` part (mirrors `toIsoDatePart`'s local-getter approach). */
 function localDateToIsoDatePart(date: Date): string {
   const year = String(date.getFullYear()).padStart(4, "0");
@@ -277,6 +284,7 @@ function DateEditor({
               mode="single"
               selected={isoDatePartToLocalDate(value)}
               defaultMonth={isoDatePartToLocalDate(value)}
+              disabled={outsideRange(options)}
               onSelect={(date) => {
                 if (!date) return;
                 commitValue(localDateToIsoDatePart(date), { dx: 0, dy: 0 });

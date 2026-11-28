@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type ColumnDef, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { multiSelectCellType } from "../multi-select-cell-type";
@@ -123,6 +123,48 @@ describe("multiSelect chips fit the column", () => {
     const overflow = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll('[data-slot="chip-overflow"]')];
     expect(overflow.length).toBeGreaterThan(0);
     expect(overflow.filter((el) => !el.classList.contains("invisible"))).toEqual([]);
+  });
+
+  it("reserves the longest +N text, such as a longer form for one hidden value", async () => {
+    const moreCount = (count: number) => (count === 5 ? "+5" : `and ${count} more labels here`);
+    const { resize } = await setup({ choices: labels, labels: { moreCount } });
+    for (const width of [300, 330, 360]) {
+      resize(width);
+      await expect.poll(() => Math.round(cell().getBoundingClientRect().width)).toBe(width);
+      for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(more()).not.toBeNull();
+      expect(more()!.getBoundingClientRect().right).toBeLessThanOrEqual(cell().getBoundingClientRect().right + 0.5);
+    }
+  });
+
+  it("fits again when the root font size changes after the mount", async () => {
+    const { resize } = await setup();
+    const initial = chips().length;
+    resize(360);
+    await expect.poll(() => chips().length).toBeGreaterThan(initial);
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    const before = chips().length;
+    document.documentElement.style.fontSize = "24px";
+    await expect.poll(() => chips().length).toBeLessThan(before);
+    await expectWholeChips(chips().length);
+  });
+
+  it("measures no chip again when a cell with a known fit mounts a second time", async () => {
+    const mount = () => render(
+      <div style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={rows} columns={columnsOf({ choices: labels })} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>,
+    );
+    const first = await mount();
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    const fitted = chips().length;
+    await first.unmount();
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await mount();
+    await expect.poll(() => chips().length).toBe(fitted);
+    expect(measured.mock.contexts.filter((el) => (el as Element).matches('[data-slot="choice-chip"]'))).toEqual([]);
+    measured.mockRestore();
+    expect(more()?.textContent).toBe(`+${labels.length - fitted}`);
   });
 
   it("shows at most maxChips, also in a wide column", async () => {

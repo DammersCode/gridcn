@@ -85,7 +85,7 @@ function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: numbe
  * distribute `flex` leftover space; 0 on first render/SSR before measurement, where CSS grows the
  * flex columns instead (`unmeasuredCss`), or base widths hold when CSS cannot follow (`flexShares`).
  */
-export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number): GridColumnLayout {
+export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number, cssGrowth = true): GridColumnLayout {
   const ids = useMemo(() => columns.map((c) => c.id), [columns]);
   const overrides = useDataGridColumnWidths(ids);
   const rowMarkers = useDataGridRowMarkers();
@@ -99,7 +99,7 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
     const widths = distributeFlexWidths(baseWidths, flexes, maxWidths, Math.max(0, availableWidth - mWidth));
     const pins = columns.map((c) => c.pin);
     const lefts = trackLefts(widths).map((l) => l + mWidth);
-    const growth = availableWidth > 0 ? null : flexShares(baseWidths, flexes, maxWidths);
+    const growth = !cssGrowth || availableWidth > 0 ? null : flexShares(baseWidths, flexes, maxWidths);
     const unmeasured = growth && unmeasuredFlexLayout(widths, growth, mWidth, pins);
     const dataTemplate = encodeTemplate(widths);
     return {
@@ -116,7 +116,7 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
       totalWidth: widths.reduce((a, b) => a + b, 0) + mWidth,
       markerWidth: mWidth,
     };
-  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride]);
+  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride, cssGrowth]);
 }
 
 /** A visible column paired with its real (unvirtualized) index, used for grid placement + pin var lookup. */

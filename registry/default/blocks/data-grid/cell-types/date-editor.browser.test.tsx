@@ -32,6 +32,14 @@ describe("date editor", () => {
     expect(changes).toHaveLength(0);
   });
 
+  it("disables the calendar days outside min and max, so a click cannot commit them", async () => {
+    const bounded = defineColumns<Row>()([{ id: "joined", header: "Joined", accessorKey: "joined", type: "date", width: 200, options: { min: "2026-11-10", max: "2026-11-28" } }] as const);
+    await startEdit(bounded);
+    const day = (n: string) => [...(editor()?.querySelectorAll<HTMLButtonElement>("[data-slot='calendar'] td:not([data-outside]) button") ?? [])].find((button) => button.textContent === n);
+    await expect.poll(() => day("28")).toBeDefined();
+    expect([day("9")!.disabled, day("10")!.disabled, day("28")!.disabled, day("29")!.disabled]).toEqual([true, false, false, true]);
+  });
+
   it("keeps the typed draft and the editor on Shift+Tab and then Tab", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit(columns, (rows) => changes.push(rows));

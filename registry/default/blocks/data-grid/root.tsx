@@ -174,7 +174,10 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // here would re-render this whole tree on every scroll pixel, negating row memoization (mustFix).
   // Read before useColumnLayout: clientWidth drives flex-column distribution below.
   const dimensions = useElementDimensions(scrollRef);
-  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp);
+  // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.
+  const [mounted, setMounted] = useState(false);
+  useLayoutEffect(() => setMounted(true), []);
+  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted);
   const { template, leftOffsets, rightOffsets, trackLefts: lefts, trackRights: rights, widths, pins, totalWidth } =
     layout;
 
@@ -353,11 +356,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     isolation: "isolate",
   };
 
-  // Unmeasured (server HTML, hydration): the content box is clientWidth wide, so `100cqi` stands in for it (a `cqi` of the root counts its scrollbar).
-  // The intrinsic size keeps a shrink-to-fit root at the content width; the track keeps the scroll range.
-  // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.
-  const [mounted, setMounted] = useState(false);
-  useLayoutEffect(() => setMounted(true), []);
+  // Unmeasured (server HTML, hydration): `100cqi` of the content box stands in for clientWidth; the intrinsic size and the track keep the width and the scroll range.
   const unmeasured = !mounted && !dimensions.clientWidth;
   const contentStyle: CSSProperties = {
     position: "relative",

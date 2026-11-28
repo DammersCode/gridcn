@@ -31,7 +31,7 @@ describe("distributeFlexWidths", () => {
   });
 
   it("splits leftover proportionally to flex", () => {
-    // base 100+100=200, available 400 -> 200 leftover, flex 1:2 -> +66/+134 (largest-remainder rounded)
+    // base 100+100=200, available 400 -> 200 leftover, flex 1:2 -> +66/+134 (per-edge rounded)
     const result = distributeFlexWidths([100, 100], [1, 2], [Infinity, Infinity], 400);
     expect(result[0]! + result[1]!).toBe(400);
     expect(result[1]).toBeGreaterThan(result[0]!);
@@ -60,7 +60,7 @@ describe("distributeFlexWidths", () => {
   });
 
   it("rounds so the sum matches available exactly", () => {
-    // 100+100+100=300 base, 301 available -> 1px leftover split three ways, largest-remainder must land exactly.
+    // 100+100+100=300 base, 301 available -> 1px leftover split three ways, per-edge must land exactly.
     const result = distributeFlexWidths([100, 100, 100], [1, 1, 1], [Infinity, Infinity, Infinity], 301);
     expect(result.reduce((a, b) => a + b, 0)).toBe(301);
   });
@@ -80,21 +80,13 @@ describe("distributeFlexWidths", () => {
 });
 
 describe("flex rounding", () => {
-  it("keeps every column edge within half a pixel of the exact share", () => {
-    for (const [count, available] of [[6, 603], [8, 1366], [7, 1003]] as const) {
-      const base = Array.from({ length: count }, () => 100);
-      const measured = distributeFlexWidths(base, base.map(() => 1), base.map(() => Infinity), available);
-      let edge = 0;
-      measured.forEach((width, i) => {
-        edge += width;
-        expect(Math.abs(edge - (available / count) * (i + 1))).toBeLessThanOrEqual(0.5);
-      });
-      expect(edge).toBe(available);
-    }
+  it.each([
+    [[100, 100], [1, undefined], [150.5, Infinity], 1000, [150, 100]],
+    [[100, 100, 100], [1, 1, 1], [150.5, 180.5, 200.5], 2000, [150, 180, 200]],
+  ])("never lets a fractional maxWidth grow a fixed column or pass a cap (%j)", (base, flexes, caps, available, expected) => {
+    expect(distributeFlexWidths(base, flexes, caps, available)).toEqual(expected);
   });
-});
 
-describe("flex rounding", () => {
   it("keeps every column edge within half a pixel of the exact share", () => {
     for (const [count, available] of [[6, 603], [8, 1366], [7, 1003]] as const) {
       const base = Array.from({ length: count }, () => 100);

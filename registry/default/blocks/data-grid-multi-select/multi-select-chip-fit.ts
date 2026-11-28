@@ -8,20 +8,38 @@ export type ChipMeasures = {
   overflow: number;
 };
 
-const widthListeners = new WeakMap<Element, (width: number) => void>();
-let widthObserver: ResizeObserver | undefined;
+/** How many chips fit for one set of texts (`key`) in a box of one size. */
+export type Fit = { key: string; count: number; size: string };
 
-/** Reports each new content width of `element` through one observer that all cells share; returns the stop function. */
-export function observeWidth(element: Element, onWidth: (width: number) => void): (() => void) | undefined {
+const MAX_CACHED_FITS = 500;
+const fits = new Map<string, Fit>();
+
+export const cachedFit = (key: string): Fit | null => fits.get(key) ?? null;
+
+export function rememberFit(fit: Fit): void {
+  fits.delete(fit.key);
+  fits.set(fit.key, fit);
+  // a Map iterates in insertion order, so the first key is the oldest
+  if (fits.size > MAX_CACHED_FITS) fits.delete(fits.keys().next().value!);
+}
+
+/** The box size a fit belongs to. */
+export const sizeOf = (element: Element) => `${element.clientWidth}x${element.clientHeight}`;
+
+const sizeListeners = new WeakMap<Element, (size: string) => void>();
+let sizeObserver: ResizeObserver | undefined;
+
+/** Reports each new size of `element` through one observer that all cells share; returns the stop function. */
+export function observeSize(element: Element, onSize: (size: string) => void): (() => void) | undefined {
   if (typeof ResizeObserver === "undefined") return undefined;
-  widthObserver ??= new ResizeObserver((entries) => {
-    for (const entry of entries) widthListeners.get(entry.target)?.(entry.target.clientWidth);
+  sizeObserver ??= new ResizeObserver((entries) => {
+    for (const entry of entries) sizeListeners.get(entry.target)?.(sizeOf(entry.target));
   });
-  widthListeners.set(element, onWidth);
-  widthObserver.observe(element);
+  sizeListeners.set(element, onSize);
+  sizeObserver.observe(element);
   return () => {
-    widthListeners.delete(element);
-    widthObserver?.unobserve(element);
+    sizeListeners.delete(element);
+    sizeObserver?.unobserve(element);
   };
 }
 

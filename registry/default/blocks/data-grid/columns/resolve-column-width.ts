@@ -81,7 +81,8 @@ export function distributeFlexWidths(
     for (const i of active) {
       const share = (remainingLeftover * (flexes[i] as number)) / totalFlex;
       const uncapped = exact[i]! + share;
-      const capped = Math.min(uncapped, maxWidths[i]!);
+      // whole px: the fraction of a cap goes to the other flex columns, so rounding never passes a cap or grows a fixed column
+      const capped = Math.min(uncapped, Math.floor(maxWidths[i]!));
       clampedAway += uncapped - capped;
       exact[i] = capped;
       if (capped < uncapped) continue; // hit its maxWidth — leaves the active set
