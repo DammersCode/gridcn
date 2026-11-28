@@ -295,7 +295,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         groupToggleWidth: toggle?.parentElement ? toggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(toggle.parentElement).columnGap) || 0) : undefined,
         cellFont: cellStyle.font,
         cellPadding: cell ? parseFloat(cellStyle.paddingLeft) + parseFloat(cellStyle.paddingRight) : undefined,
-        chip: readChipMetrics(root),
+        chip: () => readChipMetrics(root),
         headerFont: header ? getComputedStyle(header).font : "",
         window: canvas
           ? {

@@ -59,7 +59,7 @@ A cell holds a `readonly string[]` of choice values in the order of `choices`, f
 
 A stored value that is not in `choices` stays in the cell. The cell shows its raw text, the editor lists it after the choices, and the user can uncheck it.
 
-The cell shows chips on one line at their full width. It shows each chip that fits the column whole, then `+N` for the rest, and the count follows a column resize. Only a single chip that does not fit is shortened. Assistive technology reads every label. Autosize fits the column to the chips through the `chips` member of the cell type. In your own chip cell type, give the chip row `CHOICE_CHIP_ROW_CLASS` and the `+N` text `CHOICE_CHIP_OVERFLOW_CLASS` from `data-grid-sdk`, so autosize measures your styles.
+The cell shows chips on one line at their full width. It shows each chip that fits the column whole, then `+N` for the rest, and the count follows a column resize. Only a single chip that does not fit is shortened. Assistive technology reads every label. Autosize fits the column to the chips.
 
 ## Editing
 
@@ -120,6 +120,12 @@ Local data, client pagination, and controlled `filterState` and `sortState` work
 - `MultiSelectLabels` holds the strings of the editor and the `+N` indicator: `search`, `noResults`, `selectedCount`, and `moreCount`.
 
 Type the column with `defineColumns`. `accessorKey` takes a `MultiSelectValue` field, and `options` takes `MultiSelectOptions`.
+
+### Chips in your own cell type [#own-chip-type]
+
+If your `Cell` draws `ChoiceChip`s on one line, declare `chips(value, options)`. It returns `{ labels, overflow? }`, and autosize fits these chips. It returns `null` to measure the value as text. `overflow` is the widest `+N` text that the cell can show.
+
+Autosize measures the styles of two classes of `data-grid-sdk`. Give the chip row `CHOICE_CHIP_ROW_CLASS` and the `+N` text `CHOICE_CHIP_OVERFLOW_CLASS`. If you copy a type that has `chips` and draw no chips, remove `chips`.
 
 ## Related
 

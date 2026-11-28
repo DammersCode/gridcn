@@ -89,13 +89,13 @@ export type AutosizeFonts = {
   treeToggleWidth?: number;
   /** Width (px) of a detail toggle; defaults to 24. */
   detailToggleWidth?: number;
-  /** The styles of a chip and its row; without them, a chip column is measured as text. */
-  chip?: ChipMetrics;
+  /** Reads the styles of a chip and its row, only for a pass with a chip column; without it, such a column is measured as text. */
+  chip?: () => ChipMetrics;
 };
 
 /**
  * Computes an autosize width for every target column: the widest of (header text + header
- * affordances) and (sampled cell display texts) plus the cell's horizontal padding and a small buffer, clamped through
+ * affordances) and (sampled cell display texts, or the chip rows of a type with `chips`) plus the cell's horizontal padding and a small buffer, clamped through
  * `clampColumnWidth`. Views only: `viewIndex` (sort/filter applied) defines what is measured and
  * lazy holes (an unloaded row) are skipped. Sample = `sampleRows` view rows
  * evenly strided across the view plus the mounted window's rows; texts are cut to
@@ -155,10 +155,11 @@ export function computeAutosizeWidths(
   const treeToggleWidth = fonts.treeToggleWidth ?? DEFAULT_GROUP_TOGGLE_WIDTH;
   const detailToggleWidth = fonts.detailToggleWidth ?? DEFAULT_DETAIL_TOGGLE_WIDTH;
   const result: [string, number][] = [];
+  let chipMetrics: ChipMetrics | undefined;
   for (const column of targets) {
     const cellType = cellTypes[column.type ?? "text"] ?? textFallback;
     const cellTexts = new Set<string>();
-    const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, fonts.chip) : null;
+    const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, (chipMetrics ??= fonts.chip())) : null;
     let chipWidth = 0;
     // Data texts with a tree or detail toggle in front, keyed by the lead width.
     const ledTexts = new Map<number, Set<string>>();

@@ -315,11 +315,13 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   Editor: FC<CellEditorProps<TData, TValue, TOptions>>;
   /** Serialize for clipboard/export; quick search uses it when the type declares no `toSearchText`. Filter never uses it — it matches the raw value. */
   toText(value: TValue, options?: TOptions): string;
-  /** Optional display-only rendering (e.g. locale-formatted dates); the cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, autosize, header filter set values, and the status bar read `toDisplayText ?? toText`. */
+  /** Optional display-only rendering (e.g. locale-formatted dates); the cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
   toDisplayText?(value: TValue, options?: TOptions): string;
   /**
    * For a cell that shows `ChoiceChip`s on one line: the labels of its chips and, when the cell hides values, the widest `+N` text it can
    * reserve beside them. Autosize then fits the chips; `null` measures the value as text. A column with `renderCell` is measured as text.
+   * Autosize measures chips styled as `ChoiceChip`, in a row with `CHOICE_CHIP_ROW_CLASS`, and a `+N` with `CHOICE_CHIP_OVERFLOW_CLASS`;
+   * a `cellClassName` that widens the text is not measured. A type that copies a type with `chips` and draws no chips must remove `chips`.
    */
   chips?(value: TValue, options?: TOptions): { labels: readonly string[]; overflow?: string } | null;
   /** Parse from paste/import/typing. Call `rejectText()` for text it cannot parse: the cell keeps its value on paste, fill, import, and replace, and the grid reports the text. Return `clearValue()`'s result only to empty the cell on purpose. */

@@ -1,5 +1,6 @@
 import type { CellType } from "../types";
 import { CHOICE_CHIP_CLASS, CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS } from "../cell-types/choice-chip";
+import { toSafeText } from "../cell-types/safe-text";
 import { measureTextWidths } from "./measure-column-text";
 
 /** Hard cap on the chips measured for one value (a hostile `chips` result must not stall a pass). */
@@ -19,6 +20,8 @@ export type ChipMetrics = {
 };
 
 const px = (value: string) => Number.parseFloat(value) || 0;
+/** A canvas font from the longhands: the `font` shorthand reads as `""` for tabular digits. */
+const canvasFont = (style: CSSStyleDeclaration) => `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 
 /** Reads a hidden probe row under `root`, so the metrics follow the theme also while no chip cell is mounted. */
 export function readChipMetrics(root: HTMLElement): ChipMetrics {
@@ -34,8 +37,8 @@ export function readChipMetrics(root: HTMLElement): ChipMetrics {
   root.append(row);
   const chipStyle = getComputedStyle(chip);
   const metrics = {
-    font: chipStyle.font,
-    overflowFont: getComputedStyle(overflow).font,
+    font: canvasFont(chipStyle),
+    overflowFont: canvasFont(getComputedStyle(overflow)),
     chrome: px(chipStyle.paddingLeft) + px(chipStyle.paddingRight) + px(chipStyle.borderLeftWidth) + px(chipStyle.borderRightWidth),
     gap: px(getComputedStyle(row).columnGap),
   };
@@ -45,7 +48,7 @@ export function readChipMetrics(root: HTMLElement): ChipMetrics {
 
 /**
  * A measure of one column's chip rows: the width (px) of the chips and the `+N` of a value, or `null` for a value that shows as text
- * (or whose `chips` throws). Each text is measured once.
+ * (or whose `chips` throws or returns another shape). Each text is measured once.
  */
 export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options: unknown, metrics: ChipMetrics): (value: unknown) => number | null {
   const measured = new Map<string, number>();
@@ -56,16 +59,16 @@ export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options:
     return width;
   };
   return (value) => {
-    let spec: ReturnType<NonNullable<CellType["chips"]>>;
+    // consumer code: a throw or a result of the wrong shape measures the value as text
     try {
-      spec = cellType.chips!(value, options);
+      const spec = cellType.chips!(value, options);
+      if (!spec || !Array.isArray(spec.labels)) return null;
+      const widths = spec.labels.slice(0, MAX_MEASURED_CHIPS).map((label) => widthOf(toSafeText(label).slice(0, MAX_CHIP_TEXT_LENGTH), metrics.font) + metrics.chrome);
+      if (typeof spec.overflow === "string" && spec.overflow !== "") widths.push(widthOf(spec.overflow.slice(0, MAX_CHIP_TEXT_LENGTH), metrics.overflowFont));
+      // a canvas width can be a fraction short of the layout, so the row rounds up
+      return widths.length === 0 ? null : Math.ceil(widths.reduce((sum, width) => sum + width + metrics.gap, -metrics.gap));
     } catch {
       return null;
     }
-    if (!spec) return null;
-    const widths = spec.labels.slice(0, MAX_MEASURED_CHIPS).map((label) => widthOf(String(label).slice(0, MAX_CHIP_TEXT_LENGTH), metrics.font) + metrics.chrome);
-    if (spec.overflow) widths.push(widthOf(spec.overflow.slice(0, MAX_CHIP_TEXT_LENGTH), metrics.overflowFont));
-    // a canvas width can be a fraction short of the layout, so the row rounds up
-    return widths.length === 0 ? null : Math.ceil(widths.reduce((sum, width) => sum + width + metrics.gap, -metrics.gap));
   };
 }
