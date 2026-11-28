@@ -35,16 +35,16 @@ export type PrismaGridQueryOptions<TContext = never> = {
   /** The map from `definePrismaColumnMap`, whose `nullable` mirrors the schema; another map throws. */
   columns: ColumnMap;
   /** Equalities on mapped columns that every query ANDs in. Needs `context` on every call. */
-  rowScope?: RowScope<TContext>;
+  rowScope?: RowScope<TContext> | undefined;
   /** When a rows request also counts the result. Default `"firstBlock"`. */
-  rowCount?: RowCountMode;
-  limits?: QueryLimits;
+  rowCount?: RowCountMode | undefined;
+  limits?: QueryLimits | undefined;
   /** IANA zone or fixed offset of day filters on `time` columns. Default `"UTC"`. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** `"cursor"` pages `fetchRows` by keyset cursors and never counts; every sortable text column then needs `maxLength`, and a sortable native enum throws at creation. Default `"offset"`. */
-  paging?: "offset" | "cursor";
+  paging?: "offset" | "cursor" | undefined;
   /** Most rows of the `groupBy` that counts a level's groups, a page's child groups, or a pivot column's keys; more is `limit-exceeded`. Default 10,000. */
-  maxGroupRows?: number;
+  maxGroupRows?: number | undefined;
 };
 
 type Row = Record<string, unknown>;
@@ -139,7 +139,7 @@ function aggregateValues(found: unknown, columns: AggregatesPlan["columns"]): Ro
  * export const usersQuery = createPrismaGridQuery<User, Session>({ model: prisma.user, provider: "postgresql", columns, rowScope: (s) => ({ tenantId: s.tenantId }) });
  */
 export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
-export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging?: "offset" }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy>;
+export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy>;
 /** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
 export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
 export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string> {

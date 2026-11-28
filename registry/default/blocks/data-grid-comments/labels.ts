@@ -47,7 +47,7 @@ export const DEFAULT_COMMENTS_LABELS: DataGridCommentsLabels = {
 };
 
 /** What the grid contributes to the comments labels: its locale and its `labels.comments` overrides. */
-export type GridCommentsLabelLayer = { locale?: string; comments?: Partial<DataGridCommentsLabels> };
+export type GridCommentsLabelLayer = { locale?: string | undefined; comments?: Partial<DataGridCommentsLabels> | undefined };
 
 /** The default labels, then the grid's locale and `labels.comments`, then `overrides`; a key set to `undefined` keeps the layer below. */
 export function resolveCommentsLabels(grid: GridCommentsLabelLayer | undefined, overrides?: Partial<DataGridCommentsLabels>): DataGridCommentsLabels {

@@ -16,7 +16,7 @@ function rangesAdjacentOrOverlapping(a: RowRange, b: RowRange): boolean {
  * different range every tick.
  * Clamps to `[0, total]`.
  */
-export function expandRange(range: RowRange, opts: { overscan: number; blockSize: number; total?: number }): RowRange {
+export function expandRange(range: RowRange, opts: { overscan: number; blockSize: number; total?: number | undefined }): RowRange {
   const { overscan, blockSize, total = Infinity } = opts;
   const withOverscan = { start: range.start - overscan, end: range.end + overscan };
   const batch = Math.max(1, blockSize);

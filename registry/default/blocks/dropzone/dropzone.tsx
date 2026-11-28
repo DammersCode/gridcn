@@ -41,10 +41,10 @@ export function matchesAccept(file: File, accept: DropzoneAccept): boolean {
 
 /** Options for {@link filterFiles}. */
 export type FilterFilesOptions = {
-  accept?: DropzoneAccept;
-  maxSize?: number;
-  minSize?: number;
-  maxFiles?: number;
+  accept?: DropzoneAccept | undefined;
+  maxSize?: number | undefined;
+  minSize?: number | undefined;
+  maxFiles?: number | undefined;
 };
 
 /** Result of {@link filterFiles}. */
@@ -80,11 +80,11 @@ export function filterFiles(files: readonly File[], options: FilterFilesOptions 
 }
 
 type DropzoneContextValue = {
-  files?: File[];
+  files?: File[] | undefined;
   isDragActive: boolean;
   disabled: boolean;
-  accept?: DropzoneAccept;
-  maxSize?: number;
+  accept?: DropzoneAccept | undefined;
+  maxSize?: number | undefined;
 };
 
 const DropzoneContext = createContext<DropzoneContextValue | null>(null);
@@ -102,29 +102,29 @@ function defaultDescription(typeNames: string[], maxSize: number | undefined): s
 
 /** Props for {@link Dropzone}. */
 export type DropzoneProps = {
-  className?: string;
-  children?: ReactNode;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
   /** MIME-to-extensions map filtering which files are accepted; omit to accept every file. */
-  accept?: DropzoneAccept;
+  accept?: DropzoneAccept | undefined;
   /** Maximum number of files accepted per drop/pick; also sets the file input's `multiple` (true unless this is 1). Default unlimited. */
-  maxFiles?: number;
+  maxFiles?: number | undefined;
   /** Maximum file size in bytes. */
-  maxSize?: number;
+  maxSize?: number | undefined;
   /** Minimum file size in bytes. */
-  minSize?: number;
-  disabled?: boolean;
+  minSize?: number | undefined;
+  disabled?: boolean | undefined;
   /** Called with accepted files and any rejections after a drop or a file-picker selection. */
-  onDrop?: (acceptedFiles: File[], rejections: DropzoneRejection[]) => void;
+  onDrop?: ((acceptedFiles: File[], rejections: DropzoneRejection[]) => void) | undefined;
   /** Currently held files, for `DropzoneContent`'s default rendering. */
-  files?: File[];
+  files?: File[] | undefined;
   /** Screen-reader description of the accepted file types and the size limit. Default: an English text built from `accept` and `maxSize`. */
-  accessibleDescription?: string;
+  accessibleDescription?: string | undefined;
   /** Accessible name for the drop surface. */
-  "aria-label"?: string;
+  "aria-label"?: string | undefined;
   /** Id of the element that names the drop surface; used instead of `aria-label` when both are set. */
-  "aria-labelledby"?: string;
+  "aria-labelledby"?: string | undefined;
   /** Single-row layout (icon + content inline) instead of the tall centered box — for reuse in a compact spot, e.g. next to an existing preview. Default false. */
-  compact?: boolean;
+  compact?: boolean | undefined;
 };
 
 /**
@@ -274,7 +274,7 @@ function formatBytes(bytes: number): string {
 }
 
 /** Props for {@link DropzoneEmptyState}. */
-export type DropzoneEmptyStateProps = { title?: string; description?: string };
+export type DropzoneEmptyStateProps = { title?: string | undefined; description?: string | undefined };
 
 /** Default idle-state contents of {@link Dropzone}: icon, title, and an accepted-types/size caption. */
 export function DropzoneEmptyState(props: DropzoneEmptyStateProps): ReactNode {
@@ -303,7 +303,7 @@ export function DropzoneEmptyState(props: DropzoneEmptyStateProps): ReactNode {
 }
 
 /** Props for {@link DropzoneContent}. */
-export type DropzoneContentProps = { children?: ReactNode };
+export type DropzoneContentProps = { children?: ReactNode | undefined };
 
 /** Default held-files contents of {@link Dropzone}: one line per file in `files`, hidden until `files` is non-empty. */
 export function DropzoneContent(props: DropzoneContentProps): ReactNode {

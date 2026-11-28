@@ -13,7 +13,7 @@ export type PasteFromClipboardResult = "ok" | "permission-denied" | "empty" | "r
 /** Options for {@link useDataGridClipboard}. */
 export type UseDataGridClipboardOptions = {
   /** Prefix formula-like cells with `'` in the copied text and HTML (see {@link serializeCells}); default: the grid's `sanitizeClipboardFormulas` prop. */
-  sanitizeFormulas?: boolean;
+  sanitizeFormulas?: boolean | undefined;
 };
 
 /** Whether a view rebuild kept the range (only its anchor followed the cursor) or collapsed it onto the cursor's record and column. */

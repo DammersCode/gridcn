@@ -52,70 +52,70 @@ export type ExportScope = "view" | "page" | "all" | "selection" | "checked-rows"
 /** Column selection and cell formatting shared by every export. */
 export type ExportShapeOptions<TData = unknown, TFormat = FormatExportCell<TData>> = {
   /** Header text per column id, replacing the column's label in the header row. A column without an entry keeps its label. */
-  headers?: Readonly<Record<string, string>>;
+  headers?: Readonly<Record<string, string>> | undefined;
   /** Column ids to export, in this order. Hidden grid columns are allowed. Default: the visible columns in view order. An unknown id throws a `RangeError` before any row is read or fetched. With `source`, the source receives the same ids as `columnIds`. */
-  columns?: readonly string[];
+  columns?: readonly string[] | undefined;
   /** Replaces the value of each exported cell. Runs once per cell after the cell type made its text (`text` holds that default). Return `null` or `undefined` for an empty cell. CSV writes numbers and booleans as text and Dates as ISO 8601; XLSX keeps numbers, booleans and Dates typed. Without `formatCell`, XLSX writes `number`, `date`, and `checkbox` columns typed and every other column as text. A string stays text, cut at 32,767 characters. A number that is not finite and an invalid Date make an empty cell. A throw rejects the export. `exportGrid` and `buildXlsx` also accept a hook that returns a promise: they await the promises of each slice of rows together, in groups of at most 10,000 cells, and `ctx.signal` aborts with the export. Load data for many cells in `source`; use an async hook for a value that one cell needs. `buildCsv` is synchronous and throws a `TypeError` for a promise. */
-  formatCell?: TFormat;
+  formatCell?: TFormat | undefined;
 };
 
 /** Options for {@link buildCsv}. */
 export type BuildCsvOptions<TData = unknown> = ExportShapeOptions<TData, FormatExportCellSync<TData>> & {
   /** Row scope, same semantics as {@link ExportGridOptions.scope}; default 'view'. */
-  scope?: ExportScope;
+  scope?: ExportScope | undefined;
   /** Whether to emit a header row; default true. */
-  includeHeaders?: boolean;
+  includeHeaders?: boolean | undefined;
   /** CSV field delimiter; default ','. */
-  csvDelimiter?: CsvDelimiter;
+  csvDelimiter?: CsvDelimiter | undefined;
   /** Prefix the file with a UTF-8 BOM; default `true`. */
-  csvBom?: boolean;
+  csvBom?: boolean | undefined;
   /** Prefix formula-like cells with a single quote; default `true`. */
-  sanitizeFormulas?: boolean;
+  sanitizeFormulas?: boolean | undefined;
   /** Same row cap as {@link ExportGridOptions.maxRows}. */
-  maxRows?: number;
+  maxRows?: number | undefined;
 };
 
 /** Options for {@link exportGrid}. */
 export type ExportGridOptions<TData = unknown> = ExportShapeOptions<TData> & {
   /** Receives the finished file instead of the browser download. The grid builds no object URL. `fileName` carries the extension. A rejection rejects the export, and an aborted `signal` rejects before `output` runs. Works for loaded rows, `source`, and both formats. */
-  output?: ExportOutput;
+  output?: ExportOutput | undefined;
   /** 'xlsx' via lazily-imported hucre, or hand-rolled RFC4180 'csv' (default). */
-  format?: "xlsx" | "csv";
+  format?: "xlsx" | "csv" | undefined;
   /** 'view' (default) exports the current sort/filter order, every page of a paged grid; 'page' exports only the shown page; 'all' ignores view order and exports every row in `data` order; 'selection' exports only the selected rows, in view order; 'checked-rows' exports only the checked rows; 'ranges' exports only the rows the cell ranges cover, and ignores checked rows. */
-  scope?: ExportScope;
+  scope?: ExportScope | undefined;
   /** Whether to emit a header row; default true. */
-  includeHeaders?: boolean;
+  includeHeaders?: boolean | undefined;
   /** CSV field delimiter; default ','. Ignored for xlsx. */
-  csvDelimiter?: CsvDelimiter;
+  csvDelimiter?: CsvDelimiter | undefined;
   /**
    * Prefix the CSV with a UTF-8 BOM (`\uFEFF`); default `true`. Excel only detects UTF-8 when the
    * file starts with a BOM — without it, umlauts and other non-ASCII characters open as mojibake.
    * Set `false` when a downstream consumer chokes on a leading BOM character.
    */
-  csvBom?: boolean;
+  csvBom?: boolean | undefined;
   /**
    * Prefix formula-like CSV cells (leading `=`, `+`, `-`, `@`, TAB, or CR; plain numbers exempt) with
    * a single quote so Excel/LibreOffice/Sheets read them as text instead of executing them;
    * default `true`. Set `false` when a downstream consumer expects the raw string.
    * XLSX exports are unaffected (string cells never run as formulas).
    */
-  sanitizeFormulas?: boolean;
+  sanitizeFormulas?: boolean | undefined;
   /** Download file name, without extension; default 'export'. */
-  fileName?: string;
+  fileName?: string | undefined;
   /** How XLSX is written; default `"buffered"`. `"stream"` serializes each slice of 1,000 rows to XML as it arrives and drops the cell objects. The writer keeps the serialized rows until the file is built, so peak memory stays close to `"buffered"`. The file has the same cells, cut, sheet limits, `maxBytes`, and abort checks. Ignored for csv. */
-  xlsxWriter?: XlsxWriterMode;
+  xlsxWriter?: XlsxWriterMode | undefined;
   /** Name of the single sheet inside the xlsx file; default 'Sheet1'. Ignored for csv. An invalid Excel sheet name (empty, over 31 characters, `[]:*?/\`, a leading or trailing `'`, `history` in any case) rejects. */
-  sheetName?: string;
+  sheetName?: string | undefined;
   /** Caps the number of data rows exported (the header row is not counted); when the scope exceeds the cap, the export is truncated with a dev-only warning. With `source` the default is 1,000,000, and an xlsx file also stops at the Excel sheet limit and at 5,000,000 cells. */
-  maxRows?: number;
+  maxRows?: number | undefined;
   /** Where the rows of the whole result come from, for a grid that holds one page or some loaded blocks. With `source` the export ignores `scope` and the held rows; the grid's `spec` goes to the source. Under pivot it writes the source columns and never reads the pivot view. */
-  source?: ExportSource;
+  source?: ExportSource | undefined;
   /** With `source`: stop after the slice of rows that passes this many bytes of file text (xlsx: characters); default 256 MiB. The export keeps what it has and reports `truncated` when more rows follow. */
-  maxBytes?: number;
+  maxBytes?: number | undefined;
   /** Cancels the export. The promise rejects with the signal's reason, no file downloads, and `output` does not run. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   /** With `source`: called after each batch with the running totals. */
-  onProgress?: (progress: ExportProgress) => void;
+  onProgress?: ((progress: ExportProgress) => void) | undefined;
 };
 
 export type { ExportCell, ExportCellContext, ExportCellValue, ExportProgress, ExportResult, ExportRowsOptions, ExportSource, ExportSourceContext, FormatExportCell, FormatExportCellSync };
@@ -132,9 +132,9 @@ export function quoteCsvField(value: string, delimiter: string): string {
 /** Options for {@link rowsToCsv}. */
 export type RowsToCsvOptions = {
   /** Field separator. Default `","`. */
-  delimiter?: string;
+  delimiter?: string | undefined;
   /** Prefix formula-like fields with `'` (see `sanitizeFormulaCell`). Default `true`. */
-  sanitizeFormulas?: boolean;
+  sanitizeFormulas?: boolean | undefined;
 };
 
 /**
@@ -151,9 +151,9 @@ export function rowsToCsv(rows: readonly (readonly string[])[], options: RowsToC
 /** Options for {@link buildExportRows}. */
 export type BuildExportRowsOptions = {
   /** Cell text source: `'export'` uses the cell type's `toText` (CSV/XLSX), `'display'` uses `toDisplayText ?? toText` (print). Default `'export'`. */
-  text?: "export" | "display";
+  text?: "export" | "display" | undefined;
   /** Caps the number of data rows built (the header row is not counted). */
-  maxRows?: number;
+  maxRows?: number | undefined;
 };
 
 function checkedViewRows(selection: DataGridReadState["selection"]): number[] {
@@ -327,17 +327,17 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 /** Options for {@link buildXlsx}. */
 export type BuildXlsxOptions<TData = unknown> = ExportShapeOptions<TData> & {
   /** Row scope, same semantics as {@link ExportGridOptions.scope}; default 'view'. */
-  scope?: ExportScope;
+  scope?: ExportScope | undefined;
   /** Whether to emit a header row; default true. */
-  includeHeaders?: boolean;
+  includeHeaders?: boolean | undefined;
   /** Name of the single sheet inside the workbook; default 'Sheet1'. An invalid Excel sheet name (empty, over 31 characters, `[]:*?/\`, a leading or trailing `'`, `history` in any case) rejects. */
-  sheetName?: string;
+  sheetName?: string | undefined;
   /** Same row cap as {@link ExportGridOptions.maxRows}. */
-  maxRows?: number;
+  maxRows?: number | undefined;
   /** Passed to `formatCell` as `ctx.signal`; an aborted signal rejects the build between slices of rows. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   /** Same as {@link ExportGridOptions.xlsxWriter}; default `"buffered"`. */
-  xlsxWriter?: XlsxWriterMode;
+  xlsxWriter?: XlsxWriterMode | undefined;
 };
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

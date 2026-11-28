@@ -6,9 +6,9 @@ export type ColumnsFromDrizzleTableOptions<Id extends string> = {
   /** The columns the client may see, by the table's property names. Required: no helper maps a whole table. */
   pick: readonly Id[];
   /** Per-column changes to the generated spec. */
-  overrides?: { [K in Id]?: Partial<ColumnSpec> };
+  overrides?: { [K in Id]?: Partial<ColumnSpec> } | undefined;
   /** Columns that order rows when the table has no single-column primary key. */
-  tieBreaker?: readonly Id[];
+  tieBreaker?: readonly Id[] | undefined;
 };
 
 const SMALL = new Set(["PgSmallInt", "PgSmallSerial"]);
@@ -31,11 +31,11 @@ function specFor(id: string, column: Column): ColumnSpec {
       return { ...base, type: "checkbox" };
     case "date":
       if (columnType === "PgTimestamp") return { ...base, type: "date", time: true, storage: "native" };
-      if (sqlite) return { ...base, type: "date", time: true, storage: (column as unknown as { mode?: string }).mode === "timestamp_ms" ? "epoch-ms" : "epoch-s" };
+      if (sqlite) return { ...base, type: "date", time: true, storage: (column as unknown as { mode?: string | undefined }).mode === "timestamp_ms" ? "epoch-ms" : "epoch-s" };
       return { ...base, type: "date" };
     case "string": {
       if (columnType === "PgNumeric" || columnType === "SQLiteNumeric") {
-        const scale = (column as unknown as { scale?: number }).scale;
+        const scale = (column as unknown as { scale?: number | undefined }).scale;
         return { ...base, type: "number", numeric: "decimal", ...(scale === undefined || scale === null ? {} : { scale }) };
       }
       if (columnType === "PgDateString") return { ...base, type: "date" };

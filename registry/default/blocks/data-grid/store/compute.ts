@@ -6,6 +6,7 @@ import type {
   FilterNode,
   GridRect,
   GridSelection,
+  Resolved,
   SearchOptions,
   SortSpec,
   ViewCoord,
@@ -287,7 +288,7 @@ export const DEFAULT_LOCALE = "en-US";
 type WarnOnce = ReturnType<typeof createWarnOnce>;
 
 const GRID_LOCALE = Symbol("gridLocale");
-type LocaleOptions = { locale?: string; format?: unknown; displayFormat?: unknown; [GRID_LOCALE]?: true };
+type LocaleOptions = { locale?: string | undefined; format?: unknown; displayFormat?: unknown; [GRID_LOCALE]?: true | undefined };
 const LOCALE_FORMAT_KEYS = new Map<string, "format" | "displayFormat">([["number", "format"], ["date", "displayFormat"]]);
 const columnsByLocale = new WeakMap<AnyColumnDef, { locale: string; resolved: AnyColumnDef }>();
 
@@ -510,7 +511,7 @@ export function incrementalViewIndex(
 }
 
 /** The search options a store starts with: case-insensitive substring. */
-export const DEFAULT_SEARCH_OPTIONS: Required<SearchOptions> = { matchCase: false, wholeCell: false };
+export const DEFAULT_SEARCH_OPTIONS: Resolved<SearchOptions> = { matchCase: false, wholeCell: false };
 
 /** Max search hits collected before {@link findSearchMatches} early-exits; bounds worst-case work at 100k+ rows. */
 export const MAX_SEARCH_MATCHES = 1000;
@@ -538,7 +539,7 @@ export function computeSearchMatches(
   visibleColumns: readonly AnyColumnDef[],
   searchText: string,
   cellTypes: Record<string, CellType> | undefined,
-  searchOptions: Required<SearchOptions>,
+  searchOptions: Resolved<SearchOptions>,
   locale: string,
   getRowId: (row: unknown, index: number) => string,
 ): Pick<DataGridStoreState, "searchMatches" | "searchMatchSet" | "searchMatchRows" | "searchMatchesCapped"> {

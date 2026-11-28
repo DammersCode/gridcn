@@ -112,7 +112,7 @@ function CanvasOffsetAnchor({ scrollElement, baseOffset }: { scrollElement: HTML
 /** Props for {@link DataGridBody}. */
 export type DataGridBodyProps = {
   /** Merged onto the rows-canvas element (the transformed canvas holding the virtualized rows and overlays, not the scroll root). */
-  className?: string;
+  className?: string | undefined;
 };
 
 /** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */

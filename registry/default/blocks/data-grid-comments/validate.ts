@@ -24,7 +24,7 @@ function bound(value: number | undefined, fallback: number, ceiling: number): nu
 }
 
 /** NaN, zero, negative, and fractional values fall back to the default; large values clamp to the ceiling. */
-export function resolveBounds(options: Partial<Bounds>): Bounds {
+export function resolveBounds(options: { [K in keyof Bounds]?: Bounds[K] | undefined }): Bounds {
   return {
     maxTextLength: bound(options.maxTextLength, DEFAULT_BOUNDS.maxTextLength, BOUND_CEILINGS.maxTextLength),
     maxCommentsPerCell: bound(options.maxCommentsPerCell, DEFAULT_BOUNDS.maxCommentsPerCell, BOUND_CEILINGS.maxCommentsPerCell),
@@ -183,7 +183,7 @@ function readChange(value: unknown, bounds: Bounds): CommentChange | null {
 export function parseSaveAnswer(raw: unknown, bounds: Bounds): AckOutcome {
   if (raw === undefined || raw === null) return { kind: "void", server: true };
   if (typeof raw !== "object") return { kind: "void", server: true };
-  const record = raw as { comment?: unknown; rejected?: { reason?: unknown; message?: unknown; current?: unknown } };
+  const record = raw as { comment?: unknown; rejected?: { reason?: unknown; message?: unknown; current?: unknown } | undefined };
   if (record.rejected && typeof record.rejected === "object") {
     const { reason, message, current } = record.rejected;
     const allowed = reason === "stale" || reason === "forbidden" || reason === "invalid" || reason === "limit";

@@ -37,7 +37,7 @@ export type KeymapEvent = {
   shiftKey: boolean;
   altKey: boolean;
   /** Windows reports AltGr as Ctrl+Alt; `getModifierState("AltGraph")` tells it apart from a real Ctrl+Alt chord. */
-  altGraph?: boolean;
+  altGraph?: boolean | undefined;
 };
 
 function keysEqual(eventKey: string, bindingKey: string): boolean {

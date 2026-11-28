@@ -26,9 +26,9 @@ export type GroupNode = {
   /** One value per `aggregate` column; `null` when no value counted. */
   readonly aggregates: Readonly<Record<string, unknown>>;
   /** Under pivot: the slot's pivot cells, in held order; `NaN` when no value counted. */
-  readonly pivotCells?: Float64Array;
+  readonly pivotCells?: Float64Array | undefined;
   /** A server group whose rows load or failed to load. */
-  readonly status?: "loading" | "failed";
+  readonly status?: "loading" | "failed" | undefined;
 };
 
 type ReduceFn<TData> = { reduce(values: readonly unknown[], rows: readonly TData[]): unknown }["reduce"];
@@ -54,7 +54,7 @@ export type GroupLayout = {
   /** @internal The client buckets; a server layout has none. */
   readonly tree?: unknown;
   /** @internal The held set of a client pivot; a server layout keeps its own in `ServerGroupLayout.pivot`. */
-  readonly pivot?: ServerPivotLayout;
+  readonly pivot?: ServerPivotLayout | undefined;
 };
 
 /** One group row of a {@link ServerGroupLayout}: where it sits in `data`, the group it heads, and what the server said about it. */
@@ -63,13 +63,13 @@ export type ServerGroupSlot = {
   viewRow: number;
   /** From the outermost level to this group: one segment per level, following `groupBy`. */
   path: readonly GroupPathSegment[];
-  label?: string;
+  label?: string | undefined;
   count: number;
   childCount: number;
-  aggregates?: Readonly<Record<string, unknown>>;
+  aggregates?: Readonly<Record<string, unknown>> | undefined;
   /** Under pivot: one pivot cell per held column, in held order; `NaN` when no value counted. */
-  pivotCells?: Float64Array;
-  status?: "loading" | "failed";
+  pivotCells?: Float64Array | undefined;
+  status?: "loading" | "failed" | undefined;
 };
 
 /** One generated column of a pivot answer: one key per pivot column, and the index of its value in `spec.aggregates`. */
@@ -103,9 +103,9 @@ export type ServerTreeLayout = {
   /** The child list of a parent row while it loads or after it failed. */
   readonly status: readonly ("loading" | "failed" | undefined)[];
   /** A number that changes with every failure of a parent's child list, so a second failure after a retry announces again; 0 for none. */
-  readonly failure?: Int32Array;
+  readonly failure?: Int32Array | undefined;
   /** Asks again for the failed child list of the open parent `rowId`; its toggle calls it instead of closing the parent. */
-  readonly retry?: (rowId: string) => void;
+  readonly retry?: ((rowId: string) => void) | undefined;
 };
 
 /**
@@ -117,11 +117,11 @@ export type ServerGroupLayout = {
   /** Rows of the whole result, collapsed groups included. */
   readonly leafCount: number;
   /** The held set. Present under pivot. */
-  readonly pivot?: ServerPivotLayout;
+  readonly pivot?: ServerPivotLayout | undefined;
   /** The tree rows. Present for a server tree: `groupBy` is empty, `getParentId` is set, and `rows` is empty. */
-  readonly tree?: ServerTreeLayout;
+  readonly tree?: ServerTreeLayout | undefined;
   /** `false` while the source cannot send `spec.pivot` (no aggregates, more than 4 `groupBy` levels); the header menu then hides "Pivot by". */
-  readonly pivotable?: false;
+  readonly pivotable?: false | undefined;
 };
 
 /** A pivot: the pivot column, the one entry of `columnIds`. */

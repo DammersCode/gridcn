@@ -26,7 +26,7 @@ const DEFAULT_APPLY_TIMEOUT_MS = 1000;
 const MAX_QUEUED = 64;
 
 /** The debounced copy of `value`: it follows `value` once `value` has stayed the same for `delayMs`. `delayMs` is a number or `{ delayMs }`; `0` follows at once. */
-export function useDebounce<T>(value: T, delay: number | { delayMs?: number } = DEFAULT_DELAY_MS): T {
+export function useDebounce<T>(value: T, delay: number | { delayMs?: number | undefined } = DEFAULT_DELAY_MS): T {
   const delayMs = typeof delay === "number" ? delay : (delay.delayMs ?? DEFAULT_DELAY_MS);
   const [debounced, setDebounced] = useState(value);
   if (delayMs <= 0 && debounced !== value) setDebounced(value);
@@ -41,12 +41,12 @@ export function useDebounce<T>(value: T, delay: number | { delayMs?: number } = 
 /** Options for {@link useDebouncedInput}. */
 export type UseDebouncedInputOptions = {
   /** Wait between the last keystroke and the commit. `0` commits each keystroke. Default 300. */
-  delayMs?: number;
+  delayMs?: number | undefined;
   /**
    * Wait after the last commit for `value` to reach a committed text. When it does not, and nothing is pending, the
    * input shows `value` again. `Infinity` keeps the typed text until `value` changes. Default 1000.
    */
-  applyTimeoutMs?: number;
+  applyTimeoutMs?: number | undefined;
 };
 
 /** The props of the input that {@link useDebouncedInput} drives. Spread them: `<input {...input.inputProps} />`. */
@@ -77,7 +77,7 @@ export type UseDebouncedInputResult = {
 };
 
 // Copy of the `is-composing-key` item, so this item has no dependency. Safari confirms a composition with keyCode 229.
-const isComposingKey = (event: { nativeEvent: { isComposing?: boolean; keyCode?: number } }): boolean =>
+const isComposingKey = (event: { nativeEvent: { isComposing?: boolean | undefined; keyCode?: number | undefined } }): boolean =>
   event.nativeEvent.isComposing === true || event.nativeEvent.keyCode === 229;
 
 /**
@@ -189,7 +189,7 @@ export function useDebouncedInput(value: string, onCommit: (next: string) => voi
       const hookHandler = inputProps[name] as (...args: unknown[]) => void;
       chained[name] = ownHandler ? (...args: unknown[]) => {
         ownHandler(...args);
-        if (!(args[0] as { defaultPrevented?: boolean } | undefined)?.defaultPrevented) hookHandler(...args);
+        if (!(args[0] as { defaultPrevented?: boolean | undefined } | undefined)?.defaultPrevented) hookHandler(...args);
       } : hookHandler;
     }
     return chained as Omit<Own, keyof DebouncedInputProps> & DebouncedInputProps;

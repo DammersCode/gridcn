@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { createLongPressTimer, isDoubleTap, isTap, movedBeyondSlop, type TapSample } from "./touch-gestures";
 
-type TouchPressSpec = { tapKey: string; onTap: (doubleTap: boolean) => void; onLongPress?: () => void };
+type TouchPressSpec = { tapKey: string; onTap: (doubleTap: boolean) => void; onLongPress?: (() => void) | undefined };
 
 /** Starts a touch press on a cell, header, or marker that resolves to a tap, a double tap, or a long press. */
 export function useTouchPress(swallowNextClick: () => void): (event: ReactPointerEvent<HTMLElement>, spec: TouchPressSpec) => void {

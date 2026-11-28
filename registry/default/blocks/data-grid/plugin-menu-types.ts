@@ -21,14 +21,14 @@ export type PluginMenuItem =
       /** Stable identity; prefix it with the plugin name. */
       id: string;
       label: string;
-      icon?: ReactNode;
+      icon?: ReactNode | undefined;
       /** Keymap binding rendered as a keycap hint. */
-      shortcut?: string;
-      disabled?: boolean;
-      destructive?: boolean;
+      shortcut?: string | undefined;
+      disabled?: boolean | undefined;
+      destructive?: boolean | undefined;
       /** Hover hint shown while the item is disabled. */
-      tooltip?: string;
-      onClick?: () => void;
+      tooltip?: string | undefined;
+      onClick?: (() => void) | undefined;
     }
   | { id: string; separator: true };
 

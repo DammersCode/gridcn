@@ -21,27 +21,27 @@ const PAPER_SIZE_CSS: Record<PrintPaperSize, string> = { A3: "A3", A4: "A4", Let
 /** Options for {@link printGrid}. */
 export type PrintGridOptions = {
   /** Which rows to print: `"view"` (default) prints the current sort and filter order, every page of a paged grid; `"page"` the shown page only; `"all"` every row in `data` order; `"selection"` the selected rows in view order. */
-  scope?: "view" | "page" | "all" | "selection";
+  scope?: "view" | "page" | "all" | "selection" | undefined;
   /** Printed as an `<h1>` heading and the document title. */
-  title?: string;
+  title?: string | undefined;
   /** Emit a `<thead>` header row; default `true`. */
-  includeHeaders?: boolean;
+  includeHeaders?: boolean | undefined;
   /** Paper size of the printed page; default `"A4"`. */
-  paperSize?: PrintPaperSize;
+  paperSize?: PrintPaperSize | undefined;
   /** Page orientation; default: `landscape` above 6 visible columns, else `portrait`. */
-  orientation?: "portrait" | "landscape";
+  orientation?: "portrait" | "landscape" | undefined;
   /** Cap on the rows printed (the header row is not counted); default 10,000, further cut by the 500,000-cell ceiling. */
-  maxRows?: number;
+  maxRows?: number | undefined;
   /** Reading direction of the printed page. Default: the direction of the page that calls print. */
-  direction?: GridDirection;
+  direction?: GridDirection | undefined;
   /** Where the rows come from, for a grid that holds one page or some loaded blocks. With `source` the print ignores `scope` and the held rows. It receives the same context as the export source, and the `maxRows` and cell bounds apply. Under pivot it prints the source columns and never reads the pivot view. */
-  source?: ExportSource;
+  source?: ExportSource | undefined;
   /** Header text per column id, replacing the column's label. A column without an entry keeps its label. */
-  headers?: Readonly<Record<string, string>>;
+  headers?: Readonly<Record<string, string>> | undefined;
   /** Extra CSS appended after the built-in rules, in a second `<style>` node. Longer than 65,536 characters rejects with a `RangeError`. Build it from constants only: a cell value in `css` can load a remote URL. */
-  css?: string;
+  css?: string | undefined;
   /** Cancels the print: the promise rejects with the signal's reason and no dialog opens. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 };
 
 /** What a finished {@link printGrid} printed. */

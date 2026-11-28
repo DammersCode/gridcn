@@ -4,7 +4,7 @@ import type { AutosizeFonts } from "../columns/autosize-columns";
 import type { ColumnGroupModel } from "../columns/column-groups";
 import type { SelectionChangeDetails } from "./selection-change";
 import type { ExpandedState, GroupStoreState, PivotSpec, ServerGroupLayout } from "../group-types";
-import type { ViewCellRef, ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnGroupDef, ColumnLayout, DataChange, DataGridApi, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridAction, GridCommand, GridEditEndEvent, CheckedRowsLifetime, GridSelection, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, RowMarkersMode, SelectionState, SearchOptions, SortSpec } from "../types";
+import type { ViewCellRef, ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnGroupDef, ColumnLayout, DataChange, DataGridApi, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridAction, GridCommand, GridEditEndEvent, CheckedRowsLifetime, GridSelection, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, Resolved, RowMarkersMode, SelectionState, SearchOptions, SortSpec } from "../types";
 import type { DataGridLabels, DeepPartialLabels } from "../labels";
 import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
@@ -52,7 +52,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * `defaultData`; when both are given, `data` wins (dev-mode warns once). Omit `data` and pass
    * `defaultData` instead for the uncontrolled mode.
    */
-  data?: readonly TData[];
+  data?: readonly TData[] | undefined;
   /**
    * Uncontrolled row array (React `defaultValue` semantics): seeds the store ONCE at creation and
    * the store then OWNS it — every mutation applies internally with no app-side state required;
@@ -60,7 +60,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * ignored (uncontrolled, matching `<input defaultValue>`). Mutually exclusive with `data` — see
    * that prop's doc for precedence.
    */
-  defaultData?: readonly TData[];
+  defaultData?: readonly TData[] | undefined;
   // ColumnDef's 3rd param (TValidate) erases to `any`, not `unknown` — see AnyColumnDef's doc in
   // this file: `validate`'s function-or-schema union can't stay bivariant as a plain property, so
   // a defineColumns literal's narrow-TValue `validate` needs this documented widening to fit here.
@@ -69,20 +69,20 @@ export type DataGridSyncProps<TData = unknown> = {
    * Stable, unique id of a row. Defaults to the row's `id` field (string or number) and throws
    * for a row without one. Pass it when rows have no `id` or the id lives elsewhere.
    */
-  getRowId?: (row: TData, index: number) => string;
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   /**
    * Disables every user write grid-wide, independent of any per-column `readOnly`: editing, delete, paste, fill, cut,
    * row operations, row id swaps, undo, and redo. Setting it to `true` cancels an open edit session.
    * A `"stream"` push (`updateCells`, `updateRows`, `deleteRows`) still writes. Default `false`.
    */
-  readOnly?: boolean;
+  readOnly?: boolean | undefined;
   /**
    * Merged over `DEFAULT_KEYMAP`: per-action bindings here take precedence, and an action mapped to `[]` is unbound.
    * An inline object literal is fine.
    */
-  keymap?: Keymap;
+  keymap?: Keymap | undefined;
   /** Fired once per change (a user gesture, an action, or a `"stream"` push) with the next data array and a row-id-based delta batch, after the grid stores that array. */
-  onDataChange?: (next: readonly TData[], change: DataChange<TData>) => void;
+  onDataChange?: ((next: readonly TData[], change: DataChange<TData>) => void) | undefined;
   /**
    * Saves a change on a server. Runs once per change after `onDataChange`, for every `source` except
    * `"rollback"` (the revert of a refusal), `"stream"` (a server push must not echo back), and `"id-swap"`. Return a promise
@@ -95,24 +95,24 @@ export type DataGridSyncProps<TData = unknown> = {
    * Call order: `onDataChange`, `onSave`, plugin observers. After a refusal: the rollback `onDataChange`,
    * then `onSaveRejected`.
    */
-  onSave?: (change: DataChange<TData>, ctx: SaveContext) => void | Promise<SaveAck<TData>>;
+  onSave?: ((change: DataChange<TData>, ctx: SaveContext) => void | Promise<SaveAck<TData>>) | undefined;
   /**
    * Refuses a save whose promise has not settled after this many ms: its `ctx.signal` aborts, the rows revert, and
    * `onSaveRejected` receives `reason: "timeout"` on each rejection. A later answer is ignored. Default: off (a save waits for its promise).
    */
-  saveTimeoutMs?: number;
+  saveTimeoutMs?: number | undefined;
   /**
    * Fired once per acknowledged change that the server refused, after the grid reverted it; see {@link SaveAck}.
    * A throw is logged and isolated.
    */
-  onSaveRejected?: (ctx: SaveRejectedContext<TData>) => void;
+  onSaveRejected?: ((ctx: SaveRejectedContext<TData>) => void) | undefined;
   /**
    * Decides what a refused row becomes when the server sent its current row (`SaveRejection.current`).
    * Return `"theirs"` (or nothing) to take the server's row, `"mine"` to keep the row in the grid, or
    * `{ row }` for a merged row. `"mine"` and `{ row }` commit one `"merge"` change on top of the server's row, which
    * `onSave` receives. A promise keeps the row `saving` until it settles; see {@link SaveConflictContext}.
    */
-  resolveSaveConflict?: (ctx: SaveConflictContext<TData>) => SaveResolution<TData> | PromiseLike<SaveResolution<TData>>;
+  resolveSaveConflict?: ((ctx: SaveConflictContext<TData>) => SaveResolution<TData> | PromiseLike<SaveResolution<TData>>) | undefined;
   /**
    * Row-level cross-field validation, run once per touched row after a write gesture commits
    * (edit, paste, fill, delete-contents, updateCells/updateRows, and every `commitChange` except a `"stream"`
@@ -127,7 +127,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * when the row is gone, and when the grid unmounts; an aborted verdict is dropped. An id swap
    * (`replaceRowId`) cancels a pending verdict of the row and runs `validateRow` again for the swapped row.
    */
-  validateRow?: (row: TData, rowId: string, ctx: GateContext) => Record<string, string> | null | Promise<Record<string, string> | null>;
+  validateRow?: ((row: TData, rowId: string, ctx: GateContext) => Record<string, string> | null | Promise<Record<string, string> | null>) | undefined;
   /**
    * Custom cell types keyed by `ColumnDef.type`, merged OVER the built-in registry — built-ins
    * you do not name keep working. A `null` entry removes a built-in (or a previously provided
@@ -135,34 +135,34 @@ export type DataGridSyncProps<TData = unknown> = {
    * and deletes, and dev-warns about the unresolvable type. An inline object literal is fine: the grid rebuilds the registry only
    * when an entry changes identity, so define each type once, outside render.
    */
-  cellTypes?: Record<string, AnyCellType | null>;
+  cellTypes?: Record<string, AnyCellType | null> | undefined;
   /** Overrides a cell's clipboard-copy text. `ctx.text` is the cell type's own text, for the cells you do not change. */
-  processCellForClipboard?: (value: unknown, ctx: ClipboardCopyCtx<TData>) => string;
+  processCellForClipboard?: ((value: unknown, ctx: ClipboardCopyCtx<TData>) => string) | undefined;
   /**
    * Overrides parsing pasted text into a cell value. `ctx.fromText` is the column's own parser, for the cells you do not change.
    * A promise holds the paste until every cell settles. A second paste aborts a pending one with the reason `"superseded"`.
    * A rejection cancels the paste.
    */
-  processCellFromClipboard?: (text: string, ctx: ClipboardPasteCtx<TData>) => NonNullable<unknown> | null | undefined | Promise<unknown>;
+  processCellFromClipboard?: ((text: string, ctx: ClipboardPasteCtx<TData>) => NonNullable<unknown> | null | undefined | Promise<unknown>) | undefined;
   /**
    * Runs on the parsed paste grid before it's applied; returning `false` (or a promise of `false`)
    * vetoes the paste entirely. A second paste aborts a pending one with the reason `"superseded"`. A rejection cancels the
    * paste. The cell cap applies to the settled grid. `signal` aborts when the grid goes read-only,
    * an edit starts, `gateTimeoutMs` runs out, or the grid unmounts; an aborted result is dropped.
    */
-  processPaste?: (ctx: { cells: string[][]; target: ViewCoord; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>;
+  processPaste?: ((ctx: { cells: string[][]; target: ViewCoord; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined;
   /**
    * Prefixes formula-like copied cells (leading `=`, `+`, `-`, `@`, TAB, or CR; plain numbers
    * exempt) with `'` in the clipboard text and HTML, for Ctrl+C/Ctrl+X and the context menu's
    * Copy/Cut. A paste back into gridcn still restores the raw value. Default `true`; `false` copies raw text.
    */
-  sanitizeClipboardFormulas?: boolean;
+  sanitizeClipboardFormulas?: boolean | undefined;
   /** Marker column mode; default 'none'. See {@link RowMarkersMode}. */
-  rowMarkers?: RowMarkersMode;
+  rowMarkers?: RowMarkersMode | undefined;
   /** Whole-row selection channel gestures (marker click, Shift+Space); default true. */
-  enableRowSelection?: boolean;
+  enableRowSelection?: boolean | undefined;
   /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default true. `false` skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
-  enableRowDelete?: boolean;
+  enableRowDelete?: boolean | undefined;
   /**
    * How long the checked rows last. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` when `rowMarkers` shows a checkbox, else `'until-click'`; an explicit value always wins. `useDataGridSelectionConfig` returns the value that applies.
    * - `'until-click'`: a cell or column selection (click, arrows, Shift or Ctrl click, a header click, Ctrl+Space) clears the checked rows.
@@ -174,38 +174,38 @@ export type DataGridSyncProps<TData = unknown> = {
    *   `selection`, and select all; `useDataGridHiddenCheckedCount` reads their number, and `actions.selectAllMatching()` needs it with
    *   `totalRowCount`. A server-sorted or server-filtered grid without `totalRowCount`, and a scroll-mode grid without `totalRowCount`, behave like `'until-cleared'`.
    */
-  checkedRowsLifetime?: CheckedRowsLifetime;
+  checkedRowsLifetime?: CheckedRowsLifetime | undefined;
   /**
    * Wait in ms between the last keystroke and the commit of the grid's own text inputs: the toolbar search, the
    * filter value inputs, the set-filter search, find & replace, and the lookup editor. `0` commits each keystroke. A component's own
    * prop (such as `DataGridSearch debounceMs`) wins. Default 200.
    */
-  inputDebounceMs?: number;
+  inputDebounceMs?: number | undefined;
   /**
    * Shows `pageSize` rows of the sorted and filtered view at a time. The grid keeps the whole `data`, so sort, filter, aggregates, and streamed patches work across every page. Set it to turn paging on (`defaultPageSize` seeds it, `pageSize` controls it with `onPageSizeChange`). `null` or unset shows every row. A filter change goes back to page 1.
    * `pageSizeOptions` lists the sizes the footer offers (default 10, 25, 50, 100); the bar's own `pageSizeOptions` wins.
    */
-  pageSize?: number | null;
-  defaultPageSize?: number | null;
-  onPageSizeChange?: (pageSize: number | null) => void;
-  pageSizeOptions?: readonly number[];
+  pageSize?: number | null | undefined;
+  defaultPageSize?: number | null | undefined;
+  onPageSizeChange?: ((pageSize: number | null) => void) | undefined;
+  pageSizeOptions?: readonly number[] | undefined;
   /** The current page, 1-based. Controls it with `onPageChange`; `defaultPage` seeds it. A page past the last one shows the last. Default 1. */
-  page?: number;
-  defaultPage?: number;
-  onPageChange?: (page: number) => void;
+  page?: number | undefined;
+  defaultPage?: number | undefined;
+  onPageChange?: ((page: number) => void) | undefined;
   /**
    * Aborts an async gate (`onBeforeDeleteRows`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `processPaste`, `processCellFromClipboard`, `processReplace`, the import `mapColumn`, an async `validate` holding a paste, fill, or clear) whose promise
    * has not settled after this many ms (one number for every gate, or a number per gate name): its `signal` aborts, the action is cancelled, and the next action may start. Default: off
    * (a gate waits for its promise).
    */
-  gateTimeoutMs?: number | Partial<Record<Exclude<GateName, "import">, number>>;
+  gateTimeoutMs?: number | Partial<Record<Exclude<GateName, "import">, number>> | undefined;
   /** Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason; the insert, duplicate, and delete actions also return it, and `reorderRows` and `moveRowsBy` (both report as `moveRows`) return `false`. `deleteRowsAt` reports as `deleteRows`, and its `source: "stream"` path never reports. Shortcuts and menu items run through the same actions, so one handler can toast every skip. */
-  onRowActionSkipped?: (ctx: { action: RowActionName; reason: RowActionSkipReason; count?: number }) => void;
+  onRowActionSkipped?: ((ctx: { action: RowActionName; reason: RowActionSkipReason; count?: number | undefined }) => void) | undefined;
   /**
    * Fires once for every async gate the grid stopped waiting for, with the gate's name and why: `"timeout"` (see `gateTimeoutMs`),
    * `"changed"` (the rows, the checked rows, or `readOnly` changed, the active cell moved during `onBeforeEditStart`, or an edit started during `processPaste`), `"superseded"` (a newer run replaced it), `"cancelled"` (the user pressed Escape), or `"reset"`.
    */
-  onGateAborted?: (ctx: { gate: GateName; reason: GateAbortReason }) => void;
+  onGateAborted?: ((ctx: { gate: GateName; reason: GateAbortReason }) => void) | undefined;
   /**
    * Declares that `data` is a window of a larger result of this many rows (`null`: the size is unknown),
    * such as the current server page, the loaded part of a scroll-mode source, or a server-filtered window. With
@@ -214,14 +214,14 @@ export type DataGridSyncProps<TData = unknown> = {
    * Setting it, even to `null`, makes `checkedRowsLifetime` default to `'across-filters'` and `sortMode` and `filterMode` default to `"server"`.
    * `useDataGridSelectedRows` reads the outcome. Default: `undefined` (`data` is the whole result).
    */
-  totalRowCount?: number | null;
+  totalRowCount?: number | null | undefined;
   /**
    * Announces the view's row count through the grid's live region after a filter, sort, or
    * filter-group change. A server sort or filter commit stays quiet; the count is read when the load
    * ends, and a changed numeric `totalRowCount` is read as the count. A client filter still announces
    * under `sortMode="server"`. A scroll-mode source counts its loaded rows only. Default `false`.
    */
-  announceResults?: boolean;
+  announceResults?: boolean | undefined;
   /**
    * Runs before every row delete the grid starts: the Delete rows shortcut, the context-menu
    * item, and `actions.deleteRows` / `deleteRowsAt` (except `deleteRows` with `source: "stream"`). `rowIds` are the rows that go; `hiddenCount`
@@ -230,34 +230,34 @@ export type DataGridSyncProps<TData = unknown> = {
    * the grid goes read-only, the rows or the checked rows change, or the grid unmounts; an aborted
    * result is dropped.
    */
-  onBeforeDeleteRows?: (ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | Promise<boolean>;
+  onBeforeDeleteRows?: ((ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | Promise<boolean>) | undefined;
   /**
    * Supplies the values of the header filter popover and the `isAnyOf` input from a backend, one list
    * per search. Columns with `options.choices` keep their declared list. Without it, both lists come
    * from the loaded rows.
    */
-  fetchFilterValues?: FetchFilterValues;
+  fetchFilterValues?: FetchFilterValues | undefined;
   /** Whole-column selection channel gestures (header click); default true. */
-  enableColumnSelection?: boolean;
+  enableColumnSelection?: boolean | undefined;
   /** Multi-cell rectangular range gestures (shift-click/drag, shift+arrow); false collapses to single-cell active only. Default true. */
-  enableRangeSelection?: boolean;
+  enableRangeSelection?: boolean | undefined;
   /** Ctrl/Cmd-click multi-range (rangeStack); false makes it behave as a plain click. Default true. */
-  enableMultiRange?: boolean;
+  enableMultiRange?: boolean | undefined;
   /** Enables the header resize handle grid-wide; default true. Per-column `resizable: false` still wins. */
-  enableColumnResize?: boolean;
+  enableColumnResize?: boolean | undefined;
   /** Enables drag-to-reorder columns grid-wide; default true. `false` also makes `setColumnOrder` do nothing. Per-column `reorderable: false` still wins. */
-  enableColumnReorder?: boolean;
+  enableColumnReorder?: boolean | undefined;
   /** Enables pin/unpin actions grid-wide; default true. `false` also makes `setColumnPin` do nothing. Per-column `pinnable: false` still wins. */
-  enableColumnPinning?: boolean;
+  enableColumnPinning?: boolean | undefined;
   /** How a plain header click behaves; default 'sort' with `totalRowCount`, else 'select'. See {@link HeaderClickBehavior}. */
-  headerClickBehavior?: HeaderClickBehavior;
+  headerClickBehavior?: HeaderClickBehavior | undefined;
   /** Partial i18n override, deep-merged over {@link DEFAULT_LABELS}; see {@link useDataGridLabels}. */
-  labels?: DeepPartialLabels;
+  labels?: DeepPartialLabels | undefined;
   /**
    * BCP 47 language tag, such as `"de-DE"`. It formats the numbers and dates of `number` and `date` columns, the status bar, and the default labels.
    * It also sets the sort language unless `sortLocale` is set. A column `options.locale` and the status bar `formatValue` win. Default `"en-US"`, so the server and the browser render the same text.
    */
-  locale?: string;
+  locale?: string | undefined;
   /**
    * Builds a new row for `insertRow` (`index` is the data index at request time); absent makes `insertRow` a dev-warning no-op (duplicateRows/deleteRows don't need it).
    * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side.
@@ -266,7 +266,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * and a rejection cancels it. `signal` aborts when the grid goes read-only, the row the insert
    * was anchored to is gone, or the grid unmounts; an aborted result is dropped.
    */
-  createRow?: (index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null }) => TData | Promise<TData>;
+  createRow?: ((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null }) => TData | Promise<TData>) | undefined;
   /**
    * Builds a duplicated row's identity for `duplicateRows`: given the
    * source row and its new data index, returns the row to insert (with a distinct id, e.g. a fresh
@@ -276,109 +276,109 @@ export type DataGridSyncProps<TData = unknown> = {
    * rejection cancels it. `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.
    */
-  duplicateRow?: (row: TData, index: number, ctx: GateContext) => TData | Promise<TData>;
+  duplicateRow?: ((row: TData, index: number, ctx: GateContext) => TData | Promise<TData>) | undefined;
   /**
    * Consumer-defined keyboard commands keyed by name — the dispatch target of keymap bindings
    * that name no built-in action (see {@link GridCommand}). A name that shadows a built-in action
    * wins over it (dev-warned once). Pass a stable reference.
    */
-  commands?: Record<string, GridCommand<TData>>;
+  commands?: Record<string, GridCommand<TData>> | undefined;
   /**
    * Controlled multi-sort spec. Omitted (undefined), the grid owns the sort. Provided (even `[]`), this prop is the
    * source of truth: `onSortChange` still fires on every user-driven change (header click, `setSorts`), but the
    * displayed order moves only when the prop changes.
    */
-  sortState?: SortSpec[];
+  sortState?: SortSpec[] | undefined;
   /**
    * Who orders the rows. `"client"`: the grid sorts `data` by `sortState`. `"server"`:
    * the grid only tracks the spec (header click cycle, `aria-sort`, sort indicator, `onSortChange`)
    * and never reorders `data`; the consumer fetches rows in that order, e.g. with `useDataGridServerRows`.
    * Default: `"server"` while `totalRowCount` is set (`data` is a window of the result), else `"client"`. Set `"client"` to sort the window locally.
    */
-  sortMode?: "client" | "server";
+  sortMode?: "client" | "server" | undefined;
   /**
    * BCP 47 tag that decides the client text sort, the text range filters, and the filter value lists. It covers `gt`, `gte`, `lt`, `lte`, and `isBetween`, and the lists of the header filter and the filter menu. Defaults to `locale`, then `"en-US"`: the server render and the browser order rows alike.
    * To follow the browser, read `navigator.language` after mount. Under `sortMode="server"` the grid does not sort rows; the server owns their order. A malformed or unsupported tag falls back to `"en-US"` with one development warning.
    */
-  sortLocale?: string;
+  sortLocale?: string | undefined;
   /** Seeds the sort ONCE at store creation (uncontrolled, like `defaultData`); later changes are ignored. `sortState` wins when both are given. A function runs once on the client after mount, never on the server, so it can read `localStorage` without a hydration mismatch. */
-  defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined);
+  defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined) | undefined;
   /** Fires after the user (or `actions.toggleSort`/`setSorts`) changes the sort: uncontrolled, after the grid writes it; controlled, with the next sort. See `sortState`. */
-  onSortChange?: (next: SortSpec[]) => void;
+  onSortChange?: ((next: SortSpec[]) => void) | undefined;
   /** Controlled group columns, outermost first. Unknown, `groupable: false`, and repeated ids drop; at most 4 levels. */
-  groupBy?: readonly string[];
+  groupBy?: readonly string[] | undefined;
   /** Seeds the group columns once at store creation. A function runs once on the client after mount. */
-  defaultGroupBy?: readonly string[] | (() => readonly string[] | null | undefined);
+  defaultGroupBy?: readonly string[] | (() => readonly string[] | null | undefined) | undefined;
   /** Fires after the user (or `setGroupBy`, `toggleGroupBy`) changes the group columns. */
-  onGroupByChange?: (next: readonly string[]) => void;
+  onGroupByChange?: ((next: readonly string[]) => void) | undefined;
   /** Controlled pivot: one generated column per key of the pivot column and per built-in `aggregate`; needs `groupBy`. `{ columnIds: [] }` is off. */
-  pivot?: PivotSpec;
+  pivot?: PivotSpec | undefined;
   /** Seeds the pivot once at store creation. A function runs once on the client after mount. */
-  defaultPivot?: PivotSpec | (() => PivotSpec | null | undefined);
+  defaultPivot?: PivotSpec | (() => PivotSpec | null | undefined) | undefined;
   /** Fires after `setPivot` changes the pivot, with `{ columnIds: [] }` when it turns off. */
-  onPivotChange?: (next: PivotSpec) => void;
+  onPivotChange?: ((next: PivotSpec) => void) | undefined;
   /** Controlled open groups. A toggle applies at once and emits. Default: every group collapsed. */
-  expanded?: ExpandedState;
+  expanded?: ExpandedState | undefined;
   /** Seeds the open groups once at store creation. */
-  defaultExpanded?: ExpandedState;
+  defaultExpanded?: ExpandedState | undefined;
   /** `"server"` shows the group rows of `groupLayout` and never buckets rows. Default: `"server"` when `groupLayout` is set, else `"client"`. The server hook sets it. */
-  groupMode?: "client" | "server";
+  groupMode?: "client" | "server" | undefined;
   /** The group rows of a server grid, laid out by the server hook. Without it `groupMode="server"` renders ungrouped. */
-  groupLayout?: ServerGroupLayout;
+  groupLayout?: ServerGroupLayout | undefined;
   /** Fires after the user (or `toggleGroup`, `setExpanded`, `expandAll`, `collapseAll`, `expandToDepth`, `reveal`) changes the open groups. */
-  onExpandedChange?: (next: ExpandedState) => void;
+  onExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /**
    * The id of the parent row of `row`; `null`, `undefined`, and `""` make it a root. Set, the view is a tree: a filter keeps the
    * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Ignored while `groupBy` is set.
    */
-  getParentId?: (row: TData, dataRowIndex: number) => string | null | undefined;
+  getParentId?: ((row: TData, dataRowIndex: number) => string | null | undefined) | undefined;
   /**
    * The height in px of a data row; tree rows use it too, while group rows and unloaded rows take `rowHeight`. The grid rounds each
    * result to whole px and clamps it to [16, 10,000]; a result that is not a finite number >= 1 takes `rowHeight`. A new function
    * re-reads every row only when the active row or one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
    */
-  getRowHeight?: (row: TData, dataRowIndex: number) => number;
+  getRowHeight?: ((row: TData, dataRowIndex: number) => number) | undefined;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
-  treeColumn?: string;
+  treeColumn?: string | undefined;
   /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
-  detailHeight?: number | ((row: TData, dataRowIndex: number) => number);
+  detailHeight?: number | ((row: TData, dataRowIndex: number) => number) | undefined;
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
-  hasDetail?: (row: TData) => boolean;
+  hasDetail?: ((row: TData) => boolean) | undefined;
   /** The column whose cells show the detail toggle. Default: the first visible column. */
-  detailToggleColumn?: string;
+  detailToggleColumn?: string | undefined;
   /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. An id whose row is not loaded stays and opens with the row. A toggle applies at once and emits. */
-  detailExpanded?: ExpandedState;
+  detailExpanded?: ExpandedState | undefined;
   /** Seeds the open detail rows once at store creation. Default: every detail row closed. */
-  defaultDetailExpanded?: ExpandedState;
+  defaultDetailExpanded?: ExpandedState | undefined;
   /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
-  onDetailExpandedChange?: (next: ExpandedState) => void;
+  onDetailExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /** Renders the content of an open detail row. The detail toggle and the detail rows show only while it is set; without it an open row takes no detail height. A new function re-renders every open detail row. */
-  renderDetail?: (ctx: DetailRenderCtx<TData>) => ReactNode;
+  renderDetail?: ((ctx: DetailRenderCtx<TData>) => ReactNode) | undefined;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
-  filterState?: FilterNode[];
+  filterState?: FilterNode[] | undefined;
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */
-  filterJoin?: FilterJoinOperator;
+  filterJoin?: FilterJoinOperator | undefined;
   /** Seeds the top-level join ONCE at store creation. Default: `"and"`. */
-  defaultFilterJoin?: FilterJoinOperator;
+  defaultFilterJoin?: FilterJoinOperator | undefined;
   /** Fires after the user (or `actions.setFilterJoin`) changes the top-level join: uncontrolled, after the grid writes it; controlled, with the next join. */
-  onFilterJoinChange?: (next: FilterJoinOperator) => void;
+  onFilterJoinChange?: ((next: FilterJoinOperator) => void) | undefined;
   /**
    * Who filters the rows. `"client"`: the grid filters `data` by `filterState`. `"server"`:
    * the grid only tracks the spec (filter menu, header filters, `data-filtered`, `onFilterChange`) and
    * never filters `data`; the consumer fetches the matching rows, e.g. with `useDataGridServerRows`.
    * Default: `"server"` while `totalRowCount` is set, else `"client"`. Set `"client"` to filter the window locally.
    */
-  filterMode?: "client" | "server";
+  filterMode?: "client" | "server" | undefined;
   /** Seeds the filters ONCE at store creation; see `defaultSortState`, also for the function form. */
-  defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined);
+  defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined) | undefined;
   /** Fires after the user (or `actions.setFilters`) changes the filters: uncontrolled, after the grid writes them; controlled, with the next filters. See `filterState`. */
-  onFilterChange?: (next: FilterNode[]) => void;
+  onFilterChange?: ((next: FilterNode[]) => void) | undefined;
   /** Controlled quick-search text; same controlled/uncontrolled semantics as `sortState`. */
-  searchText?: string;
+  searchText?: string | undefined;
   /** Seeds the quick-search text ONCE at store creation; see `defaultSortState`, also for the function form. */
-  defaultSearchText?: string | (() => string | null | undefined);
+  defaultSearchText?: string | (() => string | null | undefined) | undefined;
   /** Fires after the user (or `actions.setSearch`) changes the search text: uncontrolled, after the grid writes it; controlled, with the next text. See `searchText`. */
-  onSearchTextChange?: (next: string) => void;
+  onSearchTextChange?: ((next: string) => void) | undefined;
   /**
    * Installed plugins (add-ons that reach into the grid): overlay layers, row bands, data-change
    * observers, commands, keymap bindings, and root mounts — one seam instead of one per add-on.
@@ -391,7 +391,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * dev error. The list is row-shape-agnostic: a typed `DataGridPlugin<TData>` is assignable to it,
    * and an inline plugin's `onDataChange` observer sees `unknown` rows. See {@link DataGridPlugin}.
    */
-  plugins?: readonly DataGridPlugin<unknown>[];
+  plugins?: readonly DataGridPlugin<unknown>[] | undefined;
   /**
    * Seeds column widths, order, hidden columns, and pins once, over the `columns` prop's own defaults; the layout wins
    * over a column's `width` and `pin`. Later changes to this value are ignored. Pair it with `onColumnLayoutChange` to
@@ -399,7 +399,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * `order` gets missing ids appended in column order, widths are clamped, and pins on `pinnable: false` columns are ignored.
    * A function runs once on the client after mount, never on the server, like the function form of `defaultSortState`.
    */
-  defaultColumnLayout?: Partial<ColumnLayout> | (() => Partial<ColumnLayout> | null | undefined);
+  defaultColumnLayout?: Partial<ColumnLayout> | (() => Partial<ColumnLayout> | null | undefined) | undefined;
   /**
    * Controlled column layout (React `value` semantics, gesture-first like `selection`): each
    * provided part (`widths`, `order`, `pins`, `hidden`) replaces that part, and an omitted part
@@ -410,7 +410,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * snapshot then overrides the store. Omitted (undefined) keeps the uncontrolled behavior
    * (store-owned, with events).
    */
-  columnLayout?: Partial<ColumnLayout>;
+  columnLayout?: Partial<ColumnLayout> | undefined;
   /**
    * Shared headers above runs of columns, by column id; groups nest. The columns stay flat. A group
    * keeps its columns next to each other: reorder moves a column inside its group and a group as a
@@ -418,14 +418,14 @@ export type DataGridSyncProps<TData = unknown> = {
    * listed twice, a repeated group id, and nesting deeper than 8 levels are dropped. Pass a stable
    * identity for `header` nodes.
    */
-  columnGroups?: readonly ColumnGroupDef[];
+  columnGroups?: readonly ColumnGroupDef[] | undefined;
   /**
    * Runs one {@link DataGridActions.autosizeColumns} pass after mount, when the view first has
    * rows (a scroll-mode grid waits for its first block); it runs once per mount. Columns with a saved
    * width (`columnWidths`) keep it — a saved layout wins. `true` uses the action's defaults;
    * an options object narrows the pass.
    */
-  autosizeOnMount?: boolean | AutosizeOptions;
+  autosizeOnMount?: boolean | AutosizeOptions | undefined;
   /**
    * Fires once per committed column-layout change (resize drag release/autosize, reorder drop,
    * pin/unpin, show/hide, `setColumnLayout`) with the full current `ColumnLayout` snapshot -
@@ -433,7 +433,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * React-render dependency. See `defaultColumnLayout` for the seed path and `columnLayout` for
    * the controlled one.
    */
-  onColumnLayoutChange?: (next: ColumnLayout) => void;
+  onColumnLayoutChange?: ((next: ColumnLayout) => void) | undefined;
   /**
    * Controlled selection (React `value` semantics, gesture-first): a gesture writes the store at
    * once and fires this callback; a `selection` prop that changes identity, is not an echo of a
@@ -443,7 +443,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * Omitted (undefined) keeps the uncontrolled behavior (store-owned, with events). Mutually
    * exclusive with `defaultSelection`; when both are given, `selection` wins (dev-mode warns once).
    */
-  selection?: SelectionState;
+  selection?: SelectionState | undefined;
   /**
    * Seeds the selection ONCE at store creation (React `defaultValue` semantics): the value
    * resolves against the initial data/columns, and a resolved `anchor` also seeds the initial
@@ -451,7 +451,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * which also means a consumer `data` swap never re-applies it. Mutually exclusive with
    * `selection` - see that prop's doc for precedence.
    */
-  defaultSelection?: SelectionState;
+  defaultSelection?: SelectionState | undefined;
   /**
    * Fires on every committed selection change (click, extend step, range push, row/column/all selection, clear)
    * with the current selection in stable {@link SelectionState} terms plus a lazy `details.getValues()` accessor.
@@ -459,14 +459,14 @@ export type DataGridSyncProps<TData = unknown> = {
    * fires nothing. `details.phase` is `"end"` for a settled selection: a click, a key, an API call. A pointer drag fires `"drag"` for each
    * step after the press, then once more with `"end"` on release, so `phase === "end"` skips the steps. `getValues()` reads the values only when you call it.
    */
-  onSelectionChange?: (next: SelectionState, details: SelectionChangeDetails) => void;
+  onSelectionChange?: ((next: SelectionState, details: SelectionChangeDetails) => void) | undefined;
    /**
     * Fires when the active cell changes to a different cell, when it follows its record or column to
     * another view position (a sort, filter, data change, column hide, reorder, or pin), when another
     * record comes under it (a lazy row load, or a clamp after its row or column left the view), or
     * when it is cleared (`null`). Re-selecting the same cell on the same record and column does not fire.
     */
-   onActiveCellChange?: (next: ViewCellRef | null) => void;
+   onActiveCellChange?: ((next: ViewCellRef | null) => void) | undefined;
    /**
     * Fired when an edit session is about to start (Enter/F2, type-to-replace, double-click) with
     * the target cell's ids and view position. Return `false` to VETO the edit — `startEditing`
@@ -477,25 +477,25 @@ export type DataGridSyncProps<TData = unknown> = {
     * `signal` aborts when the active cell moves to another cell, the edit is cancelled (Escape), the grid
     * goes read-only, or the grid unmounts; an aborted result is dropped.
     */
-   onBeforeEditStart?: (cell: ViewCellRef, ctx: GateContext) => boolean | void | Promise<boolean | void>;
+   onBeforeEditStart?: ((cell: ViewCellRef, ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
    /**
     * Fired when an edit session ends or a commit attempt is refused — `commit` after the session
     * closes, `cancel` when the draft is discarded (including a remap that drops the edited cell),
     * `rejected` when validation refused a commit and the session stays open (fires per attempt).
     * See {@link GridEditEndEvent}.
     */
-   onEditEnd?: (event: GridEditEndEvent) => void;
+   onEditEnd?: ((event: GridEditEndEvent) => void) | undefined;
    /**
     * Fires after a bulk paste, a fill, or an `updateCells` call settles, only when at least one cell
     * was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.
     */
-   onValidationError?: (event: GridValidationErrorEvent) => void;
+   onValidationError?: ((event: GridValidationErrorEvent) => void) | undefined;
    /** Fired on a double-click on any non-pinned, non-skeleton cell — pure notification, no veto. See {@link OnCellDoubleClick}. */
-   onCellDoubleClick?: OnCellDoubleClick<TData>;
+   onCellDoubleClick?: OnCellDoubleClick<TData> | undefined;
    /** Fired when the user right-clicks any non-pinned, non-skeleton cell — pure notification. See {@link OnCellContextMenu}. */
-   onCellContextMenu?: OnCellContextMenu<TData>;
+   onCellContextMenu?: OnCellContextMenu<TData> | undefined;
     /** Fired on a plain click on any cell — see {@link OnCellClick}. An inline function is fine. */
-    onCellClick?: OnCellClick<TData>;
+    onCellClick?: OnCellClick<TData> | undefined;
     /**
      * Fired after a row-window commit with the rendered view-row range `[start, end)` (inclusive
      * start, exclusive end — same convention as `useRowWindow`'s `RowWindow`). It is a data-row range
@@ -505,16 +505,16 @@ export type DataGridSyncProps<TData = unknown> = {
      * scroll tick that stays within the current window's overscan buffer does not re-fire it.
      * Useful for lazy-loading/prefetch/analytics add-ons; core has no fetching logic of its own.
      */
-    onRenderedRowsChange?: (range: { start: number; end: number }) => void;
+    onRenderedRowsChange?: ((range: { start: number; end: number }) => void) | undefined;
     /** @internal `useDataGridServerRows` sets it while it holds the rows of the previous spec on screen. */
-    serverHeld?: boolean;
+    serverHeld?: boolean | undefined;
     /**
      * Fires on every live width write during a resize drag (`actions.previewColumnWidth`, per drag
     * frame) — the in-progress counterpart to `onColumnLayoutChange`'s once-per-commit snapshot.
    * Fired from the store actions layer, no React-render dependency. Not called for the commit
    * itself (drag release/autosize) — pair with `onColumnLayoutChange` if you need that too.
    */
-  onColumnResizing?: (ctx: { columnId: string; width: number }) => void;
+  onColumnResizing?: ((ctx: { columnId: string; width: number }) => void) | undefined;
 };
 
 /**
@@ -680,7 +680,7 @@ export type DataGridStoreState = Omit<
    * the view the session is cancelled and the draft dropped. `session` is unique per started
    * session, so a restart on the same cell still gets a fresh editor.
    */
-  editing: { coord: ViewCoord; rowId: string; columnId: string; initialText?: string; session: number } | null;
+  editing: { coord: ViewCoord; rowId: string; columnId: string; initialText?: string | undefined; session: number } | null;
   /** Transient rejection message from the last failed commitCellEdit; cleared on the next startEditing/commit/cancel. */
   editingError: string | null;
   /**
@@ -725,7 +725,7 @@ export type DataGridStoreState = Omit<
   rowRangeGesture: RowRangeGesture | null;
   columnWidths: Record<string, number>;
   /** `autosizeOnMount` as passed to the provider; the mounted root consumes it once. */
-  autosizeOnMount?: boolean | AutosizeOptions;
+  autosizeOnMount?: boolean | AutosizeOptions | undefined;
   /** null = follow the `columns` prop order. */
   columnOrder: string[] | null;
   /** Single source of truth for visibility; seeded with the def-level `hidden` ids of each column when its id first appears. */
@@ -752,7 +752,7 @@ export type DataGridStoreState = Omit<
   /** Quick-search text; never affects `viewIndex` (search highlights + navigates, it doesn't filter). */
   searchText: string;
   /** How `searchText` matches; set through `actions.setSearch` and kept across searches. */
-  searchOptions: Required<SearchOptions>;
+  searchOptions: Resolved<SearchOptions>;
   /**
    * Whether `sortState`/`filterState`/`searchText` are controlled (their sync prop
    * was defined on the last `_syncProps`), set once per sync and read by `toggleSort`/`setSorts`/
@@ -820,11 +820,11 @@ export type DataGridStoreState = Omit<
    * as a `DataGridRoot` sibling) move the viewport without reaching into
    * root-internal refs. See {@link useDataGridScrollToCell}.
    */
-  scrollToCellImpl: ((coord: ViewCoord, options?: { withDetail?: boolean }) => void) | null;
+  scrollToCellImpl: ((coord: ViewCoord, options?: { withDetail?: boolean | undefined }) => void) | null;
   /** DOM focus for the active cell's element, or the grid when that element is not rendered; registered by the mounted `DataGridRoot`, like `scrollToCellImpl`. */
   focusImpl: (() => void) | null;
   /** Runs a keymap action like its bound key; registered by the mounted `DataGridRoot`. `preventDefault` and `triggerKey` carry a key event's effects. */
-  runShortcutImpl: ((action: GridAction, event?: { preventDefault: () => void; triggerKey?: string }) => void) | null;
+  runShortcutImpl: ((action: GridAction, event?: { preventDefault: () => void; triggerKey?: string | undefined }) => void) | null;
   /** Focuses the quick-search input; registered by the mounted `DataGridSearch` (null without one), which makes `focusSearch` leave the key to the browser. */
   focusSearchImpl: (() => void) | null;
   /**
@@ -877,7 +877,7 @@ import type { DataGridActions, RowActionSkipReason } from "./action-types";
 export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed";
 
 /** `count` is the moved rows, the checked rows, the view's loaded rows, or the rows a save refused, the rows a blocked history step names, by `kind`; `partial` marks a result count that leaves out unloaded rows, a `rowsChecked` announcement of "all matching" for a result of unknown size (`count` is unused), or a `historyBlocked` step whose rows are not loaded yet (absent: the rows are gone). */
-export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq: number; partial?: true; /** The group a `groupExpanded`, `groupCollapsed`, or `groupFailed` announcement names, or the row of a `detailOpened` or `detailClosed` announcement. */ label?: string };
+export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq: number; partial?: true | undefined; /** The group a `groupExpanded`, `groupCollapsed`, or `groupFailed` announcement names, or the row of a `detailOpened` or `detailClosed` announcement. */ label?: string | undefined };
 
 /** Full store shape: interaction state + the stable actions object. */
 export type DataGridStore = DataGridStoreState;
@@ -906,7 +906,7 @@ export type OwnedStoreProps<TData> = DataGridSyncProps<TData> & { store?: undefi
 export type DataGridProviderProps<TData = unknown> = (ExternalStoreProps | OwnedStoreProps<TData>) & {
   children: ReactNode;
   /** Receives the grid's imperative handle ({@link DataGridApi}), the same object `useDataGridApi` returns under this provider. */
-  ref?: Ref<DataGridApi<TData>>;
+  ref?: Ref<DataGridApi<TData>> | undefined;
   /**
    * A consumer-created store (from `useDataGridStoreProps`) to serve to the subtree instead
    * of self-creating one. When set, the provider becomes a pure context shell: no store
@@ -914,6 +914,6 @@ export type DataGridProviderProps<TData = unknown> = (ExternalStoreProps | Owned
    * drives the store and must pass the same live props; pass the store ALONE (see
    * {@link ExternalStoreProps} for why sync props next to it are a type error).
    */
-  store?: StoreApi<DataGridStoreState>;
+  store?: StoreApi<DataGridStoreState> | undefined;
 };
 export type { DataGridCellState, DataGridRowCellState } from "./cell-state-types";

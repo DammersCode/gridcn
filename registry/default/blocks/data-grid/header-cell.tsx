@@ -54,9 +54,9 @@ export type DataGridHeaderCellProps = {
   width: number;
   gridColOffset: number;
   /** First header row the cell sits in (1-based). Default 1. */
-  rowStart?: number;
+  rowStart?: number | undefined;
   /** Header rows the cell spans, so a column outside a group (or in a shallower one) reaches the bottom row. Default 1. */
-  rowSpan?: number;
+  rowSpan?: number | undefined;
   headerClickBehavior: HeaderClickBehavior;
   sortState: readonly SortSpec[];
   resize: {
@@ -77,11 +77,11 @@ export type DataGridHeaderCellProps = {
   onSelect: (index: number, event: ReactPointerEvent<HTMLElement>) => void;
   onSort: (columnId: string, options: { additive: boolean }) => void;
   /** Optional per-column header menu slot (root `renderHeaderMenu` prop) — renders a ghost chevron trigger when provided. */
-  renderHeaderMenu?: HeaderMenuRenderer;
+  renderHeaderMenu?: HeaderMenuRenderer | undefined;
   /** Optional per-column header filter slot (root `renderHeaderFilter` prop) — rendered for columns that offer a set filter. */
-  renderHeaderFilter?: HeaderFilterRenderer;
+  renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Replaces the cell's contents; see {@link HeaderCellRenderer}. */
-  renderHeaderCell?: HeaderCellRenderer;
+  renderHeaderCell?: HeaderCellRenderer | undefined;
 };
 
 /** A stable component around the slot, so a component passed as `renderHeaderFilter` keeps its hooks. */

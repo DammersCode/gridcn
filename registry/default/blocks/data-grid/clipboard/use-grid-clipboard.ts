@@ -30,7 +30,7 @@ import { pivotCellText } from "../store/pivot-view";
 export type UseGridClipboardOptions = {
   rootRef: RefObject<HTMLElement | null>;
   /** Prefix formula-like cells with `'` in the copied text/plain payload and the HTML cell text (same opt-in as {@link serializeCells}). Defaults to the grid's `sanitizeClipboardFormulas` prop. */
-  sanitizeFormulas?: boolean;
+  sanitizeFormulas?: boolean | undefined;
 };
 
 /**

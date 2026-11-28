@@ -10,7 +10,7 @@ import { readGroupsAnswer, type ServerGroupsAnswer } from "./read-groups-answer"
 export type GroupPagesConfig = {
   page: number;
   pageSize: number;
-  pageSizeOptions?: readonly number[];
+  pageSizeOptions?: readonly number[] | undefined;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
 };

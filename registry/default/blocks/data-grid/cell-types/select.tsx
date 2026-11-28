@@ -18,7 +18,7 @@ import { columnLabelText } from "../columns/column-format-helpers";
 import { defaultCompareText } from "../sort-filter/default-compare-text";
 import { sortCollator } from "../sort-filter/sort-collator";
 
-type Choice = { value: string; label: string; color?: string };
+type Choice = { value: string; label: string; color?: string | undefined };
 type ChoiceInput = GridCellTypes["select"]["options"]["choices"];
 type ChoiceIndex = { byValue: Map<string, Choice>; byLowerLabel: Map<string, Choice> };
 

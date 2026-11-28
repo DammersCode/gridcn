@@ -23,12 +23,12 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
   /** `"scroll"` fetches fixed-size blocks as the rendered rows move. Fixed for the life of the hook. */
   mode: "scroll";
   /** Identifies a row. Default: the row's `id` field (a string or number), the same default as `DataGridProvider`. */
-  getRowId?: (row: TData, index: number) => string;
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   /**
    * How the source is fetched. `"random"` fetches any block by position and needs a `totalRowCount` in every answer (a development
    * warning names an answer without one). `"sequential"` fetches the blocks in order, with a cursor or with offsets and `hasMore`. Default: the first answer picks it, by the rule of `fetchRows`.
    */
-  source?: "random" | "sequential";
+  source?: "random" | "sequential" | undefined;
   /**
    * Resolves rows `[start, end)` of the result. The first answer picks the fetch order:
    * - `totalRowCount` and no `nextCursor`: random access. The grid sizes its rows from the count, and a changed count starts the blocks over.
@@ -41,10 +41,10 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
    * The sort, filter, and search while `spec` is not controlled. A function runs once on the client after mount, so it can read
    * `localStorage`; it returns the spec or `undefined`. The first request waits for it.
    */
-  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined);
+  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined) | undefined;
   /** Controls the sort, filter, and search; pair it with `onSpecChange`. A content change starts the blocks over. */
-  spec?: ServerSpec;
-  onSpecChange?: (spec: ServerSpec) => void;
+  spec?: ServerSpec | undefined;
+  onSpecChange?: ((spec: ServerSpec) => void) | undefined;
   /**
    * The answer of block 0, rows `[0, blockSize)`, for the first spec (`defaultSpec`, or the empty spec when `defaultSpec` is a function), for example from a Server Component.
    * The hook shows it without a request, so the server HTML holds the rows; the first answer picks random access or a sequential source as `fetchRows` does, and a cursor continues the chain.
@@ -52,18 +52,18 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
    * While the first spec groups, it is the groups answer of the top level (`{ groups, groupCount, totalRowCount }`).
    * It counts as untrusted input like any answer. `onLoaded` does not fire for it.
    */
-  initialAnswer?: ServerRowsAnswer<TData, TCursor> | ServerGroupsAnswer;
+  initialAnswer?: ServerRowsAnswer<TData, TCursor> | ServerGroupsAnswer | undefined;
   /** Rows per request. Requests align to multiples of it, so small scrolls reuse the same block. Default 50. */
-  blockSize?: number;
+  blockSize?: number | undefined;
   /** Rows fetched beyond the rendered rows on each side. Default 30. */
-  overscan?: number;
+  overscan?: number | undefined;
   /**
    * Milliseconds a block stays in the wanted range before its request starts. A fast scroll starts no request until it rests.
    * Block 0, `refresh()`, `retry()`, and the refetch after the first answer or a count change skip it. Default 100, at most 2,000; `0` starts at once.
    */
-  loadDelayMs?: number;
+  loadDelayMs?: number | undefined;
   /** Most block requests in flight at once on a random access source. Default 3, at most 16. */
-  maxConcurrentFetches?: number;
+  maxConcurrentFetches?: number | undefined;
   /**
    * Most rows kept loaded on a random access source. When more are loaded, the least recently viewed blocks outside the rendered rows
    * plus overscan plus one block unload. Rows with an open edit, a pending save, or an unsaved change, and the row under the active cell, stay in `data`
@@ -71,13 +71,13 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
    * `Infinity` keeps every row. Default 10,000; a value below `blockSize` counts as `blockSize`. A sequential source cannot fetch a block again,
    * so it keeps every loaded row by default; a finite `maxLoadedRows` ends its chain once that many rows loaded (dev-warned once).
    */
-  maxLoadedRows?: number;
+  maxLoadedRows?: number | undefined;
   /**
    * Milliseconds between `refresh()` calls the hook runs itself while the page is visible. A tick waits for a request in flight,
    * and every refresh restarts the clock. A sequential source skips a tick while the rendered rows plus `overscan` end beyond 10 blocks.
    * At least 1000. Off by default.
    */
-  revalidateIntervalMs?: number;
+  revalidateIntervalMs?: number | undefined;
   /**
    * Milliseconds to wait after a push marked a row stale before the hook runs a `refresh()` (a reshape) so the server places the
    * rows again. The first push starts the wait and later pushes join it, so a steady feed reshapes at most once per delay. A
@@ -85,27 +85,27 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
    * rendered rows plus `overscan` end beyond 10 blocks. At least 250. Default 1000 while the spec has a sort or a filter, and off otherwise;
    * `false` turns it off, and a stale row then waits for `reshape()`, `refresh()`, or a spec change.
    */
-  reshapeDelayMs?: number | false;
+  reshapeDelayMs?: number | false | undefined;
   /**
    * Keeps the old rows on screen after a spec change until the answers for the rendered rows land. The grid refuses the writes
    * of user gestures meanwhile. `false` never starts the hold, and the grid behaves as in 2.0. A flat grid shows placeholder rows,
    * and a grouped or pivoted grid shows the empty state and the source columns until the answer lands. Default `true`.
    */
-  enableHold?: boolean;
+  enableHold?: boolean | undefined;
   /** Fires after a request fails. */
-  onError?: (error: unknown) => void;
+  onError?: ((error: unknown) => void) | undefined;
   /** Fires after the rows of a block land, with the range they cover. The grid shows them on the next frame. */
-  onLoaded?: (range: RowRange) => void;
+  onLoaded?: ((range: RowRange) => void) | undefined;
   /** Fires after the hook merged an edit, insert, delete, or revert. A provider `onDataChange` after the spread runs next to the merge. */
-  onDataChange?: (next: readonly TData[], change: DataChange<TData>) => void;
+  onDataChange?: ((next: readonly TData[], change: DataChange<TData>) => void) | undefined;
   /** Saves a change; spread to the provider through `gridProps.onSave`, where it behaves as the `DataGridProvider` prop of the same name. The hook refreshes after saves settle by `refreshAfterSave`. */
-  onSave?: SaveRefreshOptions<TData>["onSave"];
+  onSave?: SaveRefreshOptions<TData>["onSave"] | undefined;
   /** When the hook calls `refresh()` after `onSave` settles: `"settled"` once after every save in flight (default), `"each"` after saves settle without waiting for the saves in flight, `false` never, or a function that gets the counts and returns whether to refresh. A sequential source skips the refresh while the rendered rows plus `overscan` end beyond 10 blocks. */
-  refreshAfterSave?: SaveRefreshPolicy;
+  refreshAfterSave?: SaveRefreshPolicy | undefined;
   /** Plugins the hook mounts after its refresh guard, through `gridProps.plugins`. */
-  plugins?: readonly DataGridPlugin<unknown>[];
+  plugins?: readonly DataGridPlugin<unknown>[] | undefined;
   /** Fires after the hook's own handler of `gridProps.onRenderedRowsChange`, with the rendered rows. */
-  onRenderedRowsChange?: (range: RowRange) => void;
+  onRenderedRowsChange?: ((range: RowRange) => void) | undefined;
 };
 
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";

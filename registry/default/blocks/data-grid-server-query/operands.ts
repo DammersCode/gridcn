@@ -140,7 +140,7 @@ export function isSubMillisecond(text: string): boolean {
 }
 
 /** Whether the column stores the instant exactly: an `epoch-s` column holds whole seconds only. */
-export function holdsInstant(column: { storage?: string }, instant: string): boolean {
+export function holdsInstant(column: { storage?: string | undefined }, instant: string): boolean {
   return column.storage !== "epoch-s" || Date.parse(instant) % 1000 === 0;
 }
 

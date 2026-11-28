@@ -13,15 +13,15 @@ export type ServerGroupRow = {
   /** The stored value the group shares. `null` is the empty group; the server merges `null` and `""` into it. */
   key: GroupKey;
   /** Display text of the key. Default: the text of the column's cell type. Cut to 1,024 characters. */
-  label?: string;
+  label?: string | undefined;
   /** Direct children: groups of the next level, or rows in a group of the last level. */
   childCount: number;
   /** Rows of the result under this group; equals `childCount` on the last level. */
   totalRowCount: number;
   /** One value per requested aggregate column id: a finite number, a decimal string, a string for `min` and `max`, or `null` when no value counted. Strings hold at most 1,024 characters. */
-  aggregates?: Readonly<Record<string, unknown>>;
+  aggregates?: Readonly<Record<string, unknown>> | undefined;
   /** Under `spec.pivot`: one value per entry of this answer's `pivotColumns`; `null` when no value counted. */
-  pivotCells?: readonly (number | null)[];
+  pivotCells?: readonly (number | null)[] | undefined;
 };
 
 /** What `fetchRows` resolves with for a request of `childKind: "groups"`. */
@@ -31,11 +31,11 @@ export type ServerGroupsAnswer = {
   /** Group rows under the parent. */
   groupCount: number;
   /** Top level: the row count of the result. Required there. */
-  totalRowCount?: number;
+  totalRowCount?: number | undefined;
   /** Under `spec.pivot`: the generated columns of the rows under `groupPath` (the whole result at the top level), key-major. Required there. */
-  pivotColumns?: readonly PivotColumnDescriptor[];
+  pivotColumns?: readonly PivotColumnDescriptor[] | undefined;
   /** Generated columns the server cut past its cap. */
-  pivotOmitted?: number;
+  pivotOmitted?: number | undefined;
 };
 
 /** A groups answer after validation. */

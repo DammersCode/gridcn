@@ -14,7 +14,7 @@ const MAX_WRITE_REJECTIONS = 10_000;
 export type WriteRefusalCode = ImportRefusalCode | "not-writable" | "not-found";
 
 /** One refused row or cell of a {@link ValidatedChange}; it assigns to the grid's `SaveRejection`. Without `columnId` the whole operation is refused. */
-export type WriteRefusal = { rowId: string; columnId?: string; code: WriteRefusalCode; message: string };
+export type WriteRefusal = { rowId: string; columnId?: string | undefined; code: WriteRefusalCode; message: string };
 
 /**
  * The writes of a `DataChange` that passed the column map. `values` are keyed by the physical `field`, in the
@@ -26,7 +26,7 @@ export type ValidatedChange<TWhere> = {
   inserts: { rowId: string; values: Record<string, unknown> }[];
   deletes: { rowId: string; where: TWhere }[];
   /** `beforeWhere` and `afterWhere` match each neighbor id within `rowScope`, so a lookup cannot read another scope's row. */
-  moves: { rowId: string; where: TWhere; beforeRowId?: string; beforeWhere?: TWhere; afterRowId?: string; afterWhere?: TWhere }[];
+  moves: { rowId: string; where: TWhere; beforeRowId?: string | undefined; beforeWhere?: TWhere | undefined; afterRowId?: string | undefined; afterWhere?: TWhere | undefined }[];
   rejected: WriteRefusal[];
 };
 
@@ -66,11 +66,11 @@ export function saveAnswer(change: ValidatedChange<unknown>, counts: WriteCounts
 
 export type ValidateChangeOptions = {
   columns: ColumnMap;
-  limits?: QueryLimits;
+  limits?: QueryLimits | undefined;
   /** The `rowScope` predicate of the call: an AND of `exact` tests. */
-  scope?: Predicate;
+  scope?: Predicate | undefined;
   /** Turns each validated value of `values` into the driver's value. Default: the values stay as validated. */
-  nativeValue?: (column: PlanColumn, value: unknown) => unknown;
+  nativeValue?: ((column: PlanColumn, value: unknown) => unknown) | undefined;
 };
 
 type Raw = Record<string, unknown>;

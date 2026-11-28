@@ -25,7 +25,7 @@ export type InteractionLayout = {
    * inline-start-relative axis this layout's offsets are expressed in before any hit-test runs, so
    * the math below is direction-agnostic. Defaults to `"ltr"` when a caller omits it.
    */
-  direction?: GridDirection;
+  direction?: GridDirection | undefined;
 };
 
 /**
@@ -131,7 +131,7 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
 }
 
 /** Options of {@link scrollCellIntoView}. */
-export type ScrollCellOptions = { withDetail?: boolean };
+export type ScrollCellOptions = { withDetail?: boolean | undefined };
 
 /**
  * Imperatively scrolls the container so `coord` is visible (nearest behavior), honoring the

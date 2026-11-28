@@ -19,7 +19,7 @@ export type PivotBuildInput = GroupBuildInput & {
   /** One generated column per held key and value. */
   values: readonly ServerAggregate[];
   /** The held set of the last build: its `columns` array returns while the generated ids stay equal. */
-  previous?: ServerPivotLayout;
+  previous?: ServerPivotLayout | undefined;
 };
 
 /** The group tree, each node carrying the `pivotCells` of its subtree, and the held set of the whole result. */

@@ -11,9 +11,9 @@ export type OverlayRectProps = {
   /** The rectangle in view indexes: `x` and `width` count visible columns, `y` and `height` count view rows. */
   rect: GridRect;
   /** Classes of each painted part, such as `bg-primary/10` or a border. */
-  className?: string;
+  className?: string | undefined;
   /** Styles of each painted part; the grid-line placement and the pinned layer win over them. */
-  style?: CSSProperties;
+  style?: CSSProperties | undefined;
 };
 
 /**

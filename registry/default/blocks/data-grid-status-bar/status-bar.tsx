@@ -39,18 +39,18 @@ export type StatusBarAggregate = "count" | "sum" | "avg" | "min" | "max";
 /** Props for {@link DataGridStatusBar}. */
 export type DataGridStatusBarProps = {
   /** Which aggregates to show, and in which order. Default: all five, `count`, `sum`, `avg`, `min`, `max`. */
-  aggregates?: readonly StatusBarAggregate[];
+  aggregates?: readonly StatusBarAggregate[] | undefined;
   /**
    * Formats the shown aggregate values. When omitted, the single-column rule applies: if every
    * numeric cell comes from one column, its `toDisplayText` formats sum/avg/min/max (a `number`
    * column needs `options.format`, such as currency or percent, or `options.decimals`, which rounds with `Intl.NumberFormat(locale, { maximumFractionDigits: decimals })`); otherwise `Intl.NumberFormat(locale, { maximumFractionDigits: 4 })`.
    */
-  formatValue?: (value: number, aggregate: StatusBarAggregate) => string;
+  formatValue?: ((value: number, aggregate: StatusBarAggregate) => string) | undefined;
   /** i18n overrides for this bar's strings, merged over `labels.statusBar`. */
-  labels?: Partial<DataGridStatusBarLabels>;
-  className?: string;
+  labels?: Partial<DataGridStatusBarLabels> | undefined;
+  className?: string | undefined;
   /** Extra items, rendered after the aggregates. The bar renders while it has children, even with nothing selected. */
-  children?: ReactNode;
+  children?: ReactNode | undefined;
 };
 
 const DEFAULT_AGGREGATES: readonly StatusBarAggregate[] = ["count", "sum", "avg", "min", "max"];

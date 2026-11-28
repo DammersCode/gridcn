@@ -101,7 +101,7 @@ const aggregateOptions = new WeakMap<AnyColumnDef, { locale: string; options: un
 function aggregateOptionsOf(column: AnyColumnDef, locale: string): unknown {
   const cached = aggregateOptions.get(column);
   if (cached?.locale === locale) return cached.options;
-  const own = (column.options ?? {}) as { format?: unknown; decimals?: unknown; locale?: string };
+  const own = (column.options ?? {}) as { format?: unknown; decimals?: unknown; locale?: string | undefined };
   const options = own.format === undefined && own.decimals === undefined ? { ...own, format: DEFAULT_AGGREGATE_FORMAT, locale: own.locale ?? locale } : column.options;
   aggregateOptions.set(column, { locale, options });
   return options;
@@ -126,7 +126,7 @@ type PivotTextState = { readonly viewIndex: ArrayLike<number>; readonly groupLay
  * (`"display"`, the default) or the cell type's `toText` (`"export"`), empty for no value; the row's own key text in the first
  * `groupBy` column at every depth; `undefined` off a pivot row.
  */
-export function pivotCellText(s: PivotTextState & { readonly pivot: PivotView | null; readonly groupBy?: readonly string[] }, viewRow: number, column: AnyColumnDef | undefined, text: "display" | "export" = "display"): string | undefined {
+export function pivotCellText(s: PivotTextState & { readonly pivot: PivotView | null; readonly groupBy?: readonly string[] | undefined }, viewRow: number, column: AnyColumnDef | undefined, text: "display" | "export" = "display"): string | undefined {
   if (s.pivot === null || column === undefined) return undefined;
   const groupIndex = groupIndexAt(s.viewIndex, viewRow);
   const node = groupIndex === undefined ? undefined : s.groupLayout?.rows[groupIndex];

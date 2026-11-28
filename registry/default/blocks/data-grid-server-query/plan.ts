@@ -8,7 +8,7 @@ export type Test =
   | { k: "eq" | "ne"; value: Operand }
   | { k: "text"; mode: "contains" | "startsWith" | "endsWith" | "equals"; text: string; negate: boolean; caseSensitive: boolean }
   | { k: "cmp"; op: "gt" | "gte" | "lt" | "lte"; value: Operand }
-  | { k: "range"; lo?: Operand; hi?: Operand; hiExclusive: boolean }
+  | { k: "range"; lo?: Operand | undefined; hi?: Operand | undefined; hiExclusive: boolean }
   | { k: "in"; values: readonly Operand[]; negate: boolean; blank: boolean; caseSensitive: boolean }
   | { k: "exact"; value: Operand }
   | { k: "blank"; negate: boolean }
@@ -16,7 +16,7 @@ export type Test =
   /** Exact primary-key membership, the whole list bound as one parameter; a number or text key, never an empty list. */
   | { k: "ids"; values: readonly Operand[]; negate: boolean }
   /** A raw comparison in the database's sort order, with no blank guard: `gt`, `lt`, and `eq` carry `value`; `null` is `IS NULL`. */
-  | { k: "key"; op: "gt" | "lt" | "eq" | "null"; value?: Operand };
+  | { k: "key"; op: "gt" | "lt" | "eq" | "null"; value?: Operand | undefined };
 
 export type Predicate =
   | { t: "true" }
@@ -36,7 +36,7 @@ export type RowsPlan = {
   runCount: boolean;
   projection: readonly PlanColumn[];
   /** Cursor pages: `selectRows` also reads each `time` key as exact text under `as`, an alias no column id takes. */
-  keyText?: readonly { column: PlanColumn; as: string }[];
+  keyText?: readonly { column: PlanColumn; as: string }[] | undefined;
 };
 export type ValuesPlan = { kind: "values"; where: Predicate; column: PlanColumn; query: string };
 export type AggregatesPlan = { kind: "aggregates"; where: Predicate; columns: readonly { column: PlanColumn; reducer: AggregateReducer }[] };
@@ -45,7 +45,7 @@ export type GroupsPlan = {
   kind: "groups";
   where: Predicate;
   level: PlanColumn;
-  nextLevel?: PlanColumn;
+  nextLevel?: PlanColumn | undefined;
   direction: "asc" | "desc";
   rowRange: { start: number; end: number };
   /** The top level also answers the row count of the whole result. */
@@ -55,7 +55,7 @@ export type GroupsPlan = {
    * The keys of `column` become generated columns, each with one cell per aggregate. The parsed plan holds no `keys`;
    * `selectGroups` gets them in key order, each with the `test` that keeps its rows. `omitted` counts the generated columns cut past the cap.
    */
-  pivot?: { column: PlanColumn; direction: "asc" | "desc"; keys: readonly PivotKey[]; omitted: number };
+  pivot?: { column: PlanColumn; direction: "asc" | "desc"; keys: readonly PivotKey[]; omitted: number } | undefined;
 };
 /** One pivot key as the answer carries it, with the test that keeps its rows; `null` is the empty key. */
 export type PivotKey = { key: string | number | boolean | null; test: Predicate };

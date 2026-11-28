@@ -24,7 +24,7 @@ import {
 } from "./menu-items";
 import { useHasCreateRow, useHasDuplicateRow } from "./has-row-op";
 
-type CellTarget = Extract<ContextMenuTarget, { kind: "cell" }> & { rowId: string; group?: true };
+type CellTarget = Extract<ContextMenuTarget, { kind: "cell" }> & { rowId: string; group?: true | undefined };
 type MenuTarget = CellTarget | Extract<ContextMenuTarget, { kind: "header" }>;
 
 const GRID_ROOT_SELECTOR = `:is(${GRID_ROLE_SELECTOR})${gridAttrSelector("instance")}`;
@@ -52,7 +52,7 @@ function GroupRowMenuContent({ target }: { target: CellTarget }): ReactNode {
  */
 function CellMenuContent(props: {
   target: CellTarget;
-  getCellMenuItems?: CellMenuItemsResolver;
+  getCellMenuItems?: CellMenuItemsResolver | undefined;
   pasteBlocked: boolean;
   onPasteBlocked: () => void;
   clipboardFailed: boolean;
@@ -87,7 +87,7 @@ function CellMenuContent(props: {
 function HeaderMenuContent(props: {
   target: Extract<ContextMenuTarget, { kind: "header" }>;
   scrollRoot: HTMLElement | null;
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
 }): ReactNode {
   const { target, scrollRoot, getHeaderMenuItems } = props;
   const actions = useDataGridActions();
@@ -98,8 +98,8 @@ function HeaderMenuContent(props: {
 
 /** Props for {@link DataGridContextMenu}. */
 export type DataGridContextMenuProps = {
-  className?: string;
-  children?: ReactNode;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
   /**
    * Resolves the cell-surface item set (Cut/Copy/Paste, Clear contents, Fill down/right on a touch
    * selection with the fill add-on, Insert row above/below with `createRow`, Duplicate row(s) with
@@ -110,7 +110,7 @@ export type DataGridContextMenuProps = {
    * render (a plain function call, not a component), so it must not call hooks. Omit for the
    * built-in set.
    */
-  getCellMenuItems?: CellMenuItemsResolver;
+  getCellMenuItems?: CellMenuItemsResolver | undefined;
   /**
    * Resolves the header-surface item set (Sort asc/desc/clear, Pin to start/end/unpin, Hide column,
    * Autosize column, Autosize all columns). `defaults` is the built-in set as {@link GridMenuItemSpec} entries for the
@@ -119,7 +119,7 @@ export type DataGridContextMenuProps = {
    * {@link DataGridHeaderMenuItemsContext}). Runs during the menu content's render, so it must
    * not call hooks. Omit for the built-in set.
    */
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
 };
 
 /**

@@ -8,7 +8,7 @@ import { sampleDiffers } from "./row-samples";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
 
 type GetRowHeight = (row: unknown, dataRowIndex: number) => number;
-type Inputs = Pick<DataGridStoreState, "viewIndex" | "data" | "getRowId" | "dataWrite" | "detailExpanded"> & { rowGeometry?: RowGeometry };
+type Inputs = Pick<DataGridStoreState, "viewIndex" | "data" | "getRowId" | "dataWrite" | "detailExpanded"> & { rowGeometry?: RowGeometry | undefined };
 type HeightProps = Pick<InternalSyncProps, "getRowHeight" | "detailHeight" | "hasDetail">;
 
 /** Lowest `getRowHeight` result: at 16 px the 200-row window covers a fast scroll in viewports up to about 1080 px, like a uniform 16 px `rowHeight`. */

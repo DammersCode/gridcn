@@ -17,15 +17,15 @@ import { groupLayoutOfView, registerGroupLayout } from "./view-rows";
 export type GroupingInput = {
   groupBy: readonly string[];
   expanded: ExpandedState;
-  warn?: (key: string, message: string) => void;
+  warn?: ((key: string, message: string) => void) | undefined;
   /** Set under `groupMode="server"`: the view comes from the layout and no row is bucketed. */
-  server?: { layout: ServerGroupLayout | null };
+  server?: { layout: ServerGroupLayout | null } | undefined;
   /** Set for a client pivot: the pivot column, its values, and the held set of the last build, whose `columns` a build with equal ids keeps. */
-  pivot?: { columnId: string; values: readonly ServerAggregate[]; previous: ServerPivotLayout | undefined };
+  pivot?: { columnId: string; values: readonly ServerAggregate[]; previous: ServerPivotLayout | undefined } | undefined;
   /** Set while `getParentId` builds a tree; `groupBy` is then empty. */
-  tree?: TreeInput;
+  tree?: TreeInput | undefined;
   /** Set while a server hook lays out a tree; `groupBy` is then empty and no row is bucketed. */
-  serverTree?: ServerTreeInput;
+  serverTree?: ServerTreeInput | undefined;
 };
 
 type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState">;
@@ -46,7 +46,7 @@ function warnerOf(owner: object): (key: string, message: string) => void {
 }
 
 /** The mode of a grid: `"server"` when the prop says so, else when a server layout is given. */
-export function groupModeOf(props: { groupMode?: "client" | "server"; groupLayout?: unknown }): "client" | "server" {
+export function groupModeOf(props: { groupMode?: "client" | "server" | undefined; groupLayout?: unknown }): "client" | "server" {
   return props.groupMode ?? (props.groupLayout === undefined ? "client" : "server");
 }
 
@@ -141,7 +141,7 @@ type GroupedViewArgs = {
   accessor: CellAccessor;
   sortState: readonly SortSpec[];
   filterState: readonly FilterNode[];
-  cellTypes?: Record<string, CellType>;
+  cellTypes?: Record<string, CellType> | undefined;
   grouping: GroupingInput;
 };
 

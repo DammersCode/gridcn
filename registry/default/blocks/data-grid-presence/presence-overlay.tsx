@@ -35,7 +35,7 @@ const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
   color: string;
   rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
-  pinStyle?: CSSProperties;
+  pinStyle?: CSSProperties | undefined;
 }) {
   const safeColor = safePresenceColor(color);
   return rowTracks(rect).map((tracks, i) => (
@@ -74,7 +74,7 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
   label: string;
   rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
-  pinStyle?: CSSProperties;
+  pinStyle?: CSSProperties | undefined;
 }) {
   const safeColor = safePresenceColor(color);
   return (

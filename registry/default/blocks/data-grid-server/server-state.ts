@@ -87,19 +87,19 @@ export function useMountedPlugins(guard: readonly DataGridPlugin<unknown>[], own
 }
 
 export type ServerSpecOptions = {
-  spec?: ServerSpec;
-  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined);
-  onSpecChange?: (spec: ServerSpec) => void;
+  spec?: ServerSpec | undefined;
+  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined) | undefined;
+  onSpecChange?: ((spec: ServerSpec) => void) | undefined;
 } & ServerPivotOptions;
 
 /** The pivot of a grouped server source, with the shape and the controlled-pair rules of the grid's `pivot` props. */
 export type ServerPivotOptions = {
   /** Controls the pivot; it wins over `spec.pivot`. `{ columnIds: [] }` is off. Pair it with `onPivotChange`. */
-  pivot?: PivotSpec;
+  pivot?: PivotSpec | undefined;
   /** Seeds the pivot once when `defaultSpec` holds no `pivot`. A function runs once on the client after mount. Ignored under a controlled `spec` or `pivot`. */
-  defaultPivot?: PivotSpec | (() => PivotSpec | null | undefined);
+  defaultPivot?: PivotSpec | (() => PivotSpec | null | undefined) | undefined;
   /** Fires after the grid changes the pivot, with `{ columnIds: [] }` when it turns off. */
-  onPivotChange?: (next: PivotSpec) => void;
+  onPivotChange?: ((next: PivotSpec) => void) | undefined;
 };
 
 const PIVOT_OFF: PivotSpec = { columnIds: [] };
@@ -173,7 +173,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
 
 /** The result of {@link useServerSpec}: the scroll hook takes it from its caller so the group engine and the flat engine share one spec. */
 /** The spec of a hook, plus the refresh of the other engine while this one does not answer the spec. */
-export type ServerSpecState = ReturnType<typeof useServerSpec> & { refreshElsewhere?: () => void };
+export type ServerSpecState = ReturnType<typeof useServerSpec> & { refreshElsewhere?: (() => void) | undefined };
 
 const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   sorts: [...(seed?.sorts ?? EMPTY_SERVER_SPEC.sorts)],
@@ -199,7 +199,7 @@ type RevalidationInput = {
   /** A request is in flight: a due tick waits until this turns false and then runs once. */
   busy: boolean;
   /** `false` skips the tick and waits for the next one. */
-  canTick?: () => boolean;
+  canTick?: (() => boolean) | undefined;
   /** A change restarts the clock. */
   resetKey: string;
 };
@@ -303,7 +303,7 @@ type ReshapeInput = {
   /** A request is in flight: a due reshape waits until this turns false and then runs once. */
   busy: boolean;
   /** `false` drops a due reshape. */
-  canRun?: () => boolean;
+  canRun?: (() => boolean) | undefined;
   /** A change cancels the pending reshape: the request it starts fetches the rows anyway. */
   resetKey: string;
   warn: (kind: string, message: string) => void;

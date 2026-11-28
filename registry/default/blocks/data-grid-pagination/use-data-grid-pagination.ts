@@ -15,7 +15,7 @@ export type DataGridPaginationControls = {
   /** True when a page after the current one exists. */
   hasMore: boolean;
   /** What a page counts: `"groups"` while the grid is grouped (a page holds top-level groups, `totalRowCount` counts them), `"roots"` for a tree (a page holds root rows), else `"rows"`. Default `"rows"`. */
-  unit?: "rows" | "groups" | "roots";
+  unit?: "rows" | "groups" | "roots" | undefined;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
 };
@@ -24,18 +24,18 @@ export type DataGridPaginationControls = {
 export type UseDataGridPaginationClientOptions<TData> = {
   data: readonly TData[];
   /** First page size while `pageSize` is not controlled. Default: the first of `pageSizeOptions`. */
-  defaultPageSize?: number;
+  defaultPageSize?: number | undefined;
   /** Controls the page size; pair it with `onPageSizeChange`. */
-  pageSize?: number;
+  pageSize?: number | undefined;
   /** Page sizes the footer offers. Default 10, 25, 50, 100. */
-  pageSizeOptions?: readonly number[];
+  pageSizeOptions?: readonly number[] | undefined;
   /** First page while `page` is not controlled. Default 1. */
-  defaultPage?: number;
+  defaultPage?: number | undefined;
   /** Controls the current page; pair it with `onPageChange`. A page outside `[1, pageCount]` shows the nearest page. */
-  page?: number;
-  onPageChange?: (page: number) => void;
+  page?: number | undefined;
+  onPageChange?: ((page: number) => void) | undefined;
   /** Fires after a page-size change with the new size. */
-  onPageSizeChange?: (pageSize: number) => void;
+  onPageSizeChange?: ((pageSize: number) => void) | undefined;
 };
 
 /**
@@ -49,10 +49,10 @@ export type UseDataGridPaginationServerOptions = {
   pageSize: number;
   totalRowCount: number | null;
   /** Read only when `totalRowCount` is `null`. Default `false`. */
-  hasMore?: boolean;
+  hasMore?: boolean | undefined;
   onPageChange: (page: number) => void;
-  pageSizeOptions?: readonly number[];
-  onPageSizeChange?: (pageSize: number) => void;
+  pageSizeOptions?: readonly number[] | undefined;
+  onPageSizeChange?: ((pageSize: number) => void) | undefined;
 };
 
 export type UseDataGridPaginationResult<TData> = {

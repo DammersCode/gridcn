@@ -4,13 +4,13 @@ import type { UseDataGridServerAggregateOptions } from "./use-data-grid-server-a
 /** Options of {@link aggregateRow}. */
 export type AggregateRowOptions = UseDataGridAggregateOptions & {
   /** Fixed cell values by column id, such as the row id and a label. Aggregated values replace a cell of the same column id. */
-  cells?: Record<string, unknown>;
+  cells?: Record<string, unknown> | undefined;
 };
 
 /** Options of {@link serverAggregateRow}. */
 export type ServerAggregateRowOptions = UseDataGridServerAggregateOptions & {
   /** Fixed cell values by column id, such as the row id and a label. Fetched values replace a cell of the same column id. */
-  cells?: Record<string, unknown>;
+  cells?: Record<string, unknown> | undefined;
 };
 
 /** A pinned row whose values the band computes inside the grid. Build one with {@link aggregateRow} or {@link serverAggregateRow}. */

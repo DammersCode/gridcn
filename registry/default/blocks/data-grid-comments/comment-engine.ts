@@ -59,11 +59,11 @@ type WriteSpec = {
   action: CommentAction;
   rowId: string;
   columnId: string;
-  id?: string;
-  text?: string;
-  base?: WriteBase;
-  reuse?: Conflict;
-  forceBase?: number;
+  id?: string | undefined;
+  text?: string | undefined;
+  base?: WriteBase | undefined;
+  reuse?: Conflict | undefined;
+  forceBase?: number | undefined;
 };
 
 export type CommentEngine = {
@@ -82,7 +82,7 @@ export type CommentEngine = {
   retry(id: string, text?: string): Promise<WriteResult>;
   saveMine(id: string, text: string): Promise<WriteResult>;
   discard(id: string): void;
-  setDraft(draft: Omit<Draft, "key"> & { key?: string }): void;
+  setDraft(draft: Omit<Draft, "key"> & { key?: string | undefined }): void;
   discardDraft(key: string): void;
   isRowBusy(rowId: string): boolean;
   fetchState(rowId: string): "idle" | "loading" | "failed" | "ready";
@@ -103,8 +103,8 @@ export type CommentEngine = {
 
 export type EngineConfig = {
   getOptions(): UseDataGridCommentsOptions;
-  now?: () => number;
-  initialComments?: readonly CellComment[];
+  now?: (() => number) | undefined;
+  initialComments?: readonly CellComment[] | undefined;
   controlled: boolean;
 };
 

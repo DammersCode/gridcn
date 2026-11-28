@@ -13,15 +13,15 @@ export type UseDataGridFindReplaceOptions = Pick<ReplaceOptions, "scope" | "repl
    * more cancels the replace. A string patch value for a cell that holds a non-string (a number cell, say) runs through the column's `fromText`; an unparseable one is skipped. Every other value is written as given. Each patch still goes through the column's `validate`.
    * A patched row that changes or goes away, a `readOnly` grid, or an open cell editor also cancels. `signal` aborts when the find text, the replacement, or an option changes, a newer replace starts, or the panel closes; a late answer is dropped.
    */
-  processReplace?: PanelOptions["processReplace"];
+  processReplace?: PanelOptions["processReplace"] | undefined;
   /** Merged into the class list of the panel root. */
-  className?: string;
+  className?: string | undefined;
   /**
    * `"loaded"` (default) steps through the matches of the loaded rows. `"result"` states that the server narrows the result by `spec.searchText`:
    * the count line shows the size of the result, and Next and Previous go on into rows that are not loaded (scroll scrolls there, pages asks for the next page).
    * Replace and Replace all stay on loaded rows. A grid that holds every row behaves the same in both.
    */
-  findScope?: "loaded" | "result";
+  findScope?: "loaded" | "result" | undefined;
 };
 
 export type UseDataGridFindReplaceResult = {

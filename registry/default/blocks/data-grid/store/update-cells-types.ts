@@ -25,16 +25,16 @@ export type UpdateCellsOptions = {
    * - `"never"` — updates in place and never marks the view stale. The caller asserts that no
    *   touched column feeds the sort or filter.
    */
-  reorder?: UpdateCellsReorder;
+  reorder?: UpdateCellsReorder | undefined;
   /** `DataChange` source tag. `"stream"` is a push from the server; `"edit"` is a user edit and makes the batch undoable. A call without it writes nothing and skips each patch with reason `"no-source"`. */
   source: DataChange<unknown>["source"];
   /** Skips each column's `validate`. Default `false`. */
-  skipValidation?: boolean;
+  skipValidation?: boolean | undefined;
   /**
    * Flashes the cells the call applied, as {@link DataGridActions.flashCells} does: at once for a synchronous
    * batch, after `settled` for a held one. Only cells of visible columns flash. Default `false`.
    */
-  flash?: boolean;
+  flash?: boolean | undefined;
 };
 
 /** One entry of {@link UpdateCellsVerdict.skipped}: a patch that was not applied, with the reason. */
@@ -73,7 +73,7 @@ export type UpdateCellsVerdict = {
   /** True when the batch is held for async validation. */
   pending: boolean;
   /** Present when `pending`: resolves with the final verdict, or with nothing applied when a newer write superseded the batch. */
-  settled?: Promise<UpdateCellsVerdict>;
+  settled?: Promise<UpdateCellsVerdict> | undefined;
 };
 
 /**

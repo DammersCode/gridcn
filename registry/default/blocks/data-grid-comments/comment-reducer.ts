@@ -96,7 +96,7 @@ function tieWins(st: CommentsState, current: CellComment, incoming: CellComment,
   return (incoming.writeId ?? "") > (current.writeId ?? "");
 }
 
-type UpsertOpts = { server: boolean; fetchUntouched?: boolean };
+type UpsertOpts = { server: boolean; fetchUntouched?: boolean | undefined };
 
 /** Rules 3 to 5 for one incoming upsert of a known or unknown id. */
 function applyUpsert(c: Ctx, raw: CellComment, opts: UpsertOpts): "applied" | Skip {
@@ -187,7 +187,7 @@ function finish(c: Ctx, source: CommentSource): void {
   if (c.changes.length > 0) c.out.push({ t: "change", changes: c.changes, source });
 }
 
-function rollback(c: Ctx, p: Pending, ctx: { reason: CommentRejectReason; message?: string; current?: CellComment | null; error?: unknown; thrown: boolean; discardOnly?: boolean }): void {
+function rollback(c: Ctx, p: Pending, ctx: { reason: CommentRejectReason; message?: string | undefined; current?: CellComment | null | undefined; error?: unknown; thrown: boolean; discardOnly?: boolean | undefined }): void {
   const { st } = c;
   const id = p.record.id;
   st.pending.delete(id);

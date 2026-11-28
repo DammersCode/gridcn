@@ -21,14 +21,14 @@ export const IMPORT_REFUSAL_MESSAGES = {
 export type ImportRefusalCode = keyof typeof IMPORT_REFUSAL_MESSAGES;
 
 /** One refusal of {@link parseImportRows}; `rowIndex` is the 0-based index into the request's `rows`, `code` names the reason. */
-export type ImportRowRefusal = { rowIndex: number; columnId?: string; code?: ImportRefusalCode; message?: string };
+export type ImportRowRefusal = { rowIndex: number; columnId?: string | undefined; code?: ImportRefusalCode | undefined; message?: string | undefined };
 
 /** Options for {@link parseImportRows}. */
 export type ParseImportRowsOptions = {
   /** The column map that names the keys a row may carry. */
   columns: ColumnMap;
   /** Bounds; `maxImportRows`, `maxValueLength`, and `maxNumberLength` apply. */
-  limits?: QueryLimits;
+  limits?: QueryLimits | undefined;
 };
 
 /** The parsed import request. `rows` holds the rows without a refusal; `rejected` lists the others, one entry per refused cell. */

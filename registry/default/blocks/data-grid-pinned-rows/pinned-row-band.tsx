@@ -34,9 +34,9 @@ export type DataGridPinnedRowBandProps = {
    */
   ariaRowIndexBase: number;
   /** Server value state: anything but `"ready"` dims the band; `"loading"` and `"stale"` set `aria-busy`. Default: the status of the band's `serverAggregateRow` entries, else `"ready"`. */
-  status?: ServerAggregateStatus;
+  status?: ServerAggregateStatus | undefined;
   /** Receives the result of each `serverAggregateRow` entry, and `undefined` when its row unmounts. */
-  onServerResult?: (source: PinnedRowSource, result: ServerAggregateResult | undefined) => void;
+  onServerResult?: ((source: PinnedRowSource, result: ServerAggregateResult | undefined) => void) | undefined;
 };
 
 /**

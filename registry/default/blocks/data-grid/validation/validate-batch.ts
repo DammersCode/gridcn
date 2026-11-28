@@ -49,7 +49,7 @@ export type ValidateBatchItem = {
   value: unknown;
   row: unknown;
   /** The function form's third argument; without it the validator sees no other rows. */
-  ctx?: CellValidateContext;
+  ctx?: CellValidateContext | undefined;
 };
 
 /**
@@ -155,11 +155,11 @@ export type BulkCandidate = {
   /** The target row's stable id, so a held batch can re-resolve its position after a reorder. */
   rowId: string;
   /** A `validationMode: "warn"` column: a rejected value still commits and lands in `warnings`. */
-  warn?: boolean;
+  warn?: boolean | undefined;
 };
 
 /** One accepted cell, in `applyCellUpdates`' write shape. `value` is the validator's OUTPUT, so a transforming schema's result is what commits. */
-export type BulkWrite = { viewRowIndex: number; columnId: string; value: unknown; rowId?: string };
+export type BulkWrite = { viewRowIndex: number; columnId: string; value: unknown; rowId?: string | undefined };
 
 /** The settled answer of {@link resolveBulkWrites}: the accepted writes plus every rejected cell (the `onValidationError` payload). */
 export type BulkResolution = { writes: BulkWrite[]; rejected: GridBulkValidationError[]; warnings: CellErrorEntry[] };

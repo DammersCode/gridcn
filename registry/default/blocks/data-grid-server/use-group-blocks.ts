@@ -30,10 +30,10 @@ const NO_GROUPS: readonly string[] = [];
 /** The open groups of a grouped server source, and the open parents of a tree. */
 export type UseDataGridServerRowsGroupOptions<TData = unknown> = {
   /** Controls the open groups or tree parents; pair it with `onExpandedChange`. Only `mode: "collapsed"` applies: the server lists the children of an open group or parent, so every other one stays closed. */
-  expanded?: ExpandedState;
+  expanded?: ExpandedState | undefined;
   /** Seeds the open groups once. Default: every group closed. */
-  defaultExpanded?: ExpandedState;
-  onExpandedChange?: (next: ExpandedState) => void;
+  defaultExpanded?: ExpandedState | undefined;
+  onExpandedChange?: ((next: ExpandedState) => void) | undefined;
 } & ServerPivotOptions &
   UseDataGridServerRowsTreeOptions<TData>;
 
@@ -65,7 +65,7 @@ function createEngine<TData>() {
 }
 type Engine<TData> = ReturnType<typeof createEngine<TData>>;
 /** `laidFor` is the `groupBy` of the layout, so a held view keeps the group columns it shows. */
-type ViewState<TData> = GroupView<TData> & { loading: boolean; groupCount: number | null; pivotHold?: PivotHold; laidFor?: readonly string[]; held?: true };
+type ViewState<TData> = GroupView<TData> & { loading: boolean; groupCount: number | null; pivotHold?: PivotHold | undefined; laidFor?: readonly string[] | undefined; held?: true | undefined };
 
 // One frozen empty array, so a layout with no rows keeps the reference the grid already holds.
 const NO_ROWS = Object.freeze([]) as never[];
@@ -75,7 +75,7 @@ const pivotOf = <TData,>(store: GroupStore<TData>) => (store.pivot?.layout ? { p
 
 const sameRows = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((row, index) => row === b[index]);
 
-const blockSizeOf = (options: { blockSize?: number }, pages: GroupPagesConfig | undefined, pivot: string | null) => {
+const blockSizeOf = (options: { blockSize?: number | undefined }, pages: GroupPagesConfig | undefined, pivot: string | null) => {
   const size = pages?.pageSize ?? positiveInteger(options.blockSize, DEFAULT_BLOCK_SIZE, 1);
   return pivot !== null ? Math.min(size, MAX_PIVOT_BLOCK_SIZE) : size;
 };
@@ -106,7 +106,7 @@ function requestSpecOf(spec: ServerSpec, pivot: string | null): ServerSpec {
 }
 
 /** Whether the options opt in to grouping; read once per hook, so the choice holds for its life. */
-export function groupsEnabled(options: { spec?: { groupBy?: unknown }; defaultSpec?: unknown; expanded?: unknown; defaultExpanded?: unknown; onExpandedChange?: unknown; hasChildren?: unknown; getParentId?: unknown }): boolean {
+export function groupsEnabled(options: { spec?: { groupBy?: unknown } | undefined; defaultSpec?: unknown; expanded?: unknown; defaultExpanded?: unknown; onExpandedChange?: unknown; hasChildren?: unknown; getParentId?: unknown }): boolean {
   const seed = options.defaultSpec;
   const seeded = typeof seed === "object" && seed !== null && (seed as { groupBy?: unknown }).groupBy !== undefined;
   return options.spec?.groupBy !== undefined || seeded || options.expanded !== undefined || options.defaultExpanded !== undefined || options.onExpandedChange !== undefined || treeEnabled(options);

@@ -10,7 +10,7 @@ import { ChoiceChip, columnLabelText, deepMergeLabels, isComposingKey } from "@/
 import { MultiSelectChips } from "./multi-select-chips";
 import { canonicalValues, choicesOf, DEFAULT_LABELS, isKnown, readValues, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
 
-type Entry = { value: string; label: string; color?: string };
+type Entry = { value: string; label: string; color?: string | undefined };
 
 /** Opens on edit start. Typing filters the choices; Enter toggles the highlighted one or, with none highlighted, commits; Escape discards; a click outside or Tab commits. */
 export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectValue, MultiSelectOptions>) {

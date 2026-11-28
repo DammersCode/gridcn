@@ -401,7 +401,7 @@ export type DataGridIOLabels = {
   /** Title of the step that lists the rows the server refused before the import is saved. */
   checkStepTitle: string;
   /** Summary line of the check step: the refused row count and the counts the server reported. */
-  checkSummary: (counts: { refused: number; created?: number; updated?: number; skipped?: number }) => string;
+  checkSummary: (counts: { refused: number; created?: number | undefined; updated?: number | undefined; skipped?: number | undefined }) => string;
   /** Last line of the check step when the server refused more rows than the list shows. */
   checkAndMore: (count: number) => string;
   /** Shown when `checkImport` failed or answered in a shape the dialog does not accept; the import can be retried. */
@@ -608,7 +608,7 @@ export interface DataGridLabels {
   views: DataGridViewsLabels;
   findReplace: DataGridFindReplaceLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
-  comments?: Partial<DataGridCommentsLabels>;
+  comments?: Partial<DataGridCommentsLabels> | undefined;
 }
 
 /** English defaults — nearly every string in the shipped UI, verbatim (so adopting `labels` never changes visible copy without an explicit override). */
@@ -640,13 +640,15 @@ export function defaultLabelsFor(locale: string): DataGridLabels {
 
 /** Recursive partial override of {@link DataGridLabels}: arrays and functions are replaced wholesale, plain objects merge key-by-key. */
 export type DeepPartialLabels<T = DataGridLabels> = {
-  [K in keyof T]?: T[K] extends (...args: never[]) => unknown
-    ? T[K]
-    : T[K] extends readonly unknown[]
-      ? T[K]
-      : T[K] extends object
-        ? DeepPartialLabels<T[K]>
-        : T[K];
+  [K in keyof T]?:
+    | (T[K] extends (...args: never[]) => unknown
+        ? T[K]
+        : T[K] extends readonly unknown[]
+          ? T[K]
+          : T[K] extends object
+            ? DeepPartialLabels<T[K]>
+            : T[K])
+    | undefined;
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -654,7 +656,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Merges label layers left to right, skipping `undefined` values: a flat label set, or the base of a deep merge. */
-export function mergeLabelLayers<T extends object>(...layers: readonly (Partial<T> | undefined)[]): T {
+export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in keyof T]?: T[K] | undefined } | undefined)[]): T {
   const result: Record<string, unknown> = {};
   for (const layer of layers) {
     if (!layer) continue;

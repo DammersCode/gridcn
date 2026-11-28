@@ -9,7 +9,7 @@ import type { GridSelection } from "../types";
  * The result is view indices, not row ids. With `checkedRowsOnly`, any checked row makes the
  * checked rows the whole result and the cell ranges are ignored.
  */
-export function getSelectedViewRows(selection: GridSelection, options: { checkedRowsOnly?: boolean } = {}): number[] {
+export function getSelectedViewRows(selection: GridSelection, options: { checkedRowsOnly?: boolean | undefined } = {}): number[] {
   if (options.checkedRowsOnly && selection.rows.length > 0) return selection.rows.toArray();
   const current = selection.current;
   const rectSpans: (readonly [number, number])[] = current ? [current.range, ...current.rangeStack].map((rect) => [rect.y, rect.y + rect.height] as const) : [];

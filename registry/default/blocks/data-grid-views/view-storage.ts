@@ -11,7 +11,7 @@ import { MAX_DOCUMENT_LENGTH, type DataGridViewsDocument } from "./view-state";
 export type DataGridViewsStorage = {
   load: (ctx: { signal: AbortSignal }) => unknown | Promise<unknown>;
   save: (document: DataGridViewsDocument) => void | Promise<void>;
-  subscribe?: (onChange: () => void) => () => void;
+  subscribe?: ((onChange: () => void) => () => void) | undefined;
 };
 
 /** Keeps views for the life of the page. */

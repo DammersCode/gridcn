@@ -8,14 +8,14 @@ export type ServerSpec = {
   sorts: readonly SortSpec[];
   filters: readonly FilterNode[];
   /** How the top-level `filters` combine. Present only as `"or"`; absent means `"and"`. */
-  filterJoin?: "or";
+  filterJoin?: "or" | undefined;
   searchText: string;
   /** Group column ids, outermost first. Present only while the grid is grouped. */
-  groupBy?: readonly string[];
+  groupBy?: readonly string[] | undefined;
   /** The reducers of the group rows, one per column. Present only while the grid is grouped and a column has an aggregate. */
-  aggregates?: readonly ServerAggregate[];
+  aggregates?: readonly ServerAggregate[] | undefined;
   /** Present only under pivot. Needs `groupBy` and `aggregates`; the values are `aggregates`. Takes 1 column id. `useDataGridServerRows` sends it only with 1 `groupBy` column and never on an ungrouped request. */
-  pivot?: { columnIds: readonly string[] };
+  pivot?: { columnIds: readonly string[] } | undefined;
 };
 
 /** One reducer the server computes for a column of every group row. */
@@ -24,7 +24,7 @@ export type ServerAggregate = { columnId: string; reducer: "sum" | "avg" | "min"
 export const EMPTY_SERVER_SPEC: ServerSpec = { sorts: [], filters: [], searchText: "" };
 
 /** The spec of a grid state: `filterJoin` is set only for `"or"`. */
-export function serverSpecOf(state: { sortState: readonly SortSpec[]; filterState: readonly FilterNode[]; filterJoin?: FilterJoinOperator; searchText: string }): ServerSpec {
+export function serverSpecOf(state: { sortState: readonly SortSpec[]; filterState: readonly FilterNode[]; filterJoin?: FilterJoinOperator | undefined; searchText: string }): ServerSpec {
   return { sorts: state.sortState, filters: state.filterState, ...(state.filterJoin === "or" ? { filterJoin: "or" as const } : null), searchText: state.searchText };
 }
 

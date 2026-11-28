@@ -3,7 +3,7 @@ import type { CellType } from "../types";
 import { compareChecked, compareIsoDates, compareLocaleText, compareNumbers } from "./builtin-compare";
 import type { SortKeyReader } from "./keyed-sort";
 
-type KeyPlan = { kind: SortKeyReader["kind"]; compare?: (a: string, b: string) => number; value?: (raw: unknown) => unknown };
+type KeyPlan = { kind: SortKeyReader["kind"]; compare?: ((a: string, b: string) => number) | undefined; value?: ((raw: unknown) => unknown) | undefined };
 
 const checkedNumber = (raw: unknown): unknown => (typeof raw === "boolean" ? Number(raw) : raw);
 

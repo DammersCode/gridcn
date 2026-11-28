@@ -116,10 +116,10 @@ export function computeColumnLayout(
  * store's `columnOrder` state), and the lists may be readonly (the store's `hiddenColumns` state).
  */
 export type ColumnLayoutParts = {
-  widths?: Record<string, number>;
-  order?: string[] | null;
-  pins?: Record<string, ColumnPin>;
-  hidden?: readonly string[];
+  widths?: Record<string, number> | undefined;
+  order?: string[] | null | undefined;
+  pins?: Record<string, ColumnPin> | undefined;
+  hidden?: readonly string[] | undefined;
 };
 
 /**
@@ -172,7 +172,7 @@ export function normalizeColumnLayout(
 export const isColumnLayoutObject = (layout: unknown): layout is Partial<ColumnLayout> => layout !== null && typeof layout === "object";
 
 /** A stored layout with every wrong-shaped part set to `undefined`, so the caller's `??` fallbacks keep the current state. */
-export function sanitizeColumnLayout(layout: Partial<ColumnLayout>): Partial<ColumnLayout> {
+export function sanitizeColumnLayout(layout: Partial<ColumnLayout>): { [K in keyof ColumnLayout]?: ColumnLayout[K] | undefined } {
   const record = (value: unknown) => (typeof value === "object" && value !== null && !Array.isArray(value) ? value : undefined);
   return {
     widths: record(layout.widths) as ColumnLayout["widths"] | undefined,

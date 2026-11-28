@@ -64,7 +64,7 @@ export function isBulkBatchCurrent(s: DataGridReadState, snapshot: BulkBatchSnap
  * `rowId` is no longer in the view is dropped, never remapped — the guard's drop decisions must not
  * be undone here. Writes with no `rowId` (a caller that never resolved one) pass through untouched.
  */
-export function reresolveBulkWrites<T extends { viewRowIndex: number; rowId?: string }>(
+export function reresolveBulkWrites<T extends { viewRowIndex: number; rowId?: string | undefined }>(
   s: DataGridReadState,
   writes: readonly T[],
 ): T[] {
@@ -95,7 +95,7 @@ export type BulkGeneration = {
   /** Whether `token` is still the newest batch AND the store still matches `snapshot`. */
   isCurrent(token: number, s: DataGridReadState, snapshot: BulkBatchSnapshot): boolean;
   /** {@link reresolveBulkWrites} — the apply-time half of the guard, reached without a second import. */
-  reresolve<T extends { viewRowIndex: number; rowId?: string }>(s: DataGridReadState, writes: readonly T[]): T[];
+  reresolve<T extends { viewRowIndex: number; rowId?: string | undefined }>(s: DataGridReadState, writes: readonly T[]): T[];
 };
 
 /**

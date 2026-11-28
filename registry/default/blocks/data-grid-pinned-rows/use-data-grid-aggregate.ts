@@ -11,7 +11,7 @@ export type { AggregateReducer, AggregateSpecs };
 /** Options for {@link useDataGridAggregate}. */
 export type UseDataGridAggregateOptions = {
   /** `"view"` (default) reduces over every row the sort and filter leave, all pages of a paged grid. `"page"` reduces over the shown page only. `"all"` reduces over the full `data` array, ignoring any active filter. */
-  scope?: "view" | "page" | "all";
+  scope?: "view" | "page" | "all" | undefined;
 };
 
 function aggregateColumn<TData>(reducer: AggregateReducer<TData>, column: AnyColumnDef, rows: readonly unknown[]): unknown {
@@ -101,7 +101,7 @@ export function useDataGridAggregate<TData = unknown>(specs: AggregateSpecs<TDat
 /** Props for {@link DataGridAggregateReporter}. */
 export type DataGridAggregateReporterProps<TData = unknown> = {
   specs: AggregateSpecs<TData>;
-  options?: UseDataGridAggregateOptions;
+  options?: UseDataGridAggregateOptions | undefined;
   /** Called with the aggregated row whenever it changes — feed it into a `useState` that becomes a pinned band's `topRows`/`bottomRows` entry. */
   onChange: (row: Record<string, unknown>) => void;
 };

@@ -41,10 +41,10 @@ export function measureColumnAutosizeWidth(args: {
   headerText: string;
   cellTexts: readonly string[];
   font: string;
-  minWidth?: number;
-  maxWidth?: number;
+  minWidth?: number | undefined;
+  maxWidth?: number | undefined;
   /** Total horizontal padding (px) of one cell; defaults to the default spacing scale's 16. */
-  cellPadding?: number;
+  cellPadding?: number | undefined;
 }): number {
   const { headerText, cellTexts, font, minWidth = 0, maxWidth = Number.POSITIVE_INFINITY, cellPadding = DEFAULT_CELL_INLINE_PADDING } = args;
   const widest = measureTextWidths([headerText, ...cellTexts], font);

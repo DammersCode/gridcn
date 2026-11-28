@@ -25,17 +25,17 @@ export type ColumnGroupDef = {
   id: string;
   header: string | ReactNode;
   /** Plain text for assistive technology and menus when `header` is a node. */
-  headerText?: string;
+  headerText?: string | undefined;
   children: readonly (string | ColumnGroupDef)[];
-  headerClassName?: string;
+  headerClassName?: string | undefined;
 };
 
 /** Options for `actions.autosizeColumns` and the `autosizeOnMount` prop. */
 export type AutosizeOptions = {
   /** Column ids to size; hidden, unknown, or non-resizable ids are skipped (unknown ids dev-warn). Default: every visible resizable column. */
-  columnIds?: readonly string[];
+  columnIds?: readonly string[] | undefined;
   /** View rows to sample, evenly strided across the view; the mounted window's rows are always included. Default 1000, clamped to [1, 10000]. */
-  sampleRows?: number;
+  sampleRows?: number | undefined;
   /** Measure the header text (plus its sort-indicator and header-menu affordances) alongside the cells. Default true. */
-  includeHeader?: boolean;
+  includeHeader?: boolean | undefined;
 };

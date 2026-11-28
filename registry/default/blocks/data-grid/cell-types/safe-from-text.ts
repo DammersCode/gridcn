@@ -15,7 +15,7 @@ export type ParsedCellText = { value: unknown; validate: CellValidate };
 /** Thrown by a built-in `fromText` for text it deliberately rejects; the cell reports a rejection without the development warning for a faulty type. */
 export class UnparseableTextError extends Error {
   /** Set by {@link rejectText}; a built-in type's message embeds the text, so it is never shown. */
-  explicitMessage?: string;
+  explicitMessage?: string | undefined;
 }
 
 /**

@@ -48,7 +48,10 @@ export type ViewCellRef = CellRef & {
 };
 
 /** How the quick search compares text: `matchCase` (default `false`) respects letter case, `wholeCell` (default `false`) matches only cells equal to the search text. */
-export type SearchOptions = { matchCase?: boolean; wholeCell?: boolean };
+export type SearchOptions = { matchCase?: boolean | undefined; wholeCell?: boolean | undefined };
+
+/** `T` with every member set: `Required` keeps an explicit `| undefined` under `exactOptionalPropertyTypes`. */
+export type Resolved<T> = { [K in keyof T]-?: Exclude<T[K], undefined> };
 
 /** The two opposite corners of a rectangular selection; either diagonal order is accepted on resolve. */
 export type CellRange = { start: CellRef; end: CellRef };
@@ -142,7 +145,7 @@ export type DataOp<TData> =
       row: TData;
       prev: TData;
       /** Per-cell detail when known (cell edits, paste, fill); absent for whole-row updates. */
-      cells?: { columnId: string; value: unknown; prev: unknown }[];
+      cells?: { columnId: string; value: unknown; prev: unknown }[] | undefined;
     }
   | { type: "insert"; rowId: string; row: TData; index: number }
   | { type: "delete"; rowId: string; row: TData; index: number }
@@ -155,9 +158,9 @@ export type DataOp<TData> =
       /** The row's position after the move (final index; `applyChange` deletes by id and places the row at output slot `to`, `invertChange` swaps `from`/`to`). `from` and `to` index the loaded `data`, so on a paged grid they count from the first loaded row, not from the page. */
       to: number;
       /** The id of the row that follows the moved row in `data` after the whole batch; absent when the row ends last. A server places the row with this id, which does not depend on what the server has loaded. A move that `commitChange` applies with neither neighbor id, such as an undo or a redo, gets both from the data after the batch. */
-      beforeRowId?: string;
+      beforeRowId?: string | undefined;
       /** The id of the row that precedes the moved row in `data` after the whole batch; absent when the row ends first. */
-      afterRowId?: string;
+      afterRowId?: string | undefined;
     };
 
 /** One user gesture = one batch (a paste, a fill, a delete-range is a single entry). */
@@ -177,11 +180,11 @@ export type DataChange<TData> = {
    */
   source: "edit" | "paste" | "fill" | "delete" | "cut" | "row-operation" | "import" | "history" | "rollback" | "merge" | "id-swap" | "stream" | "replace" | "app";
   /** Optional human-readable label for this entry (e.g. "Batch save rollback"); carried through the undo/redo stack as-is. */
-  label?: string;
+  label?: string | undefined;
   /** On a `source: "rollback"` or `"merge"` change: the change this one reverts. */
-  reverts?: DataChange<TData>;
+  reverts?: DataChange<TData> | undefined;
   /** Ids of rows whose content this change took from the server's `SaveRejection.current` or a conflict resolution; older undo entries for them are stale. */
-  serverRowIds?: readonly string[];
+  serverRowIds?: readonly string[] | undefined;
 };
 
 export type CellRenderProps<TData, TValue, TOptions = unknown> = {
@@ -196,7 +199,7 @@ export type CellRenderProps<TData, TValue, TOptions = unknown> = {
   /** Display (view-index) row index: the sorted/filtered position, matching what the user sees. NOT a stable index into `data` — it reshuffles under sort and filter. */
   viewRowIndex: number;
   /** The column's `options`, typed through `TOptions` (your declared options type) when the cell type is parameterized with it. A cell type's `Cell` and `renderCell` receive it. */
-  options?: TOptions;
+  options?: TOptions | undefined;
   // `column`'s own validate erases independently (3rd param `any`) — same reasoning as
   // CellClassNameCtx.column below; without it, renderCell's own bivariance gets re-poisoned by
   // validate's union whenever TValue is erased to `unknown` at the array-common-type boundary.
@@ -292,6 +295,9 @@ export type OnCellContextMenu<TData> = (ctx: CellClickCtx<TData, unknown>, event
  */
 type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TValue>): string | undefined };
 
+/** `F` with a method's bivariant parameter check, for an optional member that also takes `undefined` (the holder trick above). */
+export type Method<F extends (...args: never[]) => unknown> = { fn(...args: Parameters<F>): ReturnType<F> }["fn"];
+
 /**
  * A cell type implements rendering plus the value pipeline that powers copy, paste, fill,
  * delete, and import/export. The pipelines read
@@ -316,52 +322,52 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   /** Serialize for clipboard/export; quick search uses it when the type declares no `toSearchText`. Filter never uses it — it matches the raw value. */
   toText(value: TValue, options?: TOptions): string;
   /** Optional display-only rendering (e.g. locale-formatted dates); the cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
-  toDisplayText?(value: TValue, options?: TOptions): string;
+  toDisplayText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * For a cell that shows `ChoiceChip`s on one line: the labels of its chips and, when the cell hides values, the widest `+N` text it can
    * reserve beside them. Autosize then fits the chips; `null` measures the value as text. A column with `renderCell` is measured as text.
    * Autosize measures chips styled as `ChoiceChip`, in a row with `CHOICE_CHIP_ROW_CLASS`, and a `+N` with `CHOICE_CHIP_OVERFLOW_CLASS`;
    * a `cellClassName` that widens the text is not measured. A type that copies a type with `chips` and draws no chips must remove `chips`.
    */
-  chips?(value: TValue, options?: TOptions): { labels: readonly string[]; overflow?: string } | null;
+  chips?: Method<(value: TValue, options?: TOptions) => { labels: readonly string[]; overflow?: string | undefined } | null> | undefined;
   /** Parse from paste/import/typing. Call `rejectText()` for text it cannot parse: the cell keeps its value on paste, fill, import, and replace, and the grid reports the text. Return `clearValue()`'s result only to empty the cell on purpose. */
   fromText(text: string, options?: TOptions): TValue;
   /** Runs once per column before a paste calls `fromText`, with the column's distinct texts. A promise holds the paste as the `resolveTexts` gate. */
-  resolveTexts?(texts: readonly string[], options: TOptions | undefined, ctx: GateContext): Promise<void> | void;
+  resolveTexts?: Method<(texts: readonly string[], options: TOptions | undefined, ctx: GateContext) => Promise<void> | void> | undefined;
   clearValue(options?: TOptions): TValue;
   isEmpty(value: TValue): boolean;
   /** Sort comparator for this type, given the column's `options`; when absent, sorting falls back to a numeric-aware locale collation of the raw `String(value)` — not of `toText` output. */
-  compare?(a: TValue, b: TValue, options?: TOptions): number;
+  compare?: Method<(a: TValue, b: TValue, options?: TOptions) => number> | undefined;
   /** Whether two values of this type are the same cell content; a write of an equal value is a no-op (no change, no history entry, no `onDataChange`). Default `Object.is`. A throw counts as unequal. */
-  isEqual?(a: TValue, b: TValue, options?: TOptions): boolean;
+  isEqual?: Method<(a: TValue, b: TValue, options?: TOptions) => boolean> | undefined;
   /** Text alignment of the default `Cell` rendering, in reading direction: `"end"` is the right in a left-to-right grid. Default `"start"`. */
-  align?: "start" | "center" | "end";
+  align?: "start" | "center" | "end" | undefined;
   /** Tabular-nums cell rendering for the end-aligned digits; number and date declare it. */
-  numeric?: boolean;
+  numeric?: boolean | undefined;
   /** The quick-search text for a stored value; the default is `toText`. select declares the choice label. */
-  toSearchText?(value: TValue, options?: TOptions): string;
+  toSearchText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * Validation for every column of this type; same shape as {@link ColumnDef.validate}. Every
    * validation path (commit, paste, fill, updateCells, import) runs the function form first, then
    * the column's own `validate` (beside a column Standard Schema, it receives no row). A Standard
    * Schema type `validate` applies only to a column without its own.
    */
-  validate?: ((value: TValue, row: TData, options?: TOptions) => string | null) | StandardSchemaV1<TValue>;
+  validate?: ((value: TValue, row: TData, options?: TOptions) => string | null) | StandardSchemaV1<TValue> | undefined;
   /**
    * The edit gestures ACTIVATE this cell in place instead of opening an editor: Enter/F2, a
    * stationary click, and double-click commit `activate(value, options)` through `commitCellValue`
    * (no edit session: `onBeforeEditStart` asks first, and `onEditEnd` reports `commit` or `rejected`). checkbox declares
    * `(value) => !value`. Absent, the gestures open the editor.
    */
-  activate?: (value: TValue, options?: TOptions) => TValue;
+  activate?: ((value: TValue, options?: TOptions) => TValue) | undefined;
   /**
    * Link target for a stored value. The grid routes every result through `safeHref` (http/https/
    * mailto only) before it renders or opens; a type cannot widen the allow-list. `url` declares
    * it; the `openLink` action (alt+Enter), Ctrl+click (Cmd+click on macOS), and middle-click open the safe href.
    */
-  href?(value: TValue, options?: TOptions): string | null;
+  href?: Method<(value: TValue, options?: TOptions) => string | null> | undefined;
   /** Filter capabilities for this type; each member falls back to the name-derived default when absent. */
-  filter?: CellTypeFilter;
+  filter?: CellTypeFilter | undefined;
 };
 
 /**
@@ -377,23 +383,23 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
   /** String headers render truncated. Every header gets the sort arrow while the column is sorted; see `sortIndicator`. */
   header: string | ReactNode;
   /** Plain-text header when `header` is a ReactNode: names the column in export, import matching, autosize, menus, and assistive technology. */
-  headerText?: string;
-  accessorKey?: AccessorKeyOf<TData>;
+  headerText?: string | undefined;
+  accessorKey?: AccessorKeyOf<TData> | undefined;
   /**
    * Read accessor for computed or derived values. A column with ONLY `accessorFn` (no
    * `accessorKey`/`setValue`) is read-only by construction: edits, pastes, and fills are dropped
    * for it. Pair it with `setValue` to make the computed value writable.
    */
-  accessorFn?: (row: TData) => TValue;
+  accessorFn?: ((row: TData) => TValue) | undefined;
   /** Immutable write-back; defaults to spreading `accessorKey`. Required for writability when `accessorKey` is absent. */
-  setValue?(row: TData, value: TValue): TData;
+  setValue?: Method<(row: TData, value: TValue) => TData> | undefined;
   /**
    * Cell type registry key; default "text". A column without a `type` sorts with the numeric-aware
    * text compare that ignores case and accents, instead of the `text` type's `compare`.
    */
-  type?: string;
+  type?: string | undefined;
   options?: unknown;
-  readOnly?: boolean | ((row: TData) => boolean);
+  readOnly?: boolean | ((row: TData) => boolean) | undefined;
   /**
    * Rejects a value: the function form returns an error message (`null` accepts) and gets `ctx` (the rows before the write, the cells this write sets, `valueOf`; `unique()` uses it), or any
    * `StandardSchemaV1` for `TValue` (Zod/Valibot/ArkType/...) — detected at the call site via
@@ -403,9 +409,9 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * On success the COMMITTED value is `result.value`: a schema may transform, but its output type is its input type, so a transform to another type does not type-check.
    * `TValidate` keeps `defineColumns` columns with a narrow `TValue` assignable to the shared `ColumnDef<TData, unknown>` array; it erases only at the store boundary (see `AnyColumnDef`).
    */
-  validate?: ((value: TValidate, row: TData, ctx: CellValidateContext<TData, TValidate>) => string | null) | StandardSchemaV1<TValidate>;
+  validate?: ((value: TValidate, row: TData, ctx: CellValidateContext<TData, TValidate>) => string | null) | StandardSchemaV1<TValidate> | undefined;
   /** Validates every cell of this column that one write sets in one call (`null` accepts), after `validate`; one answer per cell, in order. Ignored beside a Standard Schema. */
-  validateMany?: (cells: readonly { value: TValidate; row: TData }[]) => readonly (string | null)[];
+  validateMany?: ((cells: readonly { value: TValidate; row: TData }[]) => readonly (string | null)[]) | undefined;
   /**
    * What a `validate` rejection does. `"block"` (default): a single-cell commit is refused (the editor
    * stays open with the message); paste, fill, `updateCells`, import, Delete, and Cut drop or clear the value (Delete and Cut keep the cell as it is). `"warn"`:
@@ -415,62 +421,62 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * modes. Warned cells are not reported through `onValidationError`. Per-row softness is expressed inside
    * the function form via its `row` argument (return `null` to skip the rule for that row).
    */
-  validationMode?: "block" | "warn";
+  validationMode?: "block" | "warn" | undefined;
   /** Rendered width in px; default 150. A resize clamps to `minWidth` and the 32px absolute floor. */
-  width?: number;
-  minWidth?: number;
-  maxWidth?: number;
+  width?: number | undefined;
+  minWidth?: number | undefined;
+  maxWidth?: number | undefined;
   /**
    * Proportional share of leftover viewport width. Columns with flex grow from their base
    * `width` to fill positive leftover space; clamped by `maxWidth`. A manual resize fixes the
    * column and removes it from flex distribution.
    */
-  flex?: number;
+  flex?: number | undefined;
   /** Initial pin side, applied when the column id first appears; `"start"` and `"end"` follow the inline axis, so both flip in a right-to-left page; change it at runtime through `setColumnPin` or the context menu. Pinned columns only reorder within their own pin zone. */
-  pin?: ColumnPin;
+  pin?: ColumnPin | undefined;
   /** Removes the column from click-to-sort (header clicks no longer sort it); programmatic `setSorts`/`toggleSort` still apply, and the header shows their arrow and `aria-sort`. Default true. */
-  sortable?: boolean;
+  sortable?: boolean | undefined;
   /** Draws the built-in sort arrow in the header, for string and node headers alike. Set `false` when a node header draws its own arrow, such as `DataGridSortIndicator`. Default true. */
-  sortIndicator?: boolean;
+  sortIndicator?: boolean | undefined;
   /** Lets the grid group by this column. Default true. */
-  groupable?: boolean;
+  groupable?: boolean | undefined;
   /** Reduces this column over each row group; the group row shows the result. */
-  aggregate?: AggregateReducer<TData>;
+  aggregate?: AggregateReducer<TData> | undefined;
   /** Excludes the column from the filter menu's column picker. Existing filter specs on it keep applying. Default true. */
-  filterable?: boolean;
+  filterable?: boolean | undefined;
   /** Filter capabilities of this column; each member overrides the same member of the cell type's `filter`. */
-  filter?: ColumnFilter;
+  filter?: ColumnFilter | undefined;
   /**
    * Sort comparator over the whole data row (not the cell value); it replaces the column's
    * cell-type `compare`. A non-zero result orders the pair; a zero,
    * NaN, or thrown result defers that pair to the default text compare. `SortSpec` direction and
    * the empty-cell-last rule still apply.
    */
-  sortCompare?: (a: TData, b: TData) => number;
+  sortCompare?: ((a: TData, b: TData) => number) | undefined;
   /** Initial visibility, applied when the column id first appears; toggle at runtime through `setColumnHidden` or the columns menu. */
-  hidden?: boolean;
+  hidden?: boolean | undefined;
   /** `false` disables the resize handle for this column; default true. */
-  resizable?: boolean;
+  resizable?: boolean | undefined;
   /** `false` disables drag-to-reorder for this column; default true. */
-  reorderable?: boolean;
+  reorderable?: boolean | undefined;
   /** `false` disables pin/unpin for this column; default true. */
-  pinnable?: boolean;
+  pinnable?: boolean | undefined;
   /** `false` keeps the column visible in the columns menu and the header menu; default true. `setColumnHidden`, URL state, saved views, and `hidden` still apply. */
-  hideable?: boolean;
+  hideable?: boolean | undefined;
   /**
    * Display-only override that keeps the column's type pipeline; method-shorthand for the same bivariance reason as `validate`.
    * `props` is a {@link CellRenderProps}: `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
    */
-  renderCell?(props: CellRenderProps<TData, TValue>): ReactNode;
+  renderCell?: Method<(props: CellRenderProps<TData, TValue>) => ReactNode> | undefined;
   /**
    * Per-column cell class, merged via `cn()` after the built-in cell classes so it wins on
    * conflicting utilities. A plain string applies to every cell in the
    * column; the function form gets the same per-cell context as the grid-level `getCellClassName`
    * prop (see `CellClassNameFnHolder` for why it's spelled via indexed access, not inline).
    */
-  cellClassName?: string | CellClassNameFnHolder<TData, TValue>["fn"];
+  cellClassName?: string | CellClassNameFnHolder<TData, TValue>["fn"] | undefined;
   /** Per-column header cell class, merged via `cn()` after the built-in header classes. */
-  headerClassName?: string;
+  headerClassName?: string | undefined;
 };
 
 /** Row height presets (px): 'compact' 28, 'default' 36, 'comfortable' 44; the `rowHeight` prop overrides any of these. */
@@ -609,18 +615,18 @@ export type GridCommand<TData = unknown> = {
   /** Runs the command when a bound key fires. */
   run(ctx: GridCommandCtx<TData>): void;
   /** Gate: return `false` to ignore the key entirely (no `preventDefault`, no `run`). */
-  when?(ctx: GridCommandCtx<TData>): boolean;
+  when?: Method<(ctx: GridCommandCtx<TData>) => boolean> | undefined;
   /**
    * When the command dispatches: `"grid"` (default) while no edit session is open; `"editing"`
    * while an edit session is open; `"always"` in both cases. The grid keeps its built-in bindings.
    */
-  scope?: "grid" | "editing" | "always";
+  scope?: "grid" | "editing" | "always" | undefined;
   /** Default keys of the command, in `keymap` syntax. An entry in the `keymap` prop for the command name replaces them. */
-  keys?: readonly KeyBinding[];
+  keys?: readonly KeyBinding[] | undefined;
   /** Keybindings-dialog label; default: `labels.keybindings.actions[name]` or the humanized name. */
-  label?: string;
+  label?: string | undefined;
   /** Keybindings-dialog section; default: `"other"`. */
-  group?: CommandGroup;
+  group?: CommandGroup | undefined;
 };
 
 /**
@@ -658,17 +664,17 @@ export interface GridCellTypes {
   number: {
     value: number | null;
     options: {
-      min?: number;
-      max?: number;
+      min?: number | undefined;
+      max?: number | undefined;
       /** Step applied by ArrowUp/ArrowDown in the editor; default 1. With `decimals`, the step is at least `10 ** -decimals`. */
-      step?: number;
-      decimals?: number;
+      step?: number | undefined;
+      decimals?: number | undefined;
       /** Locale format of the shown value (currency, percent, compact); `toText`, copy, and export write the raw value. The grid reads one object once: pass a new object to change the format, never mutate it. */
-      format?: Intl.NumberFormatOptions;
+      format?: Intl.NumberFormatOptions | undefined;
       /** Language of `format`; alone it implies `format: {}` (digits grouped by it). Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
-      locale?: string;
+      locale?: string | undefined;
       /** The editor shows and reads the value in percent units: 0.25 edits as 25, and a typed 25 stores 0.25. `step` counts percentage points. Paste, fill, import, and copy keep the stored units. Use it with `format: { style: "percent" }`. Default `false`. */
-      editAsPercent?: boolean;
+      editAsPercent?: boolean | undefined;
     };
   };
   checkbox: { value: boolean; options: object };
@@ -687,7 +693,7 @@ export interface GridCellTypes {
             value: string;
             label: string;
             /** Any CSS color, such as `var(--chart-1)`. The cell shows the choice as a tinted chip; the label stays text in `text-foreground`. */
-            color?: string;
+            color?: string | undefined;
           }
       )[];
     };
@@ -697,28 +703,28 @@ export interface GridCellTypes {
     /** `locale` sets the language of `displayFormat`; alone it implies `displayFormat: { dateStyle: "medium" }`. Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
     options: {
       /** The first day the cell accepts, as `yyyy-mm-dd`; `max`, the last one, has the same form. */
-      min?: string;
-      max?: string;
+      min?: string | undefined;
+      max?: string | undefined;
       /** The grid reads one object once: pass a new object to change the format, never mutate it. */
-      displayFormat?: Intl.DateTimeFormatOptions;
-      locale?: string;
+      displayFormat?: Intl.DateTimeFormatOptions | undefined;
+      locale?: string | undefined;
       /** Shows the editor as a typed input with a calendar button; the calendar opens on the button. Defaults to `false`: the calendar shows at edit start. */
-      calendarTrigger?: boolean;
+      calendarTrigger?: boolean | undefined;
     };
   };
   url: {
     value: string | null;
     options: {
       /** Maps the stored URL to the shown link text; `toText`, copy, and export stay the URL. */
-      label?: (value: string) => string;
+      label?: ((value: string) => string) | undefined;
     };
   };
   longText: {
     value: string;
     options: {
       /** The editor textarea's `maxLength`; default 100,000. Editor, paste, fill, and import all enforce it. */
-      maxLength?: number;
-      placeholder?: string;
+      maxLength?: number | undefined;
+      placeholder?: string | undefined;
     };
   };
 }

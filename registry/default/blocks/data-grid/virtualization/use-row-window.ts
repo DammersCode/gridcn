@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import type { Resolved } from "../types";
 import type { RowGeometry } from "./row-geometry";
 import { anchoredScrollTop } from "./scroll-anchor";
 import { getElementStore, INITIAL_SNAPSHOT, type ScrollSnapshot } from "./use-scroll-snapshot";
@@ -31,14 +32,14 @@ export type UseRowWindowOptions = {
   /** Height of the sticky header track plus any pinned-top band; data row `i` starts at `dataRowTop + offsetOf(i)`. */
   dataRowTop: number;
   /** Pinned-bottom band height (px) — shrinks the effective viewport bottom so the row window never renders rows the band would cover. 0 when there's no pinned-bottom band. */
-  bottomInset?: number;
+  bottomInset?: number | undefined;
   /** Extra rows rendered beyond the visible viewport on each side. */
-  overscan?: number;
+  overscan?: number | undefined;
   /** Row offsets when rows differ in height; without it, or when uniform, rows are `rowHeight` apart. */
-  rowGeometry?: RowGeometry;
+  rowGeometry?: RowGeometry | undefined;
 };
 
-type WindowOpts = Required<Omit<UseRowWindowOptions, "rowGeometry">> & { rowGeometry: RowGeometry | undefined };
+type WindowOpts = Resolved<Omit<UseRowWindowOptions, "rowGeometry">> & { rowGeometry: RowGeometry | undefined };
 
 /** The geometry when rows differ in height; null keeps the uniform arithmetic. */
 const variableOf = (geometry: RowGeometry | undefined) => (geometry && geometry.uniform === null ? geometry : null);

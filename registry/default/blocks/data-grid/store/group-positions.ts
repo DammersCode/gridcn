@@ -11,7 +11,7 @@ export type GroupPosition = { level: number; posInSet: number; setSize: number }
 export type GroupRowMeta = GroupPosition & { node: GroupNode; expanded: boolean; expandable: boolean };
 
 /** Whether a group row can open: always without pivot, and only above the innermost `groupBy` level under pivot. */
-export function groupRowExpandable(s: { pivot?: object | null; groupBy?: readonly string[] }, node: GroupNode): boolean {
+export function groupRowExpandable(s: { pivot?: object | null | undefined; groupBy?: readonly string[] | undefined }, node: GroupNode): boolean {
   return !s.pivot || node.depth < (s.groupBy?.length ?? 0) - 1;
 }
 
@@ -46,7 +46,7 @@ export function stepRangeEdge(s: StepState, viewRow: number, col: number, dx: nu
 
 /** Per view row: the group index of its parent (-1 at the top level) and its position among the parent's children. */
 type GroupIndex = { expanded: ExpandedState | undefined; parent: Int32Array; posInSet: Int32Array; topLevel: number };
-type PositionState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded?: ExpandedState; pivot?: object | null; groupBy?: readonly string[] };
+type PositionState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded?: ExpandedState | undefined; pivot?: object | null | undefined; groupBy?: readonly string[] | undefined };
 
 const indexByView = new WeakMap<object, GroupIndex>();
 const openByExpanded = new WeakMap<ExpandedState, (id: string) => boolean>();
@@ -113,7 +113,7 @@ export function groupPositionAt(s: PositionState, viewRow: number): GroupPositio
 
 /** The group row at `viewRow` with its position and open state; `null` for a data row, a hole, or a grid that does not group. */
 export function groupRowMetaAt(
-  s: { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null; groupBy?: readonly string[] },
+  s: { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null | undefined; groupBy?: readonly string[] | undefined },
   viewRow: number,
 ): GroupRowMeta | null {
   const at = groupIndexAt(s.viewIndex, viewRow);

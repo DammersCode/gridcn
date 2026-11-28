@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import type { CellRef, DataChange, GridAction, GridCommand, Keymap, SelectionState } from "./types";
+import type { CellRef, DataChange, GridAction, GridCommand, Keymap, Method, SelectionState } from "./types";
 import type { DataGridActions, DataGridStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
@@ -36,7 +36,7 @@ export type DataGridApi<TData> = {
    * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
    * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.
    */
-  getViewRowIds(options?: { loaded?: boolean }): readonly string[];
+  getViewRowIds(options?: { loaded?: boolean | undefined }): readonly string[];
 };
 
 /**
@@ -99,27 +99,27 @@ export type DataGridPlugin<TData = unknown> = {
   /** Unique per grid: the React key of the plugin's components and its identity in the store. A later plugin with a taken name is ignored, with all its members. */
   name: string;
   /** A component rendered by `DataGridOverlays` with the overlay ctx (window clamp + pin-zone helpers). */
-  Overlay?: ComponentType<OverlayPluginCtx>;
+  Overlay?: ComponentType<OverlayPluginCtx> | undefined;
   /** Row-band contribution: which rows land in which band plus the painter. */
-  rowBands?: PluginRowBands;
+  rowBands?: PluginRowBands | undefined;
   /** Observes every data change after the store write and the consumer's `onDataChange`; a throwing observer logs and does not stop the others. */
-  onDataChange?(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>): void;
+  onDataChange?: Method<(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
   /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
-  commands?: Record<string, GridCommand<TData>>;
+  commands?: Record<string, GridCommand<TData>> | undefined;
   /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */
-  keymap?: Keymap;
+  keymap?: Keymap | undefined;
   /** A component rendered inside `DataGridRoot` after its children (no props — read the grid through {@link useDataGridApi}). */
-  Mount?: ComponentType;
+  Mount?: ComponentType | undefined;
   /** Items this plugin adds to the cell menu, after the built-in items and in plugin order; the consumer's `getCellMenuItems` resolver then sees the set. A throwing function adds no items. */
-  cellMenuItems?: PluginCellMenuItems;
+  cellMenuItems?: PluginCellMenuItems | undefined;
 };
 
 /** The row-band contribution of a {@link DataGridPlugin}. */
 export type PluginRowBands = {
   /** Rows for the top band (above the first data row); omit for no top band. */
-  top?: readonly unknown[];
+  top?: readonly unknown[] | undefined;
   /** Rows for the bottom band (below the last data row); omit for no bottom band. */
-  bottom?: readonly unknown[];
+  bottom?: readonly unknown[] | undefined;
   /** Paints this plugin's rows of one band; called as a plain function during the root's render — a band that needs state renders a component inside the returned node. */
   render(ctx: RowBandRenderCtx): ReactNode;
 };

@@ -204,8 +204,8 @@ const SIMULATED_PEERS = [
 type PlaygroundControls = {
   columns: readonly ColumnDef<DemoRow, unknown>[];
   rowMarkers: RowMarkersMode;
-  renderMarker?: MarkerCellRenderer;
-  renderMarkerHeader?: MarkerHeaderRenderer;
+  renderMarker?: MarkerCellRenderer | undefined;
+  renderMarkerHeader?: MarkerHeaderRenderer | undefined;
   headerClickBehavior: HeaderClickBehavior;
   density: DensityMode;
   direction: GridDirection;

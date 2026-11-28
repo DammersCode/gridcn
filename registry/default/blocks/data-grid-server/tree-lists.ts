@@ -45,13 +45,13 @@ export type TreeLayoutOptions<TData> = {
   isOpen: (rowId: string) => boolean;
   statusOf: (listId: string) => "loading" | "failed" | undefined;
   /** The sequence number of the latest failure of a list; 0 for none. */
-  failureOf?: (listId: string) => number;
+  failureOf?: ((listId: string) => number) | undefined;
   hasChildren: (row: TData) => unknown;
   /** While a filter or search is set, every parent opens: the server answered it for a matching descendant. */
   openAll: boolean;
-  topWindow?: { start: number; end: number };
-  cap?: number;
-  onCapped?: () => void;
+  topWindow?: { start: number; end: number } | undefined;
+  cap?: number | undefined;
+  onCapped?: (() => void) | undefined;
   warn: (kind: string, message: string) => void;
 };
 
@@ -228,7 +228,7 @@ export function clearOpenFailures(failed: Failures, isOpen: (rowId: string) => b
 }
 
 /** Whether the spec holds every tree parent open: the server answers a filter or a search with the path to each match. */
-export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; searchText?: string }) => spec.filters.length > 0 || (spec.searchText ?? "").trim() !== "";
+export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; searchText?: string | undefined }) => spec.filters.length > 0 || (spec.searchText ?? "").trim() !== "";
 
 /** The end of a list from the lengths its blocks answered without a total: the first short block ends it, else one row past the last full block. */
 export function countFromAnswers(answered: ReadonlyMap<number, number>, size: number): number {

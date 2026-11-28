@@ -6,7 +6,7 @@ import { DataGridKeybindingsDialog } from "./keybindings-dialog";
 
 export type UseDataGridKeybindingsOptions = {
   /** Merged into the root of the dialog. */
-  className?: string;
+  className?: string | undefined;
 };
 
 export type UseDataGridKeybindingsResult = {
@@ -39,7 +39,7 @@ function createOpenStore(): OpenStore {
   };
 }
 
-function KeybindingsMount({ store, className }: { store: OpenStore; className?: string }) {
+function KeybindingsMount({ store, className }: { store: OpenStore; className?: string | undefined }) {
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
   return <DataGridKeybindingsDialog open={open} onOpenChange={store.set} className={className} />;
 }

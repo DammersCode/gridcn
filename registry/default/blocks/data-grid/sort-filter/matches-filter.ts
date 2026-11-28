@@ -10,11 +10,11 @@ function parseNumber(text: string): number | null {
 /** How a filter orders and evaluates text beyond the built-in rules; both come from the column. */
 export type FilterMatcherOptions = {
   /** Orders cell text against a bound for `gt`, `gte`, `lt`, `lte`, `isBetween`; a throw or NaN falls back to the default order. */
-  compare?: (text: string, bound: string) => number;
+  compare?: ((text: string, bound: string) => number) | undefined;
   /** Evaluates an operator that is not built in. */
-  custom?: (text: string, filter: FilterSpec) => boolean;
+  custom?: ((text: string, filter: FilterSpec) => boolean) | undefined;
   /** Respects letter case in the text and set operators. Default `false`: `"bonn"` equals `"Bonn"`. */
-  matchCase?: boolean;
+  matchCase?: boolean | undefined;
 };
 
 const lowerCase = (text: string) => text.toLowerCase();

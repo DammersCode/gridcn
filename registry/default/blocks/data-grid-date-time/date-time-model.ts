@@ -10,12 +10,12 @@ export type DateTimeLabels = {
 
 export type DateTimeOptions = {
   /** IANA zone or fixed offset the cell shows and reads wall time in. Default `"UTC"`, the default of the `data-grid-server-query` `timeZone`, so the server and the browser read a day the same way. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
-  displayFormat?: Intl.DateTimeFormatOptions;
+  displayFormat?: Intl.DateTimeFormatOptions | undefined;
   /** Language of `displayFormat`. Default `"en-US"`. */
-  locale?: string;
-  labels?: Partial<DateTimeLabels>;
+  locale?: string | undefined;
+  labels?: Partial<DateTimeLabels> | undefined;
 };
 
 export const DEFAULT_LABELS: DateTimeLabels = { placeholder: "yyyy-mm-dd hh:mm", invalid: "Not a valid date and time" };

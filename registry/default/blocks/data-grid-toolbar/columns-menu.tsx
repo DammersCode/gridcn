@@ -24,7 +24,7 @@ import { columnLabelText, groupPathOf, useDataGridColumnGroupModel, useDataGridI
 
 /** Props for {@link DataGridColumnsMenu}. */
 export type DataGridColumnsMenuProps = {
-  className?: string;
+  className?: string | undefined;
 };
 
 /** One column's visibility row; a separate component so each row subscribes to its own hidden state. */

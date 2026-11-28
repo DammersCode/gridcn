@@ -52,23 +52,23 @@ function warnDev(message: string): void {
 /** Options for {@link useDataGridUrlState}. */
 export type UseDataGridUrlStateOptions = {
   /** Namespaces the `sort`/`group`/`filter`/`join`/`q` URL keys and the layout keys (`cols`, `hide`, `widths`, `pins`) as `<prefix>_<key>`, so multiple grids can coexist on one page. */
-  prefix?: string;
+  prefix?: string | undefined;
   /**
    * View-spec parts synced to the URL: `sort` (`sort`), `group` (`group`: the `groupBy` columns; expanded groups stay out), `filter` (`filter` and the top-level `join`), and `search` (`q`).
    * `[]` turns spec sync off. Default `["sort", "group"]`: filter values and search text reach the URL, browser history, server logs, and `Referer` only when you list `"filter"` and `"search"`.
    */
-  spec?: readonly UrlSpecPart[];
+  spec?: readonly UrlSpecPart[] | undefined;
   /**
    * Layout parts synced to the URL under `cols` (`order`), `hide` (`hidden`), `widths`, and `pins`.
    * A part is written only while it differs from the layout the grid started with. `[]` turns
    * layout sync off. Default `["order", "hidden"]`.
    */
-  layout?: readonly UrlLayoutPart[];
+  layout?: readonly UrlLayoutPart[] | undefined;
   /**
    * Applies the URL to the grid when the user navigates back or forward (`popstate`), as `applyFromUrl()` does.
    * Set `false` to apply the URL yourself. Default `true`.
    */
-  enableNavigationSync?: boolean;
+  enableNavigationSync?: boolean | undefined;
 };
 
 /** Result of {@link useDataGridUrlState}. */

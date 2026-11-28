@@ -36,17 +36,17 @@ type BarControls = Omit<DataGridPaginationControls, "pageSizeOptions">;
 
 export type DataGridPaginationBarProps = (BarControls | { [K in keyof BarControls]?: never }) & {
   /** Page sizes the select offers. Default: the controls' own list (10, 25, 50, 100 inside a provider). */
-  pageSizeOptions?: readonly number[];
-  className?: string;
+  pageSizeOptions?: readonly number[] | undefined;
+  className?: string | undefined;
   /**
    * i18n override for this footer's strings, merged key by key over the enclosing grid's
    * `labels.pagination` (the built-in defaults outside a `DataGridProvider`).
    */
-  labels?: Partial<DataGridPaginationLabels>;
+  labels?: Partial<DataGridPaginationLabels> | undefined;
   /** How many numbered page buttons the default layout shows at once (forwarded to `DataGridPaginationPages`; ignored with `children`). Default 5. */
-  windowSize?: number;
+  windowSize?: number | undefined;
   /** Custom composition of parts; omit to render the default layout (range, page-size, first/prev/pages/next/last). */
-  children?: ReactNode;
+  children?: ReactNode | undefined;
 };
 
 /**
@@ -177,7 +177,7 @@ export function DataGridPaginationPrev(): ReactNode {
 /** Props for {@link DataGridPaginationPages}. */
 export type DataGridPaginationPagesProps = {
   /** How many numbered page buttons to show at once (see {@link pageWindow}). Default 5. */
-  windowSize?: number;
+  windowSize?: number | undefined;
 };
 
 /** The sliding numbered page buttons — the only source of page numbers in the composable layout. */

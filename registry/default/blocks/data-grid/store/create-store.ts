@@ -1441,7 +1441,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       setSearch(text, options) {
         const s = get();
-        const searchOptions = options ? { ...s.searchOptions, ...options } : s.searchOptions;
+        const searchOptions = options ? { matchCase: options.matchCase ?? s.searchOptions.matchCase, wholeCell: options.wholeCell ?? s.searchOptions.wholeCell } : s.searchOptions;
         const optionsChanged = searchOptions.matchCase !== s.searchOptions.matchCase || searchOptions.wholeCell !== s.searchOptions.wholeCell;
         if (!s.searchControlled || optionsChanged) {
           const nextText = s.searchControlled ? s.searchText : text;

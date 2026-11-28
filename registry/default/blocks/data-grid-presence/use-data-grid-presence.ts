@@ -19,13 +19,13 @@ import { renderPresenceOverlay, resolveHighlights } from "./presence-overlay";
 /** Options for {@link useDataGridPresence}. */
 export type UseDataGridPresenceOptions = {
   /** Cap on the rects one range entry may paint (default {@link MAX_RESOLVED_RECTS}, 1024). Lower it to protect a dense overlay, raise it for a known-large remote selection. */
-  maxRects?: number;
+  maxRects?: number | undefined;
   /**
    * Called after the overlay commits (not while it renders), once each time a range entry's
    * `(kept, total)` changes while its fragments exceed the cap — downsample the remote selection or
    * filter it. It is safe to set React state in it.
    */
-  onExcessRects?: (ctx: ExcessRectsContext) => void;
+  onExcessRects?: ((ctx: ExcessRectsContext) => void) | undefined;
 };
 
 /** What {@link UseDataGridPresenceOptions.onExcessRects} receives. */

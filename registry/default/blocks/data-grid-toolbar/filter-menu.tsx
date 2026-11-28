@@ -47,13 +47,13 @@ const NO_CUSTOM_OPERATORS: CustomOperators = new Map();
 
 /** Props for {@link DataGridFilterMenu}. */
 export type DataGridFilterMenuProps = {
-  className?: string;
+  className?: string | undefined;
   /**
    * Offer every column (including hidden ones) in the field select instead of only the visible
    * columns; default false. A filter row on a hidden column always shows that column, whatever
    * this flag says.
    */
-  allColumns?: boolean;
+  allColumns?: boolean | undefined;
 };
 
 /** dnd-kit drag payload for a filter row or group: compiler-checked in place of `Record<string, any>`. */
@@ -310,7 +310,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
   );
 }
 
-type MenuActionProps = { label: string; text: string; icon: ReactNode; onClick: () => void; disabled?: boolean; buttonRef?: Ref<HTMLButtonElement> };
+type MenuActionProps = { label: string; text: string; icon: ReactNode; onClick: () => void; disabled?: boolean | undefined; buttonRef?: Ref<HTMLButtonElement> | undefined };
 
 /** A title-row action: icon and short text. The text hides in a narrow row; the tooltip and aria-label carry the full label. */
 function MenuAction(props: MenuActionProps): ReactNode {
@@ -339,7 +339,7 @@ type FilterListProps = {
   /** Dotted 1-based group numbers from the top level to this list; "" for the top level. */
   path: string;
   ctx: FilterMenuContext;
-  className?: string;
+  className?: string | undefined;
 };
 
 type DragSlot = { fromIndex: number; toIndex: number };
@@ -487,7 +487,7 @@ type GripButtonProps = {
   handleRef: (el: HTMLButtonElement | null) => void;
   gripRef: (el: HTMLButtonElement | null) => void;
   onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void;
-  className?: string;
+  className?: string | undefined;
 };
 
 function GripButton(props: GripButtonProps): ReactNode {
@@ -603,7 +603,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           if (value === null) return;
           const nextColumn = allColumns.find((c) => c.id === value);
           const nextOperators = operatorsFor(nextColumn);
-          const nextOperator = nextOperators.includes(filter.operator) ? filter.operator : nextOperators[0];
+          const nextOperator = nextOperators.includes(filter.operator) ? filter.operator : (nextOperators[0] ?? filter.operator);
           ctx.onUpdate(filterId, { columnId: value, operator: nextOperator, value: emptyValueFor(nextOperator, customFor(nextColumn)) });
         }}
       >

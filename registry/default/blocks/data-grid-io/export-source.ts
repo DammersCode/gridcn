@@ -69,18 +69,18 @@ export type ExportResult = {
 export type ExportRowsOptions<TData = unknown> = {
   source: ExportSource;
   /** Column ids to write, in order; default the visible columns, or the source columns under pivot. An unknown id throws before the source runs. */
-  columns?: readonly string[];
-  formatCell?: FormatExportCell<TData>;
+  columns?: readonly string[] | undefined;
+  formatCell?: FormatExportCell<TData> | undefined;
   /** Cell text source: `"export"` uses the cell type's `toText` (default), `"display"` its display text (print). */
-  text?: "export" | "display";
+  text?: "export" | "display" | undefined;
   /** Keep numbers, booleans and Dates typed (XLSX). Default: every cell becomes a string (CSV). */
-  typed?: boolean;
+  typed?: boolean | undefined;
   /** Most data rows to write. Default `1_000_000`; a negative or fractional value rounds to a non-negative integer. */
-  maxRows?: number;
+  maxRows?: number | undefined;
   /** Most bytes to write (xlsx: characters). Default 256 MiB. */
-  maxBytes?: number;
-  signal?: AbortSignal;
-  onProgress?: (progress: ExportProgress) => void;
+  maxBytes?: number | undefined;
+  signal?: AbortSignal | undefined;
+  onProgress?: ((progress: ExportProgress) => void) | undefined;
 };
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<readonly unknown[]> {

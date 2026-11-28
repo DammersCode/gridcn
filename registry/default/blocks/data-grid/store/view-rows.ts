@@ -33,7 +33,7 @@ type ViewRowsState = { readonly viewIndex: ArrayLike<number>; readonly data: rea
 export type ViewEntry =
   | { readonly kind: "data"; readonly dataIndex: number }
   | { readonly kind: "group"; readonly groupIndex: number }
-  | { readonly kind: "hole"; readonly dataIndex?: number };
+  | { readonly kind: "hole"; readonly dataIndex?: number | undefined };
 
 /** The data index at `viewRow` of `view`; `undefined` when the row is out of range or an entry below 0 names a group row. */
 export function dataIndexOf(view: ArrayLike<number>, viewRow: number): number | undefined {

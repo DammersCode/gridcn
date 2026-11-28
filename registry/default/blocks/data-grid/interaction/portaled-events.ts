@@ -20,7 +20,7 @@ export function isCellEditorEvent(event: { currentTarget: Element; target: Event
 }
 
 /** True when an event from inside the handler's grid belongs to a grid nested in it or to the grid's detail element, also from a popup that detail content portaled out. */
-export function isForeignEvent(event: { currentTarget: Element; target: EventTarget | null; nativeEvent?: Event }): boolean {
+export function isForeignEvent(event: { currentTarget: Element; target: EventTarget | null; nativeEvent?: Event | undefined }): boolean {
   const root = closestGridRoot(event.currentTarget);
   if (root === null) return false;
   return isPortaledEvent(event) ? event.nativeEvent !== undefined && portaledDetailEvents.has(event.nativeEvent) : !isOwnEvent(event, root);

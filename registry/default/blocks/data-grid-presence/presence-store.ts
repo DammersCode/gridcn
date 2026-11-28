@@ -23,7 +23,7 @@ export type ViewRangePresenceHighlight = {
   color: string;
   range: GridRect;
   /** Optional name chip anchored at the range's top-left corner, only rendered while that corner is on-window. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /**
@@ -40,7 +40,7 @@ export type RowIdPresenceHighlight = {
   rowId: string;
   columnId: string;
   /** Optional name chip anchored at the resolved cell, only rendered while it's on-window. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /**
@@ -59,7 +59,7 @@ export type RowIdRangePresenceHighlight = {
   /** Stable column ids of the selected columns; any order, duplicates allowed. */
   columnIds: string[];
   /** Optional name chip anchored at each resolved fragment's top-left corner, only rendered while that corner is on-window. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /** Any coordinate form a highlight entry can take — {@link ViewRangePresenceHighlight} (view-index rect), {@link RowIdPresenceHighlight} (rowId-native single cell), or {@link RowIdRangePresenceHighlight} (rowId-native range), distinguished by `rowId` / `rowIds`. When an entry carries BOTH `rowId` and `rowIds`, the single-cell form wins. */

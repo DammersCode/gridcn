@@ -32,15 +32,15 @@ export type DataGridDetailRowProps = {
   gridLine: number;
   height: number;
   /** Set for a row parked below the window on a borrowed track: the detail then starts below this data height instead of ending at the track end, so it can never cover the rendered rows above. */
-  belowDataHeight?: number;
+  belowDataHeight?: number | undefined;
   ariaRowIndex: number;
   /** `aria-level` in a view with a row hierarchy: one below its data row. */
-  level?: number;
+  level?: number | undefined;
   /** The visible column count, which the one detail cell spans. */
   colSpan: number;
   renderDetail: DetailRenderer;
   /** Reports focus entering (`true`) and leaving (`false`) the detail, so the body keeps it mounted off-window meanwhile. */
-  onFocusWithin?: (rowId: string, focused: boolean) => void;
+  onFocusWithin?: ((rowId: string, focused: boolean) => void) | undefined;
 };
 
 type DetailContentProps = { renderDetail: DetailRenderer; row: unknown; rowId: string; viewRowIndex: number; close: () => void };

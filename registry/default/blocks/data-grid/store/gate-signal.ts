@@ -19,11 +19,13 @@ export type GateWatch = (now: DataGridStoreState, prev: DataGridStoreState) => b
 export class GateRun {
   aborted = false;
   private controller: AbortController | null = null;
+  readonly name: GateName;
+  watch: GateWatch | undefined;
 
-  constructor(
-    readonly name: GateName,
-    public watch?: GateWatch,
-  ) {}
+  constructor(name: GateName, watch?: GateWatch) {
+    this.name = name;
+    this.watch = watch;
+  }
 
   get signal(): AbortSignal {
     if (!this.controller) {
@@ -62,11 +64,11 @@ export const STUCK_GATE_MS = 30_000;
 
 export type GateTrackerHost = {
   /** Read on every hold; `undefined` or a non-positive number turns the timeout off. */
-  timeoutMs?: (name: GateName) => number | undefined;
+  timeoutMs?: ((name: GateName) => number | undefined) | undefined;
   /** Called when a run is still pending after {@link STUCK_GATE_MS} and no timeout aborts it. */
-  stuck?: (name: GateName) => void;
+  stuck?: ((name: GateName) => void) | undefined;
   /** Called once per run that is aborted while pending. */
-  aborted?: (name: GateName, reason: GateAbortReason) => void;
+  aborted?: ((name: GateName, reason: GateAbortReason) => void) | undefined;
   publish: (pending: ReadonlySet<GateName>) => void;
   subscribe: (listener: (now: DataGridStoreState, prev: DataGridStoreState) => void) => () => void;
 };

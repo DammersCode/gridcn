@@ -12,7 +12,7 @@ export const MAX_SEQUENTIAL_REVALIDATE_BLOCKS = 10;
 export const MIN_REVALIDATE_INTERVAL = 1000;
 export const MAX_REVALIDATE_INTERVAL = 2_147_483_647;
 
-export type FetchLimitOptions = { loadDelayMs?: number; maxConcurrentFetches?: number; maxLoadedRows?: number };
+export type FetchLimitOptions = { loadDelayMs?: number | undefined; maxConcurrentFetches?: number | undefined; maxLoadedRows?: number | undefined };
 
 export type FetchLimits = {
   loadDelayMs: number;
@@ -121,7 +121,7 @@ type EvictionInput = {
   blockSize: number;
   cap: number;
   /** The slots of the block whose loaded rows must stay. */
-  protectedSlots?: (block: RowRange) => readonly number[];
+  protectedSlots?: ((block: RowRange) => readonly number[]) | undefined;
 };
 
 /**

@@ -13,7 +13,7 @@ export type ReadPivotAnswerOptions = {
   /** `spec.aggregates` of the request. */
   values: readonly ServerAggregate[];
   /** The held set. Absent on the first answer after a spec change or `refresh()`: the answer's first 200 columns become it. */
-  held?: readonly PivotColumnDescriptor[];
+  held?: readonly PivotColumnDescriptor[] | undefined;
 };
 
 /** A pivot answer after validation: the held set, and the cells of each kept group in held order. */

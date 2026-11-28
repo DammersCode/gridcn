@@ -16,7 +16,7 @@ export type TreeCellMeta = {
   /** True while a filter or a server search holds the parent open, so a toggle would show no change; false after its list failed. */
   held: boolean;
   /** The child list of a server tree parent while it loads or after it failed. */
-  status?: "loading" | "failed";
+  status?: "loading" | "failed" | undefined;
 };
 
 /** The tree cell meta of `viewRow`; `null` outside a tree view. */

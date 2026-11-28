@@ -205,7 +205,7 @@ const MIN_TEXT_CHARS = 1024 * 1024;
  * and falling back to TSV plain text. With `maxCells`, an HTML payload too large for that many cells
  * is skipped, a text payload too large for them yields no cells, and the text parse stops early. Returns an empty array when neither is usable.
  */
-export function parseClipboard(data: { html?: string; text?: string }, maxCells?: number): string[][] {
+export function parseClipboard(data: { html?: string | undefined; text?: string | undefined }, maxCells?: number): string[][] {
   if (data.html && (maxCells === undefined || data.html.length <= maxCells * HTML_CHARS_PER_CELL)) {
     const fromHtml = parseClipboardHtml(data.html, maxCells);
     if (fromHtml && fromHtml.length > 0) return fromHtml;

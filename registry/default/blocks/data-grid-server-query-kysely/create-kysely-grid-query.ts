@@ -20,23 +20,23 @@ export type KyselyGridQueryOptions<TContext = never> = {
   dialect: "pg" | "sqlite";
   columns: ColumnMap;
   /** Equalities on mapped columns that every query ANDs in. Needs `context` on every call. */
-  rowScope?: RowScope<TContext>;
+  rowScope?: RowScope<TContext> | undefined;
   /** When a rows request also counts the result. Default `"firstBlock"`. */
-  rowCount?: RowCountMode;
-  limits?: QueryLimits;
+  rowCount?: RowCountMode | undefined;
+  limits?: QueryLimits | undefined;
   /** IANA zone or fixed offset of day filters on `time` columns. Default `"UTC"`. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** Handlers for the custom operators the column map declares; each returns a Kysely expression and must bind `value` through it. */
-  customOperators?: Record<string, (ctx: { column: PlanColumn; value: unknown }) => Expression<unknown>>;
+  customOperators?: Record<string, (ctx: { column: PlanColumn; value: unknown }) => Expression<unknown>> | undefined;
   /** `"cursor"` pages `fetchRows` by keyset cursors and never counts; every sortable text column then needs `maxLength`. Default `"offset"`. */
-  paging?: "offset" | "cursor";
+  paging?: "offset" | "cursor" | undefined;
 };
 
 const isExpression = (value: unknown): value is Expression<unknown> => typeof value === "object" && value !== null && "toOperationNode" in value;
 
 /** Reads and counts rows with Kysely, from the column map and a request body. */
 export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, Fragment, Fragment, string>;
-export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext> & { paging?: "offset" }): GridQuery<TRow, TContext, Fragment, Fragment>;
+export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, Fragment, Fragment>;
 /** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
 export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string>;
 export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string> {

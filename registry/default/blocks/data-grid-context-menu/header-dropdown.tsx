@@ -29,9 +29,9 @@ export type DataGridHeaderDropdownProps = {
    * does. When the dropdown renders inside a `DataGridContextMenu` wrapper, the wrapper's
    * resolver applies automatically; this prop overrides it for this dropdown only.
    */
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
   /** Merged into the classes of the menu content. */
-  className?: string;
+  className?: string | undefined;
 };
 
 /**
@@ -41,7 +41,7 @@ export type DataGridHeaderDropdownProps = {
 function HeaderDropdownItems(props: {
   columnId: string;
   scrollRoot: HTMLElement | null;
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
   inheritedResolver: HeaderMenuItemsResolver | null;
 }): ReactNode {
   const { columnId, scrollRoot, getHeaderMenuItems, inheritedResolver } = props;

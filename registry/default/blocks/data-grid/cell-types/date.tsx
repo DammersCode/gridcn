@@ -223,6 +223,7 @@ function DateEditor({
     },
     "aria-label": columnLabelText(column),
   };
+  const selectedDay = isoDatePartToLocalDate(value);
 
   return (
     <Popover
@@ -282,8 +283,8 @@ function DateEditor({
           <Suspense fallback={<div aria-busy="true" className="h-72 w-64" />}>
             <Calendar
               mode="single"
-              selected={isoDatePartToLocalDate(value)}
-              defaultMonth={isoDatePartToLocalDate(value)}
+              selected={selectedDay}
+              {...(selectedDay ? { defaultMonth: selectedDay } : {})}
               disabled={outsideRange(options)}
               onSelect={(date) => {
                 if (!date) return;

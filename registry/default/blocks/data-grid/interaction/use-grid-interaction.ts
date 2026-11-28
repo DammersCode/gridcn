@@ -121,7 +121,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
   // bail the React Compiler) and read exclusively inside the handlers below.
   const isMacRef = useRef(false);
   const layoutRef = useRef(layout);
-  const pendingScrollRef = useRef<{ coord: ViewCoord; options?: ScrollCellOptions } | null>(null);
+  const pendingScrollRef = useRef<{ coord: ViewCoord; options?: ScrollCellOptions | undefined } | null>(null);
   useLayoutEffect(() => {
     isMacRef.current = isMacPlatform();
     layoutRef.current = layout;
@@ -133,7 +133,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   // A ref, so a drag re-renders only the selection subscribers. `anchor` is the press row of a marker or checkbox drag:
   // with `pendingOffAnchor` the drag waits until the pointer leaves it, and it decides whether the click after is swallowed.
-  const dragRef = useRef<{ pointerId: number; mode: "range" | "row" | "column"; anchor?: number; pendingOffAnchor?: boolean; leftAnchor?: boolean; swallowClick?: boolean; armed?: { before: RowRangeGesture | null; armed: RowRangeGesture | null } } | null>(null);
+  const dragRef = useRef<{ pointerId: number; mode: "range" | "row" | "column"; anchor?: number | undefined; pendingOffAnchor?: boolean | undefined; leftAnchor?: boolean | undefined; swallowClick?: boolean | undefined; armed?: { before: RowRangeGesture | null; armed: RowRangeGesture | null } | undefined } | null>(null);
   const rafRef = useRef<number | null>(null);
   const pendingActionFrameRef = useRef<number | null>(null);
   const lastPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
@@ -242,7 +242,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   const endDrag = useCallback(() => {
     const pointerId = dragRef.current?.pointerId;
-    const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: (id: number) => boolean; releasePointerCapture?: (id: number) => void }) | null;
+    const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined }) | null;
     if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
       captureEl.releasePointerCapture?.(pointerId);
     }

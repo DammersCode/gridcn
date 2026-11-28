@@ -54,55 +54,55 @@ export type DataGridCellProps = {
   /** Pure data-column index — drives `ViewCoord.col`, `aria-colindex`, and pin-var lookup. Never touched by the marker column (it lives outside the data index space). */
   viewColumnIndex: number;
   /** Grid-level readOnly (from the store), independent of the column's own `readOnly`. */
-  gridReadOnly?: boolean;
+  gridReadOnly?: boolean | undefined;
   /** 1-based `gridColumnStart` offset added to `viewColumnIndex`; 2 when a marker column occupies track 1, else 1. Presentation-only — never affects `coord`/`aria-colindex`. */
-  gridColOffset?: number;
+  gridColOffset?: number | undefined;
   /** Forwarded from row.tsx (a stable function) rather than read from context here, so this memoized cell's props stay shallow-equal across ticks. */
-  getCellClassName?: CellClassNameReader;
+  getCellClassName?: CellClassNameReader | undefined;
   /** Changes when the class hooks return different classes; re-renders this memoized cell. */
-  classNameRevision?: number;
+  classNameRevision?: number | undefined;
   /**
    * True for a pinned top/bottom row cell (the `data-grid-pinned-rows` add-on's row-bands):
    * display-only, so this skips every pointer/focus handler — pinned rows aren't part of
    * `data`/`viewIndex` and aren't navigable in v1 (documented). A prop on the same component
    * (not a fork) keeps cell rendering single-sourced.
    */
-   pinnedRow?: boolean;
+   pinnedRow?: boolean | undefined;
   /**
    * Interactive cell state, derived by the row (`useDataGridRowCellState`) from ONE per-row store
    * subscription. Primitives (not the row's whole derived object) keep `memo`'s shallow compare
    * effective: a cell re-renders only when its own flags change.
    */
-  isActive?: boolean;
-  isSelected?: boolean;
-  isEditing?: boolean;
+  isActive?: boolean | undefined;
+  isSelected?: boolean | undefined;
+  isEditing?: boolean | undefined;
   /** Only meaningful when `isEditing` is true. */
-  initialText?: string;
+  initialText?: string | undefined;
   /** The open edit session's id; a new id remounts the editor and drops the old session's draft and pending validation. */
-  editSession?: number;
+  editSession?: number | undefined;
   /** The open edit's live validation error; wins over `cellError` while `isEditing`. A caller that passes `isEditing` forwards it from `useDataGridRowCellState`. */
-  editingError?: string | null;
+  editingError?: string | null | undefined;
   /** The commit-guard re-arm nonce forwarded to the editor. A caller that passes `isEditing` forwards it from `useDataGridRowCellState`. */
-  editingRejectionCount?: number;
-  isSearchMatch?: boolean;
+  editingRejectionCount?: number | undefined;
+  isSearchMatch?: boolean | undefined;
   /** True when `row` is a hole in `data` (lazy loading) — renders a static shimmer block instead of cell content and skips every pointer/focus handler. */
-  isSkeleton?: boolean;
+  isSkeleton?: boolean | undefined;
   /**
    * True while this cell is inside the transient `flashCells` pulse (a fill, or an app
    * `flashCells` call, just marked it) — plays the one-shot fade pulse {@link FLASH_ANIMATION} (keyframes
    * injected once per grid by `DataGridBody`).
    */
-  isFlashing?: boolean;
+  isFlashing?: boolean | undefined;
   /**
    * This cell's post-commit server-error message (`cellErrors`), or null/undefined
    * when it has none. Painted with the SAME ring/tint/`aria-invalid` treatment as a live `editingError`
    * rejection below — one visual language for "this value is wrong", regardless of who said so.
    */
-  cellError?: string | null;
+  cellError?: string | null | undefined;
   /** Set only on the tree column cell of a tree row: its indent and open/close button. */
-  tree?: TreeCellMeta;
+  tree?: TreeCellMeta | undefined;
   /** Set only on the detail toggle column cell of a grid with `renderDetail`. */
-  detail?: DetailCellMeta;
+  detail?: DetailCellMeta | undefined;
 };
 
 const SEARCH_MATCH_COLOR =
@@ -348,7 +348,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   } else if (isEditing) {
     const Editor = cellType.Editor as unknown as (p: {
       value: unknown;
-      initialText?: string;
+      initialText?: string | undefined;
       row: unknown;
       rowId: string;
       columnId: string;
@@ -358,8 +358,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       commit: (movement?: { dx: number; dy: number }) => void;
       commitValue: (value: unknown, movement?: { dx: number; dy: number }) => void;
       cancel: () => void;
-      pending?: boolean;
-      rejectionCount?: number;
+      pending?: boolean | undefined;
+      rejectionCount?: number | undefined;
     }) => ReactNode;
     content = (
       <EditingCellTypeContext value={cellType}>

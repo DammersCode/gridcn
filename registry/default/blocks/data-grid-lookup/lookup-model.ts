@@ -46,18 +46,18 @@ export type LookupOptions<TData = unknown> = {
    * Resolves pasted labels that no option listed, cell showed, or copy wrote yet: answer the options that match `labels` (exact label, case-insensitive; or key).
    * A paste calls it once with the distinct unknown labels, held as the `resolveTexts` gate. Labels it does not answer follow `unresolvedPaste`.
    */
-  resolveLabels?: (request: LookupResolveRequest) => Promise<readonly LookupOption[]>;
+  resolveLabels?: ((request: LookupResolveRequest) => Promise<readonly LookupOption[]>) | undefined;
   /** Wait after the last keystroke before a request starts. Default: the grid's `inputDebounceMs`. */
-  debounceMs?: number;
+  debounceMs?: number | undefined;
   /** Fewest typed characters that start a request. Default `0`: the default list loads on open. */
-  minQueryLength?: number;
+  minQueryLength?: number | undefined;
   /** Most options shown; extra options are dropped. Default `50`, at most `200`. */
-  maxResults?: number;
+  maxResults?: number | undefined;
   /** A pasted or imported text that matches no known option: `"reject"` keeps the cell value and reports the text to `onValidationError`, `"clear"` empties the cell, `"keep"` stores the trimmed text as `{ value: text, label: "" }`, shown as unresolved. Default `"reject"`. */
-  unresolvedPaste?: "reject" | "clear" | "keep";
+  unresolvedPaste?: "reject" | "clear" | "keep" | undefined;
   /** Remembered labels drop when this value changes (a new tenant, a renamed record set). Default: labels stay for the life of the grid. */
-  labelCacheKey?: string | number;
-  labels?: Partial<LookupLabels>;
+  labelCacheKey?: string | number | undefined;
+  labels?: Partial<LookupLabels> | undefined;
 };
 
 export const DEFAULT_MAX_RESULTS = 50;

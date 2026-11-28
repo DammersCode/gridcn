@@ -18,13 +18,13 @@ type ExportFormat = "xlsx" | "csv";
 
 /** Props for {@link DataGridExportButton}. */
 export type DataGridExportButtonProps<TData = unknown> = {
-  className?: string;
+  className?: string | undefined;
   /** The formats the button offers; one format exports on click, several open a menu. Default `["xlsx", "csv"]`. */
-  formats?: readonly ExportFormat[];
+  formats?: readonly ExportFormat[] | undefined;
   /** Export options applied to both formats besides `format` itself, including `columns`, `formatCell`, and `output`; default `{ scope: 'view', includeHeaders: true }`. With `source`, the menu adds "all rows" items that export the source's rows; the plain items export the rows the grid holds. */
-  options?: Omit<ExportGridOptions<TData>, "format">;
+  options?: Omit<ExportGridOptions<TData>, "format"> | undefined;
   /** Receives the rejection when an export fails; without it, the failure logs a dev-only warning. */
-  onError?: (error: unknown, format: ExportFormat) => void;
+  onError?: ((error: unknown, format: ExportFormat) => void) | undefined;
 };
 
 /**

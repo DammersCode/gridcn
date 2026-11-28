@@ -53,21 +53,21 @@ export type AutosizeState = {
   /** A header-filter button is rendered (adds its allowance to the headers of columns with a set filter). */
   hasHeaderFilter: boolean;
   /** Under pivot, the pivot rows' cell texts are measured too. */
-  pivot?: PivotView | null;
+  pivot?: PivotView | null | undefined;
   /** The locale of pivot cell text; default `"en-US"`. */
-  locale?: string;
+  locale?: string | undefined;
   /** Under pivot, the labels of the group label a pivot row shows in the `groupBy` column. */
-  groupingLabels?: Pick<DataGridGroupingLabels, "rowLabel" | "empty">;
+  groupingLabels?: Pick<DataGridGroupingLabels, "rowLabel" | "empty"> | undefined;
   /** Under pivot, the group columns: a pivot row above the innermost level shows a toggle. */
-  groupBy?: readonly string[];
+  groupBy?: readonly string[] | undefined;
   /** Outside a tree view or under row grouping, no tree lead is measured. */
-  groupLayout?: GroupLayout | null;
-  expanded?: ExpandedState;
+  groupLayout?: GroupLayout | null | undefined;
+  expanded?: ExpandedState | undefined;
   /** The tree column; the first visible column when unset or not visible. */
-  treeColumn?: string;
+  treeColumn?: string | undefined;
   /** With `renderDetail`, the toggle column gets the width of a detail toggle on every row. */
   renderDetail?: unknown;
-  detailToggleColumn?: string;
+  detailToggleColumn?: string | undefined;
 };
 
 /** The mounted view-row window `[start, end)` (the rows the user sees), `null` when nothing is mounted. */
@@ -80,17 +80,17 @@ export type AutosizeFonts = {
   /** The computed `font` of one mounted header cell. */
   headerFont: string;
   /** Total horizontal padding (px) of a mounted cell; defaults to 16. */
-  cellPadding?: number;
+  cellPadding?: number | undefined;
   /** Indent (px) of one group level, `--grid-group-indent`; defaults to 16. */
-  groupIndent?: number;
+  groupIndent?: number | undefined;
   /** Width (px) of a group toggle and its gap to the label; defaults to 28. */
-  groupToggleWidth?: number;
+  groupToggleWidth?: number | undefined;
   /** Width (px) of a tree toggle and its margin to the cell text; defaults to 28. */
-  treeToggleWidth?: number;
+  treeToggleWidth?: number | undefined;
   /** Width (px) of a detail toggle; defaults to 24. */
-  detailToggleWidth?: number;
+  detailToggleWidth?: number | undefined;
   /** Reads the styles of a chip and its row, only for a pass with a chip column; without it, such a column is measured as text. */
-  chip?: () => ChipMetrics;
+  chip?: (() => ChipMetrics) | undefined;
 };
 
 /**
