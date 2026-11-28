@@ -1,3 +1,4 @@
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type ColumnDef, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
@@ -88,6 +89,40 @@ describe("multiSelect chips fit the column", () => {
     document.querySelector<HTMLElement>('[data-testid="frame"]')!.style.width = "320px";
     await expect.poll(() => chips().length).toBeLessThan(labels.length);
     await expectWholeChips(chips().length);
+  });
+
+  it("fits again when only the labels of the choices change", async () => {
+    const short = labels.map((value) => ({ value, label: value.slice(0, 2) }));
+    const grid = (choices: MultiSelectOptions["choices"]) => (
+      <div style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices })[0]!, width: 320 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>
+    );
+    const screen = await render(grid(short));
+    await expect.poll(() => chips().length).toBe(labels.length);
+    await screen.rerender(grid(labels));
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    await expectWholeChips(chips().length);
+  });
+
+  it("fits whole chips inside a scaled parent, such as a dialog that zooms in", async () => {
+    await render(
+      <div data-testid="frame" style={{ width: 900, height: 300, transform: "scale(0.7)", transformOrigin: "top left" }}>
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 320 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>,
+    );
+    await expect.poll(() => more()?.textContent).toBeDefined();
+    document.querySelector<HTMLElement>('[data-testid="frame"]')!.style.transform = "none";
+    await expectWholeChips(chips().length);
+  });
+
+  it("paints no +N in the server HTML, before the cell knows what fits", () => {
+    const html = renderToString(
+      <DataGrid defaultData={rows} columns={columnsOf({ choices: labels })} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />,
+    );
+    const overflow = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll('[data-slot="chip-overflow"]')];
+    expect(overflow.length).toBeGreaterThan(0);
+    expect(overflow.filter((el) => !el.classList.contains("invisible"))).toEqual([]);
   });
 
   it("shows at most maxChips, also in a wide column", async () => {

@@ -15,7 +15,7 @@ let widthObserver: ResizeObserver | undefined;
 export function observeWidth(element: Element, onWidth: (width: number) => void): (() => void) | undefined {
   if (typeof ResizeObserver === "undefined") return undefined;
   widthObserver ??= new ResizeObserver((entries) => {
-    for (const entry of entries) widthListeners.get(entry.target)?.(Math.round(entry.contentRect.width));
+    for (const entry of entries) widthListeners.get(entry.target)?.(entry.target.clientWidth);
   });
   widthListeners.set(element, onWidth);
   widthObserver.observe(element);
@@ -43,16 +43,20 @@ export function countFittingChips({ available, gap, chips, overflow }: ChipMeasu
 /** Reads the rendered chips of `box`; `null` without a layout, as on a hidden element. */
 export function measureChips(box: HTMLElement): ChipMeasures | null {
   const row = box.firstElementChild;
-  const available = box.clientWidth;
-  if (!row || available === 0) return null;
+  const available = Number.parseFloat(getComputedStyle(box).width) || box.clientWidth;
+  if (!row || !(available > 0)) return null;
+  // rects include a transform of a parent, such as a dialog that zooms in; every width here is in layout pixels
+  const scale = box.getBoundingClientRect().width / available || 1;
+  const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
   const chips = [...row.querySelectorAll<HTMLElement>('[data-slot="choice-chip"]')].map((chip) => {
     const label = chip.firstElementChild;
-    return chip.getBoundingClientRect().width + (label ? label.scrollWidth - label.clientWidth : 0);
+    return widthOf(chip) + (label ? label.scrollWidth - label.clientWidth : 0);
   });
+  const overflow = row.querySelector('[data-slot="chip-overflow"]');
   return {
     available,
     gap: Number.parseFloat(getComputedStyle(row).columnGap) || 0,
     chips,
-    overflow: row.querySelector<HTMLElement>('[data-slot="chip-overflow"]')?.getBoundingClientRect().width ?? 0,
+    overflow: overflow ? widthOf(overflow) : 0,
   };
 }
