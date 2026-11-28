@@ -8,14 +8,16 @@ type Row = { id: string; parent?: string | undefined; name: string; city: string
 const columns = [
   { id: "name", header: "Name", accessorKey: "name" },
   { id: "city", header: "City", accessorKey: "city" },
-  { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+  { id: "qty", header: "Qty", accessorKey: "qty", type: "number", aggregate: "sum" },
   { id: "label", header: "Label", accessorFn: (row: Row) => `${row.name}-${row.qty}` },
 ];
 let frames: (() => void)[] = [];
 const flushFrames = () => {
-  const due = frames;
-  frames = [];
-  for (const run of due) run();
+  for (let round = 0; round < 5 && frames.length > 0; round++) {
+    const due = frames;
+    frames = [];
+    for (const run of due) run();
+  }
 };
 beforeEach(() => {
   frames = [];
@@ -64,6 +66,17 @@ describe("search hits after updateCells", () => {
     });
   }
 
+  it("rescans more than the row limit once at the next frame", () => {
+    const rows: Row[] = Array.from({ length: 1200 }, (_, i) => ({ id: `r${i}`, name: i % 3 === 0 ? "ab" : "x", city: "Oslo", qty: i }));
+    const { s } = mount(rows);
+    s().actions.setSearch("ab");
+    s().actions.updateCells(rows.slice(0, 1001).map((row) => ({ rowId: row.id, columnId: "name", value: row.name === "ab" ? "x" : "ab" })), { source: "stream", reorder: "never" });
+    expect(frames).toHaveLength(1);
+    flushFrames();
+    const state = s();
+    expect(state.searchMatches).toEqual(computeSearchMatches(state.data, state.columns, state.viewIndex, state.visibleColumns, state.searchText, state.cellTypes, state.searchOptions, state.locale, state.getRowId).searchMatches);
+  });
+
   it("keeps the identity of the hits when a write changes none", () => {
     const { s } = mount(fruit());
     s().actions.setSearch("apple");
@@ -106,6 +119,7 @@ describe("search hits after a write equal a full scan", () => {
     ["filtered", () => ({ filterState: [{ columnId: "city", operator: "notEquals", value: "Rome" }] })],
     ["paged", () => ({ pageSize: 7, page: 2 })],
     ["grouped", () => ({ groupBy: ["city"] })],
+    ["pivot", () => ({ groupBy: ["city"], defaultPivot: { columnIds: ["name"] } })],
     ["tree with closed parents", () => ({ getParentId: (r: unknown) => (r as Row).parent })],
     ["capped", () => ({})],
   ];
@@ -132,7 +146,8 @@ describe("search hits after a write equal a full scan", () => {
           if (kind < 0.25) s().actions.updateCells([{ rowId, columnId, value }], { source: "stream", reorder: "never" });
           else if (kind < 0.5) s().actions.updateCells([{ rowId, columnId, value }, { rowId: `r${Math.floor(random() * n)}`, columnId: "name", value: pick(WORDS) }], { source: "stream" });
           else if (kind < 0.65) s().actions.updateCells([{ rowId, columnId, value }], { source: "stream", reorder: "frame" });
-          else if (kind < 0.9) s().actions.commitCellValue({ rowId, columnId }, value);
+          else if (kind < 0.8) s().actions.commitCellValue({ rowId, columnId }, value);
+          else if (kind < 0.9) s().actions.editRows([{ rowId, changes: { [columnId]: value, city: pick(CITIES) } }]);
           else s().actions.reconcileView();
           flushFrames();
           const state = s();
