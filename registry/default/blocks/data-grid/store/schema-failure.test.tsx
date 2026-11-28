@@ -151,4 +151,45 @@ describe("an async Standard Schema on a direct write", () => {
     expect(m.row().name).toBe("A");
     expect(m.state().editing).toBeNull();
   });
+
+  it("commitCellEdit twice in one session: the newest call wins, also when the older answer lands first", async () => {
+    const schema = deferredSchema();
+    const m = mount(schema.validate);
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
+    act(() => m.state().actions.commitCellEdit("X"));
+    act(() => m.state().actions.commitCellEdit("Y"));
+    await act(async () => schema.answers[0]!({ value: "X" }));
+    expect(m.row().name).toBe("A");
+    expect(m.state().editing).not.toBeNull();
+    await act(async () => schema.answers[1]!({ value: "Y" }));
+    expect(m.row().name).toBe("Y");
+    expect(m.state().editing).toBeNull();
+  });
+
+  it("two quick checkbox toggles: the older answer drops, and onEditEnd fires once", async () => {
+    const schema = deferredSchema();
+    const onEditEnd = vi.fn();
+    const m = mount(schema.validate, { onEditEnd });
+    act(() => m.internal()._activateCellAt({ col: 1, row: 0 }));
+    act(() => m.internal()._activateCellAt({ col: 1, row: 0 }));
+    await act(async () => schema.answers[0]!({ value: true }));
+    expect(m.row().done).toBe(false);
+    await act(async () => schema.answers[1]!({ value: true }));
+    expect(m.row().done).toBe(true);
+    expect(onEditEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the answer: a refused toggle through onValidationError, a passed commitCellValue through onDataChange", async () => {
+    const schema = deferredSchema();
+    const onValidationError = vi.fn();
+    const onDataChange = vi.fn();
+    const m = mount(schema.validate, { onValidationError, onDataChange });
+    act(() => m.internal()._activateCellAt({ col: 1, row: 0 }));
+    await act(async () => schema.answers[0]!({ issues: [{ message: "locked" }] }));
+    expect(onValidationError).toHaveBeenCalledWith({ source: "edit", rejected: [expect.objectContaining({ rowId: "a", columnId: "done", message: "locked" })] });
+    act(() => m.state().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X"));
+    expect(onDataChange).not.toHaveBeenCalled();
+    await act(async () => schema.answers[1]!({ value: "X" }));
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+  });
 });

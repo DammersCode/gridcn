@@ -1088,7 +1088,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
 
       const result = computeCommit(s, editing.coord, value, verdict);
       if ("pending" in result) {
-        void verdicts.hold(result.pending, (now) => now.editing?.session !== editing.session, (settled) => commitCellEdit(value, movement, settled));
+        void verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(value, movement, settled));
         return;
       }
       // The user clicked away while validation was pending: commit the value but leave the cursor where it is.

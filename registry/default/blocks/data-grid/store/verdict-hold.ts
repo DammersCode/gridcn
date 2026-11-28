@@ -21,10 +21,9 @@ export function createVerdictHold(gates: GateTracker, get: () => DataGridStoreSt
   };
 
   return {
-    hold,
-    /** Whether a direct write waits for its answer. */
+    /** Whether a single-cell write waits for its answer. */
     holdsCells: () => newestByCell.size > 0,
-    /** {@link hold} for a direct write to `cell`; a newer write to the same cell drops the older answer. */
+    /** {@link hold} for a single-cell write to `cell`; a newer write to the same cell drops the older answer. */
     holdCell<T>(cell: CellRef, pending: Promise<ValidateResult>, apply: (verdict: ValidateResult) => T | PromiseLike<T>): Promise<T | null> {
       const key = cellErrorKey(cell.rowId, cell.columnId);
       const mine = ++token;
