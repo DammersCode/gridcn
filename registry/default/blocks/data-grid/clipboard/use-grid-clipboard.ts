@@ -7,6 +7,7 @@ import { isDev } from "../is-dev";
 import { forEachMember, runsLength } from "../selection/compact-selection";
 import { gridAttrSelector } from "../data-attributes";
 import { isOwnEvent } from "../interaction/event-ownership";
+import { closestGridRoot } from "../interaction/closest-grid-root";
 import { serializeCells } from "./serialize-cells";
 import { parseClipboard } from "./parse-clipboard";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
@@ -617,26 +618,45 @@ export function pasteText(
   return applyParsedPaste(s, actions, parseClipboard({ text }, MAX_PASTE_CELLS), guard, storeApi);
 }
 
-/**
- * Whether the listening grid root owns a clipboard event: its origin (read through shadow roots)
- * sits in this grid, not in a nested grid or a detail, and is not an editable element a cell renders.
- */
-function ownsClipboardEvent(event: ClipboardEvent): boolean {
+/** The element a clipboard event starts on, read through shadow roots. */
+function clipboardOrigin(event: ClipboardEvent): Element | null {
   const origin = event.composedPath()[0] ?? null;
-  const target = origin instanceof Element ? origin : origin instanceof Node ? origin.parentElement : null;
-  if (!target || !isOwnEvent({ target }, event.currentTarget as Element | null)) return false;
+  return origin instanceof Element ? origin : origin instanceof Node ? origin.parentElement : null;
+}
+
+/**
+ * The element of `root` that a clipboard event belongs to, or `null`. Chromium and WebKit fire at the
+ * focused element. Firefox fires at the node that holds the selection, or at `<body>`, so for an event
+ * from outside the root the focused element of this grid owns it. While another grid holds the focus,
+ * an event from inside this root is that grid's.
+ */
+function clipboardTarget(event: ClipboardEvent, root: Element): Element | null {
+  const origin = clipboardOrigin(event);
+  const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
+  const focusRoot = active === null ? null : closestGridRoot(active);
+  if (origin !== null && root.contains(origin)) return focusRoot === null || root.contains(focusRoot) ? origin : null;
+  return active !== null && isOwnEvent({ target: active }, root) ? active : null;
+}
+
+/**
+ * Whether `root` owns a clipboard event: its target sits in this grid, not in a nested grid or a
+ * detail, and is not an editable element a cell renders.
+ */
+function ownsClipboardEvent(event: ClipboardEvent, root: Element): boolean {
+  const target = clipboardTarget(event, root);
+  if (!target || !isOwnEvent({ target }, root)) return false;
   if (!(target instanceof HTMLElement)) return true;
   const editable = /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable;
   return !editable || target.closest(gridAttrSelector("cellEditor")) !== null;
 }
 
 /**
- * Wires native `copy`/`cut`/`paste` events to the grid root so OS-native shortcuts and menu
- * actions work. Attached to the root element (not `document`) so
- * multiple grids on one page each own their own clipboard traffic, gated on focus being inside the
- * grid via roving tabindex; inactive while a cell is being edited (the editor owns its own
- * clipboard then), for events from an input or `contenteditable` that a cell renders, and for
- * events from a nested grid or from the grid's detail element.
+ * Wires native `copy`/`cut`/`paste` events to the grid so OS-native shortcuts and menu actions work.
+ * The root listener takes the events from inside the grid; a document listener takes the events that
+ * Firefox fires outside it while the grid holds the focus. Each grid on a page owns only its own
+ * clipboard traffic. Inactive while a cell is being edited (the editor owns its own clipboard then),
+ * for events from an input or `contenteditable` that a cell renders, and for events from a nested
+ * grid or from the grid's detail element.
  */
 export function useGridClipboard(options: UseGridClipboardOptions): void {
   const { rootRef, sanitizeFormulas } = options;
@@ -647,9 +667,9 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   const guard = useBulkGeneration();
 
   const onCopy = useCallback(
-    (event: ClipboardEvent) => {
+    (event: ClipboardEvent, root: Element) => {
       const s = storeApi.getState();
-      if (s.editing || !ownsClipboardEvent(event)) return;
+      if (s.editing || !ownsClipboardEvent(event, root)) return;
       const scope = resolveCopyScope(s);
       if (!scope) return;
       event.preventDefault();
@@ -659,9 +679,9 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   );
 
   const onCut = useCallback(
-    (event: ClipboardEvent) => {
+    (event: ClipboardEvent, root: Element) => {
       const s = storeApi.getState();
-      if (s.editing || !ownsClipboardEvent(event)) return;
+      if (s.editing || !ownsClipboardEvent(event, root)) return;
       const scope = resolveCopyScope(s);
       if (!scope) return;
       event.preventDefault();
@@ -674,9 +694,9 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   );
 
   const onPaste = useCallback(
-    (event: ClipboardEvent) => {
+    (event: ClipboardEvent, root: Element) => {
       const s = storeApi.getState();
-      if (s.editing || s.readOnly || !ownsClipboardEvent(event)) return;
+      if (s.editing || s.readOnly || !ownsClipboardEvent(event, root)) return;
       // resolvePasteTarget gates BEFORE parsing/preventDefault, so a no-target paste (nothing
       // selected/active) leaves the native paste behavior (e.g. into an unrelated focused input) intact.
       if (!resolvePasteTarget(s)) return;
@@ -700,13 +720,22 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    root.addEventListener("copy", onCopy);
-    root.addEventListener("cut", onCut);
-    root.addEventListener("paste", onPaste);
+    const handlers = { copy: onCopy, cut: onCut, paste: onPaste };
+    const inside = (event: Event) => handlers[event.type as keyof typeof handlers](event as ClipboardEvent, root);
+    const outside = (event: Event) => {
+      const origin = clipboardOrigin(event as ClipboardEvent);
+      if (origin === null || !root.contains(origin)) inside(event);
+    };
+    const doc = root.ownerDocument;
+    for (const type of Object.keys(handlers)) {
+      root.addEventListener(type, inside);
+      doc.addEventListener(type, outside);
+    }
     return () => {
-      root.removeEventListener("copy", onCopy);
-      root.removeEventListener("cut", onCut);
-      root.removeEventListener("paste", onPaste);
+      for (const type of Object.keys(handlers)) {
+        root.removeEventListener(type, inside);
+        doc.removeEventListener(type, outside);
+      }
     };
   }, [rootRef, onCopy, onCut, onPaste]);
 }
