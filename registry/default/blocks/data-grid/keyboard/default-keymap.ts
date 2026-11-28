@@ -96,15 +96,14 @@ export const BUILTIN_ACTIONS: readonly GridAction[] = [...(Object.keys(DEFAULT_K
  * would churn `state.keymap` and the interaction memos that key on it.
  */
 export function keymapContentEqual(a: Keymap | undefined, b: Keymap | undefined): boolean {
-  const ka = a ? Object.keys(a).filter((key) => a[key as GridAction] !== undefined) : [];
-  const kb = b ? Object.keys(b).filter((key) => b[key as GridAction] !== undefined) : [];
+  const ka = a ? Object.keys(a) : [];
+  const kb = b ? Object.keys(b) : [];
   if (ka.length !== kb.length) return false;
   for (let i = 0; i < ka.length; i++) {
     const key = ka[i]! as GridAction;
     if (key !== kb[i]) return false;
-    // both lists hold only defined entries, so a key present in both has a list on each side
-    const ba = a![key]!;
-    const bb = b![key]!;
+    const ba = a?.[key] ?? [];
+    const bb = b?.[key] ?? [];
     if (ba.length !== bb.length) return false;
     for (let j = 0; j < ba.length; j++) if (ba[j] !== bb[j]) return false;
   }

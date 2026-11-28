@@ -220,9 +220,8 @@ export function mergePluginKeymaps(
   consumerCommands?: Record<string, GridCommand<unknown>> | null,
 ): Keymap {
   const merged: Keymap = { ...DEFAULT_KEYMAP };
-  const consumer = definedBindings(consumerKeymap);
   for (const plugin of plugins) {
-    const entries = { ...commandKeys(plugin.commands), ...definedBindings(plugin.keymap) };
+    const entries = { ...commandKeys(plugin.commands), ...plugin.keymap };
     for (const [name, bindings] of Object.entries(entries)) {
       if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
         warn(
@@ -239,8 +238,8 @@ export function mergePluginKeymaps(
         continue;
       }
       const given = dedupeBySignature(bindings ?? []);
-      const takesSearchKey = !consumer?.focusSearch;
-      const effective: Keymap = consumer ? { ...merged, ...consumer } : merged;
+      const takesSearchKey = !consumerKeymap?.focusSearch;
+      const effective: Keymap = consumerKeymap ? { ...merged, ...consumerKeymap } : merged;
       const taken = new Set<string>();
       for (const [other, otherBindings] of Object.entries(effective)) {
         if (other === name || (other === "focusSearch" && takesSearchKey)) continue;
@@ -267,13 +266,8 @@ export function mergePluginKeymaps(
       }
     }
   }
-  Object.assign(merged, commandKeys(consumerCommands), consumer);
+  Object.assign(merged, commandKeys(consumerCommands), consumerKeymap);
   return merged;
-}
-
-/** `keymap` without its `undefined` entries: an action set to `undefined` keeps its other bindings, like an omitted one. */
-function definedBindings(keymap: Keymap | undefined): Keymap | undefined {
-  return keymap && (Object.fromEntries(Object.entries(keymap).filter(([, bindings]) => bindings !== undefined)) as Keymap);
 }
 
 function commandKeys(commands: Record<string, GridCommand<unknown>> | null | undefined): Keymap {

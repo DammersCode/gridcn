@@ -19,7 +19,6 @@ import {
 import { useDataGridStoreApi, type DataGridStoreState } from "../store";
 import { EMPTY_PLUGINS, pluginCellMenuItems, mergePluginCommands, mergePluginKeymaps, resolvePluginsList } from "../store/plugins";
 import { DEFAULT_KEYMAP } from "../keyboard";
-import { keymapContentEqual } from "../keyboard/default-keymap";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 import { useDataGridHistory } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
@@ -184,19 +183,6 @@ describe("plugin conflicts (decision 3 table)", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toBe("cmd-builtin:p:selectAll");
     expect(warn.mock.calls[0]![1]).toContain("built-in");
-  });
-
-  it("treats a keymap entry set to undefined like an omitted one, in the consumer keymap and a plugin keymap", () => {
-    const warn = vi.fn();
-    const plugin = { name: "p", commands: { custom: { run: () => {}, keys: ["alt+k"] } }, keymap: { custom: undefined } };
-    const merged = mergePluginKeymaps([plugin], { selectAll: undefined, focusSearch: undefined }, warn);
-    expect({ selectAll: merged.selectAll, focusSearch: merged.focusSearch, custom: merged["custom" as keyof typeof merged] }).toEqual({
-      selectAll: DEFAULT_KEYMAP.selectAll,
-      focusSearch: DEFAULT_KEYMAP.focusSearch,
-      custom: ["alt+k"],
-    });
-    expect(merged).toEqual(mergePluginKeymaps([{ ...plugin, keymap: {} }], {}, warn));
-    expect(keymapContentEqual({ selectAll: undefined }, {})).toBe(true);
   });
 
   it("a plugin keymap entry naming a non-pluggable built-in is dropped with a dev warn", () => {
@@ -376,6 +362,11 @@ describe("plugin array order precedence", () => {
     const merged = mergePluginKeymaps([first, second], undefined, vi.fn());
     expect((merged as Record<string, unknown>)["one"]).toEqual(["mod+alt+j"]);
     expect((merged as Record<string, unknown>)["two"]).toBeUndefined();
+  });
+
+  it("a keymap entry of undefined unbinds the action like an empty list", () => {
+    const plugin = { name: "p", commands: { fillDown: { run } }, keymap: { fillDown: undefined } };
+    expect(mergePluginKeymaps([plugin], undefined, vi.fn()).fillDown).toEqual([]);
   });
 });
 
