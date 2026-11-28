@@ -181,7 +181,7 @@ export type UseDataGridCommentsOptions = {
   /** Hide the markers of resolved-only cells. Default `false`. */
   hideResolved?: boolean | undefined;
   /** Overrides the strings of the comments UI. A key set to `undefined` keeps its default. */
-  labels?: Partial<DataGridCommentsLabels> | undefined;
+  labels?: { [K in keyof DataGridCommentsLabels]?: DataGridCommentsLabels[K] | undefined } | undefined;
   /** Class of the popover root, merged with `cn`. */
   className?: string | undefined;
 };

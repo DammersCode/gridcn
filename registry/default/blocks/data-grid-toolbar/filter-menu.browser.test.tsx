@@ -37,6 +37,27 @@ describe("DataGridFilterMenu custom operators", () => {
   });
 });
 
+describe("DataGridFilterMenu column change", () => {
+  it("keeps the operator when the new column offers no operator", async () => {
+    type RegionRow = { id: string; name: string; region: string };
+    const regionColumns: readonly ColumnDef<RegionRow, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "region", header: "Region", accessorKey: "region", filter: { operators: [{ id: "inRegion", label: "In region" }] } },
+    ];
+    let filters: unknown = null;
+    await render(
+      <DataGridProvider data={[]} columns={regionColumns} getRowId={(r) => r.id} onFilterChange={(next) => (filters = next)}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Add filter"]')!);
+    await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter column"]')!);
+    await userEvent.click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === "Region")!);
+    await expect.poll(() => filters).toMatchObject([{ columnId: "region", operator: "contains" }]);
+  });
+});
+
 describe("DataGridFilterMenu custom operator list", () => {
   async function operatorOptions(filterMode: "client" | "server") {
     await newRowOperatorText(filterMode);

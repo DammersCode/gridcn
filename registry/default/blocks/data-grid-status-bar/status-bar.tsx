@@ -47,7 +47,7 @@ export type DataGridStatusBarProps = {
    */
   formatValue?: ((value: number, aggregate: StatusBarAggregate) => string) | undefined;
   /** i18n overrides for this bar's strings, merged over `labels.statusBar`. */
-  labels?: Partial<DataGridStatusBarLabels> | undefined;
+  labels?: { [K in keyof DataGridStatusBarLabels]?: DataGridStatusBarLabels[K] | undefined } | undefined;
   className?: string | undefined;
   /** Extra items, rendered after the aggregates. The bar renders while it has children, even with nothing selected. */
   children?: ReactNode | undefined;

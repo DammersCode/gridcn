@@ -813,6 +813,11 @@
                 "target": "components/data-grid/store/deferred-rows.ts"
              },
              {
+                "path": "registry/default/blocks/data-grid/store/echo-sequence.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/echo-sequence.ts"
+             },
+             {
                 "path": "registry/default/blocks/data-grid/store/frame-timer.ts",
                 "type": "registry:component",
                 "target": "components/data-grid/store/frame-timer.ts"
@@ -1147,6 +1152,11 @@
                "type": "registry:component",
                "target": "components/data-grid/store/row-index.ts"
             },
+             {
+                "path": "registry/default/blocks/data-grid/store/search-after-write.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/search-after-write.ts"
+             },
             {
                "path": "registry/default/blocks/data-grid/store/server-stale.ts",
                "type": "registry:component",

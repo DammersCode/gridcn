@@ -55,6 +55,7 @@ import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, isDev, warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
 import { forgetDeferredRows, resetDeferredRows } from "./data-write";
+import { isLateEcho } from "./echo-sequence";
 import { clearStaleRows, pruneStaleRows, serverSpecChanged, staleStateAfterPrune } from "./server-stale";
 import { mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList, warnPluginComponentRemounts } from "./plugins";
 import { resolveSelectionState, selectionStatesEqual, type ResolveWarnFlag } from "./selection-state";
@@ -352,7 +353,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         let nextPage = props.page ?? (filterSpecChanged ? 1 : s.page);
         if (filterSpecChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => s.onPageChange?.(1));
         // Controlled data mirrors the prop; uncontrolled keeps the store's array, and `defaultData` is init-only.
-        const nextData = s.dataControlled && props.data !== undefined ? props.data : s.data;
+        const nextData = s.dataControlled && props.data !== undefined && !isLateEcho(dataWrite.echoes, props.data, s.data) ? props.data : s.data;
         // Our own onDataChange array fed back is an echo; skipping its view rebuild saves ~56 ms at 100k sorted rows.
         // A foreign sync in between replaced s.data, so a late-adopted emitted array is foreign too.
         const isEcho = nextData === dataWrite.lastEmittedData && nextData === s.data;

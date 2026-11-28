@@ -6,7 +6,7 @@ type: feature
 aliases: ["copy paste", "paste from a spreadsheet", "spreadsheet paste", "usedatagridclipboard", "tsv", "copy cells", "copy to excel"]
 ---
 
-Users move data between the grid and spreadsheets with Ctrl+C, Ctrl+X, and Ctrl+V. The grid listens for the native clipboard events, so the core needs no add-on and no permission prompt. Three props change what the grid copies, how it reads a paste, and whether a paste can land.
+Users move data between the grid and spreadsheets with Ctrl+C, Ctrl+X, and Ctrl+V. The grid listens for the native clipboard events, so the core needs no add-on and no permission prompt. The grid that holds the focus takes them, in every browser. Three props change what the grid copies, how it reads a paste, and whether a paste can land.
 
 <ComponentPreview name="data-grid-clipboard-demo" />
 

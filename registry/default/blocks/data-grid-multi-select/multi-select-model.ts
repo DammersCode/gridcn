@@ -17,7 +17,7 @@ export type MultiSelectOptions = {
   choices: GridCellTypes["select"]["options"]["choices"];
   /** The most chips a cell shows, at most 20. Without it, the cell shows every chip that fits whole, then "+N". */
   maxChips?: number | undefined;
-  labels?: Partial<MultiSelectLabels> | undefined;
+  labels?: { [K in keyof MultiSelectLabels]?: MultiSelectLabels[K] | undefined } | undefined;
 };
 
 /** A `multiSelect` cell stores the checked choice values in choice order; `[]` is empty. */

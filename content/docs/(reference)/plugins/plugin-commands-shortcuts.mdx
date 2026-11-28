@@ -61,7 +61,7 @@ A command of your own for one of these names needs two steps. Declare the name i
 
 An entry in the `keymap` of a plugin needs two things. The plugin must define a command with that name, and the name must not be a core action. Bind a core action through your own `keymap` prop.
 
-The entry is the full binding list of its action, like the same entry in your `keymap` prop. The list replaces the bindings of that action, so list every key the action keeps. Keys that differ only in letter case count once. An empty list or `undefined` unbinds the action.
+The entry is the full binding list of its action, like the same entry in your `keymap` prop. The list replaces the bindings of that action, so list every key the action keeps. Keys that differ only in letter case count once. An empty list unbinds the action. An entry set to `undefined` counts as left out.
 
 The grid drops a binding that another action already holds, and warns in development. Your `keymap` prop keeps its keys. Among plugins, the earlier plugin keeps a key. The default `focusSearch` binding is the exception. When your `keymap` leaves out `focusSearch`, a plugin takes its key, and a development warning names the plugin. The find and replace add-on takes the key with no warning. Set `keymap.focusSearch` to keep a search key, or to `[]` to hand the key over.
 

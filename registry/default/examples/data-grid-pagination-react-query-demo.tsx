@@ -38,6 +38,8 @@ function PaginatedReactQueryGrid(): ReactNode {
     queryKey: ["rows", page, pageSize],
     queryFn: () => server.fetchPage({ page, pageSize }),
     placeholderData: keepPreviousData,
+    // Structural sharing stores a copy of the rows, so the grid would treat each edit as new data.
+    structuralSharing: false,
   });
 
   const { pager } = useDataGridServerPager({
@@ -53,7 +55,7 @@ function PaginatedReactQueryGrid(): ReactNode {
 
   const onDataChange = useCallback(
     (next: readonly DemoRow[]) => {
-      queryClient.setQueryData(["rows", page, pageSize], { rows: [...next], total: query.data?.total ?? server.total });
+      queryClient.setQueryData(["rows", page, pageSize], { rows: next, total: query.data?.total ?? server.total });
     },
     [page, pageSize, query.data?.total, queryClient, server],
   );

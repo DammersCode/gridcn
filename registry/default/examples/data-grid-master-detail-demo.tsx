@@ -3,13 +3,14 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 
-type Line = { id: string; product: string; quantity: number; price: number; amount: number };
+type Line = { id: string; product: string; quantity: number; price: number };
 type Order = { id: string; order: string; customer: string; city: string; date: string; status: "Open" | "Shipped" | "Paid"; items: number; total: number; rep: string; lines: readonly Line[] };
 
 const CUSTOMERS = ["Northwind", "Contoso", "Fabrikam", "Tailspin", "Wingtip", "Litware", "Adatum", "Proseware"];
 const CITIES = ["Berlin", "Lisbon", "Oslo", "Madrid", "Vienna", "Dublin", "Prague"];
 const PRODUCTS = ["Desk lamp", "Office chair", "Standing desk", "Monitor arm", "Keyboard", "Headset", "Webcam", "Cable kit"];
 const STATUSES = ["Open", "Shipped", "Paid"] as const;
+const amountOf = (line: Line) => line.quantity * line.price;
 const REPS = ["Ada Byron", "Grace Hopper", "Linus Pauling", "Margaret Hamilton"];
 
 /** 500 orders with one to five line items each. */
@@ -18,7 +19,7 @@ function generateOrders(): Order[] {
     const lines = Array.from({ length: 1 + ((i * 7) % 5) }, (_, l) => {
       const quantity = 1 + ((i + l * 3) % 6);
       const price = 20 + ((i * 13 + l * 29) % 380);
-      return { id: `o${i}-l${l}`, product: PRODUCTS[(i + l) % PRODUCTS.length]!, quantity, price, amount: quantity * price };
+      return { id: `o${i}-l${l}`, product: PRODUCTS[(i + l) % PRODUCTS.length]!, quantity, price };
     });
     return {
       id: `o${i}`,
@@ -28,7 +29,7 @@ function generateOrders(): Order[] {
       date: `2026-${String(1 + (i % 12)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`,
       status: STATUSES[i % STATUSES.length]!,
       items: lines.reduce((sum, line) => sum + line.quantity, 0),
-      total: lines.reduce((sum, line) => sum + line.amount, 0),
+      total: lines.reduce((sum, line) => sum + amountOf(line), 0),
       rep: REPS[i % REPS.length]!,
       lines,
     };
@@ -50,7 +51,7 @@ const lineColumns = defineColumns<Line>()([
   { id: "product", header: "Product", accessorKey: "product", type: "text", width: 180 },
   { id: "quantity", header: "Quantity", accessorKey: "quantity", type: "number", width: 100 },
   { id: "price", header: "Unit price", accessorKey: "price", type: "number", width: 110 },
-  { id: "amount", header: "Amount", accessorKey: "amount", type: "number", width: 110, readOnly: true },
+  { id: "amount", header: "Amount", accessorFn: amountOf, type: "number", width: 110 },
 ] as const);
 
 const getRowId = (row: { id: string }) => row.id;
@@ -62,10 +63,9 @@ const NESTED_ROW_PX = 36;
 // The nested grid fits its header and every line without a scrollbar.
 const detailHeight = (order: Order) => PANEL_PADDING_PX + CAPTION_PX + BORDERS_PX + NESTED_ROW_PX * (order.lines.length + 1);
 
-/** The order with edited lines, and the amounts and totals that follow from them. */
-function withLines(order: Order, edited: readonly Line[]): Order {
-  const lines = edited.map((line) => ({ ...line, amount: line.quantity * line.price }));
-  return { ...order, lines, items: lines.reduce((sum, line) => sum + line.quantity, 0), total: lines.reduce((sum, line) => sum + line.amount, 0) };
+/** The order with the edited lines as the nested grid emitted them, and the totals that follow from them. */
+function withLines(order: Order, lines: readonly Line[]): Order {
+  return { ...order, lines, items: lines.reduce((sum, line) => sum + line.quantity, 0), total: lines.reduce((sum, line) => sum + amountOf(line), 0) };
 }
 
 /** 500 orders; each opens a detail row with its line items in a nested grid. Line edits write back to the order. The first order starts open. */

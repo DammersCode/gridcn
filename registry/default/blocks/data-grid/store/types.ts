@@ -48,7 +48,8 @@ export type DataGridSyncProps<TData = unknown> = {
    * Controlled row array (React `value` semantics): the app owns it, and every mutation
    * (edit/paste/fill/delete/row-ops) shows at once and reaches it only through `onDataChange`. An
    * unstored change lasts until the next sync of `data` (a new `data` array, or a change of another
-   * view input such as `columns` or `sortState`) replaces it. Mutually exclusive with
+   * view input such as `columns` or `sortState`) replaces it. An unstored change that follows an
+   * earlier change before the app rendered it lasts until a new `data` array. Mutually exclusive with
    * `defaultData`; when both are given, `data` wins (dev-mode warns once). Omit `data` and pass
    * `defaultData` instead for the uncontrolled mode.
    */
@@ -774,7 +775,7 @@ export type DataGridStoreState = Omit<
   pageSizeControlled: boolean;
   onPageChange: ((page: number) => void) | undefined;
   onPageSizeChange: ((pageSize: number | null) => void) | undefined;
-  /** Every cell matching `searchText`, view-index row-major order (a tree: the order of the fully open tree, with each hit under a closed parent at row -1); computed once per `setSearch`/`_syncProps`/`setSorts`/`setFilters`, capped at 1000 hits with early exit. */
+  /** Every cell matching `searchText`, view-index row-major order (a tree: the order of the fully open tree, with each hit under a closed parent at row -1); computed on each search, sort, filter, and value write, capped at 1000 hits with early exit. */
   searchMatches: SearchMatch[];
   /** `searchMatches` as a `"${viewRow}:${columnId}"` Set for O(1) per-cell highlight lookup. */
   searchMatchSet: ReadonlySet<string>;

@@ -6,7 +6,8 @@ export type UpdateCellsReorder = "defer" | "immediate" | "frame" | "never";
 /** Options for {@link DataGridActions.updateCells} and {@link DataGridActions.updateRows}. */
 export type UpdateCellsOptions = {
   /**
-   * Default `"defer"`.
+   * Default `"defer"`. In every mode the search hits follow the new values at once; a batch that needs a
+   * full rescan (a capped result, or a grouped, tree, or paged view) rescans at the next frame.
    * - `"defer"` — values update in place and rows keep their view position; `viewStale` flips.
    *   The view reconciles on the next sort/filter/search change, or on `reconcileView()`. A
    *   `"defer"` batch that touches no active sort or filter column downgrades to `"never"`

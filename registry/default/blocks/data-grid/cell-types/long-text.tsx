@@ -46,6 +46,8 @@ function LongTextEditor({
   const lastRejectionCount = useRef(rejectionCount ?? 0);
   // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes.
   const reopenFocus = useRef<boolean | null>(null);
+  const refocusFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(refocusFrame.current), []);
   useEffect(() => {
     if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
       committed.reset();
@@ -54,7 +56,13 @@ function LongTextEditor({
         reopenFocus.current = focusIsFree(triggerRef.current);
         setOpen(true);
         // a sync rejection lands before the popup unmounts, so its ref does not run again
-        if (reopenFocus.current) textareaRef.current?.focus({ preventScroll: true });
+        if (reopenFocus.current) {
+          textareaRef.current?.focus({ preventScroll: true });
+          // WebKit finishes the focus move of the outside press after this call and lands on the grid.
+          refocusFrame.current = requestAnimationFrame(() => {
+            if (reopenFocus.current && focusIsFree(triggerRef.current)) textareaRef.current?.focus({ preventScroll: true });
+          });
+        }
       }
     }
     lastRejectionCount.current = rejectionCount ?? 0;

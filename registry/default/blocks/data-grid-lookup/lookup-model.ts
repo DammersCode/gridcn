@@ -57,7 +57,7 @@ export type LookupOptions<TData = unknown> = {
   unresolvedPaste?: "reject" | "clear" | "keep" | undefined;
   /** Remembered labels drop when this value changes (a new tenant, a renamed record set). Default: labels stay for the life of the grid. */
   labelCacheKey?: string | number | undefined;
-  labels?: Partial<LookupLabels> | undefined;
+  labels?: { [K in keyof LookupLabels]?: LookupLabels[K] | undefined } | undefined;
 };
 
 export const DEFAULT_MAX_RESULTS = 50;
