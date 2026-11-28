@@ -86,6 +86,7 @@ import {
 import { db } from "./db";
 import { orders } from "./schema";
 import { ordersQuery } from "./orders-query";
+import { getSession } from "./session";
 
 async function deleteSelected(input: unknown) {
   const plan = ordersQuery.selectionPlan(input);
@@ -93,10 +94,13 @@ async function deleteSelected(input: unknown) {
   return { ok: true };
 }
 
-export const POST = (req: Request) =>
-  handleGridRequest(req, deleteSelected, {
+export const POST = async (req: Request) => {
+  // this route deletes rows, so it must authenticate the request
+  if (!(await getSession(req))) return new Response(null, { status: 401 });
+  return handleGridRequest(req, deleteSelected, {
     maxBodyBytes: ordersQuery.selection.maxBodyBytes,
   });
+};
 ```
 
 The filter covers every selected row. `start` and `end` do not narrow it. After the write, call `clearSelection()` and `refresh()` on the client.

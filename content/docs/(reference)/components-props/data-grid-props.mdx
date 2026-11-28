@@ -94,6 +94,8 @@ These props set the look and the states of the grid. When you compose the parts 
 
 ### Render slot arguments [#render-slots]
 
+Each render slot must be synchronous and return a node. This includes `renderMarker`, `renderMarkerHeader`, `renderDetail`, and the function form of `emptyState`, `errorState`, and `loadingState`. An async function shows nothing or crashes the grid.
+
 - `renderMarker` receives `MarkerCellRenderCtx`: `rowId`, `viewRowIndex`, `isChecked` (the row is checked), `isCellSelected` (a selection covers a cell of the row), and `reorderHandleProps` in a reorder mode. `isRowChannelSelected` is a deprecated alias of `isChecked`.
 - `renderMarkerHeader` receives `MarkerHeaderRenderCtx`: `allSelected`, which is `"checked"`, `"indeterminate"`, or `"unchecked"`.
 

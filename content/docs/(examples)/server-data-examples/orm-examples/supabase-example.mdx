@@ -38,7 +38,7 @@ export function itemsQuery(auth: string) {
 
 ```ts title="app/api/grid/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { itemsQuery } from "./items-query";
+import { itemsQuery } from "../../../lib/items-query";
 
 export const POST = (req: Request) => {
   const auth = req.headers.get("Authorization");

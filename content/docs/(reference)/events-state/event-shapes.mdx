@@ -77,7 +77,7 @@ A gate runs before the grid acts and can stop the action:
 
 - `onBeforeEditStart` returns `false` to stop an edit.
 - `onBeforeDeleteRows` returns `false` to stop a row delete.
-- `processFill` returns `false` to stop a fill. It can also return a rewritten text grid. It is synchronous.
+- `processFill` returns `false` to stop a fill. It can also return a rewritten text grid.
 - `processPaste` returns `false` to stop a paste.
 - `processReplace` returns `false` to stop a find and replace. It can also return a rewritten plan.
 - `createRow` returns the row for an insert. A rejected promise cancels the insert.
@@ -86,7 +86,7 @@ A gate runs before the grid acts and can stop the action:
 
 `onSave` is a save acknowledgement. It is neither a reporting callback nor a gate: see [onSave](/docs/events-state/data-change-events#onsave).
 
-`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. `processFill` alone is synchronous. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection cancels the action. `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
+`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processFill`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection cancels the action. `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
 
 ## Callback timing and errors [#callback-errors]
 

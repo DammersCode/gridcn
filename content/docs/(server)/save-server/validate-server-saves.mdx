@@ -11,10 +11,13 @@ aliases: ["validatechange", "save route", "write validation", "not-found", "quer
 ## Add the save route [#route]
 
 1. Write `apply`. It runs the writes of a validated change and returns one row count for each write.
-2. Pass `query.save(apply)` to `handleGridRequest`.
-3. In `onSave`, post `{ ops: change.ops }` and return the answer.
+2. In the route, read the session. Answer 401 when there is none.
+3. Pass `query.save(apply)` and the session as `context` to `handleGridRequest`.
+4. In `onSave`, post `{ ops: change.ops }` and return the answer.
 
-This route saves the changes of an orders grid with Drizzle on PostgreSQL:
+The route writes to your database, so it must authenticate the request. `ordersQuery` sets `rowScope`, as in [Limit rows to a tenant](/docs/data-modes/query-layer#row-scope). `rowScope` receives the session, and `apply` receives it as `context` in its second argument.
+
+This route saves the changes of an orders grid with Drizzle on PostgreSQL, through a driver with async transactions:
 
 ```ts title="app/api/orders/save/route.ts" fragment="db is your Drizzle client, which types tx"
 import type { SQL } from "drizzle-orm";
@@ -25,8 +28,11 @@ import {
 import { db } from "./db";
 import { orders } from "./schema";
 import { ordersQuery } from "./orders-query";
+import { getSession } from "./session";
 
-const applyOrderWrites: ApplyChange<SQL> = (change) =>
+type Session = { tenantId: number };
+
+const applyOrderWrites: ApplyChange<SQL, Session> = (change) =>
   db.transaction(async (tx) => {
     if (change.moves.length > 0) throw new Error("Orders have no row order");
     for (const insert of change.inserts) {
@@ -46,8 +52,41 @@ const applyOrderWrites: ApplyChange<SQL> = (change) =>
     return { updates, deletes, moves: [] };
   });
 
-export const POST = (req: Request) =>
-  handleGridRequest(req, ordersQuery.save(applyOrderWrites));
+export const POST = async (req: Request) => {
+  const session: Session | null = await getSession(req);
+  if (!session) return new Response(null, { status: 401 });
+  const run = ordersQuery.save(applyOrderWrites);
+  return handleGridRequest(req, run, { context: session });
+};
+```
+
+A synchronous driver, such as better-sqlite3, refuses a transaction callback that returns a promise. Each save then answers a 500. With such a driver, run the writes with `.run()` and `.all()` in a synchronous callback. `apply` itself still returns a promise:
+
+```ts title="app/api/orders/save/apply-sqlite.ts"
+import type { SQL } from "drizzle-orm";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import type { ApplyChange } from "@/components/data-grid-server-query/data-grid-server-query";
+import { orders } from "./schema";
+
+const db = drizzle(new Database("orders.db"));
+
+export const applyOrderWrites: ApplyChange<SQL, { tenantId: number }> =
+  async (change) =>
+    db.transaction((tx) => {
+      if (change.moves.length > 0) throw new Error("Orders have no row order");
+      for (const insert of change.inserts) {
+        const row = insert.values as typeof orders.$inferInsert;
+        tx.insert(orders).values(row).run();
+      }
+      const updates = change.updates.map((write) =>
+        tx.update(orders).set(write.values).where(write.where)
+          .returning({ id: orders.id }).all().length);
+      const deletes = change.deletes.map((write) =>
+        tx.delete(orders).where(write.where)
+          .returning({ id: orders.id }).all().length);
+      return { updates, deletes, moves: [] };
+    });
 ```
 
 This grid posts each change to the route:
@@ -77,8 +116,6 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 }
 ```
 
-With `rowScope`, pass `context` to `handleGridRequest`, as in [Limit rows to a tenant](/docs/data-modes/query-layer#row-scope). `apply` receives the same `context` in its second argument.
-
 ## What the route checks [#checks]
 
 `query.validateChange(input)` returns the validated change, and `save` calls it first. A validated change holds `updates`, `inserts`, `deletes`, `moves`, and `rejected`.
@@ -102,7 +139,7 @@ A write refusal is `{ rowId, columnId?, code, message }`, and it assigns to `Sav
 - Run all writes of one row id, or none of them.
 - Return `{ updates, deletes, moves }` with one row count for each entry of the list of the same name.
 
-A count of 0 for any write of a row id answers one `{ rowId, code: "not-found" }`. It takes the place of the other refusals of that row id. A deleted row, a row outside `rowScope`, and a move with a lost neighbor count 0. A count above 1 means that the primary key is not unique. If the route refuses every operation, `apply` still runs. A throw of `apply`, or counts that do not match the writes, answer a 500 with no message.
+A count of 0 for any write of a row id answers one `{ rowId, code: "not-found" }`. It takes the place of the other refusals of that row id. A deleted row, a row outside `rowScope`, and a move with a lost neighbor count 0. A count above 1 means that the primary key is not unique. If the route refuses every operation, `apply` still runs. A throw of `apply`, or counts that do not match the writes, answer a 500 with no message. `console.error` logs the cause on the server.
 
 ## Save limits [#limits]
 

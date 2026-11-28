@@ -39,7 +39,8 @@ async function readBody(req: Request, maxBytes: number): Promise<string | null> 
 
 /**
  * Reads the JSON body with a byte cap, runs a query method, and answers JSON. A {@link QueryError} becomes a 4xx with its
- * code and no value; every other error becomes a 500 with no message. `req.signal` reaches the query.
+ * code and no value; every other error becomes a 500 with no message, and `console.error` logs it on the server unless the
+ * request was aborted. `req.signal` reaches the query.
  *
  * @example
  * export const POST = (req: Request) => handleGridRequest(req, usersQuery.fetchRows);
@@ -65,6 +66,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
     return json(200, answer);
   } catch (error) {
     if (error instanceof QueryError) return json(statusForCode(error.code), { error: error.code, path: error.path });
+    if (!req.signal.aborted) console.error("gridcn query layer: handleGridRequest answered 500 server-error:", error);
     return json(500, { error: "server-error" });
   }
 }

@@ -78,7 +78,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 `Mount` is a component that `DataGridRoot` renders after its children. It takes no props. It reads the grid through `useDataGridApi`.
 
-Keep an `Overlay` paint-only. When a plugin needs pointer work, listeners, or timers, run them in `Mount`. The fill add-on runs its drag engine from `Mount` and paints the preview from `Overlay`.
+Keep an `Overlay` paint-only. When a plugin needs pointer work, listeners, or timers, run them in `Mount`. The fill add-on runs its drag engine from `Mount` and paints the preview from `Overlay`. `Overlay`, `Mount`, and `rowBands.render` must be synchronous. An async component or render function shows nothing.
 
 ## What a plugin can reach
 
