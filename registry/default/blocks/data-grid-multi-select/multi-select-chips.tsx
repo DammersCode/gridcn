@@ -4,14 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { cn } from "@/lib/utils";
 import { ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { choiceOf, DEFAULT_LABELS, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
-import { cachedFit, countFittingChips, measureChips, observeSize, rememberFit, sizeOf, type Fit } from "./multi-select-chip-fit";
+import { countFittingChips, measureChips, observeSize, predictFit, rememberMeasures, sizeOf, type Fit } from "./multi-select-chip-fit";
 
 const subscribeNothing = () => () => {};
 const onClient = () => true;
 const onServer = () => false;
 
 /** The chips of a cell; also the trigger of the editor. Chips keep their width: the cell shows the ones that fit whole, then `+N`. */
-export function MultiSelectChips({ value, options }: { value: unknown; options?: MultiSelectOptions }) {
+export function MultiSelectChips({ value, options, columnId }: { value: unknown; options?: MultiSelectOptions; columnId?: string }) {
   const values = readValues(value);
   const candidates = values.slice(0, maxChipsOf(options));
   const boxRef = useRef<HTMLSpanElement>(null);
@@ -29,9 +29,10 @@ export function MultiSelectChips({ value, options }: { value: unknown; options?:
     return text.length > longest.length ? text : longest;
   }, "");
   // a new key renders every candidate again, and the layout effect trims them before the paint; it holds the texts, which set the widths
-  const key = JSON.stringify([fontsReady, values.length, candidates.map((entry) => labelOf(entry, options)), widest]);
-  // a cell that scrolls back in starts from its last fit and only checks that the box still has that size
-  const [fit, setFit] = useState<Fit | null>(() => (hydrated ? cachedFit(key) : null));
+  const texts = { labels: candidates.map((entry) => labelOf(entry, options)), more: widest, total: values.length };
+  const key = JSON.stringify([fontsReady, texts.total, texts.labels, widest]);
+  // a mounting cell computes its count from known widths and only checks that its box is the one of its column
+  const [fit, setFit] = useState<Fit | null>(() => (hydrated && columnId !== undefined ? predictFit(columnId, key, texts) : null));
   const fitted = useRef(fit);
   const verified = useRef(false);
   const measuring = fit?.key !== key || (size !== null && size !== fit.size);
@@ -62,7 +63,7 @@ export function MultiSelectChips({ value, options }: { value: unknown; options?:
     const measured = measureChips(box);
     const next = { key, count: measured ? countFittingChips(measured, values.length) : candidates.length, size: sizeOf(box) };
     verified.current = true;
-    if (measured) rememberFit(next);
+    if (measured) rememberMeasures(columnId, box, texts, measured);
     setFit(next);
     if (size !== null && size !== next.size) setSize(next.size);
   });

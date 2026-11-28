@@ -689,6 +689,7 @@ export interface GridCellTypes {
     value: string | null;
     /** `locale` sets the language of `displayFormat`; alone it implies `displayFormat: { dateStyle: "medium" }`. Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
     options: {
+      /** The first day the cell accepts, as `yyyy-mm-dd`; `max`, the last one, has the same form. */
       min?: string;
       max?: string;
       /** The grid reads one object once: pass a new object to change the format, never mutate it. */

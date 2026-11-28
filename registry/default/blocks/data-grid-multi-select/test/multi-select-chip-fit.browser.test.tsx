@@ -32,13 +32,13 @@ const more = () => cell().querySelector<HTMLElement>('[data-slot="chip-overflow"
 const truncated = (chip: HTMLElement) => chip.querySelector("bdi")!.scrollWidth > chip.querySelector("bdi")!.clientWidth;
 
 /** Every shown chip is whole and inside the cell, and `+N` counts the rest. */
-async function expectWholeChips(count: number) {
+async function expectWholeChips(count: number, values: readonly string[] = labels) {
   await expect.poll(() => chips().length).toBe(count);
   expect(chips().map(truncated)).toEqual(chips().map(() => false));
   const edge = cell().getBoundingClientRect().right;
   for (const el of [...chips(), ...(more() ? [more()!] : [])]) expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
   expect(more()?.textContent ?? null).toBe(count < labels.length ? `+${labels.length - count}` : null);
-  expect(cell().querySelector(".sr-only")?.textContent ?? "").toBe(labels.slice(count).join(", "));
+  expect(cell().querySelector(".sr-only")?.textContent ?? "").toBe(values.slice(count).join(", "));
 }
 
 describe("multiSelect chips fit the column", () => {
@@ -207,6 +207,51 @@ describe("multiSelect chips fit the column", () => {
     await expect.poll(() => Math.round(cell().getBoundingClientRect().width)).toBe(270);
     for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
     expect([chips().length, more()!.textContent, Math.max(0, Math.round(more()!.getBoundingClientRect().right - cell().getBoundingClientRect().right))]).toEqual([expect.any(Number), expect.any(String), 0]);
+  });
+
+  const chipRectReads = (spy: { mock: { contexts: unknown[] } }) => spy.mock.contexts.filter((el) => (el as Element).matches('[data-slot="choice-chip"]')).length;
+  const frames = async () => {
+    for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+
+  it("measures no chip for a new combination of labels that it has measured", async () => {
+    const grid = (tags: MultiSelectValue) => (
+      <div style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={[{ id: "r1", tags }]} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 300 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>
+    );
+    const first = await render(grid(labels));
+    await frames();
+    await first.unmount();
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await render(grid([...labels].reverse()));
+    await frames();
+    expect(chipRectReads(measured)).toBe(0);
+    measured.mockRestore();
+    await expectWholeChips(chips().length, [...labels].reverse());
+  });
+
+  it("measures no chip again for columns of different widths with the same values", async () => {
+    const columns = [
+      { id: "wide", header: "Wide", accessorKey: "tags", type: "multiSelect", options: { choices: labels }, width: 340 },
+      { id: "slim", header: "Slim", accessorKey: "tags", type: "multiSelect", options: { choices: labels }, width: 220 },
+    ] as unknown as readonly ColumnDef<Row, unknown>[];
+    const grid = () => (
+      <div style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={[{ id: "r1", tags: labels }, { id: "r2", tags: labels }]} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>
+    );
+    const shown = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id]')].map((el) => el.querySelectorAll('[data-slot="choice-chip"]').length);
+    const first = await render(grid());
+    await frames();
+    const fitted = shown();
+    await first.unmount();
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await render(grid());
+    await frames();
+    expect(shown()).toEqual(fitted);
+    expect(chipRectReads(measured)).toBe(0);
+    measured.mockRestore();
   });
 
   it("shows at most maxChips, also in a wide column", async () => {

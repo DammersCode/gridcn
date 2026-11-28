@@ -8,28 +8,67 @@ export type ChipMeasures = {
   overflow: number;
 };
 
-/** How many chips fit for one set of texts (`key`) in a box of one size. */
+/** The count of chips shown for one set of texts (`key`) in a box of one size and font. */
 export type Fit = { key: string; count: number; size: string };
 
-const MAX_CACHED_FITS = 500;
-const fits = new Map<string, Fit>();
+const MAX_CACHED_WIDTHS = 2000;
+// per font and text, so a new combination of known choices needs no measuring; `gap` and `+N` widths share the map
+const widths = new Map<string, number>();
+// the last measured box of each column: a mounting cell computes its count before it can read its own box
+const columnBoxes = new Map<string, { available: number; size: string; font: string }>();
 
-export const cachedFit = (key: string): Fit | null => fits.get(key) ?? null;
+const chipKey = (font: string, text: string) => `${font}\n${text}`;
+const moreKey = (font: string, text: string) => `${font}\n+\n${text}`;
 
-export function rememberFit(fit: Fit): void {
-  // a fit of the fallback font would outlive the web font that replaces it
-  if (typeof document !== "undefined" && document.fonts?.status === "loading") return;
-  fits.delete(fit.key);
-  fits.set(fit.key, fit);
+function rememberWidth(key: string, width: number): void {
+  widths.delete(key);
+  widths.set(key, width);
   // a Map iterates in insertion order, so the first key is the oldest
-  if (fits.size > MAX_CACHED_FITS) fits.delete(fits.keys().next().value!);
+  if (widths.size > MAX_CACHED_WIDTHS) widths.delete(widths.keys().next().value!);
 }
 
-/** The box size and font a fit belongs to: another font, as in a second grid or after a theme switch, gives other chip widths. */
-export function sizeOf(element: Element): string {
-  const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(element);
-  return `${element.clientWidth}x${element.clientHeight} ${fontWeight} ${fontSize} ${letterSpacing} ${fontFamily}`;
+export type FitTexts = {
+  /** The label of each chip the cell can show. */
+  labels: readonly string[];
+  /** The longest `+N` text the cell can show; empty when it can show none. */
+  more: string;
+  total: number;
+};
+
+/** The count of chips from widths measured before, for the last box of the column; `null` when a width or the box is unknown. */
+export function predictFit(columnId: string, key: string, texts: FitTexts): Fit | null {
+  const box = columnBoxes.get(columnId);
+  if (!box) return null;
+  const gap = widths.get(box.font);
+  const overflow = texts.more === "" ? 0 : widths.get(moreKey(box.font, texts.more));
+  if (gap === undefined || overflow === undefined) return null;
+  const chips: number[] = [];
+  for (const label of texts.labels) {
+    const width = widths.get(chipKey(box.font, label));
+    if (width === undefined) return null;
+    chips.push(width);
+  }
+  return { key, count: countFittingChips({ available: box.available, gap, chips, overflow }, texts.total), size: box.size };
 }
+
+export function rememberMeasures(columnId: string | undefined, element: Element, texts: FitTexts, measured: ChipMeasures): void {
+  // widths of the fallback font would outlive the web font that replaces it
+  if (typeof document !== "undefined" && document.fonts?.status === "loading") return;
+  const font = fontOf(element);
+  rememberWidth(font, measured.gap);
+  if (texts.more !== "") rememberWidth(moreKey(font, texts.more), measured.overflow);
+  measured.chips.forEach((width, i) => rememberWidth(chipKey(font, texts.labels[i]!), width));
+  if (columnId !== undefined) columnBoxes.set(columnId, { available: measured.available, size: sizeOf(element), font });
+}
+
+/** The font that sets the chip widths: another font, as in a second grid or after a theme switch, gives other widths. */
+function fontOf(element: Element): string {
+  const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(element);
+  return `${fontWeight} ${fontSize} ${letterSpacing} ${fontFamily}`;
+}
+
+/** The box size and font a fit belongs to. */
+export const sizeOf = (element: Element) => `${element.clientWidth}x${element.clientHeight} ${fontOf(element)}`;
 
 const sizeListeners = new WeakMap<Element, (size: string) => void>();
 let sizeObserver: ResizeObserver | undefined;
