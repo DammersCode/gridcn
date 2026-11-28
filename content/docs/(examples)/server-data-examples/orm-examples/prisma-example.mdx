@@ -71,7 +71,7 @@ This `apply` writes the updates and the deletes of a change:
 ```ts title="app/api/grid/save/route.ts" fragment="db is your Prisma client, which types tx"
 import { handleGridRequest, type ApplyChange } from "@/components/data-grid-server-query/data-grid-server-query";
 import type { PrismaWhere } from "@/components/data-grid-server-query-prisma/data-grid-server-query-prisma";
-import { prisma } from "./db";
+import { prisma } from "../../../../lib/db";
 import { getSession } from "./session";
 import { usersQuery } from "../../../../lib/users-query";
 
