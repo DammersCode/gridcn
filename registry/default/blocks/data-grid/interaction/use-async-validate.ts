@@ -7,21 +7,20 @@ import type { StandardSchemaV1Result } from "../types";
 import { formatIssues, isStandardSchema, type CellValidate } from "../validation/validate-cell";
 
 /**
- * Intercepts a cell-type editor's `commit(movement)` to support an async Standard Schema
- * `validate` — the ONLY place this repo awaits validation: the async branch lives at the
- * editor-commit layer, never inside a store action. `commitCellEdit`/`computeCommit` stay fully
- * synchronous; a schema whose `~standard.validate` resolves synchronously (the function form, or a
+ * Intercepts a cell-type editor's `commit(movement)` to show an async Standard Schema `validate` as
+ * pending in the editor, and hands the awaited answer to `_commitCellEdit`, so the store does not run
+ * the schema again. A schema whose `~standard.validate` resolves synchronously (the function form, or a
  * sync schema) is forwarded to `commitCellEdit` immediately with ZERO behavior change.
  *
  * When the schema returns a Promise, editing STAYS OPEN: `pending` flips true (the editor sets its
  * input `readOnly` — minimal, reduced-motion-safe treatment that still allows Escape to cancel),
  * and only on resolution does this either call
- * `_commitCellEdit(result.value, movement)` (success — the schema's own transformed value, per spec)
+ * `_commitCellEdit(result.value, movement, verdict)` (success — the schema's own transformed value, per spec)
  * or, on issues, `actions._setEditingError(message)` (blocking default — editing continues, same as
  * the sync rejection UX, and the store bumps `editingRejectionCount` — the editors' commit-guard
  * re-arm nonce, single source of truth for sync AND async rejections; the editors re-arm off it,
  * never off "pending cleared", which also happens on Escape/cancel right before unmount) or
- * `_commitCellEdit(value, movement, message)` (`validationMode: "warn"` — the raw value commits and the
+ * `_commitCellEdit(value, movement, { error: message })` (`validationMode: "warn"` — the raw value commits and the
  * cell is flagged in `cellErrors`).
  *
  * Race guard: a generation counter bumped on every `commit()` call, on unmount/cancel, and when
@@ -71,13 +70,13 @@ export function useAsyncValidate(actions: AsyncValidateActions, column: AnyColum
           const message = formatIssues(result.issues);
           // validationMode "warn": commit the raw value and flag the cell — computeCommit's sync re-run cannot see a Promise's issues
           if (column.validationMode === "warn") {
-            actions._commitCellEdit(value, movement, message);
+            actions._commitCellEdit(value, movement, { error: message });
             return;
           }
           actions._setEditingError(message);
           return;
         }
-        actions._commitCellEdit(result.value, movement);
+        actions._commitCellEdit(result.value, movement, { value: result.value });
       },
       (error: unknown) => {
         if (generationRef.current !== generation) return; // stale: cancelled/superseded/unmounted

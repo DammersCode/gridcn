@@ -732,9 +732,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           const value = getCellValue<unknown, typeof fresh.column>(fresh.row, fresh.column);
           const committed = _commitActivation(at, activate(value, fresh.column.options));
           const onEditEnd = now.onEditEnd;
-          if (committed === null || !onEditEnd) return;
+          if (!onEditEnd) return;
           const ended = { rowId: now.getRowId(fresh.row, fresh.dataRowIndex), columnId: fresh.column.id, viewRowIndex: at.row, viewColumnIndex: at.col };
-          emitAfterWrites(dataWrite, () => onEditEnd({ ...ended, result: committed ? "commit" : "rejected" }));
+          const report = (result: boolean | null) => {
+            if (result !== null) emitAfterWrites(dataWrite, () => onEditEnd({ ...ended, result: result ? "commit" : "rejected" }));
+          };
+          if (committed instanceof Promise) void committed.then(report);
+          else report(committed);
         });
       },
       _armRowDragAnchor(index) {

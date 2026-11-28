@@ -540,6 +540,24 @@ describe("useFillHandle staleness guard — async fill held against a real store
     });
   });
 
+  it.each([
+    ["throws", () => { throw new Error("schema failed"); }],
+    ["rejects", () => Promise.reject(new Error("schema failed"))],
+  ])("refuses a filled cell whose schema %s", async (_name, validate) => {
+    const onValidationError = vi.fn();
+    const failingColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number", validate: { "~standard": { version: 1, vendor: "mock", validate } } as never },
+    ];
+    const result = setUpFill(makeWrapper(failingColumns, { onValidationError }));
+    act(() => result.current.fill.fillDown());
+    await settle();
+    expect(onValidationError).toHaveBeenCalledWith({
+      source: "fill",
+      rejected: [{ rowId: "2", columnId: "qty", viewRowIndex: 1, value: 2, message: "schema failed" }],
+    });
+  });
+
   it("processFill returning false vetoes the fill and keeps the selection", () => {
     const onDataChange = vi.fn();
     const result = setUpFill(makeWrapper(columns, { onDataChange }), () => false);

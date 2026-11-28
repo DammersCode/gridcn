@@ -94,6 +94,12 @@ function runValidateOne(item: ValidateBatchItem): ValidateResult | Promise<Stand
   }
 }
 
+/** One cell's verdict, at once when its validator answers at once; a throw or a rejection is that cell's rejection. */
+export function runValidateSettled(item: ValidateBatchItem): ValidateResult | Promise<ValidateResult> {
+  const pending = runValidateOne(item);
+  return pending instanceof Promise ? settle(pending) : pending;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : toSafeText(error);
 }

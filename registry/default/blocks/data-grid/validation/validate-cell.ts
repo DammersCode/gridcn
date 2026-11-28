@@ -54,10 +54,9 @@ export function resolveSchemaResult(result: StandardSchemaV1Result<unknown>): Va
 /**
  * Runs `validate` (function form or Standard Schema) SYNCHRONOUSLY, for the store's `computeCommit`.
  * A schema whose `~standard.validate` returns a Promise cannot be awaited here, so the value passes
- * UNCHANGED — the awaiting happens one layer up: single-cell edits in
- * `interaction/use-async-validate.ts`, bulk batches in `validation/validate-batch.ts`, both of which
- * hand `computeCommit`/`computeCellPatchBatch` an already-resolved `result.value`. A validator
- * that throws rejects the value with the thrown message and `thrown: true`.
+ * UNCHANGED, and its verdict and rejection are ignored. The write paths await a schema promise
+ * before they commit (`runValidateSettled`, `runValidateBatch`). A validator that throws rejects
+ * the value with the thrown message and `thrown: true`.
  */
 export function runValidateSync(validate: CellValidate, value: unknown, row: unknown, ctx?: CellValidateContext): ValidateResult {
   let pending: ReturnType<typeof runValidatePending>;
@@ -66,7 +65,9 @@ export function runValidateSync(validate: CellValidate, value: unknown, row: unk
   } catch (error) {
     return { error: error instanceof Error ? error.message : toSafeText(error), thrown: true };
   }
-  return pending instanceof Promise ? { value } : pending;
+  if (!(pending instanceof Promise)) return pending;
+  void pending.catch(() => {});
+  return { value };
 }
 
 /**

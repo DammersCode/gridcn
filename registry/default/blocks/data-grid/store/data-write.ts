@@ -1,4 +1,5 @@
 import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, remapRowChannel, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
+import type { ValidateResult } from "../validation/validate-cell";
 import {
   computeCellPatchBatch,
   computeCommit,
@@ -376,7 +377,8 @@ export type DataWriteActions = Pick<
   _commitChange: DataGridInternalActions["_commitChange"];
   _skipRowAction: DataGridInternalActions["_skipRowAction"];
   /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`. */
-  _commitActivation: (coord: ViewCoord, value: unknown) => boolean | null;
+  /** `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
+  _commitActivation: (coord: ViewCoord, value: unknown) => boolean | null | Promise<boolean | null>;
 };
 
 export function createDataWriteActions(set: SetState, get: GetState, deps: DataWriteDeps): DataWriteActions {
@@ -1022,10 +1024,38 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   };
 
   /** Returns whether the value committed (a no-op counts), or `null` on a `readOnly` grid. */
-  const commitValueAt = (coord: ViewCoord, value: unknown, reportRejection: boolean): boolean | null => {
+  /** Holds an async schema answer under the `validate` gate; `apply` runs unless the grid turned readOnly or `stale` says a newer state replaced it. */
+  const holdVerdict = <T>(pending: Promise<ValidateResult>, stale: (now: DataGridStoreState) => boolean, apply: (verdict: ValidateResult) => T | PromiseLike<T>): Promise<T | null> => {
+    const run = ctx.gates.begin("validate", (now) => now.readOnly);
+    ctx.gates.hold(run);
+    return pending.then((verdict) => {
+      ctx.gates.settle(run);
+      const now = get();
+      return run.aborted || now.readOnly || stale(now) ? null : apply(verdict);
+    });
+  };
+
+  // The newest held direct write per cell; an older answer that lands later is dropped.
+  const heldValueWrites = new Map<string, number>();
+  let valueWriteToken = 0;
+  const commitValueAt = (coord: ViewCoord, value: unknown, reportRejection: boolean, verdict?: ValidateResult): boolean | null | Promise<boolean | null> => {
     const s = get();
     if (s.readOnly || s.serverHeld) return null;
-    const result = computeCommit(s, coord, value);
+    const result = computeCommit(s, coord, value, verdict);
+    const target = heldValueWrites.size > 0 || "pending" in result ? resolveEditTarget(s, coord) : undefined;
+    const ref = target ? { rowId: s.getRowId(target.row, target.dataRowIndex), columnId: target.column.id } : null;
+    const key = ref ? cellErrorKey(ref.rowId, ref.columnId) : "";
+    if ("pending" in result && ref) {
+      const token = ++valueWriteToken;
+      heldValueWrites.set(key, token);
+      return holdVerdict(result.pending, () => heldValueWrites.get(key) !== token, (settled) => {
+        heldValueWrites.delete(key);
+        const at = resolveCellRef(get(), ctx.rowIndexCache, ref);
+        return at ? commitValueAt(at, value, reportRejection, settled) : null;
+      });
+    }
+    if (ref) heldValueWrites.delete(key);
+    if ("pending" in result) return null;
     if ("error" in result) {
       const target = reportRejection ? resolveEditTarget(s, coord) : undefined;
       if (target) emitBulkRejections("edit", [{ rowId: s.getRowId(target.row, target.dataRowIndex), columnId: target.column.id, viewRowIndex: coord.row, value, message: result.error }]);
@@ -1049,8 +1079,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     return true;
   };
 
-  return {
-    _commitCellEdit(value, movement, rejection) {
+  const commitCellEdit = (value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void => {
       const s = get();
       const editing = s.editing;
       if (!editing || s.readOnly || s.serverHeld) return;
@@ -1074,7 +1103,11 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           }
         : editing.coord;
 
-      const result = computeCommit(s, editing.coord, value, rejection);
+      const result = computeCommit(s, editing.coord, value, verdict);
+      if ("pending" in result) {
+        void holdVerdict(result.pending, (now) => now.editing?.session !== editing.session, (settled) => commitCellEdit(value, movement, settled));
+        return;
+      }
       // The user clicked away while validation was pending: commit the value but leave the cursor where it is.
       const stale =
         s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col);
@@ -1116,13 +1149,16 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         // Queued inside the write, so a throwing onDataChange cannot drop it.
         emitAfterWrites(ctx, () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" }));
       });
-    },
+  };
+
+  return {
+    _commitCellEdit: commitCellEdit,
     commitCellValue(ref, value) {
       const coord = resolveRefOrWarn(ctx, get(), ref);
       if (coord) get().actions.commitCellValueAt(coord, value);
     },
     commitCellValueAt(coord, value) {
-      commitValueAt(coord, value, false);
+      void commitValueAt(coord, value, false);
     },
     _commitActivation: (coord, value) => commitValueAt(coord, value, true),
     deleteSelection() {

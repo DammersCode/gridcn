@@ -1,4 +1,5 @@
 import type { DataChange, SelectionState, ViewCoord } from "../types";
+import type { ValidateResult } from "../validation/validate-cell";
 import type { RowHeightsInternalActions } from "./row-heights";
 import type { GateTracker } from "./gate-signal";
 import type {
@@ -17,11 +18,10 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   /** @internal Arms a row range gesture at `index` without writing the rows channel, so a checkbox press can turn into a range drag while a stationary click keeps its own toggle. No-op when `enableRowSelection` is false. */
   _armRowDragAnchor(index: number): void;
   /**
-   * @internal {@link DataGridActions.commitCellEdit} plus `rejection`: the async validation layer's awaited
-   * schema rejection for an `validationMode: "warn"` column. The commit's sync re-run cannot see a schema
-   * Promise's issues, so the layer forwards the message to flag the cell.
+   * @internal {@link DataGridActions.commitCellEdit} plus `verdict`: the async validation layer's awaited
+   * schema answer for `value`, so the commit applies it instead of running the schema again.
    */
-  _commitCellEdit(value: unknown, movement?: { dx: number; dy: number }, rejection?: string): void;
+  _commitCellEdit(value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void;
   /** @internal {@link DataGridActions.commitChange} plus `flags`, which merge into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. */
   _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void;
   /**
