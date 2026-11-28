@@ -36,6 +36,7 @@ import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
 import { isDev } from "./is-dev";
+import { emitFromListener } from "./store/data-write";
 import { LiveRegion } from "./live-region";
 
 /** Real-index `[min, max+1)` bounds of the currently rendered UNPINNED columns.
@@ -186,7 +187,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     const last = lastFiredRangeRef.current;
     if (last && last.start === start && last.end === end) return;
     lastFiredRangeRef.current = { start, end };
-    storeApi.getState().onRenderedRowsChange?.({ start, end });
+    const onRenderedRowsChange = storeApi.getState().onRenderedRowsChange;
+    if (onRenderedRowsChange) emitFromListener("onRenderedRowsChange", () => onRenderedRowsChange({ start, end }));
   }, [start, end, measured, storeApi]);
 
   // One autosize pass per mount, once the grid is measured and the view has rows (a lazy grid waits for its first page).
