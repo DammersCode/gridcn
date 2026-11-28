@@ -16,6 +16,11 @@ describe("import limits from untrusted config", () => {
     expect(resolveImportLimits().maxCells).toBe(DEFAULT_IMPORT_LIMITS.maxCells);
   });
 
+  it("an undefined limit takes the default, like an omitted one", () => {
+    const undefinedLimits = { maxFileBytes: undefined, maxRows: undefined, maxColumns: undefined, maxCells: undefined, maxDecompressedBytes: undefined };
+    expect(resolveImportLimits(undefinedLimits)).toEqual(resolveImportLimits());
+  });
+
   it("NaN maxFileBytes keeps the file-size bound", async () => {
     const file = csv("x");
     Object.defineProperty(file, "size", { value: DEFAULT_IMPORT_LIMITS.maxFileBytes + 1 });

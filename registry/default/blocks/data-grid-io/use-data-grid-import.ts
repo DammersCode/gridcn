@@ -14,6 +14,7 @@ import {
   type ImportLimits,
   type ImportValueMode,
   type ParsedImportFile,
+  type ResolvedImportLimits,
 } from "./parse-import-file";
 import { resolveImportMapping, type ImportTargetColumn, type ImportDefaults } from "./match-import-column";
 import { runImportCheck, type CheckImport, type ImportCheck } from "./import-check";
@@ -156,7 +157,7 @@ function sanitizeParsedFile(parsed: ParsedImportFile): ParsedImportFile {
 /** Replaces the built-in file parser; see {@link UseDataGridImportPreviewOptions.parseFile}. */
 export type ParseFile = (
   file: File,
-  ctx: { signal: AbortSignal; limits: Required<ImportLimits>; sheetName?: string | undefined; csvDelimiter?: CsvDelimiter | undefined; valueMode: ImportValueMode },
+  ctx: { signal: AbortSignal; limits: ResolvedImportLimits; sheetName?: string | undefined; csvDelimiter?: CsvDelimiter | undefined; valueMode: ImportValueMode },
 ) => ParsedImportFile | Promise<ParsedImportFile>;
 
 /** Rewrites or drops the data rows before they are mapped and built; see {@link UseDataGridImportPreviewResult.build}. */
@@ -269,7 +270,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
     return { generation, controller };
   }, []);
 
-  const effectiveLimits = useMemo<Required<ImportLimits>>(
+  const effectiveLimits = useMemo<ResolvedImportLimits>(
     () => resolveImportLimits({ maxFileBytes, maxRows, maxColumns, maxCells, maxDecompressedBytes }),
     [maxFileBytes, maxRows, maxColumns, maxCells, maxDecompressedBytes],
   );

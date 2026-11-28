@@ -24,7 +24,7 @@ function bound(value: number | undefined, fallback: number, ceiling: number): nu
 }
 
 /** NaN, zero, negative, and fractional values fall back to the default; large values clamp to the ceiling. */
-export function resolveBounds(options: Partial<Bounds>): Bounds {
+export function resolveBounds(options: { [K in keyof Bounds]?: Bounds[K] | undefined }): Bounds {
   return {
     maxTextLength: bound(options.maxTextLength, DEFAULT_BOUNDS.maxTextLength, BOUND_CEILINGS.maxTextLength),
     maxCommentsPerCell: bound(options.maxCommentsPerCell, DEFAULT_BOUNDS.maxCommentsPerCell, BOUND_CEILINGS.maxCommentsPerCell),

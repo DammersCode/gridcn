@@ -603,7 +603,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           if (value === null) return;
           const nextColumn = allColumns.find((c) => c.id === value);
           const nextOperators = operatorsFor(nextColumn);
-          const nextOperator = nextOperators.includes(filter.operator) ? filter.operator : nextOperators[0];
+          const nextOperator = nextOperators.includes(filter.operator) ? filter.operator : (nextOperators[0] ?? filter.operator);
           ctx.onUpdate(filterId, { columnId: value, operator: nextOperator, value: emptyValueFor(nextOperator, customFor(nextColumn)) });
         }}
       >

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ColumnPin } from "../types";
+import type { ColumnPin, Resolved } from "../types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { getElementStore, type ScrollSnapshot } from "./use-scroll-snapshot";
 import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
@@ -79,7 +79,7 @@ function initialIndices(widths: number[], pins: (ColumnPin | undefined)[]): numb
   return buildIndices(widths, pins, 0, Math.min(widths.length, INITIAL_PREVIEW_COUNT));
 }
 
-function computeIndices(snapshot: ScrollSnapshot, opts: Required<UseColumnWindowOptions>, velocityPx: number): number[] {
+function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindowOptions>, velocityPx: number): number[] {
   const { widths, pins, overscan, markerWidth, contentWidth } = opts;
   if (widths.length === 0) return [];
 

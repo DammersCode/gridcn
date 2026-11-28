@@ -640,13 +640,15 @@ export function defaultLabelsFor(locale: string): DataGridLabels {
 
 /** Recursive partial override of {@link DataGridLabels}: arrays and functions are replaced wholesale, plain objects merge key-by-key. */
 export type DeepPartialLabels<T = DataGridLabels> = {
-  [K in keyof T]?: T[K] extends (...args: never[]) => unknown
-    ? T[K]
-    : T[K] extends readonly unknown[]
-      ? T[K]
-      : T[K] extends object
-        ? DeepPartialLabels<T[K]>
-        : T[K];
+  [K in keyof T]?:
+    | (T[K] extends (...args: never[]) => unknown
+        ? T[K]
+        : T[K] extends readonly unknown[]
+          ? T[K]
+          : T[K] extends object
+            ? DeepPartialLabels<T[K]>
+            : T[K])
+    | undefined;
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -654,7 +656,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Merges label layers left to right, skipping `undefined` values: a flat label set, or the base of a deep merge. */
-export function mergeLabelLayers<T extends object>(...layers: readonly (Partial<T> | undefined)[]): T {
+export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in keyof T]?: T[K] | undefined } | undefined)[]): T {
   const result: Record<string, unknown> = {};
   for (const layer of layers) {
     if (!layer) continue;

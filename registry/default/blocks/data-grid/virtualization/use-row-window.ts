@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import type { Resolved } from "../types";
 import type { RowGeometry } from "./row-geometry";
 import { anchoredScrollTop } from "./scroll-anchor";
 import { getElementStore, INITIAL_SNAPSHOT, type ScrollSnapshot } from "./use-scroll-snapshot";
@@ -38,7 +39,7 @@ export type UseRowWindowOptions = {
   rowGeometry?: RowGeometry | undefined;
 };
 
-type WindowOpts = Required<Omit<UseRowWindowOptions, "rowGeometry">> & { rowGeometry: RowGeometry | undefined };
+type WindowOpts = Resolved<Omit<UseRowWindowOptions, "rowGeometry">> & { rowGeometry: RowGeometry | undefined };
 
 /** The geometry when rows differ in height; null keeps the uniform arithmetic. */
 const variableOf = (geometry: RowGeometry | undefined) => (geometry && geometry.uniform === null ? geometry : null);

@@ -73,12 +73,14 @@ export const DEFAULT_LIMITS = {
   // The grid's remembered-row cap plus 100,000 loaded rows; `maxLoadedRows` has no hard maximum.
   maxSelectionIds: 200_000,
   maxCursorBytes: 2048,
-} satisfies Required<QueryLimits>;
+} satisfies ResolvedQueryLimits;
 
-export type ResolvedLimits = Readonly<Required<QueryLimits>>;
+type ResolvedQueryLimits = { [K in keyof QueryLimits]-?: Exclude<QueryLimits[K], undefined> };
+
+export type ResolvedLimits = Readonly<ResolvedQueryLimits>;
 
 export function resolveLimits(limits: QueryLimits | undefined): ResolvedLimits {
-  const resolved: Required<QueryLimits> = { ...DEFAULT_LIMITS };
+  const resolved: ResolvedQueryLimits = { ...DEFAULT_LIMITS };
   if (limits) {
     for (const key of Object.keys(DEFAULT_LIMITS) as (keyof QueryLimits)[]) {
       const wanted = limits[key];

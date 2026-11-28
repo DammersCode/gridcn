@@ -49,8 +49,11 @@ export type ImportLimits = {
   maxDecompressedBytes?: number | undefined;
 };
 
+/** Every import bound, set. */
+export type ResolvedImportLimits = { [K in keyof ImportLimits]-?: Exclude<ImportLimits[K], undefined> };
+
 /** Every import bound with its default (`maxDecompressedBytes` defaults to {@link defaultPartCap}); a `NaN` bound takes the default, a negative one counts as 0. */
-export function resolveImportLimits(limits: ImportLimits = {}): Required<ImportLimits> {
+export function resolveImportLimits(limits: ImportLimits = {}): ResolvedImportLimits {
   const maxCells = normalizeLimit(limits.maxCells, DEFAULT_IMPORT_LIMITS.maxCells);
   return {
     maxFileBytes: normalizeLimit(limits.maxFileBytes, DEFAULT_IMPORT_LIMITS.maxFileBytes),
@@ -110,7 +113,7 @@ async function readCsvText(file: File, csvEncoding: ImportCsvEncoding | undefine
   return new TextDecoder(label).decode(await file.arrayBuffer());
 }
 
-type GridLimits = Required<Pick<ImportLimits, "maxRows" | "maxColumns" | "maxCells">>;
+type GridLimits = Pick<ResolvedImportLimits, "maxRows" | "maxColumns" | "maxCells">;
 type ExcelLimits = GridLimits & Pick<ImportLimits, "maxDecompressedBytes">;
 
 /** Throws the too-many-cells error when a `rows` by `columns` rectangle breaks any cap. */
@@ -368,7 +371,7 @@ async function readXlsxSheet(
     },
     sparse: true,
     readStyles: true,
-    maxDecompressedBytes: limits.maxDecompressedBytes,
+    ...(limits.maxDecompressedBytes === undefined ? {} : { maxDecompressedBytes: limits.maxDecompressedBytes }),
   });
   if (sheetName !== undefined && !sheetNames.includes(sheetName)) throw new Error(`unknown sheet "${sheetName}"`);
   const sheet = workbook.sheets[0];

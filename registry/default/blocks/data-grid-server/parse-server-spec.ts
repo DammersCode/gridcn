@@ -57,7 +57,9 @@ export class ServerSpecError extends Error {
   }
 }
 
-const DEFAULT_LIMITS = { maxSorts: MAX_SPEC_SORTS, maxFilters: 64, maxGroups: 16, maxValueLength: 1000, maxListLength: 1000, maxSearchLength: MAX_SPEC_SEARCH_LENGTH, maxGroupLevels: 4, maxGroupKeyLength: 1024, maxGroupAggregates: 32 } satisfies Required<ServerSpecLimits>;
+const DEFAULT_LIMITS = { maxSorts: MAX_SPEC_SORTS, maxFilters: 64, maxGroups: 16, maxValueLength: 1000, maxListLength: 1000, maxSearchLength: MAX_SPEC_SEARCH_LENGTH, maxGroupLevels: 4, maxGroupKeyLength: 1024, maxGroupAggregates: 32 } satisfies ResolvedSpecLimits;
+
+type ResolvedSpecLimits = { [K in keyof ServerSpecLimits]-?: Exclude<ServerSpecLimits[K], undefined> };
 
 type Budget = { filters: number; groups: number };
 
@@ -138,7 +140,7 @@ function parseFilterJoin(value: unknown): "and" | "or" {
   throw new ServerSpecError("filterJoin", 'must be "and" or "or"');
 }
 
-function limitsOf(options: { limits?: ServerSpecLimits | undefined }): Required<ServerSpecLimits> {
+function limitsOf(options: { limits?: ServerSpecLimits | undefined }): ResolvedSpecLimits {
   const limits = { ...DEFAULT_LIMITS };
   for (const key of Object.keys(DEFAULT_LIMITS) as (keyof ServerSpecLimits)[]) {
     const wanted = options.limits?.[key];
@@ -147,14 +149,14 @@ function limitsOf(options: { limits?: ServerSpecLimits | undefined }): Required<
   return limits;
 }
 
-function groupKey(value: unknown, path: string, limits: Required<ServerSpecLimits>): GroupKey {
+function groupKey(value: unknown, path: string, limits: ResolvedSpecLimits): GroupKey {
   if (value === null || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return value;
   if (typeof value !== "string") throw new ServerSpecError(path, "must be a string, a finite number, a boolean, or null");
   if (value.length > limits.maxGroupKeyLength) throw new ServerSpecError(path, `is longer than ${limits.maxGroupKeyLength}`);
   return value;
 }
 
-function parseGroupBy(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: Required<ServerSpecLimits>): string[] {
+function parseGroupBy(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits): string[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw new ServerSpecError("groupBy", "must be an array");
   if (value.length > limits.maxGroupLevels) throw new ServerSpecError("groupBy", `holds more than ${limits.maxGroupLevels} columns`);
@@ -171,7 +173,7 @@ function parseGroupBy(value: unknown, rules: ReadonlyMap<string, ServerSpecColum
 
 const REDUCERS: readonly string[] = ["sum", "avg", "min", "max", "count"];
 
-function parseAggregates(value: unknown, grouped: boolean, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: Required<ServerSpecLimits>): ServerAggregate[] {
+function parseAggregates(value: unknown, grouped: boolean, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits): ServerAggregate[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw new ServerSpecError("aggregates", "must be an array");
   if (value.length === 0) return [];
@@ -209,14 +211,14 @@ function columnRules(columns: ParseServerSpecOptions["columns"]): ReadonlyMap<st
   return new Map(Object.entries(columns as Readonly<Record<string, ServerSpecColumnRules>>));
 }
 
-function parseSearch(value: unknown, limits: Required<ServerSpecLimits>): string {
+function parseSearch(value: unknown, limits: ResolvedSpecLimits): string {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") throw new ServerSpecError("searchText", "must be a string");
   if (value.length > limits.maxSearchLength) throw new ServerSpecError("searchText", `is longer than ${limits.maxSearchLength}`);
   return value;
 }
 
-function parseSorts(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: Required<ServerSpecLimits>): SortSpec[] {
+function parseSorts(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits): SortSpec[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw new ServerSpecError("sorts", "must be an array");
   if (value.length > limits.maxSorts) throw new ServerSpecError("sorts", `holds more than ${limits.maxSorts} entries`);
@@ -235,13 +237,13 @@ function knownColumn(value: unknown, rules: ReadonlyMap<string, ServerSpecColumn
   return value;
 }
 
-function parseFilters(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: Required<ServerSpecLimits>): FilterNode[] {
+function parseFilters(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits): FilterNode[] {
   if (value === undefined || value === null) return [];
   const budget: Budget = { filters: 0, groups: 0 };
   return parseNodes(value, "filters", 0, rules, limits, budget);
 }
 
-function parseNodes(value: unknown, path: string, depth: number, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: Required<ServerSpecLimits>, budget: Budget): FilterNode[] {
+function parseNodes(value: unknown, path: string, depth: number, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits, budget: Budget): FilterNode[] {
   if (!Array.isArray(value)) throw new ServerSpecError(path, "must be an array");
   return value.map((node: unknown, index) => {
     const nodePath = `${path}[${index}]`;
@@ -251,7 +253,7 @@ function parseNodes(value: unknown, path: string, depth: number, rules: Readonly
   });
 }
 
-function parseGroup(node: Raw, path: string, depth: number, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: Required<ServerSpecLimits>, budget: Budget): FilterGroup {
+function parseGroup(node: Raw, path: string, depth: number, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits, budget: Budget): FilterGroup {
   if (depth > MAX_FILTER_GROUP_DEPTH) throw new ServerSpecError(path, `nests groups deeper than ${MAX_FILTER_GROUP_DEPTH}`);
   budget.groups += 1;
   if (budget.groups > limits.maxGroups) throw new ServerSpecError(path, `holds more than ${limits.maxGroups} groups`);
@@ -261,7 +263,7 @@ function parseGroup(node: Raw, path: string, depth: number, rules: ReadonlyMap<s
   return node.not === true ? { join: node.join, not: true, filters } : { join: node.join, filters };
 }
 
-function parseRow(node: Raw, path: string, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: Required<ServerSpecLimits>, budget: Budget): FilterSpec {
+function parseRow(node: Raw, path: string, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits, budget: Budget): FilterSpec {
   budget.filters += 1;
   if (budget.filters > limits.maxFilters) throw new ServerSpecError(path, `holds more than ${limits.maxFilters} filters`);
   const columnId = knownColumn(node.columnId, rules, `${path}.columnId`);
@@ -278,13 +280,13 @@ function parseRow(node: Raw, path: string, rules: ReadonlyMap<string, ServerSpec
   return node.matchCase === true ? { ...row, matchCase: true } : row;
 }
 
-function text(value: unknown, path: string, limits: Required<ServerSpecLimits>): string {
+function text(value: unknown, path: string, limits: ResolvedSpecLimits): string {
   if (typeof value !== "string") throw new ServerSpecError(path, "must be a string");
   if (value.length > limits.maxValueLength) throw new ServerSpecError(path, `is longer than ${limits.maxValueLength}`);
   return value;
 }
 
-function parseValue(value: unknown, input: FilterOperatorInput, path: string, limits: Required<ServerSpecLimits>): FilterSpec["value"] {
+function parseValue(value: unknown, input: FilterOperatorInput, path: string, limits: ResolvedSpecLimits): FilterSpec["value"] {
   if (input === "none") return undefined;
   if (input === "single") return text(value, path, limits);
   if (!Array.isArray(value)) throw new ServerSpecError(path, "must be an array");

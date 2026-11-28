@@ -50,6 +50,9 @@ export type ViewCellRef = CellRef & {
 /** How the quick search compares text: `matchCase` (default `false`) respects letter case, `wholeCell` (default `false`) matches only cells equal to the search text. */
 export type SearchOptions = { matchCase?: boolean | undefined; wholeCell?: boolean | undefined };
 
+/** `T` with every member set: `Required` keeps an explicit `| undefined` under `exactOptionalPropertyTypes`. */
+export type Resolved<T> = { [K in keyof T]-?: Exclude<T[K], undefined> };
+
 /** The two opposite corners of a rectangular selection; either diagonal order is accepted on resolve. */
 export type CellRange = { start: CellRef; end: CellRef };
 
@@ -292,6 +295,9 @@ export type OnCellContextMenu<TData> = (ctx: CellClickCtx<TData, unknown>, event
  */
 type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TValue>): string | undefined };
 
+/** `F` with a method's bivariant parameter check, for an optional member that also takes `undefined` (the holder trick above). */
+export type Method<F extends (...args: never[]) => unknown> = { fn(...args: Parameters<F>): ReturnType<F> }["fn"];
+
 /**
  * A cell type implements rendering plus the value pipeline that powers copy, paste, fill,
  * delete, and import/export. The pipelines read
@@ -316,30 +322,30 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   /** Serialize for clipboard/export; quick search uses it when the type declares no `toSearchText`. Filter never uses it — it matches the raw value. */
   toText(value: TValue, options?: TOptions): string;
   /** Optional display-only rendering (e.g. locale-formatted dates); the cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
-  toDisplayText?(value: TValue, options?: TOptions): string;
+  toDisplayText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * For a cell that shows `ChoiceChip`s on one line: the labels of its chips and, when the cell hides values, the widest `+N` text it can
    * reserve beside them. Autosize then fits the chips; `null` measures the value as text. A column with `renderCell` is measured as text.
    * Autosize measures chips styled as `ChoiceChip`, in a row with `CHOICE_CHIP_ROW_CLASS`, and a `+N` with `CHOICE_CHIP_OVERFLOW_CLASS`;
    * a `cellClassName` that widens the text is not measured. A type that copies a type with `chips` and draws no chips must remove `chips`.
    */
-  chips?(value: TValue, options?: TOptions): { labels: readonly string[]; overflow?: string | undefined } | null;
+  chips?: Method<(value: TValue, options?: TOptions) => { labels: readonly string[]; overflow?: string | undefined } | null> | undefined;
   /** Parse from paste/import/typing. Call `rejectText()` for text it cannot parse: the cell keeps its value on paste, fill, import, and replace, and the grid reports the text. Return `clearValue()`'s result only to empty the cell on purpose. */
   fromText(text: string, options?: TOptions): TValue;
   /** Runs once per column before a paste calls `fromText`, with the column's distinct texts. A promise holds the paste as the `resolveTexts` gate. */
-  resolveTexts?(texts: readonly string[], options: TOptions | undefined, ctx: GateContext): Promise<void> | void;
+  resolveTexts?: Method<(texts: readonly string[], options: TOptions | undefined, ctx: GateContext) => Promise<void> | void> | undefined;
   clearValue(options?: TOptions): TValue;
   isEmpty(value: TValue): boolean;
   /** Sort comparator for this type, given the column's `options`; when absent, sorting falls back to a numeric-aware locale collation of the raw `String(value)` — not of `toText` output. */
-  compare?(a: TValue, b: TValue, options?: TOptions): number;
+  compare?: Method<(a: TValue, b: TValue, options?: TOptions) => number> | undefined;
   /** Whether two values of this type are the same cell content; a write of an equal value is a no-op (no change, no history entry, no `onDataChange`). Default `Object.is`. A throw counts as unequal. */
-  isEqual?(a: TValue, b: TValue, options?: TOptions): boolean;
+  isEqual?: Method<(a: TValue, b: TValue, options?: TOptions) => boolean> | undefined;
   /** Text alignment of the default `Cell` rendering, in reading direction: `"end"` is the right in a left-to-right grid. Default `"start"`. */
   align?: "start" | "center" | "end" | undefined;
   /** Tabular-nums cell rendering for the end-aligned digits; number and date declare it. */
   numeric?: boolean | undefined;
   /** The quick-search text for a stored value; the default is `toText`. select declares the choice label. */
-  toSearchText?(value: TValue, options?: TOptions): string;
+  toSearchText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * Validation for every column of this type; same shape as {@link ColumnDef.validate}. Every
    * validation path (commit, paste, fill, updateCells, import) runs the function form first, then
@@ -359,7 +365,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
    * mailto only) before it renders or opens; a type cannot widen the allow-list. `url` declares
    * it; the `openLink` action (alt+Enter), Ctrl+click (Cmd+click on macOS), and middle-click open the safe href.
    */
-  href?(value: TValue, options?: TOptions): string | null;
+  href?: Method<(value: TValue, options?: TOptions) => string | null> | undefined;
   /** Filter capabilities for this type; each member falls back to the name-derived default when absent. */
   filter?: CellTypeFilter | undefined;
 };
@@ -386,7 +392,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    */
   accessorFn?: ((row: TData) => TValue) | undefined;
   /** Immutable write-back; defaults to spreading `accessorKey`. Required for writability when `accessorKey` is absent. */
-  setValue?(row: TData, value: TValue): TData;
+  setValue?: Method<(row: TData, value: TValue) => TData> | undefined;
   /**
    * Cell type registry key; default "text". A column without a `type` sorts with the numeric-aware
    * text compare that ignores case and accents, instead of the `text` type's `compare`.
@@ -461,7 +467,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * Display-only override that keeps the column's type pipeline; method-shorthand for the same bivariance reason as `validate`.
    * `props` is a {@link CellRenderProps}: `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
    */
-  renderCell?(props: CellRenderProps<TData, TValue>): ReactNode;
+  renderCell?: Method<(props: CellRenderProps<TData, TValue>) => ReactNode> | undefined;
   /**
    * Per-column cell class, merged via `cn()` after the built-in cell classes so it wins on
    * conflicting utilities. A plain string applies to every cell in the
@@ -609,7 +615,7 @@ export type GridCommand<TData = unknown> = {
   /** Runs the command when a bound key fires. */
   run(ctx: GridCommandCtx<TData>): void;
   /** Gate: return `false` to ignore the key entirely (no `preventDefault`, no `run`). */
-  when?(ctx: GridCommandCtx<TData>): boolean;
+  when?: Method<(ctx: GridCommandCtx<TData>) => boolean> | undefined;
   /**
    * When the command dispatches: `"grid"` (default) while no edit session is open; `"editing"`
    * while an edit session is open; `"always"` in both cases. The grid keeps its built-in bindings.

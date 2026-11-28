@@ -402,14 +402,7 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
 /** One spec entry as a `ContextMenuItem` (or `DropdownMenuItem`) node, with the disabled/tooltip gating the built-ins apply. */
 function surfaceItem(
   spec: Exclude<GridMenuItemSpec, { separator: true }>,
-  Item: (props: {
-    variant?: "default" | "destructive" | undefined;
-    disabled?: boolean | undefined;
-    "aria-disabled"?: boolean | undefined;
-    className?: string | undefined;
-    onClick?: (() => void) | undefined;
-    children?: ReactNode | undefined;
-  }) => ReactNode,
+  Item: typeof ContextMenuItem | typeof DropdownMenuItem,
 ): ReactNode {
   // Not the `disabled` prop when a tooltip is present: it sets `pointer-events-none`, which would
   // also block the tooltip's own hover detection. Visually disabled + click-guarded instead.

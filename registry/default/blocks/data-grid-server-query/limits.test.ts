@@ -13,6 +13,10 @@ describe("limits", () => {
     expect(resolveLimits({ maxSelectionIds: 5 }).maxSelectionIds).toBe(5);
   });
 
+  it("an undefined limit takes the default, like an omitted one", () => {
+    expect(resolveLimits({ maxPageSize: undefined, maxPivotColumns: undefined, maxCursorBytes: undefined })).toEqual(DEFAULT_LIMITS);
+  });
+
   it("mirrors the grid's group and pivot caps", () => {
     expect(DEFAULT_LIMITS.maxPivotColumns).toBe(MAX_PIVOT_COLUMNS);
     expect(DEFAULT_LIMITS.maxGroupLevels).toBe(MAX_GROUP_LEVELS);

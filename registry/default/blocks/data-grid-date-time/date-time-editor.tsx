@@ -157,7 +157,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
           <Calendar
             mode="single"
             selected={selected}
-            defaultMonth={selected}
+            {...(selected ? { defaultMonth: selected } : {})}
             onSelect={(date) => {
               if (!date || pending) return;
               setText((draft) => withPickedDay(draft, date));
