@@ -41,6 +41,8 @@ export type FitTexts = {
 export function predictFit(columnId: string, key: string, texts: FitTexts): Fit | null {
   const box = columnBoxes.get(columnId);
   if (!box) return null;
+  // a lone candidate always shows, shortened if it must, so no width decides its count
+  if (texts.labels.length <= 1) return { key, count: texts.labels.length, size: box.size };
   const gap = widths.get(box.font);
   const overflow = texts.more === "" ? 0 : widths.get(moreKey(box.font, texts.more));
   if (gap === undefined || overflow === undefined) return null;

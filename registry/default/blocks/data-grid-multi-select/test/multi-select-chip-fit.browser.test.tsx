@@ -276,6 +276,25 @@ describe("multiSelect chips fit the column", () => {
     await expectWholeChips(inNormalCase);
   });
 
+  it("measures no chip again for a lone shortened chip, whose count is always one", async () => {
+    const grid = () => (
+      <div style={{ width: 900, height: 300 }}>
+        <DataGrid defaultData={[{ id: "r1", tags: ["A very long label that no narrow column can show whole"] }]} columns={[{ ...columnsOf({ choices: ["A very long label that no narrow column can show whole"] })[0]!, id: "lone", width: 120 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>
+    );
+    const lone = () => [...document.querySelectorAll<HTMLElement>('[data-column-id="lone"] [data-slot="choice-chip"]')];
+    const first = await render(grid());
+    await frames();
+    await first.unmount();
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await render(grid());
+    await frames();
+    expect(lone()).toHaveLength(1);
+    expect(truncated(lone()[0]!)).toBe(true);
+    expect(chipRectReads(measured)).toBe(0);
+    measured.mockRestore();
+  });
+
   it("shows at most maxChips, also in a wide column", async () => {
     const { resize } = await setup({ choices: labels, maxChips: 2 });
     resize(800);
