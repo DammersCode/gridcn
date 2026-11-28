@@ -35,7 +35,7 @@ export const usersQuery = createPrismaGridQuery<User, { tenantId: number }>({
 ```ts title="app/api/grid/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
 import { getSession } from "./session";
-import { usersQuery } from "./users-query";
+import { usersQuery } from "../../../lib/users-query";
 
 export const POST = async (req: Request) => {
   const session = await getSession(req);
@@ -73,7 +73,7 @@ import { handleGridRequest, type ApplyChange } from "@/components/data-grid-serv
 import type { PrismaWhere } from "@/components/data-grid-server-query-prisma/data-grid-server-query-prisma";
 import { prisma } from "./db";
 import { getSession } from "./session";
-import { usersQuery } from "./users-query";
+import { usersQuery } from "../../../../lib/users-query";
 
 const apply: ApplyChange<PrismaWhere, { tenantId: number }> = (change) =>
   prisma.$transaction(async (tx) => {

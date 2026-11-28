@@ -48,11 +48,11 @@ A column with `serverOnly` is never selected, filtered, sorted, or searched for 
 
 ## Add the route [#route]
 
-`handleGridRequest` reads the body with a size cap, runs the query, and answers JSON. It passes `req.signal` to the query, which stops before it starts when the request is already aborted. A running statement is not cancelled, so set a `statement_timeout` in PostgreSQL. A refused request becomes a 400, 413, or 501 with an error code and no value. Any other error becomes a 500 with no message:
+`handleGridRequest` reads the body with a size cap, runs the query, and answers JSON. It passes `req.signal` to the query, which skips an aborted request. A running statement is not cancelled, so set a `statement_timeout` in PostgreSQL. A refused request becomes a 400, 413, or 501 with an error code and no value. Any other error becomes a 500 with no message, and `console.error` logs it:
 
 ```ts title="app/api/sales/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { salesQuery } from "./sales-query";
+import { salesQuery } from "../../../lib/sales-query";
 
 export const POST = (req: Request) =>
   handleGridRequest(req, salesQuery.fetchRows);
@@ -119,7 +119,7 @@ The route reads the session and passes it as `context`:
 ```ts title="app/api/sales/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
 import { getSession } from "./session";
-import { salesQuery } from "./scoped-sales-query";
+import { salesQuery } from "../../../lib/scoped-sales-query";
 
 export const POST = async (req: Request) => {
   const session = await getSession(req);
@@ -151,7 +151,7 @@ Values reach the database only as bound parameters. A column, an operator, and a
 
 ```ts title="app/api/sales/values/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { salesQuery } from "../sales-query";
+import { salesQuery } from "../../../../lib/sales-query";
 
 export const POST = (req: Request) =>
   handleGridRequest(req, salesQuery.filterValues);
