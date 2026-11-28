@@ -14,6 +14,7 @@ import {
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { computeHeaderRows } from "./columns/column-groups";
 import { readChipMetrics } from "./columns/measure-chips";
+import { canvasFont } from "./columns/measure-column-text";
 import { cn } from "@/lib/utils";
 import type { GetCellClassName, GetRowClassName } from "./types";
 import type { DataGridRootProps, EmptyStateReason } from "./root-props";
@@ -293,10 +294,10 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         treeToggleWidth: treeLead && treeToggle ? treeToggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(treeLead).marginInlineEnd) || 0) : undefined,
         detailToggleWidth: root.querySelector("[data-grid-detail-toggle]")?.getBoundingClientRect().width,
         groupToggleWidth: toggle?.parentElement ? toggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(toggle.parentElement).columnGap) || 0) : undefined,
-        cellFont: cellStyle.font,
+        cellFont: canvasFont(cellStyle),
         cellPadding: cell ? parseFloat(cellStyle.paddingLeft) + parseFloat(cellStyle.paddingRight) : undefined,
         chip: () => readChipMetrics(root),
-        headerFont: header ? getComputedStyle(header).font : "",
+        headerFont: header ? canvasFont(getComputedStyle(header)) : "",
         window: canvas
           ? {
               start: Number(canvas.dataset["gridWindowStart"] ?? 0),

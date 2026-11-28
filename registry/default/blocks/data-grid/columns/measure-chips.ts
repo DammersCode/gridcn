@@ -1,7 +1,7 @@
 import type { CellType } from "../types";
 import { CHOICE_CHIP_CLASS, CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS } from "../cell-types/choice-chip";
 import { toSafeText } from "../cell-types/safe-text";
-import { measureTextWidths } from "./measure-column-text";
+import { canvasFont, measureTextWidths } from "./measure-column-text";
 
 /** Hard cap on the chips measured for one value (a hostile `chips` result must not stall a pass). */
 const MAX_MEASURED_CHIPS = 100;
@@ -20,8 +20,6 @@ export type ChipMetrics = {
 };
 
 const px = (value: string) => Number.parseFloat(value) || 0;
-/** A canvas font from the longhands: the `font` shorthand reads as `""` for tabular digits. */
-const canvasFont = (style: CSSStyleDeclaration) => `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 
 /** Reads a hidden probe row under `root`, so the metrics follow the theme also while no chip cell is mounted. */
 export function readChipMetrics(root: HTMLElement): ChipMetrics {

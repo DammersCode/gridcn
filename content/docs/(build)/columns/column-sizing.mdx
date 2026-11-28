@@ -93,7 +93,7 @@ A double-click on the edge handle fits one column. The header menu of the [conte
 
 Autosize measures the display text of `sampleRows` rows, or the chips of a chip cell, such as `multiSelect` or a `select` choice with a colour. The rows are spread evenly across the sorted and filtered view. On a paged grid, the sample covers the shown page only. The pass adds the rows on screen and the last row. It also measures the header text, with room for the sort arrow, the menu button, and the filter button where the column shows them. The cell padding comes on top, and the result stays inside `minWidth` and `maxWidth`.
 
-A text longer than 1000 characters counts as 1000 characters. The pass measures the display text of the cell type. It does not measure the output of `renderCell`.
+A text longer than 1000 characters counts as 1000 characters. For other cells, the pass measures the display text of the cell type. It does not measure the output of `renderCell`.
 
 `actions.autosizeColumns(options)` runs the pass from code. It writes every changed width at once, fires `onColumnLayoutChange` once, and returns the measured widths. A pass that changes nothing fires nothing. Render the button below inside `DataGridProvider`:
 
