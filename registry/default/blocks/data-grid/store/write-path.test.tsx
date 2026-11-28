@@ -346,7 +346,7 @@ describe("duplicate row ids", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = mount({}, duplicates());
     m.edit("X");
-    act(() => m.state().actions.updateCells([{ rowId: "a", columnId: "name", value: "Y" }], { source: "api" }));
+    act(() => m.state().actions.updateCells([{ rowId: "a", columnId: "name", value: "Y" }], { source: "edit" }));
     expect(duplicateWarnings(warn)).toBe(1);
     expect(m.state().data.map((row) => (row as Row).name)).toEqual(["Y", "B", "A2"]);
     warn.mockRestore();
@@ -354,7 +354,7 @@ describe("duplicate row ids", () => {
 
   it("stays silent for unique ids and holes, and leaves a tree to its own warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const write = (m: ReturnType<typeof mount>, rowId: string) => act(() => void m.state().actions.updateCells([{ rowId, columnId: "name", value: "Y" }], { source: "api" }));
+    const write = (m: ReturnType<typeof mount>, rowId: string) => act(() => void m.state().actions.updateCells([{ rowId, columnId: "name", value: "Y" }], { source: "edit" }));
     write(mount({}, sparse()), "r0");
     write(mount({}), "a");
     write(mount({ getParentId: () => null } as Partial<DataGridSyncProps<Row>>, duplicates()), "a");

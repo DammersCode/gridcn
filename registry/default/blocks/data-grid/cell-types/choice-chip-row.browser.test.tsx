@@ -8,15 +8,15 @@ import "@/app/global.css";
 type Row = { id: string; flags: string[] };
 
 // An own chip type drawn as the docs say: only the row class around the chips.
-const flagsCellType: CellType = {
+const flagsCellType = {
   ...textCellType,
-  Cell: ({ value }) => (
+  Cell: ({ value }: { value: unknown }) => (
     <span className={CHOICE_CHIP_ROW_CLASS}>
       {(value as string[]).map((flag) => <ChoiceChip key={flag} label={flag} />)}
     </span>
   ),
-  chips: (value) => ({ labels: value as string[] }),
-};
+  chips: (value: unknown) => ({ labels: value as string[] }),
+} as unknown as CellType;
 
 const frames = async () => {
   for (let frame = 0; frame < 4; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
