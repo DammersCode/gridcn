@@ -102,6 +102,10 @@ describe("flex rounding", () => {
 });
 
 describe("flexShares", () => {
+  it("caps the server layout of a fractional maxWidth at the same whole pixel as the measured one", () => {
+    expect(flexShares([100], [1], [150.5])!.cap).toBe(50);
+  });
+
   const expectSameWidths = (base: number[], flexes: (number | undefined)[], maxWidths: number[]) => {
     const { shares, cap } = flexShares(base, flexes, maxWidths)!;
     const total = base.reduce((a, b) => a + b, 0);

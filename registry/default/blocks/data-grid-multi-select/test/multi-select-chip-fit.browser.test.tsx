@@ -167,6 +167,48 @@ describe("multiSelect chips fit the column", () => {
     expect(more()?.textContent).toBe(`+${labels.length - fitted}`);
   });
 
+  const mountGrid = (fontFamily?: string) =>
+    render(
+      <div style={{ width: 900, height: 300, fontFamily }}>
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 320 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+      </div>,
+    );
+
+  it("fits anew in a grid with another font, although the texts and the box size are the same", async () => {
+    const first = await mountGrid("sans-serif");
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    await first.unmount();
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await mountGrid("Courier New, monospace");
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(measured.mock.contexts.some((el) => (el as Element).matches('[data-slot="choice-chip"]'))).toBe(true);
+    measured.mockRestore();
+    await expectWholeChips(chips().length);
+  });
+
+  it("keeps no fit that it measured while a web font was still loading", async () => {
+    const status = vi.spyOn(document.fonts, "status", "get").mockReturnValue("loading");
+    const first = await mountGrid("serif");
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    await first.unmount();
+    status.mockRestore();
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    await mountGrid("serif");
+    await expect.poll(() => chips().length).toBeLessThan(labels.length);
+    expect(measured.mock.contexts.some((el) => (el as Element).matches('[data-slot="choice-chip"]'))).toBe(true);
+    measured.mockRestore();
+  });
+
+  it("reserves the +N text of the count that maxChips leaves hidden", async () => {
+    const moreCount = (count: number) => (count === 3 ? "and three more labels in this cell" : `+${count}`);
+    const { resize } = await setup({ choices: labels, maxChips: 2, labels: { moreCount } });
+    resize(270);
+    await expect.poll(() => Math.round(cell().getBoundingClientRect().width)).toBe(270);
+    for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect([chips().length, more()!.textContent, Math.max(0, Math.round(more()!.getBoundingClientRect().right - cell().getBoundingClientRect().right))]).toEqual([expect.any(Number), expect.any(String), 0]);
+  });
+
   it("shows at most maxChips, also in a wide column", async () => {
     const { resize } = await setup({ choices: labels, maxChips: 2 });
     resize(800);

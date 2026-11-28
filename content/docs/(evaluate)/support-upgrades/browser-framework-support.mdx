@@ -35,7 +35,7 @@ Each browser version is the first that has every feature the grid needs:
 | Safari | 16.4 or later | Tailwind CSS 4 builds its CSS for this version. |
 | Firefox | 128 or later | Tailwind CSS 4 builds its CSS for this version. |
 
-The server HTML sizes the flex columns with container query units, which these versions support. `data-grid-io` also calls `AbortSignal.any()` for an import, and for an export or a print with a `signal`.
+The server HTML sizes the flex columns with container query units, which these versions support. `data-grid-io` needs Safari 17.4: it calls `AbortSignal.any()` for an import, and for an export or a print with a `signal`.
 
 The browser suite runs real Chromium through Playwright. Firefox and Safari are outside the automated suite. Test your own flows in every engine you ship to.
 

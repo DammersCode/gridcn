@@ -40,6 +40,17 @@ describe("date editor", () => {
     expect([day("9")!.disabled, day("10")!.disabled, day("28")!.disabled, day("29")!.disabled]).toEqual([true, false, false, true]);
   });
 
+  it("commits no calendar day that typed text would refuse, such as with a min that is a date-time", async () => {
+    const bounded = defineColumns<Row>()([{ id: "joined", header: "Joined", accessorKey: "joined", type: "date", width: 200, options: { min: "2026-11-10T00:00:00.000Z" } }] as const);
+    const changes: (readonly Row[])[] = [];
+    await startEdit(bounded, (rows) => changes.push(rows));
+    const day = (n: string) => [...(editor()?.querySelectorAll<HTMLButtonElement>("[data-slot='calendar'] td:not([data-outside]) button") ?? [])].find((button) => button.textContent === n);
+    await expect.poll(() => day("9")).toBeDefined();
+    await userEvent.click(day("9")!);
+    for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(changes).toHaveLength(0);
+  });
+
   it("keeps the typed draft and the editor on Shift+Tab and then Tab", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit(columns, (rows) => changes.push(rows));

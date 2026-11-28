@@ -70,6 +70,14 @@ An import passes fewer options to `fromText` for some cells:
 |---|---|---|---|
 | <span id="import-format-options" />`fromText` on a column with a currency or percent `format`, for a cell that is not the file's own text | Gets all column options | Gets the options without `format` and `locale` | In a custom type, read the locale from your own option, such as `options.parseLocale`. Or keep the rows that your hook does not change. |
 
+## Column widths [#column-widths]
+
+Flex widths round in another way:
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="flex-width-rounding" />The spare pixel where the free width of flex columns does not divide evenly | Goes to the columns with the largest remainder | Follows the column edges, which stay within half a pixel of the exact share | Update a test or a visual snapshot of exact column widths. |
+
 ## Related
 
 - [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1)

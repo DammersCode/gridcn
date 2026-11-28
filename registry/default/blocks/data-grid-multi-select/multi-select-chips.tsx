@@ -23,7 +23,9 @@ export function MultiSelectChips({ value, options }: { value: unknown; options?:
   const moreCount = options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount;
   // the longest +N the cell can show, which the measuring pass reserves: a plural form may be longer for a smaller count
   const widest = candidates.reduce((longest, _, index) => {
-    const text = values.length > index ? moreCount(values.length - index) : "";
+    // the cell shows from 1 to all candidates
+    const hiddenCount = values.length - (index + 1);
+    const text = hiddenCount > 0 ? moreCount(hiddenCount) : "";
     return text.length > longest.length ? text : longest;
   }, "");
   // a new key renders every candidate again, and the layout effect trims them before the paint; it holds the texts, which set the widths

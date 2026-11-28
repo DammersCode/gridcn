@@ -41,7 +41,7 @@ export function flexShares(baseWidths: number[], flexes: (number | undefined)[],
     total += flex;
     count += 1;
     // the parallel arrays have one entry per column
-    if (Number.isFinite(maxWidths[i])) cap = maxWidths[i]! - baseWidths[i]!;
+    if (Number.isFinite(maxWidths[i])) cap = Math.floor(maxWidths[i]!) - baseWidths[i]!;
   }
   if (total === 0 || (count > 1 && Number.isFinite(cap))) return null;
   return { shares: flexes.map((flex) => (flex !== undefined && flex > 0 ? flex / total : 0)), cap };

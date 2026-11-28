@@ -15,7 +15,7 @@ export type MultiSelectLabels = {
 export type MultiSelectOptions = {
   /** Same shape as `select` choices, `color` included. The cell stores choice values. Pass a new array to change them. */
   choices: GridCellTypes["select"]["options"]["choices"];
-  /** The most chips a cell shows. Without it, the cell shows every chip that fits whole, then "+N". */
+  /** The most chips a cell shows, at most 20. Without it, the cell shows every chip that fits whole, then "+N". */
   maxChips?: number;
   labels?: Partial<MultiSelectLabels>;
 };

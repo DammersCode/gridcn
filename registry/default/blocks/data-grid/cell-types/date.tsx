@@ -287,7 +287,9 @@ function DateEditor({
               disabled={outsideRange(options)}
               onSelect={(date) => {
                 if (!date) return;
-                commitValue(localDateToIsoDatePart(date), { dx: 0, dy: 0 });
+                const day = localDateToIsoDatePart(date);
+                // a min or max that is no plain date disables no day, so the check of typed text decides here too
+                if (toIsoDatePart(day, options) !== null) commitValue(day, { dx: 0, dy: 0 });
               }}
             />
           </Suspense>

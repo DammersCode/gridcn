@@ -17,14 +17,19 @@ const fits = new Map<string, Fit>();
 export const cachedFit = (key: string): Fit | null => fits.get(key) ?? null;
 
 export function rememberFit(fit: Fit): void {
+  // a fit of the fallback font would outlive the web font that replaces it
+  if (typeof document !== "undefined" && document.fonts?.status === "loading") return;
   fits.delete(fit.key);
   fits.set(fit.key, fit);
   // a Map iterates in insertion order, so the first key is the oldest
   if (fits.size > MAX_CACHED_FITS) fits.delete(fits.keys().next().value!);
 }
 
-/** The box size a fit belongs to. */
-export const sizeOf = (element: Element) => `${element.clientWidth}x${element.clientHeight}`;
+/** The box size and font a fit belongs to: another font, as in a second grid or after a theme switch, gives other chip widths. */
+export function sizeOf(element: Element): string {
+  const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(element);
+  return `${element.clientWidth}x${element.clientHeight} ${fontWeight} ${fontSize} ${letterSpacing} ${fontFamily}`;
+}
 
 const sizeListeners = new WeakMap<Element, (size: string) => void>();
 let sizeObserver: ResizeObserver | undefined;
