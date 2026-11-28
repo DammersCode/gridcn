@@ -129,13 +129,18 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const [replacement, setReplacement] = useState("");
   const [searchOptions, setSearchOptions] = useState(() => api.store.getState().searchOptions);
   const [storedCursor, setCursor] = useState(0);
-  const cursor = Math.max(0, Math.min(storedCursor, matches.length - 1));
+  // The cursor follows its cell when a write adds or drops an earlier hit.
+  const [cursorHit, setCursorHit] = useState<{ rowId: string; columnId: string } | null>(null);
+  const followed = cursorHit === null ? -1 : matches.findIndex((m) => m.rowId === cursorHit.rowId && m.columnId === cursorHit.columnId);
+  if (followed !== -1 && followed !== storedCursor) setCursor(followed);
+  const cursor = Math.max(0, Math.min(followed === -1 ? storedCursor : followed, matches.length - 1));
   // restart at the first hit during render when the query changes; a data change keeps the position
   const queryKey = `${JSON.stringify(searchedText)}${searchOptions.matchCase}${searchOptions.wholeCell}`;
   const [lastQueryKey, setLastQueryKey] = useState(queryKey);
   if (lastQueryKey !== queryKey) {
     setLastQueryKey(queryKey);
     setCursor(0);
+    setCursorHit(null);
   }
   const [status, setStatus] = useState<Status>(null);
   const [position, setPosition] = useState<{ top: number; end: number; rtl: boolean }>({ top: 8, end: 8, rtl: false });
@@ -215,6 +220,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       const wrapped = ((index % list.length) + list.length) % list.length;
       setCursor(wrapped);
       let match = list[wrapped]!;
+      setCursorHit(match.rowId === undefined ? null : { rowId: match.rowId, columnId: match.columnId });
       // Opening the parents keeps the order of the hits, so the same index names the same hit.
       if (match.row < 0 && match.rowId !== undefined) {
         api.actions.reveal(match.rowId);

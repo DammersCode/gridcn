@@ -351,3 +351,34 @@ describe("DataGridSearch with controlled searchText", () => {
     vi.useRealTimers();
   });
 });
+
+describe("DataGridSearch after a stream write", () => {
+  it("keeps the counter and Next on the active hit when a write drops an earlier hit", () => {
+    vi.useFakeTimers();
+    const people: Row[] = [{ id: "r0", name: "Alice" }, { id: "r1", name: "Alina" }, { id: "r2", name: "Alma" }];
+    let api: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      api = useDataGridStoreApi();
+      return null;
+    }
+    render(
+      <DataGridProvider defaultData={people} columns={columns} getRowId={(r) => r.id}>
+        <Probe />
+        <DataGridSearch />
+        <DataGridRoot>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Search grid" }), { target: { value: "al" } });
+    act(() => void vi.advanceTimersByTime(200));
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(screen.getByText("2/3")).toBeInTheDocument();
+    act(() => void api!.getState().actions.updateCells([{ rowId: "r0", columnId: "name", value: "Bob" }], { source: "stream" }));
+    expect(screen.getByText("1/2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect({ counter: screen.getByText("2/2").textContent, active: api!.getState().activeCell }).toEqual({ counter: "2/2", active: { col: 0, row: 2 } });
+    vi.useRealTimers();
+  });
+});

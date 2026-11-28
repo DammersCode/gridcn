@@ -106,6 +106,7 @@ import { NO_STALE_ROWS, clearStaleRows } from "./server-stale";
 import { registerInternalActions } from "./internal-actions";
 import { createRowHeights } from "./row-heights";
 import { claimPluginAttachments, mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList } from "./plugins";
+import { cancelSearchScan } from "./search-after-write";
 import { createRowIndexCache, resolveCellRef, viewRowOfDataIndex } from "./row-index";
 import {
   EMPTY_SELECTION_STATE,
@@ -829,6 +830,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       _disposeWrites() {
         dataWrite.disposed = true;
         dataWrite.frame.cancel();
+        cancelSearchScan(dataWrite);
         dataWrite.abortConflicts?.();
         gates.abort();
         clearTimeout(flashSweepTimer);

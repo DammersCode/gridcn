@@ -78,6 +78,18 @@ async function search(find: string, replacement: string) {
 }
 
 describe("useDataGridFindReplace", () => {
+  it("keeps the position and Next on the current match when a stream write drops an earlier match", async () => {
+    const harness = setup({ rows: [{ id: "a", name: "foo one" }, { id: "b", name: "foo two" }, { id: "c", name: "foo three" }] });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(screen.getByRole("status").textContent).toBe("2 of 3 cells");
+    act(() => void harness.actions().updateCells([{ rowId: "a", columnId: "name", value: "bar" }], { source: "stream" }));
+    expect(screen.getByRole("status").textContent).toBe("1 of 2 cells");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect({ status: screen.getByRole("status").textContent, active: harness.activeCell() }).toEqual({ status: "2 of 2 cells", active: { col: 0, row: 2 } });
+  });
+
   it("opens the panel and shows the match position", async () => {
     const harness = setup();
     act(() => harness.findReplace().open("replace"));

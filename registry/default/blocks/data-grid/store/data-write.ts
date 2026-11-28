@@ -29,6 +29,7 @@ import { applyChange } from "../interaction/history";
 import { planBlockMove, planShiftMove, type RowMovePlan } from "../rows/plan-row-moves";
 import { createFrameTimer, type FrameTimer } from "./frame-timer";
 import { createEchoSequence, recordEmit, type EchoSequence } from "./echo-sequence";
+import { searchAfterBatch, searchAfterWrite, writtenRowsOf } from "./search-after-write";
 import { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRows } from "./deferred-rows";
 export { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRows };
 import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataIndex, touchesViewInputs, type RowIndexCache } from "./row-index";
@@ -233,7 +234,7 @@ export function reconcileAfterWrite(s: DataGridStoreState, nextData: readonly un
   return {
     ...groups,
     ...(viewStale === s.viewStale ? {} : { viewStale }),
-    ...computeSearchMatches(nextData, s.columns, s.viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId),
+    ...searchAfterWrite(s, nextData, writtenRowsOf(s, nextData, ops)),
   };
 }
 
@@ -931,8 +932,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       rememberDeferredRows(ctx, batch.touchedRows);
       // A pivot rebuild at the next frame replaces the cells; refreshing them first would paint a frame that matches neither state.
       const groups = reorder === "frame" && s.groupLayout?.pivot ? {} : refreshedGroups(s, nextData, batch.touchedRows, patches);
+      const search = searchAfterBatch(s, nextData, batch.touchedRows, get, set);
       writeThenEmit(ctx, s, nextData, change, () =>
-        set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups } : { data: nextData, cellErrors, ...stale, ...groups }),
+        set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search } : { data: nextData, cellErrors, ...stale, ...groups, ...search }),
       );
       if (reorder === "frame" && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(false));
       if (marks.touched && options?.reorder !== "never") ctx.reshape?.("stale");

@@ -79,7 +79,11 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   // the input value is decoupled from the store's debounced searchText, so typing never stalls.
   const input = useDebouncedInput(searchText, (text) => actions.setSearch(text), { delayMs: debounceMs ?? providerDebounceMs });
   const [storedIndex, setMatchIndex] = useState(0);
-  const matchIndex = Math.max(0, Math.min(storedIndex, matches.length - 1));
+  // The active hit follows its cell when a write adds or drops an earlier hit.
+  const [activeHit, setActiveHit] = useState<{ rowId: string; columnId: string } | null>(null);
+  const followed = activeHit === null ? -1 : matches.findIndex((m) => m.rowId === activeHit.rowId && m.columnId === activeHit.columnId);
+  if (followed !== -1 && followed !== storedIndex) setMatchIndex(followed);
+  const matchIndex = Math.max(0, Math.min(followed === -1 ? storedIndex : followed, matches.length - 1));
   const inputRef = useRef<HTMLInputElement | null>(null);
   const jumpOnCommitRef = useRef<string | null>(null);
 
@@ -90,6 +94,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   if (lastQueryKey !== queryKey) {
     setLastQueryKey(queryKey);
     setMatchIndex(0);
+    setActiveHit(null);
   }
 
   const focusInput = useCallback(() => {
@@ -120,6 +125,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
       const wrapped = ((index % searchMatches.length) + searchMatches.length) % searchMatches.length;
       setMatchIndex(wrapped);
       let match = searchMatches[wrapped]!; // wrapped is modulo'd into [0, searchMatches.length)
+      setActiveHit(match.rowId === undefined ? null : { rowId: match.rowId, columnId: match.columnId });
       // Opening the parents keeps the order of the hits, so the same index names the same hit.
       if (match.row < 0 && match.rowId !== undefined) {
         actions.reveal(match.rowId);
