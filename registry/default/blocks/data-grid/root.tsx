@@ -390,8 +390,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   visibleColumns.forEach((_, i) => {
     // Recomputed meaning: static parts only — the live scroll term is added in
     // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
-    viewportStyle[`--grid-pin-left-${i}`] = `${leftOffsets[i]}px`;
-    viewportStyle[`--grid-pin-right-${i}`] = `${rightOffsets[i]}px`;
+    viewportStyle[`--grid-pin-left-${i}`] = layout.unmeasuredCss?.pinLefts[i] ?? `${leftOffsets[i]}px`;
+    viewportStyle[`--grid-pin-right-${i}`] = layout.unmeasuredCss?.pinRights[i] ?? `${rightOffsets[i]}px`;
     viewportStyle[`--grid-track-left-${i}`] = layout.unmeasuredCss?.trackLefts[i] ?? `${lefts[i]}px`;
     viewportStyle[`--grid-track-right-${i}`] = layout.unmeasuredCss?.trackRights[i] ?? `${rights[i]}px`;
   });

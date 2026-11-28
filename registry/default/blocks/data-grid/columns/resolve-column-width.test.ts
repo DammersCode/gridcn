@@ -111,7 +111,7 @@ describe("flex rounding", () => {
 
 describe("flexShares", () => {
   const expectSameWidths = (base: number[], flexes: (number | undefined)[], maxWidths: number[]) => {
-    const { shares, cap } = flexShares(base, flexes, maxWidths, base.map((_, i) => (i === base.length - 1 ? "end" : undefined)))!;
+    const { shares, cap } = flexShares(base, flexes, maxWidths)!;
     const total = base.reduce((a, b) => a + b, 0);
     for (let available = 0; available <= 2000; available += 37) {
       const measured = distributeFlexWidths(base, flexes, maxWidths, available);
@@ -128,10 +128,9 @@ describe("flexShares", () => {
     expectSameWidths([100, 300, 80], [undefined, 1, undefined], [Infinity, 700, 90]);
   });
 
-  it("is null when no column grows, a growing column has a pin, or several grow and one has a maxWidth", () => {
-    expect(flexShares([100, 100], [undefined, 0], [Infinity, Infinity], [undefined, undefined])).toBeNull();
-    expect(flexShares([100, 100], [1, 1], [400, Infinity], [undefined, undefined])).toBeNull();
-    expect(flexShares([100, 100], [1, undefined], [Infinity, Infinity], ["start", undefined])).toBeNull();
-    expect(flexShares([100, 100], [1, undefined], [Infinity, 200], [undefined, "end"])).toEqual({ shares: [1, 0], cap: Infinity });
+  it("is null when no column grows, or several grow and one has a maxWidth", () => {
+    expect(flexShares([100, 100], [undefined, 0], [Infinity, Infinity])).toBeNull();
+    expect(flexShares([100, 100], [1, 1], [400, Infinity])).toBeNull();
+    expect(flexShares([100, 100], [1, undefined], [Infinity, 200])).toEqual({ shares: [1, 0], cap: Infinity });
   });
 });

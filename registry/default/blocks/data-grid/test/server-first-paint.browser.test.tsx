@@ -7,6 +7,7 @@ import type { ColumnDef } from "../types";
 import { DataGrid } from "../data-grid";
 import DataGridMasterDetailDemo from "@/registry/default/examples/data-grid-master-detail-demo";
 import DataGridTreeDataDemo from "@/registry/default/examples/data-grid-tree-data-demo";
+import DataGridI18nDemo from "@/registry/default/examples/data-grid-i18n-demo";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; kind: string; size: number; owner: string };
@@ -150,6 +151,18 @@ describe("server HTML and first paint match the measured grid", () => {
     await expectStableFirstPaint(grid(columns), "width: 500px");
   });
 
+  it("grows pinned flex columns on both sides and keeps the pinned columns after them in place, in both directions", async () => {
+    const columns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name", width: 100, flex: 1, pin: "start" },
+      { id: "owner", header: "Owner", accessorKey: "owner", width: 90, pin: "start" },
+      { id: "kind", header: "Kind", accessorKey: "kind", width: 100, flex: 2 },
+      { id: "size", header: "Size", accessorKey: "size", type: "number", width: 90, pin: "end" },
+      { id: "id", header: "Id", accessorKey: "id", width: 60, flex: 1, pin: "end" },
+    ];
+    await expectStableFirstPaint(grid(columns, { rowMarkers: "number" }), "width: 760px");
+    await expectStableFirstPaint(grid(columns, { dir: "rtl" }), "width: 760px");
+  });
+
   it("keeps the width of a grid in a shrink-to-fit parent", async () => {
     const columns: readonly ColumnDef<Row, unknown>[] = [
       { id: "name", header: "Name", accessorKey: "name", width: 220, flex: 1 },
@@ -182,8 +195,9 @@ describe("server HTML and first paint match the measured grid", () => {
     await expectStableFirstPaint(grid(columns, { detail: true }), "width: 600px");
   });
 
-  it("paints the tree data demo and the master-detail demo in their settled layout", async () => {
+  it("paints the tree data, master-detail, and i18n demos in their settled layout", async () => {
     await expectStableFirstPaint(<DataGridTreeDataDemo />, "width: 574px");
     await expectStableFirstPaint(<DataGridMasterDetailDemo />, "width: 574px");
+    await expectStableFirstPaint(<DataGridI18nDemo />, "width: 574px");
   });
 });
