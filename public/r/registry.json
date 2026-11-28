@@ -2658,6 +2658,26 @@
       ]
     },
     {
+      "name": "data-grid-number-format-demo",
+      "type": "registry:example",
+      "title": "Data Grid Number Format Demo",
+      "description": "A plain number, a euro price that reads its own pasted text, and a percent column edited in percentage points.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-number-format-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-number-format-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-date-picker-demo",
       "type": "registry:example",
       "title": "Data Grid Date Picker Demo",
