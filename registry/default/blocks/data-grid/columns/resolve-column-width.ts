@@ -26,19 +26,31 @@ export function clampColumnWidth(column: AnyColumnDef, width: number): number {
 }
 
 /**
- * Each column's share of the leftover space, so `base + share * leftover` matches {@link distributeFlexWidths}
- * up to its whole-px rounding: lets CSS grow the flex columns before the viewport is measured. Null when no
- * column grows, or when CSS cannot follow the result: a growing column with a finite `maxWidth` or a pin.
+ * Each column's share of the growth, so `base + share * min(cap, leftover)` matches {@link distributeFlexWidths}
+ * up to its whole-px rounding: lets CSS grow the flex columns before the viewport is measured. `cap` is the room
+ * of a single growing column below its `maxWidth`. Null when no column grows, or when CSS cannot follow the
+ * result: a growing column with a pin, or a `maxWidth` among several growing columns (a capped share moves on).
  */
-export function flexShares(flexes: (number | undefined)[], maxWidths: number[], pins: (AnyColumnDef["pin"] | undefined)[]): number[] | null {
+export function flexShares(
+  baseWidths: number[],
+  flexes: (number | undefined)[],
+  maxWidths: number[],
+  pins: (AnyColumnDef["pin"] | undefined)[],
+): { shares: number[]; cap: number } | null {
   let total = 0;
+  let count = 0;
+  let cap = Number.POSITIVE_INFINITY;
   for (let i = 0; i < flexes.length; i++) {
     const flex = flexes[i];
     if (flex === undefined || flex <= 0) continue;
-    if (Number.isFinite(maxWidths[i]) || pins[i]) return null;
+    if (pins[i]) return null;
     total += flex;
+    count += 1;
+    // the parallel arrays have one entry per column
+    if (Number.isFinite(maxWidths[i])) cap = maxWidths[i]! - baseWidths[i]!;
   }
-  return total > 0 ? flexes.map((flex) => (flex !== undefined && flex > 0 ? flex / total : 0)) : null;
+  if (total === 0 || (count > 1 && Number.isFinite(cap))) return null;
+  return { shares: flexes.map((flex) => (flex !== undefined && flex > 0 ? flex / total : 0)), cap };
 }
 
 /**
@@ -86,7 +98,7 @@ export function distributeFlexWidths(
     active = stillActive;
   }
 
-  // Largest-remainder rounding so the sum matches `available` exactly (templates are whole px).
+  // Largest-remainder rounding to whole px (templates are whole px): the sum matches `available` unless the caps leave space free.
   const widths = baseWidths.slice();
   for (const i of flexIndices) widths[i] = exact[i]!;
   const floors = widths.map(Math.floor);
@@ -95,6 +107,8 @@ export function distributeFlexWidths(
   const result = floors.slice();
   for (const { i } of order) {
     if (remainder <= 0) break;
+    // a column at its cap leaves the remainder free, as distribution did
+    if (result[i]! + 1 > maxWidths[i]!) continue;
     result[i]! += 1;
     remainder -= 1;
   }

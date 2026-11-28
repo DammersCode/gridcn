@@ -5,6 +5,8 @@ import { flushSync } from "react-dom";
 import type { ReactElement, ReactNode } from "react";
 import type { ColumnDef } from "../types";
 import { DataGrid } from "../data-grid";
+import DataGridMasterDetailDemo from "@/registry/default/examples/data-grid-master-detail-demo";
+import DataGridTreeDataDemo from "@/registry/default/examples/data-grid-tree-data-demo";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; kind: string; size: number; owner: string };
@@ -17,7 +19,7 @@ const nestedColumns: readonly ColumnDef<Row, unknown>[] = [
   { id: "size", header: "Size", accessorKey: "size", type: "number", width: 100 },
 ];
 
-/** Edges of every header cell, body cell of the first rows, detail panel, and first data row, relative to the outer grid root. */
+/** Edges of every visible header cell, body cell of the first rows, detail panel, and first data row, relative to the outer grid root. */
 function sample(host: HTMLElement): string[] {
   const root = host.querySelector<HTMLElement>('[role="grid"],[role="treegrid"]')!;
   const origin = root.getBoundingClientRect();
@@ -25,7 +27,12 @@ function sample(host: HTMLElement): string[] {
     const r = el.getBoundingClientRect();
     return [r.left - origin.left, r.top - origin.top, r.width, r.height];
   };
-  const cells = [...root.querySelectorAll('[role="columnheader"], [role="row"][data-grid-row-index="0"] > [role="gridcell"], [role="row"][data-grid-row-index="1"] > [role="gridcell"]')];
+  // The server HTML renders a wider column window than the measured grid; cells past the visible width are clipped
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.right > origin.left + root.clientLeft && r.left < origin.left + root.clientLeft + root.clientWidth;
+  };
+  const cells = [...root.querySelectorAll('[role="columnheader"], [role="row"][data-grid-row-index="0"] > [role="gridcell"], [role="row"][data-grid-row-index="1"] > [role="gridcell"]')].filter(visible);
   const out = cells.map((el) => `${el.getAttribute("role")}:${(el.textContent ?? "").slice(0, 12)} ${edges(el).join(",")}`);
   const panel = root.querySelector("[data-grid-detail-panel]");
   if (panel) out.push(`panel ${edges(panel).join(",")} ${(panel.textContent ?? "").slice(0, 30)}`);
@@ -58,6 +65,8 @@ async function expectStableFirstPaint(element: ReactElement, hostStyle: string):
   document.body.appendChild(host);
   const frames = [sample(host)];
   const onRecoverableError = vi.fn();
+  // React reports a style or attribute mismatch of hydration through console.error
+  const consoleError = vi.spyOn(console, "error");
   let root!: ReturnType<typeof hydrateRoot>;
   flushSync(() => {
     root = hydrateRoot(host, element, { onRecoverableError });
@@ -69,8 +78,10 @@ async function expectStableFirstPaint(element: ReactElement, hostStyle: string):
   const settled = sample(host);
   try {
     expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
     frames.forEach((frame, i) => expectSameLayout(frame, settled, i === 0 ? "server HTML" : `frame ${i}`));
   } finally {
+    consoleError.mockRestore();
     root.unmount();
     host.remove();
   }
@@ -121,6 +132,15 @@ describe("server HTML and first paint match the measured grid", () => {
     await expectStableFirstPaint(grid(columns, { dir: "rtl" }), "width: 700px");
   });
 
+  it("stops one flex column at its maxWidth and keeps a pinned-end column at the content end", async () => {
+    const columns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name", width: 220, flex: 1, maxWidth: 300 },
+      { id: "kind", header: "Kind", accessorKey: "kind", width: 90 },
+      { id: "size", header: "Size", accessorKey: "size", type: "number", width: 110, pin: "end" },
+    ];
+    await expectStableFirstPaint(grid(columns), "width: 640px");
+  });
+
   it("keeps a pinned-end column at the viewport edge when the columns overflow", async () => {
     const columns: readonly ColumnDef<Row, unknown>[] = [
       { id: "name", header: "Name", accessorKey: "name", width: 300 },
@@ -145,5 +165,10 @@ describe("server HTML and first paint match the measured grid", () => {
       { id: "size", header: "Size", accessorKey: "size", type: "number", width: 300 },
     ];
     await expectStableFirstPaint(grid(columns, { detail: true }), "width: 600px");
+  });
+
+  it("paints the tree data demo and the master-detail demo in their settled layout", async () => {
+    await expectStableFirstPaint(<DataGridTreeDataDemo />, "width: 574px");
+    await expectStableFirstPaint(<DataGridMasterDetailDemo />, "width: 574px");
   });
 });

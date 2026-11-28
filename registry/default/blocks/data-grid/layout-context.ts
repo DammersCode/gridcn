@@ -53,9 +53,11 @@ export type GridColumnLayout = {
 };
 
 /** The template and track edges as CSS that grows each column by its share of the leftover client width. */
-function unmeasuredFlexLayout(widths: number[], shares: number[], markerWidth: number): { template: string; css: NonNullable<GridColumnLayout["unmeasuredCss"]> } {
+function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: number[]; cap: number }, markerWidth: number): { template: string; css: NonNullable<GridColumnLayout["unmeasuredCss"]> } {
   const total = widths.reduce((a, b) => a + b, 0) + markerWidth;
-  const length = (px: number, share: number) => (share === 0 ? `${px}px` : `calc(${px}px + max(0px, 100cqi - ${total}px) * ${share})`);
+  const leftover = `max(0px, 100cqi - ${total}px)`;
+  const growth = Number.isFinite(cap) ? `min(${cap}px, ${leftover})` : leftover;
+  const length = (px: number, share: number) => (share === 0 ? `${px}px` : `calc(${px}px + ${growth} * ${share})`);
   const lefts = trackLefts(widths);
   const shareLefts = trackLefts(shares);
   // shares, lefts, and shareLefts have one entry per column
@@ -65,7 +67,8 @@ function unmeasuredFlexLayout(widths: number[], shares: number[], markerWidth: n
     css: {
       trackLefts: lefts.map((left, i) => length(left + markerWidth, shareLefts[i]!)),
       trackRights: lefts.map((left, i) => length(left + markerWidth + widths[i]!, shareLefts[i]! + shares[i]!)),
-      contentWidth: `max(100cqi, ${total}px)`,
+      // the shares sum to 1
+      contentWidth: length(total, 1),
     },
   };
 }
@@ -90,8 +93,8 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
     const widths = distributeFlexWidths(baseWidths, flexes, maxWidths, Math.max(0, availableWidth - mWidth));
     const pins = columns.map((c) => c.pin);
     const lefts = trackLefts(widths).map((l) => l + mWidth);
-    const shares = availableWidth > 0 ? null : flexShares(flexes, maxWidths, pins);
-    const unmeasured = shares && unmeasuredFlexLayout(widths, shares, mWidth);
+    const growth = availableWidth > 0 ? null : flexShares(baseWidths, flexes, maxWidths, pins);
+    const unmeasured = growth && unmeasuredFlexLayout(widths, growth, mWidth);
     const dataTemplate = encodeTemplate(widths);
     return {
       template: unmeasured?.template ?? (mWidth > 0 ? `${mWidth}px ${dataTemplate}` : dataTemplate),
