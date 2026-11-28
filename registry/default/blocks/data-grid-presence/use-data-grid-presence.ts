@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridRowIdToViewRow, useDataGridVisibleColumns, type DataGridPlugin, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev, useDataGridStoreApi, viewRowsMoved, visibleColumnsMoved } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isDev, isThenable, useDataGridStoreApi, viewRowsMoved, visibleColumnsMoved } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   createPresenceStore,
   isRowIdPresenceHighlight,
@@ -120,10 +120,12 @@ function createPresenceOverlay(
   };
   const reportedExcess = new Map<string, string>();
   const callExcessRects = (ctx: ExcessRectsContext): void => {
+    const report = (error: unknown) => console.error("[data-grid-presence] onExcessRects threw", error);
     try {
-      onExcessRectsRef.current?.(ctx);
+      const result: unknown = onExcessRectsRef.current?.(ctx);
+      if (isThenable(result)) void result.then(undefined, report);
     } catch (error) {
-      console.error("[data-grid-presence] onExcessRects threw", error);
+      report(error);
     }
   };
   const warnExcessRects = (entry: RowIdRangePresenceHighlight, kept: number, total: number): void => {

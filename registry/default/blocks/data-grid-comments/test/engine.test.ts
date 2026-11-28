@@ -679,3 +679,14 @@ describe("stale rejection warning", () => {
     expect(await editStale({ fetchComments: async () => [] })).toBe(0);
   });
 });
+
+describe("consumer callbacks", () => {
+  it("sends a rejecting onLocalChange to console.error, like its throw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = make({ onLocalChange: () => Promise.reject(new Error("consumer bug")) });
+    await h.engine.create({ rowId: "r1", columnId: "name", text: "hi" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(error).toHaveBeenCalledWith("[data-grid-comments] a callback threw", expect.objectContaining({ message: "consumer bug" }));
+    error.mockRestore();
+  });
+});

@@ -632,6 +632,21 @@ describe("empty state", () => {
     await expect.element(page.getByText("Nothing here yet")).toBeInTheDocument();
   });
 
+  it("a button in a custom emptyState gets the pointer and its click", async () => {
+    const onClick = vi.fn();
+    await render(
+      <div style={{ height: 400 }}>
+        <DataGrid data={makeRows(0)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" emptyState={<button type="button" onClick={onClick}>Clear filters</button>} />
+      </div>,
+    );
+    const button = page.getByRole("button", { name: "Clear filters" });
+    await expect.element(button).toBeInTheDocument();
+    const rect = button.element().getBoundingClientRect();
+    expect(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)).toBe(button.element());
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it("the emptyState prop still wins even when a labels override is also present", async () => {
     await render(
       <div style={{ height: 400 }}>

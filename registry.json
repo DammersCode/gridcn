@@ -1098,6 +1098,11 @@
                "target": "components/data-grid/store/validate-gate.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/verdict-hold.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/verdict-hold.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/server-spec-warning.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/server-spec-warning.ts"

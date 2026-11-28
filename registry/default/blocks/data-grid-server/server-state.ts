@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DataGridPlugin, FilterNode, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { EMPTY_SERVER_SPEC, isDev, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { EMPTY_SERVER_SPEC, isDev, isThenable, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
 
 /** The request state every mode of `useDataGridServerRows` returns. */
@@ -71,11 +71,13 @@ export function handOffResult<TResult extends EngineResult>(shown: TResult, requ
 }
 
 /** Runs a consumer callback so that a throw cannot break the caller's bookkeeping. */
-export function isolate(label: string, call: () => void) {
+export function isolate(label: string, call: () => unknown) {
+  const report = (error: unknown) => console.error(`[data-grid-server] ${label} threw`, error);
   try {
-    call();
+    const result = call();
+    if (isThenable(result)) void result.then(undefined, report);
   } catch (error) {
-    console.error(`[data-grid-server] ${label} threw`, error);
+    report(error);
   }
 }
 

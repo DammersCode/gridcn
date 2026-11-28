@@ -32,7 +32,8 @@ export type RowIndexCache = {
   rebase(nextData: readonly unknown[]): void;
 };
 
-export function createRowIndexCache(): RowIndexCache {
+/** `onDuplicate` runs for each row whose id an earlier row of the same build already took. */
+export function createRowIndexCache(onDuplicate?: (rowId: string) => void): RowIndexCache {
   let cachedData: readonly unknown[] | null = null;
   let cachedMap: ReadonlyMap<string, number> | null = null;
   return {
@@ -42,6 +43,7 @@ export function createRowIndexCache(): RowIndexCache {
       for (let i = 0; i < data.length; i++) {
         const rowId = getRowId(data[i], i);
         if (!map.has(rowId)) map.set(rowId, i);
+        else onDuplicate?.(rowId);
       }
       cachedData = data;
       cachedMap = map;

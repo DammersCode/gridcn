@@ -117,11 +117,15 @@ function createWarnOnce(): (key: string, message: string) => void {
   };
 }
 
-function callSafely(fn: () => void): void {
-  try {
-    fn();
-  } catch (error) {
+function callSafely(fn: () => unknown): void {
+  const report = (error: unknown) => {
     if (isDev()) console.error("[data-grid-comments] a callback threw", error);
+  };
+  try {
+    const result = fn();
+    if (isThenable(result)) void result.then(undefined, report);
+  } catch (error) {
+    report(error);
   }
 }
 

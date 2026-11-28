@@ -3,7 +3,7 @@ import type { ViewCoord, CellType, DataChange, DataOp } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import { isDev, warnDev } from "../is-dev";
 import { isStandardSchema, runValidateSync, type ValidateResult } from "../validation/validate-cell";
-import { runValidateBatch, type ValidateBatchItem } from "../validation/validate-batch";
+import { runValidateBatch, runValidateSettled, type ValidateBatchItem } from "../validation/validate-batch";
 import { cellErrorKey, isColumnReadOnly } from "./compute";
 import { resolveColumnValidate } from "../cell-types/capabilities";
 import type { GateContext } from "./gate-signal";
@@ -18,7 +18,8 @@ import { dataIndexAt } from "./view-rows";
 export type CommitResult =
   | { data: readonly unknown[]; change: DataChange<unknown>; warnings?: readonly CellErrorEntry[] }
   | { error: string }
-  | { noop: true; warnings?: readonly CellErrorEntry[] };
+  | { noop: true; warnings?: readonly CellErrorEntry[] }
+  | { pending: Promise<ValidateResult> };
 
 /** Per-row accumulator: the row as edited so far, plus its per-column cell deltas (columnId -> entry). */
 export type RowEdit = { row: unknown; cells: Map<string, { columnId: string; value: unknown; prev: unknown }> };
@@ -187,22 +188,22 @@ export function warnFlagsForOps(s: DataGridStoreState, ops: readonly DataOp<unkn
 
 /**
  * Shared value-write path for both `commitCellEdit` (editing session) and `commitCellValue` (direct
- * write, e.g. checkbox toggle). `value` may already be schema-validated+transformed (the async
- * editor-commit layer passes `result.value`, having awaited the schema itself) — this still
- * re-runs `validate` (cheap, idempotent for a well-behaved schema) so the sync/function-form path
- * is unchanged and a direct `commitCellValue` call always gets checked.
+ * write, e.g. checkbox toggle). It runs `validate` unless `verdict` carries an answer already
+ * awaited for `value`; a schema that answers with a promise returns `pending`, and the caller
+ * calls again with the settled verdict.
  *
  * `validationMode: "warn"` columns commit a rejected value (raw — a rejection carries no transformed
  * value) and report it in `warnings` so the store can flag the cell in `cellErrors`; a validator
- * that threw blocks there too. `rejection` is the async layer's awaited schema rejection, which the
- * sync re-run here cannot see (a schema Promise passes `runValidateSync` untouched).
+ * that threw or rejected blocks there too.
  */
-export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: unknown, rejection?: string): CommitResult {
+export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: unknown, verdict?: ValidateResult): CommitResult {
   const target = resolveEditTarget(s, coord);
   if (!target) return { noop: true };
   const { column, dataRowIndex, row, cellType } = target;
   if (isColumnReadOnly(column, row)) return { noop: true };
-  const validated = runValidateSync(resolveColumnValidate(column, cellType), value, row, validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }]).get(column.id));
+  const validate = resolveColumnValidate(column, cellType);
+  const validated = verdict ?? runValidateSettled({ validate, value, row, ctx: typeof validate === "function" ? validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }]).get(column.id) : undefined });
+  if (validated instanceof Promise) return { pending: validated };
   let nextValue: unknown;
   let warning: string | undefined;
   if ("error" in validated) {
@@ -211,7 +212,6 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
     warning = validated.error;
   } else {
     nextValue = validated.value;
-    if (rejection !== undefined && column.validationMode === "warn") warning = rejection;
   }
   const prevValue = getCellValue(row, column);
   if (sameCellValue(cellType, column, prevValue, nextValue)) {

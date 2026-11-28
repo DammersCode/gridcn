@@ -588,6 +588,26 @@ describe("pasteText", () => {
     });
   });
 
+  it.each([
+    ["throws", () => { throw new Error("schema failed"); }],
+    ["rejects", () => Promise.reject(new Error("schema failed"))],
+  ])("refuses a pasted cell whose schema %s", async (_name, validate) => {
+    const failingColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number", validate: { "~standard": { version: 1, vendor: "mock", validate } } as never },
+    ];
+    const s = fakeState({ selection: selectCellPure({ col: 0, row: 0 }), visibleColumns: failingColumns as unknown as DataGridStoreState["visibleColumns"] });
+    const actions = fakeActions();
+    expect(pasteText(s, actions, "x\t-5", undefined, { getState: () => s })).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(actions.applyCellUpdates).toHaveBeenCalledWith(
+      [expect.objectContaining({ columnId: "name", value: "x" })],
+      "paste",
+      [{ rowId: "1", viewRowIndex: 0, columnId: "qty", value: -5, message: "schema failed" }],
+      [],
+    );
+  });
+
   it("does not fire onValidationError when every pasted cell passes", () => {
     const onValidationError = vi.fn();
     const s = fakeState({

@@ -397,6 +397,16 @@ describe("buildImportedRows with an async schema", () => {
     ]);
     expect(rejected).toEqual([{ rowIndex: 0, importColumnIndex: 1, gridColumnId: "age", message: expect.any(String) }]);
   });
+
+  it.each([
+    ["throws", () => { throw new Error("schema failed"); }],
+    ["rejects", () => Promise.reject(new Error("schema failed"))],
+  ])("clears the value of a schema that %s and reports it", async (_name, validate) => {
+    const columns = asyncColumns().map((column) => (column.id === "age" ? { ...column, validate: { "~standard": { version: 1, vendor: "mock", validate } } as never } : column));
+    const { rows, rejected } = await buildImportedRowsRaw<Row>({ ...options([["Alice", "30"]]), columns });
+    expect(rows).toEqual([{ id: "row-0", name: "Alice", age: null }]);
+    expect(rejected).toEqual([{ rowIndex: 0, importColumnIndex: 1, gridColumnId: "age", message: "schema failed" }]);
+  });
 });
 
 /** Regression for B5(a): writeCells merges same-row accessorKey writes into one spread instead of one per cell. */

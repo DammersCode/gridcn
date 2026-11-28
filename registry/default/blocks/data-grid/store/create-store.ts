@@ -350,7 +350,10 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     warnDev(`checkedRowsLifetime="across-filters" falls back to "until-cleared" ${reason}`);
   };
   // `rowId -> dataIndex` for updateCells: row moves invalidate it, value patches keep it warm.
-  const rowIndexCache = createRowIndexCache();
+  // A tree warns on its own duplicate ids; the store is not readable until createStore returns.
+  let isTree = () => init.getParentId !== undefined;
+  const warnDuplicateRowId = (rowId: string) => isTree() || warnStoreOnce("duplicate row id", `getRowId returned the same id "${rowId}" for more than one row, so a write by that id changes only the first of those rows. Return a unique id for every row.`);
+  const rowIndexCache = createRowIndexCache(isDev() ? warnDuplicateRowId : undefined);
   const announceChecked = (s: DataGridStoreState, next: Parameters<typeof checkedChange>[1]) =>
     checkedChange(s, next, () => rowIndexCache.resolve(s.data, s.getRowId));
   const flashExpiry = new Map<string, number>();
@@ -367,10 +370,12 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     aborted: (gate, reason) => {
       const onGateAborted = store.getState().onGateAborted;
       if (onGateAborted) {
+        const report = (error: unknown) => console.error("[data-grid] onGateAborted threw:", error);
         try {
-          onGateAborted({ gate, reason });
+          const result: unknown = onGateAborted({ gate, reason });
+          if (isThenable(result)) void result.then(undefined, report);
         } catch (error) {
-          console.error("[data-grid] onGateAborted threw:", error);
+          report(error);
         }
       }
     },
@@ -722,9 +727,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           const value = getCellValue<unknown, typeof fresh.column>(fresh.row, fresh.column);
           const committed = _commitActivation(at, activate(value, fresh.column.options));
           const onEditEnd = now.onEditEnd;
-          if (committed === null || !onEditEnd) return;
+          if (!onEditEnd) return;
           const ended = { rowId: now.getRowId(fresh.row, fresh.dataRowIndex), columnId: fresh.column.id, viewRowIndex: at.row, viewColumnIndex: at.col };
-          emitAfterWrites(dataWrite, () => onEditEnd({ ...ended, result: committed ? "commit" : "rejected" }));
+          const report = (result: boolean | null) => {
+            if (result !== null) emitAfterWrites(dataWrite, () => onEditEnd({ ...ended, result: result ? "commit" : "rejected" }));
+          };
+          if (committed instanceof Promise) void committed.then(report);
+          else report(committed);
         });
       },
       _armRowDragAnchor(index) {
@@ -1367,9 +1376,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           if (!s.pageSizeControlled || !s.pageControlled) {
             set((s2) => rebuildPageView(s2, s2.pageControlled ? s2.page : 1, s2.pageSizeControlled ? s2.pageSize : null));
           }
-          emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(null), () => {
-            if (s.page !== 1) s.onPageChange?.(1);
-          });
+          emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(null), () => s.page !== 1 && s.onPageChange?.(1));
           return;
         }
         if (!Number.isFinite(pageSize) || pageSize < 1) return;
@@ -1380,9 +1387,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.pageSizeControlled || !s.pageControlled) {
           set((s2) => rebuildPageView(s2, s2.pageControlled ? s2.page : page, s2.pageSizeControlled ? s2.pageSize : size));
         }
-        emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(size), () => {
-          if (page !== s.page) s.onPageChange?.(page);
-        });
+        emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(size), () => page !== s.page && s.onPageChange?.(page));
       },
       setSorts(sorts) {
         commitSorts(get(), sorts);
@@ -1409,9 +1414,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             };
           });
         }
-        emitAfterWrites(dataWrite, () => s.onFilterChange?.(withIds), () => {
-          if (resetPage) s.onPageChange?.(1);
-        });
+        emitAfterWrites(dataWrite, () => s.onFilterChange?.(withIds), () => resetPage && s.onPageChange?.(1));
       },
       setFilterJoin(join) {
         const s = get();
@@ -1434,9 +1437,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             };
           });
         }
-        emitAfterWrites(dataWrite, () => s.onFilterJoinChange?.(next), () => {
-          if (resetPage) s.onPageChange?.(1);
-        });
+        emitAfterWrites(dataWrite, () => s.onFilterJoinChange?.(next), () => resetPage && s.onPageChange?.(1));
       },
       setSearch(text, options) {
         const s = get();
@@ -1558,5 +1559,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const loaded = loadedRowCount(view, state.data);
     store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "results", loaded, loaded < view.length) });
   });
+  isTree = () => store.getState().getParentId !== undefined;
   return store;
 }

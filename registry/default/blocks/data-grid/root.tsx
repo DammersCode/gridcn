@@ -547,7 +547,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
               {rowCount === 0 && !loading && !hasError && (
                 <div
                   data-grid-empty-state=""
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground *:pointer-events-auto"
                   style={{ insetBlockStart: effectiveHeaderHeight }}
                 >
                   {(typeof emptyState === "function"

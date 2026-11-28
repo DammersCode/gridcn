@@ -69,7 +69,7 @@ describe("useAsyncValidate", () => {
     });
 
     expect(result.current.pending).toBe(false);
-    expect(actions._commitCellEdit).toHaveBeenCalledWith(10, { dx: 0, dy: 1 });
+    expect(actions._commitCellEdit).toHaveBeenCalledWith(10, { dx: 0, dy: 1 }, { value: 10 });
     expect(actions._setEditingError).not.toHaveBeenCalled();
   });
 
@@ -114,7 +114,7 @@ describe("useAsyncValidate", () => {
 
     // the raw value (NOT a schema-transformed one — a rejection carries none) commits, flagged
     expect(result.current.pending).toBe(false);
-    expect(actions._commitCellEdit).toHaveBeenCalledWith(5, { dx: 0, dy: 1 }, "soft fail");
+    expect(actions._commitCellEdit).toHaveBeenCalledWith(5, { dx: 0, dy: 1 }, { error: "soft fail" });
     expect(actions._setEditingError).not.toHaveBeenCalled();
   });
 
@@ -169,7 +169,7 @@ describe("useAsyncValidate", () => {
       await Promise.resolve();
     });
     expect(actions._commitCellEdit).toHaveBeenCalledTimes(1);
-    expect(actions._commitCellEdit).toHaveBeenCalledWith(222, { dx: 1, dy: 0 });
+    expect(actions._commitCellEdit).toHaveBeenCalledWith(222, { dx: 1, dy: 0 }, { value: 222 });
   });
 
   it("a synchronously throwing validator rejects the edit with its message, never commits", () => {

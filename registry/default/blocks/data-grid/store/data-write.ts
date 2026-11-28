@@ -1,4 +1,6 @@
 import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, remapRowChannel, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
+import type { ValidateResult } from "../validation/validate-cell";
+import { createVerdictHold } from "./verdict-hold";
 import {
   computeCellPatchBatch,
   computeCommit,
@@ -20,7 +22,7 @@ import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
 import type { GateRun, GateTracker } from "./gate-signal";
 import { createSaveTracker } from "./save-tracker";
-import { reportCallbackError, type SaveAck } from "./write-ack";
+import { callIsolated, type SaveAck } from "./write-ack";
 import { withMoveNeighbors } from "./move-neighbors";
 import { NO_REMEMBERED_ROWS, withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { applyChange } from "../interaction/history";
@@ -86,7 +88,7 @@ export type DataWriteContext = {
   /** Dev-warns at most once per grid that a write reached controlled `data` with no `onDataChange` or `onSave`. */
   warnedUnreceivedWrite: boolean;
   /** `onDataChange` calls waiting for the outermost write to return; see {@link writeThenEmit}. */
-  pendingEmits: (() => void)[];
+  pendingEmits: (() => unknown)[];
   /** How many {@link writeThenEmit} writes are running, nested through store subscribers. */
   writeDepth: number;
   /** The grid's imperative handle, handed to plugin `onDataChange` observers; set at store creation, before any write can run. */
@@ -153,11 +155,7 @@ export function writeThenEmit(
   const observers = s.plugins.observers;
   const pluginApi = ctx.pluginApi;
   ctx.pendingEmits.push(() => {
-    try {
-      onDataChange?.(next, change);
-    } catch (error) {
-      reportCallbackError("onDataChange threw:", error);
-    }
+    callIsolated("onDataChange threw:", () => onDataChange?.(next, change));
     if (onSave) {
       const controller = new AbortController();
       try {
@@ -169,13 +167,7 @@ export function writeThenEmit(
     }
     if (observers.length > 0 && pluginApi) {
       const observerCtx = { api: pluginApi };
-      for (const observer of observers) {
-        try {
-          observer(next, change, observerCtx);
-        } catch (error) {
-          reportCallbackError("a plugin onDataChange observer threw; the change was applied and the remaining observers still run", error);
-        }
-      }
+      for (const observer of observers) callIsolated("a plugin onDataChange observer threw; the change was applied and the remaining observers still run", () => observer(next, change, observerCtx));
     }
   });
   ctx.writeDepth += 1;
@@ -188,12 +180,8 @@ export function writeThenEmit(
 }
 
 /** Runs a store listener's consumer callback; a throw logs, since a throw inside a store listener skips the store's other listeners. */
-export function emitFromListener(label: string, emit: () => void): void {
-  try {
-    emit();
-  } catch (error) {
-    reportCallbackError(`${label} threw:`, error);
-  }
+export function emitFromListener(label: string, emit: () => unknown): void {
+  callIsolated(`${label} threw:`, emit);
 }
 
 /** Most patches (and, for a delete, row ids) that one `"stream"` call takes. Patches past it skip with reason `"limit"`; delete ids past it drop with a dev warning. */
@@ -206,20 +194,14 @@ const STREAM_REJECTION_SCAN_LIMIT = 16;
 const HELD_GESTURE_SOURCES: ReadonlySet<DataChange<unknown>["source"]> = new Set(["paste", "fill", "cut", "delete", "replace", "row-operation", "history", "import"]);
 
 /** Queues `emits` behind the pending emits; runs the queue at once when no store write is in progress. */
-export function emitAfterWrites(ctx: DataWriteContext, ...emits: (() => void)[]): void {
+export function emitAfterWrites(ctx: DataWriteContext, ...emits: (() => unknown)[]): void {
   ctx.pendingEmits.push(...emits);
   if (ctx.writeDepth === 0) flushEmits(ctx);
 }
 
 /** Delivers every queued emit even when one throws; a throw goes to `reportCallbackError`. */
 function flushEmits(ctx: DataWriteContext): void {
-  for (let emit = ctx.pendingEmits.shift(); emit; emit = ctx.pendingEmits.shift()) {
-    try {
-      emit();
-    } catch (error) {
-      reportCallbackError("a callback threw:", error);
-    }
-  }
+  for (let emit = ctx.pendingEmits.shift(); emit; emit = ctx.pendingEmits.shift()) callIsolated("a callback threw:", emit);
 }
 
 /**
@@ -396,7 +378,8 @@ export type DataWriteActions = Pick<
   _commitChange: DataGridInternalActions["_commitChange"];
   _skipRowAction: DataGridInternalActions["_skipRowAction"];
   /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`. */
-  _commitActivation: (coord: ViewCoord, value: unknown) => boolean | null;
+  /** `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
+  _commitActivation: (coord: ViewCoord, value: unknown) => boolean | null | Promise<boolean | null>;
 };
 
 export function createDataWriteActions(set: SetState, get: GetState, deps: DataWriteDeps): DataWriteActions {
@@ -1041,11 +1024,21 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     );
   };
 
-  /** Returns whether the value committed (a no-op counts), or `null` on a `readOnly` grid. */
-  const commitValueAt = (coord: ViewCoord, value: unknown, reportRejection: boolean): boolean | null => {
+  const verdicts = createVerdictHold(ctx.gates, get);
+  /** Returns whether the value committed (a no-op counts), or `null` on a `readOnly` grid; a promise of it while an async schema answers. */
+  const commitValueAt = (coord: ViewCoord, value: unknown, reportRejection: boolean, verdict?: ValidateResult): boolean | null | Promise<boolean | null> => {
     const s = get();
     if (s.readOnly || s.serverHeld) return null;
-    const result = computeCommit(s, coord, value);
+    const result = computeCommit(s, coord, value, verdict);
+    const target = "pending" in result || verdicts.holdsCells() ? resolveEditTarget(s, coord) : undefined;
+    const ref = target && { rowId: s.getRowId(target.row, target.dataRowIndex), columnId: target.column.id };
+    if ("pending" in result) {
+      return ref ? verdicts.holdCell(ref, result.pending, (settled) => {
+        const at = resolveCellRef(get(), ctx.rowIndexCache, ref);
+        return at ? commitValueAt(at, value, reportRejection, settled) : null;
+      }) : null;
+    }
+    if (ref) verdicts.release(ref);
     if ("error" in result) {
       const target = reportRejection ? resolveEditTarget(s, coord) : undefined;
       if (target) emitBulkRejections("edit", [{ rowId: s.getRowId(target.row, target.dataRowIndex), columnId: target.column.id, viewRowIndex: coord.row, value, message: result.error }]);
@@ -1069,8 +1062,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     return true;
   };
 
-  return {
-    _commitCellEdit(value, movement, rejection) {
+  const commitCellEdit = (value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void => {
       const s = get();
       const editing = s.editing;
       if (!editing || s.readOnly || s.serverHeld) return;
@@ -1094,7 +1086,11 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           }
         : editing.coord;
 
-      const result = computeCommit(s, editing.coord, value, rejection);
+      const result = computeCommit(s, editing.coord, value, verdict);
+      if ("pending" in result) {
+        void verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(value, movement, settled));
+        return;
+      }
       // The user clicked away while validation was pending: commit the value but leave the cursor where it is.
       const stale =
         s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col);
@@ -1136,13 +1132,16 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         // Queued inside the write, so a throwing onDataChange cannot drop it.
         emitAfterWrites(ctx, () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" }));
       });
-    },
+  };
+
+  return {
+    _commitCellEdit: commitCellEdit,
     commitCellValue(ref, value) {
       const coord = resolveRefOrWarn(ctx, get(), ref);
       if (coord) get().actions.commitCellValueAt(coord, value);
     },
     commitCellValueAt(coord, value) {
-      commitValueAt(coord, value, false);
+      void commitValueAt(coord, value, false);
     },
     _commitActivation: (coord, value) => commitValueAt(coord, value, true),
     deleteSelection() {

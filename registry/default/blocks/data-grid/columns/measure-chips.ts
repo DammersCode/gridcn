@@ -25,7 +25,7 @@ const px = (value: string) => Number.parseFloat(value) || 0;
 export function readChipMetrics(root: HTMLElement): ChipMetrics {
   const doc = root.ownerDocument;
   const row = doc.createElement("span");
-  row.className = `inline-flex ${CHOICE_CHIP_ROW_CLASS}`;
+  row.className = CHOICE_CHIP_ROW_CLASS;
   row.style.cssText = "position:absolute;visibility:hidden";
   const chip = doc.createElement("span");
   chip.className = `${CHOICE_CHIP_CLASS} border-transparent`;

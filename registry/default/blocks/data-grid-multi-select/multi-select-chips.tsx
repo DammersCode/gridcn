@@ -74,7 +74,7 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   return (
     // An inline box follows a text alignment class of the cell.
     <span ref={boxRef} className="block w-full min-w-0">
-      <span className={cn("inline-flex max-w-full min-w-0 items-center overflow-hidden align-middle", CHOICE_CHIP_ROW_CLASS)}>
+      <span className={cn("max-w-full min-w-0 overflow-hidden align-middle", CHOICE_CHIP_ROW_CLASS)}>
         {shown.map((entry, i) => {
           const choice = choiceOf(entry, options);
           return <ChoiceChip key={i} label={choice?.label ?? entry} color={choice?.color} className={shown.length > 1 ? "shrink-0" : undefined} />;

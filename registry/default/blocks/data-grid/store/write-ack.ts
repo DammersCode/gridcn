@@ -1,5 +1,6 @@
 import type { DataChange, DataOp } from "../types";
 import type { DataGridActions } from "./types";
+import { isThenable } from "./async-gate";
 
 /** One refusal in a {@link SaveAck}: the row the server refused, and optionally one of its columns. */
 export type SaveRejection<TData = unknown> = {
@@ -33,6 +34,16 @@ export function reportCallbackError(message: string, error: unknown): void {
   const report = (globalThis as { reportError?: (error: unknown) => void }).reportError;
   if (typeof report === "function") report(error);
   else console.error(`[data-grid] ${message}`, error);
+}
+
+/** Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}. */
+export function callIsolated(message: string, call: () => unknown): void {
+  try {
+    const result = call();
+    if (isThenable(result)) void result.then(undefined, (error: unknown) => reportCallbackError(message, error));
+  } catch (error) {
+    reportCallbackError(message, error);
+  }
 }
 
 /** The error a save that outlived `saveTimeoutMs` settles with. */
