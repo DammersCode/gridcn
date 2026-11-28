@@ -625,16 +625,14 @@ function clipboardOrigin(event: ClipboardEvent): Element | null {
 }
 
 /**
- * The element of `root` that a clipboard event belongs to, or `null`. Chromium and WebKit fire at the
- * focused element. Firefox fires at the node that holds the selection, or at `<body>`, so for an event
- * from outside the root the focused element of this grid owns it. While another grid holds the focus,
- * an event from inside this root is that grid's.
+ * The element of `root` that a clipboard event belongs to, or `null`. An event that starts in a grid
+ * belongs to that grid. The browsers fire at the node that holds the text selection when it sits
+ * outside every grid (Firefox: also `<body>`), so such an event belongs to the grid that holds the focus.
  */
 function clipboardTarget(event: ClipboardEvent, root: Element): Element | null {
   const origin = clipboardOrigin(event);
+  if (origin !== null && closestGridRoot(origin) !== null) return event.composedPath().includes(root) ? origin : null;
   const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
-  const focusRoot = active === null ? null : closestGridRoot(active);
-  if (origin !== null && event.composedPath().includes(root)) return focusRoot === null || root.contains(focusRoot) ? origin : null;
   return active !== null && isOwnEvent({ target: active }, root) ? active : null;
 }
 
@@ -653,10 +651,10 @@ function ownsClipboardEvent(event: ClipboardEvent, root: Element): boolean {
 /**
  * Wires native `copy`/`cut`/`paste` events to the grid so OS-native shortcuts and menu actions work.
  * The root listener takes the events from inside the grid; a document listener takes the events that
- * Firefox fires outside it while the grid holds the focus. Each grid on a page owns only its own
- * clipboard traffic. Inactive while a cell is being edited (the editor owns its own clipboard then),
- * for events from an input or `contenteditable` that a cell renders, and for events from a nested
- * grid or from the grid's detail element.
+ * the browser fires outside it, at a text selection or at `<body>`, while the grid holds the focus.
+ * Each grid on a page owns only its own clipboard traffic. Inactive while a cell is being edited (the
+ * editor owns its own clipboard then), for events from an input or `contenteditable` that a cell
+ * renders, and for events from a nested grid or from the grid's detail element.
  */
 export function useGridClipboard(options: UseGridClipboardOptions): void {
   const { rootRef, sanitizeFormulas } = options;

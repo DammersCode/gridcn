@@ -13,7 +13,7 @@ With controlled `data`, the grid syncs the `data` prop after React renders it. A
 
 ## Contract change
 
-An `onDataChange` that skips its setter for a write right after an accepted write, before a render, leaves that write in the grid. 2.1 dropped it at the next render. A single skipped write still drops at the next render. To refuse a write, set a new array.
+An `onDataChange` that skips its setter for a write right after an accepted write, before a render, leaves that write in the grid, also after later renders, and the next write that the app takes carries it into the app's array. 2.1 dropped it at the next render. A single skipped write still drops at the next render. To refuse a write, set a new array.
 
 ## Limits
 

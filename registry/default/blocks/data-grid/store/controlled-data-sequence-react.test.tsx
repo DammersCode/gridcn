@@ -157,8 +157,9 @@ describe("controlled data: writes between a render and its sync keep every patch
         };
         tick();
       });
-      await settle(500);
-      expect((probe.data as Row[]).filter((r, i) => r.a !== i + 1).map((r) => r.id)).toEqual([]);
+      const lost = () => (probe.data as Row[]).filter((r, i) => r.a !== i + 1).map((r) => r.id);
+      for (let t = 0; t < 150 && lost().length > 0; t++) await settle(20);
+      expect(lost()).toEqual([]);
     });
   }
 
@@ -287,6 +288,20 @@ describe("controlled data: arrays the app does not take", () => {
       write(probe.store!, "r0", "b", -1);
       await settle(200);
       expect(r0(probe)).toMatchObject({ consumer: { a: 1, b: 0 }, grid: { a: 1, b: -1 } });
+    });
+
+    it(`a refused write 2 right after an accepted write 1 stays through a re-render, and the next accepted write carries it to the app (transition=${transition})`, async () => {
+      const refusesB = (change: DataChange<Row>) => change.ops.some((op) => op.type === "update" && op.cells?.some((cell) => cell.columnId === "b"));
+      const probe = await mount({ transition, receive: (next, change, set) => (refusesB(change) ? undefined : set(() => next)) });
+      write(probe.store!, "r0", "a", 1);
+      write(probe.store!, "r0", "b", -1);
+      await settle();
+      probe.setSearch!("x");
+      await settle();
+      const afterRender = r0(probe);
+      write(probe.store!, "r0", "c", 3);
+      await settle();
+      expect({ afterRender, ...r0(probe) }).toMatchObject({ afterRender: { consumer: { a: 1, b: 0 }, grid: { a: 1, b: -1 } }, consumer: { a: 1, b: -1, c: 3 }, grid: { a: 1, b: -1, c: 3 } });
     });
 
     it(`a refused write 2 during the render of write 1 stays in the grid (transition=${transition})`, async () => {

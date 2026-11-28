@@ -106,7 +106,7 @@ export type DataGridPlugin<TData = unknown> = {
   onDataChange?: Method<(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
   /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
   commands?: Record<string, GridCommand<TData>> | undefined;
-  /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */
+  /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list unbinds the action. An entry set to `undefined` counts as left out. */
   keymap?: Keymap | undefined;
   /** A component rendered inside `DataGridRoot` after its children (no props — read the grid through {@link useDataGridApi}). */
   Mount?: ComponentType | undefined;

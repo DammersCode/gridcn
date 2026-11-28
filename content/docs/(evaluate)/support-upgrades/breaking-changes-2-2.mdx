@@ -83,7 +83,7 @@ A direct write waits for an async Standard Schema:
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
-| <span id="controlled-data-late-echo" />An `onDataChange` that skips its setter for a write that lands before the previous write renders | The grid drops the skipped write at the next render | The grid keeps the skipped write | To refuse a write, set a new array, such as a copy of your current rows. |
+| <span id="controlled-data-late-echo" />An `onDataChange` that skips its setter for a write that lands before the previous write renders | The grid drops the skipped write at the next render | The grid keeps the skipped write, and the next write that the app takes carries it | To refuse a write, set a new array, such as a copy of your current rows. |
 
 ## Column widths [#column-widths]
 
