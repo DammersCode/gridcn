@@ -8,10 +8,10 @@ export type DistinctValue = { key: string; text: string; label: string; count: n
 
 export type DistinctValues = { values: DistinctValue[]; capped: boolean; hasHoles: boolean };
 
-export type DistinctValuesInput = Pick<DataGridReadState, "data" | "columns" | "cellTypes" | "filterState"> & { filterMode?: "client" | "server"; filterJoin?: "and" | "or"; sortLocale?: string };
+export type DistinctValuesInput = Pick<DataGridReadState, "data" | "columns" | "cellTypes" | "filterState"> & { filterMode?: "client" | "server" | undefined; filterJoin?: "and" | "or" | undefined; sortLocale?: string | undefined };
 
 /** The filters that narrow a column's value list: every top-level entry but its own set filter. Under a root `"or"` no entry narrows, because an `or` list only widens. */
-export function narrowingFilters(state: { filterState: readonly FilterNode[]; filterJoin?: "and" | "or" }, columnId: string, custom?: ReadonlyMap<string, CustomFilterOperator>): FilterNode[] {
+export function narrowingFilters(state: { filterState: readonly FilterNode[]; filterJoin?: "and" | "or" | undefined }, columnId: string, custom?: ReadonlyMap<string, CustomFilterOperator>): FilterNode[] {
   return state.filterJoin === "or" ? [] : state.filterState.filter((node) => !isOwnSetFilter(node, columnId, custom));
 }
 

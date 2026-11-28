@@ -10,7 +10,7 @@ export type ToPresenceEntriesOptions = {
   /** Visible column ids in display order; they order the column span of each range, so reordered columns stay right. */
   columnIds: readonly string[];
   /** Optional name chip. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /**

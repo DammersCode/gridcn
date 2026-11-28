@@ -32,12 +32,12 @@ export type DataGridHeaderFilterProps = {
   /** The column's visible-column index. */
   index: number;
   /** Merged into the class list of the trigger button. */
-  className?: string;
+  className?: string | undefined;
   /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf` when the column allows it, else `isNoneOf` of the unchecked values, keeps its `isNoneOf` row as `isNoneOf`, keeps the operator of each row when it holds several set rows, and writes nothing until a value is toggled. A server or partial value list on a column with several set rows also keeps the operator of each row. Default `"auto"`. */
-  setFilterOperator?: SetFilterOperatorChoice;
+  setFilterOperator?: SetFilterOperatorChoice | undefined;
 };
 
-function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: SetFilterOperatorChoice; onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
+function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: SetFilterOperatorChoice | undefined; onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
   const { column, onClose, searchRef, setFilterOperator } = props;
   const labels = useDataGridLabels().toolbar;
   const locale = useDataGridSelector((s) => s.locale);

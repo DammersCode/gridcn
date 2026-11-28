@@ -7,15 +7,15 @@ import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions
 /** Options for {@link useDataGridState}: every `useDataGridHistory` option, plus `getRowId` and `plugins`. */
 export type UseDataGridStateOptions<TData> = UseDataGridHistoryOptions<TData> & {
   /** Row identity; defaults to the row's `id` field, like `DataGrid`'s `getRowId`. */
-  getRowId?: (row: TData, index: number) => string;
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   /** Other plugins of the grid. The returned `plugins` holds them, then the history plugin, so the spread stays complete. An inline array is fine: equal entries keep the identity. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. */
-  plugins?: readonly DataGridPlugin<TData>[];
+  plugins?: readonly DataGridPlugin<TData>[] | undefined;
 };
 
 /** Return value of {@link useDataGridState}, spreadable straight onto `<DataGrid {...grid} />`. */
 export type UseDataGridStateResult<TData> = {
   data: readonly TData[];
-  getRowId?: (row: TData, index: number) => string;
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   /** Writes the grid's next array back into the hook-owned state — the controlled-data echo the undo/redo flow relies on. */
   onDataChange: (next: readonly TData[], change: DataChange<TData>) => void;
   /** The grid's `plugins` prop: the `plugins` option, then the history plugin (observer + `undo`/`redo` commands + api stash). */

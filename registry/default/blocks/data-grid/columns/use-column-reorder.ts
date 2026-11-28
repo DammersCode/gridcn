@@ -39,7 +39,7 @@ export function useColumnReorder(args: {
   hitTestHeader: (clientX: number, clientY: number) => { columnId: string; position: "before" | "after" } | null;
   onReorder: (id: string, targetId: string, position: "before" | "after") => void;
   /** Called the instant a press arms into a reorder drag — the caller cancels the sibling header column-select drag that started from the same press. */
-  onArm?: () => void;
+  onArm?: (() => void) | undefined;
 }): ColumnReorderHandlers {
   const { enabled, isColumnReorderable } = args;
   const argsRef = useRef(args);

@@ -48,7 +48,7 @@ function SingleValueInput(props: {
   value: string;
   onValueChange: (value: string) => void;
   ariaLabel: string;
-  placeholder?: string;
+  placeholder?: string | undefined;
 }) {
   const { type, value, onValueChange, ariaLabel, placeholder } = props;
   const { inputProps } = useFilterInput(value, onValueChange);

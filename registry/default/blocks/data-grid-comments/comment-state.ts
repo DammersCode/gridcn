@@ -39,7 +39,7 @@ export type Conflict = {
   columnId: string;
   action: CommentAction;
   reason: CommentRejectReason;
-  message?: string;
+  message?: string | undefined;
   writeId: string;
   baseVersion: number;
   baseWriteId: string | undefined;
@@ -48,7 +48,7 @@ export type Conflict = {
   /** The write's outcome is unknown: an echo of `writeId` still confirms it. */
   thrown: boolean;
   /** The text the user had submitted. */
-  text?: string;
+  text?: string | undefined;
   /** Version of the record the conflict UI shows; "Save my version" writes on top of it. */
   shownVersion: number;
   /** A stale answer without `current`: nothing but Discard is offered. */
@@ -58,7 +58,7 @@ export type Conflict = {
 export type Draft = {
   key: string;
   kind: "new" | "edit";
-  commentId?: string;
+  commentId?: string | undefined;
   rowId: string;
   columnId: string;
   text: string;
@@ -99,12 +99,12 @@ export type Emit =
   | { t: "local"; change: CommentChange }
   | { t: "rejected"; ctx: CommentRejectedCtx }
   | { t: "refetch"; rowIds: string[] }
-  | { t: "warn"; message: string; unlessFetch?: boolean };
+  | { t: "warn"; message: string; unlessFetch?: boolean | undefined };
 
 export type AckOutcome =
   | { kind: "void"; server: boolean }
   | { kind: "record"; comment: CellComment | null }
-  | { kind: "rejected"; reason: CommentSaveRejectReason; message?: string; current?: CellComment | null }
+  | { kind: "rejected"; reason: CommentSaveRejectReason; message?: string | undefined; current?: CellComment | null | undefined }
   | { kind: "throw"; error: unknown }
   | { kind: "invalid" };
 
@@ -122,7 +122,7 @@ export type CommentEvent =
   | { type: "invalidateRows"; rowIds: readonly string[] | null }
   | { type: "expire"; now: number };
 
-export type ReduceResult = { emits: Emit[]; verdict?: ApplyRemoteVerdict; ok?: boolean; removed?: number; limited?: number };
+export type ReduceResult = { emits: Emit[]; verdict?: ApplyRemoteVerdict | undefined; ok?: boolean | undefined; removed?: number | undefined; limited?: number | undefined };
 
 export type Ctx = { st: CommentsState; out: Emit[]; changes: CommentChange[]; now: number };
 export type Skip = ApplyRemoteSkipReason;
@@ -320,7 +320,7 @@ export function setConfirmed(c: Ctx, rec: CellComment, server: boolean, silent =
   }
 }
 
-export function removeConfirmed(c: Ctx, id: string, version: number, writeId: string | undefined, opts: { tombstone: boolean; silent?: boolean }): void {
+export function removeConfirmed(c: Ctx, id: string, version: number, writeId: string | undefined, opts: { tombstone: boolean; silent?: boolean | undefined }): void {
   const { st } = c;
   const prev = st.confirmed.get(id);
   if (!prev) return;

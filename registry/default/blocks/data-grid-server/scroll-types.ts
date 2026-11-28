@@ -12,7 +12,7 @@ export type UseDataGridServerRowsScrollProviderProps<TData> = {
   /** Keeps the rows in step with edits, inserts, deletes, and reverts of a refused save. Send changes to your API from `onSave`. */
   onDataChange: (next: readonly TData[], change: DataChange<TData>) => void;
   /** Present when the hook got an `onSave`. */
-  onSave?: SaveRefreshOptions<TData>["onSave"];
+  onSave?: SaveRefreshOptions<TData>["onSave"] | undefined;
   /** Reports the rendered rows so the hook can fetch the blocks they need. */
   onRenderedRowsChange: (range: RowRange) => void;
   sortMode: "server";
@@ -34,23 +34,23 @@ export type UseDataGridServerRowsScrollProviderProps<TData> = {
   /** Sorts on a header click. Override it after the spread. */
   headerClickBehavior: "sort";
   /** @internal Present while the old rows stay on screen for a new spec: the grid refuses user gestures that write until the answer lands. */
-  serverHeld?: true;
+  serverHeld?: true | undefined;
   /** Present while the source groups: the group columns, outermost first. */
-  groupBy?: readonly string[];
+  groupBy?: readonly string[] | undefined;
   /** Present while the source groups. */
-  onGroupByChange?: (next: readonly string[]) => void;
+  onGroupByChange?: ((next: readonly string[]) => void) | undefined;
   /** Present while the source groups: the pivot of the spec, `{ columnIds: [] }` when off. */
-  pivot?: PivotSpec;
+  pivot?: PivotSpec | undefined;
   /** Present while the source groups. */
-  onPivotChange?: (next: PivotSpec) => void;
+  onPivotChange?: ((next: PivotSpec) => void) | undefined;
   /** Present while the source groups: the open groups. */
-  expanded?: ExpandedState;
+  expanded?: ExpandedState | undefined;
   /** Present while the source groups. */
-  onExpandedChange?: (next: ExpandedState) => void;
+  onExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /** Present while `groupBy` is not empty. */
-  groupMode?: "server";
+  groupMode?: "server" | undefined;
   /** Present while `groupBy` is not empty. */
-  groupLayout?: ServerGroupLayout;
+  groupLayout?: ServerGroupLayout | undefined;
 };
 
 /** Return value of `useDataGridServerRows` in scroll mode. */

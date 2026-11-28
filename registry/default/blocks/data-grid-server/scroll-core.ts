@@ -5,7 +5,7 @@ import type { SeqBlock } from "./sequence-eviction";
 import type { FetchReason } from "./read-answer";
 import type { GuardedBlock, ProtectedRows } from "./refresh-guard";
 
-export type Pending<TData> = GuardedBlock<TData> & { rows: (TData | undefined)[]; mark: number; final?: boolean };
+export type Pending<TData> = GuardedBlock<TData> & { rows: (TData | undefined)[]; mark: number; final?: boolean | undefined };
 /** `guard` is the set of rows protected when the request started; a retry reuses it. */
 export type Guard = { ids: ProtectedRows; /** The save count when the request started; later saves are protected too. */ mark: number };
 export type InFlight = { range: RowRange; controller: AbortController; guard: Guard; /** The answer is being written; the request only waits to settle. */ landed: boolean };

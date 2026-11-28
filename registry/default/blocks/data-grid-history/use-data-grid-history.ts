@@ -12,14 +12,14 @@ type RecordSources<TData> =
 /** Options for {@link useDataGridHistory}. */
 export type UseDataGridHistoryOptions<TData> = {
   /** Maximum number of entries kept on the undo stack (default `100`); oldest entries are dropped past this. A change between renders keeps the entries and trims to the new value. */
-  capacity?: number;
+  capacity?: number | undefined;
   /**
    * Identity of the dataset; a change between renders clears both stacks, so undo after a dataset
    * swap cannot reinsert rows from the old dataset. A function receives the grid's sort, filters,
    * and search text and returns the key, so `datasetKey: serverSpecKey` clears the stacks on every
    * server spec change and needs no server hook result. Omit it and reset with `clear()` instead.
    */
-  datasetKey?: string | number | ((spec: ServerSpec) => string | number);
+  datasetKey?: string | number | ((spec: ServerSpec) => string | number) | undefined;
   /**
    * Which `DataChange.source` values go on the undo stack. Defaults to
    * `["edit", "paste", "fill", "delete", "cut", "row-operation", "import", "replace", "app"]`: `"stream"` stays
@@ -29,7 +29,7 @@ export type UseDataGridHistoryOptions<TData> = {
    * `"merge"`, and `"id-swap"` are never recorded, whatever the list says — that is what keeps an undo
    * from pushing a second entry.
    */
-  recordSources?: RecordSources<TData>;
+  recordSources?: RecordSources<TData> | undefined;
   /**
    * Called when `undo` or `redo` finds a row its change needs missing from `data`, and applies nothing.
    * `"rows-not-loaded"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
@@ -37,7 +37,7 @@ export type UseDataGridHistoryOptions<TData> = {
    * `"rows-gone"`: `data` holds the whole result and lacks the rows; the entry is dropped. The live region announces both.
    * A throw is logged and does not stop the grid.
    */
-  onSkip?: (ctx: HistorySkip) => void;
+  onSkip?: ((ctx: HistorySkip) => void) | undefined;
 };
 
 /** What {@link UseDataGridHistoryOptions.onSkip} receives. */
@@ -116,7 +116,7 @@ export type UseDataGridHistoryResult<TData> = {
 };
 
 /** The change `record` takes. `source` is optional: `record` stores every entry as `"app"`. */
-export type RecordedChange<TData> = Omit<DataChange<TData>, "source"> & { source?: DataChange<TData>["source"] };
+export type RecordedChange<TData> = Omit<DataChange<TData>, "source"> & { source?: DataChange<TData>["source"] | undefined };
 
 /**
  * Operation-based undo/redo as a grid plugin. Records the grid's own `onDataChange` stream (the observer

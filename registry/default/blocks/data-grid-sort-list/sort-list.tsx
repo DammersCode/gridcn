@@ -24,13 +24,13 @@ import { columnLabelText, useDataGridSelector } from "@/registry/default/blocks/
 
 /** Props for {@link DataGridSortList}. */
 export type DataGridSortListProps = {
-  className?: string;
+  className?: string | undefined;
   /**
    * Offer every column (including hidden ones) when adding or changing a sort instead of only the
    * visible columns; default false. A sort row on a hidden column always shows that column,
    * whatever this flag says.
    */
-  allColumns?: boolean;
+  allColumns?: boolean | undefined;
 };
 
 /** dnd-kit drag payload for a sort row: compiler-checked in place of `Record<string, any>`. */
@@ -236,7 +236,7 @@ type SortRowProps = {
   sort: SortSpec;
   index: number;
   total: number;
-  availableColumns: { id: string; header: string | ReactNode; headerText?: string }[];
+  availableColumns: { id: string; header: string | ReactNode; headerText?: string | undefined }[];
   labels: DataGridLabels;
   onUpdate: (index: number, next: Partial<SortSpec>) => void;
   onRemove: (index: number) => void;

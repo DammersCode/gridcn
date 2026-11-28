@@ -51,14 +51,14 @@ export function dispatchGridAction(args: {
   scrollRef: RefObject<HTMLElement | null>;
   scrollCellIntoView: (coord: ViewCoord) => void;
   /** The printable seed char for `typeToReplace`, when the trigger was a printable key; undefined otherwise. */
-  triggerKey?: string;
+  triggerKey?: string | undefined;
   preventDefault: () => void;
   /** The column of the focused header button; the column menu and filter actions use it instead of the active cell. */
-  headerColumnId?: string;
+  headerColumnId?: string | undefined;
   /** Holds the pending animation frame of a deferred action so the caller can cancel it on unmount. */
-  pendingFrameRef?: RefObject<number | null>;
+  pendingFrameRef?: RefObject<number | null> | undefined;
   /** The header and pinned bands that a page step leaves out of the viewport; none when omitted. */
-  layout?: Pick<InteractionLayout, "dataRowTop" | "pinnedBottomHeight">;
+  layout?: Pick<InteractionLayout, "dataRowTop" | "pinnedBottomHeight"> | undefined;
 }): void {
   const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef, layout } = args;
   const pageInset = layout ? layout.dataRowTop + layout.pinnedBottomHeight : 0;
@@ -110,7 +110,7 @@ export function dispatchGridAction(args: {
     else if (targets.rows.length > 0) run(targets.rows);
   };
 
-  const moveAndScroll = (d: { dx: number; dy: number }, opts?: { extend?: boolean; retain?: boolean }) => {
+  const moveAndScroll = (d: { dx: number; dy: number }, opts?: { extend?: boolean | undefined; retain?: boolean | undefined }) => {
     getInternalActions(storeApi)._moveActiveCell(d, opts);
     // extend keeps activeCell pinned at the anchor — scroll the growing selection's edge instead.
     const next = getFocusCell(storeApi.getState());
@@ -129,7 +129,7 @@ export function dispatchGridAction(args: {
     return true;
   };
 
-  const jumpAndScroll = (direction: JumpDirection, opts?: { extend?: boolean }) => {
+  const jumpAndScroll = (direction: JumpDirection, opts?: { extend?: boolean | undefined }) => {
     const active = (opts?.extend ? getFocusCell(state) : state.activeCell) ?? { col: 0, row: 0 };
     const target = jumpToDataBoundary(state, active, direction);
     if (opts?.extend) actions.extendToAt(target);

@@ -10,8 +10,8 @@ import { useOptionalDataGridStore } from "../store/provider";
 export type DataGridSortIndicatorProps = {
   columnId: string;
   /** The sort to read. Default: the grid's sort from the provider; outside a provider the indicator renders nothing. */
-  sortState?: readonly SortSpec[];
-  className?: string;
+  sortState?: readonly SortSpec[] | undefined;
+  className?: string | undefined;
 };
 
 /**

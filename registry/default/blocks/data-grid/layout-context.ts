@@ -49,7 +49,7 @@ export type GridColumnLayout = {
   /** 0 when `rowMarkers` is 'none' — no marker track is added. */
   markerWidth: number;
   /** Set before the viewport is measured while flex columns grow: the track edges, pin offsets, and content width as CSS lengths that grow with the client width (`100cqi` of the content box), like `template`. */
-  unmeasuredCss?: { trackLefts: string[]; trackRights: string[]; pinLefts: string[]; pinRights: string[]; contentWidth: string };
+  unmeasuredCss?: { trackLefts: string[]; trackRights: string[]; pinLefts: string[]; pinRights: string[]; contentWidth: string } | undefined;
 };
 
 /** The template and track edges as CSS that grows each column by its share of the leftover client width. */
@@ -173,7 +173,7 @@ export type MarkerCellRenderCtx = {
   /** The CELL or COLUMN channel covers at least one cell of this row. Independent of `isChecked`, so a renderer can tell "this row is checked" apart from "cells in this row are selected". */
   isCellSelected: boolean;
   /** Spread onto an element of the marker to make it the row's drag handle. Set only in a `reorder` family `rowMarkers` mode. */
-  reorderHandleProps?: { "data-grid-reorder-handle": ""; style: CSSProperties };
+  reorderHandleProps?: { "data-grid-reorder-handle": ""; style: CSSProperties } | undefined;
 };
 
 /** Context passed to {@link MarkerHeaderRenderer} for the marker column's header cell. */
@@ -231,18 +231,18 @@ export type DataGridRootContextValue = {
   /** Resolved layout direction for this grid — the single value every direction-aware seam inside the root reads (header reorder half-test, resize delta, pin-shadow measurement). */
   direction: GridDirection;
   /** Optional per-column header menu slot (ghost chevron trigger); undefined renders nothing. */
-  renderHeaderMenu?: HeaderMenuRenderer;
+  renderHeaderMenu?: HeaderMenuRenderer | undefined;
   /** Optional per-column header filter slot; undefined renders nothing. */
-  renderHeaderFilter?: HeaderFilterRenderer;
+  renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Optional custom row-marker cell renderer; undefined renders the built-in number/checkbox. */
-  renderMarker?: MarkerCellRenderer;
+  renderMarker?: MarkerCellRenderer | undefined;
   /** Optional custom marker-header renderer; undefined renders the built-in select-all checkbox. */
-  renderMarkerHeader?: MarkerHeaderRenderer;
+  renderMarkerHeader?: MarkerHeaderRenderer | undefined;
   /** Optional group row label renderer; undefined renders the default label. */
-  renderGroupLabel?: GroupLabelRenderer;
+  renderGroupLabel?: GroupLabelRenderer | undefined;
   /** Stable readers of the consumer's latest `getRowClassName` and `getCellClassName`; the context value stays unchanged when the consumer passes a new function. */
-  getRowClassName?: RowClassNameReader;
-  getCellClassName?: CellClassNameReader;
+  getRowClassName?: RowClassNameReader | undefined;
+  getCellClassName?: CellClassNameReader | undefined;
   /** Changes when the class hooks return different classes for the rendered rows; rows and cells re-render. */
   classNameRevision: number;
   /** The body writes the rows it renders here so the root can compare class hook results. */

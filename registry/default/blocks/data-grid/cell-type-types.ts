@@ -12,7 +12,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
   /** The last-COMMITTED value, as it was when the editor opened (seed for your initial draft). NOT your in-progress draft — that lives in your editor's local state. */
   value: TValue;
   /** Initial text seed when editing started by typing (type-to-replace); undefined for Enter/F2. */
-  initialText?: string;
+  initialText?: string | undefined;
   /** The full data row this cell belongs to. */
   row: TData;
   /** The row's `getRowId()` value — stable row identity. */
@@ -20,7 +20,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
   /** The id of the column being edited. */
   columnId: string;
   /** The column's `options`, typed through `TOptions` (your declared options type) when the cell type is parameterized with it. */
-  options?: TOptions;
+  options?: TOptions | undefined;
   // `column`'s own validate erases independently (3rd param `any`) — same reasoning as
   // CellRenderProps.column in types.ts.
   column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -39,7 +39,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
    * a custom editor may ignore this or style it differently. Always `false`/`undefined` for the
    * function form and sync schemas.
    */
-  pending?: boolean;
+  pending?: boolean | undefined;
   /**
    * Increments on every rejected commit attempt (sync or async) for this cell, and resets to 0
    * when a new edit session starts. A built-in editor's own one-shot commit guard (see
@@ -48,7 +48,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
    * unmounts; re-arming there would let the unmount's own blur event fire a second, stale commit
    * through the now-unguarded path.
    */
-  rejectionCount?: number;
+  rejectionCount?: number | undefined;
 };
 
 /** Which built-in value-input widget the filter row renders for a cell type. */
@@ -77,12 +77,12 @@ export type FilterValueInputProps = {
  * and wins per member.
  */
 export type CellTypeFilter = {
-  operators?: readonly (BuiltInFilterOperator | CustomFilterOperator)[];
-  match?: (value: unknown, filter: FilterSpec, options?: unknown) => boolean;
-  compare?: (text: string, bound: string) => number;
-  valueInput?: CellTypeValueInput | ComponentType<FilterValueInputProps>;
+  operators?: readonly (BuiltInFilterOperator | CustomFilterOperator)[] | undefined;
+  match?: ((value: unknown, filter: FilterSpec, options?: unknown) => boolean) | undefined;
+  compare?: ((text: string, bound: string) => number) | undefined;
+  valueInput?: CellTypeValueInput | ComponentType<FilterValueInputProps> | undefined;
   /** The built-in text and set operators, and the header filter's value list, respect letter case. Default `false`. */
-  matchCase?: boolean;
+  matchCase?: boolean | undefined;
   /**
    * The set values one cell holds, for the header filter and the `isAnyOf` value list: the list counts each entry once per row,
    * and an empty result counts as a blank. Entries sort by `filter.compare` over their `value`, else by `label`. With
@@ -90,7 +90,7 @@ export type CellTypeFilter = {
    * several set rows keep their operator, and it writes nothing until a value is toggled. Declare `filter.match` for `isAnyOf` and `isNoneOf` beside it: the built-in set
    * match reads the whole cell text.
    */
-  setValues?: (value: unknown, options: unknown) => readonly FilterValue[];
+  setValues?: ((value: unknown, options: unknown) => readonly FilterValue[]) | undefined;
 };
 
 /** The filter capabilities of one column: the shape of {@link CellTypeFilter}. */

@@ -7,13 +7,13 @@ export type FillDirection = "up" | "down" | "left" | "right";
 /** Options for {@link generateFill}. */
 export type GenerateFillOptions = {
   /** Forces modulo tiling even when a series is detected; the fill handle sets it when Alt (Option) is held at release. */
-  forceCopy?: boolean;
+  forceCopy?: boolean | undefined;
   /**
    * Series detector replacing the built-in `detectSeries` (arithmetic, zero-padded,
    * prefix+number). Called per source row/column along the fill axis; `null` falls back to
    * tiling.
    */
-  detect?: (values: readonly string[]) => SeriesDescriptor | null;
+  detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined;
 };
 
 function directionAxis(direction: FillDirection): "vertical" | "horizontal" {

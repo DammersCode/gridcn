@@ -66,11 +66,11 @@ export type ImportFileState = {
   /** Display header per column: the file's header row text, or `labels.io.columnFallback(N)` when there's no header row. */
   importHeaders: string[];
   mapping: ImportColumnMapping[];
-  delimiter?: CsvDelimiter;
+  delimiter?: CsvDelimiter | undefined;
   /** Every sheet name in the workbook. Undefined for CSV. Lets a consumer offer a sheet picker when a workbook has more than one sheet. */
-  sheetNames?: string[];
+  sheetNames?: string[] | undefined;
   /** The sheet `rows` came from (first by default, or the one selected via {@link UseDataGridImportPreviewResult.setSheetName}). Undefined for CSV. */
-  sheetName?: string;
+  sheetName?: string | undefined;
 };
 
 /** Return value of {@link useDataGridImportPreview}. */
@@ -106,7 +106,7 @@ export type UseDataGridImportPreviewResult = {
 };
 
 /** Result of {@link UseDataGridImportPreviewResult.build}: with `checkImport`, `check` holds the read answer. */
-export type ImportBuildResult<TData> = BuildImportedRowsResult<TData> & { check?: ImportCheck };
+export type ImportBuildResult<TData> = BuildImportedRowsResult<TData> & { check?: ImportCheck | undefined };
 
 /** Builds display headers: the file's header row when present, else `labels.io.columnFallback(N)`. */
 function computeImportHeaders(rows: string[][], hasHeaderRow: boolean, columnFallback: (index: number) => string): string[] {
@@ -118,15 +118,15 @@ function computeImportHeaders(rows: string[][], hasHeaderRow: boolean, columnFal
 /** Options for {@link useDataGridImportPreview}. */
 export type UseDataGridImportPreviewOptions = {
   /** Builds the header shown for column N when the file has no header row. Default: `labels.io.columnFallback` of the enclosing grid, else the built-in label. */
-  columnFallback?: (index: number) => string;
+  columnFallback?: ((index: number) => string) | undefined;
   /** Preselection defaults (see {@link ImportDefaults}). */
-  defaults?: ImportDefaults;
+  defaults?: ImportDefaults | undefined;
   /** Size, row, column, cell, and unpacked-size bounds for every parse; omitted fields use `DEFAULT_IMPORT_LIMITS`. */
-  limits?: ImportLimits;
+  limits?: ImportLimits | undefined;
   /** Reads the file instead of the built-in parser, for every parse (file load, delimiter, sheet). A file over `maxFileBytes` is rejected before the hook runs. Its rows must be arrays of strings inside `limits`, which are checked after the hook. `csvEncoding` does not apply. */
-  parseFile?: ParseFile;
+  parseFile?: ParseFile | undefined;
   /** Decodes a CSV file with this `TextDecoder` label instead of UTF-8; see `IMPORT_CSV_ENCODINGS` for the accepted labels. */
-  csvEncoding?: ImportCsvEncoding;
+  csvEncoding?: ImportCsvEncoding | undefined;
 };
 
 const MAX_SHEET_NAMES = 256;
@@ -156,7 +156,7 @@ function sanitizeParsedFile(parsed: ParsedImportFile): ParsedImportFile {
 /** Replaces the built-in file parser; see {@link UseDataGridImportPreviewOptions.parseFile}. */
 export type ParseFile = (
   file: File,
-  ctx: { signal: AbortSignal; limits: Required<ImportLimits>; sheetName?: string; csvDelimiter?: CsvDelimiter; valueMode: ImportValueMode },
+  ctx: { signal: AbortSignal; limits: Required<ImportLimits>; sheetName?: string | undefined; csvDelimiter?: CsvDelimiter | undefined; valueMode: ImportValueMode },
 ) => ParsedImportFile | Promise<ParsedImportFile>;
 
 /** Rewrites or drops the data rows before they are mapped and built; see {@link UseDataGridImportPreviewResult.build}. */
@@ -172,13 +172,13 @@ export type ProcessImportRows = (ctx: {
 /** Inputs of {@link UseDataGridImportPreviewResult.build} besides the file state the hook already holds. */
 export type BuildImportOptions<TData> = Omit<BuildImportedRowsOptions<TData>, "dataRows" | "mapping" | "columns" | "cellTypes"> & {
   /** The columns the rows are built for. Default: the columns of the enclosing grid. */
-  columns?: BuildImportedRowsOptions<TData>["columns"];
+  columns?: BuildImportedRowsOptions<TData>["columns"] | undefined;
   /** The cell types that parse each cell. Default: the resolved cell types of the enclosing grid, which `useDataGridCellTypes()` returns. */
-  cellTypes?: Record<string, AnyCellType>;
+  cellTypes?: Record<string, AnyCellType> | undefined;
   /** Runs on the data rows before the mapping is applied. `false` cancels the import: `build()` resolves `null`. The result is checked against the import limits. */
-  processImportRows?: ProcessImportRows;
+  processImportRows?: ProcessImportRows | undefined;
   /** Checks the built rows on your server before they are saved; the answer lands in `result.check`. A throw or a rejection gives `{ status: "failed" }`. Absent: no check. */
-  checkImport?: CheckImport<TData>;
+  checkImport?: CheckImport<TData> | undefined;
 };
 
 type MappingGate = { signal: AbortSignal; arm: () => void; stop: () => void };
@@ -276,7 +276,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
 
   /** One parse: the consumer's `parseFile` (its result checked against the limits) or the built-in parser; rows above the header-row index are dropped. */
   const parse = useCallback(
-    async (file: File, extra: { sheetName?: string; csvDelimiter?: CsvDelimiter }, signal?: AbortSignal): Promise<ParsedImportFile> => {
+    async (file: File, extra: { sheetName?: string | undefined; csvDelimiter?: CsvDelimiter | undefined }, signal?: AbortSignal): Promise<ParsedImportFile> => {
       const custom = parseFileRef.current;
       let parsed: ParsedImportFile;
       if (custom) {

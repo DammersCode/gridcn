@@ -15,7 +15,7 @@ export type DataGridMarkerHeaderProps = {
   /** The whole header block's height. */
   headerHeight: number;
   /** Header rows the cell spans. Default 1. */
-  rowSpan?: number;
+  rowSpan?: number | undefined;
 };
 
 /**

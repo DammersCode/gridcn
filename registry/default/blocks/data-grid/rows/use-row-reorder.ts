@@ -128,7 +128,7 @@ export function useRowReorder(args: {
   }, []);
 
   const teardown = useCallback(() => {
-    const captureEl = captureRef.current?.el as (Element & { hasPointerCapture?: (id: number) => boolean; releasePointerCapture?: (id: number) => void; style?: CSSStyleDeclaration }) | null;
+    const captureEl = captureRef.current?.el as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined; style?: CSSStyleDeclaration | undefined }) | null;
     const captureId = captureRef.current?.pointerId;
     if (captureEl && captureId !== undefined && captureEl.hasPointerCapture?.(captureId)) {
       captureEl.releasePointerCapture?.(captureId);

@@ -3,7 +3,7 @@ import { columnLabelText, isThenable } from "@/registry/default/blocks/data-grid
 import type { CsvDelimiter, ImportValueMode } from "./parse-import-file";
 
 /** Minimal column shape the header-matching/preview logic needs — matches `ColumnDef` structurally. */
-export type ImportTargetColumn = { id: string; headerText?: string; header: unknown };
+export type ImportTargetColumn = { id: string; headerText?: string | undefined; header: unknown };
 
 /**
  * Consumer-configurable defaults applied at PRESELECTION time only — the user can always
@@ -11,13 +11,13 @@ export type ImportTargetColumn = { id: string; headerText?: string; header: unkn
  */
 export type ImportDefaults = {
   /** Skip auto-detect and preselect this delimiter. Detect still runs if undefined. */
-  defaultDelimiter?: CsvDelimiter;
+  defaultDelimiter?: CsvDelimiter | undefined;
   /** How an Excel file's cells become text: `"formatted"` (default) applies number formats, `"raw"` reads stored values (see `ParseImportFileOptions.valueMode`). */
-  valueMode?: ImportValueMode;
+  valueMode?: ImportValueMode | undefined;
   /** Default for the header-row toggle. A number is the 0-based index of the header row: the rows above it are dropped, and that row is the header. `true` is `0`. Default `true`. */
-  defaultHeaderRow?: boolean | number;
+  defaultHeaderRow?: boolean | number | undefined;
   /** Source columns to preselect as skipped: header names (case-insensitive) or indices. */
-  defaultSkipColumns?: readonly (string | number)[];
+  defaultSkipColumns?: readonly (string | number)[] | undefined;
   /**
    * Override the initial mapping per source column; return undefined to fall back to the
    * built-in matcher, null to skip. Wins over `defaultSkipColumns`. A promise holds the mapping
@@ -25,7 +25,7 @@ export type ImportDefaults = {
    * parse of the dialog supersedes this one or the dialog unmounts; an aborted mapping is dropped.
    * Inside a grid, `gateTimeoutMs.mapColumn` aborts a pending mapping and falls back to the built-in matcher.
    */
-  mapColumn?: (header: string, index: number, ctx: GateContext) => string | null | undefined | Promise<string | null | undefined>;
+  mapColumn?: ((header: string, index: number, ctx: GateContext) => string | null | undefined | Promise<string | null | undefined>) | undefined;
 };
 
 function firstWins(columns: readonly ImportTargetColumn[], keyOf: (column: ImportTargetColumn) => string): Map<string, string> {
@@ -74,7 +74,7 @@ function isDefaultSkipped(header: string, index: number, defaultSkipColumns: rea
 export function applyImportOptions(
   importHeaders: readonly string[],
   gridColumns: readonly ImportTargetColumn[],
-  options: { defaultSkipColumns?: readonly (string | number)[]; mapColumn?: (header: string, index: number) => string | null | undefined } = {},
+  options: { defaultSkipColumns?: readonly (string | number)[] | undefined; mapColumn?: ((header: string, index: number) => string | null | undefined) | undefined } = {},
 ): (string | null)[] {
   return resolveImportMapping(importHeaders, gridColumns, options) as (string | null)[];
 }
@@ -83,7 +83,7 @@ export function applyImportOptions(
 export function resolveImportMapping(
   importHeaders: readonly string[],
   gridColumns: readonly ImportTargetColumn[],
-  options: Pick<ImportDefaults, "defaultSkipColumns" | "mapColumn"> & { signal?: AbortSignal } = {},
+  options: Pick<ImportDefaults, "defaultSkipColumns" | "mapColumn"> & { signal?: AbortSignal | undefined } = {},
 ): (string | null)[] | Promise<(string | null)[]> {
   const { defaultSkipColumns, mapColumn } = options;
   const gateCtx: GateContext = { signal: options.signal ?? new AbortController().signal };

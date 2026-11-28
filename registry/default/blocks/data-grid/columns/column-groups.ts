@@ -19,7 +19,7 @@ export type ColumnGroupModel = {
 };
 
 /** One group header cell: the visible columns `[start, end)` that share a group at one level. */
-export type HeaderSegment = { groupId: string; start: number; end: number; pin?: ColumnPin; depth: number };
+export type HeaderSegment = { groupId: string; start: number; end: number; pin?: ColumnPin | undefined; depth: number };
 
 const NO_PATH: readonly string[] = [];
 const EMPTY_ROWS: readonly (readonly HeaderSegment[])[] = [];
@@ -254,7 +254,7 @@ export function moveGroupBlock(orderedIds: readonly string[], model: ColumnGroup
  * half-open column range. A segment ends at a group change or a pin zone change. O(columns x depth).
  */
 export function computeHeaderRows(
-  visibleColumns: readonly { id: string; pin?: ColumnPin }[],
+  visibleColumns: readonly { id: string; pin?: ColumnPin | undefined }[],
   model: ColumnGroupModel | null,
 ): readonly (readonly HeaderSegment[])[] {
   if (!model) return EMPTY_ROWS;

@@ -23,15 +23,15 @@ export type ServerRowsRequest<TCursor = never> = {
   /** Aborted when a newer request replaces this one, when a scroll-mode block leaves the rendered rows by more than `overscan` plus one block, on a spec change, and on unmount. */
   signal: AbortSignal;
   /** Only while `spec.groupBy` is not empty: the group whose children this request reads, outermost first; `[]` is the top level. */
-  groupPath?: readonly GroupPathSegment[];
+  groupPath?: readonly GroupPathSegment[] | undefined;
   /** Only while `spec.groupBy` is not empty: `"groups"` while `groupPath` is shorter than `groupBy`, else `"rows"`. */
-  childKind?: "groups" | "rows";
+  childKind?: "groups" | "rows" | undefined;
   /**
    * Only for a tree (`hasChildren` and `getParentId` set, `spec.groupBy` empty): the parent whose children this request reads;
    * `null` reads the roots. Answer with the rows of that one list and its row count. The grid sends at most 1,024 characters;
    * read the id with `parseTreeParent` on your server, which enforces that bound.
    */
-  tree?: { parentId: string | null };
+  tree?: { parentId: string | null } | undefined;
 };
 
 /** Pages mode adds the page address; `start` is `(page - 1) * pageSize`. */
@@ -46,11 +46,11 @@ export type ServerRowsAnswer<TData, TCursor = never> = {
   /** At most `end - start` rows, in order from `start`; extra rows are dropped with a development warning. A repeated row id keeps its first row; the later copy leaves its slot empty in random-access scroll mode (a skeleton row), and a sequential source and pages mode drop it. Make the sort total. */
   rows: TData[];
   /** Row count of the result. Omitted keeps the last known count; `null` declares it unknown. A value that is not a non-negative integer reads as `null` (dev-warned); a count above 10,000,000 clamps to it. */
-  totalRowCount?: number | null;
+  totalRowCount?: number | null | undefined;
   /** Rows exist after this block. Default: the block came back full. Random access and pages mode ignore it when a count is known; a sequential source ends on `false` also with a count. */
-  hasMore?: boolean;
+  hasMore?: boolean | undefined;
   /** Cursor sources: passed back as `cursor`. `null` ends the source. */
-  nextCursor?: TCursor | null;
+  nextCursor?: TCursor | null | undefined;
 };
 
 /** What `fetchRows` of a grouped scroll source resolves with: groups for `childKind: "groups"`, rows for `"rows"`. */

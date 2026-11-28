@@ -7,11 +7,11 @@ export type ExtendDirection = "up" | "down" | "left" | "right";
 /** Options for extendSelection. */
 export type ExtendSelectionOptions = {
   /** Grow all the way to the grid edge instead of by one cell. */
-  toEdge?: boolean;
+  toEdge?: boolean | undefined;
   rowCount: number;
   colCount: number;
   /** The column one step of `dx` from `col` lands on in `row`; one column without it. */
-  stepCol?: (col: number, dx: -1 | 1, row: number) => number;
+  stepCol?: ((col: number, dx: -1 | 1, row: number) => number) | undefined;
 };
 
 /**

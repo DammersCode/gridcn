@@ -70,14 +70,14 @@ function groupKeymap(keymap: Keymap, labels: DataGridLabels, commands: Record<st
 /** Props for {@link DataGridKeybindingsDialog}. */
 export type DataGridKeybindingsDialogProps = {
   /** Controlled open state; omit for uncontrolled (internal) state. */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
   /** Uncontrolled initial open state; ignored when `open` is provided. */
-  defaultOpen?: boolean;
+  defaultOpen?: boolean | undefined;
   /** Rendered as the dialog's trigger (e.g. a `<Button>`); omit to drive `open` externally only. */
-  trigger?: ReactElement;
+  trigger?: ReactElement | undefined;
   /** Merged into the dialog content root. */
-  className?: string;
+  className?: string | undefined;
 };
 
 /**

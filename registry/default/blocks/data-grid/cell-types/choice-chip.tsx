@@ -9,7 +9,7 @@ export const CHOICE_CHIP_ROW_CLASS = "inline-flex items-center gap-1";
 export const CHOICE_CHIP_OVERFLOW_CLASS = "text-xs tabular-nums";
 
 /** A choice label as a chip in a cell. `color` (any CSS color, such as `var(--chart-1)`) tints the background and the border; the label stays `text-foreground`. */
-export function ChoiceChip({ label, color, className }: { label: string; color?: string; className?: string }) {
+export function ChoiceChip({ label, color, className }: { label: string; color?: string | undefined; className?: string | undefined }) {
   // A plain span, not Badge: one chip mounts per visible cell.
   return (
     <span

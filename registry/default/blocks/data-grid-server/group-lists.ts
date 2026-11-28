@@ -8,9 +8,9 @@ export type GroupList<TData> = {
   id: string;
   path: readonly GroupPathSegment[];
   /** The parent row of a tree child list. */
-  parentId?: string;
+  parentId?: string | undefined;
   /** Rows each block of a tree list answered without a total, by block. */
-  answered?: Map<number, number>;
+  answered?: Map<number, number> | undefined;
   kind: "groups" | "rows";
   /** `null` until the server answered the top level. */
   count: number | null;
@@ -22,7 +22,7 @@ export type GroupList<TData> = {
 };
 
 /** A group row of a pivot store, with its pivot cells in held order. */
-export type PivotGroupRow = ServerGroupRow & { cells?: Float64Array };
+export type PivotGroupRow = ServerGroupRow & { cells?: Float64Array | undefined };
 
 /** The held set of a pivot store. `pending` makes the next landing set it again. */
 export type PivotHold = { layout: ServerPivotLayout | null; ids: readonly string[]; pending: boolean };
@@ -31,7 +31,7 @@ export type PivotHold = { layout: ServerPivotLayout | null; ids: readonly string
 type TreeHold<TData> = { idOf: (row: TData, offset: number) => string; isOpen: (rowId: string) => boolean };
 
 /** Every list of an open or loaded group, by group id. `pivot` is present only under pivot, `tree` only for a tree. */
-export type GroupStore<TData> = { groupBy: readonly string[]; blockSize: number; lists: Map<string, GroupList<TData>>; leafCount: number | null; pivot?: PivotHold; tree?: TreeHold<TData> };
+export type GroupStore<TData> = { groupBy: readonly string[]; blockSize: number; lists: Map<string, GroupList<TData>>; leafCount: number | null; pivot?: PivotHold | undefined; tree?: TreeHold<TData> | undefined };
 
 /** The view rows of the open lists, in order, and where each one lives. */
 export type GroupView<TData> = {
@@ -44,7 +44,7 @@ export type GroupView<TData> = {
   leafCount: number;
   holes: number;
   /** The tree rows of a tree store. */
-  tree?: ServerTreeLayout;
+  tree?: ServerTreeLayout | undefined;
 };
 
 export const createGroupStore = <TData>(groupBy: readonly string[], blockSize: number, pivot = false, tree?: TreeHold<TData>): GroupStore<TData> => ({ groupBy, blockSize, lists: new Map(), leafCount: null, ...(pivot ? { pivot: { layout: null, ids: [], pending: true } } : null), ...(tree ? { tree } : null) });
@@ -194,7 +194,7 @@ function shellOf<TData>(store: GroupStore<TData>, list: GroupList<TData>, group:
 const slotOfEntry = new WeakMap<object, { list: object; slot: ServerGroupSlot }>();
 
 /** Lays the open lists out as view rows. A child list that is not loaded yet shows as unloaded rows, sized by the `childCount` of its group. `topWindow` cuts the top level to one page of groups. The walk stops at `cap` view rows (default `MAX_ROW_COUNT`) and calls `onCapped` once. Under pivot a group of the innermost level never opens and has `childCount: 0`, so no rows list is laid. */
-export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: string) => boolean, statusOf: (groupId: string) => "loading" | "failed" | undefined, topWindow?: { start: number; end: number }, { cap = MAX_ROW_COUNT, onCapped }: { cap?: number; onCapped?: () => void } = {}): GroupView<TData> {
+export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: string) => boolean, statusOf: (groupId: string) => "loading" | "failed" | undefined, topWindow?: { start: number; end: number }, { cap = MAX_ROW_COUNT, onCapped }: { cap?: number | undefined; onCapped?: (() => void) | undefined } = {}): GroupView<TData> {
   const view: GroupView<TData> = { data: [], slots: [], owners: [], offsets: [], leafCount: store.leafCount ?? 0, holes: 0 };
   const top = store.lists.get("");
   const pivoted = store.pivot !== undefined;

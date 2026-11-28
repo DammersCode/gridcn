@@ -25,73 +25,73 @@ export type { UseDataGridServerRowsScrollOptions, UseDataGridServerRowsScrollPro
 /** Options of {@link useDataGridServerRows} in pages mode. */
 export type UseDataGridServerRowsOptions<TData, TCursor = never> = {
   /** `"pages"` fetches one page per state and drives `pager`. Fixed for the life of the hook. Default `"pages"`. */
-  mode?: "pages";
+  mode?: "pages" | undefined;
   /** Identifies a row. Default: the row's `id` field (a string or number), the same default as `DataGridProvider`; a row without one throws. */
-  getRowId?: (row: TData, index: number) => string;
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   fetchRows: (request: ServerRowsPageRequest<TCursor>) => Promise<ServerFetchAnswer<TData, TCursor>>;
   /** Rows per page while `pageSize` is not controlled. Default: the first of `pageSizeOptions`. */
-  defaultPageSize?: number;
+  defaultPageSize?: number | undefined;
   /** Controls the page size; pair it with `onPageSizeChange`. */
-  pageSize?: number;
-  onPageSizeChange?: (pageSize: number) => void;
+  pageSize?: number | undefined;
+  onPageSizeChange?: ((pageSize: number) => void) | undefined;
   /** Page sizes the footer offers. Default 10, 25, 50, 100. */
-  pageSizeOptions?: readonly number[];
+  pageSizeOptions?: readonly number[] | undefined;
   /** First page while `page` is not controlled. Default 1. */
-  defaultPage?: number;
+  defaultPage?: number | undefined;
   /** Controls the current page; pair it with `onPageChange`. A page that is not a whole number of at least 1 reads as page 1. */
-  page?: number;
-  onPageChange?: (page: number) => void;
+  page?: number | undefined;
+  onPageChange?: ((page: number) => void) | undefined;
   /**
    * The sort, filter, and search while `spec` is not controlled. A function runs once on the client after mount, so it can read
    * `localStorage`; it returns the spec or `undefined`. The first request waits for it. An `initialAnswer` is the answer for the empty spec in that case.
    */
-  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined);
+  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined) | undefined;
   /** Controls the sort, filter, and search; pair it with `onSpecChange`. */
-  spec?: ServerSpec;
-  onSpecChange?: (spec: ServerSpec) => void;
+  spec?: ServerSpec | undefined;
+  onSpecChange?: ((spec: ServerSpec) => void) | undefined;
   /**
    * Keeps the old rows on screen after a spec or page change until the answers for the rendered rows land. The grid refuses
    * the writes of user gestures meanwhile. `false` never starts the hold, and the grid behaves as in 2.0. A flat page keeps its
    * rows until the next page lands, and a grouped or pivoted grid shows the empty state after a spec change. Default `true`.
    */
-  enableHold?: boolean;
+  enableHold?: boolean | undefined;
   /** Fires after a request fails. */
-  onError?: (error: unknown) => void;
+  onError?: ((error: unknown) => void) | undefined;
   /**
    * Milliseconds between `refresh()` calls the hook runs itself while the page is visible. A tick waits for a request in flight,
    * and every refresh restarts the clock. At least 1000. Off by default.
    */
-  revalidateIntervalMs?: number;
+  revalidateIntervalMs?: number | undefined;
   /**
    * Milliseconds to wait after a push marked a row stale before the hook runs a `refresh()` (a reshape) so the server places the
    * rows again. The first push starts the wait and later pushes join it, so a steady feed reshapes at most once per delay. A
    * reshape that falls due during a request, or while the page is hidden, waits and runs once. At least 250. Default 1000 while the
    * spec has a sort or a filter, and off otherwise; `false` turns it off, and a stale row then waits for `reshape()`, `refresh()`, or a spec change.
    */
-  reshapeDelayMs?: number | false;
+  reshapeDelayMs?: number | false | undefined;
   /**
    * Fetches the page after the current one in the background once the current page has landed. The pager shows that page with no
    * request. The prefetch is a plain page request; a failure is silent. A refresh, a revalidation tick, a spec or page size change,
    * a local insert, delete, or move, and the start of a save drop it. A landed page that the pager does not reach within
    * `revalidateIntervalMs` (30 seconds without it) is dropped too. While a save is pending, the prefetch waits. Default `false`.
    */
-  prefetchNextPage?: boolean;
+  prefetchNextPage?: boolean | undefined;
   /** Fires after the rows of a request land, with the range they cover. */
-  onLoaded?: (range: RowRange) => void;
+  onLoaded?: ((range: RowRange) => void) | undefined;
   /** Fires after the hook keeps an edit, insert, delete, or revert. A provider `onDataChange` after the spread runs next to the merge. */
-  onDataChange?: (next: readonly TData[], change: DataChange<TData>) => void;
+  onDataChange?: ((next: readonly TData[], change: DataChange<TData>) => void) | undefined;
   /** Saves a change; spread to the provider through `gridProps.onSave`, where it behaves as the `DataGridProvider` prop of the same name. The hook refreshes after saves settle by `refreshAfterSave`. */
-  onSave?: SaveRefreshOptions<TData>["onSave"];
+  onSave?: SaveRefreshOptions<TData>["onSave"] | undefined;
   /** When the hook calls `refresh()` after `onSave` settles: `"settled"` once after every save in flight (default), `"each"` after saves settle without waiting for the saves in flight, `false` never, or a function that gets the counts and returns whether to refresh. */
-  refreshAfterSave?: SaveRefreshPolicy;
+  refreshAfterSave?: SaveRefreshPolicy | undefined;
   /** Plugins the hook mounts after its refresh guard, through `gridProps.plugins`. */
-  plugins?: readonly DataGridPlugin<unknown>[];
+  plugins?: readonly DataGridPlugin<unknown>[] | undefined;
   /**
    * The answer for the first state (`defaultSpec`, `defaultPage`, the first page size), for example from a Server Component.
    * The hook shows it without a request, so the server HTML holds the rows; the next state fetches as usual. It counts as
    * untrusted input like any answer. `onLoaded` does not fire for it.
    */
-  initialAnswer?: ServerRowsAnswer<TData, TCursor> | ServerGroupsAnswer;
+  initialAnswer?: ServerRowsAnswer<TData, TCursor> | ServerGroupsAnswer | undefined;
 };
 
 /** Return value of {@link useDataGridServerRows}. */
@@ -133,7 +133,7 @@ export type UseDataGridServerRowsProviderProps<TData> = {
   /** Keeps the rows in step with edits, inserts, deletes, and reverts of a refused save. Send changes to your API from `onSave`. */
   onDataChange: (next: readonly TData[], change: DataChange<TData>) => void;
   /** Present when the hook got an `onSave`. */
-  onSave?: SaveRefreshOptions<TData>["onSave"];
+  onSave?: SaveRefreshOptions<TData>["onSave"] | undefined;
   sortMode: "server";
   filterMode: "server";
   sortState: SortSpec[];
@@ -153,25 +153,25 @@ export type UseDataGridServerRowsProviderProps<TData> = {
   /** Sorts on a header click. Override it after the spread. */
   headerClickBehavior: "sort";
   /** @internal Present while the old rows stay on screen across a switch between grouped and flat rows: the grid refuses user gestures that write. */
-  serverHeld?: true;
+  serverHeld?: true | undefined;
   /** @internal Present while the source groups: reports the rendered rows so the open groups load their rows. */
-  onRenderedRowsChange?: (range: RowRange) => void;
+  onRenderedRowsChange?: ((range: RowRange) => void) | undefined;
   /** Present while the source groups: the group columns, outermost first. */
-  groupBy?: readonly string[];
+  groupBy?: readonly string[] | undefined;
   /** Present while the source groups. */
-  onGroupByChange?: (next: readonly string[]) => void;
+  onGroupByChange?: ((next: readonly string[]) => void) | undefined;
   /** Present while the source groups: the pivot of the spec, `{ columnIds: [] }` when off. */
-  pivot?: PivotSpec;
+  pivot?: PivotSpec | undefined;
   /** Present while the source groups. */
-  onPivotChange?: (next: PivotSpec) => void;
+  onPivotChange?: ((next: PivotSpec) => void) | undefined;
   /** Present while the source groups: the open groups. */
-  expanded?: ExpandedState;
+  expanded?: ExpandedState | undefined;
   /** Present while the source groups. */
-  onExpandedChange?: (next: ExpandedState) => void;
+  onExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /** Present while `groupBy` is not empty. */
-  groupMode?: "server";
+  groupMode?: "server" | undefined;
   /** Present while `groupBy` is not empty. */
-  groupLayout?: ServerGroupLayout;
+  groupLayout?: ServerGroupLayout | undefined;
 };
 
 /** Props of {@link UseDataGridServerRowsResult.gridProps} that belong to `DataGridRoot`. */

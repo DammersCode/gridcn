@@ -8,7 +8,7 @@ import type { DataGridPaginationControls, UseDataGridPaginationServerOptions } f
 
 export type UseDataGridServerPagerOptions = UseDataGridPaginationServerOptions & {
   /** What a page counts. Default `"rows"`. */
-  unit?: "rows" | "groups" | "roots";
+  unit?: "rows" | "groups" | "roots" | undefined;
 };
 
 const NO_PAGE_SIZE_OPTIONS: readonly number[] = [];

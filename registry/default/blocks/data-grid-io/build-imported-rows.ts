@@ -22,7 +22,7 @@ export type ImportRejectedCell = {
   /** The grid column the value was mapped to and cleared in. */
   gridColumnId: string;
   /** The validator's reason, cut at {@link MAX_REJECTED_MESSAGE_LENGTH} characters. */
-  message?: string;
+  message?: string | undefined;
 };
 
 /** Longest validator message an {@link ImportRejectedCell} keeps. */
@@ -63,15 +63,15 @@ export type BuildImportedRowsOptions<TData> = {
   /** Builds a fresh row for import row `index`; required — the dialog never writes to the grid store directly. A promise makes the build a Promise; a rejection rejects it. `ctx.signal` is `options.signal`. */
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Parses one cell instead of `cellType.fromText`; may return a promise, which makes the build asynchronous. Its value is validated like any other. */
-  processCellFromText?: ProcessCellFromText<TData>;
+  processCellFromText?: ProcessCellFromText<TData> | undefined;
   /** Checked between chunks on the chunked path (above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows, or with `processCellFromText`) and after an async `createRow`; an aborted signal throws `"import-cancelled"`. A small synchronous build ignores it. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   /** The rows the import joins. `unique()` compares each imported value with them and with the other imported rows. The default append passes the grid's `data`. Default `[]`. */
-  existingRows?: readonly TData[];
+  existingRows?: readonly TData[] | undefined;
   /** Runs once per built row after the build parses its cells, like the grid's `validateRow`. A verdict entry for a mapped column clears that cell and lands in `rejected`; an entry for an unmapped column lands in `flagged` with `importColumnIndex` `-1`. A throw or a rejection gives that row no verdict. Rows run in chunks, so `signal` cancels between chunks. */
-  validateRow?: (row: TData, rowId: string, ctx: GateContext) => Record<string, string> | null | undefined | Promise<Record<string, string> | null | undefined>;
+  validateRow?: ((row: TData, rowId: string, ctx: GateContext) => Record<string, string> | null | undefined | Promise<Record<string, string> | null | undefined>) | undefined;
   /** The id `validateRow` receives for built row `index`. Default: `String(index)`. */
-  getRowId?: (row: TData, index: number) => string;
+  getRowId?: ((row: TData, index: number) => string) | undefined;
 };
 
 /** One import cell awaiting its validation verdict: where it goes, and what to write if the value is rejected. */
@@ -281,7 +281,7 @@ const plainOptionsOf = new WeakMap<object, unknown>();
 
 /** The options without a currency or percent `format` and without `locale`, so text that is not the file's own reads in the plain number grammar. */
 function withoutLocaleReading(options: unknown): unknown {
-  const style = (options as { format?: { style?: unknown } } | undefined)?.format?.style;
+  const style = (options as { format?: { style?: unknown } | undefined } | undefined)?.format?.style;
   if (style !== "currency" && style !== "percent") return options;
   let plain = plainOptionsOf.get(options as object);
   if (plain === undefined) plainOptionsOf.set(options as object, (plain = { ...(options as object), format: undefined, locale: undefined }));

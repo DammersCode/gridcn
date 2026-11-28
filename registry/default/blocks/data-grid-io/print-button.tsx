@@ -10,9 +10,9 @@ import type { PrintGridOptions } from "./print-grid";
 
 /** Props for {@link DataGridPrintButton}. */
 export type DataGridPrintButtonProps = {
-  className?: string;
+  className?: string | undefined;
   /** Print options applied to the pass; default `{ scope: "view", includeHeaders: true }`. */
-  options?: PrintGridOptions;
+  options?: PrintGridOptions | undefined;
 };
 
 /**

@@ -22,7 +22,7 @@ export type DataGridRowProps = {
   rowId: string | undefined;
   renderedColumns: readonly RenderedColumn[];
   layout: GridColumnLayout;
-  readOnly?: boolean;
+  readOnly?: boolean | undefined;
   /** 'none' renders no marker cell for this row. */
   rowMarkers: RowMarkersMode;
   onMarkerPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
@@ -31,7 +31,7 @@ export type DataGridRowProps = {
   /** Attach to the marker cell's reorder-drag pointerdown — see rows/use-row-reorder.ts. Stable identity (body's hook instance). */
   onMarkerReorderPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Custom marker renderer; passed down so the memoized marker cell never reads the column-window-sensitive root context. */
-  renderMarker?: MarkerCellRenderer;
+  renderMarker?: MarkerCellRenderer | undefined;
   /** True while this row is the reorder-drag source (dims the marker cell). Flips at most twice per gesture. */
   isRowReorderDragging: boolean;
   /** Forwarded to the row's own root div — body.tsx uses it to write `gridRowStart` imperatively (see below). */
@@ -41,19 +41,19 @@ export type DataGridRowProps = {
   /** Rows above the data rows beyond the first header row (extra header rows plus the pinned-top band) — shifts `aria-rowindex`; 0 with one header row and no band. */
   ariaRowIndexOffset: number;
   /** Row class hook; a stable function (it reads the consumer's latest callback), so this memoized row's props stay shallow-equal across ticks. */
-  getRowClassName?: RowClassNameReader;
+  getRowClassName?: RowClassNameReader | undefined;
   /** Changes when the class hooks return different classes for the rendered rows; re-renders the row and its cells. */
-  classNameRevision?: number;
+  classNameRevision?: number | undefined;
   /** Forwarded to each cell; see {@link DataGridRowProps.getRowClassName}. */
-  getCellClassName?: CellClassNameReader;
+  getCellClassName?: CellClassNameReader | undefined;
   /** Set only while the view has a row hierarchy: the level, 1-based position, and size of this row inside its parent (`aria-level`, `aria-posinset`, `aria-setsize`; the position also numbers the row marker). Plain numbers keep the memoized row stable. */
-  groupLevel?: number;
-  groupPosInSet?: number;
-  groupSetSize?: number;
+  groupLevel?: number | undefined;
+  groupPosInSet?: number | undefined;
+  groupSetSize?: number | undefined;
   /** The tree cell meta of this row; {@link DataGridTreeRow} sets it, so a flat grid pays no subscription for it. */
-  tree?: TreeCellMeta | null;
+  tree?: TreeCellMeta | null | undefined;
   /** The detail cell meta of this row; set only in a grid with `renderDetail`. */
-  detail?: DetailCellMeta;
+  detail?: DetailCellMeta | undefined;
 };
 
 /**

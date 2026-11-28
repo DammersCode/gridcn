@@ -31,14 +31,14 @@ export type RowCountMode = "firstBlock" | "always" | "none";
 export type ParseQueryOptions<R extends QueryRequestKind> = {
   columns: ColumnMap;
   request: R;
-  rowCount?: RowCountMode;
-  limits?: QueryLimits;
+  rowCount?: RowCountMode | undefined;
+  limits?: QueryLimits | undefined;
   /** IANA zone or fixed offset of day filters on `time` columns. Default `"UTC"`. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** `"cursor"`: a rows request never counts, a grouped one is `unsupported`, and `start` beside a `cursor` is no offset. Default `"offset"`. */
-  paging?: Paging;
+  paging?: Paging | undefined;
   /** The executor's capabilities: a test the adapter cannot run is refused here. Default: every test runs, and a pivot is refused. */
-  capabilities?: AdapterCapabilities;
+  capabilities?: AdapterCapabilities | undefined;
 };
 
 /** How `fetchRows` pages: by `start` offsets, or by keyset cursors. */
@@ -48,7 +48,7 @@ export type Paging = "offset" | "cursor";
 export const MAX_FILTER_DEPTH = 2;
 
 type Budget = { nodes: number; leaves: number; listValues: number; bytes: number };
-type Ctx = { map: ReturnType<typeof mapOf>; limits: ResolvedLimits; timeZone: string; budget: Budget; paging: Paging; capabilities?: AdapterCapabilities };
+type Ctx = { map: ReturnType<typeof mapOf>; limits: ResolvedLimits; timeZone: string; budget: Budget; paging: Paging; capabilities?: AdapterCapabilities | undefined };
 type Path = readonly (string | number)[];
 type Raw = Record<string, unknown>;
 
@@ -373,7 +373,7 @@ function parseNodes(value: unknown, path: Path, depth: number, ctx: Ctx): Predic
   });
 }
 
-type Shaped = { text: string; pair: [string, string]; list: string[]; matchCase?: boolean };
+type Shaped = { text: string; pair: [string, string]; list: string[]; matchCase?: boolean | undefined };
 const NO_SHAPE: Shaped = { text: "", pair: ["", ""], list: [] };
 
 function takeList(value: unknown, path: Path, ctx: Ctx): string[] {

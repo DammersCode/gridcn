@@ -35,7 +35,7 @@ export function extendTo(selection: GridSelection, coord: ViewCoord): GridSelect
 }
 
 /** Removes `row` from the rows channel and from every cell range, splitting a range that spans it; the piece holding the anchor stays primary. `selection` itself comes back when the row is in neither channel. */
-export function removeRowFromSelection(selection: GridSelection, row: number, options: { multiRange?: boolean } = {}): GridSelection {
+export function removeRowFromSelection(selection: GridSelection, row: number, options: { multiRange?: boolean | undefined } = {}): GridSelection {
   const { multiRange = true } = options;
   const rows = selection.rows.hasIndex(row) ? CompactSelection.adopt(selection.rows).remove(row) : selection.rows;
   const current = selection.current;

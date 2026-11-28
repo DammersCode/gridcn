@@ -68,8 +68,8 @@ function membershipRuns(set: CompactSelectionLike, start: number, end: number): 
 export type RectSegment = {
   rect: GridRect;
   /** Undefined for the unpinned middle segment — no counter-offset, no elevated z-index. */
-  pin?: AnyColumnDef["pin"];
-  pinStyle?: CSSProperties;
+  pin?: AnyColumnDef["pin"] | undefined;
+  pinStyle?: CSSProperties | undefined;
 };
 
 /**
@@ -87,7 +87,7 @@ export function splitRectByPinZones(rect: GridRect, track: PinTrackData): RectSe
   let rightStart = pins.length;
   while (rightStart > leftEnd && pins[rightStart - 1] === "end") rightStart--;
 
-  const zones: Array<{ start: number; end: number; pin?: AnyColumnDef["pin"] }> = [
+  const zones: Array<{ start: number; end: number; pin?: AnyColumnDef["pin"] | undefined }> = [
     { start: 0, end: leftEnd, pin: "start" },
     // clamped to the rendered unpinned column window: unlike pinned zones (always fully rendered),
     // the unpinned middle is virtualized, so an unclamped segment would place its far edge at an
@@ -172,7 +172,7 @@ function outlineOverLabels(rect: GridRect, span: number, labelPinned: boolean, i
 const RANGE_PAINT = { both: "border border-primary/40 bg-primary/10", fill: "bg-primary/10", outline: "border border-primary/40" } as const;
 
 /** One selection-range overlay, grid-line placed, window-relative; pinned segments add their zone's counter-offset + elevated z-index (above pinned cells). */
-function RangeOverlay({ rect, windowStart, colOffset, pinStyle, paint = "both", trim, detail = 0 }: { rect: GridRect; windowStart: number; colOffset: number; pinStyle?: CSSProperties; paint?: keyof typeof RANGE_PAINT; trim?: readonly OutlineTrim[]; detail?: number }) {
+function RangeOverlay({ rect, windowStart, colOffset, pinStyle, paint = "both", trim, detail = 0 }: { rect: GridRect; windowStart: number; colOffset: number; pinStyle?: CSSProperties | undefined; paint?: keyof typeof RANGE_PAINT | undefined; trim?: readonly OutlineTrim[] | undefined; detail?: number | undefined }) {
   return (
     <div
       data-grid-selection-overlay=""
@@ -208,7 +208,7 @@ function SelectionHandle({
   coord: ViewCoord;
   windowStart: number;
   colOffset: number;
-  pinStyle?: CSSProperties;
+  pinStyle?: CSSProperties | undefined;
   detail: number;
 }) {
   return (
@@ -251,14 +251,14 @@ export type DataGridOverlaysProps = {
    * overshoot or undershoot the real rendered bottom. Each bound falls back to `windowStart` and
    * `windowStart + rowCount` when omitted.
    */
-  clampRowStart?: number;
-  clampRowEnd?: number;
+  clampRowStart?: number | undefined;
+  clampRowEnd?: number | undefined;
   /** Total number of visible columns (real index space) — NOT the rendered column-window size, so pin-zone segmentation can reach a pinned-right zone far outside the current window. */
   colCount: number;
   /** 1-based grid-column offset added to every data-space rect.x; 2 when a marker column occupies track 1, else 1 (default). */
-  colOffset?: number;
+  colOffset?: number | undefined;
   /** Per-column pin + track data (real column-index space) for pin-aware overlay segmentation; omitted (e.g. no pinned columns) skips segmentation entirely. */
-  pinTrack?: PinTrackData;
+  pinTrack?: PinTrackData | undefined;
 };
 
 /**
@@ -273,7 +273,7 @@ export type OverlayPluginCtx = {
   clampRowEnd: number;
   colCount: number;
   colOffset: number;
-  pinTrack?: PinTrackData;
+  pinTrack?: PinTrackData | undefined;
   /** The input that wrote the current selection. A touch selection shows selection handles at the range corners. */
   selectionPointer: SelectionPointer;
   /** The rect `x` of a column: its index among the visible columns, or `-1` for a hidden or unknown column. */

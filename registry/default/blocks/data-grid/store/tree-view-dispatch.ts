@@ -37,7 +37,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
   return { groupBy: NO_GROUPS, expanded: s.expanded, warn, tree };
 }
 
-type TreeBuild = { siblings: TreeSiblings; parentIndex: Int32Array; rowId: (dataIndex: number) => string; idToIndex: ReadonlyMap<string, number>; leaves?: number[] };
+type TreeBuild = { siblings: TreeSiblings; parentIndex: Int32Array; rowId: (dataIndex: number) => string; idToIndex: ReadonlyMap<string, number>; leaves?: number[] | undefined };
 
 const buildsByView = new WeakMap<readonly number[], TreeBuild>();
 

@@ -16,9 +16,9 @@ import { MAX_VIEWS, MAX_VIEW_FILE_LENGTH, MAX_VIEW_NAME_LENGTH, type DataGridVie
 
 /** Props for {@link DataGridViews}: the options of {@link useDataGridViews} plus styling. */
 export type DataGridViewsProps = UseDataGridViewsOptions & {
-  className?: string;
+  className?: string | undefined;
   /** Overrides for the menu's strings, merged key by key over the grid's `labels.views`, which sit over the built-in English defaults. */
-  labels?: Partial<DataGridViewsLabels>;
+  labels?: Partial<DataGridViewsLabels> | undefined;
 };
 
 function ViewRow({

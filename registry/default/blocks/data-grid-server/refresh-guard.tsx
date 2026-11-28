@@ -77,7 +77,7 @@ function trackUnacknowledgedRows(holder: Holder, change: { source: string; ops: 
   }
 }
 
-function trackPushedCells(holder: Holder, change: { source: string; ops: readonly { type: string; rowId: string; cells?: readonly { columnId: string; value: unknown }[] }[] }) {
+function trackPushedCells(holder: Holder, change: { source: string; ops: readonly { type: string; rowId: string; cells?: readonly { columnId: string; value: unknown }[] | undefined }[] }) {
   if (!holder.recording || change.source !== "stream") return;
   for (const op of change.ops) {
     if (op.type !== "update" || !op.cells) continue;
@@ -173,7 +173,7 @@ function createGuardPlugin(holder: Holder): DataGridPlugin<unknown> {
 
 export type RefreshGuardOptions = {
   /** Remember rows with a local change that no save acknowledged, for `evictionProtected`. Scroll mode only. */
-  trackUnacknowledged?: boolean;
+  trackUnacknowledged?: boolean | undefined;
 };
 
 /** A plugin that gives the hook, which sits outside the provider, read access to the grid's save status and edit session. */

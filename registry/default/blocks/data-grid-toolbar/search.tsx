@@ -40,12 +40,12 @@ import {
 
 /** Props for {@link DataGridSearch}. */
 export type DataGridSearchProps = {
-  className?: string;
-  placeholder?: string;
+  className?: string | undefined;
+  placeholder?: string | undefined;
   /**
    * Debounce (ms) between typing and the store's `searchText` update. Default: the provider's `inputDebounceMs` (200).
    */
-  debounceMs?: number;
+  debounceMs?: number | undefined;
 };
 
 /** True when `target` sits in this grid's DOM outside its detail rows and nested grids, or in a `[data-grid-toolbar]` that holds `input`; never in a sibling grid. */

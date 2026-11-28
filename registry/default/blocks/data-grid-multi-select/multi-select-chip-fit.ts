@@ -7,7 +7,7 @@ export type ChipMeasures = {
   /** The width of `+N`; `0` when every value has a chip. */
   overflow: number;
   /** The indexes of the chips the box shortens; their widths are only close to the natural ones. */
-  shortened?: ReadonlySet<number>;
+  shortened?: ReadonlySet<number> | undefined;
 };
 
 /** The count of chips shown for one set of texts (`key`) in a box of one size and font. */

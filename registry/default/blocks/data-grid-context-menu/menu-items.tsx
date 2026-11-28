@@ -113,17 +113,17 @@ export type GridMenuItemSpec =
       /** Display label; i18n is the caller's (the built-ins use `labels.contextMenu`). */
       label: string;
       /** Leading icon element (lucide convention: `size-4 text-muted-foreground`). */
-      icon?: ReactNode;
+      icon?: ReactNode | undefined;
       /** Keymap binding rendered as a keycap hint at the item's end. */
-      shortcut?: string;
+      shortcut?: string | undefined;
       /** Renders the item inert. With a `tooltip`, it renders aria-disabled (hover still reaches it) so the hint stays reachable. */
-      disabled?: boolean;
+      disabled?: boolean | undefined;
       /** Destructive (danger-red) item styling. */
-      destructive?: boolean;
+      destructive?: boolean | undefined;
       /** Hover hint shown while the item is disabled; the built-ins use it for a blocked paste, a failed clipboard write, and blocked row actions. */
-      tooltip?: string;
+      tooltip?: string | undefined;
       /** Click handler; omit for a display-only item. */
-      onClick?: () => void;
+      onClick?: (() => void) | undefined;
     }
   | {
       /** Stable identity; the built-in separators use ids like `sep-clipboard`. */
@@ -209,13 +209,13 @@ export function useDefaultGroupRowMenuItems(row: number): GridMenuItemSpec[] {
 export function useDefaultCellMenuItems(args: {
   row: number;
   /** The row's stable id; Insert row follows it if the view rebuilds before the click. */
-  rowId?: string;
+  rowId?: string | undefined;
   canInsertRow: boolean;
   canDuplicateRow: boolean;
   pasteBlocked: boolean;
   onPasteBlocked: () => void;
-  clipboardFailed?: boolean;
-  onClipboardFailed?: () => void;
+  clipboardFailed?: boolean | undefined;
+  onClipboardFailed?: (() => void) | undefined;
 }): GridMenuItemSpec[] {
   const { row, rowId, canInsertRow, canDuplicateRow, pasteBlocked, onPasteBlocked, clipboardFailed = false, onClipboardFailed } = args;
   const actions = useDataGridActions();
@@ -403,12 +403,12 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
 function surfaceItem(
   spec: Exclude<GridMenuItemSpec, { separator: true }>,
   Item: (props: {
-    variant?: "default" | "destructive";
-    disabled?: boolean;
-    "aria-disabled"?: boolean;
-    className?: string;
-    onClick?: () => void;
-    children?: ReactNode;
+    variant?: "default" | "destructive" | undefined;
+    disabled?: boolean | undefined;
+    "aria-disabled"?: boolean | undefined;
+    className?: string | undefined;
+    onClick?: (() => void) | undefined;
+    children?: ReactNode | undefined;
   }) => ReactNode,
 ): ReactNode {
   // Not the `disabled` prop when a tooltip is present: it sets `pointer-events-none`, which would

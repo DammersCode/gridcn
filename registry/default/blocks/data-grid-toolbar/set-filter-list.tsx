@@ -19,7 +19,7 @@ function formatCount(count: number, locale: string): string {
   return format.format(count);
 }
 
-export type SetFilterOption = { key: string; label: string; count?: number };
+export type SetFilterOption = { key: string; label: string; count?: number | undefined };
 
 /** A search box value plus its debounced `query`, waiting the provider's `inputDebounceMs`. */
 export function useDebouncedSearch() {
@@ -42,10 +42,10 @@ export type SetFilterListProps = {
   onEnter: () => void;
   idPrefix: string;
   ariaLabel: string;
-  className?: string;
-  listRef?: Ref<HTMLDivElement>;
+  className?: string | undefined;
+  listRef?: Ref<HTMLDivElement> | undefined;
   /** BCP 47 tag that formats the option counts. Default `"en-US"`. */
-  locale?: string;
+  locale?: string | undefined;
 };
 
 /** Virtualized multi-select listbox with fixed-height rows; only the rows near the viewport mount. */

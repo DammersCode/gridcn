@@ -20,7 +20,7 @@ export type CellAccessor = {
   /** The raw text the filter matcher, the empty check, and the default sort read. */
   getText(rowIndex: number, columnId: string): string;
   /** The quick-search text; defaults to `getText`. */
-  getSearchText?: (rowIndex: number, columnId: string) => string;
+  getSearchText?: ((rowIndex: number, columnId: string) => string) | undefined;
   compare?(columnId: string): ((a: number, b: number) => number) | undefined;
   /** Whether a row's cell in `columnId` is empty for sort placement; defaults to `getText() === ""`. */
   isEmpty?(rowIndex: number, columnId: string): boolean;
@@ -118,9 +118,9 @@ export type ViewIndexOptions = {
   sorts: SortSpec[];
   filters: readonly FilterNode[];
   /** How the top-level `filters` combine. Default: `"and"`. */
-  filterJoin?: FilterJoinOperator;
-  search?: string;
-  searchColumnIds?: string[];
+  filterJoin?: FilterJoinOperator | undefined;
+  search?: string | undefined;
+  searchColumnIds?: string[] | undefined;
 };
 
 /**

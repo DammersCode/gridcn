@@ -79,13 +79,13 @@ export type GlobalShortcutContext = {
   /** The event target is inside ANY `role="grid"` element (including another grid). */
   targetInAnyGrid: boolean;
   /** The event target is inside a dialog, menu, or listbox; the popup owns its keys. */
-  targetInPopup?: boolean;
+  targetInPopup?: boolean | undefined;
   /** This grid is the last focused opted-in grid (the multi-grid tie-break). */
   ownsFocus: boolean;
   /** An edit session is open; its editor, including a portaled popup, owns the keys. */
-  editing?: boolean;
+  editing?: boolean | undefined;
   /** Limits the keymap match to the actions it accepts. */
-  include?: (action: GridAction) => boolean;
+  include?: ((action: GridAction) => boolean) | undefined;
 };
 
 /**

@@ -33,11 +33,11 @@ export type DataGridMarkerCellProps = {
   /** Arms the row-reorder drag from a press on the drag handle zone; a stable callback from the body's useRowReorder instance. */
   onReorderPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Custom marker renderer from the root; replaces the built-in number, checkbox, and drag handle content. */
-  renderMarker?: MarkerCellRenderer;
+  renderMarker?: MarkerCellRenderer | undefined;
   /** True while this row is the reorder-drag source (dims the marker, like the column reorder does to its header cell). */
   isReorderDragging: boolean;
   /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group. */
-  rowNumber?: number;
+  rowNumber?: number | undefined;
 };
 
 /**

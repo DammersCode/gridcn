@@ -265,11 +265,11 @@ export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>)
      * mounted; stable for the grid's lifetime. Manual composition gets the same handle from
      * `DataGridProvider`'s `ref` or from {@link useDataGridApi}.
      */
-    ref?: Ref<DataGridApi<TData>>;
+    ref?: Ref<DataGridApi<TData>> | undefined;
     /** Per-column header cell slot of the default header — see {@link HeaderCellRenderer}. With `children`, pass it to `DataGridHeader` instead. */
-    renderHeaderCell?: HeaderCellRenderer;
+    renderHeaderCell?: HeaderCellRenderer | undefined;
     /** Rendered inside the provider, above the grid: a toolbar, a search field, or a status bar that reads the grid's store. */
-    toolbar?: ReactNode;
+    toolbar?: ReactNode | undefined;
   };
 
 /**

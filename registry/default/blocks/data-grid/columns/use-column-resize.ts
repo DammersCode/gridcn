@@ -38,7 +38,7 @@ export function useColumnResize(args: {
    * column — but `clientX` is physical, so under RTL that is a drag toward the physical LEFT and
    * the raw delta has to be inverted. Defaults to `"ltr"`.
    */
-  direction?: GridDirection;
+  direction?: GridDirection | undefined;
 }): ColumnResizeHandlers {
   const { column } = args;
   const argsRef = useRef(args);

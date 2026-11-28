@@ -19,13 +19,13 @@ export type SetFilterPlanInput = {
   columnId: string;
   keys: readonly string[];
   /** Original text per key, written into the filter values; a key without an entry is written as is. */
-  texts?: ReadonlyMap<string, string>;
+  texts?: ReadonlyMap<string, string> | undefined;
   checked: ReadonlySet<string>;
   allowed: readonly FilterOperator[];
   /** The column's `filter.matchCase`: keys and filter values compare with letter case. Default `false`. */
-  matchCase?: boolean;
+  matchCase?: boolean | undefined;
   /** Default `"auto"`. */
-  operator?: SetFilterOperatorChoice;
+  operator?: SetFilterOperatorChoice | undefined;
 };
 
 /** The set-filter key of a text: the text itself under `matchCase`, else its lowercase form. */
@@ -131,7 +131,7 @@ export type SetValuesTogglePlanInput = {
   known: ReadonlyMap<string, string>;
   /** The user's toggles, by key to checked. */
   toggles: ReadonlyMap<string, boolean>;
-  matchCase?: boolean;
+  matchCase?: boolean | undefined;
 };
 
 /**
@@ -186,9 +186,9 @@ export type ServerSetFilterPlanInput = {
   known: ReadonlyMap<string, string>;
   checked: ReadonlySet<string>;
   allowed: readonly FilterOperator[];
-  matchCase?: boolean;
+  matchCase?: boolean | undefined;
   /** Default `"auto"`: `isNoneOf` when the column already holds one such entry or allows no `isAnyOf`. */
-  operator?: SetFilterOperatorChoice;
+  operator?: SetFilterOperatorChoice | undefined;
 };
 
 /**

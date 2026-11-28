@@ -2,10 +2,10 @@ import { QueryError, statusForCode } from "./errors";
 
 export type HandleGridRequestOptions = {
   /** Most body bytes read before `JSON.parse`. Default: the `maxBodyBytes` of `run` (about 8.1 MiB for `selection`, 8 MiB for `save`), else 524288. */
-  maxBodyBytes?: number;
+  maxBodyBytes?: number | undefined;
 };
 
-type CallArgs<TContext> = [TContext] extends [never] ? [opts?: { signal?: AbortSignal }] : [opts: { signal?: AbortSignal; context: TContext }];
+type CallArgs<TContext> = [TContext] extends [never] ? [opts?: { signal?: AbortSignal | undefined }] : [opts: { signal?: AbortSignal | undefined; context: TContext }];
 
 const DEFAULT_MAX_BODY_BYTES = 512 * 1024;
 
@@ -50,7 +50,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
   run: (input: unknown, ...opts: CallArgs<TContext>) => Promise<TAnswer>,
   ...opts: [TContext] extends [never] ? [opts?: HandleGridRequestOptions] : [opts: HandleGridRequestOptions & { context: TContext }]
 ): Promise<Response> {
-  const options = (opts[0] ?? {}) as HandleGridRequestOptions & { context?: TContext };
+  const options = (opts[0] ?? {}) as HandleGridRequestOptions & { context?: TContext | undefined };
   try {
     const ownCap: unknown = (run as { maxBodyBytes?: unknown }).maxBodyBytes;
     const text = await readBody(req, options.maxBodyBytes ?? (typeof ownCap === "number" ? ownCap : DEFAULT_MAX_BODY_BYTES));

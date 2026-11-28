@@ -32,13 +32,13 @@ const DEFAULT_MAX_ANYOF_CHOICES = 1000;
 /** Options for {@link parseFilterState}. */
 export type ParseFilterStateOptions = {
   /** Most entries an `isAnyOf` or `isNoneOf` list of this column may hold, usually its number of `choices`. Returns `undefined` for the 1000 default. */
-  maxChoices?: (columnId: string) => number | undefined;
+  maxChoices?: ((columnId: string) => number | undefined) | undefined;
   /** The value shape of a custom operator registered on the column, or `undefined` when the column does not register it; a segment with an unregistered operator is dropped. */
-  operatorInput?: (columnId: string, operator: string) => FilterOperatorInput | undefined;
+  operatorInput?: ((columnId: string, operator: string) => FilterOperatorInput | undefined) | undefined;
   /** The lowercased values an `isAnyOf` or `isNoneOf` list of the column may keep, or `undefined` to check nothing. An entry whose lowercased text is outside the set is dropped; the blank entry stays. */
-  choiceValues?: (columnId: string) => ReadonlySet<string> | undefined;
+  choiceValues?: ((columnId: string) => ReadonlySet<string> | undefined) | undefined;
   /** Receives the number of list entries dropped for falling outside {@link ParseFilterStateOptions.choiceValues}. */
-  onUnknownChoices?: (columnId: string, count: number) => void;
+  onUnknownChoices?: ((columnId: string, count: number) => void) | undefined;
 };
 
 /** Options for {@link serializeFilterState}. */

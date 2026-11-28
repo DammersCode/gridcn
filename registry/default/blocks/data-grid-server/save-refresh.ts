@@ -30,9 +30,9 @@ export type SaveRefreshPolicy = false | "each" | "settled" | ((report: SaveRefre
 
 export type SaveRefreshOptions<TData> = {
   /** Saves a change. Spread through `gridProps.onSave`; it behaves as the `DataGridProvider` prop of the same name. */
-  onSave?: (change: DataChange<TData>, ctx: SaveContext) => void | Promise<SaveAck<TData>>;
+  onSave?: ((change: DataChange<TData>, ctx: SaveContext) => void | Promise<SaveAck<TData>>) | undefined;
   /** Default `"settled"` while `onSave` is set. */
-  refreshAfterSave?: SaveRefreshPolicy;
+  refreshAfterSave?: SaveRefreshPolicy | undefined;
 };
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === "function";

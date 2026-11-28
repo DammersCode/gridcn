@@ -287,7 +287,7 @@ export const DEFAULT_LOCALE = "en-US";
 type WarnOnce = ReturnType<typeof createWarnOnce>;
 
 const GRID_LOCALE = Symbol("gridLocale");
-type LocaleOptions = { locale?: string; format?: unknown; displayFormat?: unknown; [GRID_LOCALE]?: true };
+type LocaleOptions = { locale?: string | undefined; format?: unknown; displayFormat?: unknown; [GRID_LOCALE]?: true | undefined };
 const LOCALE_FORMAT_KEYS = new Map<string, "format" | "displayFormat">([["number", "format"], ["date", "displayFormat"]]);
 const columnsByLocale = new WeakMap<AnyColumnDef, { locale: string; resolved: AnyColumnDef }>();
 

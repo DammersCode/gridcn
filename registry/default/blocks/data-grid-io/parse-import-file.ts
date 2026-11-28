@@ -38,15 +38,15 @@ export const UNSUPPORTED_EXCEL_FORMAT_MESSAGE = "unsupported-excel-format";
 /** Import bounds; each omitted field falls back to {@link DEFAULT_IMPORT_LIMITS}. A file over any bound is rejected, never truncated. */
 export type ImportLimits = {
   /** Reject files above this size (bytes) before the file is read; default 50 MiB. */
-  maxFileBytes?: number;
+  maxFileBytes?: number | undefined;
   /** Maximum rows, header row included; default 1,000,000. */
-  maxRows?: number;
+  maxRows?: number | undefined;
   /** Maximum columns; default 1,000. */
-  maxColumns?: number;
+  maxColumns?: number | undefined;
   /** Maximum rows times columns of the imported rectangle; default 5,000,000. */
-  maxCells?: number;
+  maxCells?: number | undefined;
   /** Reject an xlsx whose parts (a worksheet, the shared strings) unpack to more than this many bytes; default `maxCells` times 10 bytes plus 1 MiB. Stops zip bombs. */
-  maxDecompressedBytes?: number;
+  maxDecompressedBytes?: number | undefined;
 };
 
 /** Every import bound with its default (`maxDecompressedBytes` defaults to {@link defaultPartCap}); a `NaN` bound takes the default, a negative one counts as 0. */
@@ -64,15 +64,15 @@ export function resolveImportLimits(limits: ImportLimits = {}): Required<ImportL
 /** Options for {@link parseImportFile}. */
 export type ParseImportFileOptions = ImportLimits & {
   /** Overrides CSV delimiter auto-detection; ignored for xlsx/xls. */
-  csvDelimiter?: CsvDelimiter;
+  csvDelimiter?: CsvDelimiter | undefined;
   /** For xlsx/xls: import this sheet by name instead of the first; rejects when the workbook has no sheet by that name. Ignored for CSV. */
-  sheetName?: string;
+  sheetName?: string | undefined;
   /** Decodes a CSV file with this label instead of UTF-8. Only the labels in {@link IMPORT_CSV_ENCODINGS} are accepted; any other label throws a `RangeError`. Ignored for xlsx/xls. */
-  csvEncoding?: ImportCsvEncoding;
+  csvEncoding?: ImportCsvEncoding | undefined;
   /** For xlsx/xls: `"formatted"` (default) renders each cell through its number format; `"raw"` reads the stored value: a number as `String(n)`, a date as ISO 8601, a boolean as `true` or `false`, an error cell as empty. A string stays as is. Ignored for CSV. */
-  valueMode?: ImportValueMode;
+  valueMode?: ImportValueMode | undefined;
   /** Aborts the file read; an aborted parse rejects with an AbortError. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 };
 
 /** How an Excel file's cells become import text; see {@link ParseImportFileOptions.valueMode}. */
@@ -124,11 +124,11 @@ function assertWithinLimits(rows: number, columns: number, limits: GridLimits): 
 export type ParsedImportFile = {
   rows: string[][];
   /** Delimiter actually used (auto-detected or overridden); undefined for xlsx/xls. */
-  delimiter?: CsvDelimiter;
+  delimiter?: CsvDelimiter | undefined;
   /** Every sheet name in the workbook. Undefined for CSV, or for a workbook with no sheets. */
-  sheetNames?: string[];
+  sheetNames?: string[] | undefined;
   /** The sheet `rows` came from — the `sheetName` option, or the first sheet. Undefined for CSV. */
-  sheetName?: string;
+  sheetName?: string | undefined;
 };
 
 function isCsvFile(file: File): boolean {

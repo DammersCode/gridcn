@@ -22,10 +22,10 @@ export type TreeSiblingsOptions = {
   /** Read `viewFilters`: it is empty under a server filter. */
   filters: readonly FilterNode[];
   /** True when any filter is set, also under a server filter. Defaults to `filters.length > 0`. */
-  filterActive?: boolean;
-  filterJoin?: FilterJoinOperator;
+  filterActive?: boolean | undefined;
+  filterJoin?: FilterJoinOperator | undefined;
   /** `"server"` keeps every loaded row: the server sends the matches plus their ancestors. */
-  filterMode?: "client" | "server";
+  filterMode?: "client" | "server" | undefined;
 };
 
 /**

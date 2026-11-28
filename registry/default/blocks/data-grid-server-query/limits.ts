@@ -1,52 +1,52 @@
 /** Bounds `parseQuery` enforces on every request before it walks the filter tree. Every field is optional. */
 export type QueryLimits = {
   /** Most nodes in the filter tree, groups included. Default 128. */
-  maxFilterNodes?: number;
+  maxFilterNodes?: number | undefined;
   /** Most filter rows in the tree. Default 64. */
-  maxFilterLeaves?: number;
+  maxFilterLeaves?: number | undefined;
   /** Most sort keys. Default 64. */
-  maxSorts?: number;
+  maxSorts?: number | undefined;
   /** Longest text of one filter value. Default 1000. */
-  maxValueLength?: number;
+  maxValueLength?: number | undefined;
   /** Longest number text, and most whole or fractional digits of an int or decimal value once its exponent expands. Default 40. */
-  maxNumberLength?: number;
+  maxNumberLength?: number | undefined;
   /** Most entries of one `isAnyOf` or `isNoneOf` list. Default 1000. */
-  maxListLength?: number;
+  maxListLength?: number | undefined;
   /** Most list entries in the whole tree. Default 5000. */
-  maxTreeListValues?: number;
+  maxTreeListValues?: number | undefined;
   /** Most UTF-8 bytes of string content in the whole tree. Default 262144. */
-  maxTreeStringBytes?: number;
+  maxTreeStringBytes?: number | undefined;
   /** Longest quick-search phrase. Default 500. */
-  maxSearchLength?: number;
+  maxSearchLength?: number | undefined;
   /** Longest value-query text. Default 128. */
-  maxValueQueryLength?: number;
+  maxValueQueryLength?: number | undefined;
   /** Most rows of one request. Default 1000. */
-  maxPageSize?: number;
+  maxPageSize?: number | undefined;
   /** Largest `start` a request may carry. Default: none. */
-  maxOffset?: number;
+  maxOffset?: number | undefined;
   /** Most column ids of one aggregates request. Default 10000. */
-  maxColumnIds?: number;
+  maxColumnIds?: number | undefined;
   /** Most rows `parseImportRows` reads from one import request. Default 10000. */
-  maxImportRows?: number;
+  maxImportRows?: number | undefined;
   /** Most operations `validateChange` reads from one change. Default 10000. */
-  maxChangeOps?: number;
+  maxChangeOps?: number | undefined;
   /** Most body bytes `handleGridRequest` reads for a `save` route. Default 8388608 (8 MiB); a wide 10,000-row paste needs more. */
-  maxChangeBytes?: number;
+  maxChangeBytes?: number | undefined;
   /** Most group levels of one request. Default 4. */
-  maxGroupLevels?: number;
+  maxGroupLevels?: number | undefined;
   /** Longest group key of a `groupPath` entry. Default 1024. */
-  maxGroupKeyLength?: number;
+  maxGroupKeyLength?: number | undefined;
   /** Most aggregate columns of one grouped request. Default 32. */
-  maxGroupAggregates?: number;
+  maxGroupAggregates?: number | undefined;
   /**
    * Most generated columns of one pivot answer, keys times values; keys past it are cut and count in `pivotOmitted`.
    * Default 200, which is also the most: the grid keeps 200 generated columns, so a larger value reads as 200.
    */
-  maxPivotColumns?: number;
+  maxPivotColumns?: number | undefined;
   /** Most entries of a selection's `ids` or `excludedIds`. Default 200000: the grid's 100,000 remembered rows plus 100,000 loaded ones. */
-  maxSelectionIds?: number;
+  maxSelectionIds?: number | undefined;
   /** Longest `cursor` text of a cursor request, checked before it decodes. Default 2048. */
-  maxCursorBytes?: number;
+  maxCursorBytes?: number | undefined;
 };
 
 export const DEFAULT_LIMITS = {

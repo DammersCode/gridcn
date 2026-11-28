@@ -183,7 +183,7 @@ function readChange(value: unknown, bounds: Bounds): CommentChange | null {
 export function parseSaveAnswer(raw: unknown, bounds: Bounds): AckOutcome {
   if (raw === undefined || raw === null) return { kind: "void", server: true };
   if (typeof raw !== "object") return { kind: "void", server: true };
-  const record = raw as { comment?: unknown; rejected?: { reason?: unknown; message?: unknown; current?: unknown } };
+  const record = raw as { comment?: unknown; rejected?: { reason?: unknown; message?: unknown; current?: unknown } | undefined };
   if (record.rejected && typeof record.rejected === "object") {
     const { reason, message, current } = record.rejected;
     const allowed = reason === "stale" || reason === "forbidden" || reason === "invalid" || reason === "limit";

@@ -116,10 +116,10 @@ export function computeColumnLayout(
  * store's `columnOrder` state), and the lists may be readonly (the store's `hiddenColumns` state).
  */
 export type ColumnLayoutParts = {
-  widths?: Record<string, number>;
-  order?: string[] | null;
-  pins?: Record<string, ColumnPin>;
-  hidden?: readonly string[];
+  widths?: Record<string, number> | undefined;
+  order?: string[] | null | undefined;
+  pins?: Record<string, ColumnPin> | undefined;
+  hidden?: readonly string[] | undefined;
 };
 
 /**

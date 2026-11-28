@@ -12,7 +12,7 @@ export const lonelyContext = (row: unknown, value: unknown): CellValidateContext
  * `error`: rejected, message to show; `thrown` marks a validator that threw, which blocks even an
  * `validationMode: "warn"` column. `value`: accepted — the value to COMMIT (a schema may transform it).
  */
-export type ValidateResult = { error: string; thrown?: true } | { value: unknown };
+export type ValidateResult = { error: string; thrown?: true | undefined } | { value: unknown };
 
 /** `first`, then `then` when `first` passes. Beside a Standard Schema, `first` runs inside the schema and receives no row. */
 export function composeValidate(first: (value: unknown, row: unknown) => string | null, then: NonNullable<CellValidate>): CellValidate {

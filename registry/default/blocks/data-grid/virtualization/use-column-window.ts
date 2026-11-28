@@ -12,11 +12,11 @@ export type UseColumnWindowOptions = {
   /** Pin state per visible column, in the same display order as `widths`. */
   pins: (ColumnPin | undefined)[];
   /** Extra unpinned columns rendered beyond the visible viewport on each side. */
-  overscan?: number;
+  overscan?: number | undefined;
   /** Marker column width (px), 0 when `rowMarkers` is 'none'; shifts the viewport band into the real DOM coordinate space, which includes the marker track (`layout.totalWidth`). */
-  markerWidth?: number;
+  markerWidth?: number | undefined;
   /** Full content width (px, includes the marker track) — clamps the trailing viewport edge to match pin-right's `min(viewport, content)` anchor so the window never renders past the pinned cell's visual position. */
-  contentWidth?: number;
+  contentWidth?: number | undefined;
 };
 
 /** SSR-safe / no-element preview: first N unpinned columns plus all pinned ones. */

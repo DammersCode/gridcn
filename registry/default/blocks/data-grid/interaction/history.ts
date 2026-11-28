@@ -59,7 +59,7 @@ export function applyChange<TData>(data: readonly TData[], change: DataChange<TD
 
 export type ApplyChangeOptions<TData> = {
   /** Picks the row an `update` operation writes, given the row currently in `data`. Default: the operation's own `row`. */
-  rowOfUpdate?: (op: Extract<DataOp<TData>, { type: "update" }>, current: TData) => TData;
+  rowOfUpdate?: ((op: Extract<DataOp<TData>, { type: "update" }>, current: TData) => TData) | undefined;
 };
 
 /** {@link applyChange} with options; internal to the add-ons, not on the consumer barrel. */
@@ -199,7 +199,7 @@ export function applyChangeWith<TData>(
 /** Options for {@link createHistory}. */
 export type HistoryOptions = {
   /** Maximum number of entries kept on the undo stack; oldest entries are dropped past this. */
-  capacity?: number;
+  capacity?: number | undefined;
 };
 
 /**

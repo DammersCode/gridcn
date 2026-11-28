@@ -69,15 +69,15 @@ export type UseFillHandleOptions = {
   scrollRef: RefObject<HTMLElement | null>;
   layout: InteractionLayout;
   /** Turns the whole fill feature off (handle hidden, `fillDown`/`fillRight` no-op). Default `false`; a read-only grid disables fill regardless of this option. */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /**
    * Runs before a fill writes (drag release, fill down, fill right). Return the text grid to write, which goes through each column's `fromText` and `validate` like a paste, or `false` to veto the
    * fill: nothing is written and the selection does not expand. A promise holds the fill as the `processFill` gate
    * (`useDataGridGatePending`, `gateTimeoutMs`); the selection expands and the cells write once it resolves.
    */
-  processFill?: (ctx: ProcessFillContext) => string[][] | false | Promise<string[][] | false>;
+  processFill?: ((ctx: ProcessFillContext) => string[][] | false | Promise<string[][] | false>) | undefined;
   /** Replaces the built-in series detector (`detectSeries`) â€” the add-on's default remains the built-in one. */
-  detectSeries?: (values: readonly string[]) => SeriesDescriptor | null;
+  detectSeries?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined;
   /** This add-on's local fill-preview store â€” owns the in-progress drag rect (kept out of core). */
   fillStore: FillStoreApi;
 };
@@ -134,7 +134,7 @@ export function generateFillText(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { forceCopy?: boolean; detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { forceCopy?: boolean | undefined; detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): string[][] {
   const sourceValues = readRectAsText(s, source);
   return generateFill(sourceValues, rectRelativeTo(strip, source), fillDirection(source, strip), opts);
@@ -147,7 +147,7 @@ export function plainFillOf(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): PlainFill {
   const direction = fillDirection(source, strip);
   const relativeStrip = rectRelativeTo(strip, source);
@@ -229,7 +229,7 @@ export function buildFillCandidates(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { forceCopy?: boolean; detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { forceCopy?: boolean | undefined; detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): { candidates: BulkCandidate[]; filled: string[][] } {
   const filled = generateFillText(s, source, strip, opts);
   return { candidates: buildFillCandidatesFromText(s, strip, filled, plainFillOf(s, source, strip, opts)), filled };
@@ -244,7 +244,7 @@ export function buildFillWrites(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { forceCopy?: boolean; detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { forceCopy?: boolean | undefined; detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): { resolution: BulkResolution | Promise<BulkResolution>; filled: string[][] } {
   const { candidates, filled } = buildFillCandidates(s, source, strip, opts);
   return { resolution: resolveBulkWrites(candidates, s), filled };
@@ -377,7 +377,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
    * or the rows it targeted are gone. An async `processFill` holds the whole fill, selection included, under the same rules.
    */
   const runFill = useCallback(
-    (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean } = {}) => {
+    (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
       const s = storeApi.getState();
       const { processFill, detectSeries } = callbacksRef.current;
       const filled = generateFillText(s, source, strip, { ...opts, detect: detectSeries });
@@ -416,7 +416,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
   const teardownDrag = useCallback(() => {
     const drag = dragRef.current;
     const pointerId = drag?.pointerId;
-    const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: (id: number) => boolean; releasePointerCapture?: (id: number) => void }) | null;
+    const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined }) | null;
     if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
       captureEl.releasePointerCapture?.(pointerId);
     }

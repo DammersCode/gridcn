@@ -6,19 +6,19 @@ import { isThenable } from "./async-gate";
 export type SaveRejection<TData = unknown> = {
   rowId: string;
   /** Limits the refusal to this column of an update; omitted, every entry of the row is refused. */
-  columnId?: string;
+  columnId?: string | undefined;
   /** Display text for `onSaveRejected`; the grid does not render it. */
-  message?: string;
+  message?: string | undefined;
   /** Keeps the refused value and marks its cells with `message` instead of reverting. Default `false`. */
-  keep?: boolean;
+  keep?: boolean | undefined;
   /** Set by the grid: `"timeout"` marks a refusal because `onSave` outlived `saveTimeoutMs`. */
-  reason?: "timeout";
+  reason?: "timeout" | undefined;
   /**
    * The row as the server holds it now. The revert puts this row in place of the refused one, unless a newer
    * write to the row is pending. A refused delete restores it; a refused insert removes the row. The row's
    * id must equal `rowId`, otherwise the grid does a plain revert.
    */
-  current?: TData;
+  current?: TData | undefined;
 };
 
 /** The second argument of `onSave`. */
@@ -31,7 +31,7 @@ export type SaveContext = {
 
 /** Hands a throw of a consumer callback to the page (`reportError`), or to `console.error` where the platform has none. */
 export function reportCallbackError(message: string, error: unknown): void {
-  const report = (globalThis as { reportError?: (error: unknown) => void }).reportError;
+  const report = (globalThis as { reportError?: ((error: unknown) => void) | undefined }).reportError;
   if (typeof report === "function") report(error);
   else console.error(`[data-grid] ${message}`, error);
 }
@@ -55,7 +55,7 @@ export class SaveTimeoutError extends Error {
 }
 
 /** What a promise returned by `onSave` resolves with. `void` accepts the whole change. */
-export type SaveAck<TData = unknown> = void | { rejected?: readonly SaveRejection<TData>[] };
+export type SaveAck<TData = unknown> = void | { rejected?: readonly SaveRejection<TData>[] | undefined };
 
 /** Context of `onSaveRejected`. */
 export type SaveRejectedContext<TData> = {
@@ -79,7 +79,7 @@ export type SaveConflictContext<TData> = {
   /** The refused change `onSave` received. */
   change: DataChange<TData>;
   /** `SaveRejection.message`. */
-  message?: string;
+  message?: string | undefined;
   /** Aborts when a newer write to the row starts or the grid unmounts; an answer after that is ignored. */
   signal: AbortSignal;
 };

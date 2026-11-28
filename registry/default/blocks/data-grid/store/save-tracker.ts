@@ -214,7 +214,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         const deleteOps = new Map(aliased.ops.flatMap((op) => (op.type === "delete" ? [[op.rowId, op] as const] : [])));
         return { rejected, aliased, deleteOps, refusedRows: new Set(rejected.map((entry) => entry.rowId)) };
       };
-      const asked = new Map<string, { controller: AbortController; answer?: SaveResolution<unknown> }>();
+      const asked = new Map<string, { controller: AbortController; answer?: SaveResolution<unknown> | undefined }>();
       const waiting: PromiseLike<void>[] = [];
       const first = get();
       const resolver = first.readOnly ? undefined : first.resolveSaveConflict;
@@ -228,7 +228,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
           if (index === undefined) continue;
           const controller = new AbortController();
           conflictAborts.set(rowId, controller);
-          const entry: { controller: AbortController; answer?: SaveResolution<unknown> } = { controller };
+          const entry: { controller: AbortController; answer?: SaveResolution<unknown> | undefined } = { controller };
           asked.set(originOf.get(rowId) ?? rowId, entry);
           const message = messageById.get(rowId);
           let answer: SaveResolution<unknown> | PromiseLike<SaveResolution<unknown>>;

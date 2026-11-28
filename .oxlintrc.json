@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   // @shadcn/lint: agent-first Tailwind design-system rules (theme from components.json -> app/global.css).
-  "jsPlugins": ["@shadcn/lint"],
+  "jsPlugins": ["@shadcn/lint", "./scripts/oxlint-plugin-gridcn.mjs"],
   "categories": {
     "correctness": "error"
   },
@@ -56,6 +56,20 @@
     }
   },
   "overrides": [
+    // Shipped source: optional properties accept undefined for consumers with exactOptionalPropertyTypes.
+    {
+      "files": [
+        "registry/default/blocks/**/*.ts",
+        "registry/default/blocks/**/*.tsx",
+        "registry/default/hooks/**/*.ts",
+        "registry/default/lib/**/*.ts"
+      ],
+      "rules": { "gridcn/optional-undefined": "error" }
+    },
+    {
+      "files": ["registry/**/test/**", "registry/**/*.test.*", "registry/**/*.type-test.*", "registry/**/*.test-helper.*", "registry/**/*.bench.*"],
+      "rules": { "gridcn/optional-undefined": "off" }
+    },
     // gridcn blocks and examples compose ui primitives with deliberate classNames (borderless
     // cell inputs, menu padding, truncated values) — they ARE the design system's building
     // blocks, not consumers of it. @shadcn/lint's own setup doc recommends turning no-restyle

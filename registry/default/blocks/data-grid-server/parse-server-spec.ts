@@ -6,45 +6,45 @@ import { MAX_PARENT_ID_LENGTH } from "./tree-lists";
 /** What a request may do with one column. Every field is optional. */
 export type ServerSpecColumnRules = {
   /** `false` rejects a sort on the column. Default `true`. */
-  sortable?: boolean;
+  sortable?: boolean | undefined;
   /** `false` rejects a filter on the column. Default `true`. */
-  filterable?: boolean;
+  filterable?: boolean | undefined;
   /** Allowed operators. Default: every built-in operator. A custom operator in `customOperators` is allowed whether or not this list names it. */
-  operators?: readonly FilterOperator[];
+  operators?: readonly FilterOperator[] | undefined;
   /** Custom operators the column accepts, with the value shape of each. */
-  customOperators?: Readonly<Record<string, FilterOperatorInput>>;
+  customOperators?: Readonly<Record<string, FilterOperatorInput>> | undefined;
   /** `false` rejects `groupBy` and `pivot` on the column. Default `true`. */
-  groupable?: boolean;
+  groupable?: boolean | undefined;
   /** `false` rejects an aggregate on the column. Default `true`. */
-  aggregatable?: boolean;
+  aggregatable?: boolean | undefined;
 };
 
 /** Bounds that apply to the whole request. Every field is optional; a negative or non-finite value keeps the default. Groups nest at most 2 levels deep. */
 export type ServerSpecLimits = {
   /** Most sort entries. Default 64. */
-  maxSorts?: number;
+  maxSorts?: number | undefined;
   /** Most filter rows in the tree. Default 64. */
-  maxFilters?: number;
+  maxFilters?: number | undefined;
   /** Most filter groups in the tree. Default 16. */
-  maxGroups?: number;
+  maxGroups?: number | undefined;
   /** Longest text of one filter value, one list entry, or one range bound. Default 1000. */
-  maxValueLength?: number;
+  maxValueLength?: number | undefined;
   /** Most entries of an `isAnyOf` or `isNoneOf` list. Default 1000. */
-  maxListLength?: number;
+  maxListLength?: number | undefined;
   /** Longest `searchText`. Default 500. */
-  maxSearchLength?: number;
+  maxSearchLength?: number | undefined;
   /** Most `groupBy` columns. Default 4. */
-  maxGroupLevels?: number;
+  maxGroupLevels?: number | undefined;
   /** Longest group key of a group path. Default 1024. */
-  maxGroupKeyLength?: number;
+  maxGroupKeyLength?: number | undefined;
   /** Most `aggregates` entries. Default 32. */
-  maxGroupAggregates?: number;
+  maxGroupAggregates?: number | undefined;
 };
 
 export type ParseServerSpecOptions = {
   /** The columns a request may name: a list of ids (no extra rules), or a map from id to its rules. */
   columns: readonly string[] | Readonly<Record<string, ServerSpecColumnRules>>;
-  limits?: ServerSpecLimits;
+  limits?: ServerSpecLimits | undefined;
 };
 
 /** Thrown by {@link parseServerSpec}. `path` names the offending part of the request, such as `filters[2].value`. */
@@ -97,7 +97,7 @@ export function parseServerSpec(input: unknown, options: ParseServerSpecOptions)
  * @example
  * const { groupPath, childKind } = parseGroupPath(body, spec);
  */
-export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limits?: ServerSpecLimits } = {}): { groupPath: GroupPathSegment[]; childKind: "groups" | "rows" } {
+export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limits?: ServerSpecLimits | undefined } = {}): { groupPath: GroupPathSegment[]; childKind: "groups" | "rows" } {
   const groupBy = spec.groupBy ?? [];
   const limits = limitsOf(options);
   const body = isRecord(input) ? (input as { groupPath?: unknown; childKind?: unknown }) : {};
@@ -138,7 +138,7 @@ function parseFilterJoin(value: unknown): "and" | "or" {
   throw new ServerSpecError("filterJoin", 'must be "and" or "or"');
 }
 
-function limitsOf(options: { limits?: ServerSpecLimits }): Required<ServerSpecLimits> {
+function limitsOf(options: { limits?: ServerSpecLimits | undefined }): Required<ServerSpecLimits> {
   const limits = { ...DEFAULT_LIMITS };
   for (const key of Object.keys(DEFAULT_LIMITS) as (keyof ServerSpecLimits)[]) {
     const wanted = options.limits?.[key];

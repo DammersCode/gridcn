@@ -61,9 +61,9 @@ export type PanelStore = {
 
 /** Replace options plus the panel's own. */
 export type PanelOptions = ReplaceOptions & {
-  processReplace?: (ctx: { plan: ReplacePlan; signal: AbortSignal }) => ReplacePlan | false | Promise<ReplacePlan | false>;
-  className?: string;
-  findScope?: "loaded" | "result";
+  processReplace?: ((ctx: { plan: ReplacePlan; signal: AbortSignal }) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
+  className?: string | undefined;
+  findScope?: "loaded" | "result" | undefined;
 };
 
 type PanelProps = { panelStore: PanelStore };

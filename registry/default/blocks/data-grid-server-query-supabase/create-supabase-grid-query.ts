@@ -25,28 +25,28 @@ export type SupabaseGridQueryOptions<TContext = never> = {
   table: string;
   columns: ColumnMap;
   /** Equalities on mapped columns that every query ANDs in. Needs `context` on every call. */
-  rowScope?: RowScope<TContext>;
+  rowScope?: RowScope<TContext> | undefined;
   /** When a rows request also counts the result. Default `"firstBlock"`. */
-  rowCount?: RowCountMode;
-  limits?: QueryLimits;
+  rowCount?: RowCountMode | undefined;
+  limits?: QueryLimits | undefined;
   /** IANA zone or fixed offset of day filters on `time` columns. Default `"UTC"`. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** `"cursor"` pages `fetchRows` by keyset cursors and never counts; every sortable text column then needs `maxLength`. Default `"offset"`. */
-  paging?: "offset" | "cursor";
+  paging?: "offset" | "cursor" | undefined;
   /**
    * The table's grid function from `grid-query.sql`, such as `"items_grid"`. It answers set values, aggregates, groups,
    * requests whose URL is over `maxUrlLength`, and reads of more rows than `maxRows`. Without it those are `unsupported`,
    * and a long URL is `limit-exceeded`.
    */
-  rpc?: string;
+  rpc?: string | undefined;
   /** The longest request URL the client sends, in characters; a longer request goes to `rpc`. Default 8,000. */
-  maxUrlLength?: number;
+  maxUrlLength?: number | undefined;
   /**
    * PostgREST's `max-rows` setting, which cuts every REST answer without an error. Default 1,000, Supabase's default.
    * A read of more rows, the look-ahead row included, goes to `rpc`. Without `rpc`, creation throws when
    * `limits.maxPageSize + 1` exceeds it.
    */
-  maxRows?: number;
+  maxRows?: number | undefined;
 };
 
 /** One request of the grid function: the plan as one JSON argument. Columns are physical names; the function checks each. */
@@ -56,14 +56,14 @@ export type GridFunctionPlan =
   | { kind: "values"; where: Filter; c: string; form: "plain" | "text" | "folded" | "day"; zone: string; pattern: string | null; limit: number }
   | { kind: "aggregates"; where: Filter; columns: GridFunctionAggregate[] }
   /** Under `pivot`, each group also answers `cells`: per key, one value per aggregate. Each key is the filter that keeps its rows. */
-  | { kind: "groups"; where: Filter; level: GridFunctionKey; next: GridFunctionKey | null; desc: boolean; offset: number; limit: number; aggregates: GridFunctionAggregate[]; pivot?: { keys: Filter[] } }
+  | { kind: "groups"; where: Filter; level: GridFunctionKey; next: GridFunctionKey | null; desc: boolean; offset: number; limit: number; aggregates: GridFunctionAggregate[]; pivot?: { keys: Filter[] } | undefined }
   /** The first `limit` keys of `level` in key order, each with the count of all keys as `total`; `values` generated columns per key. */
   | { kind: "pivotKeys"; where: Filter; level: GridFunctionKey; desc: boolean; limit: number; values: number }
   | { kind: "groupCount"; where: Filter; level: GridFunctionKey };
 type GridFunctionAggregate = { c: string; reducer: AggregateReducer; blank: boolean };
 type GridFunctionKey = { c: string; blank: boolean };
 
-type Result = { data: unknown; error: { message?: unknown } | null; count?: number | null; status?: number };
+type Result = { data: unknown; error: { message?: unknown } | null; count?: number | null | undefined; status?: number | undefined };
 type Builder = PromiseLike<Result> & {
   or(filters: string): Builder;
   order(column: string, options: { ascending: boolean; nullsFirst: boolean }): Builder;
@@ -71,7 +71,7 @@ type Builder = PromiseLike<Result> & {
   abortSignal(signal: AbortSignal): Builder;
 };
 type Client = {
-  from(relation: string): { select(columns: string, options?: { count?: "exact"; head?: boolean }): Builder };
+  from(relation: string): { select(columns: string, options?: { count?: "exact" | undefined; head?: boolean | undefined }): Builder };
   rpc(fn: string, args: { plan: GridFunctionPlan }): PromiseLike<Result> & { abortSignal(signal: AbortSignal): PromiseLike<Result> };
 };
 type Row = Record<string, unknown>;
@@ -132,7 +132,7 @@ async function read(request: PromiseLike<Result>): Promise<Result> {
  * export const itemsQuery = createSupabaseGridQuery<Item, Session>({ client: supabase, table: "items", columns, rpc: "items_grid", rowScope: (s) => ({ tenantId: s.tenantId }) });
  */
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
-export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging?: "offset" }): GridQuery<TRow, TContext, string, SupabaseOrder>;
+export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, string, SupabaseOrder>;
 /** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
 export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string> {

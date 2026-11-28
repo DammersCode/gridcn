@@ -26,7 +26,7 @@ export function sanitizeFormulaCell(value: string): string {
 /** Options for {@link serializeCells}. */
 export type SerializeCellsOptions = {
   /** Prefix formula-like cells with `'` in the text/plain payload and the HTML cell text so external spreadsheets read them as text; `data-gridcn-raw` keeps the raw value for a paste back into gridcn. Default `false`. */
-  sanitizeFormulas?: boolean;
+  sanitizeFormulas?: boolean | undefined;
 };
 
 /** Escapes text and preserves whitespace fidelity for Excel/Sheets: tabs -> 4 spaces, runs of >=2 spaces wrapped in a span. Also the round-trip check `parse-clipboard.ts` applies to `data-gridcn-raw`. */

@@ -4,8 +4,8 @@ import { useDataGridInstanceId, GRID_ATTR } from "@/registry/default/blocks/data
 
 /** Props for {@link DataGridToolbar}. */
 export type DataGridToolbarProps = {
-  className?: string;
-  children?: ReactNode;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
 };
 
 /**

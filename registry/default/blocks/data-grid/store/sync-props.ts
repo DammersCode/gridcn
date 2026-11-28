@@ -127,7 +127,7 @@ export function sameCellTypeEntries(a: ProvidedCellTypes, b: ProvidedCellTypes):
   return keys.every((key) => key in b && a[key] === b[key]);
 }
 
-export function resolveSortLocale(props: { sortLocale?: string; locale?: string }): string {
+export function resolveSortLocale(props: { sortLocale?: string | undefined; locale?: string | undefined }): string {
   const sortLocale = props.sortLocale ?? props.locale ?? DEFAULT_SORT_LOCALE;
   if (sortLocale !== DEFAULT_SORT_LOCALE) checkSortLocale(sortLocale, props.sortLocale === undefined ? "locale" : "sortLocale");
   return sortLocale;

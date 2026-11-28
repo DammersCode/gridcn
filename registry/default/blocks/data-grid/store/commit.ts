@@ -16,9 +16,9 @@ import { dataIndexAt } from "./view-rows";
  * verdict, so the freshest per-cell signal wins.
  */
 export type CommitResult =
-  | { data: readonly unknown[]; change: DataChange<unknown>; warnings?: readonly CellErrorEntry[] }
+  | { data: readonly unknown[]; change: DataChange<unknown>; warnings?: readonly CellErrorEntry[] | undefined }
   | { error: string }
-  | { noop: true; warnings?: readonly CellErrorEntry[] }
+  | { noop: true; warnings?: readonly CellErrorEntry[] | undefined }
   | { pending: Promise<ValidateResult> };
 
 /** Per-row accumulator: the row as edited so far, plus its per-column cell deltas (columnId -> entry). */

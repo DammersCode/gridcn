@@ -41,7 +41,7 @@ type StepInput<TCursor> = {
   /** The count the server sent, if any. */
   count: number | null;
   /** Keys of the cursors this chain already returned. */
-  seenCursors?: ReadonlySet<string>;
+  seenCursors?: ReadonlySet<string> | undefined;
 };
 
 /** Decides what a landed block means for the chain: does it go on, and with which cursor. */

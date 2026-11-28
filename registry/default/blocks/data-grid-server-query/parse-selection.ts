@@ -12,14 +12,14 @@ export function selectionBodyBytes(limits: ResolvedLimits): number {
 }
 
 export type SelectionInclude = "ids" | "rows";
-export type ParsedSelection = { plan: RowsPlan; include?: SelectionInclude };
+export type ParsedSelection = { plan: RowsPlan; include?: SelectionInclude | undefined };
 export type ParseSelectionOptions = {
   columns: ColumnMap;
-  limits?: QueryLimits;
+  limits?: QueryLimits | undefined;
   /** IANA zone or fixed offset of day filters on `time` columns. Default `"UTC"`. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** The executor's capabilities: an id list past `maxBoundIds`, or a test the adapter cannot run, is refused here. */
-  capabilities?: AdapterCapabilities;
+  capabilities?: AdapterCapabilities | undefined;
 };
 
 type Raw = Record<string, unknown>;

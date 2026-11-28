@@ -9,7 +9,7 @@ import type { DataGridPaginationControls } from "./use-data-grid-pagination";
 /** Options of {@link useDataGridPager}. */
 export type UseDataGridPagerOptions = {
   /** Page sizes the footer offers. Default: the provider's `pageSizeOptions`, else 10, 25, 50, 100. */
-  pageSizeOptions?: readonly number[];
+  pageSizeOptions?: readonly number[] | undefined;
 };
 
 /**

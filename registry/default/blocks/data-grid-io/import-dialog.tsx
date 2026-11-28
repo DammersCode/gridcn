@@ -54,7 +54,7 @@ export type ImportContext = {
   flagged: readonly ImportRejectedCell[];
   fileName: string;
   /** The sheet the rows came from; undefined for CSV. */
-  sheetName?: string;
+  sheetName?: string | undefined;
   /** Which file column went to which grid column. */
   mapping: readonly ImportColumnMapping[];
 };
@@ -72,7 +72,7 @@ const hasUnloadedRows = (data: readonly unknown[]): boolean => {
 
 type AppendBlock = "importNeedsOnImport" | "importReadOnly";
 
-const appendBlockOf = (state: { readOnly: boolean; totalRowCount?: number | null }): AppendBlock | null =>
+const appendBlockOf = (state: { readOnly: boolean; totalRowCount?: number | null | undefined }): AppendBlock | null =>
   state.readOnly ? "importReadOnly" : state.totalRowCount !== undefined ? "importNeedsOnImport" : null;
 
 /** The label key that explains why import is unavailable: a read-only grid takes no import, and the default append needs a client grid, so a grid without `onImport` that holds a server result gets one. */
@@ -86,33 +86,33 @@ export function useImportBlock(onImport: unknown, open = true): AppendBlock | nu
 /** Props for {@link DataGridImportDialog}. */
 export type DataGridImportDialogProps<TData> = {
   /** Merges into the dialog content, which is `max-h-[80vh]` and `sm:max-w-2xl` by default. */
-  className?: string;
+  className?: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Builds a fresh row for import row `index`; required. */
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Called with the fully-built rows on confirm; the consumer decides how to merge (replace, upsert, or a server call). Default: appends the rows to `data` as one undoable `"import"` change. A grid with `totalRowCount` holds a window of its result, so it has no default and needs this prop. Cells rejected by `validate` are already cleared in these rows. May be async (e.g. a server upsert) — the dialog stays pending until it settles and surfaces a rejection instead of closing. `ctx.signal` aborts when the user cancels or the dialog closes; pass it to your request. */
-  onImport?: (rows: TData[], ctx: ImportContext) => void | Promise<void>;
+  onImport?: ((rows: TData[], ctx: ImportContext) => void | Promise<void>) | undefined;
   /** Called once when `onImport` rejects, with the rejection. The dialog stays open. */
-  onImportError?: (error: unknown) => void;
+  onImportError?: ((error: unknown) => void) | undefined;
   /** Consumer-configurable preselection defaults (delimiter, header row, skip columns, mapping). Omit to keep the built-in detection. */
-  importDefaults?: ImportDefaults;
+  importDefaults?: ImportDefaults | undefined;
   /** Size, row, column, cell, and unpacked-size bounds for the file; omitted fields use `DEFAULT_IMPORT_LIMITS`. `maxFileBytes` also sets the drop zone's `maxSize`. */
-  importLimits?: ImportLimits;
+  importLimits?: ImportLimits | undefined;
   /** Reads the file instead of the built-in parser. Its rows are checked against `importLimits` afterwards. */
-  parseFile?: ParseFile;
+  parseFile?: ParseFile | undefined;
   /** File types the drop zone accepts; default csv, tsv, xls, and xlsx. Pair it with `parseFile` for other types. */
-  accept?: DropzoneAccept;
+  accept?: DropzoneAccept | undefined;
   /** Decodes a CSV file with this `TextDecoder` label instead of UTF-8. A label outside `IMPORT_CSV_ENCODINGS` shows `labels.io.errorParseFailed`. */
-  csvEncoding?: ImportCsvEncoding;
+  csvEncoding?: ImportCsvEncoding | undefined;
   /** Rewrites or drops the data rows before they are mapped. `false` cancels the import quietly. The result is checked against `importLimits`. */
-  processImportRows?: ProcessImportRows;
+  processImportRows?: ProcessImportRows | undefined;
   /** Parses one cell instead of the column's `fromText`. Default: the grid's `processCellFromClipboard`, then `fromText`. The value still passes `column.validate`. */
-  processCellFromText?: ProcessCellFromText<TData>;
+  processCellFromText?: ProcessCellFromText<TData> | undefined;
   /** A file to load when the dialog opens, as if the user had chosen it. */
-  file?: File;
+  file?: File | undefined;
   /** Checks the built rows on your server before `onImport` runs. An answer without `rejected` entries goes on to `onImport`; an answer with entries opens a check step that lists them, with the buttons "Import anyway" and "Back". A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`. The answer is read with bounds: 1,000 entries, a row index inside the rows, messages cut at 200 characters. `ctx.signal` aborts when the user cancels, the dialog closes, or a new file loads. Absent: no check. */
-  checkImport?: CheckImport<TData>;
+  checkImport?: CheckImport<TData> | undefined;
 };
 
 /** The rows held back while the user reads the check step. */
@@ -123,7 +123,7 @@ type CheckStep<TData> = {
   source: ImportSource;
   refusals: ImportCheckRefusal[];
   more: number;
-  summary?: ImportCheckSummary;
+  summary?: ImportCheckSummary | undefined;
 };
 
 /** Refusals the check step lists. */

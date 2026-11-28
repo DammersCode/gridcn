@@ -24,8 +24,8 @@ export type DataGridPinnedRowProps = {
   /** Root's aria index layout: header rows, pinned-top next, then data rows, pinned-bottom last. */
   ariaRowIndex: number;
   /** Read each cell from `row[column.id]` instead of the column's accessor. Default `false`. */
-  byColumnId?: boolean;
-  className?: string;
+  byColumnId?: boolean | undefined;
+  className?: string | undefined;
 };
 
 const byIdColumns = new WeakMap<object, RenderedColumn["column"]>();

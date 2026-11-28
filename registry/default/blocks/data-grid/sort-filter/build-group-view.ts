@@ -12,19 +12,19 @@ export type GroupBuildInput = {
   accessor: CellAccessor;
   groupBy: readonly string[];
   /** The direction of an active sort on a group column; a column without one orders ascending. */
-  directions?: ReadonlyMap<string, "asc" | "desc">;
-  aggregates?: readonly GroupAggregateSpec[];
+  directions?: ReadonlyMap<string, "asc" | "desc"> | undefined;
+  aggregates?: readonly GroupAggregateSpec[] | undefined;
   /** The data row at an index, for function reducers; `undefined` marks an unloaded row, which makes the build give up. */
-  rowAt?: (rowIndex: number) => unknown;
-  labelOf?: (columnId: string, key: GroupKey, rowIndex: number) => string;
-  onReducerError?: (columnId: string, error: unknown) => void;
+  rowAt?: ((rowIndex: number) => unknown) | undefined;
+  labelOf?: ((columnId: string, key: GroupKey, rowIndex: number) => string) | undefined;
+  onReducerError?: ((columnId: string, error: unknown) => void) | undefined;
 };
 
 /** One group with its children; the innermost level holds `leaves`, the others `groups`. */
 export type GroupBucket = { node: GroupNode; parent: GroupBucket | null; groups: GroupBucket[] | null; leaves: number[] | null };
 
 /** `pivot` holds the held set of a client pivot: its innermost groups never lay out their rows. */
-export type GroupTree = { roots: GroupBucket[]; leafCount: number; owners?: Map<number, GroupBucket>; leavesInOrder?: number[]; pivot?: ServerPivotLayout };
+export type GroupTree = { roots: GroupBucket[]; leafCount: number; owners?: Map<number, GroupBucket> | undefined; leavesInOrder?: number[] | undefined; pivot?: ServerPivotLayout | undefined };
 
 export type GroupedView = { viewIndex: number[]; layout: GroupLayout };
 

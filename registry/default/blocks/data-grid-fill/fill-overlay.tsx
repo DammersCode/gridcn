@@ -8,7 +8,7 @@ import type { FillHandleHandlers } from "./use-fill-handle";
 type RowTrack = ReturnType<OverlayPluginCtx["rowTracks"]>[number];
 
 /** The dashed fill-drag preview rect, window-relative, grid-line placed like core's own RangeOverlay; pinned segments add their zone's counter-offset + z-index 2 (above pinned cells' z1). */
-function FillPreviewOverlay({ rect, tracks, colOffset, pinStyle }: { rect: GridRect; tracks: RowTrack; colOffset: number; pinStyle?: CSSProperties }) {
+function FillPreviewOverlay({ rect, tracks, colOffset, pinStyle }: { rect: GridRect; tracks: RowTrack; colOffset: number; pinStyle?: CSSProperties | undefined }) {
   return (
     <div
       data-grid-fill-preview=""
@@ -41,7 +41,7 @@ function FillHandle({
   /** The tracks of the corner row, so the handle sits at its data bottom. */
   tracks: RowTrack;
   colOffset: number;
-  pinStyle?: CSSProperties;
+  pinStyle?: CSSProperties | undefined;
   onPointerDown: FillHandleHandlers["onPointerDown"];
 }) {
   return (

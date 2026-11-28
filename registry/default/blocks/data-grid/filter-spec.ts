@@ -32,12 +32,12 @@ export type CustomFilterOperator = {
   /** Text of the operator select. */
   label: string;
   /** Value shape of the filter row; default `"single"`. */
-  input?: FilterOperatorInput;
+  input?: FilterOperatorInput | undefined;
   /**
    * Local evaluator over the cell text. A throw fails the row. Without it a client-side filter does not
    * narrow rows and warns once in development.
    */
-  match?: (text: string, filter: FilterSpec) => boolean;
+  match?: ((text: string, filter: FilterSpec) => boolean) | undefined;
 };
 
 /** How a {@link FilterGroup} combines its children: `"and"` requires every child to match, `"or"` requires any one. */
@@ -56,12 +56,12 @@ export type FilterJoinOperator = "and" | "or";
  * for backward compatibility — the store auto-assigns one when absent (see `genFilterId`).
  */
 export type FilterSpec = {
-  filterId?: string;
+  filterId?: string | undefined;
   columnId: string;
   operator: FilterOperator;
-  value?: string | [string, string] | string[];
+  value?: string | [string, string] | string[] | undefined;
   /** `true` when the column's filters respect letter case (`filter.matchCase`), so a server compares with letter case too. The grid sets it from the column; the client filter reads the column. */
-  matchCase?: true;
+  matchCase?: true | undefined;
 };
 
 /**
@@ -69,10 +69,10 @@ export type FilterSpec = {
  * A group nests one more group at most (see `MAX_FILTER_GROUP_DEPTH`). An empty group matches every row.
  * `filterId` is assigned by the store when absent. `not: true` negates the group: it matches the rows its children do not match. An empty group still matches every row.
  */
-export type FilterGroup = { filterId?: string; join: FilterJoinOperator; filters: FilterNode[]; not?: boolean };
+export type FilterGroup = { filterId?: string | undefined; join: FilterJoinOperator; filters: FilterNode[]; not?: boolean | undefined };
 
 /** One value a server offers for a set filter: `value` is what a filter entry stores (a code or id); `label` is the text the list shows, `value` when absent; `count` is the matching row count. */
-export type FilterValue = { value: string; label?: string; count?: number };
+export type FilterValue = { value: string; label?: string | undefined; count?: number | undefined };
 
 /**
  * The request `fetchFilterValues` receives. `query` is the raw text of the popover search box (untrusted).

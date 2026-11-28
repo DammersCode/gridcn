@@ -44,7 +44,7 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   /** @internal Escape: `clearSelection` that announces the dropped checked rows. */
   _cancelSelection(): void;
   /** @internal keyboard nav helper: moves/extends the active cell by a view-index delta, clamped to view bounds. */
-  _moveActiveCell(d: { dx: number; dy: number }, opts?: { extend?: boolean; retain?: boolean }): void;
+  _moveActiveCell(d: { dx: number; dy: number }, opts?: { extend?: boolean | undefined; retain?: boolean | undefined }): void;
   /** @internal syncs live consumer props and recomputes derived state; not part of the public hook surface. */
   _syncProps(props: InternalSyncProps): void;
   /**
@@ -100,7 +100,7 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   /** @internal `DataGridRoot` registers/clears its autosize measure context (fonts, mounted row window, header-menu flag) on mount/unmount; `autosizeColumns` reads it lazily. Not part of the public hook surface. */
   _registerMeasureFonts(impl: (() => AutosizeMeasureContext | null) | null): void;
   /** @internal Sets held generated widths in one write, clamped as `setColumnWidth` clamps; `resetOthers` drops the rest. Returns the widths of columns not held. */
-  _setPivotWidths(widths: Readonly<Record<string, number>>, options?: { resetOthers?: boolean }): Map<string, number>;
+  _setPivotWidths(widths: Readonly<Record<string, number>>, options?: { resetOthers?: boolean | undefined }): Map<string, number>;
   /**
    * @internal Drops the flash keys whose row left `keptViewRows` (the body's rendered window),
    * so a cell that scrolls out and back in never replays its one-shot pulse. Not part of the

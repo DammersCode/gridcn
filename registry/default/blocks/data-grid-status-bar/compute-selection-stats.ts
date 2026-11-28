@@ -49,7 +49,7 @@ export type SelectionStatsInput = {
   /** The id of the visible column at `viewCol`. */
   columnIdAt: (viewCol: number) => string;
   /** Stop the walk once this many cells were visited, lazy holes included (default {@link MAX_STATUS_CELLS}). */
-  maxCells?: number;
+  maxCells?: number | undefined;
 };
 
 export function computeSelectionStats(input: SelectionStatsInput): SelectionStats {

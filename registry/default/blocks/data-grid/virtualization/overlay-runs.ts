@@ -8,7 +8,7 @@ export type RowTrack = {
   /** The grid line after the last row of the piece. */
   gridRowEnd: number;
   /** Px of the open detail row at the end of the piece that it leaves out; unset when none. */
-  marginBlockEnd?: number;
+  marginBlockEnd?: number | undefined;
 };
 
 /** The pieces of `rect` cut after each open row in it, or null when no row of it is open. */

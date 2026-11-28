@@ -28,13 +28,13 @@ export type UseDataGridServerAggregateOptions = {
   /** Resolves `{ [columnId]: value }` for the whole result of `spec`, not for the rows the grid holds. */
   fetchAggregates: (request: FetchAggregatesRequest) => Promise<Record<string, unknown>>;
   /** Columns to ask for. Default: every column. */
-  columnIds?: readonly string[];
+  columnIds?: readonly string[] | undefined;
   /** Wait in ms before each request starts: on mount, after a filter, quick-search, or `columnIds` change, and after `refresh()` and `retry()`. `0` starts at once. Default `150`. */
-  debounceMs?: number;
+  debounceMs?: number | undefined;
   /** Called once per failed request. */
-  onError?: (error: unknown) => void;
+  onError?: ((error: unknown) => void) | undefined;
   /** The `false | "settled"` subset of the server hooks' `refreshAfterSave` policy. `"settled"` (default) requests again once every save in flight has settled. `false` never does; call `refresh()` yourself. */
-  refreshAfterSave?: false | "settled";
+  refreshAfterSave?: false | "settled" | undefined;
 };
 
 /** Return value of {@link useDataGridServerAggregate}. */

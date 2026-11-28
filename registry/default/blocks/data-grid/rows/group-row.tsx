@@ -38,7 +38,7 @@ export type DataGridGroupRowProps = {
   /** Rows above the data rows beyond the first header row; shifts `aria-rowindex`. */
   ariaRowIndexOffset: number;
   /** Replaces the default label content. */
-  renderGroupLabel?: GroupLabelRenderer;
+  renderGroupLabel?: GroupLabelRenderer | undefined;
 };
 
 
@@ -59,13 +59,13 @@ type GroupCellProps = {
   col: number;
   columnId: string;
   startTrack: number;
-  span?: number;
+  span?: number | undefined;
   isActive: boolean;
   isSelected: boolean;
-  isSearchMatch?: boolean;
-  pin?: AnyColumnDef["pin"];
-  className?: string;
-  children?: ReactNode;
+  isSearchMatch?: boolean | undefined;
+  pin?: AnyColumnDef["pin"] | undefined;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
 };
 
 /** A group row cell: navigable and selectable, never editable. */

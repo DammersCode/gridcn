@@ -10,11 +10,11 @@ import { PENDING_SERVER_AGGREGATE, type ServerAggregateResult, type ServerAggreg
 /** Options for {@link useDataGridPinnedRows}. */
 export type UseDataGridPinnedRowsOptions = {
   /** Rows pinned in a sticky band directly under the header, a SEPARATE array from `data`, not indices into it. An `aggregateRow` or `serverAggregateRow` entry shows computed totals; any other entry is a row object. Omit (or pass `[]`) for no top band. */
-  topRows?: readonly unknown[];
+  topRows?: readonly unknown[] | undefined;
   /** Rows pinned in a sticky band at the viewport's bottom edge; see {@link UseDataGridPinnedRowsOptions.topRows}. */
-  bottomRows?: readonly unknown[];
+  bottomRows?: readonly unknown[] | undefined;
   /** Marks both bands while server values load, go stale, or fail: the bands dim and set `data-status`, and set `aria-busy` only while values load or go stale. Default: the status of the band's `serverAggregateRow` entries, else `"ready"`. */
-  status?: ServerAggregateStatus;
+  status?: ServerAggregateStatus | undefined;
 };
 
 /** Return value of {@link useDataGridPinnedRows}. */

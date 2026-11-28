@@ -25,13 +25,13 @@ export type TypedColumnDef<TData, K extends CellTypeKey> = Omit<
   // `type` must be required for non-text branches, else an untyped column literal
   // structurally matches every branch of AnyTypedColumn (and defaults to "text" at runtime).
   type: K;
-  options?: CellOptionsOf<K>;
-  accessorKey?: KeysMatching<TData, CellValueOf<K>>;
+  options?: CellOptionsOf<K> | undefined;
+  accessorKey?: KeysMatching<TData, CellValueOf<K>> | undefined;
 };
 
 /** `TypedColumnDef` for the default "text" branch, where `type` may be omitted. */
 export type TypedTextColumnDef<TData> = Omit<TypedColumnDef<TData, "text">, "type"> & {
-  type?: "text";
+  type?: "text" | undefined;
 };
 
 /** Custom cell types by name, as `defineColumns<Row, typeof extraTypes>()` takes them; no `GridCellTypes` augmentation needed. */
@@ -43,8 +43,8 @@ export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends 
   "type" | "options" | "accessorKey"
 > & {
   type: K;
-  options?: ExtraOptionsOf<TExtra[K]>;
-  accessorKey?: KeysMatching<TData, ExtraValueOf<TExtra[K]>>;
+  options?: ExtraOptionsOf<TExtra[K]> | undefined;
+  accessorKey?: KeysMatching<TData, ExtraValueOf<TExtra[K]>> | undefined;
 };
 
 type ExtraValueOf<T> = T extends CellType<any, infer V, any> ? V : never;
@@ -108,9 +108,9 @@ export function defineColumns<TData, TExtra extends ExtraCellTypes = {}>(): <con
  */
 export type AccessorLike<TData> = {
   id: string;
-  accessorKey?: AccessorKeyOf<TData>;
-  accessorFn?: (row: TData) => unknown;
-  setValue?: (row: TData, value: never) => TData;
+  accessorKey?: AccessorKeyOf<TData> | undefined;
+  accessorFn?: ((row: TData) => unknown) | undefined;
+  setValue?: ((row: TData, value: never) => TData) | undefined;
 };
 
 /**

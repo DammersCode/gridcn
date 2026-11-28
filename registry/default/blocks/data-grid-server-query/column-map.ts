@@ -15,36 +15,36 @@ export type ColumnSpec = {
   /** Grid cell-type name. `url` and `longText` behave as `text`. A name outside the list needs `kind`. */
   type: ColumnType | (string & {});
   /** Behavior of a custom cell type. */
-  kind?: ColumnKind;
+  kind?: ColumnKind | undefined;
   /** Physical column name when it differs from the id. */
-  field?: string;
-  primaryKey?: boolean;
+  field?: string | undefined;
+  primaryKey?: boolean | undefined;
   /** Never selected, filtered, sorted, searched, or aggregated for the client; usable by `rowScope`. */
-  serverOnly?: boolean;
+  serverOnly?: boolean | undefined;
   /** Quick search covers only columns that set this. */
-  searchable?: boolean;
+  searchable?: boolean | undefined;
   /** `false` rejects a filter on the column. Default `true`. */
-  filterable?: boolean;
+  filterable?: boolean | undefined;
   /** `false` rejects a sort on the column. Default `true`. */
-  sortable?: boolean;
+  sortable?: boolean | undefined;
   /** A write or import refuses a blank value. It promises no NOT NULL. */
-  required?: boolean;
-  caseSensitive?: boolean;
+  required?: boolean | undefined;
+  caseSensitive?: boolean | undefined;
   /** A stored `''` is a value, not empty. */
-  keepBlankText?: boolean;
+  keepBlankText?: boolean | undefined;
   /** A `date` column that holds instants; day-bound expansion applies to it. */
-  time?: boolean;
-  storage?: DateStorage;
+  time?: boolean | undefined;
+  storage?: DateStorage | undefined;
   /** Physical PostgreSQL type of a `text` or `select` column that is not text. */
-  native?: NativeStringType;
+  native?: NativeStringType | undefined;
   /** Physical number type. Required on every `number` column. */
-  numeric?: NumericType;
+  numeric?: NumericType | undefined;
   /** Decimal places of a `decimal` column. */
-  scale?: number;
-  choices?: readonly string[];
-  maxLength?: number;
-  aggregate?: AggregateReducer;
-  operators?: readonly ColumnOperator[];
+  scale?: number | undefined;
+  choices?: readonly string[] | undefined;
+  maxLength?: number | undefined;
+  aggregate?: AggregateReducer | undefined;
+  operators?: readonly ColumnOperator[] | undefined;
 };
 
 /** A column after validation. */
@@ -52,9 +52,9 @@ export type PlanColumn = Readonly<{
   id: string;
   field: string;
   kind: ColumnKind;
-  numeric?: NumericType;
-  scale?: number;
-  native?: NativeStringType;
+  numeric?: NumericType | undefined;
+  scale?: number | undefined;
+  native?: NativeStringType | undefined;
   time: boolean;
   storage: DateStorage;
   caseSensitive: boolean;
@@ -65,9 +65,9 @@ export type PlanColumn = Readonly<{
   searchable: boolean;
   filterable: boolean;
   sortable: boolean;
-  choices?: readonly string[];
-  maxLength?: number;
-  aggregate?: AggregateReducer;
+  choices?: readonly string[] | undefined;
+  maxLength?: number | undefined;
+  aggregate?: AggregateReducer | undefined;
   operators: ReadonlyMap<string, ColumnOperator>;
   type: string;
 }>;
@@ -77,7 +77,7 @@ export const isTextual = (column: PlanColumn): boolean => column.kind === "text"
 
 export type ColumnMapOptions<Id extends string = string> = {
   /** Unique, non-null, non-`serverOnly` columns that order rows when the map has no `primaryKey`. */
-  tieBreaker?: readonly Id[];
+  tieBreaker?: readonly Id[] | undefined;
 };
 
 declare const columnMapBrand: unique symbol;

@@ -18,11 +18,11 @@ export type ReplaceState = Pick<DataGridReadState, "data" | "viewIndex" | "visib
 
 export type ReplaceOptions = SearchOptions & {
   /** `"view"` (default) covers every visible column of the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
-  scope?: "view" | "selection";
+  scope?: "view" | "selection" | undefined;
   /** Most cells one plan targets; default 10,000, clamped to 1..100,000. */
-  replaceAllLimit?: number;
+  replaceAllLimit?: number | undefined;
   /** Leaves out the cells it returns `true` for; a continuation passes the cells an earlier plan replaced. */
-  skip?: (ref: CellRef) => boolean;
+  skip?: ((ref: CellRef) => boolean) | undefined;
 };
 
 /** Why a cell is not replaced; `"hidden"` marks a `processReplace` patch on a hidden column, which the panel never writes. */
@@ -131,7 +131,7 @@ export function planReplace(
   state: ReplaceState,
   find: string,
   replacement: string,
-  options: ReplaceOptions & { only?: CellRef } = {},
+  options: ReplaceOptions & { only?: CellRef | undefined } = {},
 ): ReplacePlan {
   const plan: ReplacePlan = { patches: [], skipped: [], remaining: false };
   const needle = find.slice(0, MAX_REPLACE_INPUT_LENGTH).trim();

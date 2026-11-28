@@ -23,7 +23,7 @@ export type CellErrorEntry = CellErrorTarget & { message: string };
 /** Options for {@link DataGridActions.deleteRows}. */
 export type DeleteRowsOptions = {
   /** `"row-operation"` (default) runs the delete gate and reaches `onSave`. `"stream"` is a push from the server. */
-  source?: "row-operation" | "stream";
+  source?: "row-operation" | "stream" | undefined;
 };
 
 /** Why a row action did nothing: the grid is read-only, a target row is unloaded, the factory prop is missing, an `onBeforeDeleteRows`, `createRow`, or `duplicateRow` gate returned `false` (`"gate-declined"`) or threw or rejected (`"gate-threw"`), or no row matched. `"server-held"` marks a row action refused while the server hook holds the rows of the previous spec. `"group-row"` marks an insert or duplicate refused on a group row, and `"server-groups"` any row operation refused while the server lays out the groups. `"view-ordered"` marks a row move refused because an active sort (client or server) or client filter owns the row order, and `"disabled"` a row move shortcut without a reorder `rowMarkers` mode. `"all-matching"` and `"hidden-rows-only"` mark a key or menu row action refused because the checked rows are not in the grid: every matching row is checked, or every checked row is outside the view. */
@@ -52,7 +52,7 @@ export type DataGridActions = {
   extendTo(ref: CellRef): void;
   /** View-index variant of {@link DataGridActions.extendTo} for callers that hold a {@link ViewCoord}. */
   extendToAt(coord: ViewCoord): void;
-  extendSelection(direction: ExtendDirection, opts?: { toEdge?: boolean }): void;
+  extendSelection(direction: ExtendDirection, opts?: { toEdge?: boolean | undefined }): void;
   /** Pushes a ctrl-click range to the cell named by the stable {@link CellRef}. */
   pushRange(ref: CellRef): void;
   /** View-index variant of {@link DataGridActions.pushRange} for callers that hold a {@link ViewCoord}. */
@@ -69,7 +69,7 @@ export type DataGridActions = {
    * Without a live gesture the anchor is the former anchor row, else the active row, else `target`.
    * `commit` keeps the rows checked so far as the base of the new span. No-op when `enableRowSelection` is false.
    */
-  checkRowRange(target: number, opts?: { commit?: boolean }): void;
+  checkRowRange(target: number, opts?: { commit?: boolean | undefined }): void;
   /** Header marker select-all checkbox: sets every view row's membership in the rows channel at once (on a paged grid, the shown page's rows). On a grid with `totalRowCount` and `checkedRowsLifetime="across-filters"` whose view holds unloaded rows, checking calls `selectAllMatching`. No-op when `enableRowSelection` is false. */
   setAllRowsChecked(checked: boolean): void;
   /**
@@ -167,7 +167,7 @@ export type DataGridActions = {
   /** Restores widths, order, pins, and hidden columns to the `columns` defs: the pre-resize, pre-reorder layout. Fires `onColumnLayoutChange` once, and only when the layout changed. */
   resetColumnLayout(): void;
   /** Steps the column to its next sort direction, or to no sort. `{ additive: true }` keeps the other sorts, as a Shift-click on the header does. */
-  toggleSort(columnId: string, options?: { additive?: boolean }): void;
+  toggleSort(columnId: string, options?: { additive?: boolean | undefined }): void;
   setSorts(sorts: SortSpec[]): void;
   /** Sets the group columns; unknown, `groupable: false`, and repeated ids drop. */
   setGroupBy(next: readonly string[]): void;

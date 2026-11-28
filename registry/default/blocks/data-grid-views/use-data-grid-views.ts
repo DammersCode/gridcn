@@ -41,16 +41,16 @@ export type UseDataGridViewsOptions = {
    * `"gridcn-views"`); a new key loads again. An object is your own storage: remount the grid with
    * a new `key` to switch to another one, for example another user's. The first load reads it once.
    */
-  storage?: string | DataGridViewsStorage;
+  storage?: string | DataGridViewsStorage | undefined;
   /** Id of the active view. Controlled: the hook opens a view when this changes, and picks only call `onValueChange`. */
-  value?: string | null;
+  value?: string | null | undefined;
   /** First active view id when `value` is not set. */
-  defaultValue?: string | null;
-  onValueChange?: (id: string | null) => void;
+  defaultValue?: string | null | undefined;
+  onValueChange?: ((id: string | null) => void) | undefined;
   /** Open the default view after load when the grid still holds its start state and `value` and `defaultValue` are unset. Default `true`. */
-  enableDefaultView?: boolean;
+  enableDefaultView?: boolean | undefined;
   /** Called with a load or save failure. */
-  onError?: (error: unknown) => void;
+  onError?: ((error: unknown) => void) | undefined;
 };
 
 export type ImportViewResult =
@@ -95,7 +95,7 @@ export type UseDataGridViewsResult = {
   /** The view as JSON text, or `null` for an unknown id or a view too large to import again. Default: the active view. */
   exportView: (id?: string) => string | null;
   /** Reads JSON from `exportView`, drops what the live columns lack, and saves it as a new active view named `options.name` when the file has none (`"View"` without either). `dropped` counts the removed parts. */
-  importView: (text: string, options?: { name?: string }) => ImportViewResult;
+  importView: (text: string, options?: { name?: string | undefined }) => ImportViewResult;
 };
 
 /** Calls a consumer callback; a throw must not break the hook. */
@@ -526,7 +526,7 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   );
 
   const importView = useCallback(
-    (text: string, importOptions?: { name?: string }): ImportViewResult => {
+    (text: string, importOptions?: { name?: string | undefined }): ImportViewResult => {
       const current = documentRef.current;
       if (!current) return { ok: false, reason: "loading" };
       if (current.views.length >= MAX_VIEWS) return { ok: false, reason: "limit" };

@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean; title?: string; onToggle: () => void; "aria-controls"?: string } & { [attr: `data-${string}`]: string };
+type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean | undefined; title?: string | undefined; onToggle: () => void; "aria-controls"?: string | undefined } & { [attr: `data-${string}`]: string };
 
 const keepFromCell = (event: ReactPointerEvent | ReactMouseEvent) => event.stopPropagation();
 // A touch press reaches the cell, so a long press opens its context menu there.

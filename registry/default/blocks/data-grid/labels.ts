@@ -401,7 +401,7 @@ export type DataGridIOLabels = {
   /** Title of the step that lists the rows the server refused before the import is saved. */
   checkStepTitle: string;
   /** Summary line of the check step: the refused row count and the counts the server reported. */
-  checkSummary: (counts: { refused: number; created?: number; updated?: number; skipped?: number }) => string;
+  checkSummary: (counts: { refused: number; created?: number | undefined; updated?: number | undefined; skipped?: number | undefined }) => string;
   /** Last line of the check step when the server refused more rows than the list shows. */
   checkAndMore: (count: number) => string;
   /** Shown when `checkImport` failed or answered in a shape the dialog does not accept; the import can be retried. */
@@ -608,7 +608,7 @@ export interface DataGridLabels {
   views: DataGridViewsLabels;
   findReplace: DataGridFindReplaceLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
-  comments?: Partial<DataGridCommentsLabels>;
+  comments?: Partial<DataGridCommentsLabels> | undefined;
 }
 
 /** English defaults — nearly every string in the shipped UI, verbatim (so adopting `labels` never changes visible copy without an explicit override). */

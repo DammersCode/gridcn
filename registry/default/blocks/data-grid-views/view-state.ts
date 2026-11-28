@@ -26,14 +26,14 @@ export type DataGridViewState = {
   groupBy: string[];
   filters: FilterNode[];
   /** How the top-level `filters` combine. A capture stores it only as `"or"`; absent means `"and"`. */
-  filterJoin?: "and" | "or";
+  filterJoin?: "and" | "or" | undefined;
   searchText: string;
   searchOptions: Required<SearchOptions>;
   columnLayout: ColumnLayout;
   /** The pivot column, or `null` for no pivot. It needs `groupBy` and is never a `groupBy` column. A view without the field leaves the pivot as it is. */
-  pivotColumnId?: string | null;
+  pivotColumnId?: string | null | undefined;
   /** Widths of generated columns by id, at most 200. A width waits until its column is in the held set. Present only with `pivotColumnId`. */
-  pivotWidths?: Record<string, number>;
+  pivotWidths?: Record<string, number> | undefined;
 };
 
 export type DataGridView = { id: string; name: string; state: DataGridViewState };
@@ -42,7 +42,7 @@ export type DataGridView = { id: string; name: string; state: DataGridViewState 
 export type DataGridViewsDocument = { version: 1; views: DataGridView[]; defaultViewId: string | null };
 
 /** The live columns a view is checked against; `undefined` checks structure and limits only, so any column id passes. */
-export type ViewColumns = ReadonlyMap<string, { sortable?: boolean; filterable?: boolean; groupable?: boolean; operators?: ReadonlyMap<string, FilterOperatorInput>; choices?: () => ReadonlySet<string> | undefined }>;
+export type ViewColumns = ReadonlyMap<string, { sortable?: boolean | undefined; filterable?: boolean | undefined; groupable?: boolean | undefined; operators?: ReadonlyMap<string, FilterOperatorInput> | undefined; choices?: (() => ReadonlySet<string> | undefined) | undefined }>;
 
 export type ViewFileResult = { ok: true; name: string; state: DataGridViewState; dropped: number } | { ok: false; reason: "too-large" | "invalid" };
 

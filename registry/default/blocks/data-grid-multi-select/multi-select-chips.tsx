@@ -11,7 +11,7 @@ const onClient = () => true;
 const onServer = () => false;
 
 /** The chips of a cell; also the trigger of the editor. Chips keep their width: the cell shows the ones that fit whole, then `+N`. */
-export function MultiSelectChips({ value, options, columnId }: { value: unknown; options?: MultiSelectOptions; columnId?: string }) {
+export function MultiSelectChips({ value, options, columnId }: { value: unknown; options?: MultiSelectOptions | undefined; columnId?: string | undefined }) {
   const values = readValues(value);
   const candidates = values.slice(0, maxChipsOf(options));
   const boxRef = useRef<HTMLSpanElement>(null);

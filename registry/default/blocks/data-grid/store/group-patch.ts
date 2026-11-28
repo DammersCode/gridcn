@@ -26,7 +26,7 @@ export function viewInputSorts(s: Pick<DataGridStoreState, "sortMode" | "sortSta
  * The patch that re-reduces the aggregates of a grouped view after a write to an `aggregate` column: the groups
  * that hold `touchedRows` (data indices), or every group when `touchedRows` is `null`. Empty for a grid that does not group.
  */
-export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknown[], touchedRows: readonly number[] | null, written: readonly { rowId?: string; columnId: string }[]): Partial<DataGridStoreState> {
+export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknown[], touchedRows: readonly number[] | null, written: readonly { rowId?: string | undefined; columnId: string }[]): Partial<DataGridStoreState> {
   const layout = s.groupLayout;
   if (!layout?.tree) return {};
   const writtenIds = new Set(written.map((cell) => cell.columnId));
@@ -50,7 +50,7 @@ export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknow
 }
 
 /** The data indices of the rows `written` names by id; a write without row ids touches every row. */
-function rowsOf(s: DataGridStoreState, nextData: readonly unknown[], written: readonly { rowId?: string }[]): number[] {
+function rowsOf(s: DataGridStoreState, nextData: readonly unknown[], written: readonly { rowId?: string | undefined }[]): number[] {
   const indexOf = s.dataWrite.rowIndexCache.resolve(nextData, s.getRowId);
   const rows: number[] = [];
   for (const { rowId } of written) {

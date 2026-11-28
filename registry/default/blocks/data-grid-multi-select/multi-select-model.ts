@@ -16,8 +16,8 @@ export type MultiSelectOptions = {
   /** Same shape as `select` choices, `color` included. The cell stores choice values. Pass a new array to change them. */
   choices: GridCellTypes["select"]["options"]["choices"];
   /** The most chips a cell shows, at most 20. Without it, the cell shows every chip that fits whole, then "+N". */
-  maxChips?: number;
-  labels?: Partial<MultiSelectLabels>;
+  maxChips?: number | undefined;
+  labels?: Partial<MultiSelectLabels> | undefined;
 };
 
 /** A `multiSelect` cell stores the checked choice values in choice order; `[]` is empty. */
@@ -91,7 +91,7 @@ export function chipTextsOf(values: readonly string[], options: MultiSelectOptio
 }
 
 /** What autosize fits: every candidate chip, and the reserved `+N` where `maxChips` hides values. */
-export function chipsOfValue(value: unknown, options: MultiSelectOptions | undefined): { labels: readonly string[]; overflow?: string } | null {
+export function chipsOfValue(value: unknown, options: MultiSelectOptions | undefined): { labels: readonly string[]; overflow?: string | undefined } | null {
   const values = readValues(value);
   if (values.length === 0) return null;
   const { labels, more } = chipTextsOf(values, options);

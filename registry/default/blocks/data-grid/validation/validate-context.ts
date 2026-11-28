@@ -37,9 +37,9 @@ const isBlank = (value: unknown) => value === null || value === undefined || val
 /** Options of {@link unique}. */
 export type UniqueOptions = {
   /** The error message. Default `"Must be unique"`. */
-  message?: string;
+  message?: string | undefined;
   /** Compares text without regard to letter case. Default `false`. */
-  ignoreCase?: boolean;
+  ignoreCase?: boolean | undefined;
 };
 
 /**
