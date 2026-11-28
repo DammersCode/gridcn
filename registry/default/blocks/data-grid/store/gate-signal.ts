@@ -19,11 +19,13 @@ export type GateWatch = (now: DataGridStoreState, prev: DataGridStoreState) => b
 export class GateRun {
   aborted = false;
   private controller: AbortController | null = null;
+  readonly name: GateName;
+  watch: GateWatch | undefined;
 
-  constructor(
-    readonly name: GateName,
-    public watch?: GateWatch | undefined,
-  ) {}
+  constructor(name: GateName, watch?: GateWatch) {
+    this.name = name;
+    this.watch = watch;
+  }
 
   get signal(): AbortSignal {
     if (!this.controller) {

@@ -10,10 +10,10 @@ export type RemoteFilterNode = RemoteFilter | RemoteFilterGroup;
 export type RemoteQuery = {
   page: number;
   pageSize: number;
-  search?: string;
-  sorts?: readonly RemoteSort[];
-  filters?: readonly RemoteFilterNode[];
-  signal?: AbortSignal;
+  search?: string | undefined;
+  sorts?: readonly RemoteSort[] | undefined;
+  filters?: readonly RemoteFilterNode[] | undefined;
+  signal?: AbortSignal | undefined;
 };
 
 const LATENCY_MS = 300;
@@ -165,7 +165,7 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
   }
 
   /** A keyset page: the rows after the opaque `after` cursor, and the cursor of the next page (`null` at the end). No count. */
-  async function fetchAfter(query: Omit<RemoteQuery, "page" | "pageSize"> & { after?: string; limit: number }): Promise<{ rows: T[]; next: string | null }> {
+  async function fetchAfter(query: Omit<RemoteQuery, "page" | "pageSize"> & { after?: string | undefined; limit: number }): Promise<{ rows: T[]; next: string | null }> {
     const list = await select(query);
     const last = query.after === undefined ? -1 : query.after.startsWith("after:") ? Number(query.after.slice("after:".length)) : Number.NaN;
     if (!Number.isSafeInteger(last) || last < -1) throw new Error("invalid cursor");
