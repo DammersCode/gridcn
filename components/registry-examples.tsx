@@ -1,12 +1,12 @@
+"use client";
+
 import dynamic from "next/dynamic";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 /**
- * Static import map for every `registry:example` item — dynamic() needs statically analyzable
- * paths (a computed `import(name)` isn't bundleable), so each entry is spelled out.
- * No "use client" here: next/dynamic is called from the server component ComponentPreview,
- * which is fine — each target module is already "use client", and dynamic() returns a component
- * reference, not a function ComponentPreview calls.
+ * Static import map for every `registry:example` item. dynamic() needs statically analyzable
+ * paths, so each entry is spelled out. This module is a Client Component on purpose: Next code-splits
+ * dynamic() only when a Client Component calls it, so each docs page loads only its own demos.
  */
 const EXAMPLES = {
   "data-grid-minimal-demo": dynamic(() => import("@/registry/default/examples/data-grid-minimal-demo")),
@@ -111,6 +111,8 @@ const EXAMPLES = {
 
 export type RegistryExampleName = keyof typeof EXAMPLES;
 
-export function getRegistryExample(name: RegistryExampleName): ComponentType {
-  return EXAMPLES[name];
+/** Renders one registry example; server-rendered, with only its own chunk sent to the client. */
+export function RegistryExample({ name }: { name: RegistryExampleName }): ReactNode {
+  const Example = EXAMPLES[name];
+  return <Example />;
 }
