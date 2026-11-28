@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 
 /** The layout classes of one chip; autosize measures a chip with these classes. */
 export const CHOICE_CHIP_CLASS = "inline-flex h-5 max-w-full min-w-0 items-center rounded-md border px-1.5 text-xs text-foreground";
-/** The gap of a row of chips; a cell type with several chips lays them out with it, so autosize measures the same gap. */
-export const CHOICE_CHIP_ROW_CLASS = "gap-1";
+/** The layout of one line of chips: inline flex, centered, with the gap that autosize measures. */
+export const CHOICE_CHIP_ROW_CLASS = "inline-flex items-center gap-1";
 /** The text style of a `+N` beside chips. */
 export const CHOICE_CHIP_OVERFLOW_CLASS = "text-xs tabular-nums";
 
