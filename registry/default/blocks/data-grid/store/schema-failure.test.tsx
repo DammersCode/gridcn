@@ -179,6 +179,22 @@ describe("an async Standard Schema on a direct write", () => {
     expect(onEditEnd).toHaveBeenCalledTimes(1);
   });
 
+  it("gateTimeoutMs aborts a held commitCellValue and commitCellEdit, and drops their late answers", async () => {
+    const schema = deferredSchema();
+    const onGateAborted = vi.fn();
+    const m = mount(schema.validate, { gateTimeoutMs: 5, onGateAborted });
+    act(() => m.state().actions.commitCellValue({ rowId: "b", columnId: "name" }, "X"));
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
+    act(() => m.state().actions.commitCellEdit("Y"));
+    await flush();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(onGateAborted).toHaveBeenCalledTimes(2);
+    expect(onGateAborted).toHaveBeenCalledWith({ gate: "validate", reason: "timeout" });
+    await act(async () => { schema.answers[0]!({ value: "X" }); schema.answers[1]!({ value: "Y" }); });
+    expect((m.state().data[1] as Row).name).toBe("B");
+    expect(m.row().name).toBe("A");
+  });
+
   it("reports the answer: a refused toggle through onValidationError, a passed commitCellValue through onDataChange", async () => {
     const schema = deferredSchema();
     const onValidationError = vi.fn();
