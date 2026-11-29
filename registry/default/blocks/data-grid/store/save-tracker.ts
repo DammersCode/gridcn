@@ -4,7 +4,7 @@ import { buildRollback } from "../interaction/rollback";
 import { createWarnOnce, warnDev } from "../is-dev";
 import type { DataWriteContext } from "./data-write";
 import { emitGridError } from "./grid-error";
-import { callIsolated, EMPTY_SAVE_STATUS, MAX_CONFLICT_ROUNDS, readRejections, refusedOps, reportCallbackError, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
+import { callIsolated, EMPTY_SAVE_STATUS, MAX_CONFLICT_ROUNDS, readRejections, refusedOps, reportCallbackError, reportCallbackErrorOnce, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -65,11 +65,12 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
       // A newer write to the row, pending or already accepted, makes the server's row older than the grid's.
       if (current === undefined || inserted.has(rowId) || pendingByRow.has(rowId) || latestWriteOfRow.get(rowId) !== seq) continue;
       const index = deleteOps.get(rowId)?.index ?? 0;
-      let currentId: string | undefined;
+      let currentId: string;
       try {
         currentId = s.getRowId(current, index);
-      } catch {
-        currentId = undefined;
+      } catch (error) {
+        reportCallbackErrorOnce(warnGateOnce, "current getRowId", "getRowId threw for SaveRejection.current, so the change was reverted in place:", error);
+        continue;
       }
       if (currentId !== rowId) {
         if (!warnedCurrentRowId) {

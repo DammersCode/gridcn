@@ -103,7 +103,7 @@ describe("validateRow async", () => {
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
-  it("a throw adds no error, keeps the write, and goes to reportError once per grid", () => {
+  it("a throw adds no error, keeps the write, and goes to reportError once per grid", async () => {
     const reportError = reports();
     const boom = new Error("boom");
     const m = mount({ validateRow: () => { throw boom; } });
@@ -111,6 +111,7 @@ describe("validateRow async", () => {
     edit(m, "y");
     expect((m.state().data[0] as Row).name).toBe("y");
     expect(m.state().cellErrors.size).toBe(0);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
@@ -375,12 +376,13 @@ describe("app code faults go to reportError", () => {
     expect(reportError.mock.calls).toEqual([[thrown], [rejected]]);
   });
 
-  it("a getRowId throw in replaceRowIds skips those swaps and goes to reportError once per grid", () => {
+  it("a getRowId throw in replaceRowIds skips those swaps and goes to reportError once per grid", async () => {
     const reportError = reports();
     const boom = new Error("boom");
     const m = mount({ getRowId: (row: unknown) => { const id = (row as Row).id; if (id.startsWith("bad")) throw boom; return id; } });
     m.state().actions.replaceRowIds([{ oldId: "a", row: { id: "bad1", name: "A" } }, { oldId: "b", row: { id: "bad2", name: "B" } }]);
     expect(m.ids()).toEqual(["a", "b", "c"]);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 });

@@ -67,7 +67,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 
 If you pass `current`, the revert writes that row in place of the old local row. A refused delete restores `current` without `resolveSaveConflict`. A refused insert removes the row and ignores `current`. A refused move reverts its position.
 
-The grid ignores `current` when a newer write to the row exists. It also ignores `current`, and warns once in development, when `getRowId(current)` throws or differs from `rowId`.
+The grid ignores `current` when a newer write to the row exists. It also ignores `current` when `getRowId(current)` throws, and calls `reportError`, or returns another id, and warns once in development.
 
 ## Detect a conflict on the server [#detect-a-conflict]
 

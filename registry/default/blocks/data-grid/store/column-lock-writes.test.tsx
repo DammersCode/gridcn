@@ -121,6 +121,7 @@ describe("a validateRow that throws", () => {
     });
     mode = "throw";
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "a2" } }], { source: "stream" });
+    await Promise.resolve();
     expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: no", "Error: boom"]);
     vi.unstubAllGlobals();
   });

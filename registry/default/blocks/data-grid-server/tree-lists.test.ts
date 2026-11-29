@@ -133,7 +133,7 @@ describe("tree lists", () => {
     expect(laid.tree.status).toEqual([undefined, undefined, "failed"]);
   });
 
-  it("treats a throwing hasChildren as a leaf and reports the first throw of the hook", () => {
+  it("treats a throwing hasChildren as a leaf and reports the first throw of the hook", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const store = storeOf();
@@ -143,6 +143,7 @@ describe("tree lists", () => {
     const laid = layoutTreeView(store, options({ warn, hasChildren: () => { throw boom; } }));
     layoutTreeView(store, options({ warn, hasChildren: () => { throw boom; } }));
     expect([...laid.tree.expandable]).toEqual([0, 0]);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[boom]]);
     vi.unstubAllGlobals();
   });

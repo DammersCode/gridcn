@@ -22,7 +22,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 export type GroupingInput = {
   groupBy: readonly string[];
   expanded: ExpandedState;
-  warn?: ((key: string, message: string) => void) | undefined;
+  warn: (key: string, message: string) => void;
   /** Set under `groupMode="server"`: the view comes from the layout and no row is bucketed. */
   server?: { layout: ServerGroupLayout | null } | undefined;
   /** Set for a client pivot: the pivot column, its values, and the held set of the last build, whose `columns` a build with equal ids keeps. */
@@ -51,6 +51,11 @@ export function warnerOf(owner: object): (key: string, message: string) => void 
     warners.set(owner, warn);
   }
   return warn;
+}
+
+/** Reports the first throw of each column `aggregate` per `scope`, the warner of the grid. */
+export function reducerErrorReporter(scope: object): (columnId: string, error: unknown) => void {
+  return (columnId, error) => reportCallbackErrorOnce(scope, `reducer ${columnId}`, `the aggregate of column "${columnId}" threw, so its groups show null:`, error);
 }
 
 /** The mode of a grid: `"server"` when the prop says so, else when a server layout is given. */
@@ -142,7 +147,7 @@ export function groupBuildInput(
     aggregates: aggregateSpecs(columns),
     rowAt: (rowIndex) => data[rowIndex],
     labelOf: labelReader(columns, cellTypes, accessor),
-    onReducerError: (columnId, error) => reportCallbackErrorOnce(grouping.warn ?? grouping, `reducer ${columnId}`, `the aggregate of column "${columnId}" threw, so its groups show null:`, error),
+    onReducerError: reducerErrorReporter(grouping.warn),
   };
 }
 
@@ -177,7 +182,7 @@ function groupedViewOf(args: GroupedViewArgs): GroupedView | null {
   if (grouping.pivot) return pivotGroupedView(args, grouping.pivot);
   const leaves = buildViewIndex(data.length, accessor, { sorts: sortsBesideGroups(sortState, grouping.groupBy), filters: filterState });
   const grouped = buildGroupView(groupBuildInput(data, columns, accessor, cellTypes, grouping, sortState, leaves), grouping.expanded);
-  if (process.env.NODE_ENV !== "production" && !grouped) grouping.warn?.("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
+  if (process.env.NODE_ENV !== "production" && !grouped) grouping.warn("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
   return grouped;
 }
 
@@ -188,11 +193,11 @@ function pivotGroupedView(args: GroupedViewArgs, pivot: NonNullable<GroupingInpu
   const input = groupBuildInput(data, columns, accessor, cellTypes, grouping, sortState, leaves);
   const built = buildPivot({ ...input, aggregates: [], pivotColumnId: pivot.columnId, values: pivot.values, previous: pivot.previous });
   if (!built) {
-    if (process.env.NODE_ENV !== "production") grouping.warn?.("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
+    if (process.env.NODE_ENV !== "production") grouping.warn("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
     return null;
   }
   if ("tooLarge" in built) {
-    if (process.env.NODE_ENV !== "production") grouping.warn?.("pivot too large", `the pivot holds more than ${MAX_PIVOT_CELLS.toLocaleString("en-US")} cells (group rows times generated columns), so the grid shows the rows ungrouped; filter the rows, or pivot or group by a column with fewer keys`);
+    if (process.env.NODE_ENV !== "production") grouping.warn("pivot too large", `the pivot holds more than ${MAX_PIVOT_CELLS.toLocaleString("en-US")} cells (group rows times generated columns), so the grid shows the rows ungrouped; filter the rows, or pivot or group by a column with fewer keys`);
     return null;
   }
   return flattenGroupTree(built.tree, grouping.expanded);
@@ -201,11 +206,11 @@ function pivotGroupedView(args: GroupedViewArgs, pivot: NonNullable<GroupingInpu
 function serverGroupedView(dataLength: number, grouping: GroupingInput): GroupedView | null {
   const layout = grouping.server?.layout;
   if (!layout) {
-    if (process.env.NODE_ENV !== "production") grouping.warn?.("server layout", 'groupMode="server" needs a groupLayout prop: the grid shows the rows ungrouped. useDataGridServerRows passes it through gridProps');
+    if (process.env.NODE_ENV !== "production") grouping.warn("server layout", 'groupMode="server" needs a groupLayout prop: the grid shows the rows ungrouped. useDataGridServerRows passes it through gridProps');
     return null;
   }
   const result = buildServerGroupView(layout, dataLength, grouping.groupBy);
-  if (process.env.NODE_ENV !== "production" && "invalid" in result) grouping.warn?.("server layout invalid", `the groupLayout prop is invalid (${result.invalid}), so the grid shows the rows ungrouped`);
+  if (process.env.NODE_ENV !== "production" && "invalid" in result) grouping.warn("server layout invalid", `the groupLayout prop is invalid (${result.invalid}), so the grid shows the rows ungrouped`);
   return "view" in result ? result.view : null;
 }
 

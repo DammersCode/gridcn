@@ -565,8 +565,9 @@ describe("SaveRejection.current: edge cases", () => {
     expect(m.value("a", "name")).not.toBe("SERVER");
   });
 
-  it("a current without an id does not stop the settle", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("a current without an id does not stop the settle, and the getRowId throw goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const d = deferred<SaveAck>();
     const onSaveRejected = vi.fn();
     const m = mount(() => d.promise, { onSaveRejected, getRowId: ((row: Row) => {
@@ -580,6 +581,8 @@ describe("SaveRejection.current: edge cases", () => {
     expect(m.status("a")).toBe("failed");
     expect(m.state().pendingSaveCount).toBe(0);
     expect(onSaveRejected).toHaveBeenCalledTimes(1);
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: no id"]);
+    vi.unstubAllGlobals();
   });
 
   it("a throwing onDataChange during the revert does not stop the settle", async () => {

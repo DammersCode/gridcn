@@ -162,7 +162,7 @@ describe("row geometry with getRowHeight", () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes("the row takes rowHeight. Return a finite number >= 1 for every row."))).toHaveLength(1);
   });
 
-  it("gives a row whose getRowHeight throws the root row height and reports the first throw of the grid", () => {
+  it("gives a row whose getRowHeight throws the root row height and reports the first throw of the grid", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const boom = new Error("height boom");
@@ -175,6 +175,7 @@ describe("row geometry with getRowHeight", () => {
     grid.sync({ getRowHeight: throwsFor(2) });
     grid.actions().updateCells([{ rowId: "r2", columnId: "n", value: 2 }], { source: "stream" });
     expect(grid.state().rowGeometry.heightOf(2)).toBe(36);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[boom]]);
     vi.unstubAllGlobals();
   });

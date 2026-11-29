@@ -5,7 +5,7 @@ import { refreshPivotCells } from "../sort-filter/build-pivot";
 import { makeFilterPredicate } from "../sort-filter/incremental-view-index";
 import { fullViewOf, textAccessorFor, viewSorts } from "./compute";
 import { groupKeyOf, groupKeyText } from "./group-state";
-import { aggregateSpecs, warnerOf } from "./group-view";
+import { aggregateSpecs, reducerErrorReporter, warnerOf } from "./group-view";
 import { parentIdOf, treeFeatureOf, treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState, UpdateCellsReorder } from "./types";
 import { registerGroupLayout } from "./view-rows";
@@ -41,7 +41,7 @@ export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknow
   }
   if (!aggregateSpecs(s.columns).some((spec) => writtenIds.has(spec.columnId))) return {};
   const accessor = textAccessorFor(s.columns, nextData, s.cellTypes);
-  const replaced = refreshGroupAggregates(layout.tree as GroupTree, touchedRows, { accessor, aggregates: aggregateSpecs(s.columns), rowAt: (row) => nextData[row] });
+  const replaced = refreshGroupAggregates(layout.tree as GroupTree, touchedRows, { accessor, aggregates: aggregateSpecs(s.columns), rowAt: (row) => nextData[row], onReducerError: reducerErrorReporter(warnerOf(s.dataWrite)) });
   const next = { ...layout, rows: layout.rows.map((node) => replaced.get(node.id) ?? node) };
   registerGroupLayout(s.viewIndex, next);
   registerGroupLayout(fullViewOf(s.viewIndex), next);
