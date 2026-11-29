@@ -69,7 +69,7 @@ The callback runs synchronously. Without a `sortState` prop, the grid applies th
 - The sort list, the context menu sort items, URL state, and saved views call `setSorts`, so the callback fires for them too.
 - `setSorts` with the current spec does nothing. The callback does not fire. A stale view is the exception: the call rebuilds it and fires the callback.
 - A change of the `sortState` prop never fires the callback.
-- If the callback throws, the sort stays applied, and the other callbacks of the change still run. Then the grid rethrows the error to the caller, for example the header click handler or your `setSorts` call.
+- If the callback throws, the sort stays applied, and the other callbacks of the change still run. The error goes to `reportError`, and the caller, such as the header click handler or your `setSorts` call, goes on.
 
 All callbacks follow one timing rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
@@ -85,13 +85,13 @@ A `FilterSpec` holds `columnId`, `operator`, and `value`. The `value` is a strin
 
 The callback fires for the filter menu, header filters, and `setFilters`, with or without a `filterState` prop. `setFilters` with the current tree does nothing. With `filterMode="server"`, the grid tracks the filters and never filters `data`. Fetch the matching rows, for example with `useDataGridServerRows`.
 
-The callback runs after the grid writes the filters. If it throws, the filters stay applied, and the reset to page 1 of a paged grid still fires `onPageChange`. Then the grid rethrows the error. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+The callback runs after the grid writes the filters. If it throws, the filters stay applied, and the reset to page 1 of a paged grid still fires `onPageChange`. The error goes to `reportError`. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
 ## onSearchTextChange [#onsearchtextchange]
 
 The callback receives the new text. If the text equals the current text, it does not fire. Quick search highlights matches and moves between them. It never filters the rows.
 
-The callback runs after the grid writes the text. If it throws, the text stays, and the grid rethrows the error. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+The callback runs after the grid writes the text. If it throws, the text stays, and the error goes to `reportError`. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
 The toolbar search waits for typing to pause before it commits. [Quick search](/docs/sort-filter-search/quick-search#typing-delay) describes the wait and the `inputDebounceMs` prop.
 

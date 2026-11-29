@@ -106,7 +106,7 @@ export type DataGridSyncProps<TData = unknown> = {
   saveTimeoutMs?: number | undefined;
   /**
    * Fired once per acknowledged change that the server refused, after the grid reverted it; see {@link SaveAck}.
-   * A throw is logged and isolated.
+   * A throw goes to `reportError` and does not stop the grid.
    */
   onSaveRejected?: ((ctx: SaveRejectedContext<TData>) => void) | undefined;
   /**

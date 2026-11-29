@@ -103,7 +103,7 @@ export type DataGridPlugin<TData = unknown> = {
   Overlay?: ComponentType<OverlayPluginCtx> | undefined;
   /** Row-band contribution: which rows land in which band plus the painter. */
   rowBands?: PluginRowBands | undefined;
-  /** Observes every data change after the store write and the consumer's `onDataChange`; a throwing observer logs and does not stop the others. */
+  /** Observes every data change after the store write and the consumer's `onDataChange`; a throw goes to `reportError` and does not stop the others. */
   onDataChange?: Method<(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
   /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
   commands?: Record<string, GridCommand<TData>> | undefined;
