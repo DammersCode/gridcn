@@ -31,6 +31,9 @@ const DATE_TIME_OPERATORS: readonly BuiltInFilterOperator[] = ["equals", "notEqu
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+// the core gives a cell type with this key the grid locale as `options.locale` when the column sets none
+const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
+
 /**
  * `dateTime`: an instant stored as the canonical `toISOString` text (`YYYY-MM-DDTHH:mm:ss.sssZ`) or
  * `null`, shown and typed as wall time in the column `timeZone`. `toText` (copy, export, fill) writes
@@ -39,6 +42,7 @@ const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * date alone as the start of that day there. A filter day bound is a day in the zone.
  */
 export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions> = {
+  [FOLLOWS_GRID_LOCALE]: true,
   Cell: DateTimeCell,
   Editor: DateTimeEditor,
   numeric: true,

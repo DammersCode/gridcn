@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { DataGridProvider, useDataGridAllColumns, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, textCellType, useDataGridAllColumns, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { dateTimeCellType, type DateTimeOptions } from "../data-grid-date-time";
 
 afterEach(cleanup);
@@ -63,6 +63,28 @@ describe("dateTime and the grid locale", () => {
     expect(display("bare")).toBe("Nov 27, 2026, 1:30 PM");
     rerender(grid("fr-FR"));
     expect(display("bare")).toBe(new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(Date.parse(at)));
+  });
+
+  it("follows the grid locale under another key and as a spread copy", () => {
+    const typed = (type: string): readonly ColumnDef<Row, unknown>[] => [{ id: type, header: type, accessorKey: "at", type }];
+    render(
+      <DataGridProvider data={rows} columns={[...typed("when"), ...typed("shifted")]} getRowId={(row) => row.id} cellTypes={{ when: dateTimeCellType, shifted: { ...dateTimeCellType, align: "start" } }} locale="de-DE">
+        <Probe />
+      </DataGridProvider>,
+    );
+    expect(display("when")).toBe("27.11.2026, 13:30");
+    expect(display("shifted")).toBe("27.11.2026, 13:30");
+  });
+
+  it("injects no locale into an own cell type registered as dateTime", () => {
+    const own = { ...textCellType };
+    const options = { zone: "UTC" };
+    render(
+      <DataGridProvider data={rows} columns={[{ id: "own", header: "Own", accessorKey: "at", type: "dateTime", options }]} getRowId={(row) => row.id} cellTypes={{ dateTime: own }} locale="de-DE">
+        <Probe />
+      </DataGridProvider>,
+    );
+    expect(optionsOf("own")).toBe(options);
   });
 
   it("renders the same locale text in the server HTML and in the browser", () => {
