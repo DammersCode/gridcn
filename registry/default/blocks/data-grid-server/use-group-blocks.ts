@@ -143,7 +143,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     return store ? { ...layoutView(store, expandedTest(expanded), () => undefined, pageWindowOf(pages)), loading: false, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store) } : emptyView();
   });
   const [error, setError] = useState<unknown>(null);
-  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, streamUpdateRow, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true });
+  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true });
   const { pager, plugins: pagerPlugins } = useGroupPager(pages, view.groupCount, treeStore ? "roots" : "groups");
   const seedRef = useRef(seed);
 
@@ -540,7 +540,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   /** Writes the updates into the held view, and keeps a user write as the local copy that the answers of the new spec keep. */
   const holdUpdates = (change: DataChange<TData>) => {
     const engine = getEngine();
-    const rowOf = streamUpdateRow(change);
+    const rowOf = updateRowOf(change);
     const updates = new Map(change.ops.flatMap((op) => (op.type === "update" ? [[op.rowId, op] as const] : [])));
     if (updates.size === 0) return;
     if (change.source !== "stream") {
@@ -567,7 +567,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (!store) return;
     const index = engine.idIndex ?? indexRows(store, idOf);
     engine.idIndex = index;
-    const rowOf = streamUpdateRow(change);
+    const rowOf = updateRowOf(change);
     let written = false;
     for (const op of change.ops) {
       if (op.type !== "update") {

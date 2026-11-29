@@ -125,7 +125,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const [count, setCount] = useState<number | null>(() => seed?.count ?? null);
   const [loadedCount, setLoadedCount] = useState(() => seed?.loadedCount ?? 0);
   const [skeletons, setSkeletons] = useState<number | null>(() => seed?.skeletons ?? null);
-  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, streamUpdateRow, setSettleListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows } = useRefreshGuard({ trackUnacknowledged: true });
+  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows } = useRefreshGuard({ trackUnacknowledged: true });
   const [loading, setLoading] = useState(seed === null);
   const [error, setError] = useState<unknown>(null);
   const [held, setHeld] = useState<{ rows: (TData | undefined)[]; count: number | null } | null>(null);
@@ -915,7 +915,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       const core = getCore();
       commit();
       // `next` is the grid's snapshot and can predate rows a landed block wrote; replaying the operations on the latest rows keeps them.
-      const replay = (prev: (TData | undefined)[]) => (change.ops.length > 0 ? emittedWhenSame(applyChangeWith(prev as TData[], change, getRowId, { rowOfUpdate: streamUpdateRow(change) }) as (TData | undefined)[], next) : (next.slice() as (TData | undefined)[]));
+      const replay = (prev: (TData | undefined)[]) => (change.ops.length > 0 ? emittedWhenSame(applyChangeWith(prev as TData[], change, getRowId, { rowOfUpdate: updateRowOf(change) }) as (TData | undefined)[], next) : (next.slice() as (TData | undefined)[]));
       // A write during the hold changes the held rows only: their indexes mean nothing in the rows of the new spec. A push reaches the
       // answer through the refresh guard; a user write is kept as the local copy of its row, and the answers of the new spec keep it.
       if (holding.current) {
@@ -959,7 +959,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       const onDataChange = live.current.options.onDataChange;
       if (onDataChange) isolate("onDataChange", () => onDataChange(next, change));
     },
-    [getCore, commit, getRowId, warn, followRowOperations, requestReshape, streamUpdateRow],
+    [getCore, commit, getRowId, warn, followRowOperations, requestReshape, updateRowOf],
   );
 
   const refreshAfterSave = useCallback(() => {

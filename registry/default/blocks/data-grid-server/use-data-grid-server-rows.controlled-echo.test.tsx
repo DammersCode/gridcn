@@ -191,7 +191,7 @@ describe("useDataGridServerRows: a write between a render of the hook rows and i
   });
 });
 
-type Gesture = "edit" | "stream" | "paste" | "fill" | "undo" | "redo";
+type Gesture = "edit" | "stream" | "paste" | "fill" | "clear" | "undo" | "redo";
 /** Write 2 of the landed-page window: the city that it writes, and the setup it needs before the refresh. */
 const gestures: Record<Gesture, { city: string; first?: Source; before?: (probe: Probe, state: { serverCity: string }) => Promise<void>; run: (probe: Probe) => void }> = {
   edit: { city: "X", run: (probe) => void probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "edit" }) },
@@ -200,6 +200,8 @@ const gestures: Record<Gesture, { city: string; first?: Source; before?: (probe:
   paste: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], "paste") },
   // The fill gesture writes through applyCellUpdates; A0 is view row 0.
   fill: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], "fill") },
+  // A clear writes the empty value through the same path as a paste.
+  clear: { city: "", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "" }], "delete") },
   // Write 1 is a push here, so the history entry that undo and redo take is the city edit before the refresh.
   undo: {
     city: "A-c0",
@@ -225,13 +227,12 @@ const gestures: Record<Gesture, { city: string; first?: Source; before?: (probe:
 };
 
 // A landed page is not an array the grid emitted, so the grid takes it back and builds write 2 on a row without write 1.
-// A push writes its cells onto the latest hook row; a user gesture writes its whole row, as the refresh guard tests pin.
-describe("useDataGridServerRows: known limit, write 1 between a landed page and its sync is missing after write 2", () => {
+// The hook writes only the cells of write 2 onto its newer row, so the rows keep write 1; the `next` of write 2 lacks it.
+describe("useDataGridServerRows: a write between a landed page and its sync survives the next write on its row", () => {
   for (const mode of ["pages", "scroll"] as const) {
     for (const gesture of Object.keys(gestures) as Gesture[]) {
       for (const [transition, timing] of windows.slice(0, 2)) {
-        const kept = gesture === "stream" ? "the hook rows and the grid keep write 1, onDataChange gets a next without it" : "the hook rows, the grid, and onDataChange lose write 1";
-        it(`${mode} mode, ${gesture} as write 2, ${label(transition, timing)}: ${kept}`, async () => {
+        it(`${mode} mode, ${gesture} as write 2, ${label(transition, timing)}; known limit: the next of write 2 lacks write 1`, async () => {
           const { probe, state } = await mount(mode);
           const { city, first = "edit", before, run } = gestures[gesture];
           await before?.(probe, state);
@@ -254,7 +255,7 @@ describe("useDataGridServerRows: known limit, write 1 between a landed page and 
           probe.refresh!();
           await settle(300);
           const [hook, grid, emitted] = [probe.shown, probe.store!.getState().data, probe.emitted.at(-1)].map((data) => flatRow(data, "A0"));
-          expect({ step, gridLacksWrite1, hook: [hook?.city, hook?.qty], grid: [grid?.city, grid?.qty], emitted: [emitted?.city, emitted?.qty] }).toEqual({ step: 2, gridLacksWrite1: true, hook: [city, gesture === "stream" ? 5 : 1], grid: [city, gesture === "stream" ? 5 : 1], emitted: [city, 1] });
+          expect({ step, gridLacksWrite1, hook: [hook?.city, hook?.qty], grid: [grid?.city, grid?.qty], emitted: [emitted?.city, emitted?.qty] }).toEqual({ step: 2, gridLacksWrite1: true, hook: [city, 5], grid: [city, 5], emitted: [city, 1] });
         });
       }
     }
