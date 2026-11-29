@@ -979,6 +979,16 @@ describe("plugin cellMenuItems", () => {
     expect(error).toHaveBeenCalledTimes(1);
     error.mockRestore();
   });
+
+  it("sends the throw of a plugin to reportError", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("boom");
+    const list = [{ name: "b", cellMenuItems: () => { throw failure; } }];
+    expect(pluginCellMenuItems(resolvePluginsList(list, {}, vi.fn()), ctx)).toEqual([]);
+    expect(reportError).toHaveBeenCalledWith(failure);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("overlay ctx columnIndexOf", () => {

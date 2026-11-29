@@ -141,3 +141,56 @@ describe("handleGridRequest server log", () => {
     }
   });
 });
+
+describe("handleGridRequest onError", () => {
+  const failing = (error: unknown) => async () => Promise.reject(error);
+
+  it("receives every non-200 answer with the request, the error, the status, and the code, and keeps the answer", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onError = vi.fn();
+    const crash = new Error("db down");
+    const refused = new QueryError("invalid-value", ["filters", 0]);
+    const request = post(8);
+    const server = await handleGridRequest(request, failing(crash), { onError });
+    expect(await server.json()).toEqual({ error: "server-error" });
+    expect(onError).toHaveBeenLastCalledWith({ request, error: crash, status: 500, code: "server-error" });
+    const invalid = await handleGridRequest(post(8), failing(refused), { onError });
+    expect(await invalid.json()).toEqual({ error: "invalid-value", path: ["filters", 0] });
+    expect(onError).toHaveBeenLastCalledWith(expect.objectContaining({ error: refused, status: 400, code: "invalid-value" }));
+    await handleGridRequest(new Request("http://x/", { method: "POST", body: "{" }), echo, { onError });
+    expect(onError).toHaveBeenLastCalledWith(expect.objectContaining({ error: expect.any(SyntaxError), status: 400, code: "invalid-request" }));
+    await handleGridRequest(post(2048), echo, { maxBodyBytes: 1024, onError });
+    expect(onError).toHaveBeenLastCalledWith(expect.objectContaining({ error: undefined, status: 413, code: "payload-too-large" }));
+    expect(onError).toHaveBeenCalledTimes(4);
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it("is not called for a 200 or an aborted request", async () => {
+    const onError = vi.fn();
+    expect((await handleGridRequest(post(8), echo, { onError })).status).toBe(200);
+    const aborted = new Request("http://x/", { method: "POST", body: "{}", signal: AbortSignal.abort() });
+    await handleGridRequest(aborted, async (_input, opts) => Promise.reject(opts?.signal?.reason), { onError });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("awaits an async hook, and logs its throw without changing the answer", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let done = false;
+    const slow = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      done = true;
+    };
+    await handleGridRequest(post(8), failing(new Error("x")), { onError: slow });
+    expect(done).toBe(true);
+    const hookError = new Error("logger down");
+    const response = await handleGridRequest(post(8), failing(new Error("x")), {
+      onError: () => {
+        throw hookError;
+      },
+    });
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 500, body: { error: "server-error" } });
+    expect(log.mock.calls).toEqual([["gridcn query layer: handleGridRequest onError threw:", hookError]]);
+    log.mockRestore();
+  });
+});

@@ -34,6 +34,7 @@ Every callback on these pages except `processFill` and `processReplace` is a pro
 | Know why a row insert, duplicate, or delete did nothing | `onRowActionSkipped` | [Handle row action results](/docs/rows-live-data/handle-row-action-results#action-results) |
 | Know that the grid stopped waiting for a gate | `onGateAborted` | [Cancel async gates](/docs/editing-cells/cancel-async-gates#gate-timeout) |
 | Pick the row that wins a save conflict | `resolveSaveConflict` | [Handle refused saves](/docs/save-server/handle-refused-saves#resolve-a-conflict) |
+| Show a toast for a failed load, save, or add-on request | `onError` | [Operational errors](#operational-errors) |
 | Load the values of a header filter from a server | `fetchFilterValues` | [Header filter](/docs/sort-filter-search/header-filter#server-values) |
 
 The grid has no copy event and no scroll-position callback. A paste reports through `onDataChange` with `source: "paste"`. `onRenderedRowsChange` reports the rendered rows. A new function identity for `onCellClick`, `onCellDoubleClick`, or `onCellContextMenu` re-renders no cell.
@@ -99,6 +100,39 @@ Every callback runs isolated. If one throws, these rules apply:
 - The grid does not rethrow. It hands the error to `reportError`, so the page sees it as an uncaught error. Where the platform has no `reportError`, the grid prints `[data-grid] <callback> threw:` and the error as a console error.
 
 This covers `onDataChange`, `onSave`, `onSaveRejected`, the plugin observers, and every callback of this page. `onDataChange` and `onSave` follow the order of [Data change events](/docs/events-state/data-change-events#ondatachange).
+
+## Operational errors [#operational-errors]
+
+`onError` receives one `GridErrorEvent` for each failed load, save, or add-on request. A throw in your own callback is no operational error: it goes to `reportError`, also with `onError` set.
+
+- Each failure has one receiver, and the callback of the operation wins. For example, with `onSaveRejected`, a refused save and the final refusal of a conflict do not reach `onError`.
+- A block of the grid setup, such as an import into a server grid without `onImport`, is no operational error. The dialog shows it, and `onError` does not get it.
+- `onError` replaces the log line that the grid writes for a failure without a handler. The grid still shows the failure: the error state, the failed mark of a row, and the message of a dialog.
+- The grid calls `onError` in a microtask after the failure, never during a render and never on the server. A throw or a rejection of `onError` goes to `reportError`.
+
+| `code` | Sent when | Callback that wins | `retry` |
+|---|---|---|---|
+| `load-failed` | A request of `useDataGridServerRows` fails | The `onError` option of the hook | Yes |
+| `save-refused` | The server refuses a save, and no merge saves the rows again | `onSaveRejected` | No |
+| `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No |
+| `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No |
+| `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes |
+| `comments-fetch-failed` | `fetchComments` fails | `onFetchError` | Yes |
+| `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No |
+| `import-failed` | `onImport` of the import dialog rejects | `onImportError` | No |
+| `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes |
+| `print-failed` | A print of `DataGridPrintButton` fails | None | Yes |
+| `aggregate-failed` | `fetchAggregates` of `useDataGridServerAggregate` or of a `serverAggregateRow` fails | The `onError` option of the hook or the row | Yes |
+| `filter-values-failed` | `fetchFilterValues` rejects or answers without a `values` array | None | No |
+| `paste-resolve-failed` | The `resolveTexts` of a cell type rejects, such as the `resolveLabels` of a lookup column, and the paste stops | None | No |
+
+A `GridErrorEvent` holds these fields:
+
+- `code`: one of the codes above. A plugin can send a code of its own through `emitGridError`.
+- `message`: the display text from `labels`, such as `labels.grid.errorState` for `load-failed`.
+- `error`: the rejection or the thrown value. It is `null` when the server answered with `{ rejected }`.
+- `rowIds`: the rows of a save or a comments request. `columnId`: the column of a lookup or a header filter.
+- `retry`: runs the failed operation again. It is absent where the table says No.
 
 ## Related
 

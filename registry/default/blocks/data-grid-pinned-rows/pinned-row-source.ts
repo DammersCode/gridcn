@@ -77,7 +77,14 @@ function latestOf<K extends PinnedRowSource["kind"]>(source: Extract<PinnedRowSo
 
 /** The options of `source` with `fetchAggregates` and `onError` that call the newest ones. */
 export function liveServerOptions(source: Extract<PinnedRowSource, { kind: "server-aggregate" }>): UseDataGridServerAggregateOptions {
-  return { ...source.options, fetchAggregates: (request) => latestOf(source).options.fetchAggregates(request), onError: (error) => latestOf(source).options.onError?.(error) };
+  return {
+    ...source.options,
+    fetchAggregates: (request) => latestOf(source).options.fetchAggregates(request),
+    // A getter, so a source without onError leaves the failure to the grid's onError.
+    get onError() {
+      return latestOf(source).options.onError;
+    },
+  };
 }
 
 /** The specs of `source` with each reducer function calling the newest one; a new `version` gives new function identities, so the aggregate reduces again. */

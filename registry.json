@@ -1163,6 +1163,11 @@
                "target": "components/data-grid/store/write-ack.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/grid-error.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/grid-error.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/save-tracker.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/save-tracker.ts"
@@ -4343,6 +4348,32 @@
                "path": "registry/default/examples/data-grid-validation-demo.tsx",
                "type": "registry:example",
                "target": "components/data-grid-validation-demo.tsx"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
+         "name": "data-grid-error-toasts-demo",
+         "type": "registry:example",
+         "title": "Data Grid Error Toasts Demo",
+         "description": "One onError callback shows a sonner toast per failed operation: a failed load of useDataGridServerRows with a Retry action, and a refused save that the grid reverts.",
+         "author": "gridcn",
+         "dependencies": [
+            "sonner@^2.0.8"
+         ],
+         "registryDependencies": [
+            "button",
+            "DammersCode/gridcn/data-grid",
+            "DammersCode/gridcn/data-grid-server",
+            "sonner"
+         ],
+         "files": [
+            {
+               "path": "registry/default/examples/data-grid-error-toasts-demo.tsx",
+               "type": "registry:example",
+               "target": "components/data-grid-error-toasts-demo.tsx"
             }
          ],
          "categories": [

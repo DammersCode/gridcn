@@ -90,6 +90,13 @@ An observer and a command receive `api`, the imperative handle of the grid. It r
 
 A plugin that needs a value the context does not carry subscribes to the store with `api.store.subscribe((state, prev) => ...)`.
 
+### Report a failure [#report-failures]
+
+`data-grid-sdk` gives a plugin the two error paths of the grid:
+
+- `emitGridError(api.store, { code, error, message, retry })` sends a failed request to the grid's `onError`, as the add-ons do. Pick a `code` of your own, such as `"my-plugin-load-failed"`. The third argument runs when the grid has no `onError` or no store.
+- `callIsolated(label, () => callback(value))` runs a callback of the app. A throw or a rejection goes to `reportError`, and your plugin goes on.
+
 ### Read the tree of the view [#tree-reads]
 
 A plugin that works on tree rows, such as a menu item that opens a parent, reads the tree through `data-grid-sdk`. A view row is the position of a row in the current view, after sort, filter, and the open parents.

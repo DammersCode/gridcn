@@ -160,7 +160,7 @@ export type UseDataGridCommentsOptions = {
   canResolve?: ((ctx: CommentGateCtx) => boolean | Promise<boolean>) | undefined;
   /** Loads the comments of the rendered rows. */
   fetchComments?: ((ctx: CommentFetchCtx) => Promise<readonly CellComment[]>) | undefined;
-  /** Called for a failed fetch request or for records dropped for a bound. */
+  /** Called for a failed fetch request or for records dropped for a bound. Without it, the grid's `onError` receives a failed request as `comments-fetch-failed`. */
   onFetchError?: ((ctx: CommentFetchErrorCtx) => void) | undefined;
   /** Called when rows with comments are deleted. */
   onOrphanedComments?: ((ctx: OrphanedCommentsCtx) => void) | undefined;

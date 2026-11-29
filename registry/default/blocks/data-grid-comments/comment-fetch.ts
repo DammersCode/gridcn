@@ -26,6 +26,8 @@ export type FetchDeps = {
   isDisposed(): boolean;
   warn(key: string, message: string): void;
   callSafely(fn: () => void): void;
+  /** Sends a failed fetch without `onFetchError` to the grid's `onError`. */
+  reportFetchError(rowIds: readonly string[], error: unknown): void;
 };
 
 export type FetchScheduler = {
@@ -159,6 +161,7 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       store.bumpContent();
       const handler = optionsOf().onFetchError;
       if (handler) callSafely(() => handler({ reason, rowIds, error }));
+      else deps.reportFetchError(rowIds, error);
       if (!isDisposed()) {
         if (retryTimer !== null) clearTimeout(retryTimer);
         retryTimer = setTimeout(schedule, FETCH_RETRY_GAP_MS);

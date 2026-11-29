@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { DataGridPlugin, FilterNode, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { EMPTY_SERVER_SPEC, isThenable, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { DataGridPlugin, DataGridStoreWrapper, FilterNode, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { callIsolated, emitGridError, EMPTY_SERVER_SPEC, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -74,13 +74,17 @@ export function handOffResult<TResult extends EngineResult>(shown: TResult, requ
 
 /** Runs a consumer callback so that a throw cannot break the caller's bookkeeping. */
 export function isolate(label: string, call: () => unknown) {
-  const report = (error: unknown) => console.error(`[data-grid-server] ${label} threw`, error);
-  try {
-    const result = call();
-    if (isThenable(result)) void result.then(undefined, report);
-  } catch (error) {
-    report(error);
-  }
+  callIsolated(`useDataGridServerRows ${label} threw:`, call);
+}
+
+/** The grid stores that the refresh guards of one hook are mounted in; both engines of a hook render into the same grid. */
+export type GridStores = Set<DataGridStoreWrapper>;
+
+/** Sends a failed request to the hook's `onError`, else to the grid's `onError`. */
+export function reportLoadFailure(stores: GridStores, onError: ((error: unknown) => void) | undefined, error: unknown, retry: () => void): void {
+  if (onError) isolate("onError", () => onError(error));
+  // One microtask later, so a retry that onError runs at once finds the failed request settled.
+  else emitGridError(stores.values().next().value, { code: "load-failed", error, retry: () => queueMicrotask(retry) });
 }
 
 /** The refresh guard first, then the consumer's plugins; the array keeps its identity while `own` does. */
@@ -170,7 +174,8 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
     return own.pivot && own.pivot.columnIds.length > 1 ? { ...own, pivot: { columnIds: own.pivot.columnIds.slice(0, 1) } } : own;
   }, [spec, controlled]);
   const pivot = shown.pivot ?? PIVOT_OFF;
-  return { spec: shown, ready, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot, onPivotChange };
+  const [gridStores] = useState<GridStores>(() => new Set());
+  return { spec: shown, ready, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot, onPivotChange, gridStores };
 }
 
 /** The result of {@link useServerSpec}: the scroll hook takes it from its caller so the group engine and the flat engine share one spec. */

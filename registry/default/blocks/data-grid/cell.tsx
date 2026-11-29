@@ -21,6 +21,7 @@ import type { CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
 import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./store";
 import { getInternalActions } from "./store/internal-actions";
+import { callIsolated } from "./store/write-ack";
 import { useDataGridRootContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
@@ -269,8 +270,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       if ((event.target as Element).closest(EXPAND_TOGGLE_SELECTOR)) return;
       // A notification next to the select or toggle, read at click time so a new callback re-renders no cell.
       // Skeleton and pinned cells never attach this handler, so `row` and `value` are real.
-      const s = storeApi.getState();
-      s.onCellClick?.({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent);
+      const { onCellClick } = storeApi.getState();
+      if (onCellClick) callIsolated("onCellClick threw:", () => onCellClick({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent));
     },
     [interaction, coord, storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );
@@ -279,14 +280,16 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     (event: ReactMouseEvent<HTMLDivElement>) => {
       if (isEditorEvent(event)) return;
       if (!fromInteractiveContent(event)) interaction.onCellDoubleClick(coord, event);
-      storeApi.getState().onCellDoubleClick?.({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent);
+      const { onCellDoubleClick } = storeApi.getState();
+      if (onCellDoubleClick) callIsolated("onCellDoubleClick threw:", () => onCellDoubleClick({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent));
     },
     [interaction, coord, storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );
   const onContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
       if (isEditorEvent(event)) return;
-      storeApi.getState().onCellContextMenu?.({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent);
+      const { onCellContextMenu } = storeApi.getState();
+      if (onCellContextMenu) callIsolated("onCellContextMenu threw:", () => onCellContextMenu({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent));
     },
     [storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );

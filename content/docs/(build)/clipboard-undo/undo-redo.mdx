@@ -150,7 +150,7 @@ export function useHistoryWithHint() {
 }
 ```
 
-`onSkip` receives `{ direction, reason, rowIds }`. `direction` is `"undo"` or `"redo"`, and `rowIds` lists the missing rows. A throw in `onSkip` is logged and isolated. A `datasetKey` change clears both stacks without calling `onSkip`.
+`onSkip` receives `{ direction, reason, rowIds }`. `direction` is `"undo"` or `"redo"`, and `rowIds` lists the missing rows. A throw in `onSkip` goes to `reportError` and does not stop the undo. A `datasetKey` change clears both stacks without calling `onSkip`.
 
 ### Refused undo and redo [#refused-undo]
 

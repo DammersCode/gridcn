@@ -3,7 +3,8 @@ import { isThenable } from "./async-gate";
 import { buildRollback } from "../interaction/rollback";
 import { createWarnOnce, warnDev } from "../is-dev";
 import type { DataWriteContext } from "./data-write";
-import { callIsolated, EMPTY_SAVE_STATUS, readRejections, refusedOps, reportCallbackError, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
+import { emitGridError } from "./grid-error";
+import { callIsolated, EMPTY_SAVE_STATUS, MAX_CONFLICT_ROUNDS, readRejections, refusedOps, reportCallbackError, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -139,6 +140,8 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
     }
   };
   const resolvingRows = new Map<string, number>();
+  // Row id -> refused "merge" changes in a row; a write of the user or an accepted save starts again.
+  const conflictRounds = new Map<string, number>();
   const conflictAborts = new Map<string, AbortController>();
   const saveAborts = new Set<AbortController>();
   ctx.abortConflicts = () => {
@@ -187,6 +190,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
       failedRows.delete(rowId);
       conflictAborts.get(rowId)?.abort();
       conflictAborts.delete(rowId);
+      if (change.source !== "merge") conflictRounds.delete(rowId);
     }
     pendingSaves += 1;
     publishSaveStatus();
@@ -203,6 +207,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
       const refusedAtSettle = new Set(rejectedAtSettle.map((entry) => liveId(entry.rowId)));
       // A chain only bridges writes that overlap in flight; an accepted write or an idle row ends it.
       for (const rowId of ids) if (!refusedAtSettle.has(rowId) && !pendingByRow.has(rowId)) dropChains(rowId);
+      for (const rowId of ids) if (!refusedAtSettle.has(rowId)) conflictRounds.delete(rowId);
       if (rejectedAtSettle.length === 0) {
         liveWrites.delete(write);
         publishSaveStatus();
@@ -221,6 +226,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
       const first = get();
       const resolver = first.readOnly ? undefined : first.resolveSaveConflict;
       const start = view();
+      const capped = new Set<string>();
       if (resolver) {
         const dataIndexById = ctx.rowIndexCache.resolve(first.data, first.getRowId);
         const messageById = new Map<string, string>();
@@ -228,6 +234,13 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         for (const [rowId, theirs] of usableCurrentRows(first, start.aliased, start.rejected, seq, start.deleteOps)) {
           const index = dataIndexById.get(rowId);
           if (index === undefined) continue;
+          const rounds = change.source === "merge" ? (conflictRounds.get(rowId) ?? 0) + 1 : 0;
+          conflictRounds.set(rowId, rounds);
+          if (rounds >= MAX_CONFLICT_ROUNDS) {
+            conflictRounds.delete(rowId);
+            capped.add(originOf.get(rowId) ?? rowId);
+            continue;
+          }
           const controller = new AbortController();
           conflictAborts.set(rowId, controller);
           const entry: { controller: AbortController; answer?: SaveResolution<unknown> | undefined } = { controller };
@@ -235,7 +248,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
           const message = messageById.get(rowId);
           let answer: SaveResolution<unknown> | PromiseLike<SaveResolution<unknown>>;
           try {
-            answer = resolver({ rowId, mine: first.data[index], theirs, change: start.aliased, ...(message === undefined ? {} : { message }), signal: controller.signal });
+            answer = resolver({ rowId, mine: first.data[index], theirs, change: start.aliased, ...(message === undefined ? {} : { message }), signal: controller.signal, attempt: rounds + 1 });
           } catch (callbackError) {
             reportCallbackError("resolveSaveConflict threw, so the server's row is taken:", callbackError);
             continue;
@@ -265,10 +278,13 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         const kept = rejected.filter((entry) => entry.keep === true);
         const reverting = kept.length === 0 ? rejected : rejected.filter((entry) => entry.keep !== true);
         let reverted = false;
+        const merged = new Set<string>();
         markKeptCells(s, aliased, kept);
         try {
           if (refusedPrev.size > MAX_CHAINED_ROWS) refusedPrev.clear();
+          if (conflictRounds.size > MAX_CHAINED_ROWS) conflictRounds.clear();
           const currentRows = usableCurrentRows(s, aliased, reverting, seq, deleteOps);
+          for (const origin of capped) currentRows.delete(liveId(origin));
           const answers = new Map<string, SaveResolution<unknown>>();
           for (const [origin, entry] of asked) {
             const id = liveId(origin);
@@ -276,6 +292,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
             else if (entry.answer !== undefined) answers.set(id, entry.answer);
           }
           const mergeOps = mergeOpsOf(s, currentRows, answers);
+          for (const op of mergeOps) merged.add(op.rowId);
           // A row with a usable `current` gets its content from it; only a move of it reverts in place.
           const plainOps = refusedOps(aliased, reverting).filter((op) => !(currentRows.has(op.rowId) && (op.type === "update" || op.type === "delete")));
           const revert = buildRollback({ ops: chainRefusedPrev(plainOps), source: "rollback" }, s);
@@ -308,8 +325,19 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         liveWrites.delete(write);
         publishSaveStatus();
         const onSaveRejected = get().onSaveRejected;
-        if (!onSaveRejected) return;
-        callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
+        if (onSaveRejected) {
+          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
+          return;
+        }
+        const limited = [...capped].map(liveId);
+        if (limited.length > 0) {
+          emitGridError({ getState: get }, { code: "save-conflict-limit", rowIds: limited, error: null }, () => {
+            if (process.env.NODE_ENV !== "production") warnGateOnce("conflict limit", "the server refused the merged row 3 times, so resolveSaveConflict is not asked again and the row reverts");
+          });
+        }
+        // A row that a merge saves again has no outcome yet.
+        const ended = [...refusedRows].filter((rowId) => liveIds.has(rowId) && !merged.has(rowId) && !limited.includes(rowId));
+        if (ended.length > 0) emitGridError({ getState: get }, { code: error instanceof SaveTimeoutError ? "save-timeout" : "save-refused", rowIds: ended, error: failed ? error : null });
       };
       if (waiting.length === 0) {
         finish();
@@ -354,7 +382,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
 
   return {
     renameRow(oldId, newId) {
-      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts] as Map<string, unknown>[]) {
+      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts, conflictRounds] as Map<string, unknown>[]) {
         if (!map.has(oldId)) continue;
         map.set(newId, map.get(oldId));
         map.delete(oldId);

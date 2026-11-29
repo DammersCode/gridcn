@@ -3,6 +3,12 @@ import { QueryError, statusForCode } from "./errors";
 export type HandleGridRequestOptions = {
   /** Most body bytes read before `JSON.parse`. Default: the `maxBodyBytes` of `run` (about 8.1 MiB for `selection`, 8 MiB for `save`), else 524288. */
   maxBodyBytes?: number | undefined;
+  /**
+   * Called before each answer other than 200, unless the request was aborted: `status` and `code` are the answer's,
+   * and `error` is the thrown value (`undefined` for 413). The answer waits for a returned promise and stays the same;
+   * a throw of the hook is logged. Replaces the `console.error` of a 500.
+   */
+  onError?: ((ctx: { request: Request; error: unknown; status: number; code: string }) => void | Promise<void>) | undefined;
 };
 
 type CallArgs<TContext> = [TContext] extends [never] ? [opts?: { signal?: AbortSignal | undefined }] : [opts: { signal?: AbortSignal | undefined; context: TContext }];
@@ -40,7 +46,7 @@ async function readBody(req: Request, maxBytes: number): Promise<string | null> 
 /**
  * Reads the JSON body with a byte cap, runs a query method, and answers JSON. A {@link QueryError} becomes a 4xx with its
  * code and no value; every other error becomes a 500 with no message, and `console.error` logs it on the server unless the
- * request was aborted. `req.signal` reaches the query.
+ * request was aborted or `onError` is set. `req.signal` reaches the query.
  *
  * @example
  * export const POST = (req: Request) => handleGridRequest(req, usersQuery.fetchRows);
@@ -51,22 +57,33 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
   ...opts: [TContext] extends [never] ? [opts?: HandleGridRequestOptions] : [opts: HandleGridRequestOptions & { context: TContext }]
 ): Promise<Response> {
   const options = (opts[0] ?? {}) as HandleGridRequestOptions & { context?: TContext | undefined };
+  const fail = async (status: number, code: string, error: unknown, body: unknown = { error: code }): Promise<Response> => {
+    if (!req.signal.aborted) {
+      if (options.onError) {
+        try {
+          await options.onError({ request: req, error, status, code });
+        } catch (hookError) {
+          console.error("gridcn query layer: handleGridRequest onError threw:", hookError);
+        }
+      } else if (status === 500) console.error("gridcn query layer: handleGridRequest answered 500 server-error:", error);
+    }
+    return json(status, body);
+  };
   try {
     const ownCap: unknown = (run as { maxBodyBytes?: unknown }).maxBodyBytes;
     const text = await readBody(req, options.maxBodyBytes ?? (typeof ownCap === "number" ? ownCap : DEFAULT_MAX_BODY_BYTES));
-    if (text === null) return json(413, { error: "payload-too-large" });
+    if (text === null) return await fail(413, "payload-too-large", undefined);
     let body: unknown;
     try {
       body = JSON.parse(text);
-    } catch {
-      return json(400, { error: "invalid-request" });
+    } catch (error) {
+      return await fail(400, "invalid-request", error);
     }
     const callOptions = { signal: req.signal, ...(options.context === undefined ? {} : { context: options.context }) };
     const answer = await (run as (input: unknown, opts: unknown) => Promise<TAnswer>)(body, callOptions);
     return json(200, answer);
   } catch (error) {
-    if (error instanceof QueryError) return json(statusForCode(error.code), { error: error.code, path: error.path });
-    if (!req.signal.aborted) console.error("gridcn query layer: handleGridRequest answered 500 server-error:", error);
-    return json(500, { error: "server-error" });
+    if (error instanceof QueryError) return fail(statusForCode(error.code), error.code, error, { error: error.code, path: error.path });
+    return fail(500, "server-error", error);
   }
 }

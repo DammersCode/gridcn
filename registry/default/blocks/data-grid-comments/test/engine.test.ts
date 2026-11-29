@@ -686,7 +686,7 @@ describe("consumer callbacks", () => {
     const h = make({ onLocalChange: () => Promise.reject(new Error("consumer bug")) });
     await h.engine.create({ rowId: "r1", columnId: "name", text: "hi" });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(error).toHaveBeenCalledWith("[data-grid-comments] a callback threw", expect.objectContaining({ message: "consumer bug" }));
+    expect(error).toHaveBeenCalledWith("[data-grid] a comments callback threw:", expect.objectContaining({ message: "consumer bug" }));
     error.mockRestore();
   });
 });

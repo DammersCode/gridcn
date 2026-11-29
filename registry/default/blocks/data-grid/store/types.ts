@@ -15,6 +15,7 @@ import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsReorder, UpdateCellsSkip, UpdateCellsVerdict } from "./update-cells-types";
+import type { GridErrorEvent } from "./grid-error";
 import type { RowSaveStatus, SaveAck, SaveConflictContext, SaveContext, SaveRejectedContext, SaveResolution } from "./write-ack";
 export type { RowSaveStatus, SaveAck, SaveConflictContext, SaveContext, SaveRejectedContext, SaveRejection, SaveResolution } from "./write-ack";
 export type { DataGridInternalActions } from "./internal-action-types";
@@ -115,6 +116,13 @@ export type DataGridSyncProps<TData = unknown> = {
    * `onSave` receives. A promise keeps the row `saving` until it settles; see {@link SaveConflictContext}.
    */
   resolveSaveConflict?: ((ctx: SaveConflictContext<TData>) => SaveResolution<TData> | PromiseLike<SaveResolution<TData>>) | undefined;
+  /**
+   * Receives each failed operation once: a load, a refused or timed-out save, a conflict past the round limit, and the
+   * requests of the add-ons. A callback of the operation itself, such as `onSaveRejected`, wins over it. It replaces the
+   * log line the grid writes for a failure without a handler; the grid still shows the failure in its UI.
+   * A throw or a rejection goes to `reportError`. See {@link GridErrorEvent}.
+   */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
   /**
    * Row-level cross-field validation, run once per touched row after a write gesture commits
    * (edit, paste, fill, delete-contents, updateCells/updateRows, and every `commitChange` except a `"stream"`

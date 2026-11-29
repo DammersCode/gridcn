@@ -16,7 +16,7 @@ import { groupsEnabled, useGroupBlocks, type UseDataGridServerRowsGroupOptions }
 import { treeEnabled } from "./tree-lists";
 import { emittedWhenSame, keepProtectedRows, pruneIds, trackDeletes, unionIds, useRefreshGuard, type ProtectedRows } from "./refresh-guard";
 import { useSaveRefresh, type SaveRefreshOptions, type SaveRefreshPolicy } from "./save-refresh";
-import { isolate, scheduleFrame, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, useServerSpec } from "./server-state";
+import { isolate, reportLoadFailure, scheduleFrame, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, useServerSpec } from "./server-state";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -57,7 +57,7 @@ export type UseDataGridServerRowsOptions<TData, TCursor = never> = {
    * rows until the next page lands, and a grouped or pivoted grid shows the empty state after a spec change. Default `true`.
    */
   enableHold?: boolean | undefined;
-  /** Fires after a request fails. */
+  /** Fires after a request fails. Without it, the grid's `onError` receives the failure as `load-failed` with `retry`. */
   onError?: ((error: unknown) => void) | undefined;
   /**
    * Milliseconds between `refresh()` calls the hook runs itself while the page is visible. A tick waits for a request in flight,
@@ -262,7 +262,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     },
     grouping,
   );
-  const { spec, ready: specReady, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange } = specState;
+  const { spec, ready: specReady, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, gridStores } = specState;
   const [tree] = useState(() => treeEnabled(options));
   const grouped = grouping && (tree || (spec.groupBy?.length ?? 0) > 0);
   const chainKey = `${serverSpecKey(spec)}|${pageSize}`;
@@ -288,7 +288,8 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const awaitingChain = !cursorSource && settled.cursorSource;
   const page = cursorSource ? Math.min(wantedPage, settled.furthestPage) : awaitingChain ? 1 : wantedPage;
   const [tick, setTick] = useState(0);
-  const { plugins: guardPlugins, protectedRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, savingRows, setSaveStartListener, setSavesSettledListener, setReshapeListener, setSettleListener } = useRefreshGuard();
+  const { plugins: guardPlugins, protectedRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, savingRows, setSaveStartListener, setSavesSettledListener, setReshapeListener, setSettleListener } = useRefreshGuard({ gridStores: specState.gridStores });
+  const retryRef = useRef(() => {});
   const [landed, setLanded] = useState<Landed<TData, TCursor> | null>(null);
 
   const specKey = serverSpecKey(spec);
@@ -342,10 +343,11 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const failRequest = useCallback((requestKey: string, error: unknown) => {
     const failure = error ?? new Error("fetchRows rejected");
     live.current.settledOnce = true;
+    // Set before the render, so a retry from the onError microtask is not a no-op.
+    live.current.error = failure;
     setSettled((prev) => ({ ...prev, key: requestKey, error: failure }));
-    const onError = live.current.options.onError;
-    if (onError) isolate("onError", () => onError(failure));
-  }, []);
+    reportLoadFailure(gridStores, live.current.options.onError, failure, () => retryRef.current());
+  }, [gridStores]);
 
   const dropPrefetch = useCallback(() => {
     const entry = prefetch.current;
@@ -556,6 +558,9 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     nextReason.current = "retry";
     setTick((n) => n + 1);
   }, []);
+  useLayoutEffect(() => {
+    retryRef.current = retry;
+  }, [retry]);
   const restartClockRef = useRef<() => void>(() => {});
   const refreshRef = useRef<(reason: FetchReason) => void>(() => {});
   const { request: requestReshape, cancel: cancelReshape } = useReshape({ delay: grouped ? false : options.reshapeDelayMs, ordered: spec.sorts.length + spec.filters.length > 0, run: () => refreshRef.current("refresh"), busy: loading, resetKey: view, warn });

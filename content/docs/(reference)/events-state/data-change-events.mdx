@@ -134,7 +134,7 @@ async function save(change: DataChange<Row>) {
 
 ### onSaveRejected [#onsaverejected]
 
-The callback fires once per refused change, after the revert. It receives a `SaveRejectedContext`: `{ change, rejected, error }`. When the promise resolved with `{ rejected }`, `error` is `null`. The grid logs a throw inside the callback and isolates it.
+The callback fires once per refused change, after the revert. It receives a `SaveRejectedContext`: `{ change, rejected, error }`. When the promise resolved with `{ rejected }`, `error` is `null`. A throw inside the callback goes to `reportError` and stops nothing else.
 
 ## onBeforeDeleteRows [#onbeforedeleterows]
 

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebouncedInput } from "@/registry/default/hooks/use-debounce";
 import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, deepMergeLabels, isComposingKey, useDataGridInputDebounce, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, deepMergeLabels, emitGridError, isComposingKey, useDataGridInputDebounce, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   adoptOwner,
   DEFAULT_LABELS,
@@ -94,12 +94,13 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
         setFetched({ status: "ready", options: list });
         setActive(0);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setFetched((prev) => ({ status: "error", options: prev.options }));
+        emitGridError(grid, { code: "lookup-load-failed", message: deepMergeLabels(DEFAULT_LABELS, latest.current?.labels).error, columnId: target.current.columnId, error });
       });
     return () => controller.abort();
-  }, [query, minQueryLength, attempt]);
+  }, [query, minQueryLength, attempt, grid]);
 
   const pick = (option: LookupOption) => {
     if (!committed.tryCommit()) return;

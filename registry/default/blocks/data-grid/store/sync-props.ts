@@ -54,6 +54,7 @@ import { appendedPivotLayout } from "./group-patch";
 import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
+import { callIsolated } from "./write-ack";
 import { forgetDeferredRows, resetDeferredRows } from "./data-write";
 import { isLateEcho } from "./echo-sequence";
 import { clearStaleRows, pruneStaleRows, serverSpecChanged, staleStateAfterPrune } from "./server-stale";
@@ -281,6 +282,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           saveTimeoutMs: props.saveTimeoutMs,
           onSaveRejected: props.onSaveRejected,
           resolveSaveConflict: props.resolveSaveConflict,
+          onError: props.onError,
           fetchFilterValues: props.fetchFilterValues,
           locale: props.locale ?? DEFAULT_LOCALE,
           labels,
@@ -352,7 +354,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const filterSpecChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
         const nextPageSize = props.pageSize !== undefined ? props.pageSize : s.pageSize;
         let nextPage = props.page ?? (filterSpecChanged ? 1 : s.page);
-        if (filterSpecChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => s.onPageChange?.(1));
+        if (filterSpecChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
         // Controlled data mirrors the prop; uncontrolled keeps the store's array, and `defaultData` is init-only.
         const nextData = s.dataControlled && props.data !== undefined && !isLateEcho(dataWrite.echoes, props.data, s.data) ? props.data : s.data;
         // Our own onDataChange array fed back is an echo; skipping its view rebuild saves ~56 ms at 100k sorted rows.
@@ -420,7 +422,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group);
         if (props.page === undefined && nextPage !== 1 && nextPageSize !== null && (!sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds)) {
           nextPage = 1;
-          queueMicrotask(() => s.onPageChange?.(1));
+          queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
         }
         const nextGroupMode = groupModeOf(props);
         const nextRequestedGroupBy = nextGroupMode === "server" && nextGroup.groupByControlled ? nextGroup.requestedGroupBy : null;

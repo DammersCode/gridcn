@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { callIsolated, emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,7 +25,7 @@ export type DataGridExportButtonProps<TData = unknown> = {
   formats?: readonly ExportFormat[] | undefined;
   /** Export options applied to both formats besides `format` itself, including `columns`, `formatCell`, and `output`; default `{ scope: 'view', includeHeaders: true }`. With `source`, the menu adds "all rows" items that export the source's rows; the plain items export the rows the grid holds. */
   options?: Omit<ExportGridOptions<TData>, "format"> | undefined;
-  /** Receives the rejection when an export fails; without it, the failure logs a dev-only warning. */
+  /** Receives the rejection when an export fails. Without it, the grid's `onError` receives `export-failed`; without both, the failure logs a dev-only warning. */
   onError?: ((error: unknown, format: ExportFormat) => void) | undefined;
 };
 
@@ -35,13 +36,21 @@ export type DataGridExportButtonProps<TData = unknown> = {
 export function DataGridExportButton<TData = unknown>(props: DataGridExportButtonProps<TData>): ReactNode {
   const { className, formats = ["xlsx", "csv"], options, onError } = props;
   const labels = useDataGridLabels();
+  const storeApi = useDataGridStoreApi();
   const { exportGrid } = useDataGridExport();
   const { source, ...loadedOptions } = options ?? {};
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState("");
   const controllerRef = useRef<AbortController | null>(null);
+  const runRef = useRef<((format: ExportFormat, all: boolean) => void) | null>(null);
 
-  useEffect(() => () => controllerRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      controllerRef.current?.abort();
+      runRef.current = null;
+    },
+    [],
+  );
 
   const cancelExport = useCallback(() => controllerRef.current?.abort(), []);
 
@@ -64,15 +73,27 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
         }
         if (tracked && current) setDone(labels.io.exportFailed);
         if (onError) {
-          onError(error, format);
+          callIsolated("DataGridExportButton onError threw:", () => onError(error, format));
           return;
         }
-        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] ${format} export failed`, error);
+        // The retry runs the current options, never while an export runs, and nothing after unmount. It waits one microtask, so a retry that onError runs at once finds this export settled.
+        const retry = () =>
+          queueMicrotask(() => {
+            if (controllerRef.current === null) runRef.current?.(format, all);
+          });
+        emitGridError(storeApi, { code: "export-failed", message: labels.io.exportFailed, error, retry }, () => {
+          if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] ${format} export failed`, error);
+        });
       })
       .finally(() => {
-        if (controllerRef.current === controller) setRunning(false);
+        if (controllerRef.current !== controller) return;
+        controllerRef.current = null;
+        setRunning(false);
       });
   };
+  useLayoutEffect(() => {
+    runRef.current = runExport;
+  });
 
   const singleFormat = formats.length === 1 && !source;
   const trigger = (

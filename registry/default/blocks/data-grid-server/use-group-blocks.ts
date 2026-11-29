@@ -16,7 +16,7 @@ import { checkTreeAnswer, EMPTY_TREE, landTreeBlock } from "./tree-blocks";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, positiveInteger } from "./scroll-core";
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
-import { isolate, scheduleFrame, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, withoutPivot, type ServerPivotOptions, type ServerSpecState } from "./server-state";
+import { isolate, reportLoadFailure, scheduleFrame, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, withoutPivot, type ServerPivotOptions, type ServerSpecState } from "./server-state";
 import type { UseDataGridServerRowsRootProps } from "./use-data-grid-server-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -145,7 +145,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     return store ? { ...layoutView(store, expandedTest(expanded), () => undefined, pageWindowOf(pages)), loading: false, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store) } : emptyView();
   });
   const [error, setError] = useState<unknown>(null);
-  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true });
+  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores });
   const { pager, plugins: pagerPlugins } = useGroupPager(pages, view.groupCount, treeStore ? "roots" : "groups");
   const seedRef = useRef(seed);
 
@@ -246,16 +246,16 @@ export function useGroupBlocks<TData, TCursor = never>(
     getEngine().flight.clear();
   };
 
-  const fail = (key: string, list: GroupList<TData>, error: unknown) => {
-    getEngine().failed.set(key, { listId: list.id, error: error ?? new Error("fetchRows rejected"), seq: ++getEngine().tick });
+  const fail = (key: string, list: GroupList<TData>, cause: unknown) => {
+    const error = cause ?? new Error("fetchRows rejected");
+    getEngine().failed.set(key, { listId: list.id, error, seq: ++getEngine().tick });
     const closed = list.blocks.size === 0 ? closeFailedParent(getEngine().closing ?? live.current.expanded, list.id) : null;
     if (closed) {
       getEngine().closing = closed;
       live.current.setExpanded(closed);
     }
     syncError();
-    const { onError } = live.current.options;
-    if (onError) isolate("onError", () => onError(error));
+    reportLoadFailure(specState.gridStores, live.current.options.onError, error, () => apiRef.current.retry());
     schedulePublish();
   };
 
