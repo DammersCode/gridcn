@@ -3,7 +3,7 @@ import { treeColumnIndex } from "../columns/visible-column-index";
 import { useDataGridStore } from "../store/provider";
 import type { DataGridStoreState } from "../store/types";
 import { fullViewOf } from "../store/compute";
-import { serverTreeStatusAt, treeRowHeldOpen } from "../store/tree-slot";
+import { serverTreeStatusAt, treeRowHeldOpen } from "../store/feature-slots";
 import { viewShapeOf } from "../store/view-shape";
 
 /** What the tree column cell of one view row shows. */

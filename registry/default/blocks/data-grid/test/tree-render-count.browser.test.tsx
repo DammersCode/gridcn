@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "../data-grid";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import "@/app/global.css";
 
 type Row = { id: string; parent: string | null; name: string; qty: number };
@@ -25,7 +26,7 @@ const treeCell = (name: string) => [...document.querySelectorAll<HTMLElement>('[
 describe("render counts of a tree", () => {
   it("re-render only the toggled row and mount its children; a move re-renders the two rows it touches", async () => {
     const tracker = trackRenders();
-    const screen = await render(<DataGrid data={data} columns={columns} getRowId={(row) => row.id} getParentId={(row) => row.parent} className="h-[480px]" aria-label="Tree" />);
+    const screen = await render(<DataGrid data={data} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} className="h-[480px]" aria-label="Tree" />);
     await expect.poll(() => document.querySelectorAll('[role="row"][aria-level]').length).toBe(ROOTS);
     await frames();
 

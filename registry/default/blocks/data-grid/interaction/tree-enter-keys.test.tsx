@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
 import { useDataGridStoreApi, type DataGridStoreState } from "../store";
 import { rowIdAtViewRow } from "../store/view-rows";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent: string | null; name: string };
 const columns: ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "text" }];
@@ -26,7 +27,7 @@ function mount(props: Record<string, unknown> = {}) {
     return null;
   }
   render(
-    <DataGridProvider columns={columns} defaultData={rows} getRowId={(row: Row) => row.id} getParentId={(row: Row) => row.parent} {...props}>
+    <DataGridProvider columns={columns} defaultData={rows} getRowId={(row: Row) => row.id} tree={treeData} getParentId={(row: Row) => row.parent} {...props}>
       <Probe />
       <DataGridRoot aria-label="Fruit">
         <DataGridHeader />

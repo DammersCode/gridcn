@@ -12,6 +12,7 @@ import {
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory } from "@/registry/default/blocks/data-grid-history/use-data-grid-history";
 import { useDataGridFindReplace, type UseDataGridFindReplaceOptions } from "./use-data-grid-find-replace";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; name: string };
 
@@ -50,7 +51,7 @@ function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationEr
         data={data}
         columns={props.columns ?? columns}
         getRowId={(row: Row) => row.id}
-        getParentId={props.getParentId}
+        tree={treeData} getParentId={props.getParentId}
         plugins={[history.plugin, findReplace.plugin]}
         readOnly={props.readOnly}
         {...({ serverHeld: held } as object)}

@@ -3,6 +3,7 @@ import { computeSearchMatches } from "./compute";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import type { InternalSyncProps } from "./types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent?: string | undefined; name: string; city: string; qty: number };
 const columns = [
@@ -120,7 +121,7 @@ describe("search hits after a write equal a full scan", () => {
     ["paged", () => ({ pageSize: 7, page: 2 })],
     ["grouped", () => ({ groupBy: ["city"] })],
     ["pivot", () => ({ groupBy: ["city"], defaultPivot: { columnIds: ["name"] } })],
-    ["tree with closed parents", () => ({ getParentId: (r: unknown) => (r as Row).parent })],
+    ["tree with closed parents", () => ({ tree: treeData, getParentId: (r: unknown) => (r as Row).parent })],
     ["capped", () => ({})],
   ];
   for (const [label, extra] of configs) {

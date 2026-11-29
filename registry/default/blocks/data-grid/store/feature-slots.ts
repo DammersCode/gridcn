@@ -1,15 +1,66 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { toSafeText } from "../cell-types/safe-text";
 import type { ExpandedState } from "../group-types";
+import type { DataGridDetailRowProps } from "../rows/detail-row";
+import type { DataGridDetailToggleProps } from "../rows/detail-toggle";
 import type { DataGridTreeLeadProps } from "../rows/tree-toggle";
 import type { SearchMatch } from "../sort-filter/find-search-matches";
+import type { DataGridDetailShadowMaskProps } from "../virtualization/use-detail-shadow-mask";
+import type { createDetailRows, requestDetailFocus } from "./detail-rows";
+import { COLLAPSED } from "./group-state";
 import type { TreeViewFeature } from "./tree-ops";
-import type { DataGridStoreState } from "./types";
+import type { DataGridStoreState, InternalSyncProps } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The value of the `tree` prop: `treeData` from `tree-data.ts`. */
 export type DataGridTreeFeature = TreeViewFeature & { Lead: (props: DataGridTreeLeadProps) => ReactNode };
+
+/** The value of the `detail` prop: `detailRows` from `detail-rows.ts`. */
+export type DataGridDetailFeature = {
+  createDetailRows: typeof createDetailRows;
+  requestDetailFocus: typeof requestDetailFocus;
+  Row: ComponentType<DataGridDetailRowProps>;
+  Toggle: ComponentType<DataGridDetailToggleProps>;
+  ShadowMask: ComponentType<DataGridDetailShadowMaskProps>;
+};
+
+type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeColumn" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
+
+const usedProps = (props: Partial<FeatureProps>, keys: readonly (keyof FeatureProps)[]): string => keys.filter((key) => props[key] !== undefined).join(", ");
+
+/** `props` without the props of a feature the grid did not get, so such a grid never applies half of a feature. */
+export function withoutMissingFeatures<Props extends Partial<FeatureProps>>(props: Props, features: Pick<InternalSyncProps, "tree" | "detail">, warnOnce: (key: string, message: () => string) => void): Props {
+  let next = props;
+  const treeProps = features.tree ? "" : usedProps(props, ["getParentId", "treeColumn"]);
+  if (treeProps) {
+    if (process.env.NODE_ENV !== "production") warnOnce("tree feature missing", () => `the tree feature is missing, so the grid ignores ${treeProps} and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid.`);
+    next = { ...next, getParentId: undefined, treeColumn: undefined };
+  }
+  const detailProps = features.detail ? "" : usedProps(props, ["renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange"]);
+  if (detailProps) {
+    if (process.env.NODE_ENV !== "production") warnOnce("detail feature missing", () => `the detail feature is missing, so the grid ignores ${detailProps} and shows no detail row. Add import { detailRows } from "@/components/data-grid/detail-rows" and pass detail={detailRows} to the grid.`);
+    next = { ...next, renderDetail: undefined, detailHeight: undefined, hasDetail: undefined, detailToggleColumn: undefined, detailExpanded: undefined, defaultDetailExpanded: undefined, onDetailExpandedChange: undefined };
+  }
+  return next;
+}
+
+const noop = () => {};
+
+/** The detail rows of a grid without the detail feature: no row opens one, and the detail actions do nothing. */
+export function createNoDetailRows(): ReturnType<typeof createDetailRows> {
+  return {
+    initialState: () => ({ detailExpanded: COLLAPSED, detailExpandedControlled: false }),
+    openOf: () => ({ open: null, changed: false, renamed: null }),
+    adopt: () => false,
+    refresh: noop,
+    rename: noop,
+    hasDetail: () => false,
+    detailAt: () => null,
+    sync: (current) => current,
+    actions: () => ({ setDetailExpanded: noop, toggleDetail: noop }),
+  };
+}
 
 const featureByView = new WeakMap<readonly number[], TreeViewFeature>();
 

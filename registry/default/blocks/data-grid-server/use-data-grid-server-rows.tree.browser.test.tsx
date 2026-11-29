@@ -6,6 +6,7 @@ import { DataGrid, defineColumns, type DataGridApi } from "@/registry/default/bl
 import { recordAcross, sampleGrid } from "@/registry/default/blocks/data-grid/test/frame-timeline.test-helper";
 import { fakeTreeServer, treeRowsOf, type TreeRow } from "./tree-fake-server.test-helper";
 import { useDataGridServerRows, type UseDataGridServerRowsResult } from "./use-data-grid-server-rows";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import "@/app/global.css";
 
 const columns = defineColumns<TreeRow>()([
@@ -20,7 +21,7 @@ function Harness({ mode, server, api, extra }: { mode: "scroll" | "pages"; serve
   const hook = useDataGridServerRows<TreeRow>(options as never) as Server;
   return (
     <div style={{ height: 400, width: 400 }}>
-      <DataGrid ref={api} {...hook.gridProps} columns={columns} className="h-100 w-100" aria-label="Tree" />
+      <DataGrid ref={api} {...hook.gridProps} tree={treeData} columns={columns} className="h-100 w-100" aria-label="Tree" />
     </div>
   );
 }

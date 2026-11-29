@@ -124,7 +124,7 @@ import { plainSeed } from "./function-seed";
 import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
-import { treeFeatureOf } from "./tree-slot";
+import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
 import { allMatchingCheckedCount } from "./selected-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
@@ -174,9 +174,9 @@ const UNKNOWN_COLUMN_MESSAGE = "a sort or filter names an unknown column (its id
  * factory's result or a bound hook from this module — only the hooks below.
  */
 export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGridStoreState> {
-  const init = { ...rawInit, getRowId: holeSafeRowId(rawInit.getRowId) };
-  const initLocale = init.locale ?? DEFAULT_LOCALE;
   const warnStoreOnce = createWarnOnce();
+  const init = withoutMissingFeatures({ ...rawInit, getRowId: holeSafeRowId(rawInit.getRowId) }, rawInit, warnStoreOnce);
+  const initLocale = init.locale ?? DEFAULT_LOCALE;
   const rowHeights = createRowHeights(init, warnStoreOnce);
   const initColumns = withGridLocale(init.columns, initLocale, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
@@ -808,8 +808,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           }
         }
       },
-      _syncConfig: (props) => syncPhase.syncConfig(props),
-      _syncProps: (props) => syncPhase.syncProps(props),
+      _syncConfig: (props) => syncPhase.syncConfig(withoutMissingFeatures(props, rawInit, warnStoreOnce)),
+      _syncProps: (props) => syncPhase.syncProps(withoutMissingFeatures(props, rawInit, warnStoreOnce)),
       _syncPluginClaims() {
         const list = memory.lastPluginsProp;
         if (memory.releasePluginClaims && pluginsListEqual(list, memory.claimedPlugins)) return;

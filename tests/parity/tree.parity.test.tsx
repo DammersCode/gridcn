@@ -11,6 +11,7 @@ import { pageUnitsOf } from "@/registry/default/blocks/data-grid/store/group-pag
 import { EXPANDED } from "@/registry/default/blocks/data-grid/store/group-state";
 import { rowIdAtViewRow } from "@/registry/default/blocks/data-grid/store/view-rows";
 import { columns, mountMode, type ModeId, type MountOptions, type Mounted, type Row } from "./modes";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 const MOUNT: Partial<Record<ModeId, (options: MountOptions) => Promise<Mounted>>> = {
   L: (options) => mountMode("L", options),
@@ -44,7 +45,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 describe.each(TREE_MODES)("tree data in mode %s", (mode) => {
-  const mount = (props: Record<string, unknown> = {}) => MOUNT[mode]!({ rows, Child: DataGridBody, props: { getParentId, defaultExpanded: EXPANDED, ...props } });
+  const mount = (props: Record<string, unknown> = {}) => MOUNT[mode]!({ rows, Child: DataGridBody, props: { tree: treeData, getParentId, defaultExpanded: EXPANDED, ...props } });
 
   it("shows each parent before its children and describes the rows through ARIA", async () => {
     const grid = await mount();
@@ -92,7 +93,7 @@ describe("tree data in mode PC", () => {
       { id: `p${i}`, name: `parent ${i}`, n: i, parent: null },
       { id: `p${i}c`, name: `child ${i}`, n: i, parent: `p${i}` },
     ]).flat();
-    const grid = await mountMode("PC", { rows: many, Child: DataGridBody, props: { getParentId, defaultExpanded: EXPANDED } });
+    const grid = await mountMode("PC", { rows: many, Child: DataGridBody, props: { tree: treeData, getParentId, defaultExpanded: EXPANDED } });
     expect(pageUnitsOf(fullViewOf(grid.state().viewIndex))).toBe(5);
     expect(idsOf(grid)).toEqual(["p0", "p0c", "p1", "p1c", "p2", "p2c", "p3", "p3c"]);
     grid.goToPage(2);
@@ -126,7 +127,7 @@ async function mountServerTree(kind: ServerKind) {
       defaultExpanded: { mode: "collapsed", ids: ["r0", "r1", "r3"] },
     } as never) as unknown as UseDataGridServerRowsResult<TreeRow>;
     return (
-      <DataGridProvider {...hook.providerProps} columns={columns as never}>
+      <DataGridProvider {...hook.providerProps} tree={treeData} columns={columns as never}>
         <DataGridRoot aria-label="Rows" {...hook.rootProps}>
           <DataGridBody />
           <Probe />

@@ -5,6 +5,8 @@ import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineCol
 import type { DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridSearch } from "@/registry/default/blocks/data-grid-toolbar/search";
 import { useDataGridFindReplace } from "./use-data-grid-find-replace";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 type Row = { id: string; parent: string | null; name: string };
@@ -35,10 +37,10 @@ function Harness({ tree = false, pageSize, getRowHeight, openDetail, onApi }: Ha
         data={tree ? treeRows : flatRows}
         columns={columns}
         getRowId={(r) => r.id}
-        getParentId={tree ? (r) => r.parent : undefined}
+        tree={treeData} getParentId={tree ? (r) => r.parent : undefined}
         pageSize={pageSize}
         getRowHeight={getRowHeight}
-        renderDetail={openDetail ? ({ rowId }) => <div>Detail of {rowId}</div> : undefined}
+        detail={detailRows} renderDetail={openDetail ? ({ rowId }) => <div>Detail of {rowId}</div> : undefined}
         detailHeight={100}
         defaultDetailExpanded={openDetail ? { mode: "collapsed", ids: [openDetail] } : undefined}
         plugins={[findReplace.plugin]}

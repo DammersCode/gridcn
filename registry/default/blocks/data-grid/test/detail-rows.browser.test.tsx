@@ -7,6 +7,8 @@ import { DataGrid, type DataGridApi, type DataGridProps } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { settle } from "./scroll-origin.test-helper";
 import { expectNoPaintMismatch, type PaintState } from "./paint-parity.test-helper";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const DETAIL = 120;
@@ -30,7 +32,7 @@ async function mount({ rowCount = 20, ...props }: MountProps = {}) {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   const screen = await render(
     <div style={{ height: 400, width: 700 }}>
-      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={renderDetail} className="h-100" aria-label="Orders" {...props} />
+      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} detail={detailRows} renderDetail={renderDetail} className="h-100" aria-label="Orders" {...props} />
     </div>,
   );
   await expect.poll(() => document.querySelector(GRID)).not.toBeNull();
@@ -146,7 +148,7 @@ describe("detail rows: DOM and ARIA", () => {
   });
 
   it("renders no toggle, no detail row and no detail height without renderDetail", async () => {
-    await mount({ renderDetail: undefined, defaultDetailExpanded: { mode: "collapsed", ids: ["row-1"] } });
+    await mount({ detail: detailRows, renderDetail: undefined, defaultDetailExpanded: { mode: "collapsed", ids: ["row-1"] } });
     expect(root().querySelector("[data-grid-detail-toggle]")).toBeNull();
     expect(root().querySelector("[data-grid-detail]")).toBeNull();
     expect(root().getAttribute("aria-rowcount")).toBe("21");
@@ -284,7 +286,7 @@ describe("detail rows: heights and views", () => {
 
   it("opens the detail of a tree row in a treegrid", async () => {
     const rows = makeRows(12).map((row, i) => ({ ...row, parent: i < 3 ? null : `row-${i % 3}` }));
-    const { api } = await mount({ data: rows, getParentId: (row) => (row as Row & { parent: string | null }).parent, defaultExpanded: { mode: "expanded", ids: [] } });
+    const { api } = await mount({ data: rows, tree: treeData, getParentId: (row) => (row as Row & { parent: string | null }).parent, defaultExpanded: { mode: "expanded", ids: [] } });
     await open(api, "row-0");
     const detail = detailRow("row-0")!;
     expect(detail.previousElementSibling).toBe(rowAt(0));
@@ -306,7 +308,7 @@ describe("detail rows: a renderDetail that throws", () => {
       if (props.rowId === "row-1") throw new Error("detail boom");
       return renderDetail(props);
     };
-    const { api } = await mount({ renderDetail: throwing });
+    const { api } = await mount({ detail: detailRows, renderDetail: throwing });
     await open(api, "row-1", "row-2");
     expect(root().isConnected).toBe(true);
     expect(document.querySelector('[role="gridcell"][aria-label="Detail of Person 1"]')?.textContent).toBe("Could not show this detail.");

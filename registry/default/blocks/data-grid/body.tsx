@@ -21,8 +21,6 @@ import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
 import { useDataGridRootContext, type RenderedColumn } from "./layout-context";
 import { DataGridDetailToggleRow, DataGridDetailToggleTreeRow, DataGridRow, DataGridTreeRow } from "./row";
 import { DataGridGroupRow } from "./rows/group-row";
-import { DataGridDetailRow } from "./rows/detail-row";
-import { DataGridDetailShadowMask } from "./virtualization/use-detail-shadow-mask";
 import type { RowGeometry } from "./virtualization/row-geometry";
 import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
@@ -163,8 +161,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
 
   const renderDetail = useDataGridSelector((s) => s.renderDetail);
   const { detail: detailFeature } = storeApi.getState();
-  const DetailRow = detailFeature?.Row ?? DataGridDetailRow;
-  const DetailShadowMask = detailFeature?.ShadowMask ?? DataGridDetailShadowMask;
+  const DetailRow = detailFeature?.Row;
+  const DetailShadowMask = detailFeature?.ShadowMask;
   // A detail that holds focus renders off-window like the active row, by row id so a view rebuild keeps it.
   const [focusedDetailId, setFocusedDetailId] = useState<string | null>(null);
   const onDetailFocusWithin = useCallback((rowId: string, focused: boolean) => setFocusedDetailId((held) => (focused ? rowId : held === rowId ? null : held)), []);
@@ -430,7 +428,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
             />
-            {detailHeight > 0 && (
+            {detailHeight > 0 && DetailRow && (
               <DetailRow
                 viewRowIndex={viewRowIndex}
                 rowId={rowId!}
@@ -467,7 +465,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         {rowDropIndicator && <div data-grid-drop-indicator="" aria-hidden="true" style={rowDropIndicator} />}
       </div>
       <LiveRegion />
-      {renderDetail && <DetailShadowMask scrollElement={scrollElement} viewportRef={viewportRef} geometry={variableGeometry} dataRowTop={effectiveHeaderHeight} />}
+      {renderDetail && DetailShadowMask && <DetailShadowMask scrollElement={scrollElement} viewportRef={viewportRef} geometry={variableGeometry} dataRowTop={effectiveHeaderHeight} />}
     </>
   );
 }

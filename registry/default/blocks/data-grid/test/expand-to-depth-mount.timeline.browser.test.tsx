@@ -2,6 +2,7 @@ import { createRef, useLayoutEffect, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataGrid, defineColumns, type DataGridApi } from "../data-grid";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import "@/app/global.css";
 
 type Row = { id: string; parent: string | null; name: string };
@@ -13,7 +14,7 @@ function OpenOnLoad({ api }: { api: RefObject<DataGridApi<Row> | null> }) {
   useLayoutEffect(() => {
     api.current?.actions.expandToDepth(1);
   }, [api]);
-  return <DataGrid ref={api} columns={columns} data={data} getRowId={(row) => row.id} getParentId={(row) => row.parent} className="h-100 w-150" aria-label="Tree" />;
+  return <DataGrid ref={api} columns={columns} data={data} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} className="h-100 w-150" aria-label="Tree" />;
 }
 
 const childRows = () => document.querySelectorAll('[role="treegrid"] [role="row"][aria-level="2"]').length;

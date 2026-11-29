@@ -1,6 +1,6 @@
 import type { DataGridStoreState } from "./types";
 import { fullViewOf } from "./compute";
-import { treeLeavesOf } from "./tree-slot";
+import { treeLeavesOf } from "./feature-slots";
 
 /** The size of the result "all matching" covers: the leaf count a server lays out (`groupLayout.leafCount`), else `totalRowCount`, else the whole client list behind a paged or collapsed view (group rows left out, the rows under closed tree parents in); `undefined` when the view shows the whole result. */
 export function matchingRowTotal(s: Pick<DataGridStoreState, "totalRowCount" | "viewIndex" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>): number | null | undefined {

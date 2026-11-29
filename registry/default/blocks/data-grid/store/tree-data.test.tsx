@@ -16,6 +16,7 @@ import { viewPositionAt, viewShapeOf } from "./view-shape";
 import { pageUnitsOf } from "./view-paging";
 import { rowIdAtViewRow } from "./view-rows";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent: string | null; name: string; n: number };
 
@@ -37,7 +38,7 @@ const seed = (): Row[] => [
 const getParentId = (row: Row) => row.parent;
 
 function make(props: Partial<InternalSyncProps> = {}) {
-  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, getParentId, ...props } as unknown as InternalSyncProps);
+  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId, ...props } as unknown as InternalSyncProps);
   const state = () => store.getState();
   const ids = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
   const rowOf = (id: string) => ids().indexOf(id);
@@ -357,7 +358,7 @@ describe("a parent id that a write changes", () => {
   ];
   const parented = () => seed().map((row) => ({ ...row, parentId: row.parent }));
   const makeParented = () => {
-    const store = createDataGridStore({ defaultData: parented(), columns: parentColumns, getRowId: (row: Parented) => row.id, getParentId: (row: Parented) => row.parentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
+    const store = createDataGridStore({ defaultData: parented(), columns: parentColumns, getRowId: (row: Parented) => row.id, tree: treeData, getParentId: (row: Parented) => row.parentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
     const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
     return { state: () => store.getState(), ids };
   };
@@ -396,11 +397,11 @@ describe("a getParentId that throws", () => {
   it("renders the row as a root on create, sync, and write, and warns once with the fix", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const base = { defaultData: seed(), columns, getRowId: (row: Row) => row.id, defaultExpanded: EXPANDED } as unknown as InternalSyncProps;
-    const store = createDataGridStore({ ...base, getParentId: throwsFor("a2") } as InternalSyncProps);
+    const store = createDataGridStore({ ...base, tree: treeData, getParentId: throwsFor("a2") } as InternalSyncProps);
     const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
     expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
     expect(viewPositionAt(store.getState(), 3)?.level).toBe(1);
-    act(() => getInternalActions(store)._syncProps({ ...base, getParentId: throwsFor("b1") } as InternalSyncProps));
+    act(() => getInternalActions(store)._syncProps({ ...base, tree: treeData, getParentId: throwsFor("b1") } as InternalSyncProps));
     act(() => store.getState().actions.commitCellValue({ rowId: "b1", columnId: "name" }, "Blueberry"));
     expect(viewPositionAt(store.getState(), ids().indexOf("b1"))?.level).toBe(1);
     const thrown = warn.mock.calls.filter(([message]) => String(message).includes("getParentId threw"));
@@ -417,7 +418,7 @@ describe("a duplicate row id in a tree", () => {
       { id: "a", parent: null, name: "Second", n: 2 },
       { id: "c", parent: "a", name: "Child", n: 3 },
     ];
-    const store = createDataGridStore({ defaultData: data, columns, getRowId: (row: Row) => row.id, getParentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
+    const store = createDataGridStore({ defaultData: data, columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
     const s = store.getState();
     expect(s.viewIndex.map((_, row) => `${(s.data[s.viewIndex[row]!] as Row).name}:${viewPositionAt(s, row)?.level}`)).toEqual(["First:1", "Child:2", "Second:1"]);
     act(() => store.getState().actions.setSorts([{ columnId: "n", direction: "desc" }]));
@@ -434,7 +435,7 @@ describe("an id swap of a tree parent", () => {
     { id: "q", parent: null, name: "Q", n: 3 },
   ];
   const makeFamily = (props: Partial<InternalSyncProps> = {}) => {
-    const base = { defaultData: family(), columns, getRowId: (row: Row) => row.id, getParentId, defaultExpanded: { mode: "collapsed", ids: ["p"] }, ...props } as unknown as InternalSyncProps;
+    const base = { defaultData: family(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId, defaultExpanded: { mode: "collapsed", ids: ["p"] }, ...props } as unknown as InternalSyncProps;
     const store = createDataGridStore(base);
     const shape = (s = store.getState()) => s.viewIndex.map((_, row) => `${rowIdAtViewRow(s, row)}:${viewPositionAt(s, row)?.level}`);
     const fresh = () => shape(createDataGridStore({ ...base, defaultData: store.getState().data, defaultExpanded: store.getState().expanded } as InternalSyncProps).getState());
@@ -488,7 +489,7 @@ describe("a controlled tree", () => {
       return null;
     };
     const tree = (props: Controlled) => (
-      <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} getParentId={(row: Row) => row.parent} {...props} onExpandedChange={onExpandedChange}>
+      <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} tree={treeData} getParentId={(row: Row) => row.parent} {...props} onExpandedChange={onExpandedChange}>
         <Probe />
       </DataGridProvider>
     );
@@ -532,13 +533,13 @@ describe("a controlled tree", () => {
         <Probe />
       </DataGridProvider>
     );
-    const view = render(tree({ getParentId }));
+    const view = render(tree({ tree: treeData, getParentId }));
     expect(viewShapeOf(store.getState())).not.toBeNull();
     act(() => view.rerender(tree({})));
     expect(viewShapeOf(store.getState())).toBeNull();
-    act(() => view.rerender(tree({ getParentId })));
+    act(() => view.rerender(tree({ tree: treeData, getParentId })));
     expect(viewShapeOf(store.getState())).not.toBeNull();
-    act(() => view.rerender(tree({ getParentId, totalRowCount: 3 })));
+    act(() => view.rerender(tree({ tree: treeData, getParentId, totalRowCount: 3 })));
     expect(viewShapeOf(store.getState())).toBeNull();
   });
 
@@ -568,7 +569,7 @@ describe("keys in a tree", () => {
 
   function mount(props: Record<string, unknown> = {}) {
     render(
-      <DataGridProvider columns={columns} defaultData={seed()} getRowId={(row: Row) => row.id} getParentId={getParentId} {...props}>
+      <DataGridProvider columns={columns} defaultData={seed()} getRowId={(row: Row) => row.id} tree={treeData} getParentId={getParentId} {...props}>
         <Probe />
         <DataGridRoot aria-label="Fruit">
           <DataGridHeader />

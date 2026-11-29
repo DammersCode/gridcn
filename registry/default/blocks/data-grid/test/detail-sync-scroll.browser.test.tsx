@@ -3,6 +3,7 @@ import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { columns, makeRows, type Row } from "./perf-probe.test-helper";
 import { gridElement, settle } from "./scroll-origin.test-helper";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const data = makeRows(5_000);
@@ -17,7 +18,7 @@ describe("a synchronous scroll loop with open details", () => {
     const apiRef = { current: null as DataGridApi<Row> | null };
     const screen = await render(
       <div style={{ height: 600, width: 1200 }}>
-        <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} renderDetail={renderDetail} detailHeight={120} aria-label="grid" className="h-150 w-300" />
+        <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detail={detailRows} renderDetail={renderDetail} detailHeight={120} aria-label="grid" className="h-150 w-300" />
       </div>,
     );
     await settle();

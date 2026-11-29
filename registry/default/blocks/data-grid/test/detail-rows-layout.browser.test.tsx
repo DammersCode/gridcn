@@ -5,6 +5,8 @@ import { DataGrid, type DataGridApi } from "../data-grid";
 import { aggregateRow, useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { cellAt, gridElement, rowAt, settle } from "./scroll-origin.test-helper";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const DETAIL = 120;
@@ -25,7 +27,7 @@ async function mount({ rtl = false, rowCount = 2000, openIds = [] as string[], d
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   await render(
     <div style={{ height: 400, width: 800 }}>
-      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={detailHeight} renderDetail={renderDetail} defaultDetailExpanded={{ mode: "collapsed", ids: openIds }} direction={rtl ? "rtl" : "ltr"} className="h-100 w-200" />
+      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={detailHeight} detail={detailRows} renderDetail={renderDetail} defaultDetailExpanded={{ mode: "collapsed", ids: openIds }} direction={rtl ? "rtl" : "ltr"} className="h-100 w-200" />
     </div>,
   );
   await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -244,7 +246,7 @@ describe("detail rows: pinned row bands", () => {
   function BandGrid({ tree, detail }: { tree: boolean; detail: boolean }) {
     const { plugin } = useDataGridPinnedRows({ topRows: [{ id: "t", parent: null, name: "Total" }] });
     const data: TreeRow[] = [{ id: "a", parent: null, name: "Alpha" }, { id: "a1", parent: "a", name: "Apple" }, { id: "b", parent: null, name: "Beta" }];
-    return <DataGrid data={data} columns={treeColumns} getRowId={(r) => r.id} getParentId={tree ? (r) => r.parent : undefined} renderDetail={detail ? renderDetail : undefined} plugins={[plugin]} className="h-100 w-200" />;
+    return <DataGrid data={data} columns={treeColumns} getRowId={(r) => r.id} tree={treeData} getParentId={tree ? (r) => r.parent : undefined} detail={detailRows} renderDetail={detail ? renderDetail : undefined} plugins={[plugin]} className="h-100 w-200" />;
   }
 
   it.each([
@@ -265,7 +267,7 @@ describe("detail rows: pinned row bands", () => {
     function PivotGrid({ detail }: { detail: boolean }) {
       const { plugin } = useDataGridPinnedRows({ topRows: [aggregateRow({}, { cells: { name: "Total" } })] });
       const data: PivotRow[] = [{ id: "a", name: "Alpha", kind: "x", n: 1 }, { id: "b", name: "Beta", kind: "y", n: 2 }];
-      return <DataGrid data={data} columns={pivotColumns} getRowId={(r) => r.id} defaultGroupBy={["name"]} defaultPivot={{ columnIds: ["kind"] }} renderDetail={detail ? renderDetail : undefined} plugins={[plugin]} className="h-100 w-200" />;
+      return <DataGrid data={data} columns={pivotColumns} getRowId={(r) => r.id} defaultGroupBy={["name"]} defaultPivot={{ columnIds: ["kind"] }} detail={detailRows} renderDetail={detail ? renderDetail : undefined} plugins={[plugin]} className="h-100 w-200" />;
     }
     const lefts: number[] = [];
     for (const detail of [false, true]) {

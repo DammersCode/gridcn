@@ -1,6 +1,6 @@
 import { DataGridDetailRow } from "./rows/detail-row";
 import { DataGridDetailToggle } from "./rows/detail-toggle";
-import type { DataGridDetailFeature } from "./store/detail-slot";
+import type { DataGridDetailFeature } from "./store/feature-slots";
 import { createDetailRows, requestDetailFocus } from "./store/detail-rows";
 import { DataGridDetailShadowMask } from "./virtualization/use-detail-shadow-mask";
 

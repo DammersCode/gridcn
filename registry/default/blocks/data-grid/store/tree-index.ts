@@ -1,4 +1,4 @@
-import { parentIdOf } from "./tree-slot";
+import { parentIdOf } from "./feature-slots";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { cellAt, gridElement, settle } from "./scroll-origin.test-helper";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const frames = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -16,7 +17,7 @@ const columns = Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, header: `Col
 function Grid({ apiRef, renderDetail, hasDetail }: { apiRef: { current: DataGridApi<Row> | null }; renderDetail: (ctx: { rowId: string }) => ReactNode; hasDetail?: (row: Row) => boolean }) {
   return (
     <div style={{ height: 400, width: 700 }}>
-      <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detailHeight={100} renderDetail={renderDetail} hasDetail={hasDetail} className="h-100" />
+      <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detailHeight={100} detail={detailRows} renderDetail={renderDetail} hasDetail={hasDetail} className="h-100" />
     </div>
   );
 }
@@ -29,7 +30,7 @@ describe("render counts of detail rows", () => {
       tracker.reset();
       const screen = await render(
         <div style={{ height: 400, width: 700 }}>
-          <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} renderDetail={renderDetail} className="h-100" />
+          <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detail={detailRows} renderDetail={renderDetail} className="h-100" />
         </div>,
       );
       await settle();

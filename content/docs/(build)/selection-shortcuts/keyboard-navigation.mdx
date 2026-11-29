@@ -41,7 +41,7 @@ A focused header button takes only <kbd>Enter</kbd> and <kbd>Space</kbd>, with o
 
 ### Detail row keys [#detail-row-keys]
 
-<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> (`toggleDetail`) opens or closes the detail row of the active row. It needs `renderDetail`. When the key opens a detail row, focus moves to the detail cell. On the toggle cell, <kbd>Enter</kbd> does the same when the cell has no editor. `toggleDetail: []` turns off both keys.
+<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> (`toggleDetail`) opens or closes the detail row of the active row. It needs `detail` and `renderDetail`. When the key opens a detail row, focus moves to the detail cell. On the toggle cell, <kbd>Enter</kbd> does the same when the cell has no editor. `toggleDetail: []` turns off both keys.
 
 Inside a detail row, the grid takes two keys and leaves every other key to the content. A key that the content handles, such as <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in a form field that calls `preventDefault`, stays with the content:
 

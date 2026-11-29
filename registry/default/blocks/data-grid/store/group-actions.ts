@@ -11,7 +11,7 @@ import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-syn
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
-import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentLevels, treeParentsHeldOpen, treeRowHasChildren } from "./tree-slot";
+import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentLevels, treeParentsHeldOpen, treeRowHasChildren } from "./feature-slots";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";

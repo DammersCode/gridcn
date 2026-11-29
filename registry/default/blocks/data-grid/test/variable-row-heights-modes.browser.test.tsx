@@ -7,6 +7,7 @@ import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinne
 import { MAX_ROW_TRACKS } from "../virtualization/row-tracks";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { cellAt, rowAt, settle } from "./scroll-origin.test-helper";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import "@/app/global.css";
 
 const HEIGHTS = [24, 61, 37, 90];
@@ -125,7 +126,7 @@ describe("variable row heights across grid modes", () => {
     const tree = makeRows(500).map((row, i) => ({ ...row, parent: i % 10 === 0 ? null : `row-${i - (i % 10)}` }));
     await render(
       <div style={{ height: 400, width: 800 }}>
-        <DataGrid data={tree} columns={columns} getRowId={(r) => r.id} getParentId={(r) => r.parent} getRowHeight={(_row, i) => heightOf(i)} defaultExpanded={{ mode: "expanded", ids: [] }} className="h-100 w-200" />
+        <DataGrid data={tree} columns={columns} getRowId={(r) => r.id} tree={treeData} getParentId={(r) => r.parent} getRowHeight={(_row, i) => heightOf(i)} defaultExpanded={{ mode: "expanded", ids: [] }} className="h-100 w-200" />
       </div>,
     );
     await expect.element(page.getByRole("treegrid")).toBeInTheDocument();

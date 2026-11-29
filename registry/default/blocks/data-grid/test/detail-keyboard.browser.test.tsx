@@ -9,6 +9,8 @@ import { DataGridSearch } from "@/registry/default/blocks/data-grid-toolbar/sear
 import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type DataGridApi, type DataGridProps } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { settle } from "./scroll-origin.test-helper";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const DETAIL = 240;
@@ -44,7 +46,7 @@ const nestedDetail =
         aria-label={`Lines of ${rowId}`}
         className="h-50"
         detailHeight={60}
-        renderDetail={withDetail ? ({ rowId: inner }) => <input aria-label={`Inner ${inner}`} /> : undefined}
+        detail={detailRows} renderDetail={withDetail ? ({ rowId: inner }) => <input aria-label={`Inner ${inner}`} /> : undefined}
       />
     </div>
   );
@@ -55,7 +57,7 @@ async function mount({ rowCount = 20, ...props }: MountProps = {}) {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   await render(
     <div style={{ height: 500, width: 700 }}>
-      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={formDetail} className="h-125" aria-label="Orders" {...props} />
+      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} detail={detailRows} renderDetail={formDetail} className="h-125" aria-label="Orders" {...props} />
     </div>,
   );
   await expect.poll(() => document.querySelector(GRID)).not.toBeNull();
@@ -242,7 +244,7 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
         <textarea aria-label={`Plain ${rowId}`} />
       </div>
     );
-    await mount({ renderDetail: withTextareas });
+    await mount({ detail: detailRows, renderDetail: withTextareas });
     await openByKeyboard(2);
     await userEvent.click(page.getByRole("textbox", { name: "Reply row-2" }));
     await userEvent.keyboard(CHORD);
@@ -257,7 +259,7 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
 
   it("leaves Escape and the chord in a popup that the detail content portals out", async () => {
     const portaled = ({ rowId }: Ctx): ReactNode => <div data-detail-content={rowId}>{createPortal(<input aria-label={`Portaled ${rowId}`} />, document.body)}</div>;
-    await mount({ renderDetail: portaled });
+    await mount({ detail: detailRows, renderDetail: portaled });
     await openByKeyboard(1);
     await userEvent.click(page.getByRole("textbox", { name: "Portaled row-1" }));
     await userEvent.keyboard(`{Escape}${CHORD}`);
@@ -281,7 +283,7 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
   it("keeps Mod+F in the detail away from the host search", async () => {
     await render(
       <div style={{ height: 500, width: 700 }}>
-        <DataGridProvider data={makeRows(10)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={formDetail} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }}>
+        <DataGridProvider data={makeRows(10)} columns={columns} getRowId={(r) => r.id} detailHeight={DETAIL} detail={detailRows} renderDetail={formDetail} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }}>
           <DataGridSearch />
           <DataGridRoot className="h-100" aria-label="Orders">
             <DataGridHeader />
@@ -377,7 +379,7 @@ describe("detail rows: focus retention and focus steal", () => {
         </button>
       </div>
     );
-    const api = await mount({ rowCount: 2000, renderDetail: withClose });
+    const api = await mount({ rowCount: 2000, detail: detailRows, renderDetail: withClose });
     api.actions.toggleDetail("row-40");
     await userEvent.click(cellAt(0, "c1"));
     const grid = root();
@@ -435,7 +437,7 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
 
   it("opens and closes the detail of a tree row by keyboard", async () => {
     const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
-    const api = await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);
+    const api = await mount({ data: tree, tree: treeData, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);
     await expect.poll(() => document.querySelector('[role="treegrid"]')).not.toBeNull();
     await openByKeyboard(0);
     await expect.poll(() => document.activeElement).toBe(detailCell("row-0"));
@@ -486,7 +488,7 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
 
   it("keeps the detail state in aria-expanded on a tree leaf that shares the toggle column", async () => {
     const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
-    await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent, defaultExpanded: { mode: "expanded", ids: [] } } as never);
+    await mount({ data: tree, tree: treeData, getParentId: (row: Row & { parent: string | null }) => row.parent, defaultExpanded: { mode: "expanded", ids: [] } } as never);
     await expect.poll(() => document.querySelector('[role="treegrid"]')).not.toBeNull();
     // view row 1 is row-2, the first child of row-0
     const leafExpanded = () => cellAt(1, "c0").getAttribute("aria-expanded");
@@ -500,7 +502,7 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
 
   it("toggles only its own state on Enter and Space on a focused tree toggle or detail toggle of the same tree row", async () => {
     const tree = makeRows(6).map((row, i) => ({ ...row, parent: i < 2 ? null : "row-0" }));
-    const api = await mount({ data: tree, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);
+    const api = await mount({ data: tree, tree: treeData, getParentId: (row: Row & { parent: string | null }) => row.parent } as never);
     await expect.poll(() => document.querySelector('[role="treegrid"]')).not.toBeNull();
     const toggleIn = (selector: string) => cellAt(0, "c0").querySelector<HTMLElement>(selector)!;
     const treeOpen = () => cellAt(0, "c0").getAttribute("aria-expanded");
@@ -525,7 +527,7 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
         <input aria-label={`Search ${rowId}`} onKeyDown={(event) => event.key === "Escape" && event.preventDefault()} />
       </div>
     );
-    await mount({ renderDetail: keepsEscape });
+    await mount({ detail: detailRows, renderDetail: keepsEscape });
     await openByKeyboard(1);
     await userEvent.click(page.getByRole("textbox", { name: "Search row-1" }));
     await userEvent.keyboard("{Escape}");
@@ -549,7 +551,7 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
 
 describe("detail rows: a nested gridcn in the detail", () => {
   it("moves only the nested cursor on arrows, and the chord toggles the nested detail only", async () => {
-    const api = await mount({ renderDetail: nestedDetail(true) });
+    const api = await mount({ detail: detailRows, renderDetail: nestedDetail(true) });
     api.actions.toggleDetail("row-1");
     await frame();
     await userEvent.click(cellAt(0, "c1"));
@@ -567,7 +569,7 @@ describe("detail rows: a nested gridcn in the detail", () => {
   });
 
   it("cancels the nested edit on Escape and keeps focus in the nested grid", async () => {
-    const api = await mount({ renderDetail: nestedDetail(false) });
+    const api = await mount({ detail: detailRows, renderDetail: nestedDetail(false) });
     api.actions.toggleDetail("row-1");
     await frame();
     const nested = nestedGrid("row-1");
@@ -583,7 +585,7 @@ describe("detail rows: a nested gridcn in the detail", () => {
   });
 
   it("leaves Mod+Enter to the open editor of a nested grid: the host detail stays open", async () => {
-    const api = await mount({ renderDetail: nestedDetail(false) });
+    const api = await mount({ detail: detailRows, renderDetail: nestedDetail(false) });
     api.actions.toggleDetail("row-1");
     await frame();
     const nested = nestedGrid("row-1");
@@ -596,7 +598,7 @@ describe("detail rows: a nested gridcn in the detail", () => {
   });
 
   it("lets the host close its detail on the chord when the nested grid has no detail to toggle", async () => {
-    const api = await mount({ renderDetail: nestedDetail(false) });
+    const api = await mount({ detail: detailRows, renderDetail: nestedDetail(false) });
     api.actions.toggleDetail("row-1");
     await frame();
     await userEvent.click(cellAt(1, "c2"));

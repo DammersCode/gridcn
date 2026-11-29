@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { settle } from "./scroll-origin.test-helper";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 type Row = { id: string; parent: string | null; name: string; team: string };
@@ -23,11 +25,11 @@ function Grid({ data = rows, detail = true, tree = false, group = false, onActiv
         data={data}
         columns={columns}
         getRowId={(r) => r.id}
-        getParentId={tree ? (r) => r.parent : undefined}
+        tree={treeData} getParentId={tree ? (r) => r.parent : undefined}
         groupBy={group ? ["team"] : undefined}
         detailHeight={120}
         onActiveCellChange={onActiveCellChange}
-        renderDetail={
+        detail={detailRows} renderDetail={
           detail
             ? ({ rowId, close }) => (
                 <div>

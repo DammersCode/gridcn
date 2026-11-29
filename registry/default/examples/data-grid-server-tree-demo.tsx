@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { createRemoteServer } from "./fake-remote-server";
 
 type FileRow = { id: string; parentId: string | null; name: string; size: number | null; childCount: number };
@@ -50,7 +51,7 @@ export default function DataGridServerTreeDemo(): ReactNode {
         Last request: <code>{lastParent === undefined ? "none yet" : `tree: { parentId: ${JSON.stringify(lastParent)} }`}</code>
       </p>
       <div className="flex h-[360px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider {...server.providerProps} columns={columns} headerClickBehavior="sort" readOnly>
+        <DataGridProvider {...server.providerProps} tree={treeData} columns={columns} headerClickBehavior="sort" readOnly>
           <DataGridRoot aria-label="Project files on the server" className="min-h-0 flex-1 rounded-[inherit] border-none" {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />

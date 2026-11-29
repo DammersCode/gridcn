@@ -4,6 +4,8 @@ import { render } from "vitest-browser-react";
 import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; email: string; age: number };
@@ -243,7 +245,7 @@ describe("touch on a tree or detail toggle", () => {
   function renderTree(spies: Spies) {
     return render(
       <div style={{ height: 360, width: 700 }}>
-        <DataGrid data={nodes} columns={nodeColumns} getRowId={(r) => r.id} getParentId={(r) => r.parent} renderDetail={({ rowId }) => <div>Detail of {rowId}</div>} className="h-90 w-175" {...spies} />
+        <DataGrid data={nodes} columns={nodeColumns} getRowId={(r) => r.id} tree={treeData} getParentId={(r) => r.parent} detail={detailRows} renderDetail={({ rowId }) => <div>Detail of {rowId}</div>} className="h-90 w-175" {...spies} />
       </div>,
     );
   }
@@ -270,8 +272,8 @@ describe("touch on a tree or detail toggle", () => {
   });
 
   it.each([
-    ["[data-grid-tree-toggle]", { getParentId: (r: Node) => r.parent, renderDetail: () => <div>Detail</div> }],
-    ["[data-grid-detail-toggle]", { getParentId: (r: Node) => r.parent, renderDetail: () => <div>Detail</div> }],
+    ["[data-grid-tree-toggle]", { tree: treeData, getParentId: (r: Node) => r.parent, detail: detailRows, renderDetail: () => <div>Detail</div> }],
+    ["[data-grid-detail-toggle]", { tree: treeData, getParentId: (r: Node) => r.parent, detail: detailRows, renderDetail: () => <div>Detail</div> }],
     ["[data-grid-group-toggle]", { defaultGroupBy: ["name"] }],
   ])("a long press on %s opens the context menu add-on and keeps the rows", async (selector, props) => {
     await render(

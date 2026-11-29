@@ -1,5 +1,5 @@
-// Lists the feature files a grid without the feature prop still bundles: a runtime import into a feature from outside it, and the esbuild graph of the plain grid entry.
-// `--check` fails on any of them and on a plain grid bundle above BUDGET_GZIP_BYTES; without it the script only reports.
+// Fails when a grid without the tree or detail prop would bundle feature code: a runtime import into a feature from outside it,
+// a feature file in the esbuild graph of the plain grid entry, or that bundle above BUDGET_GZIP_BYTES.
 import { readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -10,7 +10,8 @@ const root = resolve(".");
 const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
-const BUDGET_GZIP_BYTES = Infinity;
+// 139.8 KB at the split; the headroom stays below the 2.6 KB of the smaller feature, so a feature that leaks back fails it.
+const BUDGET_GZIP_BYTES = 142 * 1024;
 
 export const FEATURES = {
   tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],
@@ -61,12 +62,11 @@ async function plainGridBundle() {
   return { raw: code.length, gzip: gzipSync(code, { level: 6 }).length, bundled: bundled.map((file) => `${rel(file)} (${featureOf.get(file)})`) };
 }
 
-const check = process.argv.includes("--check");
 const leaks = featureLeaks();
 const bundle = await plainGridBundle();
-for (const leak of leaks) console.log(`feature import from outside: ${leak}`);
-for (const file of bundle.bundled) console.log(`plain grid bundles: ${file}`);
-const overBudget = bundle.gzip > BUDGET_GZIP_BYTES;
-console.log(`plain grid bundle (${PLAIN_GRID_ENTRY}, minified, packages external): ${(bundle.raw / 1024).toFixed(1)} KB raw / ${(bundle.gzip / 1024).toFixed(1)} KB gzip${Number.isFinite(BUDGET_GZIP_BYTES) ? `, budget ${(BUDGET_GZIP_BYTES / 1024).toFixed(1)} KB gzip` : ""}`);
-if (check && (leaks.length > 0 || bundle.bundled.length > 0 || overBudget)) process.exit(1);
-console.log(`verify-feature-closure: ${leaks.length + bundle.bundled.length === 0 && !overBudget ? "ok" : "report only"}`);
+const size = `${(bundle.raw / 1024).toFixed(1)} KB raw / ${(bundle.gzip / 1024).toFixed(1)} KB gzip, budget ${(BUDGET_GZIP_BYTES / 1024).toFixed(1)} KB gzip`;
+for (const leak of leaks) console.error(`feature import from outside: ${leak}`);
+for (const file of bundle.bundled) console.error(`${PLAIN_GRID_ENTRY} bundles ${file}`);
+if (bundle.gzip > BUDGET_GZIP_BYTES) console.error(`${PLAIN_GRID_ENTRY} is over its budget: ${size}`);
+if (leaks.length > 0 || bundle.bundled.length > 0 || bundle.gzip > BUDGET_GZIP_BYTES) process.exit(1);
+console.log(`verify-feature-closure: ok (${size})`);

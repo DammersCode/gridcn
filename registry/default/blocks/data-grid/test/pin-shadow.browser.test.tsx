@@ -4,6 +4,7 @@ import { useState } from "react";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, useDataGridActions } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 // real stylesheet: the bug this file guards against is a CSS box-shadow painting its visible pixels
 // away from the element it's attached to — invisible unless Tailwind's real cascade is loaded.
 import "@/app/global.css";
@@ -268,7 +269,7 @@ describe("bug fix - a grid nested in a detail row shows only its own edge shadow
           className="h-125 w-150"
           detailHeight={240}
           defaultDetailExpanded={{ mode: "collapsed", ids: ["row-0"] }}
-          renderDetail={() => <DataGrid data={makeRows(scrolling === "nested" ? 20 : 2)} columns={nestedColumns} getRowId={(r) => r.id} aria-label="Lines" className="h-50" />}
+          detail={detailRows} renderDetail={() => <DataGrid data={makeRows(scrolling === "nested" ? 20 : 2)} columns={nestedColumns} getRowId={(r) => r.id} aria-label="Lines" className="h-50" />}
         />
       </div>
     );

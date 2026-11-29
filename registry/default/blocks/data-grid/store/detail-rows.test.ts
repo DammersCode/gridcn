@@ -8,6 +8,8 @@ import { DEFAULT_DETAIL_HEIGHT_PX, takeDetailFocusRequest } from "./detail-rows"
 import { EXPANDED } from "./group-state";
 import { getInternalActions } from "./internal-actions";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; n: number; parent?: string | null; plain?: boolean };
 
@@ -16,7 +18,7 @@ const makeRows = (count: number): Row[] => Array.from({ length: count }, (_, i) 
 const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
 
 function makeStore(props: Record<string, unknown> = {}) {
-  const base = { columns, getRowId: (row: Row) => row.id, defaultData: makeRows(6), renderDetail: () => null, ...props };
+  const base = { columns, getRowId: (row: Row) => row.id, defaultData: makeRows(6), detail: detailRows, renderDetail: () => null, ...props };
   const store = createDataGridStore(base as unknown as InternalSyncProps);
   const sync = (next: Record<string, unknown> = {}) => getInternalActions(store)._syncProps({ ...base, ...next } as unknown as InternalSyncProps);
   return { store, sync, state: () => store.getState(), actions: () => getInternalActions(store) };
@@ -76,11 +78,11 @@ describe("detail rows in the store", () => {
   });
 
   it("gives an open row no detail height without renderDetail, keeps its id, and takes the height once renderDetail is set", () => {
-    const grid = makeStore({ renderDetail: undefined, detailHeight: 70, defaultDetailExpanded: open("r1") });
+    const grid = makeStore({ detail: detailRows, renderDetail: undefined, detailHeight: 70, defaultDetailExpanded: open("r1") });
     expect(grid.state().rowGeometry.uniform).not.toBeNull();
     expect(grid.state().detailExpanded).toEqual(open("r1"));
     const config = { columns, getRowId: (row: Row) => row.id, detailHeight: 70 } as unknown as InternalSyncProps;
-    grid.actions()._syncConfig({ ...config, renderDetail: () => null });
+    grid.actions()._syncConfig({ ...config, detail: detailRows, renderDetail: () => null });
     expect(detailsOf(grid.state())).toEqual([0, 70, 0, 0, 0, 0]);
     grid.actions()._syncConfig(config);
     expect(grid.state().rowGeometry.uniform).not.toBeNull();
@@ -166,7 +168,7 @@ describe("detail rows in the store", () => {
     grid.actions().toggleDetail("missing");
     expect(grid.state().liveAnnouncement).toBe(last);
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const hidden = makeStore({ renderDetail: undefined });
+    const hidden = makeStore({ detail: detailRows, renderDetail: undefined });
     hidden.actions().toggleDetail("r1");
     expect(hidden.state().liveAnnouncement).toBeNull();
   });
@@ -189,7 +191,7 @@ describe("detail rows in the store", () => {
   it("opens the detail of a row under a closed tree parent by id and stays silent, as the row is not in the view", () => {
     const rows: Row[] = [{ id: "a", n: 0, parent: null }, { id: "b", n: 1, parent: "a" }];
     const onDetailExpandedChange = vi.fn();
-    const tree = makeStore({ defaultData: rows, getParentId: (row: Row) => row.parent, onDetailExpandedChange });
+    const tree = makeStore({ defaultData: rows, tree: treeData, getParentId: (row: Row) => row.parent, onDetailExpandedChange });
     tree.actions().toggleDetail("b");
     expect(tree.state().detailExpanded).toEqual(open("b"));
     expect(onDetailExpandedChange).toHaveBeenCalledTimes(1);
@@ -233,7 +235,7 @@ describe("detail rows in the store", () => {
 
   it("gives a tree row its own detail row", () => {
     const rows: Row[] = [{ id: "a", n: 0, parent: null }, { id: "b", n: 1, parent: "a" }];
-    const tree = makeStore({ defaultData: rows, getParentId: (row: Row) => row.parent, defaultExpanded: EXPANDED, detailHeight: 50, defaultDetailExpanded: open("b") });
+    const tree = makeStore({ defaultData: rows, tree: treeData, getParentId: (row: Row) => row.parent, defaultExpanded: EXPANDED, detailHeight: 50, defaultDetailExpanded: open("b") });
     expect(detailsOf(tree.state())).toEqual([0, 50]);
   });
 
@@ -378,7 +380,7 @@ describe("detail rows in the store", () => {
   });
 
   it("leaves the key alone and writes no state without renderDetail", () => {
-    const grid = makeStore({ renderDetail: undefined });
+    const grid = makeStore({ detail: detailRows, renderDetail: undefined });
     const preventDefault = vi.fn();
     grid.store.setState({ activeCell: { row: 3, col: 0 } });
     dispatchGridAction({ action: "toggleDetail", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault });

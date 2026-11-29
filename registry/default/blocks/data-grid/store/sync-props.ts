@@ -48,7 +48,7 @@ import { sameGroupBy } from "./group-state";
 import type { ServerPivotLayout } from "../group-types";
 import { EXPANDED_CUT_MESSAGE, syncGroupState, syncPivotState, type GroupSyncMemory } from "./group-sync";
 import { groupModeOf, groupingOf, heldSetOf, warnGroupOnce } from "./group-view";
-import { parentIdOf, reflattenTreeView } from "./tree-slot";
+import { parentIdOf, reflattenTreeView } from "./feature-slots";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { appendedPivotLayout } from "./group-patch";
 import { withMatchCase } from "./filter-match-case";

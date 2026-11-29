@@ -3,7 +3,8 @@ import { toSafeText } from "../cell-types/safe-text";
 import { resolveRowHeight } from "../rows/density";
 import { exceedsBrowserCap, MAX_ROW_HEIGHT_PX, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataWriteContext } from "./data-write";
-import { createDetailRows, type DetailAt, type DetailRowsState } from "./detail-rows";
+import type { DetailAt, DetailRowsState } from "./detail-rows";
+import { createNoDetailRows } from "./feature-slots";
 import { sampleDiffers } from "./row-samples";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -41,7 +42,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   // Checked at creation only: turning renderDetail off later is valid.
   if (process.env.NODE_ENV !== "production" && ignored) warnOnce("detail without renderDetail", () => `without renderDetail the grid shows no detail row and ignores ${ignored}. Pass renderDetail, or remove ${ignored}.`);
   let fn: GetRowHeight | undefined = init.getRowHeight;
-  const detail = (init.detail?.createDetailRows ?? createDetailRows)(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX);
+  const detail = init.detail ? init.detail.createDetailRows(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX) : createNoDetailRows();
   let rowHeight = resolveRowHeight(undefined, undefined);
   let heights: Float64Array | null = null;
   let readFrom: readonly unknown[] = [];

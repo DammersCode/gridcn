@@ -6,7 +6,7 @@ import { makeFilterPredicate } from "../sort-filter/incremental-view-index";
 import { fullViewOf, textAccessorFor, viewSorts } from "./compute";
 import { groupKeyOf, groupKeyText } from "./group-state";
 import { aggregateSpecs, warnGroupOnce } from "./group-view";
-import { parentIdOf, treeFeatureOf, treeLeavesOf } from "./tree-slot";
+import { parentIdOf, treeFeatureOf, treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState, UpdateCellsReorder } from "./types";
 import { registerGroupLayout } from "./view-rows";
 

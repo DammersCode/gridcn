@@ -6,6 +6,7 @@ import { OverlayRect } from "../overlay-rect";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { gridElement, rowAt, settle } from "./scroll-origin.test-helper";
 import { DETAIL, ROW, all, boxFrom, expectClearOfDetails, frame, pinnedColumns, toggleDetails } from "./detail-overlay.test-helper";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const renderDetail = ({ rowId }: { rowId: string }) => <div data-detail-content={rowId}>Detail {rowId}</div>;
@@ -14,7 +15,7 @@ async function mount({ rtl = false, rowCount = 40, plugins }: { rtl?: boolean; r
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   await render(
     <div style={{ height: 400, width: 800 }}>
-      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={pinnedColumns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={renderDetail} direction={rtl ? "rtl" : "ltr"} plugins={plugins} className="h-100" />
+      <DataGrid ref={apiRef} data={makeRows(rowCount)} columns={pinnedColumns} getRowId={(r) => r.id} detailHeight={DETAIL} detail={detailRows} renderDetail={renderDetail} direction={rtl ? "rtl" : "ltr"} plugins={plugins} className="h-100" />
     </div>,
   );
   await expect.element(page.getByRole("grid")).toBeInTheDocument();

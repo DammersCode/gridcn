@@ -14,10 +14,11 @@ An order has line items, and a ticket has a history. `renderDetail` returns the 
 
 ## Show a detail row [#show-detail]
 
-Set `renderDetail` and `detailHeight`. Each row then shows a toggle in the toggle column. This grid shows the lines of each order:
+Set `detail={detailRows}`, `renderDetail`, and `detailHeight`. Each row then shows a toggle. This grid shows the lines of each order:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { detailRows } from "@/components/data-grid/detail-rows";
 
 type Order = { id: string; customer: string; lines: string[] };
 
@@ -45,6 +46,7 @@ export function Orders({ orders }: { orders: Order[] }) {
       defaultData={orders}
       columns={columns}
       getRowId={getRowId}
+      detail={detailRows}
       renderDetail={renderDetail}
       detailHeight={detailHeight}
     />
@@ -68,6 +70,7 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 
 | Prop | Type | Default |
 |---|---|---|
+| `detail` | `detailRows` | None |
 | `renderDetail` | `(ctx: { row, rowId, viewRowIndex, close }) => ReactNode` | None: no detail rows |
 | `detailHeight` | `number \| (row, dataRowIndex) => number` | `240` |
 | `hasDetail` | `(row) => boolean` | Every loaded data row |
@@ -135,7 +138,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 
 `renderDetail` runs in the browser on the loaded rows. The request and the answer do not change. To load detail content from your server, fetch it inside your [detail component](/docs/recipes-custom-code/edit-load-detail-rows#load).
 
-- With [server pagination](/docs/server-pagination/load-rows-page), a row opens again on the return of its page.
+- With [server pagination](/docs/server-pagination/load-rows-page), a row opens again when its page returns.
 - In [scroll mode](/docs/scroll-mode/load-rows-while-scrolling), an unloaded row has no detail row. Its open id stays until its block loads.
 - Server filters and `sortMode="server"` change nothing for detail rows.
 

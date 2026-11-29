@@ -6,6 +6,7 @@ import { makeRows, type Row } from "@/registry/default/blocks/data-grid/test/per
 import { settle } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
 import { DETAIL, ROW, all, boxFrom, expectClearOfDetails, pinnedColumns, toggleDetails } from "@/registry/default/blocks/data-grid/test/detail-overlay.test-helper";
 import { useDataGridComments } from "../data-grid-comments";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const apiRef: { current: DataGridApi<Row> | null } = { current: null };
@@ -14,7 +15,7 @@ const comment = (id: string, columnId: string) => ({ id, rowId: "row-2", columnI
 function Harness() {
   const { plugin } = useDataGridComments({ defaultComments: [comment("a", "c3"), comment("b", "c7")] });
   return (
-    <DataGrid ref={apiRef} data={makeRows(40)} columns={pinnedColumns} getRowId={(r) => r.id} detailHeight={DETAIL} renderDetail={({ rowId }) => <div>Detail {rowId}</div>} plugins={[plugin]} className="h-100" />
+    <DataGrid ref={apiRef} data={makeRows(40)} columns={pinnedColumns} getRowId={(r) => r.id} detailHeight={DETAIL} detail={detailRows} renderDetail={({ rowId }) => <div>Detail {rowId}</div>} plugins={[plugin]} className="h-100" />
   );
 }
 

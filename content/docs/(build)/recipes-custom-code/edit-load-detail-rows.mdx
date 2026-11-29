@@ -116,6 +116,7 @@ A nested grid in a detail row has its own store. With `defaultData`, its edits s
 
 import { useCallback, useState } from "react";
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { detailRows } from "@/components/data-grid/detail-rows";
 
 type Line = { id: string; product: string; quantity: number };
 type Order = { id: string; customer: string; lines: readonly Line[] };
@@ -123,7 +124,6 @@ type Order = { id: string; customer: string; lines: readonly Line[] };
 const columns = defineColumns<Order>()([
   { id: "customer", header: "Customer", accessorKey: "customer" },
 ]);
-
 const lineColumns = defineColumns<Line>()([
   { id: "product", header: "Product", accessorKey: "product" },
   { id: "quantity", header: "Qty", accessorKey: "quantity", type: "number" },
@@ -135,7 +135,6 @@ const detailHeight = (order: Order) => 36 * (order.lines.length + 1);
 
 export function Orders({ initial }: { initial: Order[] }) {
   const [orders, setOrders] = useState<readonly Order[]>(initial);
-
   const renderDetail = useCallback(
     ({ row }: { row: Order }) => (
       <DataGrid
@@ -161,6 +160,7 @@ export function Orders({ initial }: { initial: Order[] }) {
       columns={columns}
       getRowId={getRowId}
       onDataChange={setOrders}
+      detail={detailRows}
       renderDetail={renderDetail}
       detailHeight={detailHeight}
     />

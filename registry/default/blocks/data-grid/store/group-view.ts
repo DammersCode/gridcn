@@ -10,8 +10,8 @@ import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { buildServerGroupView } from "./server-group-view";
 import type { ServerTreeInput } from "./server-tree-view";
-import { treeOps, type TreeViewFeature } from "./tree-ops";
-import { registerTreeView } from "./tree-slot";
+import type { TreeViewFeature } from "./tree-ops";
+import { registerTreeView } from "./feature-slots";
 import type { TreeInput } from "./tree-view-dispatch";
 import { groupLayoutOfView, registerGroupLayout } from "./view-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -60,8 +60,8 @@ export function groupModeOf(props: { groupMode?: "client" | "server" | undefined
 export function groupingOf(s: GroupingState): GroupingInput | null {
   if (s.groupBy.length === 0) {
     if (process.env.NODE_ENV !== "production" && s.pivotColumnIds.length > 0) warnerOf(s.dataWrite)("pivot without groupBy", "pivot needs groupBy: the grid ignores the pivot until groupBy names a column");
-    if (!s.getParentId) return null;
-    const treeFeature = s.tree ?? treeOps;
+    const treeFeature = s.tree;
+    if (!s.getParentId || !treeFeature) return null;
     const grouping = treeFeature.treeGroupingOf(s, warnerOf(s.dataWrite));
     return grouping && { ...grouping, treeFeature };
   }
@@ -159,9 +159,9 @@ type GroupedViewArgs = {
 /** The full view of a grouped or tree grid with its hierarchy registered; `null` leaves the rows flat. */
 export function computeGroupedView(args: GroupedViewArgs): number[] | null {
   const { grouping } = args;
-  const treeFeature = grouping.treeFeature ?? treeOps;
-  if (grouping.tree) return registerTreeView(treeFeature.computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.expanded, grouping.tree), treeFeature);
-  if (grouping.serverTree) return registerTreeView(treeFeature.computeServerTreeView(args.data, grouping.serverTree), treeFeature);
+  const { treeFeature } = grouping;
+  if (treeFeature && grouping.tree) return registerTreeView(treeFeature.computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.expanded, grouping.tree), treeFeature);
+  if (treeFeature && grouping.serverTree) return registerTreeView(treeFeature.computeServerTreeView(args.data, grouping.serverTree), treeFeature);
   const grouped = groupedViewOf(args);
   if (grouped) registerGroupLayout(grouped.viewIndex, grouped.layout);
   return grouped?.viewIndex ?? null;

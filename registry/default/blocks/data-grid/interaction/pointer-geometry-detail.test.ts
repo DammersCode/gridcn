@@ -5,6 +5,7 @@ import type { InternalSyncProps } from "../store/types";
 import { variableGeometry } from "../virtualization/row-geometry";
 import { dispatchGridAction } from "./dispatch-grid-action";
 import { pointerToCell, pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 const HEADER = 36;
 // Row 1 has an open 100 px detail row: data parts at 0-36, 36-72, 172-208, 208-244.
@@ -68,7 +69,7 @@ describe("pointer geometry with an open detail row", () => {
         columns: [{ id: "n", header: "N", accessorKey: "n" }],
         getRowId: (row: unknown) => (row as { id: string }).id,
         defaultData: Array.from({ length: 60 }, (_, n) => ({ id: `r${n}`, n })),
-        renderDetail: () => null,
+        detail: detailRows, renderDetail: () => null,
         ...props,
       } as unknown as InternalSyncProps);
       getInternalActions(store)._setRowHeight(rowHeight);

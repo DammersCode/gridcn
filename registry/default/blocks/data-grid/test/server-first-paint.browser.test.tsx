@@ -8,6 +8,7 @@ import { DataGrid } from "../data-grid";
 import DataGridMasterDetailDemo from "@/registry/default/examples/data-grid-master-detail-demo";
 import DataGridTreeDataDemo from "@/registry/default/examples/data-grid-tree-data-demo";
 import DataGridI18nDemo from "@/registry/default/examples/data-grid-i18n-demo";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; kind: string; size: number; owner: string };
@@ -99,7 +100,7 @@ const grid = (columns: readonly ColumnDef<Row, unknown>[], extra: { dir?: "rtl";
       className={extra.className ?? "h-[300px]"}
       rowMarkers={extra.rowMarkers}
       {...(extra.detail && {
-        renderDetail: ({ row }: { row: Row }): ReactNode => (
+        detail: detailRows, renderDetail: ({ row }: { row: Row }): ReactNode => (
           <div className="p-3">
             <p>Lines of {row.name}</p>
             <DataGrid aria-label={`Lines of ${row.name}`} data={rows.slice(0, 2)} columns={nestedColumns} getRowId={getRowId} className="h-[110px]" />
