@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { ColumnDef } from "./types";
+import type { ColumnDef, Method } from "./types";
 import type { AnyColumnDef } from "./store/types";
 import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, FilterSpec, FilterValue } from "./filter-spec";
 
@@ -76,22 +76,22 @@ export type FilterValueInputProps = {
  * component that renders for every operator with a value. `ColumnDef.filter` takes the same shape
  * and wins per member.
  */
-export type CellTypeFilter = {
+export type CellTypeFilter<TOptions = unknown> = {
   operators?: readonly (BuiltInFilterOperator | CustomFilterOperator)[] | undefined;
-  match?: ((value: unknown, filter: FilterSpec, options?: unknown) => boolean) | undefined;
+  match?: Method<(value: unknown, filter: FilterSpec, options?: TOptions) => boolean> | undefined;
   compare?: ((text: string, bound: string) => number) | undefined;
   valueInput?: CellTypeValueInput | ComponentType<FilterValueInputProps> | undefined;
   /** The built-in text and set operators, and the header filter's value list, respect letter case. Default `false`. */
   matchCase?: boolean | undefined;
   /**
-   * The set values one cell holds, for the header filter and the `isAnyOf` value list: the list counts each entry once per row,
+   * The set values one cell holds (from its raw value and the column `options`), for the header filter and the `isAnyOf` value list: the list counts each entry once per row,
    * and an empty result counts as a blank. Entries sort by `filter.compare` over their `value`, else by `label`. With
    * `setValues`, the header filter writes `isAnyOf` when the column allows it, else `isNoneOf`; it keeps an `isNoneOf` row of the column as `isNoneOf`,
    * several set rows keep their operator, and it writes nothing until a value is toggled. Declare `filter.match` for `isAnyOf` and `isNoneOf` beside it: the built-in set
    * match reads the whole cell text.
    */
-  setValues?: ((value: unknown, options: unknown) => readonly FilterValue[]) | undefined;
+  setValues?: Method<(value: unknown, options: TOptions | undefined) => readonly FilterValue[]> | undefined;
 };
 
 /** The filter capabilities of one column: the shape of {@link CellTypeFilter}. */
-export type ColumnFilter = CellTypeFilter;
+export type ColumnFilter<TOptions = unknown> = CellTypeFilter<TOptions>;

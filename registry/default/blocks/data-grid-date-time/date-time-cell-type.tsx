@@ -57,12 +57,11 @@ export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions>
   filter: {
     operators: DATE_TIME_OPERATORS,
     valueInput: "date",
-    match: (value, filter, options) => filterTest(filter, zoneOf(options as DateTimeOptions | undefined))(value),
+    match: (value, filter, options) => filterTest(filter, zoneOf(options))(value),
     compare: compareText,
     setValues: (value, options) => {
-      const columnOptions = options as DateTimeOptions | undefined;
-      const day = dayOf(value, zoneOf(columnOptions));
-      return day === null ? [] : [{ value: day, label: dayLabel(day, columnOptions?.locale ?? "en-US") }];
+      const day = dayOf(value, zoneOf(options));
+      return day === null ? [] : [{ value: day, label: dayLabel(day, options?.locale ?? "en-US") }];
     },
   },
 };

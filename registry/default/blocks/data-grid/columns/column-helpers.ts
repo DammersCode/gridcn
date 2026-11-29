@@ -1,5 +1,5 @@
 import { isPromise, refusePromise } from "../store/async-gate";
-import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef } from "../types";
+import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef, ColumnFilter } from "../types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -22,12 +22,13 @@ export type KeysMatching<T, V> = {
  */
 export type TypedColumnDef<TData, K extends CellTypeKey> = Omit<
   ColumnDef<TData, CellValueOf<K>>,
-  "type" | "options" | "accessorKey"
+  "type" | "options" | "accessorKey" | "filter"
 > & {
   // `type` must be required for non-text branches, else an untyped column literal
   // structurally matches every branch of AnyTypedColumn (and defaults to "text" at runtime).
   type: K;
   options?: CellOptionsOf<K> | undefined;
+  filter?: ColumnFilter<CellOptionsOf<K>> | undefined;
   accessorKey?: KeysMatching<TData, CellValueOf<K>> | undefined;
 };
 
@@ -42,10 +43,11 @@ export type ExtraCellTypes = Record<string, CellType<any, any, any>>;
 /** A column of the custom cell type named `K` in `TExtra`: `options` and the accessor follow that type's options and value. */
 export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends keyof TExtra & string> = Omit<
   ColumnDef<TData, ExtraValueOf<TExtra[K]>>,
-  "type" | "options" | "accessorKey"
+  "type" | "options" | "accessorKey" | "filter"
 > & {
   type: K;
   options?: ExtraOptionsOf<TExtra[K]> | undefined;
+  filter?: ColumnFilter<ExtraOptionsOf<TExtra[K]>> | undefined;
   accessorKey?: KeysMatching<TData, ExtraValueOf<TExtra[K]>> | undefined;
 };
 
