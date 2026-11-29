@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Fails when registry source imports another item outside its block-root barrel, or when the core imports an add-on.
+// Fails when registry source imports another item outside its block-root barrel, when the core imports an add-on, or when a server-safe entry reaches a directive or a client package.
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isTestFile } from "./_lib.mjs";
+import { serverClosure } from "./server-closure.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -48,8 +49,22 @@ for (const file of walk(BLOCKS_ROOT)) {
   });
 }
 
+const SERVER_SAFE_ENTRIES = [
+  "data-grid/data-grid-shared.ts",
+  "data-grid-server-query/data-grid-server-query-sdk.ts",
+  ...REGISTRY_BLOCK_ITEMS.filter((item) => item.startsWith("data-grid-server-query")).map((item) => `${item}/${item}.ts`),
+];
+const moduleState = new Set();
+for (const entry of SERVER_SAFE_ENTRIES) {
+  const { errors, state } = serverClosure(root, join(BLOCKS_ROOT, entry));
+  for (const error of errors) violations.push(`${error} (in the server-safe closure of ${entry})`);
+  for (const line of state) moduleState.add(line);
+}
+
 if (violations.length > 0) {
   console.error(`\nIMPORT BOUNDARY VIOLATIONS (${violations.length}):\n${violations.join("\n")}\n`);
   process.exit(1);
 }
-console.log("Import boundaries: no cross-item import outside block-root barrels; core imports no add-ons.");
+// Next.js loads a module once per layer, so each state below is separate on the server and in the browser.
+for (const line of moduleState) console.log(`server-safe closure, module-level state: ${line}`);
+console.log(`Import boundaries: no cross-item import outside block-root barrels; core imports no add-ons; ${SERVER_SAFE_ENTRIES.length} server-safe entries import no client module.`);
