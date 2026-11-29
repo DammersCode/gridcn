@@ -853,9 +853,9 @@
           "target": "components/data-grid/store/tree-shape.ts"
         },
         {
-          "path": "registry/default/blocks/data-grid/store/tree-slot.ts",
+          "path": "registry/default/blocks/data-grid/store/feature-slots.ts",
           "type": "registry:component",
-          "target": "components/data-grid/store/tree-slot.ts"
+          "target": "components/data-grid/store/feature-slots.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/store/tree-ops.ts",
@@ -866,11 +866,6 @@
           "path": "registry/default/blocks/data-grid/store/tree-announcements.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/tree-announcements.ts"
-        },
-        {
-          "path": "registry/default/blocks/data-grid/store/detail-slot.ts",
-          "type": "registry:component",
-          "target": "components/data-grid/store/detail-slot.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/rows/detail-cell-meta.ts",
