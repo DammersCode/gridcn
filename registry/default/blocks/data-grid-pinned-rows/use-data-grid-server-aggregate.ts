@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { serverSpecKey, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, isThenable, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitGridError, isThenable, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -69,14 +69,6 @@ function reportChange(onChange: (result: ServerAggregateResult) => void, result:
     if (isThenable(returned)) void returned.then(undefined, report);
   } catch (error) {
     report(error);
-  }
-}
-
-function notifyError(onError: ((error: unknown) => void) | undefined, error: unknown): void {
-  try {
-    onError?.(error);
-  } catch {
-    // a throwing consumer callback must not break the grid
   }
 }
 
@@ -155,7 +147,7 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
           if (controller.signal.aborted) return;
           setState((prev) => ({ ...prev, status: "error", error }));
           const { onError } = latest.current.options;
-          if (onError) notifyError(onError, error);
+          if (onError) callIsolated("useDataGridServerAggregate onError threw:", () => onError(error));
           else emitGridError(storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => setTick((t) => t + 1) });
         });
     };

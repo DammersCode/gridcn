@@ -8,6 +8,7 @@ import { getFocusCell, type DataGridActions, type DataGridStoreState } from "../
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isRowRangeLive, selectionIsCursorOnly } from "../selection/row-range-gesture";
 import { offersSetFilter } from "../cell-types/capabilities";
+import { callIsolated } from "../store/write-ack";
 import { warnDev } from "../is-dev";
 import { allRowsSelectedState } from "../store/hooks";
 import { apiHandleOf } from "../store/api";
@@ -100,7 +101,7 @@ export function dispatchGridAction(args: {
     };
     if (command.when?.(ctx) === false) return;
     preventDefault();
-    command.run(ctx);
+    callIsolated("a command threw:", () => command.run(ctx));
     return;
   }
 

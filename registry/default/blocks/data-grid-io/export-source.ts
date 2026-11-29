@@ -1,5 +1,5 @@
 import { getCellValue, type AnyColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
 import { displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -188,11 +188,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
         sliceStarted = performance.now();
       }
     }
-    try {
-      onProgress?.({ rowCount, byteCount });
-    } catch (error) {
-      if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onProgress threw", error);
-    }
+    if (onProgress) callIsolated("onProgress threw:", () => onProgress({ rowCount, byteCount }));
   };
 
   try {

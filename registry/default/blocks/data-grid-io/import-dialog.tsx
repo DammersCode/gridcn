@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, typ
 import { Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, emitGridError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, columnLabelText, emitGridError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
   DialogContent,
@@ -292,13 +292,8 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             setIsValidating(false);
             setMergeFailed(true);
             setMergeMessage(error instanceof Error && error.message !== "" ? error.message.slice(0, MAX_ERROR_MESSAGE_LENGTH) : null);
-            if (onImportError) {
-              try {
-                onImportError(error);
-              } catch (callbackError) {
-                if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImportError threw", callbackError);
-              }
-            } else {
+            if (onImportError) callIsolated("onImportError threw:", () => onImportError(error));
+            else {
               emitGridError(storeApi, { code: "import-failed", message: labels.io.importMergeFailed, error }, () => {
                 if (process.env.NODE_ENV !== "production" && onImport) console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
               });

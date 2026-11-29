@@ -166,11 +166,15 @@ describe("exportGrid with a source", () => {
     expect(await read()).toBe("");
   });
 
-  it("keeps exporting when onProgress throws", async () => {
+  it("keeps exporting when onProgress throws, and sends the throw to reportError", async () => {
     const read = captureDownload();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    await exportGrid(makeState(), { source: () => Promise.resolve([row("a")]), csvBom: false, onProgress: () => { throw new Error("ui"); } });
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("ui");
+    await exportGrid(makeState(), { source: () => Promise.resolve([row("a")]), csvBom: false, onProgress: () => { throw failure; } });
     expect(await read()).toBe("Name" + CRLF + "a");
+    expect(reportError).toHaveBeenCalledWith(failure);
+    vi.unstubAllGlobals();
   });
 
   it("downloads nothing from a loaded export whose signal aborted", async () => {

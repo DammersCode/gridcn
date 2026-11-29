@@ -23,6 +23,59 @@ afterEach(() => vi.restoreAllMocks());
 const warnSpy = () => vi.spyOn(console, "warn");
 const eventOf = (onError: ReturnType<typeof vi.fn>) => onError.mock.calls[0]![0] as GridErrorEvent;
 
+describe("a throw in an io callback of the app goes to reportError", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("in the onError prop of the export button", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    await render(
+      <DataGridProvider data={rows} columns={boomColumns} cellTypes={{ ...cellTypes, boom: boomType }} getRowId={(r) => r.id}>
+        <DataGridExportButton
+          formats={["csv"]}
+          onError={() => {
+            throw new Error("app failed");
+          }}
+        />
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Export" }));
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1));
+    expect(String(reportError.mock.calls[0]![0])).toContain("app failed");
+  });
+
+  it("in onImportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
+        <DataGridImportButton
+          createRow={(): Row => ({ id: "i0", name: "" })}
+          onImport={() => Promise.reject(new Error("offline"))}
+          onImportError={() => {
+            throw new Error("app failed");
+          }}
+        />
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    await userEvent.upload(input!, new File(["Name\nBob"], "people.csv", { type: "text/csv" }));
+    await expect.element(page.getByText("Bob")).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1));
+    expect(String(reportError.mock.calls[0]![0])).toContain("app failed");
+  });
+});
+
 describe("UI add-on failures reach the grid's onError", () => {
   it("export-failed replaces the dev warning, and retry exports again", async () => {
     const warn = warnSpy();

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -66,7 +66,7 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
         }
         if (tracked && current) setDone(labels.io.exportFailed);
         if (onError) {
-          onError(error, format);
+          callIsolated("DataGridExportButton onError threw:", () => onError(error, format));
           return;
         }
         emitGridError(storeApi, { code: "export-failed", message: labels.io.exportFailed, error, retry: () => runExport(format, all) }, () => {
