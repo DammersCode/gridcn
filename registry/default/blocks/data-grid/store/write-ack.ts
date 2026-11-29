@@ -40,13 +40,17 @@ export function reportCallbackError(message: string, error: unknown): void {
 
 const reportedKeys = new WeakMap<object, Set<string>>();
 
-/** {@link reportCallbackError} once per `scope` (a grid, a column, a hook) and `key`, for a callback that runs per row, cell, or render. */
+/**
+ * {@link reportCallbackError} once per `scope` (a grid, a column, a hook) and `key`, for a callback that runs per row, cell, or render.
+ * The report waits for a microtask, so a throw during a render never reaches `reportError` inside it; a server render prints a console error.
+ */
 export function reportCallbackErrorOnce(scope: object, key: string, message: string, error: unknown): void {
   let keys = reportedKeys.get(scope);
   if (!keys) reportedKeys.set(scope, (keys = new Set()));
   if (keys.has(key)) return;
   keys.add(key);
-  reportCallbackError(message, error);
+  if (typeof window === "undefined") console.error(`[data-grid] ${message}`, error);
+  else queueMicrotask(() => reportCallbackError(message, error));
 }
 
 /** Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}. */

@@ -17,7 +17,7 @@ const columns = [{ id: "name", header: "Name", accessorKey: "name" }] as AnyColu
 const sorts = [{ columnId: "name", direction: "asc" as const }];
 const getRowId = (row: unknown) => (row as Row).id;
 const tree = { getParentId: (row: unknown) => (row as Row).parent, getRowId, rowIndexCache: createRowIndexCache(), filterActive: false, warn: () => {} };
-const grouping = { groupBy: [], expanded: EXPANDED, tree, treeFeature: treeData };
+const grouping = { groupBy: [], expanded: EXPANDED, warn: () => {}, tree, treeFeature: treeData };
 
 describe("the store's tree view at 100k rows, 10k parents", () => {
   // Measured inside each test, so a core switch between collection and the test does not skew the reference.

@@ -967,7 +967,7 @@ describe("command keys", () => {
 
 describe("plugin cellMenuItems", () => {
   const ctx = { rowId: "a", viewRowIndex: 0, columnId: "x", targetRowIds: ["a"], actions: {} as never };
-  it("resolves in plugin order and isolates a throwing plugin", () => {
+  it("resolves in plugin order and isolates a throwing plugin", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const list = [
       { name: "a", cellMenuItems: () => [{ id: "a-item", label: "A" }] },
@@ -976,17 +976,22 @@ describe("plugin cellMenuItems", () => {
     ];
     const items = pluginCellMenuItems(resolvePluginsList(list, {}, vi.fn()), ctx);
     expect(items.map((item) => item.id)).toEqual(["a-item", "c-item"]);
+    await Promise.resolve();
     expect(error).toHaveBeenCalledTimes(1);
     error.mockRestore();
   });
 
-  it("sends the throw of a plugin to reportError", () => {
+  it("sends the first throw of a plugin to reportError after the render that resolves the items", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const failure = new Error("boom");
     const list = [{ name: "b", cellMenuItems: () => { throw failure; } }];
-    expect(pluginCellMenuItems(resolvePluginsList(list, {}, vi.fn()), ctx)).toEqual([]);
-    expect(reportError).toHaveBeenCalledWith(failure);
+    const plugins = resolvePluginsList(list, {}, vi.fn());
+    expect(pluginCellMenuItems(plugins, ctx)).toEqual([]);
+    pluginCellMenuItems(plugins, ctx);
+    expect(reportError).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[failure]]);
     vi.unstubAllGlobals();
   });
 });

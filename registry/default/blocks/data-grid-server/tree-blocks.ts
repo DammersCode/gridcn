@@ -1,4 +1,4 @@
-import { type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { reportCallbackErrorOnce, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { GroupList, GroupStore } from "./group-lists";
 import { checkTreeShift, clearKeptElsewhere, landTreeAnswer } from "./tree-lists";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -23,5 +23,13 @@ export function landTreeBlock<TData>(store: GroupStore<TData>, list: GroupList<T
   landTreeAnswer(store, list, answer);
   if (list.id === "") store.leafCount = list.count;
   if (process.env.NODE_ENV === "production" || !getParentId) return;
-  if (rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent. Answer with the children of tree.parentId only, or fix getParentId");
+  const parentOf = (row: TData, index: number): string | null | undefined => {
+    try {
+      return getParentId(row, index);
+    } catch (error) {
+      reportCallbackErrorOnce(warn, "getParentId", "getParentId threw, so the row is filed under the requested parent:", error);
+      return list.parentId;
+    }
+  };
+  if (rows.some((row, index) => row !== undefined && (parentOf(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent. Answer with the children of tree.parentId only, or fix getParentId");
 }

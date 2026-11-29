@@ -77,15 +77,19 @@ const HOOK_FAILED = Symbol("hookFailed");
 
 /**
  * Runs a consumer parse hook (`processCellFromClipboard`, `processCellFromText`) for one cell. A sync throw or a
- * rejected promise rejects that cell like unparseable text and the batch goes on; the first one per `scope` goes to `reportError`.
- * Settle async values with {@link settleHookFailure}.
+ * rejected promise rejects that cell like unparseable text and the batch goes on; the first one per `scope` goes to `reportError`,
+ * unless `aborted` says the run was cancelled before the promise settled. Settle async values with {@link settleHookFailure}.
  */
-export function parseWithHook(hookName: string, run: () => unknown, validate: CellValidate, scope: object): ParsedCellText {
+export function parseWithHook(hookName: string, run: () => unknown, validate: CellValidate, scope: object, aborted?: () => boolean): ParsedCellText {
   const fail = (error: unknown) => reportCallbackErrorOnce(scope, hookName, `${hookName} threw for a cell, so that cell is rejected:`, error);
   try {
     const value = run();
     if (!isThenable(value)) return { value, validate };
-    return { value: Promise.resolve(value).then(undefined, (error: unknown) => (fail(error), HOOK_FAILED)), validate };
+    const settled = Promise.resolve(value).then(undefined, (error: unknown) => {
+      if (!aborted?.()) fail(error);
+      return HOOK_FAILED;
+    });
+    return { value: settled, validate };
   } catch (error) {
     if (error instanceof UnparseableTextError) return { value: undefined, validate: rejectionOf(error) };
     fail(error);

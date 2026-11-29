@@ -179,7 +179,7 @@ export function writeThenEmit(
   }
 }
 
-/** Runs a store listener's consumer callback; a throw logs, since a throw inside a store listener skips the store's other listeners. */
+/** Runs a store listener's consumer callback; a throw goes to `reportError`, since a throw inside a store listener skips the store's other listeners. */
 export function emitFromListener(label: string, emit: () => unknown): void {
   callIsolated(`${label} threw:`, emit);
 }

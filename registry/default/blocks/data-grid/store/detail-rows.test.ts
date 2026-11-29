@@ -117,7 +117,7 @@ describe("detail rows in the store", () => {
     expect(missed).toEqual([]);
   });
 
-  it("gives a row whose hasDetail throws no detail row and reports the first throw of the grid", () => {
+  it("gives a row whose hasDetail throws no detail row and reports the first throw of the grid", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const boom = new Error("has boom");
@@ -131,10 +131,11 @@ describe("detail rows in the store", () => {
     grid.actions().setDetailExpanded(EXPANDED);
     expect(grid.actions()._detailAt(1)).toBeNull();
     expect(grid.actions()._hasDetail(grid.state().data[1])).toBe(false);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
-  it("gives a detail row whose detailHeight throws the default height and reports the first throw of the grid", () => {
+  it("gives a detail row whose detailHeight throws the default height and reports the first throw of the grid", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const boom = new Error("height boom");
@@ -146,6 +147,7 @@ describe("detail rows in the store", () => {
     expect(detailsOf(grid.state())).toEqual([0, DEFAULT_DETAIL_HEIGHT_PX, 0, 0, 0, 0]);
     grid.actions().toggleDetail("r2");
     expect(grid.actions()._detailAt(1)?.height).toBe(DEFAULT_DETAIL_HEIGHT_PX);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
