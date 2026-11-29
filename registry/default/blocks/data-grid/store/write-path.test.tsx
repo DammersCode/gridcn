@@ -312,6 +312,51 @@ describe("the delete gate", () => {
   });
 });
 
+describe("a synchronous throw of a gate the grid does not catch", () => {
+  it("createRow and duplicateRow throw to the caller, write nothing, report no skip, and the next call works", () => {
+    const onRowActionSkipped = vi.fn();
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    let fail = true;
+    const m = mount({
+      onRowActionSkipped,
+      createRow: (index) => {
+        if (fail) throw new Error("create");
+        return { id: `n${index}`, name: "N" };
+      },
+      duplicateRow: (row) => {
+        if (fail) throw new Error("duplicate");
+        return { ...row, id: `${row.id}2` };
+      },
+    });
+    expect(() => m.state().actions.insertRow(0, "below")).toThrow("create");
+    expect(() => m.state().actions.duplicateRowsAt(viewIndexes([0]))).toThrow("duplicate");
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(onRowActionSkipped).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
+    fail = false;
+    act(() => void m.state().actions.insertRow(0, "below"));
+    act(() => void m.state().actions.duplicateRowsAt(viewIndexes([0])));
+    expect(m.ids()).toEqual(["a", "a2", "n1", "b", "c"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("onBeforeEditStart throws to the caller of startEditing, opens no editor, and the next call works", () => {
+    let fail = true;
+    const m = mount({
+      onBeforeEditStart: () => {
+        if (fail) throw new Error("gate");
+        return true;
+      },
+    });
+    expect(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" })).toThrow("gate");
+    expect(m.state().editing).toBeNull();
+    fail = false;
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
+    expect(m.state().editing).not.toBeNull();
+  });
+});
+
 describe("applyCellUpdates with an async schema", () => {
   it("defers the write by one tick and applies it after the schema settles", async () => {
     const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } } as never }];

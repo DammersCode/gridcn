@@ -499,6 +499,25 @@ describe("useFillHandle staleness guard — async fill held against a real store
     });
   });
 
+  it("a synchronous throw of processFill throws to the caller, writes nothing, and the next fill works", () => {
+    const onDataChange = vi.fn();
+    let fail = true;
+    const plainColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(plainColumns, { onDataChange }), ({ cells }) => {
+      if (fail) throw new Error("fill");
+      return cells;
+    });
+
+    expect(() => result.current.fill.fillDown()).toThrow("fill");
+    expect(onDataChange).not.toHaveBeenCalled();
+    fail = false;
+    act(() => result.current.fill.fillDown());
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects a fill value through the cell type's validate when the column declares none", () => {
     const onValidationError = vi.fn();
     const typedColumns: readonly ColumnDef<Row, unknown>[] = [

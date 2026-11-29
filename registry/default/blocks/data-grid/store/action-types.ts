@@ -26,7 +26,7 @@ export type DeleteRowsOptions = {
   source?: "row-operation" | "stream" | undefined;
 };
 
-/** Why a row action did nothing: the grid is read-only, a target row is unloaded, the factory prop is missing, an `onBeforeDeleteRows`, `createRow`, or `duplicateRow` gate returned `false` (`"gate-declined"`) or threw or rejected (`"gate-threw"`), or no row matched. `"server-held"` marks a row action refused while the server hook holds the rows of the previous spec. `"group-row"` marks an insert or duplicate refused on a group row, and `"server-groups"` any row operation refused while the server lays out the groups. `"view-ordered"` marks a row move refused because an active sort (client or server) or client filter owns the row order, and `"disabled"` a row move shortcut without a reorder `rowMarkers` mode. `"all-matching"` and `"hidden-rows-only"` mark a key or menu row action refused because the checked rows are not in the grid: every matching row is checked, or every checked row is outside the view. */
+/** Why a row action did nothing: the grid is read-only, a target row is unloaded, the factory prop is missing, `onBeforeDeleteRows` returned `false` (`"gate-declined"`), `onBeforeDeleteRows` threw or rejected, or a `createRow` or `duplicateRow` promise rejected (`"gate-threw"`), or no row matched. `"server-held"` marks a row action refused while the server hook holds the rows of the previous spec. `"group-row"` marks an insert or duplicate refused on a group row, and `"server-groups"` any row operation refused while the server lays out the groups. `"view-ordered"` marks a row move refused because an active sort (client or server) or client filter owns the row order, and `"disabled"` a row move shortcut without a reorder `rowMarkers` mode. `"all-matching"` and `"hidden-rows-only"` mark a key or menu row action refused because the checked rows are not in the grid: every matching row is checked, or every checked row is outside the view. */
 export type RowActionSkipReason = "readOnly" | "unloaded-rows" | "server-held" | "no-factory" | "gate-declined" | "gate-threw" | "nothing-to-do" | "view-ordered" | "group-row" | "server-groups" | "disabled" | "all-matching" | "hidden-rows-only";
 
 /** What `deleteRows`, `deleteRowsAt`, `insertRow(s)`, `duplicateRows`, and `duplicateRowsAt` return: `ok` once the action ran or an async gate started, else the reason it did nothing. */
@@ -273,7 +273,7 @@ export type DataGridActions = {
    * row-id-based `insert` operation per row - a single undo entry. Does nothing and returns a skip reason:
    * `"readOnly"`, `"no-factory"` (no `createRow`, dev-warned), `"nothing-to-do"` (`count` is not a positive
    * integer), `"unloaded-rows"` (the target row is not loaded yet in scroll mode), or `"server-held"` (the server hook holds the rows of the previous spec). A new insert aborts a
-   * pending `createRow` promise (`onGateAborted` reason `"superseded"`); a rejected promise reports `"gate-threw"`.
+   * pending `createRow` promise (`onGateAborted` reason `"superseded"`); a rejected promise reports `"gate-threw"`. A throw of `createRow` throws out of this call.
    */
   insertRows(viewRowIndex: number, count: number, position?: "above" | "below"): RowActionResult;
   /** View-index variant of {@link DataGridActions.deleteRows}: deletes the rows at `viewRowIndexes` as one `{source: 'row-operation'}` DataChange with row-id-based `delete` operations. */
@@ -294,7 +294,7 @@ export type DataGridActions = {
    * source row, as one `{source: 'row-operation'}` DataChange with row-id-based `insert` operations. Returns
    * `"no-factory"` (dev-warned) when the `duplicateRow` prop is absent — required so
    * every duplicated row gets a distinct id, never colliding with its source's React key — and
-   * `"readOnly"`, `"unloaded-rows"`, `"server-held"`, or `"nothing-to-do"` when it does nothing else. A new duplicate aborts a pending `duplicateRow` promise (`"superseded"`).
+   * `"readOnly"`, `"unloaded-rows"`, `"server-held"`, or `"nothing-to-do"` when it does nothing else. A new duplicate aborts a pending `duplicateRow` promise (`"superseded"`). A throw of `duplicateRow` throws out of this call.
    */
   duplicateRowsAt(viewRowIndexes: readonly number[]): RowActionResult;
   /**

@@ -133,7 +133,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * `insertRow`/`duplicateRows`/delete or on consumer `data` replacement. A promise does not hold the write:
    * its verdict merges into `cellErrors` when it settles. A newer verdict for the same row
    * supersedes a pending one, and a verdict for a row that is gone is dropped. A
-   * rejection adds no error. `signal` aborts when a newer run for the same row supersedes this one,
+   * throw or a rejection adds no cell error. `signal` aborts when a newer run for the same row supersedes this one,
    * when the row is gone, and when the grid unmounts; an aborted verdict is dropped. An id swap
    * (`replaceRowId`) cancels a pending verdict of the row and runs `validateRow` again for the swapped row.
    */
@@ -236,7 +236,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * Runs before every row delete the grid starts: the Delete rows shortcut, the context-menu
    * item, and `actions.deleteRows` / `deleteRowsAt` (except `deleteRows` with `source: "stream"`). `rowIds` are the rows that go; `hiddenCount`
    * counts the hidden checked rows that stay. Return `false` (or a promise of `false`) to cancel.
-   * A pending promise blocks a second delete. A throw or a rejection cancels. `signal` aborts when
+   * A newer delete aborts a pending one (`"superseded"`) and runs instead. A throw or a rejection cancels. `signal` aborts when
    * the grid goes read-only, the rows or the checked rows change, or the grid unmounts; an aborted
    * result is dropped.
    */
@@ -272,8 +272,8 @@ export type DataGridSyncProps<TData = unknown> = {
    * Builds a new row for `insertRow` (`index` is the data index at request time); absent makes `insertRow` a dev-warning no-op (duplicateRows/deleteRows don't need it).
    * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side.
    * In a tree, `ctx.parentId` is the anchor's parent id (null when the anchor shows at the top and outside a tree): a new row with that parent lands next to the anchor among its siblings.
-   * A promise holds the insert until every row settles; a pending promise blocks a second insert
-   * and a rejection cancels it. `signal` aborts when the grid goes read-only, the row the insert
+   * A promise holds the insert until every row settles; a newer insert aborts a pending one (`"superseded"`)
+   * and a rejection cancels it. A throw reaches the caller of the insert. `signal` aborts when the grid goes read-only, the row the insert
    * was anchored to is gone, or the grid unmounts; an aborted result is dropped.
    */
   createRow?: ((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null }) => TData | Promise<TData>) | undefined;
@@ -282,8 +282,8 @@ export type DataGridSyncProps<TData = unknown> = {
    * source row and its new data index, returns the row to insert (with a distinct id, e.g. a fresh
    * UUID, so the copy's `getRowId()` never collides with its source's React key). Absent makes
    * `duplicateRows` a dev-warning no-op — mirrors `createRow`/`insertRow`. A promise holds the
-   * duplicate until every copy settles; a pending promise blocks a second duplicate and a
-   * rejection cancels it. `signal` aborts when the grid goes read-only, every source row is gone,
+   * duplicate until every copy settles; a newer duplicate aborts a pending one (`"superseded"`) and a
+   * rejection cancels it. A throw reaches the caller of the duplicate. `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.
    */
   duplicateRow?: ((row: TData, index: number, ctx: GateContext) => TData | Promise<TData>) | undefined;
@@ -487,7 +487,7 @@ export type DataGridSyncProps<TData = unknown> = {
     * then makes no state change at all (no session, no active cell move). A checkbox cell opens no editor;
     * the veto holds or blocks its toggle instead. A promise holds the editor: it opens when
     * the promise settles, unless the promise is `false`, the user moved to another cell, or the
-    * grid went read-only. A pending promise ignores a second edit start, so keys typed meanwhile add no text. A rejection cancels.
+    * grid went read-only. A newer edit start aborts a pending one (`"superseded"`). A rejection cancels, and a throw reaches the caller of the edit start.
     * `signal` aborts when the active cell moves to another cell, the edit is cancelled (Escape), the grid
     * goes read-only, or the grid unmounts; an aborted result is dropped.
     */

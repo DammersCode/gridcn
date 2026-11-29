@@ -140,6 +140,18 @@ describe("resolveSaveConflict", () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
+  it("a rejecting resolver falls back to the server's row and goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const m = mount(() => Promise.resolve(refuse()), { resolveSaveConflict: () => Promise.reject(boom) });
+    m.edit("a", "name", "X");
+    await flush();
+    expect(m.row("a")).toEqual(theirs);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+  });
+
   it("an async resolver keeps the row saving until it answers", async () => {
     const answer = deferred<SaveResolution<Row>>();
     const m = mount(() => Promise.resolve(refuse()), { resolveSaveConflict: () => answer.promise });
