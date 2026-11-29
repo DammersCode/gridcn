@@ -123,13 +123,13 @@ A function that the grid calls for each row, cell, or render reports only its fi
 | `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No | `grid.saveRejected` |
 | `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No | `grid.saveRejected` |
 | `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes | `views.loadFailed`, `views.saveFailed` |
-| `comments-fetch-failed` | `fetchComments` fails | `onFetchError` | Yes | `comments.loadFailed` |
+| `comments-load-failed` | `fetchComments` fails | `onFetchError` | Yes | `comments.loadFailed` |
 | `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No | The `labels.error` of the lookup column options |
 | `import-failed` | `onImport` of the import dialog rejects, or `checkImport` fails | `onImportError`, for `onImport` only | No | `io.importMergeFailed`, `io.checkFailed` |
 | `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes | `io.exportFailed` |
 | `print-failed` | A print of `DataGridPrintButton` fails | None | Yes | `io.printFailed` |
 | `aggregate-failed` | `fetchAggregates` of `useDataGridServerAggregate` or of a `serverAggregateRow` fails | The `onError` option of the hook or the row | Yes | `grid.aggregateFailed` |
-| `filter-values-failed` | `fetchFilterValues` rejects or answers without a `values` array | None | No | `toolbar.headerFilterError` |
+| `filter-values-load-failed` | `fetchFilterValues` rejects or answers without a `values` array | None | No | `toolbar.headerFilterError` |
 | `paste-resolve-failed` | The `resolveTexts` of a cell type rejects, such as the `resolveLabels` of a lookup column, and the paste stops | None | No | `grid.pasteResolveFailed` |
 
 A `GridErrorEvent` holds these fields:

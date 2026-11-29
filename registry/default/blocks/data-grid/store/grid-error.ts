@@ -8,13 +8,13 @@ export type GridErrorCode =
   | "save-conflict-limit"
   | "views-load-failed"
   | "views-save-failed"
-  | "comments-fetch-failed"
+  | "comments-load-failed"
   | "lookup-load-failed"
   | "import-failed"
   | "export-failed"
   | "print-failed"
   | "aggregate-failed"
-  | "filter-values-failed"
+  | "filter-values-load-failed"
   | "paste-resolve-failed"
   | (string & {});
 

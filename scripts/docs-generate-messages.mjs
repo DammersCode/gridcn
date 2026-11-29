@@ -473,7 +473,7 @@ export const OMITTED = [
   { file: `${B}/data-grid-server/scroll-blocks.ts`, line: "console.warn(`[data-grid-server] ${message}`)", reason: "the prefix of every server warning" },
   { file: `${B}/data-grid-server/use-group-blocks.ts`, line: "console.warn(`[data-grid-server] ${message}`)", reason: "the prefix of every server warning" },
   { file: `${B}/data-grid-server/use-group-blocks.ts`, line: 'cause ?? new Error("fetchRows rejected")', reason: "the message of the fetchRows rejected row" },
-  { file: `${B}/data-grid-toolbar/server-filter-values.ts`, line: 'fail(new TypeError("fetchFilterValues resolved an answer without a values array"))', reason: "the error of a filter-values-failed event, which shows labels.toolbar.headerFilterError" },
+  { file: `${B}/data-grid-toolbar/server-filter-values.ts`, line: 'fail(new TypeError("fetchFilterValues resolved an answer without a values array"))', reason: "the error of a filter-values-load-failed event, which shows labels.toolbar.headerFilterError" },
   { file: `${B}/data-grid-server/scroll-blocks.ts`, line: "warn(step.warning.kind, step.warning.message)", reason: "forwards the sequence warnings" },
   { file: `${B}/data-grid-server/use-data-grid-server-rows.ts`, line: "console.warn(`[data-grid-server] ${message}`)", reason: "the prefix of every server warning" },
   { file: `${B}/data-grid-url-state/use-data-grid-url-state.ts`, line: "console.warn(`[data-grid-url-state] ${message}`)", reason: "the prefix of every URL state warning" },
