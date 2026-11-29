@@ -10,7 +10,7 @@ export const MAX_PARENT_ID_LENGTH = 1024;
 /** Deepest level a tree lays out; a row at this level never opens. */
 export const MAX_TREE_DEPTH = 256;
 
-/** Tree options of `useDataGridServerRows`: pass both or neither. A tree also needs an empty `spec.groupBy`. */
+/** Tree options of `useDataGridServerRows`: pass both or neither. A tree also needs an empty `spec.groupBy`, and `tree={treeData}` on the grid. */
 export type UseDataGridServerRowsTreeOptions<TData> =
   | {
       /** The parent row id of a row; `null`, `undefined`, or `""` is a root. The grid files every row under the list it came in, and warns once in development when this names another parent. */
