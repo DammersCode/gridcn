@@ -53,13 +53,24 @@ export function reportCallbackErrorOnce(scope: object, key: string, message: str
   else queueMicrotask(() => reportCallbackError(message, error));
 }
 
-/** Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}. */
-export function callIsolated(message: string, call: () => unknown): void {
+/** What {@link callIsolated} returns for a callback that returns `T`. */
+export type Isolated<T> = T extends PromiseLike<infer U> ? Promise<U | undefined> : T | undefined;
+
+/**
+ * Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}.
+ * Returns the callback's value, or `undefined` after a throw. For a promise it returns a promise that never rejects: it resolves with the value, or `undefined` after a rejection.
+ */
+export function callIsolated<T>(message: string, call: () => T): Isolated<T> {
   try {
     const result = call();
-    if (isThenable(result)) void result.then(undefined, (error: unknown) => reportCallbackError(message, error));
+    if (!isThenable(result)) return result as Isolated<T>;
+    return Promise.resolve(result).then(undefined, (error: unknown) => {
+      reportCallbackError(message, error);
+      return undefined;
+    }) as Isolated<T>;
   } catch (error) {
     reportCallbackError(message, error);
+    return undefined as Isolated<T>;
   }
 }
 
