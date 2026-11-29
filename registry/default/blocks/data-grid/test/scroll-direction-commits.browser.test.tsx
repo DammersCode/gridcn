@@ -75,4 +75,29 @@ describe("scroll direction and commits", () => {
     expect(scroller()[property]).toBe(4 * step);
     expect(back).toBe(forward);
   });
+  // Column ids of the first data row, read while the scroll is still going.
+  const renderedColumnsWhileScrolling = async (dir: "ltr" | "rtl") => {
+    const screen = await render(
+      <div dir={dir}>
+        <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-90 w-300" />
+      </div>,
+    );
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await settle();
+    const towardEnd = dir === "rtl" ? -1 : 1;
+    const seen: string[][] = [];
+    for (let i = 0; i < 3; i++) {
+      scroller().scrollLeft += towardEnd * 600;
+      await frame();
+      seen.push([...document.querySelectorAll('[role="row"][data-grid-row-index="0"] [role="gridcell"]')].map((cell) => cell.getAttribute("data-column-id")!));
+    }
+    await screen.unmount();
+    return seen;
+  };
+
+  it("puts the velocity overscan ahead of a scroll toward the inline end in RTL, as in LTR", async () => {
+    const ltr = await renderedColumnsWhileScrolling("ltr");
+    const rtl = await renderedColumnsWhileScrolling("rtl");
+    expect(rtl).toEqual(ltr);
+  });
 });
