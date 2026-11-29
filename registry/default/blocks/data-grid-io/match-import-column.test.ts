@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { matchImportColumns, applyImportOptions, type ImportTargetColumn } from "./match-import-column";
+import { describe, expect, it, vi } from "vitest";
+import { matchImportColumns, applyImportOptions, resolveImportMapping, type ImportTargetColumn } from "./match-import-column";
 
 function makeColumns(): ImportTargetColumn[] {
   return [
@@ -137,5 +137,20 @@ describe("applyImportOptions", () => {
   it("keeps the first import column when mapColumn names one grid column twice", () => {
     const result = applyImportOptions(["x", "y"], makeColumns(), { mapColumn: () => "age" });
     expect(result).toEqual(["age", null]);
+  });
+});
+
+describe("resolveImportMapping", () => {
+  it("rethrows a mapColumn throw and leaves no earlier promise of it unhandled", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const mapColumn = (_header: string, index: number) => {
+      if (index === 0) return Promise.reject(new Error("late"));
+      throw new Error("map");
+    };
+    expect(() => resolveImportMapping(["Name", "Age"], makeColumns(), { mapColumn })).toThrow("map");
+    await new Promise((resolve) => setTimeout(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });

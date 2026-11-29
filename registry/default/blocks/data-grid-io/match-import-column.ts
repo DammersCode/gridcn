@@ -94,9 +94,9 @@ export function resolveImportMapping(
   });
   const overrides: (string | null | undefined | Promise<string | null | undefined>)[] = [];
   try {
-    for (let index = 0; index < matched.length; index++) overrides.push(mapColumn?.(importHeaders[index] ?? "", index, gateCtx));
+    for (const [index, header] of importHeaders.entries()) overrides.push(mapColumn?.(header, index, gateCtx));
   } catch (error) {
-    for (const override of overrides) if (isThenable(override)) void Promise.resolve(override).then(undefined, () => {});
+    for (const pending of overrides.filter((override) => isThenable(override))) void Promise.resolve(pending).then(undefined, () => {});
     throw error;
   }
   const combine = (resolved: readonly (string | null | undefined)[]) => {
