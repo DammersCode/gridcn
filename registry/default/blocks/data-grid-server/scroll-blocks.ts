@@ -109,7 +109,6 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
 };
 
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 export type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
 
@@ -144,9 +143,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
 
   const warn = useCallback(
     (kind: string, message: string) => {
-      const core = getCore();
-      if (process.env.NODE_ENV === "production" || core.warned.has(kind)) return;
-      core.warned.add(kind);
+      if (process.env.NODE_ENV === "production" || getCore().warned.has(kind)) return;
+      getCore().warned.add(kind);
       console.warn(`[data-grid-server] ${message}`);
     },
     [getCore],

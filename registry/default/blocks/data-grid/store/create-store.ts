@@ -136,7 +136,6 @@ import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
@@ -382,9 +381,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         }
       }
     },
-    stuck: (name) => {
-      if (process.env.NODE_ENV !== "production") warnStoreOnce(`stuck gate ${name}`, `${name} has not settled after 30 seconds and gateTimeoutMs is not set, so the grid keeps waiting; settle the promise on every path, or set gateTimeoutMs`);
-    },
+    stuck: (name) => { if (process.env.NODE_ENV !== "production") warnStoreOnce(`stuck gate ${name}`, `${name} has not settled after 30 seconds and gateTimeoutMs is not set, so the grid keeps waiting; settle the promise on every path, or set gateTimeoutMs`); },
     publish: (gatesPending) => store.setState({ gatesPending }),
     subscribe: (listener) => store.subscribe(listener),
   });

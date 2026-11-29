@@ -50,7 +50,6 @@ import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, request
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
 import { dataIndexAt, rowAtViewRow, viewEntryAt } from "./view-rows";
 import type { CarryRowsInput } from "./view-follow";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
@@ -972,10 +971,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   const commitChangeCore = (change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void => {
     const s = get();
     if (s.readOnly && change.source !== "stream" && change.source !== "rollback") return;
-    if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) {
-      if (process.env.NODE_ENV !== "production") warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`);
-      return;
-    }
+    if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) return void (process.env.NODE_ENV !== "production" && warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`));
     if (change.ops.length === 0) return;
     const nextData = applyChange(s.data, change, s.getRowId);
     followStaleRows(ctx, change.ops);
