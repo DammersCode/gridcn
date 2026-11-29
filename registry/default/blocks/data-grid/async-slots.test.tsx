@@ -1,0 +1,296 @@
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { createRef } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DataGrid, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi } from "./data-grid";
+import { textCellType } from "./cell-types/text";
+import { resolveCopyScope, serializeCopyScope, pasteText } from "./clipboard/use-grid-clipboard";
+import { createDataGridStore } from "./store/create-store";
+import { useDataGridStoreApi } from "./store";
+import type { DataGridStoreState, InternalSyncProps } from "./store/types";
+import { generateFill } from "@/registry/default/blocks/data-grid-fill/generate-fill";
+import { detectSeries } from "@/registry/default/blocks/data-grid-fill/detect-series";
+import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
+import { createGridQuery, type QueryExecutor } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { defineColumnMap } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
+
+// The sync/async matrix: each slot runs once with a sync and once with an `async` function of the same body.
+// A slot whose async outcome differs from its sync outcome is wrong with async, so it must warn or throw; any other slot must stay quiet.
+
+type Row = { id: string; name: string; n: number; g: string };
+const rows = (): Row[] => [
+  { id: "b", name: "Bravo", n: 2, g: "x" },
+  { id: "a", name: "Alpha", n: 1, g: "x" },
+  { id: "c", name: "Charlie", n: 3, g: "y" },
+];
+const name: ColumnDef<Row, unknown> = { id: "name", header: "Name", accessorKey: "name" };
+const columns: ColumnDef<Row, unknown>[] = [name, { id: "n", header: "N", accessorKey: "n", type: "number" }, { id: "g", header: "G", accessorKey: "g" }];
+const withName = (patch: Record<string, unknown>): ColumnDef<Row, unknown>[] => [{ ...name, ...patch } as ColumnDef<Row, unknown>, ...columns.slice(1)];
+const textWith = (patch: Record<string, unknown>) => ({ columns: withName({ type: "probe" }), cellTypes: { text: textCellType, probe: { ...textCellType, ...patch } } });
+
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
+const isThenable = (value: unknown) => typeof (value as { then?: unknown } | null)?.then === "function";
+/** The same body as a plain or as an `async` function. */
+const as = <A extends unknown[], R>(isAsync: boolean, fn: (...args: A) => R) => (isAsync ? async (...args: A) => fn(...args) : fn);
+
+function grid(props: Record<string, unknown>) {
+  const store = createDataGridStore({ data: rows(), columns, getRowId: (row: unknown) => (row as Row).id, ...props } as InternalSyncProps);
+  const s = () => store.getState();
+  return {
+    store,
+    s,
+    actions: () => s().actions,
+    names: () => s().data.map((row) => (isThenable(row) ? "<promise>" : isThenable((row as Row).name) ? "<promise>" : (row as Row).name)),
+    order: () => s().viewIndex.map((index) => (s().data[index] as Row).id),
+  };
+}
+const commitA = (g: ReturnType<typeof grid>, value = "X") => g.actions().commitCellValue({ rowId: "a", columnId: "name" }, value);
+
+function provider(props: Record<string, unknown>) {
+  let api: (() => DataGridStoreState) | null = null;
+  function Probe() {
+    const store = useDataGridStoreApi();
+    api = () => store.getState();
+    return null;
+  }
+  render(
+    <DataGridProvider data={rows()} columns={columns} getRowId={(row: Row) => row.id} {...props}>
+      <Probe />
+    </DataGridProvider>,
+  );
+  return () => api!();
+}
+
+type Want = "warn" | "throw" | "none";
+type Case = { slot: string; want: Want; run: (isAsync: boolean) => Promise<unknown> | unknown };
+
+const columnCases: Case[] = [
+  { slot: "validate", want: "warn", run: async (a) => { const g = grid({ columns: withName({ validate: as(a, () => null) }) }); commitA(g); await settle(); return g.names(); } },
+  { slot: "readOnly", want: "warn", run: async (a) => { const g = grid({ columns: withName({ readOnly: as(a, () => false) }) }); commitA(g); await settle(); return g.names(); } },
+  { slot: "accessorFn", want: "warn", run: (a) => { const g = grid({ columns: withName({ accessorKey: undefined, accessorFn: as(a, (row: Row) => row.name) }) }); g.actions().setSearch("Alpha"); return g.s().searchMatches.length; } },
+  { slot: "sortCompare", want: "warn", run: (a) => { const g = grid({ columns: withName({ sortCompare: as(a, (x: Row, y: Row) => y.name.localeCompare(x.name)) }) }); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); return g.order(); } },
+  { slot: "aggregate", want: "warn", run: (a) => { const g = grid({ columns: [name, { ...columns[1]!, aggregate: as(a, (values: readonly unknown[]) => values.length) }, columns[2]!] }); g.actions().setGroupBy(["g"]); return g.s().groupLayout!.rows.map((row) => (isThenable(row.aggregates["n"]) ? "<promise>" : row.aggregates["n"])); } },
+  { slot: "setValue", want: "throw", run: async (a) => { const g = grid({ columns: withName({ setValue: as(a, (row: Row, value: unknown) => ({ ...row, name: value })) }) }); commitA(g); await settle(); return g.names(); } },
+  { slot: "getRowId", want: "warn", run: async (a) => { const g = grid({ getRowId: as(a, (row: Row) => row.id) }); commitA(g); await settle(); return g.names(); } },
+  { slot: "column filter.match", want: "warn", run: (a) => { const g = grid({ columns: withName({ filter: { match: as(a, (value: unknown) => String(value).startsWith("A")) } }) }); g.actions().setFilters([{ columnId: "name", operator: "contains", value: "a" }]); return g.order(); } },
+  { slot: "processCellForClipboard", want: "warn", run: (a) => { const g = grid({ processCellForClipboard: as(a, (value: unknown) => `<${String(value)}>`) }); g.actions().selectCellAt({ col: 0, row: 0 }); return serializeCopyScope(g.s(), resolveCopyScope(g.s())!); } },
+  {
+    slot: "renderCell",
+    want: "warn",
+    run: async (a) => {
+      const view = render(<DataGrid aria-label="Rows" data={rows()} columns={withName({ renderCell: as(a, () => "drawn") })} getRowId={(row: Row) => row.id} />);
+      await act(settle);
+      const drawn = view.container.textContent?.includes("drawn");
+      cleanup();
+      return drawn;
+    },
+  },
+];
+
+const cellTypeCases: Case[] = [
+  { slot: "clearValue", want: "throw", run: (a) => { const g = grid(textWith({ clearValue: as(a, () => "") })); g.actions().selectCellAt({ col: 0, row: 0 }); g.actions().deleteSelection(); return g.names(); } },
+  { slot: "isEmpty", want: "warn", run: (a) => { const g = grid(textWith({ isEmpty: as(a, (value: unknown) => value === "Alpha") })); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); return g.order(); } },
+  { slot: "compare", want: "warn", run: (a) => { const g = grid(textWith({ compare: as(a, (x: unknown, y: unknown) => String(y).localeCompare(String(x))) })); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); return g.order(); } },
+  { slot: "filter.match", want: "warn", run: (a) => { const g = grid(textWith({ filter: { ...textCellType.filter, match: as(a, (value: unknown) => String(value).startsWith("A")) } })); g.actions().setFilters([{ columnId: "name", operator: "contains", value: "a" }]); return g.order(); } },
+  { slot: "toText", want: "warn", run: (a) => { const g = grid(textWith({ toText: as(a, (value: unknown) => String(value)) })); g.actions().selectCellAt({ col: 0, row: 0 }); return serializeCopyScope(g.s(), resolveCopyScope(g.s())!); } },
+  { slot: "toSearchText", want: "warn", run: (a) => { const g = grid(textWith({ toSearchText: as(a, (value: unknown) => `zz${String(value)}`) })); g.actions().setSearch("zzAlpha"); return g.s().searchMatches.length; } },
+  { slot: "isEqual", want: "warn", run: (a) => { const g = grid(textWith({ isEqual: as(a, (x: unknown, y: unknown) => String(x).toLowerCase() === String(y).toLowerCase()) })); const before = g.s().data; commitA(g, "alpha"); return g.s().data === before; } },
+  { slot: "cell type validate", want: "warn", run: async (a) => { const g = grid(textWith({ validate: as(a, () => null) })); commitA(g); await settle(); return g.names(); } },
+];
+
+const gateCases: Case[] = [
+  { slot: "validateRow", want: "none", run: async (a) => { const g = grid({ validateRow: as(a, () => null) }); commitA(g); await settle(); return g.names(); } },
+  { slot: "createRow", want: "none", run: async (a) => { const g = grid({ createRow: as(a, () => ({ id: "new", name: "New", n: 0, g: "x" })) }); g.actions().insertRow(0, "above"); await settle(); return g.order(); } },
+  { slot: "duplicateRow", want: "none", run: async (a) => { const g = grid({ duplicateRow: as(a, (row: Row) => ({ ...row, id: `${row.id}2` })) }); g.actions().duplicateRows(["a"]); await settle(); return g.order(); } },
+  { slot: "onBeforeDeleteRows", want: "none", run: async (a) => { const g = grid({ onBeforeDeleteRows: as(a, () => true) }); g.actions().deleteRows(["a"]); await settle(); return g.order(); } },
+  { slot: "onSave", want: "none", run: async (a) => { const g = grid({ onSave: as(a, () => undefined) }); commitA(g); await settle(); return [g.names(), g.s().saveStatus]; } },
+  { slot: "processPaste", want: "none", run: async (a) => { const g = grid({ processPaste: as(a, ({ cells }: { cells: string[][] }) => cells) }); g.actions().selectCellAt({ col: 0, row: 0 }); pasteText(g.s(), g.actions(), "X", undefined, g.store); await settle(); return g.names(); } },
+  { slot: "processCellFromClipboard", want: "none", run: async (a) => { const g = grid({ processCellFromClipboard: as(a, (text: string) => text.toLowerCase()) }); g.actions().selectCellAt({ col: 0, row: 0 }); pasteText(g.s(), g.actions(), "X", undefined, g.store); await settle(); return g.names(); } },
+  { slot: "onDataChange", want: "none", run: async (a) => { const seen: number[] = []; const g = grid({ onDataChange: as(a, (next: readonly Row[]) => void seen.push(next.length)) }); commitA(g); await settle(); return seen; } },
+  { slot: "onSortChange", want: "none", run: async (a) => { const seen: number[] = []; const g = grid({ onSortChange: as(a, (next: readonly unknown[]) => void seen.push(next.length)) }); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); await settle(); return seen; } },
+];
+
+const seedCases: Case[] = (
+  [
+    ["defaultSortState", [{ columnId: "name", direction: "asc" }], (s: DataGridStoreState) => s.sortState],
+    ["defaultFilterState", [{ columnId: "name", operator: "contains", value: "a" }], (s: DataGridStoreState) => s.filterState.length],
+    ["defaultSearchText", "Alpha", (s: DataGridStoreState) => s.searchText],
+    ["defaultGroupBy", ["g"], (s: DataGridStoreState) => s.groupBy],
+    ["defaultColumnLayout", { hidden: ["n"] }, (s: DataGridStoreState) => s.columnLayout.hidden],
+  ] as const
+).map(([slot, value, read]) => ({
+  slot,
+  want: "warn" as const,
+  run: async (a: boolean) => {
+    const state = provider({ [slot]: as(a, () => value) });
+    await act(settle);
+    const result = read(state());
+    cleanup();
+    return result;
+  },
+}));
+
+const rootCases: Case[] = [
+  {
+    slot: "when",
+    want: "warn",
+    run: (a) => {
+      const ref = createRef<DataGridApi<Row>>();
+      const run = vi.fn();
+      render(
+        <DataGridProvider ref={ref} data={rows()} columns={columns} getRowId={(row: Row) => row.id} commands={{ undo: { run, when: as(a, () => false) as () => boolean } }}>
+          <DataGridRoot aria-label="Rows" />
+        </DataGridProvider>,
+      );
+      act(() => ref.current!.runShortcut("undo"));
+      cleanup();
+      return run.mock.calls.length;
+    },
+  },
+];
+
+const addOnCases: Case[] = [
+  { slot: "detectSeries", want: "warn", run: (a) => generateFill([["1"], ["2"]], { x: 0, y: 2, width: 1, height: 2 }, "down", { detect: as(a, detectSeries) as typeof detectSeries }) },
+  {
+    slot: "refreshAfterSave",
+    want: "warn",
+    run: async (a) => {
+      let commit!: () => void;
+      const fetchRows = vi.fn(async () => ({ rows: rows(), totalRowCount: 3 }));
+      function Edit() {
+        const store = useDataGridStoreApi();
+        commit = () => store.getState().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X");
+        return null;
+      }
+      function Server() {
+        const server = useDataGridServerRows<Row>({ fetchRows, onSave: async () => {}, refreshAfterSave: as(a, () => false) as () => boolean, getRowId: (row) => row.id });
+        return (
+          <DataGridProvider {...server.providerProps} columns={columns}>
+            <DataGridRoot aria-label="Rows" {...server.rootProps} />
+            <Edit />
+          </DataGridProvider>
+        );
+      }
+      render(<Server />);
+      await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(1));
+      act(() => commit());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      cleanup();
+      return fetchRows.mock.calls.length;
+    },
+  },
+];
+
+const queryColumns = defineColumnMap({ id: { type: "text", primaryKey: true }, name: { type: "text" }, tenant: { type: "text", serverOnly: true } });
+const queryExecutor = { where: (plan: { where: unknown }) => plan.where } as unknown as QueryExecutor<unknown, unknown>;
+const queryCases: Case[] = [
+  {
+    slot: "nativeValue",
+    want: "throw",
+    run: (a) => {
+      const query = createGridQuery<Record<string, unknown>, never, unknown>({ columns: queryColumns, executor: { ...queryExecutor, nativeValue: as(a, (_column: unknown, value: unknown) => value) } as QueryExecutor<unknown, unknown> });
+      const values = query.validateChange({ ops: [{ type: "update", rowId: "1", row: {}, prev: {}, cells: [{ columnId: "name", value: "X", prev: "Y" }] }], source: "edit" }).updates[0]?.values;
+      return Object.values(values ?? {}).map((value) => (isThenable(value) ? "<promise>" : value));
+    },
+  },
+  {
+    slot: "rowScope",
+    want: "throw",
+    run: (a) => {
+      const query = createGridQuery<Record<string, unknown>, { tenant: string }, unknown>({ columns: queryColumns, executor: queryExecutor, rowScope: as(a, (context: { tenant: string }) => ({ tenant: context.tenant })) as never });
+      return query.validateChange({ ops: [{ type: "update", rowId: "1", row: {}, prev: {}, cells: [{ columnId: "name", value: "X", prev: "Y" }] }], source: "edit" }, { context: { tenant: "t" } }).updates.length;
+    },
+  },
+];
+
+async function observe(run: () => Promise<unknown> | unknown): Promise<{ value: string; threw: boolean }> {
+  try {
+    return { value: JSON.stringify(await run()), threw: false };
+  } catch (error) {
+    return { value: `threw ${String(error)}`, threw: true };
+  }
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe.each(["development", "production"])("a promise where the grid writes a plain value, in %s", (env) => {
+  function quiet() {
+    vi.stubEnv("NODE_ENV", env);
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    return async () => {
+      await settle();
+      process.off("unhandledRejection", onUnhandled);
+      return [...reportError.mock.calls, ...error.mock.calls, ...warn.mock.calls, ...unhandled];
+    };
+  }
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["resolves", async (row: Row, value: unknown) => ({ ...row, name: value })],
+    ["rejects", async () => Promise.reject(new Error("late"))],
+  ])("setValue that %s: an edit and a paste of three cells each throw once, and the rows stay", async (_how, setValue) => {
+    const others = quiet();
+    const g = grid({ columns: withName({ setValue }) });
+    const before = g.s().data;
+    const refusal = '[data-grid] setValue of column "name" returned a promise, so the grid writes nothing. Return the new row synchronously, and save it in onSave.';
+    expect(() => commitA(g)).toThrow(refusal);
+    g.actions().selectCellAt({ col: 0, row: 0 });
+    expect(() => pasteText(g.s(), g.actions(), "X\nY\nZ", undefined, g.store)).toThrow(refusal);
+    expect(g.s().data).toBe(before);
+    expect(await others()).toEqual([]);
+  });
+
+  it.each([
+    ["a paste of three cells held by processCellFromClipboard", (g: ReturnType<typeof grid>) => {
+      g.actions().selectCellAt({ col: 0, row: 0 });
+      pasteText(g.s(), g.actions(), "X\nY\nZ", undefined, g.store);
+    }, { processCellFromClipboard: async (text: string) => text }],
+    ["commitCellValue held by an async schema", (g: ReturnType<typeof grid>) => void commitA(g), {}],
+  ])("setValue on %s: the write reports once after it settles, and the rows and gates stay clear", async (_path, write, props) => {
+    const others = quiet();
+    const schema = { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } };
+    const g = grid({ ...props, columns: withName({ setValue: async (row: Row) => row, ...(_path.startsWith("commit") ? { validate: schema } : {}) }) });
+    const before = g.s().data;
+    write(g);
+    const reports = await others();
+    expect(g.s().data).toBe(before);
+    expect(reports.length).toBe(1);
+    expect(String(reports[0])).toContain('setValue of column "name" returned a promise');
+    expect([...g.s().gatesPending]).toEqual([]);
+  });
+
+  it("clearValue: Delete over a range throws once, and the rows stay", async () => {
+    const others = quiet();
+    const g = grid(textWith({ clearValue: async () => "" }));
+    const before = g.s().data;
+    g.actions().selectAll();
+    expect(() => g.actions().deleteSelection()).toThrow('[data-grid] clearValue of cell type "probe" returned a promise, so the grid clears nothing. Return the empty value synchronously.');
+    expect(g.s().data).toBe(before);
+    expect(await others()).toEqual([]);
+  });
+});
+
+describe("sync and async consumer functions", () => {
+  it.each([...columnCases, ...cellTypeCases, ...gateCases, ...seedCases, ...rootCases, ...addOnCases, ...queryCases])("$slot: $want", async ({ slot, want, run }) => {
+    vi.stubGlobal("reportError", vi.fn());
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const sync = await observe(() => run(false));
+    expect(sync.threw).toBe(false);
+    warn.mockClear();
+    const async = await observe(() => run(true));
+    const warned = warn.mock.calls.some(([text]) => String(text).includes(slot.split(" ").pop()!) && /promise|async/i.test(String(text)));
+    const wrong = async.value !== sync.value;
+    const observed: Want = warned ? "warn" : async.threw ? "throw" : "none";
+    expect({ wrong, observed }).toEqual({ wrong: want !== "none", observed: want });
+  });
+});

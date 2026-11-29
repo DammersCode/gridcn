@@ -18,7 +18,7 @@ import {
 } from "./commit";
 import { toSafeText } from "../cell-types/safe-text";
 import { createWarnOnce, warnDev } from "../is-dev";
-import { isThenable } from "./async-gate";
+import { clearedValue, isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
 import type { GateRun, GateTracker } from "./gate-signal";
 import { createSaveTracker } from "./save-tracker";
@@ -1153,7 +1153,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
 
       const resolvedCols = s.visibleColumns.map((column) => {
         const cellType = s.cellTypes[column.type ?? "text"];
-        return cellType ? { columnId: column.id, value: cellType.clearValue(column.options) } : null;
+        return cellType ? { columnId: column.id, value: clearedValue(cellType, column) } : null;
       });
       const writes: ClearWrite[] = [];
       for (const rect of rects) {
@@ -1176,7 +1176,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const cleared = columnIds.flatMap((columnId) => {
         const column = s.visibleColumns.find((c) => c.id === columnId);
         const cellType = column ? s.cellTypes[column.type ?? "text"] : undefined;
-        return column && cellType ? [{ columnId, value: cellType.clearValue(column.options) }] : [];
+        return column && cellType ? [{ columnId, value: clearedValue(cellType, column) }] : [];
       });
       const rowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId);
       const dataRows = new Set<number>();

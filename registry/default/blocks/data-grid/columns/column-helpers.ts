@@ -1,3 +1,4 @@
+import { isThenable, refusePromise } from "../store/async-gate";
 import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef } from "../types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -149,7 +150,11 @@ export function setCellValue<TData, const TCol extends AccessorLike<TData>>(
   value: InferredValue<TData, TCol>,
 ): TData {
   // value as never: TCol's setValue is typed per-column, but TS can't unify it with InferredValue<TData, TCol> at this generic call site — safe by TCol's own constraint.
-  if (column.setValue) return column.setValue(row, value as never);
+  if (column.setValue) {
+    const next = column.setValue(row, value as never);
+    if (isThenable(next)) refusePromise(next, `setValue of column "${column.id}" returned a promise, so the grid writes nothing. Return the new row synchronously, and save it in onSave.`);
+    return next;
+  }
   if (column.accessorKey) return { ...row, [column.accessorKey]: value };
   throw new Error(`[data-grid] column "${column.id}" is not writable (no setValue or accessorKey)`);
 }

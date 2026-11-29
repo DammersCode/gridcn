@@ -1,4 +1,5 @@
 import { type StoreApi } from "zustand/vanilla";
+import { warnAsyncSlots } from "./async-gate";
 import {
   type ColumnLayout,
   type DataGridPlugin,
@@ -205,6 +206,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout, rowHeights } = deps;
   return {
     syncConfig(props: InternalSyncProps): void {
+      if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, warnStoreOnce);
       if (props.commands && !memory.warnedCommandShadow && process.env.NODE_ENV !== "production") {
         const shadowed = Object.keys(props.commands).filter((name) => (BUILTIN_ACTIONS as readonly string[]).includes(name));
         if (shadowed.length > 0) {

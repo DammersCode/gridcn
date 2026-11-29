@@ -87,7 +87,7 @@ import {
 } from "./hidden-checked-rows";
 import { resolveEditTarget, writableEditTarget } from "./commit";
 import { apiHandleOf } from "./api";
-import { isThenable } from "./async-gate";
+import { isThenable, warnAsyncSlots } from "./async-gate";
 import { createRowValidation } from "./row-validation";
 import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
 import { createGateTracker, EMPTY_GATES_PENDING, type GateRun } from "./gate-signal";
@@ -174,6 +174,7 @@ const UNKNOWN_COLUMN_MESSAGE = "a sort or filter names an unknown column (its id
  */
 export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGridStoreState> {
   const warnStoreOnce = createWarnOnce();
+  if (process.env.NODE_ENV !== "production") warnAsyncSlots(rawInit, warnStoreOnce);
   const init = withoutMissingFeatures({ ...rawInit, getRowId: holeSafeRowId(rawInit.getRowId) }, rawInit, warnStoreOnce);
   const initLocale = init.locale ?? DEFAULT_LOCALE;
   const rowHeights = createRowHeights(init, warnStoreOnce);

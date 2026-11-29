@@ -37,6 +37,9 @@ export const scopedRoute = (req: Request) => handleGridRequest(req, scoped.fetch
 // @ts-expect-error the route must pass the context the factory needs
 export const scopedRouteWithoutContext = (req: Request) => handleGridRequest(req, scoped.fetchRows);
 export const routeWithBodyCap = (req: Request) => handleGridRequest(req, plain.fetchRows, { maxBodyBytes: 1024 });
+declare const thenableRun: (input: unknown) => PromiseLike<RowsAnswer<{ id: number }>>;
+export const thenableRoute = (req: Request) => handleGridRequest(req, thenableRun);
+export const inferredRoute = (req: Request) => handleGridRequest<never, Awaited<ReturnType<typeof plain.fetchRows>>>(req, plain.fetchRows);
 
 export const columns: ColumnMap = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, name: { type: "text" } });
 export const descriptor = describeFilterOperators(columns);

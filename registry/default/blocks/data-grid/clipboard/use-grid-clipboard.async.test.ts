@@ -147,6 +147,24 @@ describe("processPaste async", () => {
     expect(reportError.mock.calls).toEqual([[down]]);
   });
 
+  it("names the paste, not processCellFromClipboard, for a readOnly throw after an async processPaste", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = new Error("down");
+    const m = mount({ processPaste: ({ cells }) => Promise.resolve(cells), columns: [{ ...columns[0]!, readOnly: () => { throw down; } }, columns[1]!] });
+    m.paste("raw");
+    await settle();
+    expect(error.mock.calls).toEqual([["[data-grid] a callback threw during the paste, so the paste is cancelled:", down]]);
+  });
+
+  it("names fromText for an async fromText rejection", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = new Error("down");
+    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } as InternalSyncProps["cellTypes"] });
+    m.paste("raw");
+    await settle();
+    expect(error.mock.calls).toEqual([["[data-grid] fromText rejected, so the paste is cancelled:", down]]);
+  });
+
   it("an async fromText that rejects cancels the paste and goes to reportError", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);

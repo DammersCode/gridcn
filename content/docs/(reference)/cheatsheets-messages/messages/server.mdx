@@ -56,6 +56,7 @@ Most console warnings print only in a development build, and most print once. A 
 | <span id="reshapedelayms-below-min-ms-is-raised-to-min" />`[data-grid-server] reshapeDelayMs below <min> ms is raised to <min> ms` | Pass at least 250 as `reshapeDelayMs`. | [Push into a server-ordered view](/docs/rows-live-data/push-server-ordered-view) |
 | <span id="a-timed-refresh-was-skipped-because-the-rendered" />`[data-grid-server] a timed refresh was skipped because the rendered rows of a sequential source end beyond 10 blocks; call refresh() yourself, and read canRevalidate() to know when it applies` | Call `refresh()` yourself while `canRevalidate()` returns `false`. | [Refresh server rows](/docs/scroll-mode/refresh-server-rows) |
 | <span id="refreshaftersave-threw" />`[data-grid] refreshAfterSave threw:` | Fix the function that you passed as `refreshAfterSave`. The grid hands the error to `reportError`. Where the platform has none, it prints the text and the error as a console error. | [Save edits](/docs/save-server/save-edits#server-source) |
+| <span id="refreshaftersave-returned-a-promise-so-the-grid-refreshes" />`[data-grid-server] refreshAfterSave returned a promise, so the grid refreshes without waiting for it. Return a boolean synchronously.` | Return `true` or `false` from the `refreshAfterSave` function. To refresh after other work, return `false` and call `refresh()` when that work is done. | [Save edits](/docs/save-server/save-edits#server-source) |
 
 ## Related
 

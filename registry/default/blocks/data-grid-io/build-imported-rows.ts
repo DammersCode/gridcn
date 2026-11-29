@@ -114,6 +114,13 @@ export async function buildImportedRows<TData>(options: BuildImportedRowsOptions
 /** Validation yields to the event loop after this much work; a timer turn costs up to 16 ms on Windows. */
 const VALIDATE_YIELD_AFTER_MS = 40;
 
+function clearedValue(cellType: { clearValue(options?: unknown): unknown }, column: AnyColumnDef): unknown {
+  const value = cellType.clearValue(column.options);
+  if (!isThenable(value)) return value;
+  value.then(undefined, () => {});
+  throw new TypeError(`[data-grid-io] clearValue of cell type "${column.type ?? "text"}" returned a promise, so the import stops. Return the empty value synchronously.`);
+}
+
 type Verdict = Record<string, string> | null | undefined;
 
 /** Runs `validateRow` over the built rows, `CHUNK_SIZE` rows at a time. A verdict reads only the keys of known columns, so a hostile object costs at most one lookup per column. */
@@ -159,7 +166,7 @@ async function validateBuiltRows<TData>(
           continue;
         }
         // as never: setCellValue is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here
-        rows[rowIndex] = setCellValue(rows[rowIndex] as never, column as never, cellType.clearValue(column.options) as never) as TData;
+        rows[rowIndex] = setCellValue(rows[rowIndex] as never, column as never, clearedValue(cellType, column as AnyColumnDef) as never) as TData;
         rejected.push({ rowIndex, importColumnIndex, gridColumnId: column.id, message });
       }
     });
@@ -264,7 +271,7 @@ function buildCellsForRange<TData>(
         ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, processCellFromText, () => signal.aborted)
         : safeFromText(cellType, parseText, options, columnValidate);
       items.push({ validate: parsed.validate as never, value: parsed.value, row: rows[rowIndex] });
-      cells.push({ rowIndex, importColumnIndex, column, clearedValue: cellType.clearValue(column.options), warn: column.validationMode === "warn" });
+      cells.push({ rowIndex, importColumnIndex, column, clearedValue: clearedValue(cellType, column as AnyColumnDef), warn: column.validationMode === "warn" });
     }
   }
   return { items, cells };
