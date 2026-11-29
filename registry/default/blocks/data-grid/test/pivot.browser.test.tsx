@@ -108,6 +108,7 @@ describe("a pivot grid", () => {
     expect([match.textContent, match.closest('[role="row"]')]).toEqual(["100", rows()[1]]);
     const plain = cellsOf(rows()[2]!)[1]!;
     expect(visibleColorAt(match)).not.toEqual(visibleColorAt(plain));
+    expect([match.className.includes("data-[search-match]:"), plain.className.includes("search-match")]).toEqual([true, false]);
     const grid = document.querySelector<HTMLElement>('[role="treegrid"]')!;
     await expectNoPaintMismatch(
       grid,

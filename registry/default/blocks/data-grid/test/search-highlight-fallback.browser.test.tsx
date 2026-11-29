@@ -53,6 +53,22 @@ describe("quick-search tint without the search-highlight theme color", () => {
     expect(getComputedStyle(cellOf(columnId)).backgroundColor).not.toBe(getComputedStyle(cellAt(1, columnId)).backgroundColor);
   });
 
+  it("puts the search-match classes on matching cells only", async () => {
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchText="3">
+        <DataGridRoot className="h-75 w-100">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await vi.waitFor(() => expect(cellOf("email")).toHaveAttribute("data-search-match"));
+    for (const columnId of ["name", "email"]) {
+      expect(cellOf(columnId).className).toContain("data-[search-match]:");
+      expect(cellAt(1, columnId).className).not.toContain("search-match");
+    }
+  });
+
   it.each(["light", "dark"])("keeps a match clearly stronger than the selection fill (%s)", async (scheme) => {
     document.documentElement.classList.toggle("dark", scheme === "dark");
     document.documentElement.style.setProperty("--search-highlight", "initial");
