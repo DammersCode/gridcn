@@ -212,6 +212,18 @@ describe("onBeforeDeleteRows", () => {
     expect(error).toHaveBeenCalledWith("[data-grid] onRowActionSkipped threw:", expect.anything());
   });
 
+  it("sends a throw and a rejection of onRowActionSkipped to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    for (const onRowActionSkipped of [() => { throw new Error("thrown"); }, () => Promise.reject(new Error("rejected"))]) {
+      const m = mount(undefined, { readOnly: true, onRowActionSkipped });
+      act(() => void m.state().actions.deleteRows(["a"]));
+    }
+    await act(async () => {});
+    expect(reportError.mock.calls.map((call) => String(call[0]))).toEqual(["Error: thrown", "Error: rejected"]);
+    vi.unstubAllGlobals();
+  });
+
   it("does not run for a readOnly grid", () => {
     const gate = vi.fn<Gate>(() => true);
     const m = mount(gate, { readOnly: true });

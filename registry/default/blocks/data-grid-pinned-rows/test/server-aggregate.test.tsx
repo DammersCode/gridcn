@@ -255,7 +255,7 @@ describe("DataGridServerAggregateReporter", () => {
         </DataGrid>,
       );
       await act(async () => {});
-      expect(logged).toHaveBeenCalledWith("[data-grid-pinned-rows] onChange threw", expect.objectContaining({ message: "consumer bug" }));
+      expect(logged).toHaveBeenCalledWith("[data-grid] DataGridServerAggregateReporter onChange threw:", expect.objectContaining({ message: "consumer bug" }));
     } finally {
       logged.mockRestore();
     }

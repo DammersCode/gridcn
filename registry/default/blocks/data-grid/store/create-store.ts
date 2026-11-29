@@ -92,7 +92,7 @@ import { isThenable } from "./async-gate";
 import { createRowValidation } from "./row-validation";
 import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
 import { createGateTracker, EMPTY_GATES_PENDING, type GateRun } from "./gate-signal";
-import { EMPTY_SAVE_STATUS } from "./write-ack";
+import { callIsolated, EMPTY_SAVE_STATUS } from "./write-ack";
 import {
   createDataWriteActions,
   createDataWriteContext,
@@ -371,15 +371,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     },
     aborted: (gate, reason) => {
       const onGateAborted = store.getState().onGateAborted;
-      if (onGateAborted) {
-        const report = (error: unknown) => console.error("[data-grid] onGateAborted threw:", error);
-        try {
-          const result: unknown = onGateAborted({ gate, reason });
-          if (isThenable(result)) void result.then(undefined, report);
-        } catch (error) {
-          report(error);
-        }
-      }
+      if (onGateAborted) callIsolated("onGateAborted threw:", () => onGateAborted({ gate, reason }));
     },
     stuck: (name) => { if (process.env.NODE_ENV !== "production") warnStoreOnce(`stuck gate ${name}`, `${name} has not settled after 30 seconds and gateTimeoutMs is not set, so the grid keeps waiting; settle the promise on every path, or set gateTimeoutMs`); },
     publish: (gatesPending) => store.setState({ gatesPending }),

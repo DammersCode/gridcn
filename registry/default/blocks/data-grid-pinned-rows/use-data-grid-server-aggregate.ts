@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { serverSpecKey, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, emitGridError, isThenable, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitGridError, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -63,13 +63,7 @@ function aggregateKey(spec: ServerSpec): string {
 }
 
 function reportChange(onChange: (result: ServerAggregateResult) => void, result: ServerAggregateResult): void {
-  const report = (error: unknown) => console.error("[data-grid-pinned-rows] onChange threw", error);
-  try {
-    const returned: unknown = onChange(result);
-    if (isThenable(returned)) void returned.then(undefined, report);
-  } catch (error) {
-    report(error);
-  }
+  callIsolated("DataGridServerAggregateReporter onChange threw:", () => onChange(result));
 }
 
 function sanitizeAnswer(answer: unknown, columnIds: readonly string[], warnDropped: (columnId: string) => void): Record<string, unknown> {

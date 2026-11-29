@@ -40,7 +40,7 @@ A pointer drag fires `details.phase: "drag"` for each step and one call with `"e
 
 The active cell is not part of `SelectionState`. Use `onActiveCellChange` for it.
 
-The callback runs after the grid writes the selection. If it throws, the grid prints `[data-grid] onSelectionChange threw:` as a console error, and its other updates still run. `onActiveCellChange` follows the same rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+The callback runs after the grid writes the selection. If it throws, the grid hands the error to `reportError`, and its other updates still run. `onActiveCellChange` follows the same rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
 ### Control the selection [#controlling-the-selection]
 

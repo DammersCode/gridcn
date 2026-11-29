@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DataGridPlugin, DataGridStoreWrapper, FilterNode, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, EMPTY_SERVER_SPEC, isThenable, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitGridError, EMPTY_SERVER_SPEC, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -74,13 +74,7 @@ export function handOffResult<TResult extends EngineResult>(shown: TResult, requ
 
 /** Runs a consumer callback so that a throw cannot break the caller's bookkeeping. */
 export function isolate(label: string, call: () => unknown) {
-  const report = (error: unknown) => console.error(`[data-grid-server] ${label} threw`, error);
-  try {
-    const result = call();
-    if (isThenable(result)) void result.then(undefined, report);
-  } catch (error) {
-    report(error);
-  }
+  callIsolated(`useDataGridServerRows ${label} threw:`, call);
 }
 
 /** The grid stores that the refresh guards of one hook are mounted in; both engines of a hook render into the same grid. */

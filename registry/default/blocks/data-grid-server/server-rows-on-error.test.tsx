@@ -1,6 +1,7 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type GridErrorEvent, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ServerRowsRequest } from "./read-answer";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
 
@@ -58,5 +59,53 @@ describe("load-failed in every engine of useDataGridServerRows", () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ code: "load-failed" });
     await waitFor(() => expect(document.body.textContent).not.toContain("Could not load rows."));
+  });
+
+  it.each([
+    ["pages with groups", { defaultSpec: { groupBy: ["region"] } }],
+    ["scroll with groups", { mode: "scroll" as const, defaultSpec: { groupBy: ["region"] } }],
+  ])("%s turns a rejection without a reason into an Error", async (_label, props) => {
+    const onError = vi.fn();
+    // A rejection with undefined is what an aborted fetch wrapper or a bare Promise.reject() gives.
+    const fetchRows = vi.fn(() => Promise.reject(undefined)) as unknown as ReturnType<typeof failingOnce>;
+    render(<Grid {...props} fetchRows={fetchRows} onError={onError} />);
+    await waitFor(() => expect(onError).toHaveBeenCalled());
+    expect(onError.mock.calls[0]![0].error).toBeInstanceOf(Error);
+  });
+});
+
+describe("refreshAfterSave as a function", () => {
+  it("sends its throw to reportError, and the save stays", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("policy failed");
+    let commit!: () => void;
+    let loaded = () => 0;
+    function Edit() {
+      const store = useDataGridStoreApi();
+      commit = () => store.getState().actions.commitCellValue({ rowId: "r0", columnId: "region" }, "north");
+      loaded = () => store.getState().data.length;
+      return null;
+    }
+    function Saving() {
+      const server = useDataGridServerRows<Row>({
+        fetchRows: async () => ({ rows, totalRowCount: rows.length }),
+        onSave: async () => {},
+        refreshAfterSave: () => {
+          throw failure;
+        },
+      });
+      return (
+        <DataGridProvider {...server.providerProps} columns={columns}>
+          <DataGridRoot aria-label="Rows" {...server.rootProps} />
+          <Edit />
+        </DataGridProvider>
+      );
+    }
+    render(<Saving />);
+    await waitFor(() => expect(loaded()).toBeGreaterThan(0));
+    act(() => commit());
+    await waitFor(() => expect(reportError).toHaveBeenCalledWith(failure));
+    vi.unstubAllGlobals();
   });
 });

@@ -62,7 +62,7 @@ The grid drops a key that another action already holds. Your `keymap` prop keeps
 
 ### cellMenuItems [#cellmenuitems]
 
-`cellMenuItems` receives the right-clicked row id, view row index, column id, the target row ids, and the grid actions. The cell menu of `DataGridContextMenu` appends the returned items after the built-in items, behind a separator, in plugin order. The `getCellMenuItems` resolver then sees the whole set. A function that throws adds no items.
+`cellMenuItems` receives the right-clicked row id, view row index, column id, the target row ids, and the grid actions. The cell menu of `DataGridContextMenu` appends the returned items after the built-in items, behind a separator, in plugin order. The `getCellMenuItems` resolver then sees the whole set. A function that throws adds no items, and its error goes to `reportError`.
 
 ## Context types
 

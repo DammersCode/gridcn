@@ -3,6 +3,7 @@ import type { DataGridPlugin, GridCommand } from "../types";
 import type { PluginCellMenuCtx, PluginMenuItem } from "../plugin-menu-types";
 import { BUILTIN_ACTIONS, DEFAULT_KEYMAP } from "../keyboard";
 import { bindingSignature } from "../keyboard/match-keymap";
+import { reportCallbackError } from "./write-ack";
 import type {
   ResolvedBandSegment,
   ResolvedPluginMount,
@@ -144,13 +145,13 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   return { list: unique.length === list.length ? list : unique, overlays, bands, mounts, observers, cellMenuItems };
 }
 
-/** The plugins' cell menu items in plugin order; a throwing plugin adds none and logs a console error. */
+/** The plugins' cell menu items in plugin order; a throwing plugin adds none, and its throw goes to `reportError`. */
 export function pluginCellMenuItems(plugins: ResolvedPlugins, ctx: PluginCellMenuCtx): PluginMenuItem[] {
   return plugins.cellMenuItems.flatMap((items) => {
     try {
       return [...items(ctx)];
     } catch (error) {
-      console.error("[data-grid] plugin cellMenuItems threw:", error);
+      reportCallbackError("plugin cellMenuItems threw:", error);
       return [];
     }
   });

@@ -1,4 +1,4 @@
-import { isThenable, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, isThenable, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   cellComments,
@@ -122,15 +122,7 @@ function createWarnOnce(): (key: string, message: string) => void {
 }
 
 function callSafely(fn: () => unknown): void {
-  const report = (error: unknown) => {
-    if (process.env.NODE_ENV !== "production") console.error("[data-grid-comments] a callback threw", error);
-  };
-  try {
-    const result = fn();
-    if (isThenable(result)) void result.then(undefined, report);
-  } catch (error) {
-    report(error);
-  }
+  callIsolated("a comments callback threw:", fn);
 }
 
 export function createCommentEngine(config: EngineConfig): CommentEngine {

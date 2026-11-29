@@ -60,6 +60,24 @@ describe("gate abort reasons", () => {
     expect(error).toHaveBeenCalledWith("[data-grid] onGateAborted threw:", expect.anything());
   });
 
+  it("sends a throw of onGateAborted to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("gate log failed");
+    const m = mount({
+      onGateAborted: () => {
+        throw failure;
+      },
+      onBeforeEditStart: () => new Promise<boolean>(() => {}),
+    });
+    act(() => m.state().actions.selectCellAt({ row: 0, col: 0 }));
+    act(() => m.state().actions.startEditingAt({ row: 0, col: 0 }));
+    act(() => m.state().actions.selectCellAt({ row: 1, col: 0 }));
+    await flush();
+    expect(reportError).toHaveBeenCalledWith(failure);
+    vi.unstubAllGlobals();
+  });
+
   it("a second startEditing while onBeforeEditStart is pending aborts the first run as 'superseded' and starts a newer one", () => {
     const onGateAborted = vi.fn();
     const signals: AbortSignal[] = [];

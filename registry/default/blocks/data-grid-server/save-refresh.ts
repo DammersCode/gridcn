@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { DataChange, SaveAck, SaveContext } from "@/registry/default/blocks/data-grid/data-grid";
+import { callIsolated } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** What `refreshAfterSave` sees when it decides: the saves that settled since the last refresh. */
 export type SaveRefreshReport = {
@@ -93,11 +94,9 @@ export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, r
     current.changes = [];
     if (typeof policy === "function") {
       let wanted = false;
-      try {
+      callIsolated("refreshAfterSave threw:", () => {
         wanted = policy(report);
-      } catch (error) {
-        console.error("[data-grid-server] refreshAfterSave threw", error);
-      }
+      });
       if (!wanted) return;
     }
     live.current.refresh(report);

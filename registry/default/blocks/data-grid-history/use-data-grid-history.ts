@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { isThenable, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -218,13 +218,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       else history.discard(change);
       forceUpdate((n) => n + 1);
       announceRef.current?.("historyBlocked", missing.length, hasHoles);
-      const report = (error: unknown) => console.error("[data-grid-history] onSkip threw:", error);
-      try {
-        const result: unknown = onSkipRef.current?.({ direction, reason: hasHoles ? "rows-not-loaded" : "rows-gone", rowIds: missing });
-        if (isThenable(result)) void result.then(undefined, report);
-      } catch (error) {
-        report(error);
-      }
+      callIsolated("useDataGridHistory onSkip threw:", () => onSkipRef.current?.({ direction, reason: hasHoles ? "rows-not-loaded" : "rows-gone", rowIds: missing }));
     },
     [history, warnNotMounted],
   );
