@@ -139,6 +139,7 @@ Pick an answer in this demo:
 <ComponentPreview name="data-grid-save-conflict-demo" />
 
 `"mine"` and `{ row }` commit one change with `source: "merge"` on top of the server row. `onSave` receives it, and history does not record it. A returned promise keeps the row `saving` until it settles. `signal` aborts when a newer write to the row starts or the grid unmounts. After round 3 (`attempt`), the grid stops asking and reverts the row.
+
 This handler keeps the user's `customer` and takes the server's other fields: `({ mine, theirs }) => ({ row: { ...theirs, customer: mine.customer } })`.
 
 A change that took server content has `DataChange.serverRowIds`. `useDataGridHistory` drops older undo steps for those rows.

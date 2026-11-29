@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -42,8 +42,15 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState("");
   const controllerRef = useRef<AbortController | null>(null);
+  const runRef = useRef<((format: ExportFormat, all: boolean) => void) | null>(null);
 
-  useEffect(() => () => controllerRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      controllerRef.current?.abort();
+      runRef.current = null;
+    },
+    [],
+  );
 
   const cancelExport = useCallback(() => controllerRef.current?.abort(), []);
 
@@ -69,14 +76,24 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
           callIsolated("DataGridExportButton onError threw:", () => onError(error, format));
           return;
         }
-        emitGridError(storeApi, { code: "export-failed", message: labels.io.exportFailed, error, retry: () => runExport(format, all) }, () => {
+        // The retry runs the current options, never while an export runs, and nothing after unmount. It waits one microtask, so a retry that onError runs at once finds this export settled.
+        const retry = () =>
+          queueMicrotask(() => {
+            if (controllerRef.current === null) runRef.current?.(format, all);
+          });
+        emitGridError(storeApi, { code: "export-failed", message: labels.io.exportFailed, error, retry }, () => {
           if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] ${format} export failed`, error);
         });
       })
       .finally(() => {
-        if (controllerRef.current === controller) setRunning(false);
+        if (controllerRef.current !== controller) return;
+        controllerRef.current = null;
+        setRunning(false);
       });
   };
+  useLayoutEffect(() => {
+    runRef.current = runExport;
+  });
 
   const singleFormat = formats.length === 1 && !source;
   const trigger = (

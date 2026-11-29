@@ -246,8 +246,9 @@ export function useGroupBlocks<TData, TCursor = never>(
     getEngine().flight.clear();
   };
 
-  const fail = (key: string, list: GroupList<TData>, error: unknown) => {
-    getEngine().failed.set(key, { listId: list.id, error: error ?? new Error("fetchRows rejected"), seq: ++getEngine().tick });
+  const fail = (key: string, list: GroupList<TData>, cause: unknown) => {
+    const error = cause ?? new Error("fetchRows rejected");
+    getEngine().failed.set(key, { listId: list.id, error, seq: ++getEngine().tick });
     const closed = list.blocks.size === 0 ? closeFailedParent(getEngine().closing ?? live.current.expanded, list.id) : null;
     if (closed) {
       getEngine().closing = closed;

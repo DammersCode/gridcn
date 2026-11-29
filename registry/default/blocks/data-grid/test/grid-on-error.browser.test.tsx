@@ -5,6 +5,8 @@ import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot,
 import { DataGridExportButton, DataGridImportButton, DataGridPrintButton } from "@/registry/default/blocks/data-grid-io/data-grid-io";
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
 import type { LookupOption } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
+import type { StoreApi } from "zustand/vanilla";
+import { useDataGridStoreApi, type DataGridStoreState } from "../store";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -154,5 +156,136 @@ describe("UI add-on failures reach the grid's onError", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalled());
     expect(eventOf(onError)).toMatchObject({ code: "lookup-load-failed", message: "Could not load options", columnId: "customer" });
     await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+});
+
+describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+  function ExportGrid({ boom, onError, own, button = true }: { boom: boolean; onError?: (event: GridErrorEvent) => void; own?: (error: unknown) => void; button?: boolean }) {
+    return (
+      <DataGridProvider data={rows} columns={boom ? boomColumns : columns} cellTypes={{ ...cellTypes, boom: boomType }} getRowId={(r) => r.id} onError={onError}>
+        {button && <DataGridExportButton formats={["csv"]} onError={own} />}
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>
+    );
+  }
+
+  it("leaves an export failure to the onError of the button", async () => {
+    const onError = vi.fn();
+    const own = vi.fn();
+    await render(<ExportGrid boom onError={onError} own={own} />);
+    await userEvent.click(page.getByRole("button", { name: "Export" }));
+    await vi.waitFor(() => expect(own).toHaveBeenCalledTimes(1));
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("runs a stored export retry with the current setup, and not after unmount", async () => {
+    const onError = vi.fn();
+    const view = await render(<ExportGrid boom onError={onError} />);
+    await userEvent.click(page.getByRole("button", { name: "Export" }));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    const first = (onError.mock.calls[0]![0] as GridErrorEvent).retry!;
+    await view.rerender(<ExportGrid boom={false} onError={onError} />);
+    first();
+    await settle();
+    expect(onError).toHaveBeenCalledTimes(1);
+    await view.rerender(<ExportGrid boom onError={onError} />);
+    await userEvent.click(page.getByRole("button", { name: "Export" }));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+    const second = (onError.mock.calls[1]![0] as GridErrorEvent).retry!;
+    await view.rerender(<ExportGrid boom onError={onError} button={false} />);
+    second();
+    await settle();
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips a stored export retry while another export runs", async () => {
+    const onError = vi.fn();
+    const output = vi.fn(() => new Promise<void>(() => {}));
+    function Grid({ boom }: { boom: boolean }) {
+      return (
+        <DataGridProvider data={rows} columns={boom ? boomColumns : columns} cellTypes={{ ...cellTypes, boom: boomType }} getRowId={(r) => r.id} onError={onError}>
+          <DataGridExportButton formats={["csv"]} options={{ output }} />
+        </DataGridProvider>
+      );
+    }
+    const view = await render(<Grid boom />);
+    await userEvent.click(page.getByRole("button", { name: "Export" }));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    const retry = (onError.mock.calls[0]![0] as GridErrorEvent).retry!;
+    await view.rerender(<Grid boom={false} />);
+    await userEvent.click(page.getByRole("button", { name: "Export" }));
+    await vi.waitFor(() => expect(output).toHaveBeenCalledTimes(1));
+    retry();
+    await settle();
+    expect(output).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats a print aborted through options.signal as no failure", async () => {
+    const onError = vi.fn();
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} onError={onError}>
+        <DataGridPrintButton options={{ signal: AbortSignal.abort(), source: () => Promise.reject(new Error("offline")) }} />
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Print" }));
+    await settle();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("leaves an import failure to onImportError", async () => {
+    const onError = vi.fn();
+    const own = vi.fn();
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} onError={onError}>
+        <DataGridImportButton createRow={(): Row => ({ id: "i0", name: "" })} onImport={() => Promise.reject(new Error("offline"))} onImportError={own} />
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["Name\nBob"], "people.csv", { type: "text/csv" }));
+    await expect.element(page.getByText("Bob")).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
+    await vi.waitFor(() => expect(own).toHaveBeenCalledTimes(1));
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a setup block of the default append in the dialog and out of onError", async () => {
+    const onError = vi.fn();
+    let store!: StoreApi<DataGridStoreState>;
+    function Probe() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} onError={onError}>
+        <Probe />
+        <DataGridImportButton createRow={(): Row => ({ id: "i0", name: "" })} />
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["Name\nBob"], "people.csv", { type: "text/csv" }));
+    await expect.element(page.getByText("Bob")).toBeInTheDocument();
+    const confirm = page.getByRole("button", { name: "Import", exact: true }).element() as HTMLButtonElement;
+    // The block lands between the click and the default append, before the dialog can disable its button.
+    confirm.click();
+    store.setState({ readOnly: true });
+    await expect.element(page.getByText("Import is not available: this grid is read-only.").first()).toBeInTheDocument();
+    await settle();
+    expect(onError).not.toHaveBeenCalled();
   });
 });

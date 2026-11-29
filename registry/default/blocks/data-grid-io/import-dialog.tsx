@@ -293,9 +293,10 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             setMergeFailed(true);
             setMergeMessage(error instanceof Error && error.message !== "" ? error.message.slice(0, MAX_ERROR_MESSAGE_LENGTH) : null);
             if (onImportError) callIsolated("onImportError threw:", () => onImportError(error));
-            else {
+            // Without onImport the failure is a block of the grid setup, such as importNeedsOnImport: the dialog shows it, onError does not get it.
+            else if (onImport) {
               emitGridError(storeApi, { code: "import-failed", message: labels.io.importMergeFailed, error }, () => {
-                if (process.env.NODE_ENV !== "production" && onImport) console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
+                if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
               });
             }
           },

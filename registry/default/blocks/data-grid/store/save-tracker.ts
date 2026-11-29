@@ -324,16 +324,16 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         set({ liveAnnouncement: nextAnnouncement(get().liveAnnouncement, "saveRejected", refusedInChange) });
         liveWrites.delete(write);
         publishSaveStatus();
+        const onSaveRejected = get().onSaveRejected;
+        if (onSaveRejected) {
+          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
+          return;
+        }
         const limited = [...capped].map(liveId);
         if (limited.length > 0) {
           emitGridError({ getState: get }, { code: "save-conflict-limit", rowIds: limited, error: null }, () => {
             if (process.env.NODE_ENV !== "production") warnGateOnce("conflict limit", "the server refused the merged row 3 times, so resolveSaveConflict is not asked again and the row reverts");
           });
-        }
-        const onSaveRejected = get().onSaveRejected;
-        if (onSaveRejected) {
-          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
-          return;
         }
         // A row that a merge saves again has no outcome yet.
         const ended = [...refusedRows].filter((rowId) => liveIds.has(rowId) && !merged.has(rowId) && !limited.includes(rowId));

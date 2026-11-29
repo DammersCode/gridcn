@@ -363,15 +363,45 @@ describe("conflict round limit", () => {
     5000,
   );
 
-  it("sends save-conflict-limit also when onSaveRejected handles the refusals", async () => {
+  it("leaves the final refusal to onSaveRejected alone: no save-conflict-limit and no warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onError = vi.fn();
     const onSaveRejected = vi.fn();
     const m = mount(refusingServer(), { onError, onSaveRejected, resolveSaveConflict: () => "mine" });
     m.edit("a", "name", "X");
     for (let i = 0; i < 8; i++) await flush();
     expect(onSaveRejected).toHaveBeenCalledTimes(4);
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "save-conflict-limit", rowIds: ["a"] });
+    expect(onError).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter((call) => String(call[0]).includes("refused the merged row"))).toHaveLength(0);
+  });
+
+  it("moves the round count with renameRow", async () => {
+    const attempts: number[] = [];
+    const saves: ReturnType<typeof deferred<SaveAck<Row>>>[] = [];
+    const m = mount(
+      () => {
+        const save = deferred<SaveAck<Row>>();
+        saves.push(save);
+        return save.promise;
+      },
+      {
+        resolveSaveConflict: (ctx) => {
+          attempts.push(ctx.attempt);
+          return "mine";
+        },
+      },
+    );
+    const refuseAs = (id: string, version: number) => ({ rejected: [{ rowId: id, current: { ...theirs, id, version } }] });
+    m.edit("a", "name", "X");
+    saves[0]!.resolve(refuseAs("a", 2));
+    await flush();
+    saves[1]!.resolve(refuseAs("a", 3));
+    await flush();
+    // Round 2 counted under "a"; the swap happens while its merge saves, so only a moved count reaches round 3.
+    act(() => m.state().actions.replaceRowId("a", { ...m.row("a"), id: "a2" }));
+    saves[2]!.resolve(refuseAs("a2", 4));
+    await flush();
+    expect(attempts).toEqual([1, 2, 3]);
   });
 
   it("warns once in development without onError", async () => {

@@ -86,7 +86,7 @@ export type SaveConflictContext<TData> = {
   signal: AbortSignal;
   /**
    * The round of this conflict, from 1. A `"merge"` change that the server refuses again starts the next round. After
-   * round 3 the grid stops asking, reverts the row as for a refusal without `current`, and sends `save-conflict-limit` to `onError`.
+   * round 3 the grid stops asking, reverts the row as for a refusal without `current`, and sends `save-conflict-limit` to `onError` (with `onSaveRejected`, only that callback hears of the final refusal).
    */
   attempt: number;
 };

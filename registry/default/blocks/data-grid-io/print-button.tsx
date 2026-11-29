@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -29,8 +29,21 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
   const { printGrid } = useDataGridPrint();
   const [busy, setBusy] = useState(false);
   const runRef = useRef<AbortController | null>(null);
+  const printRef = useRef<(() => void) | null>(null);
 
-  useEffect(() => () => runRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      runRef.current?.abort();
+      printRef.current = null;
+    },
+    [],
+  );
+
+  // The retry prints with the current options, never during a print, and nothing after unmount. It waits one microtask, so a retry that onError runs at once finds the failed print settled.
+  const retry = () =>
+    queueMicrotask(() => {
+      if (runRef.current === null) printRef.current?.();
+    });
 
   const print = () => {
     runRef.current?.abort();
@@ -40,8 +53,8 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
     setBusy(true);
     printGrid({ ...options, signal })
       .catch((error: unknown) => {
-        if (run.signal.aborted) return;
-        emitGridError(storeApi, { code: "print-failed", message: labels.io.printFailed, error, retry: print }, () => {
+        if (signal.aborted) return;
+        emitGridError(storeApi, { code: "print-failed", message: labels.io.printFailed, error, retry }, () => {
           if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] print failed", error);
         });
       })
@@ -51,6 +64,9 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
         setBusy(false);
       });
   };
+  useLayoutEffect(() => {
+    printRef.current = print;
+  });
 
   return (
     <Button
