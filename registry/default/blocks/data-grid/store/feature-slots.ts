@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import { toSafeText } from "../cell-types/safe-text";
+import { reportCallbackErrorOnce } from "./write-ack";
 import type { ExpandedState } from "../group-types";
 import type { DataGridDetailRowProps } from "../rows/detail-row";
 import type { DataGridDetailToggleProps } from "../rows/detail-toggle";
@@ -117,14 +117,12 @@ export function treeParentsHeldOpen(s: HeldState): boolean {
 /** Indent steps a tree row at `level` shows: at most 31, so deeper rows keep their true `aria-level` without the indent. */
 export const treeIndentSteps = (level: number): number => Math.min(Math.max(level - 1, 0), 31);
 
-type WarnOnce = (key: string, message: string) => void;
-
-/** The parent id of `row`; a throw warns once and makes the row a root. */
-export function parentIdOf<TData>(getParentId: (row: TData, index: number) => string | null | undefined, row: TData, index: number, warnOnce: WarnOnce): string | null | undefined {
+/** The parent id of `row`; a throw makes the row a root, and the first one per `scope` (the grid's warner) goes to `reportError`. */
+export function parentIdOf<TData>(getParentId: (row: TData, index: number) => string | null | undefined, row: TData, index: number, scope: object): string | null | undefined {
   try {
     return getParentId(row, index);
   } catch (error) {
-    if (process.env.NODE_ENV !== "production") warnOnce("tree parent id threw", `getParentId threw for data row ${index}, so the row renders as a root. Catch the error inside getParentId and return null for a root row: ${toSafeText(error)}`);
+    reportCallbackErrorOnce(scope, "getParentId", "getParentId threw, so the row renders as a root:", error);
     return null;
   }
 }

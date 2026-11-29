@@ -199,6 +199,8 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "rebaseOntoCurrent",
   "registerServerWiring",
   "rejectText",
+  "reportCallbackError",
+  "reportCallbackErrorOnce",
   "requestedGroupByOf",
   "resolveBulkWrites",
   "resolveColumnValidate",

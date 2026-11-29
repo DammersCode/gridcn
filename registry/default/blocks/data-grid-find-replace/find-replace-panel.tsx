@@ -44,6 +44,7 @@ import {
   pageOfFullRow,
   pageStartOf,
   pageUnitsOf,
+  reportCallbackError,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useFindResultWalk } from "./use-find-result-walk";
 import { MAX_REPLACE_INPUT_LENGTH, parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplaceOptions, type ReplacePlan } from "./plan-replace";
@@ -399,7 +400,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
         (error: unknown) => {
           gates.settle(hookRun);
           if (!current()) return;
-          if (process.env.NODE_ENV !== "production") console.warn("[data-grid-find-replace] processReplace threw; the replace is cancelled", error);
+          reportCallbackError("processReplace threw, so the replace is cancelled:", error);
           setStatus({ kind: "cancelled" });
         },
       );

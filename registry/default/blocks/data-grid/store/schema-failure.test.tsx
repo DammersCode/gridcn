@@ -96,15 +96,16 @@ describe.each(failures)("a Standard Schema that %s blocks", (_name, validate) =>
 });
 
 describe.each(failures)("a validateRow that %s", (_name, validateRow) => {
-  it("flags nothing and keeps the written value, with one development warning", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("flags nothing and keeps the written value, with one report to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const m = mount(() => ({ value: "X" }), { validateRow: validateRow as never });
     act(() => m.state().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X"));
     await flush();
     expect(m.row().name).toBe("X");
     expect(m.state().cellErrors.size).toBe(0);
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });
 

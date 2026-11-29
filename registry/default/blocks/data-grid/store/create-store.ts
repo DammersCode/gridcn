@@ -79,7 +79,6 @@ import {
 } from "./compute";
 import { resolveSelectionConfig } from "./selection-config";
 import { withMatchCase } from "./filter-match-case";
-import { toSafeText } from "../cell-types/safe-text";
 import { createWarnOnce, warnDev } from "../is-dev";
 import {
   NO_HIDDEN_CHECKED_ROWS,
@@ -92,7 +91,7 @@ import { isThenable } from "./async-gate";
 import { createRowValidation } from "./row-validation";
 import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
 import { createGateTracker, EMPTY_GATES_PENDING, type GateRun } from "./gate-signal";
-import { callIsolated, EMPTY_SAVE_STATUS } from "./write-ack";
+import { callIsolated, EMPTY_SAVE_STATUS, reportCallbackError } from "./write-ack";
 import {
   createDataWriteActions,
   createDataWriteContext,
@@ -419,7 +418,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
 
   const { remapEditing, carryRows, followView } = createViewFollow(rowIndexCache, warnHiddenCheckedIgnored);
   const warnGateOnce = createWarnOnce();
-  const rowValidation = createRowValidation({ getStore: () => store, rowIndexCache, gates, warnOnce: warnGateOnce });
+  const rowValidation = createRowValidation({ getStore: () => store, rowIndexCache, gates, reportScope: warnGateOnce });
   let editStartRun: GateRun | null = null;
   const cursorLeft = (now: DataGridStoreState, ref: CellRef, askedActive: ViewCoord | null): boolean => {
     if (now.readOnly || now.serverHeld) return true;
@@ -475,7 +474,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       (error: unknown) => {
         if (!finish()) return;
-        if (process.env.NODE_ENV !== "production") warnGateOnce("onBeforeEditStart rejected", () => `onBeforeEditStart rejected, so the edit does not start: ${toSafeText(error)}`);
+        reportCallbackError("onBeforeEditStart rejected, so the edit does not start:", error);
       },
     );
   };

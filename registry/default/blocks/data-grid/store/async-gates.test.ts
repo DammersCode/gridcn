@@ -21,6 +21,11 @@ function deferred<T>() {
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
 const warnings = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+const reports = () => {
+  const reportError = vi.fn();
+  vi.stubGlobal("reportError", reportError);
+  return reportError;
+};
 
 function mount(overrides: Partial<InternalSyncProps> = {}) {
   const base = { data: rows(), columns, getRowId: (row: unknown) => (row as Row).id, ...overrides } as InternalSyncProps;
@@ -36,7 +41,10 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
   };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("validateRow async", () => {
   const edit = (m: ReturnType<typeof mount>, value: string, rowId = "a") => m.state().actions.updateCells([{ rowId, columnId: "name", value }], { source: "stream" });
@@ -83,15 +91,27 @@ describe("validateRow async", () => {
     expect(m.state().cellErrors.size).toBe(0);
   });
 
-  it("a rejection adds no error, keeps the write, and warns once", async () => {
-    const warn = warnings();
-    const m = mount({ validateRow: () => Promise.reject(new Error("boom")) });
+  it("a rejection adds no error, keeps the write, and goes to reportError once per grid", async () => {
+    const reportError = reports();
+    const boom = new Error("boom");
+    const m = mount({ validateRow: () => Promise.reject(boom) });
     edit(m, "x");
     edit(m, "y");
     await settle();
     expect((m.state().data[0] as Row).name).toBe("y");
     expect(m.state().cellErrors.size).toBe(0);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("validateRow rejected"))).toHaveLength(1);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("a throw adds no error, keeps the write, and goes to reportError once per grid", () => {
+    const reportError = reports();
+    const boom = new Error("boom");
+    const m = mount({ validateRow: () => { throw boom; } });
+    edit(m, "x");
+    edit(m, "y");
+    expect((m.state().data[0] as Row).name).toBe("y");
+    expect(m.state().cellErrors.size).toBe(0);
+    expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
   it("drops the verdict when the row is gone, and keeps it when the consumer re-created the row", async () => {
@@ -175,14 +195,15 @@ describe("onBeforeEditStart async", () => {
     expect(m.state().editing?.rowId).toBe("c");
   });
 
-  it("a rejection cancels, warns, and leaves the gate usable", async () => {
-    const warn = warnings();
-    const results = [Promise.reject(new Error("down")), Promise.resolve(true)];
+  it("a rejection cancels, goes to reportError, and leaves the gate usable", async () => {
+    const reportError = reports();
+    const down = new Error("down");
+    const results = [Promise.reject(down), Promise.resolve(true)];
     const m = mount({ onBeforeEditStart: () => results.shift()! });
     m.state().actions.startEditingAt({ row: 0, col: 0 });
     await settle();
     expect(m.state().editing).toBeNull();
-    expect(warn.mock.calls.some(([message]) => String(message).includes("onBeforeEditStart rejected"))).toBe(true);
+    expect(reportError.mock.calls).toEqual([[down]]);
     m.state().actions.startEditingAt({ row: 0, col: 0 });
     await settle();
     expect(m.state().editing?.rowId).toBe("a");
@@ -268,14 +289,15 @@ describe("createRow async", () => {
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
   });
 
-  it("a rejection writes nothing and leaves the gate usable", async () => {
-    const warn = warnings();
-    const results: Promise<Row>[] = [Promise.reject(new Error("down")), Promise.resolve({ id: "x", name: "X" })];
+  it("a rejection writes nothing, goes to reportError, and leaves the gate usable", async () => {
+    const reportError = reports();
+    const down = new Error("down");
+    const results: Promise<Row>[] = [Promise.reject(down), Promise.resolve({ id: "x", name: "X" })];
     const m = mount({ createRow: () => results.shift()! });
     m.state().actions.insertRow(0, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "b", "c"]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("createRow rejected"))).toBe(true);
+    expect(reportError.mock.calls).toEqual([[down]]);
     m.state().actions.insertRow(0, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
@@ -329,12 +351,37 @@ describe("hostile rejections", () => {
     expect(m.ids()).toEqual(["a", "b", "c"]);
   });
 
-  it("a duplicateRow rejection without a string form is cancelled and leaves no unhandled rejection", async () => {
-    warnings();
+  it("a duplicateRow rejection without a string form is cancelled and goes to reportError", async () => {
+    const reportError = reports();
     const m = mount({ duplicateRow: hostile });
     m.state().actions.duplicateRows(["a"]);
     await settle();
     expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("app code faults go to reportError", () => {
+  it("an onBeforeDeleteRows throw or rejection cancels the delete and goes to reportError each time", async () => {
+    const reportError = reports();
+    const thrown = new Error("thrown");
+    const rejected = new Error("rejected");
+    const verdicts = [() => { throw thrown; }, () => Promise.reject(rejected)];
+    const m = mount({ onBeforeDeleteRows: () => verdicts.shift()!() });
+    m.state().actions.deleteRows(["a"]);
+    m.state().actions.deleteRows(["a"]);
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(reportError.mock.calls).toEqual([[thrown], [rejected]]);
+  });
+
+  it("a getRowId throw in replaceRowIds skips those swaps and goes to reportError once per grid", () => {
+    const reportError = reports();
+    const boom = new Error("boom");
+    const m = mount({ getRowId: (row: unknown) => { const id = (row as Row).id; if (id.startsWith("bad")) throw boom; return id; } });
+    m.state().actions.replaceRowIds([{ oldId: "a", row: { id: "bad1", name: "A" } }, { oldId: "b", row: { id: "bad2", name: "B" } }]);
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(reportError.mock.calls).toEqual([[boom]]);
   });
 });
 

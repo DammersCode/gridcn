@@ -16,7 +16,7 @@ function setup(validateRow: (row: unknown, rowId: string) => Verdict | PromiseLi
   );
   const rowIndexCache = createRowIndexCache();
   const gates = createGateTracker({ publish: () => {}, subscribe: (listener) => store.subscribe(listener) });
-  const validation = createRowValidation({ getStore: () => store, rowIndexCache, gates, warnOnce: () => {} });
+  const validation = createRowValidation({ getStore: () => store, rowIndexCache, gates, reportScope: {} });
   const apply = (...rowIds: string[]) => {
     const ops = rowIds.map((rowId) => ({ type: "update", rowId }));
     return validation.apply(store.getState(), store.getState().cellErrors, data, ops as never);

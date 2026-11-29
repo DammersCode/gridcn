@@ -87,7 +87,7 @@ A gate runs before the grid acts and can stop the action:
 
 `onSave` is a save acknowledgement. It is neither a reporting callback nor a gate: see [onSave](/docs/events-state/data-change-events#onsave).
 
-`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processFill`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection cancels the action. `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
+`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processFill`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection cancels the action and goes to `reportError`. `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
 
 ## Callback timing and errors [#callback-errors]
 
@@ -100,6 +100,8 @@ Every callback runs isolated. If one throws, these rules apply:
 - The grid does not rethrow. It hands the error to `reportError`, so the page sees it as an uncaught error. Where the platform has no `reportError`, the grid prints `[data-grid] <callback> threw:` and the error as a console error.
 
 This covers `onDataChange`, `onSave`, `onSaveRejected`, the plugin observers, and every callback of this page. `onDataChange` and `onSave` follow the order of [Data change events](/docs/events-state/data-change-events#ondatachange).
+
+A function that the grid calls for each row, cell, or render reports only its first throw per grid. These are `getRowHeight`, `getParentId`, `hasDetail`, `detailHeight`, `renderDetail`, `validateRow`, a column `aggregate` function, `processCellFromClipboard`, and the `hasChildren` of `useDataGridServerRows`. A `fromText` reports once per cell type, and the `processCellFromText` of an import once per function. The grid treats the row or cell as described for each function and goes on.
 
 ## Operational errors [#operational-errors]
 

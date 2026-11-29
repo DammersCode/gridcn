@@ -82,6 +82,25 @@ describe("buildImportedRows with a throwing processCellFromText", () => {
     expect(result.rows.map((row) => row.age)).toEqual([30, null, 50]);
     expect(result.rejected.map((cell) => [cell.rowIndex, cell.gridColumnId])).toEqual([[1, "age"]]);
   });
+
+  it("hands the first throw of the hook to reportError, not one per cell", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const hook = (text: string, ctx: { fromText: (raw: string) => unknown }) => { if (text === "bad") throw boom; return ctx.fromText(text); };
+    const build = () => buildImportedRowsRaw({
+      dataRows: [["Alice", "bad"], ["Bob", "bad"]],
+      mapping: [{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: "age" }],
+      columns: makeColumns(),
+      cellTypes: { text: textCellType, number: strictNumber } as never,
+      createRow: makeRow,
+      processCellFromText: hook as never,
+    });
+    await build();
+    await build();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("buildImportedRows under validationMode warn", () => {

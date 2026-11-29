@@ -20,7 +20,7 @@ import { resolveImportMapping, type ImportTargetColumn, type ImportDefaults } fr
 import { runImportCheck, type CheckImport, type ImportCheck } from "./import-check";
 import { buildImportedRows, IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type BuildImportedRowsResult, type ImportColumnMapping } from "./build-imported-rows";
 import { DEFAULT_LABELS, type AnyCellType } from "@/registry/default/blocks/data-grid/data-grid";
-import { isThenable, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitGridError, isThenable, reportCallbackError, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, useOptionalDataGridStoreApi, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -180,7 +180,7 @@ export type BuildImportOptions<TData> = Omit<BuildImportedRowsOptions<TData>, "d
   cellTypes?: Record<string, AnyCellType> | undefined;
   /** Runs on the data rows before the mapping is applied. `false` cancels the import: `build()` resolves `null`. The result is checked against the import limits. */
   processImportRows?: ProcessImportRows | undefined;
-  /** Checks the built rows on your server before they are saved; the answer lands in `result.check`. A throw or a rejection gives `{ status: "failed" }`. Absent: no check. */
+  /** Checks the built rows on your server before they are saved; the answer lands in `result.check`. A throw or a rejection gives `{ status: "failed" }` and goes to the grid's `onError` as `import-failed`. Absent: no check. */
   checkImport?: CheckImport<TData> | undefined;
 };
 
@@ -207,7 +207,7 @@ async function settleMapping(
   try {
     return await Promise.race([mapped, aborted]);
   } catch (error) {
-    if (process.env.NODE_ENV !== "production" && !gate.signal.aborted) console.warn("[data-grid-io] mapColumn rejected, so the built-in column match is used", error);
+    if (!gate.signal.aborted) reportCallbackError("mapColumn rejected, so the built-in column match is used:", error);
     return fallback();
   } finally {
     gate.stop();
@@ -224,11 +224,13 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const gridLabels = useOptionalDataGridLabels();
   const grid = useOptionalDataGridColumnSource();
   const gates = useOptionalDataGridGateTracker();
+  const storeApi = useOptionalDataGridStoreApi();
   const mapGate = useCallback((signal: AbortSignal) => mappingGate(signal, gates), [gates]);
   const gridColumns = grid?.columns;
   const gridCellTypes = grid?.cellTypes;
   const labelsIo = (gridLabels ?? DEFAULT_LABELS).io;
   const columnFallback = options.columnFallback ?? labelsIo.columnFallback;
+  const checkFailedLabel = labelsIo.checkFailed;
   const { defaults = {}, limits = {}, parseFile, csvEncoding } = options;
   const [preview, setPreview] = useState<ImportFileState | null>(null);
   const [error, setError] = useState<ImportErrorKey | null>(null);
@@ -498,7 +500,11 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
         });
         if (!checkImport) return built;
         const ctx = { signal, mapping: preview.mapping, fileName: preview.fileName, sheetName: preview.sheetName, rejected: built.rejected };
-        const check = await runImportCheck(checkImport, built.rows, ctx, new Set(buildColumns.map((column) => column.id)));
+        const check = await runImportCheck(checkImport, built.rows, ctx, new Set(buildColumns.map((column) => column.id)), (error) =>
+          emitGridError(storeApi, { code: "import-failed", message: checkFailedLabel, error }, () => {
+            if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] checkImport failed", error);
+          }),
+        );
         if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
         return { ...built, check };
       };
@@ -512,7 +518,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       };
       return isThenable(hooked) ? Promise.resolve(hooked).then(accept) : accept(hooked);
     },
-    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes],
+    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, storeApi, checkFailedLabel],
   );
 
   return { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, reset, previewRows, importRows, build };

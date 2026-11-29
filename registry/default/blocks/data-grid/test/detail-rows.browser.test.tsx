@@ -301,20 +301,25 @@ describe("detail rows: heights and views", () => {
 });
 
 describe("detail rows: a renderDetail that throws", () => {
-  it("shows the error label in that detail row only, keeps the grid mounted, and warns once with the fix", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("shows the error label in that detail row only, keeps the grid mounted, and reports the first throw of the grid", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const boom = new Error("detail boom");
     const throwing = (props: { row: Row; rowId: string; viewRowIndex: number; close(): void }): ReactNode => {
-      if (props.rowId === "row-1") throw new Error("detail boom");
+      if (props.rowId === "row-1" || props.rowId === "row-3") throw boom;
       return renderDetail(props);
     };
-    const { api } = await mount({ detail: detailRows, renderDetail: throwing });
-    await open(api, "row-1", "row-2");
-    expect(root().isConnected).toBe(true);
-    expect(document.querySelector('[role="gridcell"][aria-label="Detail of Person 1"]')?.textContent).toBe("Could not show this detail.");
-    expect(detailRow("row-2")).not.toBeNull();
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("renderDetail threw, so the detail row shows labels.detail.error. Catch the error inside renderDetail and render your own error state: Error: detail boom"))).toHaveLength(1);
-    error.mockRestore();
-    warn.mockRestore();
+    try {
+      const { api } = await mount({ detail: detailRows, renderDetail: throwing });
+      await open(api, "row-1", "row-2", "row-3");
+      expect(root().isConnected).toBe(true);
+      expect(document.querySelector('[role="gridcell"][aria-label="Detail of Person 1"]')?.textContent).toBe("Could not show this detail.");
+      expect(detailRow("row-2")).not.toBeNull();
+      expect(reportError.mock.calls).toEqual([[boom]]);
+    } finally {
+      error.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

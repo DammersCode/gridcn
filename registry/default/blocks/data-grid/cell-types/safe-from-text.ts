@@ -1,12 +1,7 @@
-import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
-import { toSafeText } from "./safe-text";
+import { reportCallbackErrorOnce } from "../store/write-ack";
 import type { CellValidate } from "../validation/validate-cell";
 import type { CellType } from "../types";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
-declare const process: { env: { NODE_ENV?: string | undefined } };
-
-const warnedTypes = new WeakSet<object>();
 
 const UNPARSEABLE_MESSAGE = "The text could not be parsed";
 
@@ -52,7 +47,7 @@ function rejectionOf(error: UnparseableTextError): CellValidate {
 
 /**
  * Runs `cellType.fromText` so a throw becomes a rejected cell instead of an aborted write.
- * Warns once per cell type in development.
+ * The first throw of each cell type goes to `reportError`; a {@link rejectText} refusal does not.
  */
 export function safeFromText(
   cellType: CellType<any, any, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -63,10 +58,7 @@ export function safeFromText(
   try {
     return { value: cellType.fromText(text, options), validate };
   } catch (error) {
-    if (!(error instanceof UnparseableTextError) && process.env.NODE_ENV !== "production" && !warnedTypes.has(cellType)) {
-      warnedTypes.add(cellType);
-      console.warn("[data-grid] a cell type's fromText threw; the cell is rejected. Call rejectText() in fromText to refuse text without this warning.");
-    }
+    if (!(error instanceof UnparseableTextError)) reportCallbackErrorOnce(cellType, "fromText", "a cell type's fromText threw, so the cell is rejected. Call rejectText() in fromText to refuse text without this report:", error);
     return { value: undefined, validate: error instanceof UnparseableTextError ? rejectionOf(error) : rejectFaulty };
   }
 }
@@ -85,10 +77,11 @@ const HOOK_FAILED = Symbol("hookFailed");
 
 /**
  * Runs a consumer parse hook (`processCellFromClipboard`, `processCellFromText`) for one cell. A sync throw or a
- * rejected promise rejects that cell like unparseable text and the batch goes on. Settle async values with {@link settleHookFailure}.
+ * rejected promise rejects that cell like unparseable text and the batch goes on; the first one per `scope` goes to `reportError`.
+ * Settle async values with {@link settleHookFailure}.
  */
-export function parseWithHook(hookName: string, run: () => unknown, validate: CellValidate, warnOnce: ReturnType<typeof createWarnOnce>): ParsedCellText {
-  const fail = (error: unknown) => { if (process.env.NODE_ENV !== "production") warnOnce(hookName, () => `${hookName} threw for a cell, so that cell is rejected: ${toSafeText(error)}`); };
+export function parseWithHook(hookName: string, run: () => unknown, validate: CellValidate, scope: object): ParsedCellText {
+  const fail = (error: unknown) => reportCallbackErrorOnce(scope, hookName, `${hookName} threw for a cell, so that cell is rejected:`, error);
   try {
     const value = run();
     if (!isThenable(value)) return { value, validate };

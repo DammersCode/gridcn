@@ -2,7 +2,6 @@
 
 import { Component, memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { toSafeText } from "../cell-types/safe-text";
 import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
 import { GRID_ATTR } from "../data-attributes";
 import { isMacPlatform, matchKeymap } from "../keyboard";
@@ -15,12 +14,10 @@ import { apiHandleOf } from "../store/api";
 import { takeDetailFocusRequest } from "../store/detail-rows";
 import { viewRowOfDataIndex } from "../store/row-index";
 import { isExpanded } from "../store/group-state";
-import { warnGroupOnce } from "../store/group-view";
+import { reportCallbackErrorOnce } from "../store/write-ack";
 import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-cell-meta";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
-declare const process: { env: { NODE_ENV?: string | undefined } };
 
 // An outline, so the ring stays put while the panel content scrolls.
 const FOCUS_RING = "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight]";
@@ -103,9 +100,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     if (isExpanded(storeApi.getState().detailExpanded, rowId)) actions.toggleDetail(rowId);
   }, [storeApi, actions, rowId]);
   const onRenderError = useCallback(
-    (error: unknown) => {
-      if (process.env.NODE_ENV !== "production") warnGroupOnce(storeApi.getState().dataWrite, "render detail threw", `renderDetail threw, so the detail row shows labels.detail.error. Catch the error inside renderDetail and render your own error state: ${toSafeText(error)}`);
-    },
+    (error: unknown) => reportCallbackErrorOnce(storeApi.getState().dataWrite, "renderDetail", "renderDetail threw, so the detail row shows labels.detail.error:", error),
     [storeApi],
   );
 

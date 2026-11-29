@@ -14,6 +14,7 @@ import type { TreeViewFeature } from "./tree-ops";
 import { registerTreeView } from "./feature-slots";
 import type { TreeInput } from "./tree-view-dispatch";
 import { groupLayoutOfView, registerGroupLayout } from "./view-rows";
+import { reportCallbackErrorOnce } from "./write-ack";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -42,7 +43,8 @@ export function warnGroupOnce(owner: object, key: string, message: string): void
   warnerOf(owner)(key, message);
 }
 
-function warnerOf(owner: object): (key: string, message: string) => void {
+/** The once-per-key dev warner of a grid (`owner` is its `dataWrite`); one object per grid, so it also bounds reports. */
+export function warnerOf(owner: object): (key: string, message: string) => void {
   let warn = warners.get(owner);
   if (!warn) {
     warn = createWarnOnce();
@@ -140,9 +142,7 @@ export function groupBuildInput(
     aggregates: aggregateSpecs(columns),
     rowAt: (rowIndex) => data[rowIndex],
     labelOf: labelReader(columns, cellTypes, accessor),
-    onReducerError: (columnId, error) => {
-      if (process.env.NODE_ENV !== "production") grouping.warn?.(`reducer ${columnId}`, `the aggregate of column "${columnId}" threw, so its groups show null: ${toSafeText(error)}`);
-    },
+    onReducerError: (columnId, error) => reportCallbackErrorOnce(grouping.warn ?? grouping, `reducer ${columnId}`, `the aggregate of column "${columnId}" threw, so its groups show null:`, error),
   };
 }
 

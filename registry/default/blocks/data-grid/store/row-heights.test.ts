@@ -162,10 +162,12 @@ describe("row geometry with getRowHeight", () => {
     expect(warn.mock.calls.filter(([message]) => String(message).includes("the row takes rowHeight. Return a finite number >= 1 for every row."))).toHaveLength(1);
   });
 
-  it("gives a row whose getRowHeight throws the root row height and warns once with the fix", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("gives a row whose getRowHeight throws the root row height and reports the first throw of the grid", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("height boom");
     const throwsFor = (bad: number) => (row: Row) => {
-      if (row.n === bad) throw new Error("height boom");
+      if (row.n === bad) throw boom;
       return 50;
     };
     const grid = makeStore({ getRowHeight: throwsFor(1) });
@@ -173,9 +175,8 @@ describe("row geometry with getRowHeight", () => {
     grid.sync({ getRowHeight: throwsFor(2) });
     grid.actions().updateCells([{ rowId: "r2", columnId: "n", value: 2 }], { source: "stream" });
     expect(grid.state().rowGeometry.heightOf(2)).toBe(36);
-    const thrown = warn.mock.calls.filter(([message]) => String(message).includes("getRowHeight threw for data row 1, so the row takes rowHeight. Catch the error inside getRowHeight and return a height for every row: Error: height boom"));
-    expect(thrown).toHaveLength(1);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("getRowHeight threw"))).toHaveLength(1);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
   });
 
   it("rounds, floors, and caps each height", () => {

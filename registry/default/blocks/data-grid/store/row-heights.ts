@@ -1,5 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
-import { toSafeText } from "../cell-types/safe-text";
+import { reportCallbackErrorOnce } from "./write-ack";
 import { resolveRowHeight } from "../rows/density";
 import { exceedsBrowserCap, MAX_ROW_HEIGHT_PX, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataWriteContext } from "./data-write";
@@ -56,7 +56,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     try {
       raw = fn!(row, index);
     } catch (error) {
-      if (process.env.NODE_ENV !== "production") warnOnce("row height threw", () => `getRowHeight threw for data row ${index}, so the row takes rowHeight. Catch the error inside getRowHeight and return a height for every row: ${toSafeText(error)}`);
+      reportCallbackErrorOnce(warnOnce, "getRowHeight", "getRowHeight threw, so the row takes rowHeight:", error);
       return FALLBACK;
     }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(MIN_VARIABLE_ROW_HEIGHT_PX, Math.round(raw)));

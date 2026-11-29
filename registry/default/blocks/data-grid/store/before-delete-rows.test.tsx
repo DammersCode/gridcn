@@ -47,7 +47,10 @@ function deferred() {
 
 const flush = () => act(async () => {});
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("onBeforeDeleteRows", () => {
   it("without the prop a delete runs at once", () => {
@@ -165,8 +168,9 @@ describe("onBeforeDeleteRows", () => {
     expect(m.dataIds()).toEqual(["a", "b", "c", "d", "e"]);
   });
 
-  it("treats a throw and a rejection as cancel and warns", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("treats a throw and a rejection as cancel and reports each to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const throwing = mount(() => {
       throw new Error("boom");
     });
@@ -179,7 +183,7 @@ describe("onBeforeDeleteRows", () => {
     bad.reject(new Error("nope"));
     await flush();
     expect(rejecting.dataIds()).toEqual(["a", "b", "c", "d", "e"]);
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes("onBeforeDeleteRows"))).toHaveLength(2);
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: boom", "Error: nope"]);
     act(() => rejecting.state().actions.deleteRowsAt(viewIndexes([0])));
     expect(rejecting.dataIds()).toEqual(["a", "b", "c", "d", "e"]);
   });
@@ -248,14 +252,15 @@ describe("onBeforeDeleteRows", () => {
     expect(gate).toHaveBeenCalledWith({ rowIds: ["a"], hiddenCount: 1, signal: expect.any(AbortSignal) });
   });
 
-  it("warns once per instance for repeated throws", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("reports each repeated throw, since each is a separate delete", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const m = mount(() => {
       throw new Error("boom");
     });
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes("onBeforeDeleteRows"))).toHaveLength(1);
+    expect(reportError).toHaveBeenCalledTimes(2);
   });
 });
 

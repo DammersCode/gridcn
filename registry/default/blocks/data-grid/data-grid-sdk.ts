@@ -21,7 +21,7 @@ import type { DataChange, DataGridStoreWrapper } from "./types";
 export type { DataGridReadState, DataGridStoreWrapper } from "./types";
 export type { RowGeometry } from "./virtualization/row-geometry";
 export { emitGridError, type GridErrorInput } from "./store/grid-error";
-export { callIsolated } from "./store/write-ack";
+export { callIsolated, reportCallbackError, reportCallbackErrorOnce } from "./store/write-ack";
 
 export {
   applyInlineScrollDelta,

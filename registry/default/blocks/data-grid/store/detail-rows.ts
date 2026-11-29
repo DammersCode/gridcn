@@ -1,5 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
-import { toSafeText } from "../cell-types/safe-text";
+import { reportCallbackErrorOnce } from "./write-ack";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
@@ -62,7 +62,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     try {
       return has(row);
     } catch (error) {
-      if (process.env.NODE_ENV !== "production") warnOnce("has detail threw", () => `hasDetail threw, so the row has no detail row. Catch the error inside hasDetail and return false for a row without a detail row: ${toSafeText(error)}`);
+      reportCallbackErrorOnce(warnOnce, "hasDetail", "hasDetail threw, so the row has no detail row:", error);
       return false;
     }
   };
@@ -73,7 +73,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     try {
       if (typeof height === "function") raw = height(row, index);
     } catch (error) {
-      if (process.env.NODE_ENV !== "production") warnOnce("detail height threw", () => `detailHeight threw for data row ${index}, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: ${toSafeText(error)}`);
+      reportCallbackErrorOnce(warnOnce, "detailHeight", `detailHeight threw, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px:`, error);
       return DEFAULT_DETAIL_HEIGHT_PX;
     }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));

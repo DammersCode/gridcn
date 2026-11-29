@@ -54,12 +54,16 @@ describe("function seeds for the default sort, filters, search, and layout", () 
     expect(onSortChange).toHaveBeenCalledWith([{ columnId: "age", direction: "asc" }]);
   });
 
-  it("keeps the first state when a seed throws or returns nothing usable", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const grid = mount({ defaultSortState: () => { throw new Error("no storage"); }, defaultFilterState: () => null, defaultSearchText: () => 42 as never });
+  it("keeps the first state when a seed throws or returns nothing usable, and reports the throw", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const noStorage = new Error("no storage");
+    const grid = mount({ defaultSortState: () => { throw noStorage; }, defaultFilterState: () => null, defaultSearchText: () => 42 as never });
     render(grid.tree);
     expect(grid.state().sortState).toEqual([]);
     expect(grid.state().filterState).toEqual([]);
     expect(grid.state().searchText).toBe("");
+    expect(reportError.mock.calls).toEqual([[noStorage]]);
+    vi.unstubAllGlobals();
   });
 });

@@ -394,8 +394,9 @@ describe("a getParentId that throws", () => {
     return row.parent;
   };
 
-  it("renders the row as a root on create, sync, and write, and warns once with the fix", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("renders the row as a root on create, sync, and write, and reports the first throw of the grid", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const base = { defaultData: seed(), columns, getRowId: (row: Row) => row.id, defaultExpanded: EXPANDED } as unknown as InternalSyncProps;
     const store = createDataGridStore({ ...base, tree: treeData, getParentId: throwsFor("a2") } as InternalSyncProps);
     const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
@@ -404,9 +405,9 @@ describe("a getParentId that throws", () => {
     act(() => getInternalActions(store)._syncProps({ ...base, tree: treeData, getParentId: throwsFor("b1") } as InternalSyncProps));
     act(() => store.getState().actions.commitCellValue({ rowId: "b1", columnId: "name" }, "Blueberry"));
     expect(viewPositionAt(store.getState(), ids().indexOf("b1"))?.level).toBe(1);
-    const thrown = warn.mock.calls.filter(([message]) => String(message).includes("getParentId threw"));
-    expect(thrown).toHaveLength(1);
-    expect(String(thrown[0]![0])).toContain("getParentId threw for data row 2, so the row renders as a root. Catch the error inside getParentId and return null for a root row: Error: parent boom");
+    expect(reportError).toHaveBeenCalledOnce();
+    expect(String(reportError.mock.calls[0]![0])).toContain("parent boom");
+    vi.unstubAllGlobals();
   });
 });
 

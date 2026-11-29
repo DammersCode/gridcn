@@ -1,5 +1,5 @@
 import { page } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
@@ -48,5 +48,18 @@ describe("comments integration", () => {
   it("a function defaultComments seeds after mount", async () => {
     await render(<Harness options={{ defaultComments: () => [seeded] }} />);
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("commentMarker")).length).toBe(1);
+  });
+
+  it("a function defaultComments that throws starts empty and goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const noStorage = new Error("no storage");
+    try {
+      await render(<Harness options={{ defaultComments: () => { throw noStorage; } }} />);
+      await expect.poll(() => reportError.mock.calls).toEqual([[noStorage]]);
+      expect(document.querySelectorAll(gridAttrSelector("commentMarker")).length).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
