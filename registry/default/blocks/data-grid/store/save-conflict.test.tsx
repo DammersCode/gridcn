@@ -363,6 +363,25 @@ describe("conflict round limit", () => {
     5000,
   );
 
+  it("sends save-conflict-limit also when onSaveRejected handles the refusals", async () => {
+    const onError = vi.fn();
+    const onSaveRejected = vi.fn();
+    const m = mount(refusingServer(), { onError, onSaveRejected, resolveSaveConflict: () => "mine" });
+    m.edit("a", "name", "X");
+    for (let i = 0; i < 8; i++) await flush();
+    expect(onSaveRejected).toHaveBeenCalledTimes(4);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "save-conflict-limit", rowIds: ["a"] });
+  });
+
+  it("warns once in development without onError", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const m = mount(refusingServer(), { resolveSaveConflict: () => "mine" });
+    m.edit("a", "name", "X");
+    for (let i = 0; i < 8; i++) await flush();
+    expect(warn.mock.calls.filter((call) => String(call[0]).includes("refused the merged row 3 times"))).toHaveLength(1);
+  });
+
   it("sends one save-refused when the resolver ends the loop with theirs", async () => {
     const answers: SaveResolution<Row>[] = ["mine", "mine", "theirs"];
     const onError = vi.fn();
