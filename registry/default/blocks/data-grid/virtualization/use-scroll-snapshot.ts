@@ -20,7 +20,7 @@ export type ScrollSnapshot = {
   deltaLeft: number;
   /** Sign of the last nonzero `deltaTop` (-1 up, 1 down, 0 before any move); a tick that does not move keeps it, so a settle never reads as a turn. */
   directionTop: ScrollDirection;
-  /** Sign of the last nonzero `deltaLeft`, kept the same way as {@link directionTop}. */
+  /** -1 toward the inline start, 1 toward the inline end, from the normalized scrollLeft (in `dir="rtl"` the raw scrollLeft falls as the scroll moves to the end); kept like {@link directionTop}. */
   directionLeft: ScrollDirection;
 };
 
@@ -81,7 +81,7 @@ function toSnapshot(geometry: ScrollGeometry, isScrolling: boolean, previous: Sc
     deltaTop,
     deltaLeft,
     directionTop: directionOf(deltaTop, previous.directionTop),
-    directionLeft: directionOf(deltaLeft, previous.directionLeft),
+    directionLeft: directionOf(normalizeScrollLeft(scrollLeft) - normalizeScrollLeft(previous.scrollLeft), previous.directionLeft),
   };
 }
 

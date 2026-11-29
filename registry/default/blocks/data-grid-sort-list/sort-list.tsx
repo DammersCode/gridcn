@@ -21,19 +21,31 @@ import { columnLabelText, reportCallbackError, useDataGridSelector } from "@/reg
 
 type SortableModule = typeof import("./sortable");
 let sortableModule: SortableModule | null = null;
-let sortableLoad: Promise<SortableModule> | null = null;
+let sortableLoad: Promise<unknown> | null = null;
+let sortableFailed = false;
 
-// @dnd-kit loads after mount instead of with every page that shows the sort button.
-function loadSortable(): Promise<SortableModule> {
+// @dnd-kit loads after mount instead of with every page that shows the sort button. A failed load reports once for all instances; only the next open loads again.
+function loadSortable(): void {
   sortableLoad ??= import("./sortable").then(
     (module) => (sortableModule = module),
     (error: unknown) => {
       sortableLoad = null;
-      throw error;
+      sortableFailed = true;
+      reportCallbackError("the drag code of the sort rows failed to load:", error);
     },
   );
-  return sortableLoad;
 }
+
+const preloadSortable = () => {
+  if (!sortableFailed) loadSortable();
+};
+
+const noop = () => {};
+// Until @dnd-kit is in, the rows render the same elements without pointer drag; the keys of the drag handle still reorder.
+const INERT_SORTABLE: SortableModule = {
+  SortableList: ({ children }) => children,
+  Sortable: ({ children }) => children({ ref: noop, handleRef: noop, isDragSource: false }),
+};
 
 /** Props for {@link DataGridSortList}. */
 export type DataGridSortListProps = {
@@ -106,26 +118,28 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   }, []);
   const unlockRootScroll = useCallback(() => rootScrollLockRef.current?.(), []);
 
-  const [dnd, setDnd] = useState(sortableModule);
-  const loadDnd = useCallback(() => {
-    loadSortable().then(setDnd, (error: unknown) => reportCallbackError("the sort rows failed to load:", error));
-  }, []);
+  // Taken when the popup opens, so a load that lands while it is open never remounts the rows.
+  const [dnd, setDnd] = useState(() => sortableModule ?? INERT_SORTABLE);
   useEffect(() => {
-    if (dnd) return;
+    if (sortableModule) return;
     if (typeof requestIdleCallback !== "function") {
-      const timer = setTimeout(loadDnd);
+      const timer = setTimeout(preloadSortable);
       return () => clearTimeout(timer);
     }
-    const idle = requestIdleCallback(loadDnd);
+    const idle = requestIdleCallback(preloadSortable);
     return () => cancelIdleCallback(idle);
-  }, [dnd, loadDnd]);
+  }, []);
+  const takeSortable = () => {
+    setDnd(sortableModule ?? INERT_SORTABLE);
+    if (!sortableModule) loadSortable();
+  };
 
   useEffect(() => {
     const pendingId = pendingFocusColumnIdRef.current;
-    if (!pendingId || !dnd) return;
+    if (!pendingId) return;
     pendingFocusColumnIdRef.current = null;
     gripRefs.current.get(pendingId)?.focus({ preventScroll: true });
-  }, [sorts, dnd]);
+  }, [sorts]);
 
   useEffect(() => unlockRootScroll, [unlockRootScroll]);
 
@@ -179,7 +193,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const canAddSort = sortableColumns.some((c) => !sortedColumnIds.has(c.id));
 
   return (
-    <Popover onOpenChange={(open) => open && !dnd && loadDnd()}>
+    <Popover onOpenChange={(open) => open && takeSortable()}>
       <PopoverTrigger
         render={
           <Button type="button" variant="outline" size="sm" className={cn("relative", className)} aria-label={labels.sort.sortAriaLabel}>
@@ -200,8 +214,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
           </div>
-          {sorts.length > 0 && !dnd && <div aria-busy="true" className="h-10" />}
-          {sorts.length > 0 && dnd && (
+          {sorts.length > 0 && (
             <dnd.SortableList<SortRowDragData>
               onDragStart={lockRootScroll}
               onDragEnd={(sourceData, targetData, canceled) => {

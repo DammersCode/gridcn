@@ -119,9 +119,9 @@ function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindow
   // delta — see VELOCITY_OVERSCAN_CAP_PX's doc comment for why "N viewports" alone isn't enough.
   const maxVelocityCols = Math.max(Math.ceil((effectiveClientWidth / avgColWidth) * 2), Math.ceil(VELOCITY_OVERSCAN_CAP_PX / avgColWidth));
   const velocityCols = Math.min(maxVelocityCols, Math.max(0, Math.ceil(velocityPx / avgColWidth) - 1));
-  const scrollingLeft = snapshot.directionLeft < 0;
-  const startOverscan = scrollingLeft ? overscan + velocityCols : overscan;
-  const endOverscan = scrollingLeft ? overscan : overscan + velocityCols;
+  const scrollingToStart = snapshot.directionLeft < 0;
+  const startOverscan = scrollingToStart ? overscan + velocityCols : overscan;
+  const endOverscan = scrollingToStart ? overscan : overscan + velocityCols;
 
   return buildIndices(widths, pins, startIndex - startOverscan, endIndex + endOverscan);
 }
