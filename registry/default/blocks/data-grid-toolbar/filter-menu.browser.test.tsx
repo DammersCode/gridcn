@@ -27,6 +27,20 @@ async function newRowOperatorText(filterMode: "client" | "server") {
 const violationsOutsideFocusGuards = (results: AxeResults) =>
   results.violations.filter((v) => v.nodes.some((n) => !n.html.includes("data-base-ui-focus-guard"))).map((v) => v.id);
 
+describe("DataGridFilterMenu keyboard open", () => {
+  it("moves the focus into the panel and shows the rows of the applied filters", async () => {
+    await render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} defaultFilterState={[{ columnId: "name", operator: "contains", value: "a" }]}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    document.querySelector<HTMLElement>('button[aria-label="Filters"]')!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(1);
+    expect(document.activeElement?.closest("[data-grid-filter-menu]")).not.toBeNull();
+  });
+});
+
 describe("DataGridFilterMenu custom operators", () => {
   it("starts a new row on an operator that can narrow rows under client filtering", async () => {
     expect(await newRowOperatorText("client")).not.toContain("In region");

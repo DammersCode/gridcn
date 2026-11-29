@@ -1,9 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from "react";
-import { AutoScroller } from "@dnd-kit/dom";
-import { DragDropProvider } from "@dnd-kit/react";
-import { useSortable } from "@dnd-kit/react/sortable";
 import { Eraser, Filter, FolderPlus, GripVertical, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,6 +31,7 @@ import {
   isFilterGroup,
   operatorsForColumnType,
   resolveCustomFilterOperators,
+  reportCallbackError,
   resolveFilterOperators,
   useDataGridSelector,
   useDataGridStoreApi,
@@ -44,6 +42,23 @@ import { emptyValueFor, operatorHasValue, operatorLabel, type CustomOperators } 
 import { DataGridFilterValueInput } from "./filter-value-input";
 
 const NO_CUSTOM_OPERATORS: CustomOperators = new Map();
+
+type SortableModule = typeof import("./sortable");
+type SortableRow = import("./sortable").SortableRow;
+let sortableModule: SortableModule | null = null;
+let sortableLoad: Promise<SortableModule> | null = null;
+
+// @dnd-kit loads after mount instead of with every page that shows the toolbar.
+function loadSortable(): Promise<SortableModule> {
+  sortableLoad ??= import("./sortable").then(
+    (module) => (sortableModule = module),
+    (error: unknown) => {
+      sortableLoad = null;
+      throw error;
+    },
+  );
+  return sortableLoad;
+}
 
 /** Props for {@link DataGridFilterMenu}. */
 export type DataGridFilterMenuProps = {
@@ -56,7 +71,7 @@ export type DataGridFilterMenuProps = {
   allColumns?: boolean | undefined;
 };
 
-/** dnd-kit drag payload for a filter row or group: compiler-checked in place of `Record<string, any>`. */
+/** Drag payload of a filter row or group. */
 type FilterRowDragData = { index: number; filterId: string };
 
 /** What a row or group needs from the menu root. */
@@ -92,7 +107,7 @@ type FilterMenuContext = {
  * Base UI components. Reordering uses `@dnd-kit/react`'s sortable primitives (handle-initiated
  * pointer drag with a lifted-row overlay feel via `isDragSource` and a landing line at the target
  * slot), plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's
- * own keyboard sensor (see `useNodeSortable`). Nodes are keyed by `filterId` (stable identity independent of
+ * own keyboard sensor (see `gripKeyDown`). Nodes are keyed by `filterId` (stable identity independent of
  * array position) since multiple rows on the same column are allowed and meaningful; a reorder moves
  * a node among its siblings only and persists through `setFilters`.
  */
@@ -156,9 +171,23 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
   const unlockRootScroll = useCallback(() => rootScrollLockRef.current?.(), []);
   const draggingRef = useRef(false);
 
+  const [dnd, setDnd] = useState(sortableModule);
+  const loadDnd = useCallback(() => {
+    loadSortable().then(setDnd, (error: unknown) => reportCallbackError("the filter rows failed to load:", error));
+  }, []);
+  useEffect(() => {
+    if (dnd) return;
+    if (typeof requestIdleCallback !== "function") {
+      const timer = setTimeout(loadDnd);
+      return () => clearTimeout(timer);
+    }
+    const idle = requestIdleCallback(loadDnd);
+    return () => cancelIdleCallback(idle);
+  }, [dnd, loadDnd]);
+
   useEffect(() => {
     const before = idsBeforeAddRef.current;
-    if (!before) return;
+    if (!before || !dnd) return;
     idsBeforeAddRef.current = null;
     let added: string | undefined;
     forEachFilterSpec(filters, (f) => {
@@ -166,14 +195,14 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     });
     const row = added === undefined ? null : gripRefs.current.get(added)?.closest("[data-grid-filter-row]");
     row?.querySelector<HTMLElement>('[role="combobox"]')?.focus({ preventScroll: true });
-  }, [filters]);
+  }, [filters, dnd]);
 
   useEffect(() => {
     const pendingId = pendingFocusFilterIdRef.current;
-    if (!pendingId) return;
+    if (!pendingId || !dnd) return;
     pendingFocusFilterIdRef.current = null;
     (gripRefs.current.get(pendingId) ?? addButtonRef.current)?.focus({ preventScroll: true });
-  }, [filters]);
+  }, [filters, dnd]);
 
   const releaseDragRafRef = useRef(0);
   useEffect(
@@ -273,6 +302,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     <Popover
       onOpenChange={(open, details) => {
         if (open) draggingRef.current = false;
+        if (open && !dnd) loadDnd();
         if (details.reason === "escape-key" && draggingRef.current) details.cancel();
       }}
     >
@@ -303,7 +333,8 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
           </div>
-          {filters.length > 0 && <FilterList nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="max-h-75 overflow-y-auto" />}
+          {filters.length > 0 && !dnd && <div aria-busy="true" className="h-10" />}
+          {filters.length > 0 && dnd && <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="max-h-75 overflow-y-auto" />}
         </div>
       </PopoverContent>
     </Popover>
@@ -331,6 +362,7 @@ function MenuAction(props: MenuActionProps): ReactNode {
 }
 
 type FilterListProps = {
+  dnd: SortableModule;
   nodes: readonly FilterNode[];
   /** The group that owns the list; undefined for the top level, which joins by `ctx.rootJoin`. */
   parent: FilterGroup | undefined;
@@ -352,30 +384,26 @@ function dropEdgeAt(index: number, slot: DragSlot | null): DropEdge | undefined 
 
 /** One sibling list with its own drag context, so a drag never leaves its level. */
 function FilterList(props: FilterListProps): ReactNode {
-  const { nodes, parent, depth, path, ctx, className } = props;
+  const { dnd, nodes, parent, depth, path, ctx, className } = props;
   const join: FilterGroup["join"] = (parent?.join ?? ctx.rootJoin) === "or" ? "or" : "and";
   const parentId = parent?.filterId;
   const [slot, setSlot] = useState<DragSlot | null>(null);
   return (
-    <DragDropProvider<FilterRowDragData>
-      // The popover portals to body, so AutoScroller would scroll the page near a viewport edge.
-      plugins={(defaults) => defaults.filter((p) => p !== AutoScroller)}
-      onDragStart={(event) => {
+    <dnd.SortableList<FilterRowDragData>
+      onDragStart={(sourceData) => {
         ctx.lockRootScroll();
-        const fromIndex = event.operation.source?.data?.index;
+        const fromIndex = sourceData?.index;
         if (fromIndex !== undefined) setSlot({ fromIndex, toIndex: fromIndex });
       }}
-      onDragOver={(event) => {
-        const fromIndex = event.operation.source?.data?.index;
-        const toIndex = event.operation.target?.data?.index;
+      onDragOver={(sourceData, targetData) => {
+        const fromIndex = sourceData?.index;
+        const toIndex = targetData?.index;
         setSlot(fromIndex === undefined || toIndex === undefined ? null : { fromIndex, toIndex });
       }}
-      onDragEnd={(event) => {
+      onDragEnd={(sourceData, targetData, canceled) => {
         ctx.unlockRootScroll();
         setSlot(null);
-        if (event.canceled) return;
-        const sourceData = event.operation.source?.data;
-        const targetData = event.operation.target?.data;
+        if (canceled) return;
         const fromIndex = sourceData?.index;
         const toIndex = targetData?.index;
         const filterId = sourceData?.filterId;
@@ -386,17 +414,17 @@ function FilterList(props: FilterListProps): ReactNode {
       <div role="list" className={cn("flex flex-col gap-2 p-1", className)}>
         {nodes.map((node, index) => {
           const position = { index, total: nodes.length, parentId, join, path, dropEdge: dropEdgeAt(index, slot), ctx };
-          if (isFilterGroup(node)) {
-            const ordinal = nodes.slice(0, index + 1).filter(isFilterGroup).length;
-            const groupPath = path ? `${path}.${ordinal}` : String(ordinal);
-            return <FilterGroupBox key={node.filterId} group={node} depth={depth + 1} groupPath={groupPath} {...position} />;
-          }
+          const filterId = node.filterId!; // always assigned by the store; see FilterNode
+          const ordinal = nodes.slice(0, index + 1).filter(isFilterGroup).length;
+          const groupPath = path ? `${path}.${ordinal}` : String(ordinal);
           return (
-            <FilterRow key={node.filterId} filter={node} {...position} />
+            <dnd.Sortable key={filterId} id={filterId} index={index} data={{ index, filterId }}>
+              {(sortable) => (isFilterGroup(node) ? <FilterGroupBox dnd={dnd} sortable={sortable} group={node} depth={depth + 1} groupPath={groupPath} {...position} /> : <FilterRow sortable={sortable} filter={node} {...position} />)}
+            </dnd.Sortable>
           );
         })}
       </div>
-    </DragDropProvider>
+    </dnd.SortableList>
   );
 }
 
@@ -457,13 +485,10 @@ function DropIndicator(props: { edge: DropEdge }): ReactNode {
 
 type NodePosition = { index: number; total: number; parentId: string | undefined; join: FilterGroup["join"]; path: string; dropEdge: DropEdge | undefined; ctx: FilterMenuContext };
 
-/** Pointer drag through `useSortable`; ArrowUp/ArrowDown and Backspace/Delete on the handle win over dnd-kit's own keyboard sensor. */
-function useNodeSortable(filterId: string, position: NodePosition) {
+/** The keydown of a drag handle: ArrowUp/ArrowDown and Backspace/Delete win over dnd-kit's own keyboard sensor. */
+function gripKeyDown(filterId: string, position: NodePosition) {
   const { index, total, parentId, ctx } = position;
-  // No plugins: dnd-kit's optimistic DOM moves fight React's re-render after a drop; `onGripKeyDown` is the keyboard path.
-  const sortable = useSortable<FilterRowDragData>({ id: filterId, index, data: { index, filterId }, plugins: [] });
-
-  const onGripKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+  return (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
       event.stopPropagation(); // wins over dnd-kit's keyboard sensor regardless of library support
@@ -477,8 +502,6 @@ function useNodeSortable(filterId: string, position: NodePosition) {
     if (target < 0 || target >= total) return;
     ctx.onReorder(parentId, index, target, filterId);
   };
-
-  return { ...sortable, onGripKeyDown };
 }
 
 type GripButtonProps = {
@@ -512,14 +535,15 @@ function GripButton(props: GripButtonProps): ReactNode {
   );
 }
 
-type FilterGroupBoxProps = NodePosition & { group: FilterGroup; depth: number; groupPath: string };
+type FilterGroupBoxProps = NodePosition & { dnd: SortableModule; sortable: SortableRow; group: FilterGroup; depth: number; groupPath: string };
 
 /** A bordered group with its own rows and footer. The top margin of the buttons is the box border, its padding and the list padding, so they line up with the first row. */
 function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
-  const { group, index, join, parentId, path, groupPath, dropEdge, depth, ctx } = props;
+  const { dnd, sortable, group, index, join, parentId, path, groupPath, dropEdge, depth, ctx } = props;
   const { labels } = ctx;
   const filterId = group.filterId!; // always assigned by the store; see FilterGroup
-  const { ref, handleRef, isDragSource, onGripKeyDown } = useNodeSortable(filterId, props);
+  const { ref, handleRef, isDragSource } = sortable;
+  const onGripKeyDown = gripKeyDown(filterId, props);
   const children = Array.isArray(group.filters) ? group.filters : [];
   const noColumns = ctx.filterableColumns.length === 0;
 
@@ -554,7 +578,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
           </Button>
         </ButtonGroup>
         </div>
-        <FilterList nodes={children} parent={group} depth={depth} path={groupPath} ctx={ctx} />
+        <FilterList dnd={dnd} nodes={children} parent={group} depth={depth} path={groupPath} ctx={ctx} />
       </div>
       <GripButton label={labels.toolbar.reorderFilterAriaLabel} isDragSource={isDragSource} handleRef={handleRef} gripRef={(el) => ctx.gripRef(filterId, el)} onKeyDown={onGripKeyDown} />
     </div>
@@ -566,11 +590,11 @@ const SEGMENT_TRIGGER = "h-8 min-w-0 flex-[0_0_30%] bg-muted dark:bg-muted dark:
 const VALUE_SEGMENT =
   "flex min-w-0 flex-1 [&>*]:min-w-0 [&>*]:flex-1 [&_:is(input,button)]:rounded-[inherit] [&_:is(input,button)]:border-s-0 max-sm:basis-[calc(100%-2rem)] max-sm:rounded-es-md! max-sm:[&_:is(input,button)]:border-s max-sm:[&_:is(input,button)]:border-t-0";
 
-type FilterRowProps = NodePosition & { filter: FilterSpec };
+type FilterRowProps = NodePosition & { sortable: SortableRow; filter: FilterSpec };
 
 /** One filter row: a field select, an operator select, a typed value input, a trash button, and a drag handle. */
 function FilterRow(props: FilterRowProps): ReactNode {
-  const { filter, index, join, parentId, path, dropEdge, ctx } = props;
+  const { sortable, filter, index, join, parentId, path, dropEdge, ctx } = props;
   const { labels, allColumns, filterableColumns, operatorsFor, customFor } = ctx;
   const filterId = filter.filterId!; // always assigned by the store; see FilterSpec
   const column = allColumns.find((c) => c.id === filter.columnId);
@@ -580,7 +604,8 @@ function FilterRow(props: FilterRowProps): ReactNode {
   const columnItems = rowColumns.map((c) => ({ value: c.id, label: columnLabelText(c) }));
   const shownOperators = operators.includes(filter.operator) ? operators : [filter.operator, ...operators];
   const operatorItems = shownOperators.map((op) => ({ value: op, label: operatorLabel(op, labels.filterOperators, custom) }));
-  const { ref, handleRef, isDragSource, onGripKeyDown } = useNodeSortable(filterId, props);
+  const { ref, handleRef, isDragSource } = sortable;
+  const onGripKeyDown = gripKeyDown(filterId, props);
 
   return (
     <div
