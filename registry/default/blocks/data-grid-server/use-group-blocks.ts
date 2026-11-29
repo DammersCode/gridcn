@@ -205,7 +205,9 @@ export function useGroupBlocks<TData, TCursor = never>(
     const states = new Map<string, "loading" | "failed">();
     for (const { listId } of getEngine().failed.values()) states.set(listId, "failed");
     for (const { list } of getEngine().flight.values()) if (!states.has(list.id)) states.set(list.id, "loading");
-    const onCapped = () => warn("view-cap", `the open groups hold more than ${MAX_ROW_COUNT} view rows; the view stops at ${MAX_ROW_COUNT}. Collapse a group or add a filter`);
+    const onCapped = () => {
+      if (process.env.NODE_ENV !== "production") warn("view-cap", `the open groups hold more than ${MAX_ROW_COUNT} view rows; the view stops at ${MAX_ROW_COUNT}. Collapse a group or add a filter`);
+    };
     const { spec: shownSpec, isOpen, options: { hasChildren = () => false } } = live.current;
     const statusOf = (id: string) => states.get(id);
     const laid = store.tree ? layoutTreeView(store, { isOpen, statusOf, failureOf: latestFailures(getEngine().failed), hasChildren, openAll: specHoldsParentsOpen(shownSpec), topWindow: pageWindowOf(livePages(store)), onCapped, warn }) : layoutView(store, isOpen, statusOf, pageWindowOf(livePages(store)), { onCapped });
@@ -573,7 +575,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     let written = false;
     for (const op of change.ops) {
       if (op.type !== "update") {
-        warn("rows-ignored", "an insert, delete, or move reached a grouped source and was ignored; the server places rows while the grid is grouped");
+        if (process.env.NODE_ENV !== "production") warn("rows-ignored", "an insert, delete, or move reached a grouped source and was ignored; the server places rows while the grid is grouped");
         continue;
       }
       const at = index.get(op.rowId);
@@ -622,15 +624,15 @@ export function useGroupBlocks<TData, TCursor = never>(
   }, [engineKey, active]);
 
   useEffect(() => {
-    if ((options.hasChildren === undefined) !== (options.getParentId === undefined)) warn("tree-half", "a server tree needs both hasChildren and getParentId; with one of them the rows show flat. Pass both, or neither.");
+    if (process.env.NODE_ENV !== "production" && (options.hasChildren === undefined) !== (options.getParentId === undefined)) warn("tree-half", "a server tree needs both hasChildren and getParentId; with one of them the rows show flat. Pass both, or neither.");
   }, [options.hasChildren, options.getParentId, warn]);
 
   useEffect(() => {
-    if (active && options.source === "sequential") warn("sequential", 'source: "sequential" has no effect while grouped: groups load by offset. Use source: "random" (or omit it) with groupBy.');
+    if (process.env.NODE_ENV !== "production" && active && options.source === "sequential") warn("sequential", 'source: "sequential" has no effect while grouped: groups load by offset. Use source: "random" (or omit it) with groupBy.');
   }, [active, options.source, warn]);
 
   useEffect(() => {
-    if (!active || !spec.pivot || pivot !== null) return;
+    if (process.env.NODE_ENV === "production" || !active || !spec.pivot || pivot !== null) return;
     if (groupBy.length > MAX_PIVOT_LEVELS) warn("pivot-levels", "spec.pivot takes 1 to 4 groupBy columns; with more, the request carries no pivot");
     else warn("pivot-shape", "spec.pivot needs 1 pivot column outside groupBy and at least 1 aggregate; the request carries no pivot");
   }, [active, spec.pivot, pivot, groupBy, warn]);

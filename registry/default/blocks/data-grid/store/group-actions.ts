@@ -17,6 +17,8 @@ import { reflattenTreeView, treeAncestorIds, treeParentLevels, treeRowHasChildre
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const NO_PIVOT: readonly string[] = [];
 
@@ -124,7 +126,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     const s = get();
     const normalized = normalizeExpanded(requested);
     const expanded = s.groupMode === "server" && normalized.mode === "expanded" ? COLLAPSED : normalized;
-    if (expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server", so the grid keeps every group collapsed. Open a group with toggleGroup(id), or pass mode "collapsed" with the open group ids.');
+    if (process.env.NODE_ENV !== "production" && expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server", so the grid keeps every group collapsed. Open a group with toggleGroup(id), or pass mode "collapsed" with the open group ids.');
     if (sameExpanded(expanded, s.expanded)) return;
     set((s2) => reopen(s2, expanded));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, expanded };
@@ -172,11 +174,11 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     expandToDepth(depth) {
       const s = get();
       if (s.groupMode === "server") {
-        warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).');
+        if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).');
         return { ok: false, reason: "server-groups" };
       }
       if (depth !== Infinity && (!Number.isInteger(depth) || depth < 0)) {
-        warnGroupOnce(s.dataWrite, "expand to depth", `expandToDepth takes a whole number from 0, or Infinity; got ${depth}`);
+        if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "expand to depth", `expandToDepth takes a whole number from 0, or Infinity; got ${depth}`);
         return { ok: false, reason: "invalid" };
       }
       const next = depth === Infinity ? EXPANDED : depthExpandedState(parentLevelsOf(s), depth);
@@ -184,7 +186,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
         commitExpanded(next);
         return { ok: true };
       }
-      warnGroupOnce(s.dataWrite, "expand to depth cap", `expandToDepth(${depth}) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first.`);
+      if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "expand to depth cap", `expandToDepth(${depth}) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first.`);
       set(tooManyOpenAnnouncement);
       return { ok: false, reason: "limit" };
     },

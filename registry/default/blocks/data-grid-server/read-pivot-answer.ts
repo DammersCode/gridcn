@@ -1,5 +1,7 @@
 import { MAX_PIVOT_COLUMNS, pivotColumnId, type PivotColumnDescriptor, type ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { readKey } from "./read-groups-answer";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Most `pivotColumns` entries the grid inspects; a longer list fails the block. */
 export const MAX_PIVOT_DESCRIPTORS = 5000;
@@ -38,7 +40,7 @@ function readDescriptor(entry: unknown, index: number, valueCount: number): Pivo
 function readOmitted(value: unknown, warn: Warn): number {
   if (value === undefined) return 0;
   if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
-  warn("pivotOmitted", "pivotOmitted must be a non-negative integer; using 0");
+  if (process.env.NODE_ENV !== "production") warn("pivotOmitted", "pivotOmitted must be a non-negative integer; using 0");
   return 0;
 }
 
@@ -64,7 +66,7 @@ export function readPivotAnswer(answer: unknown, groupCount: number, options: Re
     if (seen.has(id)) throw new TypeError(`fetchRows answered the pivot column ${JSON.stringify(id.slice(0, 60))} twice (pivotColumns[${index}]); null and "" are one key, and 1 and "1" are one key`);
     seen.add(id);
     if (id.length > MAX_PIVOT_ID_LENGTH) {
-      warn("pivot id", `pivotColumns[${index}] makes a column id longer than ${MAX_PIVOT_ID_LENGTH} characters; it is omitted`);
+      if (process.env.NODE_ENV !== "production") warn("pivot id", `pivotColumns[${index}] makes a column id longer than ${MAX_PIVOT_ID_LENGTH} characters; it is omitted`);
       answerIds.push(undefined);
       continue;
     }
@@ -91,7 +93,7 @@ export function readPivotAnswer(answer: unknown, groupCount: number, options: Re
     for (let k = 0; k < sources.length; k++) {
       const value: unknown = row[sources[k]!];
       if (typeof value === "number" && Number.isFinite(value)) out[targets[k]!] = value;
-      else if (value !== null) warn("pivot cell", `${field}[${sources[k]}] must be a finite number or null; showing an empty cell`);
+      else if (process.env.NODE_ENV !== "production" && value !== null) warn("pivot cell", `${field}[${sources[k]}] must be a finite number or null; showing an empty cell`);
     }
     cells.push(out);
   }

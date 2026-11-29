@@ -3,6 +3,8 @@ import type { RowIndexCache } from "./row-index";
 import type { DataGridStoreState } from "./types";
 import { treeViewShape } from "./tree-shape";
 import { registerViewShape } from "./view-shape";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** What a server tree rebuild reads: the hook's layout and the row ids of `data`. */
 export type ServerTreeInput = {
@@ -37,7 +39,7 @@ export function computeServerTreeView(data: readonly unknown[], input: ServerTre
   if (cached?.data === data) return cached.viewIndex;
   const invalid = invalidReason(layout, data.length);
   if (invalid) {
-    input.warn("server tree invalid", `the groupLayout tree is invalid (${invalid}), so the grid shows the rows flat. Pass the groupLayout that useDataGridServerRows returns.`);
+    if (process.env.NODE_ENV !== "production") input.warn("server tree invalid", `the groupLayout tree is invalid (${invalid}), so the grid shows the rows flat. Pass the groupLayout that useDataGridServerRows returns.`);
     return null;
   }
   const viewIndex = Array.from({ length: data.length }, (_, row) => row);

@@ -233,7 +233,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       core.propRaw = new Map();
       core.rawOf = new Map();
     }
-    if (core.dropped > 0) warnOnce("seed-dropped", `${core.dropped} seed record(s) were dropped (invalid or over a bound)`);
+    if (process.env.NODE_ENV !== "production" && core.dropped > 0) warnOnce("seed-dropped", `${core.dropped} seed record(s) were dropped (invalid or over a bound)`);
   }
   if (config.initialComments) applySeed(config.initialComments);
 
@@ -273,7 +273,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     if (user === undefined) return { kind: "anonymous" };
     const valid = validateAuthor(user);
     if (valid) return { kind: "user", user: valid };
-    warnOnce("invalid-user", "`currentUser` is present but invalid (`id` must be 1..128 characters without control characters); every comment write is refused");
+    if (process.env.NODE_ENV !== "production") warnOnce("invalid-user", "`currentUser` is present but invalid (`id` must be 1..128 characters without control characters); every comment write is refused");
     return { kind: "invalid" };
   }
 
@@ -545,7 +545,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
         if (change) valid.push({ index, change });
         else invalid.push(index);
       });
-      if (invalid.length > 0) warnOnce("remote-invalid", `${invalid.length} remote change(s) were dropped (invalid)`);
+      if (process.env.NODE_ENV !== "production" && invalid.length > 0) warnOnce("remote-invalid", `${invalid.length} remote change(s) were dropped (invalid)`);
       const result = dispatch({ type: "remote", changes: valid, invalid, truncated: Math.max(0, list.length - batch.length), now: now() });
       return result.verdict as ApplyRemoteVerdict;
     },
@@ -565,7 +565,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     syncProp(next) {
       refreshBounds();
       dispatch({ type: "propChange", next, now: now() });
-      if (core.dropped > 0) warnOnce("prop-dropped", `${core.dropped} record(s) of the comments prop were dropped (invalid or over a bound)`);
+      if (process.env.NODE_ENV !== "production" && core.dropped > 0) warnOnce("prop-dropped", `${core.dropped} record(s) of the comments prop were dropped (invalid or over a bound)`);
     },
     create: (input) => execute({ action: "create", rowId: input.rowId, columnId: input.columnId, text: input.text }),
     edit: (id, text, base) => {

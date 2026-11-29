@@ -259,7 +259,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const labels = mergeLabels(props.labels, props.locale ?? DEFAULT_LOCALE);
         const pivot = s.pivot && labels !== s.labels ? pivotOf(heldSetOf(s), s.columns, labels) : s.pivot;
         if (props.checkedRowsLifetime === "across-filters" && selectionConfig.totalRowCount === undefined && (s.sortMode === "server" || s.filterMode === "server")) {
-          warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
+          if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
         }
         const forgetsRemembered =
           (s.hiddenCheckedRowIds.size > 0 || s.allMatching) &&
@@ -347,7 +347,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const nextViewSorts = viewSorts(nextSortMode, nextSortState);
         const serverRows = nextSortMode === "server" || nextFilterMode === "server";
         if (serverRows && s.checkedRowsLifetime === "across-filters" && s.totalRowCount === undefined) {
-          warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
+          if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
         }
         const nextSearchText = props.searchText ?? s.searchText;
         const filterSpecChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;

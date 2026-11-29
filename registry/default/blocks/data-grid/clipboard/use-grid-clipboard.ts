@@ -393,12 +393,12 @@ function applyParsedPaste(
         if (!now) return;
         runPaste(current, actions, final, now, latch, guard, storeApi, token);
       } catch (error) {
-        latch.warnOnce("threw", () => `processCellFromClipboard threw, so the paste is cancelled: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") latch.warnOnce("threw", () => `processCellFromClipboard threw, so the paste is cancelled: ${toSafeText(error)}`);
       }
     },
     (error: unknown) => {
       if (!finish()) return;
-      latch.warnOnce("rejected", () => `processPaste rejected, so the paste is cancelled: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") latch.warnOnce("rejected", () => `processPaste rejected, so the paste is cancelled: ${toSafeText(error)}`);
     },
   );
   return true;
@@ -502,7 +502,7 @@ function runPaste(
       },
       (error: unknown) => {
         if (!finish()) return;
-        latch.warnOnce("cell rejected", () => `processCellFromClipboard rejected, so the paste is cancelled: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") latch.warnOnce("cell rejected", () => `processCellFromClipboard rejected, so the paste is cancelled: ${toSafeText(error)}`);
       },
     );
     return true;
@@ -551,7 +551,7 @@ function holdForTexts(
     },
     (error: unknown) => {
       if (!finish()) return;
-      latch.warnOnce("resolve rejected", () => `resolveTexts rejected, so the paste is cancelled: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") latch.warnOnce("resolve rejected", () => `resolveTexts rejected, so the paste is cancelled: ${toSafeText(error)}`);
     },
   );
   return true;

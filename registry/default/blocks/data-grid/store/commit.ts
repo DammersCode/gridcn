@@ -54,7 +54,7 @@ export type GuardrailWarnings = Set<string>;
 export function warnBothDataPropsOnce(warned: GuardrailWarnings): void {
   if (warned.has("both data props") || process.env.NODE_ENV === "production") return;
   warned.add("both data props");
-  warnDev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored");
+  if (process.env.NODE_ENV !== "production") warnDev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored");
 }
 
 /** `store` next to a sync prop is a type error for typed callers; this catches a cast/untyped one. */

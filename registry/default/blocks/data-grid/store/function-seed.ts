@@ -4,6 +4,8 @@ import { warnDev } from "../is-dev";
 import type { PivotSpec } from "../group-types";
 import type { FilterNode, SortSpec } from "../types";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** A seed prop's value, or nothing for a function seed: the store starts empty and {@link applyFunctionSeeds} fills it after mount. */
 export const plainSeed = <T>(seed: T | undefined): Exclude<T, () => unknown> | undefined => (typeof seed === "function" ? undefined : (seed as Exclude<T, () => unknown>));
@@ -13,7 +15,7 @@ function readSeed(name: string, seed: unknown): unknown {
   try {
     return (seed as () => unknown)();
   } catch (error) {
-    warnDev(`${name} threw, so the grid keeps its first state: ${toSafeText(error)}`);
+    if (process.env.NODE_ENV !== "production") warnDev(`${name} threw, so the grid keeps its first state: ${toSafeText(error)}`);
     return undefined;
   }
 }
@@ -53,7 +55,7 @@ const CONTROLLED_SEEDS = [
 function warnIgnoredSeeds(init: InternalSyncProps): void {
   for (const [seed, controlled] of CONTROLLED_SEEDS) {
     if (init[seed] !== undefined && init[controlled] !== undefined) {
-      warnDev(`${seed} is ignored because ${controlled} is controlled. Seed the owner of ${controlled} instead; for a server grid, pass defaultSpec to useDataGridServerRows.`);
+      if (process.env.NODE_ENV !== "production") warnDev(`${seed} is ignored because ${controlled} is controlled. Seed the owner of ${controlled} instead; for a server grid, pass defaultSpec to useDataGridServerRows.`);
     }
   }
 }

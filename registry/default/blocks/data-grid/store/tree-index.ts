@@ -1,4 +1,6 @@
 import { toSafeText } from "../cell-types/safe-text";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export interface TreeIndex {
   /** Data index of each row's parent, or -1 for a root. */
@@ -26,7 +28,7 @@ export function parentIdOf<TData>(getParentId: GetParentId<TData>, row: TData, i
   try {
     return getParentId(row, index);
   } catch (error) {
-    warnOnce("tree parent id threw", `getParentId threw for data row ${index}, so the row renders as a root. Catch the error inside getParentId and return null for a root row: ${toSafeText(error)}`);
+    if (process.env.NODE_ENV !== "production") warnOnce("tree parent id threw", `getParentId threw for data row ${index}, so the row renders as a root. Catch the error inside getParentId and return null for a root row: ${toSafeText(error)}`);
     return null;
   }
 }
@@ -50,7 +52,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     if (parent === i) misuse = true;
     else parentIndex[i] = parent;
   }
-  if (idToIndex.size < loaded) warnOnce("tree duplicate row id", "getRowId returned one id for more than one row of the tree, so the children of that id show under the first of those rows. Return a unique id for every row.");
+  if (process.env.NODE_ENV !== "production" && idToIndex.size < loaded) warnOnce("tree duplicate row id", "getRowId returned one id for more than one row of the tree, so the children of that id show under the first of those rows. Return a unique id for every row.");
 
   // 0 = unvisited, 1 = on the current walk, 2 = settled
   const state = new Uint8Array(n);
@@ -76,7 +78,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     for (const visited of walk) state[visited] = 2;
   }
 
-  if (misuse) warnOnce("tree parent ids", "getParentId returned the id of the row itself, or ids that form a cycle. Those rows render as roots. Return the id of another row, and keep the parent chain free of cycles.");
+  if (process.env.NODE_ENV !== "production" && misuse) warnOnce("tree parent ids", "getParentId returned the id of the row itself, or ids that form a cycle. Those rows render as roots. Return the id of another row, and keep the parent chain free of cycles.");
 
   const childStart = new Int32Array(n + 1);
   let rootCount = 0;

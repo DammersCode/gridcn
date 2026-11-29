@@ -34,7 +34,7 @@ function warnOnce(owner: object, kind: string, message: string): void {
 }
 
 function warnSparseData(owner: object, scope: "view" | "page" | "all", holes: number): void {
-  warnOnce(
+  if (process.env.NODE_ENV !== "production") warnOnce(
     owner,
     "sparse",
     `[data-grid-pinned-rows] useDataGridAggregate (scope "${scope}") skipped ${holes} unloaded row(s): the data array is sparse (lazy loading), so the result covers loaded rows only. Use server-side totals or compute them outside the grid.`,

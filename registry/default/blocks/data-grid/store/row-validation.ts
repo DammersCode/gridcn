@@ -6,6 +6,8 @@ import { cellErrorKey } from "./compute";
 import type { GateRun, GateTracker } from "./gate-signal";
 import type { RowIndexCache } from "./row-index";
 import type { DataGridStoreState } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type RowVerdict = Record<string, string> | null;
 
@@ -136,7 +138,7 @@ export function createRowValidation({ getStore, rowIndexCache, gates, warnOnce }
         if (settledVerdicts.size === 1) queueMicrotask(flushSettledVerdicts);
       },
       (error: unknown) => {
-        if (release()) warnOnce("validateRow rejected", () => `validateRow rejected, so the row gets no verdict: ${toSafeText(error)}`);
+        if (release() && process.env.NODE_ENV !== "production") warnOnce("validateRow rejected", () => `validateRow rejected, so the row gets no verdict: ${toSafeText(error)}`);
       },
     );
   };
@@ -160,7 +162,7 @@ export function createRowValidation({ getStore, rowIndexCache, gates, warnOnce }
         verdict = validateRow(row, rowId, { get signal() { return run.signal; } });
       } catch (error) {
         if (pendingRowVerdicts.size > 0 || settledVerdicts.size > 0) supersedeRowVerdict(rowId);
-        warnOnce("validateRow threw", () => `validateRow threw, so the row gets no verdict: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") warnOnce("validateRow threw", () => `validateRow threw, so the row gets no verdict: ${toSafeText(error)}`);
         continue;
       }
       if (isThenable<RowVerdict>(verdict)) {

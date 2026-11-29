@@ -2,6 +2,8 @@ import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ExpandedState, ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
 import { MAX_ROW_COUNT } from "./read-answer";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Longest parent id a tree request carries; a row with a longer id never opens. */
 export const MAX_PARENT_ID_LENGTH = 1024;
@@ -101,6 +103,7 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
     if (id !== null && (ancestors.has(id) || placed.has(id))) {
       frame.refused++;
       refusedUnder.set(frame.parentRow, (refusedUnder.get(frame.parentRow) ?? 0) + 1);
+      if (process.env.NODE_ENV === "production") continue;
       if (ancestors.has(id)) warn("tree-cycle", `the row ${JSON.stringify(id.slice(0, 64))} came back in the list of its own descendant; the grid leaves it out. Make each answer hold the children of the requested parent only`);
       else warn("tree-duplicate", `the row ${JSON.stringify(id.slice(0, 64))} came back under a second parent; the grid shows it under the first one only. Give each row one parent`);
       continue;
@@ -160,21 +163,21 @@ export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLay
 function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: TreeLayoutOptions<TData>["warn"]): number {
   try {
     const answer = options.hasChildren(row);
-    if (typeof (answer as PromiseLike<unknown> | null)?.then === "function") warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
+    if (process.env.NODE_ENV !== "production" && typeof (answer as PromiseLike<unknown> | null)?.then === "function") warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
     return answer === true ? -1 : childHint(answer);
   } catch (error) {
-    warn("has-children", `hasChildren threw, so the row shows as a leaf: ${error instanceof Error ? error.message : "unknown error"}. Catch the error inside hasChildren and return false or a count`);
+    if (process.env.NODE_ENV !== "production") warn("has-children", `hasChildren threw, so the row shows as a leaf: ${error instanceof Error ? error.message : "unknown error"}. Catch the error inside hasChildren and return false or a count`);
     return 0;
   }
 }
 
 function openable(id: string, depth: number, warn: TreeLayoutOptions<unknown>["warn"]): boolean {
   if (id.length > MAX_PARENT_ID_LENGTH) {
-    warn("tree-id-length", `a parent row id is longer than ${MAX_PARENT_ID_LENGTH} characters, so the row shows as a leaf. Keep the row ids of parents at ${MAX_PARENT_ID_LENGTH} characters or fewer`);
+    if (process.env.NODE_ENV !== "production") warn("tree-id-length", `a parent row id is longer than ${MAX_PARENT_ID_LENGTH} characters, so the row shows as a leaf. Keep the row ids of parents at ${MAX_PARENT_ID_LENGTH} characters or fewer`);
     return false;
   }
   if (depth >= MAX_TREE_DEPTH) {
-    warn("tree-depth", `the tree is deeper than ${MAX_TREE_DEPTH} levels, so the rows at that level show as leaves. Keep the tree at ${MAX_TREE_DEPTH} levels or fewer`);
+    if (process.env.NODE_ENV !== "production") warn("tree-depth", `the tree is deeper than ${MAX_TREE_DEPTH} levels, so the rows at that level show as leaves. Keep the tree at ${MAX_TREE_DEPTH} levels or fewer`);
     return false;
   }
   return true;
@@ -254,7 +257,7 @@ export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<
   const { block, rows, total, stamp, keep, warn } = answer;
   let count = total;
   if (count === undefined) {
-    warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");
+    if (process.env.NODE_ENV !== "production") warn("tree-count", "fetchRows answered a tree list without totalRowCount, so the grid counts only the rows it received. Send totalRowCount with every tree answer");
     list.answered ??= new Map();
     list.answered.set(block, rows.length);
     count = countFromAnswers(list.answered, store.blockSize);

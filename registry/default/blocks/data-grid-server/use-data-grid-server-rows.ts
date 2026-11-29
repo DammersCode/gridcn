@@ -531,10 +531,10 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const status = error !== null ? "error" : loading ? "loading" : "ready";
   const pagerNeeded = options.page === undefined && settled.key !== "" && (cursorSource ? settled.hasMore : settled.totalRowCount !== null && settled.totalRowCount > pageSize);
   useEffect(() => {
-    if (pagerNeeded && !pagerWatch.seen) warn("pager", "pages mode has more rows than one page, but nothing read `pager`; spread `server.pager` onto DataGridPaginationBar or control `page`");
+    if (process.env.NODE_ENV !== "production" && pagerNeeded && !pagerWatch.seen) warn("pager", "pages mode has more rows than one page, but nothing read `pager`; spread `server.pager` onto DataGridPaginationBar or control `page`");
   }, [pagerNeeded, pagerWatch, warn]);
   useEffect(() => {
-    if (grouped && options.prefetchNextPage === true) warn("prefetch-grouped", "`prefetchNextPage` has no effect while `groupBy` is set: a grouped page loads when the pager moves to it");
+    if (process.env.NODE_ENV !== "production" && grouped && options.prefetchNextPage === true) warn("prefetch-grouped", "`prefetchNextPage` has no effect while `groupBy` is set: a grouped page loads when the pager moves to it");
   }, [grouped, options.prefetchNextPage, warn]);
   useLayoutEffect(() => {
     if (page !== wantedPage) setPage(page);

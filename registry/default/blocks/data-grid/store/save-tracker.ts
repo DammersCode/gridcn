@@ -6,6 +6,8 @@ import type { DataWriteContext } from "./data-write";
 import { callIsolated, EMPTY_SAVE_STATUS, readRejections, refusedOps, reportCallbackError, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type SetState = (partial: Partial<DataGridStoreState>) => void;
 type GetState = () => DataGridStoreState;
@@ -71,7 +73,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
       if (currentId !== rowId) {
         if (!warnedCurrentRowId) {
           warnedCurrentRowId = true;
-          warnDev(`SaveRejection.current for row "${rowId}" has another id, so it was ignored and the change was reverted in place`);
+          if (process.env.NODE_ENV !== "production") warnDev(`SaveRejection.current for row "${rowId}" has another id, so it was ignored and the change was reverted in place`);
         }
         continue;
       }
@@ -115,7 +117,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
           mergedId = undefined;
         }
         if (mergedId !== rowId) {
-          warnGateOnce("merged row id", `resolveSaveConflict returned a row that does not have the id "${rowId}", so the server's row is taken`);
+          if (process.env.NODE_ENV !== "production") warnGateOnce("merged row id", `resolveSaveConflict returned a row that does not have the id "${rowId}", so the server's row is taken`);
           continue;
         }
         target = merged;

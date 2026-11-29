@@ -3,6 +3,8 @@ import { serverSpecKey, serverSpecOf } from "../server-spec";
 import type { DataOp, FilterJoinOperator, FilterNode, SortSpec } from "../types";
 import type { DataWriteContext } from "./data-write";
 import type { DataGridStoreState } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export const NO_STALE_ROWS: ReadonlySet<string> = new Set();
 
@@ -73,7 +75,7 @@ export function requestReshape(ctx: DataWriteContext, warn: (message: string) =>
   }
   if (ctx.warnedReshape) return;
   ctx.warnedReshape = true;
-  warn('reorder: "immediate" on a server sort or filter marks the rows stale and asks useDataGridServerRows to place them again, but no such hook is mounted; refetch the rows yourself');
+  if (process.env.NODE_ENV !== "production") warn('reorder: "immediate" on a server sort or filter marks the rows stale and asks useDataGridServerRows to place them again, but no such hook is mounted; refetch the rows yourself');
 }
 
 /** Points the stale rows that an own write replaced at their new row object, so only a delivery from the server unmarks them. */

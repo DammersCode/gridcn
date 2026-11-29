@@ -54,17 +54,23 @@ describe("isDev in a bundled production build", () => {
 });
 
 describe("dev-only code in a Vite production bundle", () => {
-  const sharedBindingWarning = "is bound to multiple actions";
+  // one message behind a dev check, and one passed straight to a warn callback
+  const warnings = ["is bound to multiple actions", "nothing handles onSortChange"];
 
   async function viteBundle(mode: "production" | "development"): Promise<string> {
     // vite is not a root dependency; resolve the copy vitest runs on
     const vitePath = createRequire(createRequire(import.meta.url).resolve("vitest/package.json")).resolve("vite");
-    const callSite = path.resolve(process.cwd(), "registry/default/blocks/data-grid/keyboard/key-syntax.ts");
+    const block = (file: string) => JSON.stringify(path.resolve(process.cwd(), "registry/default/blocks/data-grid", file));
     const dir = await mkdtemp(path.join(tmpdir(), "is-dev-vite-"));
     const entry = path.join(dir, "entry.js");
     await writeFile(
       entry,
-      `import { validateSharedBindings } from ${JSON.stringify(callSite)};\nvalidateSharedBindings(globalThis.keymap, false);\n`,
+      [
+        `import { validateSharedBindings } from ${block("keyboard/key-syntax.ts")};`,
+        `import { warnUnhandledServerSpec } from ${block("store/server-spec-warning.ts")};`,
+        "validateSharedBindings(globalThis.keymap, false);",
+        "warnUnhandledServerSpec(globalThis.next, globalThis.prev, globalThis.warn);",
+      ].join("\n"),
     );
     const config = {
       configFile: false,
@@ -89,11 +95,13 @@ describe("dev-only code in a Vite production bundle", () => {
     }
   }
 
-  it("keeps the dev warning in a development bundle", async () => {
-    expect(await viteBundle("development")).toContain(sharedBindingWarning);
+  it("keeps the dev warnings in a development bundle", async () => {
+    const code = await viteBundle("development");
+    for (const warning of warnings) expect(code).toContain(warning);
   }, 60_000);
 
-  it("drops the dev warning from a production bundle", async () => {
-    expect(await viteBundle("production")).not.toContain(sharedBindingWarning);
+  it("drops the dev warnings from a production bundle", async () => {
+    const code = await viteBundle("production");
+    for (const warning of warnings) expect(code).not.toContain(warning);
   }, 60_000);
 });

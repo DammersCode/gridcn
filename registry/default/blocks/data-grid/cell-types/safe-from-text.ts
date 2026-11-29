@@ -88,7 +88,7 @@ const HOOK_FAILED = Symbol("hookFailed");
  * rejected promise rejects that cell like unparseable text and the batch goes on. Settle async values with {@link settleHookFailure}.
  */
 export function parseWithHook(hookName: string, run: () => unknown, validate: CellValidate, warnOnce: ReturnType<typeof createWarnOnce>): ParsedCellText {
-  const fail = (error: unknown) => warnOnce(hookName, () => `${hookName} threw for a cell, so that cell is rejected: ${toSafeText(error)}`);
+  const fail = (error: unknown) => { if (process.env.NODE_ENV !== "production") warnOnce(hookName, () => `${hookName} threw for a cell, so that cell is rejected: ${toSafeText(error)}`); };
   try {
     const value = run();
     if (!isThenable(value)) return { value, validate };

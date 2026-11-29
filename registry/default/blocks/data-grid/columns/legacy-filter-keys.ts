@@ -1,5 +1,7 @@
 import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef } from "../store/types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MEMBERS = { filterOperators: "operators", filterMatch: "match", filterCompare: "compare" } as const;
 const migrated = new WeakMap<AnyColumnDef, AnyColumnDef>();
@@ -10,7 +12,7 @@ const warnPageOnce = createWarnOnce();
 export function warnLegacyFilterKeys(column: AnyColumnDef, warnOnce: ReturnType<typeof createWarnOnce> = warnPageOnce): void {
   for (const [oldKey, replacement] of Object.entries(REPLACEMENTS)) {
     if (!(oldKey in column)) continue;
-    warnOnce(oldKey, `column "${column.id}": \`${oldKey}\` moved to \`${replacement}\` (\`filter: { ${replacement.slice(7)} }\`); the flat key is still read, rename it`);
+    if (process.env.NODE_ENV !== "production") warnOnce(oldKey, `column "${column.id}": \`${oldKey}\` moved to \`${replacement}\` (\`filter: { ${replacement.slice(7)} }\`); the flat key is still read, rename it`);
   }
 }
 

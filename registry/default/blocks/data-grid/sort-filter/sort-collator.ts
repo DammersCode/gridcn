@@ -30,10 +30,10 @@ function collatorsFor(locale: string, prop: LocaleProp = "sortLocale"): Collator
   try {
     built = buildCollators(locale);
     if (Intl.Collator.supportedLocalesOf(locale).length === 0) {
-      warnOnce(locale, `[data-grid] ${prop} "${locale}" is not supported by this runtime. The grid sorts with "${DEFAULT_SORT_LOCALE}".`);
+      if (process.env.NODE_ENV !== "production") warnOnce(locale, `[data-grid] ${prop} "${locale}" is not supported by this runtime. The grid sorts with "${DEFAULT_SORT_LOCALE}".`);
     }
   } catch {
-    warnOnce(locale, `[data-grid] ${prop} "${locale}" is not a valid language tag. The grid sorts with "${DEFAULT_SORT_LOCALE}".`);
+    if (process.env.NODE_ENV !== "production") warnOnce(locale, `[data-grid] ${prop} "${locale}" is not a valid language tag. The grid sorts with "${DEFAULT_SORT_LOCALE}".`);
     built = collatorsFor(DEFAULT_SORT_LOCALE);
   }
   if (cache.size >= MAX_CACHED_LOCALES) cache.delete(cache.keys().next().value as string);

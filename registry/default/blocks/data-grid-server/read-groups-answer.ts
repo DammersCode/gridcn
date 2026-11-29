@@ -1,6 +1,8 @@
 import type { RowRange } from "@/registry/default/blocks/data-grid/data-grid";
 import { groupKeyText, toSafeText, type GroupKey, type GroupPathSegment, type PivotColumnDescriptor, type ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_ROW_COUNT } from "./read-answer";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** What a request asks of the server while the grid is grouped: the children of one group. */
 export type ServerChildKind = "groups" | "rows";
@@ -84,7 +86,7 @@ function readAggregates(raw: unknown, aggregates: readonly ServerAggregate[], fi
     else if (typeof value === "string" && isAggregateText(value, reducer)) out[id] = toSafeText(value);
     else {
       out[id] = null;
-      if (value !== null) warn(`aggregate ${id}`, `${field}.aggregates.${id} must be a finite number, a decimal string, a string of at most ${MAX_GROUP_TEXT_LENGTH} characters for min or max, or null; showing null`);
+      if (process.env.NODE_ENV !== "production" && value !== null) warn(`aggregate ${id}`, `${field}.aggregates.${id} must be a finite number, a decimal string, a string of at most ${MAX_GROUP_TEXT_LENGTH} characters for min or max, or null; showing null`);
     }
   }
   return out;
@@ -104,7 +106,7 @@ export function readGroupsAnswer(answer: unknown, range: RowRange, options: { to
   const limit = range.end - range.start;
   let list: unknown[] = raw.groups;
   if (list.length > limit) {
-    warn("long", `fetchRows returned ${list.length} groups for a request of ${limit}; only the first ${limit} are used`);
+    if (process.env.NODE_ENV !== "production") warn("long", `fetchRows returned ${list.length} groups for a request of ${limit}; only the first ${limit} are used`);
     list = list.slice(0, limit);
   }
   const seen = new Set<string>();
@@ -119,7 +121,7 @@ export function readGroupsAnswer(answer: unknown, range: RowRange, options: { to
     let label: string | undefined;
     if (typeof item.label === "string") {
       label = item.label.slice(0, MAX_GROUP_TEXT_LENGTH);
-      if (label.length !== item.label.length) warn("label", `${field}.label is longer than ${MAX_GROUP_TEXT_LENGTH}; cut`);
+      if (process.env.NODE_ENV !== "production" && label.length !== item.label.length) warn("label", `${field}.label is longer than ${MAX_GROUP_TEXT_LENGTH}; cut`);
     }
     const aggregates = readAggregates(item.aggregates, options.aggregates, field, warn);
     return {

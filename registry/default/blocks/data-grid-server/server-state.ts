@@ -369,6 +369,7 @@ export function useReshape({ delay: raw, ordered, run, busy, canRun, resetKey, w
   );
 
   useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
     if (invalid) live.current.warn("reshapeDelayMs", "reshapeDelayMs must be a number of milliseconds above 0, so the reshape delay is off");
     else if (raised) live.current.warn("reshapeDelayMs", `reshapeDelayMs below ${MIN_RESHAPE_DELAY} ms is raised to ${MIN_RESHAPE_DELAY} ms`);
   }, [invalid, raised]);
