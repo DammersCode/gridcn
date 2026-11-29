@@ -1,9 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { AutoScroller } from "@dnd-kit/dom";
-import { DragDropProvider } from "@dnd-kit/react";
-import { useSortable } from "@dnd-kit/react/sortable";
 import { ArrowUpDown, GripVertical, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -20,7 +17,23 @@ import {
   type DataGridLabels,
   type SortSpec,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, reportCallbackError, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+
+type SortableModule = typeof import("./sortable");
+let sortableModule: SortableModule | null = null;
+let sortableLoad: Promise<SortableModule> | null = null;
+
+// @dnd-kit loads after mount instead of with every page that shows the sort button.
+function loadSortable(): Promise<SortableModule> {
+  sortableLoad ??= import("./sortable").then(
+    (module) => (sortableModule = module),
+    (error: unknown) => {
+      sortableLoad = null;
+      throw error;
+    },
+  );
+  return sortableLoad;
+}
 
 /** Props for {@link DataGridSortList}. */
 export type DataGridSortListProps = {
@@ -33,7 +46,7 @@ export type DataGridSortListProps = {
   allColumns?: boolean | undefined;
 };
 
-/** dnd-kit drag payload for a sort row: compiler-checked in place of `Record<string, any>`. */
+/** Drag payload of a sort row. */
 type SortRowDragData = { index: number; columnId: string };
 
 /** Moves the item at `fromIndex` to `toIndex`, returning a new array (no mutation of `list`). */
@@ -93,12 +106,26 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   }, []);
   const unlockRootScroll = useCallback(() => rootScrollLockRef.current?.(), []);
 
+  const [dnd, setDnd] = useState(sortableModule);
+  const loadDnd = useCallback(() => {
+    loadSortable().then(setDnd, (error: unknown) => reportCallbackError("the sort rows failed to load:", error));
+  }, []);
+  useEffect(() => {
+    if (dnd) return;
+    if (typeof requestIdleCallback !== "function") {
+      const timer = setTimeout(loadDnd);
+      return () => clearTimeout(timer);
+    }
+    const idle = requestIdleCallback(loadDnd);
+    return () => cancelIdleCallback(idle);
+  }, [dnd, loadDnd]);
+
   useEffect(() => {
     const pendingId = pendingFocusColumnIdRef.current;
-    if (!pendingId) return;
+    if (!pendingId || !dnd) return;
     pendingFocusColumnIdRef.current = null;
     gripRefs.current.get(pendingId)?.focus({ preventScroll: true });
-  }, [sorts]);
+  }, [sorts, dnd]);
 
   useEffect(() => unlockRootScroll, [unlockRootScroll]);
 
@@ -152,7 +179,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const canAddSort = sortableColumns.some((c) => !sortedColumnIds.has(c.id));
 
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => open && !dnd && loadDnd()}>
       <PopoverTrigger
         render={
           <Button type="button" variant="outline" size="sm" className={cn("relative", className)} aria-label={labels.sort.sortAriaLabel}>
@@ -173,16 +200,13 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
           </div>
-          {sorts.length > 0 && (
-            <DragDropProvider<SortRowDragData>
-              // No AutoScroller: the popover portals to body, so an edge drag would scroll the page.
-              plugins={(defaults) => defaults.filter((p) => p !== AutoScroller)}
+          {sorts.length > 0 && !dnd && <div aria-busy="true" className="h-10" />}
+          {sorts.length > 0 && dnd && (
+            <dnd.SortableList<SortRowDragData>
               onDragStart={lockRootScroll}
-              onDragEnd={(event) => {
+              onDragEnd={(sourceData, targetData, canceled) => {
                 unlockRootScroll();
-                if (event.canceled) return;
-                const sourceData = event.operation.source?.data;
-                const targetData = event.operation.target?.data;
+                if (canceled) return;
                 const fromIndex = sourceData?.index;
                 const toIndex = targetData?.index;
                 const columnId = sourceData?.columnId;
@@ -197,24 +221,28 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
                   const own = gridColumns.find((c) => c.id === sort.columnId);
                   const availableColumns = own && !offered.some((c) => c.id === own.id) ? [...offered, own] : offered;
                   return (
-                    <SortRow
-                      key={index}
-                      sort={sort}
-                      index={index}
-                      total={sorts.length}
-                      availableColumns={availableColumns}
-                      labels={labels}
-                      onUpdate={updateSort}
-                      onRemove={removeSort}
-                      onArrowReorder={(toIndex) => reorderSorts(index, toIndex, sort.columnId)}
-                      gripRef={(el) => {
-                        gripRefs.current.set(sort.columnId, el);
-                      }}
-                    />
+                    <dnd.Sortable key={index} id={sort.columnId} index={index} data={{ index, columnId: sort.columnId }}>
+                      {(sortable) => (
+                        <SortRow
+                          sort={sort}
+                          index={index}
+                          total={sorts.length}
+                          availableColumns={availableColumns}
+                          labels={labels}
+                          sortable={sortable}
+                          onUpdate={updateSort}
+                          onRemove={removeSort}
+                          onArrowReorder={(toIndex) => reorderSorts(index, toIndex, sort.columnId)}
+                          gripRef={(el) => {
+                            gripRefs.current.set(sort.columnId, el);
+                          }}
+                        />
+                      )}
+                    </dnd.Sortable>
                   );
                 })}
               </div>
-            </DragDropProvider>
+            </dnd.SortableList>
           )}
           <div className="flex w-full items-center gap-2">
             <Button type="button" ref={addButtonRef} onClick={addSort} disabled={!canAddSort}>
@@ -232,28 +260,25 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   );
 }
 
+type SortableRow = import("./sortable").SortableRow;
+
 type SortRowProps = {
   sort: SortSpec;
   index: number;
   total: number;
   availableColumns: { id: string; header: string | ReactNode; headerText?: string | undefined }[];
   labels: DataGridLabels;
+  sortable: SortableRow;
   onUpdate: (index: number, next: Partial<SortSpec>) => void;
   onRemove: (index: number) => void;
   onArrowReorder: (toIndex: number) => void;
   gripRef: (el: HTMLButtonElement | null) => void;
 };
 
-/** One sort row: `useSortable` wires pointer-drag reorder via `@dnd-kit/react`; the drag handle's `onKeyDown` implements the ArrowUp/ArrowDown fallback, which always takes precedence over dnd-kit's own keyboard sensor (checked first, `stopPropagation`'d). */
+/** One sort row: `sortable` wires pointer-drag reorder via `@dnd-kit/react`; the drag handle's `onKeyDown` implements the ArrowUp/ArrowDown fallback, which always takes precedence over dnd-kit's own keyboard sensor (checked first, `stopPropagation`'d). */
 function SortRow(props: SortRowProps): ReactNode {
-  const { sort, index, total, availableColumns, labels, onUpdate, onRemove, onArrowReorder, gripRef } = props;
-  // No plugins: dnd-kit's optimistic DOM moves fight React's re-render after a drop; `onGripKeyDown` is the keyboard path.
-  const { ref, handleRef, isDragSource } = useSortable<SortRowDragData>({
-    id: sort.columnId,
-    index,
-    data: { index, columnId: sort.columnId },
-    plugins: [],
-  });
+  const { sort, index, total, availableColumns, labels, sortable, onUpdate, onRemove, onArrowReorder, gripRef } = props;
+  const { ref, handleRef, isDragSource } = sortable;
 
   const onGripKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLButtonElement>) => {

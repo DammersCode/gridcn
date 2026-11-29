@@ -119,6 +119,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the calendar of the `date` editor: it let a click commit a day outside `min` and `max`. Those days are disabled.
 - Fixed a flex column that reached its `maxWidth`: it rendered 1px wider than `maxWidth` when the grid had free width left.
 - Fixed pinned-end columns in the server HTML: they sat outside the visible part of the grid until the grid measured its box in the browser. They sit at the end of the visible part from the start.
+- Changed the grid cells: only a cell that matches the search carries the classes of the search highlight, so the server HTML of a grid with 270 visible cells is about 48% smaller (385 kB to 202 kB) and each cell element holds about 700 bytes less.
+- Fixed a fast scroll up or to the left: the end of each scroll step read as a turn of direction, so the grid rendered its rows or columns a second time. A 600 px step up costs about 6 ms of script, style, and layout instead of 26 ms, and a 600 px step to the left about 8 ms instead of 17 ms.
+- Changed `data-grid-toolbar` and `data-grid-sort-list`: @dnd-kit loads in a chunk of its own after the filter menu or the sort button mounts, so a page with either add-on loads about 115 kB less script (37 kB gzipped). The filter and sort rows show once that chunk is in. When the load fails, the error goes to `reportError`, and the next open of the menu loads it again.
 
 ## 2.1.0 - 2026-11-23
 

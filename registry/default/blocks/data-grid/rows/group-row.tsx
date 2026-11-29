@@ -187,6 +187,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
         const isActive = cellState.activeCol === index;
         const inRange = colRangesContain(cellState.selectedColRanges, index);
         const pinned = column.pin !== undefined;
+        const isSearchMatch = pivot && !pinned && (cellState.searchMatchCols?.has(index) ?? false);
         return (
           <GroupCell
             key={column.id}
@@ -196,11 +197,11 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
             startTrack={index + markerColOffset}
             isActive={isActive}
             isSelected={isActive || inRange}
-            isSearchMatch={pivot && !pinned && (cellState.searchMatchCols?.has(index) ?? false)}
+            isSearchMatch={isSearchMatch}
             pin={column.pin}
             className={cn(
               cellTypes[column.type ?? "text"]?.numeric === true && "justify-end tabular-nums",
-              pinned ? cn(GROUP_TINT, isActive && inRange && GROUP_SELECTED_TINT) : pivot && SEARCH_MATCH_PAINT,
+              pinned ? cn(GROUP_TINT, isActive && inRange && GROUP_SELECTED_TINT) : isSearchMatch && SEARCH_MATCH_PAINT,
             )}
           >
             <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{column.aggregate === undefined ? null : aggregateText(column, aggregateOf(node, column), cellTypes, locale)}</span>

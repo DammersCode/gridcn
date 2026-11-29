@@ -434,9 +434,10 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         // a hover rule on each cell restyles the whole row on every hover change, which costs a scroll frame.
         opaque && "bg-background [--grid-flash-base:var(--color-background)] group-data-hovered/row:bg-[color-mix(in_srgb,var(--color-muted)_50%,var(--color-background))]",
         // own token, not accent/muted; presets without it fall back to a primary tint stronger than the selection fill.
-        opaque
-          ? `${SEARCH_MATCH_COLOR} data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_60%,var(--color-background))] dark:data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_25%,var(--color-background))]`
-          : SEARCH_MATCH_PAINT,
+        isSearchMatch &&
+          (opaque
+            ? `${SEARCH_MATCH_COLOR} data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_60%,var(--color-background))] dark:data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_25%,var(--color-background))]`
+            : SEARCH_MATCH_PAINT),
         // Pinned-row bands are opaque too; color-mix() keeps their 30% tint opaque.
         isPinnedRow && "bg-[color-mix(in_oklch,var(--color-muted)_30%,var(--color-background))] font-medium",
         align === "start" && "justify-start text-start",

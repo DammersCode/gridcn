@@ -63,6 +63,18 @@ async function openSortMenu() {
 }
 
 describe("DataGridSortList", () => {
+  it("opens with the keyboard, moves the focus into the panel, and shows the rows of the applied sorts", async () => {
+    await render(
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} defaultSortState={[{ columnId: "name", direction: "asc" }]}>
+        <DataGridSortList />
+      </DataGridProvider>,
+    );
+    document.querySelector<HTMLElement>('button[aria-label="Sorts"]')!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.querySelectorAll("[data-grid-sort-row]").length).toBe(1);
+    expect(document.activeElement?.closest("[data-grid-sort-list]")).not.toBeNull();
+  });
+
   it("adding a sort orders the visible rows ascending by default", async () => {
     await renderGrid();
     await openSortMenu();
