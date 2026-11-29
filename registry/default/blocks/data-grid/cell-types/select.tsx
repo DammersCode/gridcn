@@ -186,7 +186,13 @@ function SelectEditor({ value, options, onChange, commit, cancel, column, pendin
   );
 }
 
-/** `select`: fromText resolves pasted option values first, then labels (case-insensitive) so pasted labels round-trip; other text is rejected. */
+function labelText(value: string | null, options?: GridCellTypes["select"]["options"]): string {
+  if (value == null) return "";
+  const key = toSafeText(value);
+  return findChoice(options?.choices, key)?.label ?? key;
+}
+
+/** `select`: fromText resolves pasted option values first, then labels (case-insensitive); toText writes the label, or the value where the label would read back as another choice. Display and search show the label. */
 export const selectCellType: CellType<unknown, string | null, GridCellTypes["select"]["options"]> = {
   Cell: SelectCell,
   chips: selectChips,
@@ -194,14 +200,14 @@ export const selectCellType: CellType<unknown, string | null, GridCellTypes["sel
   toText: (value, options) => {
     if (value == null) return "";
     const key = toSafeText(value);
-    return findChoice(options?.choices, key)?.label ?? key;
+    const choice = findChoice(options?.choices, key);
+    if (!choice) return key;
+    const trimmed = choice.label.trim();
+    return trimmed !== "" && findChoice(options?.choices, trimmed) === choice ? choice.label : key;
   },
-  // search the label, like toText — the stored value is an opaque choice id
-  toSearchText: (value, options) => {
-    if (value == null) return "";
-    const key = toSafeText(value);
-    return findChoice(options?.choices, key)?.label ?? key;
-  },
+  toDisplayText: labelText,
+  // search the label, like the display — the stored value is an opaque choice id
+  toSearchText: labelText,
   filter: { operators: [...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS], valueInput: "choices" },
   fromText: (text, options) => {
     const trimmed = text.trim();

@@ -90,6 +90,7 @@ A direct write waits for an async Standard Schema. A promise where the grid need
 | <span id="command-run-isolated" />A throw or a rejection in the `run` of a command | Leaves `api.runShortcut(action)` and the key handler | Goes to `reportError`. `runShortcut` returns normally. | Catch the error inside `run`. |
 | <span id="controlled-data-late-echo" />An `onDataChange` that skips its setter for a write that lands before the previous write renders | The grid drops the skipped write at the next render | The grid keeps the skipped write, and the next write that the app takes carries it | To refuse a write, set a new array, such as a copy of your current rows. |
 | <span id="server-rows-replaced-row" />A user change in `useDataGridServerRows` on a row that a page or a block replaced after the change was made | The hook writes the whole row the change was made on | The hook writes only the cells of the change onto the newer row. A change whose cells do not rebuild its row from `prev` writes its whole row. | Nothing to change in the grid. A save that writes `op.row` writes the older row: write `op.cells` for an update that lists them. |
+| <span id="select-copy-value" />Copy, fill, and export text of a `select` cell whose label reads as another choice, such as a duplicate or empty label | The label, so a paste back writes the other choice | The value. Other cells and the display keep the label. | Copy or export such cells again. |
 
 ## Column widths and builds [#column-widths]
 
