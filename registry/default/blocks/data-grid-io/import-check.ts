@@ -1,5 +1,6 @@
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ImportColumnMapping, ImportRejectedCell } from "./build-imported-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Longest refusal message the import check keeps. */
 export const MAX_CHECK_MESSAGE_LENGTH = 200;
@@ -97,7 +98,7 @@ export async function runImportCheck<TData>(checkImport: CheckImport<TData>, row
     return readImportCheckAnswer(await checkImport(rows, ctx), rows.length, columnIds);
   } catch (error) {
     if (ctx.signal.aborted) throw error;
-    if (isDev()) console.warn("[data-grid-io] checkImport failed", error);
+    if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] checkImport failed", error);
     return FAILED;
   }
 }

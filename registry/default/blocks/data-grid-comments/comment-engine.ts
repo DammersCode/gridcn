@@ -1,4 +1,4 @@
-import { isDev, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   cellComments,
@@ -31,6 +31,8 @@ import type {
   UseDataGridCommentsOptions,
 } from "./types";
 import { cleanText, isSafeId, parseSaveAnswer, resolveBounds, validateAuthor, validateChange, type Bounds } from "./validate";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MAX_BUSY_ROWS = 10_000;
 const EXPIRE_INTERVAL_MS = 60_000;
@@ -111,7 +113,7 @@ export type EngineConfig = {
 function createWarnOnce(): (key: string, message: string) => void {
   const warned = new Set<string>();
   return (key, message) => {
-    if (!isDev() || warned.has(key)) return;
+    if (process.env.NODE_ENV === "production" || warned.has(key)) return;
     warned.add(key);
     console.warn(`[data-grid-comments] ${message}`);
   };
@@ -119,7 +121,7 @@ function createWarnOnce(): (key: string, message: string) => void {
 
 function callSafely(fn: () => unknown): void {
   const report = (error: unknown) => {
-    if (isDev()) console.error("[data-grid-comments] a callback threw", error);
+    if (process.env.NODE_ENV !== "production") console.error("[data-grid-comments] a callback threw", error);
   };
   try {
     const result = fn();

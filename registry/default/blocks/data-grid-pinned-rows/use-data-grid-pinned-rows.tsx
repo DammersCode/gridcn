@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { DataGridPlugin, RowBandRenderCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DataGridPinnedRowBand } from "./pinned-row-band";
 import { forwardSource, isPinnedRowSource, type PinnedRowSource } from "./pinned-row-source";
 import { PENDING_SERVER_AGGREGATE, type ServerAggregateResult, type ServerAggregateStatus } from "./use-data-grid-server-aggregate";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Options for {@link useDataGridPinnedRows}. */
 export type UseDataGridPinnedRowsOptions = {
@@ -97,7 +98,7 @@ function useStableEntries(rows: readonly unknown[]): readonly unknown[] {
 function useWarnSharedServerRow(topRows: readonly unknown[], bottomRows: readonly unknown[]): void {
   const warned = useRef(false);
   useEffect(() => {
-    if (!isDev() || warned.current) return;
+    if (process.env.NODE_ENV === "production" || warned.current) return;
     const seen = new Set<unknown>();
     for (const entry of [...topRows, ...bottomRows]) {
       if (!isPinnedRowSource(entry) || entry.kind !== "server-aggregate") continue;

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DataGridPlugin, FilterNode, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { EMPTY_SERVER_SPEC, isDev, isThenable, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { EMPTY_SERVER_SPEC, isThenable, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The request state every mode of `useDataGridServerRows` returns. */
 export type DataSourceState = {
@@ -248,14 +250,14 @@ export function useRevalidation({ interval: raw, onTick, busy, canTick, resetKey
   }, [fire]);
 
   useEffect(() => {
-    if (invalid && isDev() && !clock.current.warned) {
+    if (invalid && process.env.NODE_ENV !== "production" && !clock.current.warned) {
       clock.current.warned = true;
       console.warn("[data-grid-server] revalidateIntervalMs must be a number of milliseconds above 0, so revalidation is off");
     }
   }, [invalid]);
 
   useEffect(() => {
-    if (raised && isDev() && !clock.current.warnedRaised) {
+    if (raised && process.env.NODE_ENV !== "production" && !clock.current.warnedRaised) {
       clock.current.warnedRaised = true;
       console.warn(`[data-grid-server] revalidateIntervalMs below ${MIN_REVALIDATE_INTERVAL} ms is raised to ${MIN_REVALIDATE_INTERVAL} ms`);
     }

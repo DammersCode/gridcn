@@ -52,7 +52,7 @@ import { parentIdOf } from "./tree-index";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { appendedPivotLayout } from "./group-patch";
 import { withMatchCase } from "./filter-match-case";
-import { createWarnOnce, isDev, warnDev } from "../is-dev";
+import { createWarnOnce, warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
 import { forgetDeferredRows, resetDeferredRows } from "./data-write";
 import { isLateEcho } from "./echo-sequence";
@@ -68,6 +68,8 @@ import type { DataWriteContext } from "./data-write";
 import type { RowValidation } from "./row-validation";
 import type { RowIndexCache } from "./row-index";
 import type { RowHeights } from "./row-heights";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * Resolves the `cellTypes` prop against the built-ins: entries merge OVER the built-ins, and a
@@ -108,7 +110,7 @@ export function sampledRowIdsDiffer(
   after: (row: unknown, index: number) => unknown,
 ): boolean {
   const differs = (index: number) => data[index] !== undefined && before(data[index], index) !== after(data[index], index);
-  if (isDev() && data.length <= DEV_ROW_ID_SCAN_LIMIT) {
+  if (process.env.NODE_ENV !== "production" && data.length <= DEV_ROW_ID_SCAN_LIMIT) {
     for (let i = 0; i < data.length; i++) if (differs(i)) return true;
     return false;
   }
@@ -203,7 +205,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout, rowHeights } = deps;
   return {
     syncConfig(props: InternalSyncProps): void {
-      if (props.commands && !memory.warnedCommandShadow && isDev()) {
+      if (props.commands && !memory.warnedCommandShadow && process.env.NODE_ENV !== "production") {
         const shadowed = Object.keys(props.commands).filter((name) => (BUILTIN_ACTIONS as readonly string[]).includes(name));
         if (shadowed.length > 0) {
           memory.warnedCommandShadow = true;
@@ -227,7 +229,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         }
         if (pluginsChanged || keymapChanged || commandsChanged) {
           nextKeymap = mergePluginKeymaps((nextPlugins ?? get().plugins).list, props.keymap, pluginWarnOnce, props.commands);
-          if (isDev()) {
+          if (process.env.NODE_ENV !== "production") {
             validateKeymap(nextKeymap);
             validateSharedBindings(nextKeymap);
           }
@@ -240,7 +242,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         memory.lastKeymapProp = props.keymap;
         memory.lastCommandsProp = props.commands;
       }
-      if (isDev()) {
+      if (process.env.NODE_ENV !== "production") {
         const keymap = (nextKeymap ?? get().keymap) as Record<string, readonly unknown[] | undefined>;
         const commands = nextCommands ?? get().commands;
         warnUnknownKeymapActions(keymap, commands, pluginWarnOnce);
@@ -367,7 +369,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
         const heightsStale = rowHeights.adopt(props, s.activeCell ? (dataIndexAt(s, s.activeCell.row) ?? -1) : -1);
         const nextDetailExpanded = rowHeights.detail.sync(s.detailExpanded, props.detailExpanded);
-        if (idsSwapped && !memory.warnedGetRowIdSwap && isDev()) {
+        if (idsSwapped && !memory.warnedGetRowIdSwap && process.env.NODE_ENV !== "production") {
           memory.warnedGetRowIdSwap = true;
           warnDev(
             s.dataControlled
@@ -385,7 +387,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const propsColumnsChanged = props.columns !== memory.lastPropsColumns;
         const previousPropsColumns = memory.lastPropsColumns;
         memory.lastPropsColumns = props.columns;
-        if (propsColumnsChanged && !memory.warnedSeedChange && props.columnLayout === undefined && isDev()) {
+        if (propsColumnsChanged && !memory.warnedSeedChange && props.columnLayout === undefined && process.env.NODE_ENV !== "production") {
           const changed = firstChangedSeedField(previousPropsColumns, props.columns, s);
           if (changed) {
             memory.warnedSeedChange = true;

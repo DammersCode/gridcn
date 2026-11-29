@@ -4,12 +4,14 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import { useDataGridActiveCell, useDataGridApi, useDataGridKeymap, useDataGridReadOnly, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, isDev, rowIdAtViewRow, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, rowIdAtViewRow, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CommentPopoverHost } from "./comment-popover";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
 import { cellComments } from "./comment-state";
 import type { CommentEngine, GridAdapter } from "./comment-engine";
 import type { UseDataGridCommentsOptions } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const ANNOUNCE_DEBOUNCE_MS = 250;
 const OPEN_WAIT_FRAMES = 10;
@@ -105,7 +107,7 @@ function waitForCell(engine: CommentEngine, scroll: HTMLElement | null, viewRow:
     return;
   }
   if (frame >= OPEN_WAIT_FRAMES) {
-    if (isDev()) console.warn("[data-grid-comments] openComments dropped: the cell did not render within 10 frames");
+    if (process.env.NODE_ENV !== "production") console.warn("[data-grid-comments] openComments dropped: the cell did not render within 10 frames");
     return;
   }
   requestAnimationFrame(() => waitForCell(engine, scroll, viewRow, ref, by, frame + 1));

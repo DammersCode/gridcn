@@ -3,8 +3,10 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { getCellValue, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { aggregateValues, isDev, leafViewOf, useDataGridStoreApi, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { aggregateValues, leafViewOf, useDataGridStoreApi, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { shallowEqual } from "./pinned-row-source";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export type { AggregateReducer, AggregateSpecs };
 
@@ -23,7 +25,7 @@ const warnedKinds = new WeakMap<object, Set<string>>();
 
 /** Dev-only warning, once per grid instance and kind. */
 function warnOnce(owner: object, kind: string, message: string): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   const kinds = warnedKinds.get(owner) ?? new Set<string>();
   warnedKinds.set(owner, kinds);
   if (kinds.has(kind)) return;

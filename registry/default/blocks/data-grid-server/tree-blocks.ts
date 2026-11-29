@@ -1,6 +1,8 @@
-import { isDev, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { GroupList, GroupStore } from "./group-lists";
 import { checkTreeShift, clearKeptElsewhere, landTreeAnswer } from "./tree-lists";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type Rows<TData> = readonly (TData | undefined)[];
 type Warn = (kind: string, message: string) => void;
@@ -20,6 +22,6 @@ export function landTreeBlock<TData>(store: GroupStore<TData>, list: GroupList<T
   const { rows, start, warn, getParentId } = answer;
   landTreeAnswer(store, list, answer);
   if (list.id === "") store.leafCount = list.count;
-  if (!isDev() || !getParentId) return;
+  if (process.env.NODE_ENV === "production" || !getParentId) return;
   if (rows.some((row, index) => row !== undefined && (getParentId(row, start + index) || null) !== (list.parentId ?? null))) warn("tree-parent", "fetchRows answered a row whose getParentId names another parent than the one requested; the grid files it under the requested parent. Answer with the children of tree.parentId only, or fix getParentId");
 }

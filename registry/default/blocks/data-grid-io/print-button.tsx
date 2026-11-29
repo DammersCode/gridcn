@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import { useDataGridPrint } from "./use-data-grid-print";
 import type { PrintGridOptions } from "./print-grid";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Props for {@link DataGridPrintButton}. */
 export type DataGridPrintButtonProps = {
@@ -37,7 +38,7 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
     setBusy(true);
     printGrid({ ...options, signal })
       .catch((error: unknown) => {
-        if (!run.signal.aborted && isDev()) console.warn("[data-grid-io] print failed", error);
+        if (!run.signal.aborted && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] print failed", error);
       })
       .finally(() => {
         if (runRef.current !== run) return;

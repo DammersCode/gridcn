@@ -1,6 +1,5 @@
 import type { AnyColumnDef } from "../store";
 import type { AutosizeOptions, CellType, SortSpec } from "../types";
-import { isDev } from "../is-dev";
 import { offersSetFilter } from "../cell-types/capabilities";
 import { displayText } from "../cell-types/display-text";
 import { getCellValue } from "./column-helpers";
@@ -16,6 +15,8 @@ import { viewShapeOf } from "../store/view-shape";
 import { treeIndentSteps } from "../store/tree-shape";
 import { COLLAPSED } from "../store/group-state";
 import type { ExpandedState, GroupLayout } from "../group-types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Default view rows sampled by one autosize pass. */
 export const DEFAULT_AUTOSIZE_SAMPLE_ROWS = 1_000;
@@ -118,7 +119,7 @@ export function computeAutosizeWidths(
     for (const id of options.columnIds) {
       const column = byId.get(id);
       if (!column) {
-        if (isDev()) console.warn(`[data-grid] autosizeColumns: unknown column id "${id}"`);
+        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] autosizeColumns: unknown column id "${id}"`);
         continue;
       }
       if (hiddenColumns.includes(id) || !enableColumnResize || column.resizable === false) continue;

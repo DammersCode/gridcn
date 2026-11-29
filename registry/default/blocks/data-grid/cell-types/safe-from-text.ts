@@ -1,9 +1,10 @@
-import { isDev } from "../is-dev";
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
 import { toSafeText } from "./safe-text";
 import type { CellValidate } from "../validation/validate-cell";
 import type { CellType } from "../types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const warnedTypes = new WeakSet<object>();
 
@@ -62,7 +63,7 @@ export function safeFromText(
   try {
     return { value: cellType.fromText(text, options), validate };
   } catch (error) {
-    if (!(error instanceof UnparseableTextError) && isDev() && !warnedTypes.has(cellType)) {
+    if (!(error instanceof UnparseableTextError) && process.env.NODE_ENV !== "production" && !warnedTypes.has(cellType)) {
       warnedTypes.add(cellType);
       console.warn("[data-grid] a cell type's fromText threw; the cell is rejected. Call rejectText() in fromText to refuse text without this warning.");
     }

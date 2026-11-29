@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { applyChangeWith, holeRowId, isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { applyChangeWith, holeRowId } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isGroupsAnswer } from "./group-pages";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
 import { readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, type ServerRowsAnswer, type ServerRowsRequest, type WithRowId } from "./read-answer";
@@ -109,6 +109,8 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
 };
 
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 export type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
 
 /** Scroll mode of `useDataGridServerRows`: random access over a counted result, or a sequential chain of blocks. */
@@ -143,7 +145,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const warn = useCallback(
     (kind: string, message: string) => {
       const core = getCore();
-      if (!isDev() || core.warned.has(kind)) return;
+      if (process.env.NODE_ENV === "production" || core.warned.has(kind)) return;
       core.warned.add(kind);
       console.warn(`[data-grid-server] ${message}`);
     },
@@ -933,7 +935,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
         });
       } else {
         setRows((prev) => {
-          if (isDev() && !core.warned.has("dropped")) warnDroppedEdit(prev, change, live.current.options.getRowId, warn);
+          if (process.env.NODE_ENV !== "production" && !core.warned.has("dropped")) warnDroppedEdit(prev, change, live.current.options.getRowId, warn);
           return replay(prev);
         });
         if (core.kind === "sequence") followRowOperations(change);

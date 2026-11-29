@@ -17,6 +17,7 @@ gridcn needs React 19 and one of these browsers or later: Chrome or Edge 117, Sa
 | TypeScript | 5.9 or later | CI type-checks the repository with TypeScript 5.9 and with TypeScript 7. No gate runs TypeScript 6. |
 | Next.js | 16, App Router | An install test builds and renders the core demo and the demos of changed add-ons in a fresh `create-next-app` project. With `--all`, it covers every demo. |
 | Vite | React and Tailwind 4 | The install test has a Vite mode that builds a `shadcn create -t vite` app. |
+| Bundler | Replaces `process.env.NODE_ENV` | Like React, the grid reads `process.env.NODE_ENV` to keep its development warnings out of a production build, so the bundler must replace it. Next.js and Vite do. |
 | Node.js | 20.18.1 or later | The floor of shadcn CLI 4.21, the version CI tests. A later CLI can raise it. Next.js 16 needs 20.9. CI runs Node.js 24. |
 
 The registry source compiles with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, and `erasableSyntaxOnly`. Every optional property of a gridcn type takes `undefined`. With `exactOptionalPropertyTypes`, the shadcn `calendar` and `sonner` components report one error each. In `calendar`, add `| undefined` to the `locale` prop of `CalendarDayButton`. In `sonner`, cast `theme` to `NonNullable<ToasterProps["theme"]>`.

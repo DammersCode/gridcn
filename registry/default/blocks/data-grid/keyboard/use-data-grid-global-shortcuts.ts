@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { GlobalShortcutsConfig } from "./global-shortcuts";
 import { bareGlobalBindings, enabledGlobalActions, globalShortcutsConfigKey, isMacPlatform, resolveGlobalShortcut } from "./global-shortcuts";
-import { isDev } from "../is-dev";
 import { GRID_ROLE_SELECTOR } from "../data-attributes";
 import { isPrintableKey } from "./is-printable-key";
 import { useDataGridContainer } from "../interaction/use-data-grid-container";
@@ -11,6 +10,8 @@ import {
   useDataGridKeymap,
   useDataGridStoreApi,
 } from "../store";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Multi-grid focus owner: the id of the last opted-in grid whose container received `focusin`. */
 let lastFocusedGrid: number | null = null;
@@ -48,7 +49,7 @@ export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void
   const bareBindings = bareGlobalBindings(keymap, enabled).join(", ");
   const warnedRef = useRef(false);
   useEffect(() => {
-    if (!bareBindings || warnedRef.current || !isDev()) return;
+    if (!bareBindings || warnedRef.current || process.env.NODE_ENV === "production") return;
     warnedRef.current = true;
     console.warn(
       `[data-grid] global shortcut binding(s) without Ctrl/Cmd never fire outside the grid (${bareBindings}); add mod+ to the binding or handle the key in your own window listener`,

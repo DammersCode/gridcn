@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const mounted = new Map<string, Map<symbol, string>>();
 const warned = new Set<string>();
@@ -7,7 +8,7 @@ const warned = new Set<string>();
 /** Warns once per key in development when mounted grids with other columns share one `localStorage` key of the built-in storage. */
 export function useWarnSharedViewsKey(key: string | undefined, columnIds: string): void {
   useEffect(() => {
-    if (key === undefined || !isDev()) return;
+    if (key === undefined || process.env.NODE_ENV === "production") return;
     const token = Symbol(key);
     const instances = mounted.get(key) ?? new Map<symbol, string>();
     mounted.set(key, instances);

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,6 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDataGridExport } from "./use-data-grid-export";
 import type { ExportGridOptions, ExportResult } from "./export-grid";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type ExportFormat = "xlsx" | "csv";
 
@@ -66,7 +67,7 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
           onError(error, format);
           return;
         }
-        if (isDev()) console.warn(`[data-grid-io] ${format} export failed`, error);
+        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] ${format} export failed`, error);
       })
       .finally(() => {
         if (controllerRef.current === controller) setRunning(false);

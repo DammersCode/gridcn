@@ -80,7 +80,7 @@ import {
 import { resolveSelectionConfig } from "./selection-config";
 import { withMatchCase } from "./filter-match-case";
 import { toSafeText } from "../cell-types/safe-text";
-import { createWarnOnce, isDev, warnDev } from "../is-dev";
+import { createWarnOnce, warnDev } from "../is-dev";
 import {
   NO_HIDDEN_CHECKED_ROWS,
   NO_REMEMBERED_ROWS,
@@ -136,6 +136,8 @@ import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
 
@@ -182,7 +184,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
   const warnedGroupIssues = new Set<string>();
   const warnGroupIssues = (model: ColumnGroupModel | null): void => {
-    if (!model || !isDev()) return;
+    if (!model || process.env.NODE_ENV === "production") return;
     for (const issue of model.issues) {
       if (warnedGroupIssues.has(issue)) continue;
       warnedGroupIssues.add(issue);
@@ -354,7 +356,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   // A tree warns on its own duplicate ids; the store is not readable until createStore returns.
   let isTree = () => init.getParentId !== undefined;
   const warnDuplicateRowId = (rowId: string) => isTree() || warnStoreOnce("duplicate row id", `getRowId returned the same id "${rowId}" for more than one row, so a write by that id changes only the first of those rows. Return a unique id for every row.`);
-  const rowIndexCache = createRowIndexCache(isDev() ? warnDuplicateRowId : undefined);
+  const rowIndexCache = createRowIndexCache(process.env.NODE_ENV !== "production" ? warnDuplicateRowId : undefined);
   const announceChecked = (s: DataGridStoreState, next: Parameters<typeof checkedChange>[1]) =>
     checkedChange(s, next, () => rowIndexCache.resolve(s.data, s.getRowId));
   const flashExpiry = new Map<string, number>();
@@ -647,7 +649,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const initPlugins = resolvePluginsList(init.plugins, api, pluginWarnOnce);
     const initKeymap = mergePluginKeymaps(initPlugins.list, init.keymap, pluginWarnOnce, init.commands);
     const initCommands = mergePluginCommands(initPlugins.list, init.commands, pluginWarnOnce);
-    if (isDev()) {
+    if (process.env.NODE_ENV !== "production") {
       validateKeymap(initKeymap);
       validateSharedBindings(initKeymap);
     }

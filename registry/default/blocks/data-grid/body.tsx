@@ -35,9 +35,10 @@ import { FLASH_KEYFRAMES } from "./cell";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
-import { isDev } from "./is-dev";
 import { emitFromListener } from "./store/data-write";
 import { LiveRegion } from "./live-region";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Real-index `[min, max+1)` bounds of the currently rendered UNPINNED columns.
  * Overlay segmentation clamps its unpinned segment to this, so it never reaches off-screen track
@@ -173,7 +174,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   // Variable heights warn from the store at a lower cap.
   const warnedHeightLimitRef = useRef(false);
   useEffect(() => {
-    if (warnedHeightLimitRef.current || !isDev() || variableGeometry !== null || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
+    if (warnedHeightLimitRef.current || process.env.NODE_ENV === "production" || variableGeometry !== null || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
     warnedHeightLimitRef.current = true;
     warnHeightLimit(rowCount, rowHeight);
   }, [rowCount, rowHeight, variableGeometry]);
@@ -227,7 +228,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     // Dev-only invariant: the rendered set must be exactly computeWindow's [start,end) plus the
     // off-window active row and focused detail row, never more/fewer — catches a regression that
     // silently drops or duplicates rows.
-    if (isDev()) {
+    if (process.env.NODE_ENV !== "production") {
       const expected = end - start + (activeRowOffWindow ? 1 : 0) + (detailRowOffWindow ? 1 : 0);
       warnRowCountMismatch(indices.length, expected, start, end, activeRowOffWindow);
     }

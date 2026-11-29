@@ -1,13 +1,14 @@
 import { toSafeText } from "../cell-types/safe-text";
-import { isDev } from "../is-dev";
 import { EMPTY_SORT_VALUE, isSortNumber, type SortKeyReader } from "./keyed-sort";
 import { sortCollator } from "./sort-collator";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MAX_WARNED_MIXED_COLUMNS = 100;
 const warnedMixedColumns = new Set<string>();
 
 function warnMixedUntypedSort(columnId: string): void {
-  if (!isDev() || warnedMixedColumns.has(columnId) || warnedMixedColumns.size >= MAX_WARNED_MIXED_COLUMNS) return;
+  if (process.env.NODE_ENV === "production" || warnedMixedColumns.has(columnId) || warnedMixedColumns.size >= MAX_WARNED_MIXED_COLUMNS) return;
   warnedMixedColumns.add(columnId);
   console.warn(`[data-grid] the untyped column "${columnId}" sorts numbers and text together, so its numbers sort before its text. Set \`type\` on the column, or give it one value type.`);
 }

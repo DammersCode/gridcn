@@ -1,4 +1,5 @@
-import { isDev } from "../is-dev";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export const DEFAULT_SORT_LOCALE = "en-US";
 const MAX_CACHED_LOCALES = 20;
@@ -14,7 +15,7 @@ function buildCollators(locale: string): Collators {
 }
 
 function warnOnce(locale: string, message: string) {
-  if (isDev() && warned.size < MAX_CACHED_LOCALES && !warned.has(locale)) {
+  if (process.env.NODE_ENV !== "production" && warned.size < MAX_CACHED_LOCALES && !warned.has(locale)) {
     warned.add(locale);
     console.warn(message);
   }
@@ -48,7 +49,7 @@ export function withSortLocale<T>(locale: string | undefined, run: () => T): T {
   activeLocale = locale ?? DEFAULT_SORT_LOCALE;
   try {
     const result = run();
-    if (isDev() && !warnedThenable && typeof (result as { then?: unknown } | null)?.then === "function") {
+    if (process.env.NODE_ENV !== "production" && !warnedThenable && typeof (result as { then?: unknown } | null)?.then === "function") {
       warnedThenable = true;
       console.warn("[data-grid] withSortLocale received a promise. The sort locale scope ends when the callback returns, so work after an await sorts with the default locale. Pass a synchronous callback.");
     }

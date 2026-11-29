@@ -9,7 +9,7 @@ import {
   useDataGridSearchText,
   useDataGridSortState,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_SPEC_SEARCH_LENGTH, isDev, pruneFilterSpecs, requestedGroupByOf, resolveCustomFilterOperators, setFilterListBound, setFilterValuesOf, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MAX_SPEC_SEARCH_LENGTH, pruneFilterSpecs, requestedGroupByOf, resolveCustomFilterOperators, setFilterListBound, setFilterValuesOf, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ColumnLayout, FilterOperatorInput } from "@/registry/default/blocks/data-grid/data-grid";
 import { serializeSortState, parseSortState } from "./sort-param";
 import { serializeGroupBy, parseGroupBy } from "./group-param";
@@ -17,6 +17,8 @@ import { parseLayoutPart, serializeLayoutPart, type UrlLayoutPart } from "./layo
 import { serializeFilterState, parseFilterState } from "./filter-param";
 import { parseLegacyJoin } from "./join-param";
 import { prefixedKey, useWarnSharedPrefix } from "./prefixed-key";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type UrlSpecPart = "sort" | "filter" | "search" | "group";
 
@@ -46,7 +48,7 @@ function countUnknownLayoutIds(part: Partial<ColumnLayout>, known: ReadonlySet<s
 
 /** Dev-only warning, core's `warnDev` pattern with this add-on's own prefix (import-boundary rule: add-ons import only from core's block-root barrel). */
 function warnDev(message: string): void {
-  if (isDev()) console.warn(`[data-grid-url-state] ${message}`);
+  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-url-state] ${message}`);
 }
 
 /** Options for {@link useDataGridUrlState}. */

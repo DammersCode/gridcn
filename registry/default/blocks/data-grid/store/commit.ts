@@ -1,7 +1,7 @@
 import { validateContextsFor, type CellValidateContext } from "../validation/validate-context";
 import type { ViewCoord, CellType, DataChange, DataOp } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
-import { isDev, warnDev } from "../is-dev";
+import { warnDev } from "../is-dev";
 import { isStandardSchema, runValidateSync, type ValidateResult } from "../validation/validate-cell";
 import { runValidateBatch, runValidateSettled, type ValidateBatchItem } from "../validation/validate-batch";
 import { cellErrorKey, isColumnReadOnly } from "./compute";
@@ -9,6 +9,8 @@ import { resolveColumnValidate } from "../cell-types/capabilities";
 import type { GateContext } from "./gate-signal";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, InternalSyncProps, UpdateCellsSkip } from "./types";
 import { dataIndexAt } from "./view-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * `warnings` (only on the success/noop arms) carries `validationMode: "warn"` rejections that committed
@@ -35,7 +37,7 @@ export function checkUnresolvableColumnTypes(
   registry: Readonly<Record<string, unknown>>,
   warned: Set<string>,
 ): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   for (const column of columns) {
     if (column.type === undefined || registry[column.type] !== undefined) continue;
     const key = `${column.id}:${column.type}`;
@@ -50,14 +52,14 @@ export type GuardrailWarnings = Set<string>;
 
 /** `data` + `defaultData` are mutually exclusive (React value/defaultValue semantics); `data` wins. */
 export function warnBothDataPropsOnce(warned: GuardrailWarnings): void {
-  if (warned.has("both data props") || !isDev()) return;
+  if (warned.has("both data props") || process.env.NODE_ENV === "production") return;
   warned.add("both data props");
   warnDev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored");
 }
 
 /** `store` next to a sync prop is a type error for typed callers; this catches a cast/untyped one. */
 export function warnExternalStoreSyncPropsOnce(warned: GuardrailWarnings): void {
-  if (warned.has("external store sync props") || !isDev()) return;
+  if (warned.has("external store sync props") || process.env.NODE_ENV === "production") return;
   warned.add("external store sync props");
   warnDev("<DataGridProvider store={…}> ignores the sync props next to it; pass them to useDataGridStoreProps instead");
 }
@@ -67,7 +69,7 @@ export function warnExternalStoreSyncPropsOnce(warned: GuardrailWarnings): void 
  * run on every render, so without dedup a static duplicate id would warn on every render.
  */
 export function checkDuplicateColumnIds(columns: readonly AnyColumnDef[], warned: Set<string>): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   const seen = new Set<string>();
   for (const column of columns) {
     if (seen.has(column.id)) {
@@ -120,7 +122,7 @@ export function checkDevGuardrails(
   prevData: readonly unknown[] | undefined,
   warned: GuardrailWarnings = new Set(),
 ): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
 
   if (props.data !== undefined && props.defaultData !== undefined) {
     warnBothDataPropsOnce(warned);

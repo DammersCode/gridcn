@@ -1,10 +1,11 @@
 import type { CellErrorEntry } from "../store/types";
 import type { GridBulkValidationError, StandardSchemaV1Result } from "../types";
 import { toSafeText } from "../cell-types/safe-text";
-import { isDev } from "../is-dev";
 import { isStandardSchema, resolveSchemaResult, runValidatePending, type CellValidate, type ValidateResult } from "./validate-cell";
 import { validateContextsFor, type CellValidateContext } from "./validate-context";
 import type { AnyColumnDef } from "../store/types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** How many async cell validations may be in flight at once. A 10k-cell paste against a network-backed schema must not open 10k requests. */
 export const VALIDATE_CONCURRENCY = 32;
@@ -18,7 +19,7 @@ const manyWarned = new WeakSet<ValidateMany>();
 /** Adds a once-per-write `validateMany` after `validate`. Beside a Standard Schema it is skipped, with one development warning. */
 export function withValidateMany(validate: CellValidate, many: ValidateMany): CellValidate {
   if (isStandardSchema(validate)) {
-    if (isDev() && !manyWarned.has(many)) {
+    if (process.env.NODE_ENV !== "production" && !manyWarned.has(many)) {
       manyWarned.add(many);
       console.warn("[data-grid] validateMany is ignored on a column whose validate is a Standard Schema; move the rule into the schema or use a function validate.");
     }

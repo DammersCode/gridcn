@@ -1,5 +1,5 @@
 import { sanitizeFormulaCell } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, dataIndexAt, getSelectedViewRows, groupIndexAt, isDev, isPivotColumn, keepsCheckedRows, leafViewOf, pivotCellAt, pivotCellText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, dataIndexAt, getSelectedViewRows, groupIndexAt, isPivotColumn, keepsCheckedRows, leafViewOf, pivotCellAt, pivotCellText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
 import type { CsvDelimiter } from "./parse-import-file";
 import {
@@ -26,6 +26,8 @@ import {
   type FormatExportCell,
   type FormatExportCellSync,
 } from "./export-source";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const BOM = String.fromCharCode(0xfeff);
 const CSV_EOL = "\r\n";
@@ -283,7 +285,7 @@ function cappedExportPlan(state: DataGridReadState, scope: ExportScope, rawMaxRo
   const maxRows = rawMaxRows === undefined ? undefined : normalizeLimit(rawMaxRows, Number.POSITIVE_INFINITY);
   const columns = resolveExportColumns(state, columnIds);
   const plan = exportRowPlan(state, scope);
-  if (maxRows !== undefined && plan.rows.length > maxRows && isDev()) console.warn(`[data-grid-io] export truncated to ${maxRows} of ${plan.rows.length} rows (maxRows)`);
+  if (maxRows !== undefined && plan.rows.length > maxRows && process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] export truncated to ${maxRows} of ${plan.rows.length} rows (maxRows)`);
   return { columns, plan: maxRows === undefined ? plan : { ...plan, rows: plan.rows.slice(0, maxRows) } };
 }
 

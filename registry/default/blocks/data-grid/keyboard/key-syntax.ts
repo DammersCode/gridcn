@@ -1,8 +1,9 @@
 import type { GridAction, Keymap } from "../types";
-import { isDev } from "../is-dev";
 import { warnDev } from "../is-dev";
 import { bindingSignature, isDefaultBinding } from "./match-keymap";
 import { isMacPlatform } from "./platform";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * Key tokens for keymap binding strings (the last `+`-separated part). Letters are lowercase
@@ -125,7 +126,7 @@ const warnedBindings = new Set<string>();
  * hatch cannot reject it).
  */
 export function validateKeymap(keymap: Keymap): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   for (const [action, bindings] of Object.entries(keymap)) {
     for (const binding of bindings ?? []) {
       const issues = validateKeyBinding(binding);
@@ -178,7 +179,7 @@ const warnedSharedBindings = new Set<string>();
  * bindings stay silent.
  */
 export function validateSharedBindings(keymap: Keymap, isMac: boolean = isMacPlatform()): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   for (const shared of sharedKeymapBindings(keymap, isMac)) {
     if (!shared.consumerInvolved) continue;
     const dedupe = `${shared.binding}:${[...shared.actions].sort().join(",")}`;
