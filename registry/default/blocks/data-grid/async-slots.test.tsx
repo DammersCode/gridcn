@@ -76,8 +76,9 @@ const columnCases: Case[] = [
   {
     slot: "renderCell",
     want: "warn",
-    run: (a) => {
+    run: async (a) => {
       const view = render(<DataGrid aria-label="Rows" data={rows()} columns={withName({ renderCell: as(a, () => "drawn") })} getRowId={(row: Row) => row.id} />);
+      await act(settle);
       const drawn = view.container.textContent?.includes("drawn");
       cleanup();
       return drawn;
