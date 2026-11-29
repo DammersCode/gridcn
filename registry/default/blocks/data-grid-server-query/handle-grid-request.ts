@@ -1,4 +1,7 @@
-import { QueryError, statusForCode } from "./errors";
+import { QueryError, statusForCode, type QueryErrorCode } from "./errors";
+
+/** What the `onError` of {@link handleGridRequest} receives for an answer other than 200. */
+export type GridRequestErrorContext = { request: Request; error: unknown; status: number; code: QueryErrorCode | "server-error" };
 
 export type HandleGridRequestOptions = {
   /** Most body bytes read before `JSON.parse`. Default: the `maxBodyBytes` of `run` (about 8.1 MiB for `selection`, 8 MiB for `save`), else 524288. */
@@ -8,7 +11,7 @@ export type HandleGridRequestOptions = {
    * and `error` is the thrown value (`undefined` for 413). The answer waits for a returned promise and stays the same;
    * a throw of the hook is logged. Replaces the `console.error` of a 500.
    */
-  onError?: ((ctx: { request: Request; error: unknown; status: number; code: string }) => void | Promise<void>) | undefined;
+  onError?: ((ctx: GridRequestErrorContext) => void | Promise<void>) | undefined;
 };
 
 type CallArgs<TContext> = [TContext] extends [never] ? [opts?: { signal?: AbortSignal | undefined }] : [opts: { signal?: AbortSignal | undefined; context: TContext }];
@@ -57,7 +60,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
   ...opts: [TContext] extends [never] ? [opts?: HandleGridRequestOptions] : [opts: HandleGridRequestOptions & { context: TContext }]
 ): Promise<Response> {
   const options = (opts[0] ?? {}) as HandleGridRequestOptions & { context?: TContext | undefined };
-  const fail = async (status: number, code: string, error: unknown, body: unknown = { error: code }): Promise<Response> => {
+  const fail = async (status: number, code: GridRequestErrorContext["code"], error: unknown, body: unknown = { error: code }): Promise<Response> => {
     if (!req.signal.aborted) {
       if (options.onError) {
         try {

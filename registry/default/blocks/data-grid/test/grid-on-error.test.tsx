@@ -94,28 +94,19 @@ describe("grid onError", () => {
 
   it("delivers on a microtask, outside the emitting call", () => {
     const onError = vi.fn();
-    emitGridError({ getState: () => ({ onError, labels: { grid: { errorState: "x" } } }) }, { code: "load-failed", error: null });
+    emitGridError({ getState: () => ({ onError }) }, { code: "load-failed", message: "x", error: null });
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it("runs the fallback without a store or without onError, and keeps a plugin's own code", async () => {
+  it("runs the fallback without a store or without onError, and passes a plugin's code and message through", async () => {
     const fallback = vi.fn();
-    emitGridError(null, { code: "load-failed", error: null }, fallback);
-    emitGridError({ getState: () => ({ labels: {} }) }, { code: "load-failed", error: null }, fallback);
+    emitGridError(null, { code: "load-failed", message: "x", error: null }, fallback);
+    emitGridError({ getState: () => ({}) }, { code: "load-failed", message: "x", error: null }, fallback);
     expect(fallback).toHaveBeenCalledTimes(2);
     const onError = vi.fn();
-    emitGridError({ getState: () => ({ onError, labels: {} }) }, { code: "my-plugin-failed", error: null });
+    emitGridError({ getState: () => ({ onError }) }, { code: "my-plugin-failed", message: "Could not sync.", error: null });
     await Promise.resolve();
-    expect(onError).toHaveBeenCalledWith({ code: "my-plugin-failed", message: "my-plugin-failed", error: null });
-  });
-
-  it("keeps the save text for the built-in save codes only", async () => {
-    const onError = vi.fn();
-    const store = { getState: () => ({ onError, labels: { grid: { saveRejected: () => "not saved" } } }) };
-    emitGridError(store, { code: "save-refused", error: null });
-    emitGridError(store, { code: "save-to-my-plugin-failed", error: null });
-    await Promise.resolve();
-    expect(onError.mock.calls.map((call) => (call[0] as GridErrorEvent).message)).toEqual(["not saved", "save-to-my-plugin-failed"]);
+    expect(onError).toHaveBeenCalledWith({ code: "my-plugin-failed", message: "Could not sync.", error: null });
   });
 });
 

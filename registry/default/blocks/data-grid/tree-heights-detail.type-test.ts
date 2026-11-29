@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
-import type { ExpandedState, LiveAnnouncementKind, useDataGridAnnounce } from "./data-grid-sdk";
+import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DataGridDetailFeature, type DataGridTreeFeature, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
+import { emitGridError, type ExpandedState, type LiveAnnouncementKind, type useDataGridAnnounce } from "./data-grid-sdk";
 import type { DataGridStoreState } from "./store";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
@@ -97,4 +97,35 @@ export function announceFromAPlugin(announce: ReturnType<typeof useDataGridAnnou
   announce("detailOpened", 0);
   // @ts-expect-error a detail announcement needs the row label, which announce cannot pass
   announce("detailClosed", 0);
+}
+
+export function featureTypesHaveNames(api: DataGridApi<Row>) {
+  const tree: DataGridTreeFeature = treeData;
+  const detail: DataGridDetailFeature = detailRows;
+  DataGrid({ data: rows, columns, tree, detail });
+  // @ts-expect-error the plugin read state hides the tree engine
+  void api.store.getState().tree;
+  // @ts-expect-error the plugin read state hides the detail engine
+  void api.store.getState().detail;
+}
+
+export function errorChannelTypes(api: DataGridApi<Row>) {
+  DataGrid({
+    data: rows,
+    columns,
+    onError: (event) => {
+      event.code satisfies string;
+      event.message satisfies string;
+      event.retry?.();
+    },
+    resolveSaveConflict: (ctx) => {
+      ctx.attempt satisfies number;
+      return "theirs";
+    },
+  });
+  emitGridError(api.store, { code: "my-plugin-load-failed", message: "Could not sync.", error: null });
+  // @ts-expect-error a plugin passes its own display text
+  emitGridError(api.store, { code: "my-plugin-load-failed", error: null });
+  // @ts-expect-error every event has a code
+  emitGridError(api.store, { message: "Could not sync.", error: null });
 }

@@ -151,7 +151,7 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * Overrides parsing pasted text into a cell value. `ctx.fromText` is the column's own parser, for the cells you do not change.
    * A promise holds the paste until every cell settles. A second paste aborts a pending one with the reason `"superseded"`.
-   * A rejection cancels the paste.
+   * A throw or a rejection rejects that cell, and the paste goes on.
    */
   processCellFromClipboard?: ((text: string, ctx: ClipboardPasteCtx<TData>) => NonNullable<unknown> | null | undefined | Promise<unknown>) | undefined;
   /**
@@ -339,7 +339,7 @@ export type DataGridSyncProps<TData = unknown> = {
   onExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /**
    * The id of the parent row of `row`; `null`, `undefined`, and `""` make it a root. Set, the view is a tree: a filter keeps the
-   * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Ignored while `groupBy` is set.
+   * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Needs `tree`; ignored while `groupBy` is set.
    */
   getParentId?: ((row: TData, dataRowIndex: number) => string | null | undefined) | undefined;
   /** The tree feature that `getParentId` and `treeColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. Read once at store creation. */

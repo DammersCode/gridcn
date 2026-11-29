@@ -1,7 +1,7 @@
 export { defineColumnMap, type ColumnSpec, type ColumnMap, type ColumnMapOptions, type ColumnType, type ColumnKind, type NumericType, type DateStorage, type AggregateReducer, type NativeStringType, type ColumnOperator, type OperatorInput } from "./column-map";
 export { describeFilterOperators, type ColumnMapDescriptor, type ColumnDescriptor } from "./describe-filter-operators";
 export { withColumnMap } from "./with-column-map";
-export { handleGridRequest, type HandleGridRequestOptions } from "./handle-grid-request";
+export { handleGridRequest, type GridRequestErrorContext, type HandleGridRequestOptions } from "./handle-grid-request";
 export { QueryError, type QueryErrorCode } from "./errors";
 export { parseImportRows, type ParseImportRowsOptions, type ParsedImportRows, type ImportRowRefusal, type ImportRefusalCode, IMPORT_REFUSAL_MESSAGES } from "./parse-import-rows";
 export type { QueryLimits } from "./limits";

@@ -23,6 +23,7 @@ import { DataGridBody } from "./body";
 export { DataGridRoot } from "./root";
 export type { DataGridRootProps, EmptyStateReason, EmptyStateRenderer, LoadingStateReason, LoadingStateRenderer, ErrorStateContext, ErrorStateRenderer } from "./root-props";
 export type { GridErrorCode, GridErrorEvent } from "./store/grid-error";
+export type { DataGridDetailFeature, DataGridTreeFeature } from "./store/feature-slots";
 export { DataGridHeader, type DataGridHeaderProps, type HeaderCellRenderCtx, type HeaderCellRenderer } from "./header";
 export { DataGridBody, type DataGridBodyProps } from "./body";
 /** The per-cell renderer — `data-grid-pinned-rows`'s `DataGridPinnedRow` reuses this in `pinned` mode for identical cell-type rendering/alignment as data rows. */

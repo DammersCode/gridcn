@@ -1,4 +1,3 @@
-import type { DataGridLabels } from "../labels";
 import { callIsolated } from "./write-ack";
 
 /** The codes the grid and its add-ons send. A plugin may send a code of its own. */
@@ -34,31 +33,20 @@ export type GridErrorEvent = {
   retry?: (() => void) | undefined;
 };
 
-/** A {@link GridErrorEvent} before delivery. Without `message`, the grid takes it from `labels` for the load and save codes, and uses `code` otherwise. */
-export type GridErrorInput = Omit<GridErrorEvent, "message"> & { message?: string | undefined };
+/** A {@link GridErrorEvent} before delivery. `message` is the display text; take it from `labels` so a translated grid shows translated text. */
+export type GridErrorInput = GridErrorEvent;
 
 type ErrorSink = { getState(): object };
-
-const SAVE_CODES: ReadonlySet<string> = new Set(["save-refused", "save-timeout", "save-conflict-limit"]);
-
-const messageOf = (input: GridErrorInput, labels: DataGridLabels): string => {
-  if (input.message !== undefined) return input.message;
-  if (input.code === "load-failed") return labels.grid.errorState;
-  if (SAVE_CODES.has(input.code)) return labels.grid.saveRejected(input.rowIds?.length ?? 1);
-  return input.code;
-};
 
 /**
  * Sends `input` to the grid's `onError` on a microtask, or runs `fallback` when the grid has none. Without a store
  * (before mount or after unmount) `fallback` runs too. A throw or a rejection of `onError` goes to `reportError`.
  */
 export function emitGridError(store: ErrorSink | null | undefined, input: GridErrorInput, fallback?: () => void): void {
-  const state = store?.getState() as { onError?: ((event: GridErrorEvent) => void) | undefined; labels: DataGridLabels } | undefined;
-  const onError = state?.onError;
-  if (!state || !onError) {
+  const onError = (store?.getState() as { onError?: ((event: GridErrorEvent) => void) | undefined } | undefined)?.onError;
+  if (!onError) {
     fallback?.();
     return;
   }
-  const event: GridErrorEvent = { ...input, message: messageOf(input, state.labels) };
-  queueMicrotask(() => callIsolated("onError threw:", () => onError(event)));
+  queueMicrotask(() => callIsolated("onError threw:", () => onError(input)));
 }

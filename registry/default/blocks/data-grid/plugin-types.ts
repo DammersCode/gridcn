@@ -72,6 +72,8 @@ export type DataGridReadState = Omit<
   | "focusSearchImpl"
   | "measureFonts"
   | "dataWrite"
+  | "tree"
+  | "detail"
 >;
 
 /**
