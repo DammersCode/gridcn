@@ -2,6 +2,7 @@
 // a feature file in the esbuild graph of the plain grid entry, or that bundle above BUDGET_GZIP_BYTES.
 import { readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { isTestFile } from "./_lib.mjs";
 import { runtimeImports } from "./check-runtime-cycles.mjs";
@@ -62,11 +63,13 @@ async function plainGridBundle() {
   return { raw: code.length, gzip: gzipSync(code, { level: 6 }).length, bundled: bundled.map((file) => `${rel(file)} (${featureOf.get(file)})`) };
 }
 
-const leaks = featureLeaks();
-const bundle = await plainGridBundle();
-const size = `${(bundle.raw / 1024).toFixed(1)} KB raw / ${(bundle.gzip / 1024).toFixed(1)} KB gzip, budget ${(BUDGET_GZIP_BYTES / 1024).toFixed(1)} KB gzip`;
-for (const leak of leaks) console.error(`feature import from outside: ${leak}`);
-for (const file of bundle.bundled) console.error(`${PLAIN_GRID_ENTRY} bundles ${file}`);
-if (bundle.gzip > BUDGET_GZIP_BYTES) console.error(`${PLAIN_GRID_ENTRY} is over its budget: ${size}`);
-if (leaks.length > 0 || bundle.bundled.length > 0 || bundle.gzip > BUDGET_GZIP_BYTES) process.exit(1);
-console.log(`verify-feature-closure: ok (${size})`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const leaks = featureLeaks();
+  const bundle = await plainGridBundle();
+  const size = `${(bundle.raw / 1024).toFixed(1)} KB raw / ${(bundle.gzip / 1024).toFixed(1)} KB gzip, budget ${(BUDGET_GZIP_BYTES / 1024).toFixed(1)} KB gzip`;
+  for (const leak of leaks) console.error(`feature import from outside: ${leak}`);
+  for (const file of bundle.bundled) console.error(`${PLAIN_GRID_ENTRY} bundles ${file}`);
+  if (bundle.gzip > BUDGET_GZIP_BYTES) console.error(`${PLAIN_GRID_ENTRY} is over its budget: ${size}`);
+  if (leaks.length > 0 || bundle.bundled.length > 0 || bundle.gzip > BUDGET_GZIP_BYTES) process.exit(1);
+  console.log(`verify-feature-closure: ok (${size})`);
+}
