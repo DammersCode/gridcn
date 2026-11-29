@@ -8,7 +8,7 @@ const UNPARSEABLE_MESSAGE = "The text could not be parsed";
 /** A parsed cell: the value, plus the validator that decides it (a rejecting one when `fromText` threw). */
 export type ParsedCellText = { value: unknown; validate: CellValidate };
 
-/** Thrown by a built-in `fromText` for text it deliberately rejects; the cell reports a rejection without the development warning for a faulty type. */
+/** Thrown by a built-in `fromText` for text it deliberately rejects; the cell reports a rejection, and the error does not go to `reportError`. */
 export class UnparseableTextError extends Error {
   /** Set by {@link rejectText}; a built-in type's message embeds the text, so it is never shown. */
   explicitMessage?: string | undefined;
