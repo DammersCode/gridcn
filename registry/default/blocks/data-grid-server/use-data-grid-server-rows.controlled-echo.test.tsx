@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { startTransition, useLayoutEffect, useState, type ReactNode } from "react";
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataChange, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
 import { groupIdOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "@/registry/default/blocks/data-grid-history/data-grid-history";
@@ -48,6 +48,7 @@ type Probe = {
   store?: StoreApi;
   shown?: readonly (AnyRow | undefined)[];
   emitted: (AnyRow | undefined)[][];
+  saves: DataChange<AnyRow>[];
   history?: UseDataGridHistoryResult<AnyRow>;
   refresh?: () => void;
   setLocale?: (locale: string) => void;
@@ -68,7 +69,7 @@ type Kind = "pages" | "scroll" | "grouped pages" | "grouped scroll" | "tree";
 /** The row each burst writes, and the two columns it writes. */
 const targetOf = (kind: Kind) => (kind === "tree" ? { rowId: "r1", a: "n", b: "name" } : { rowId: "A0", a: "qty", b: "city" });
 
-async function mount(kind: Kind) {
+async function mount(kind: Kind, { save = false } = {}) {
   // Each flat answer carries fresh row objects, as a real server does; `serverCity` is what the server holds for A0.
   const state = { serverCity: "A-c0" };
   const freshRows = () => rowsOf({ A: 4, B: 3 }).map((row) => (row.id === "A0" ? { ...row, city: state.serverCity } : row));
@@ -83,11 +84,11 @@ async function mount(kind: Kind) {
           fetchRows: flat.fetchRows,
           ...(grouped ? { defaultSpec: { groupBy: ["region"] } } : null),
         };
-  const probe: Probe = { emitted: [] };
+  const probe: Probe = { emitted: [], saves: [] };
   function Harness() {
     const [locale, setLocale] = useState("en-US");
     probe.setLocale = setLocale;
-    const hook = useDataGridServerRows<AnyRow>({ ...options, onDataChange: (next: readonly AnyRow[]) => void probe.emitted.push(next as AnyRow[]) } as never) as unknown as {
+    const hook = useDataGridServerRows<AnyRow>({ ...options, ...(save ? { onSave: (change: DataChange<AnyRow>) => void probe.saves.push(change), refreshAfterSave: false } : null), onDataChange: (next: readonly AnyRow[]) => void probe.emitted.push(next as AnyRow[]) } as never) as unknown as {
       gridProps: { data: (AnyRow | undefined)[]; plugins: DataGridPlugin[]; onRenderedRowsChange?: (range: { start: number; end: number }) => void } & Record<string, unknown>;
       refresh: () => void;
     };
@@ -195,8 +196,10 @@ type Gesture = "edit" | "stream" | "paste" | "fill" | "undo" | "redo";
 const gestures: Record<Gesture, { city: string; first?: Source; before?: (probe: Probe, state: { serverCity: string }) => Promise<void>; run: (probe: Probe) => void }> = {
   edit: { city: "X", run: (probe) => void probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "edit" }) },
   stream: { city: "X", run: (probe) => void probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "stream" }) },
-  paste: { city: "X", run: (probe) => void probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "paste" }) },
-  fill: { city: "X", run: (probe) => void probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "fill" }) },
+  // The paste gesture writes through applyCellUpdates; A0 is view row 0.
+  paste: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], "paste") },
+  // The fill gesture writes through applyCellUpdates; A0 is view row 0.
+  fill: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], "fill") },
   // Write 1 is a push here, so the history entry that undo and redo take is the city edit before the refresh.
   undo: {
     city: "A-c0",
@@ -255,5 +258,29 @@ describe("useDataGridServerRows: known limit, write 1 between a landed page and 
         });
       }
     }
+  }
+});
+
+describe("useDataGridServerRows: known limit, the save of write 2 in the landed-page window", () => {
+  for (const mode of ["pages", "scroll"] as const) {
+    it(`${mode} mode: op.row lacks write 1, and op.cells names only the cell of write 2`, async () => {
+      const { probe } = await mount(mode, { save: true });
+      const landedA0 = flatRow(probe.shown, "A0");
+      let step = 0;
+      probe.onCommit = (shown) => {
+        const a0 = flatRow(shown, "A0");
+        if (step === 0 && a0 !== landedA0 && a0?.qty === 1) {
+          step = 1;
+          probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "qty", value: 5 }], { source: "edit" });
+        } else if (step === 1 && a0?.qty === 5) {
+          step = 2;
+          probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "edit" });
+        }
+      };
+      probe.refresh!();
+      await settle(300);
+      const update = probe.saves.at(-1)?.ops[0] as Extract<DataChange<Row>["ops"][number], { type: "update" }> | undefined;
+      expect({ step, saves: probe.saves.length, row: [update?.row.city, update?.row.qty], cells: update?.cells?.map((cell) => [cell.columnId, cell.value]) }).toEqual({ step: 2, saves: 2, row: ["X", 1], cells: [["city", "X"]] });
+    });
   }
 });
