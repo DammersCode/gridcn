@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDataGridLabels, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitGridError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { columnMatchCase, customOperatorsOf, narrowingFilters } from "./distinct-values";
 import type { SetFilterOption } from "./set-filter-list";
@@ -97,6 +97,10 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
     if (!enabled) return;
     const controller = new AbortController();
     setResult((previous) => ({ ...previous, status: "loading" }));
+    const fail = (error: unknown) => {
+      setResult((previous) => ({ ...previous, status: "error" }));
+      emitGridError(storeApi, { code: "filter-values-failed", message: storeApi.getState().labels.toolbar.headerFilterError, columnId, error });
+    };
     void (async () => {
       try {
         const state = storeApi.getState();
@@ -108,7 +112,7 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
         if (controller.signal.aborted) return;
         const clean = sanitizeServerValues(response, columnMatchCase(column, state.cellTypes));
         if (!clean) {
-          setResult((previous) => ({ ...previous, status: "error" }));
+          fail(new TypeError("fetchFilterValues resolved an answer without a values array"));
           return;
         }
         setResult((previous) => ({
@@ -117,8 +121,8 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
           options: clean.options,
           known: mergeKnownValues(previous.known, clean.options, pinnedRef.current),
         }));
-      } catch {
-        if (!controller.signal.aborted) setResult((previous) => ({ ...previous, status: "error" }));
+      } catch (error) {
+        if (!controller.signal.aborted) fail(error);
       }
     })();
     return () => controller.abort();

@@ -14,6 +14,7 @@ import { isColumnReadOnly } from "../store/compute";
 import { resolveBulkWrites, type BulkCandidate, type BulkResolution } from "../validation/validate-batch";
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
+import { emitGridError } from "../store/grid-error";
 import { GateRun } from "../store/gate-signal";
 import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
@@ -551,7 +552,10 @@ function holdForTexts(
     },
     (error: unknown) => {
       if (!finish()) return;
-      if (process.env.NODE_ENV !== "production") latch.warnOnce("resolve rejected", () => `resolveTexts rejected, so the paste is cancelled: ${toSafeText(error)}`);
+      const state = storeApi?.getState() ?? s;
+      emitGridError({ getState: () => state }, { code: "paste-resolve-failed", message: state.labels.grid.pasteResolveFailed, error }, () => {
+        if (process.env.NODE_ENV !== "production") latch.warnOnce("resolve rejected", () => `resolveTexts rejected, so the paste is cancelled: ${toSafeText(error)}`);
+      });
     },
   );
   return true;

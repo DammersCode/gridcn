@@ -127,6 +127,42 @@ describe("useServerFilterValues", () => {
   });
 });
 
+describe("a failed fetchFilterValues and the grid's onError", () => {
+  function setupWith(onError: ((event: unknown) => void) | undefined, fetchFilterValues: FetchFilterValues) {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={[idColumn, city]} getRowId={(row: Row) => row.id} fetchFilterValues={fetchFilterValues} onError={onError}>
+        {children}
+      </DataGridProvider>
+    );
+    return renderHook(() => useServerFilterValues(city as AnyColumnDef, ""), { wrapper });
+  }
+
+  it("without onError shows the error line and reports nothing", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const error = vi.spyOn(console, "error");
+    const warn = vi.spyOn(console, "warn");
+    const { result } = setupWith(undefined, () => Promise.reject(new Error("offline")));
+    await waitFor(() => expect(result.current?.status).toBe("error"));
+    expect(reportError).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["a rejection", () => Promise.reject(new Error("offline"))],
+    ["an answer in another shape", () => Promise.resolve({ values: 3 })],
+  ])("sends %s once as filter-values-failed with the label text and the column", async (_label, impl) => {
+    const onError = vi.fn();
+    const { result } = setupWith(onError, impl as unknown as FetchFilterValues);
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-failed", message: "Could not load values.", columnId: "city" });
+    expect(result.current?.status).toBe("error");
+  });
+});
+
 describe("mergeKnownValues", () => {
   const option = (key: string) => ({ key, text: key, label: key });
 

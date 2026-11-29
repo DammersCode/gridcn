@@ -108,6 +108,15 @@ describe("grid onError", () => {
     await Promise.resolve();
     expect(onError).toHaveBeenCalledWith({ code: "my-plugin-failed", message: "my-plugin-failed", error: null });
   });
+
+  it("keeps the save text for the built-in save codes only", async () => {
+    const onError = vi.fn();
+    const store = { getState: () => ({ onError, labels: { grid: { saveRejected: () => "not saved" } } }) };
+    emitGridError(store, { code: "save-refused", error: null });
+    emitGridError(store, { code: "save-to-my-plugin-failed", error: null });
+    await Promise.resolve();
+    expect(onError.mock.calls.map((call) => (call[0] as GridErrorEvent).message)).toEqual(["not saved", "save-to-my-plugin-failed"]);
+  });
 });
 
 describe("load-failed from useDataGridServerRows", () => {

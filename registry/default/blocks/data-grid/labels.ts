@@ -303,6 +303,8 @@ export type DataGridGridLabels = {
   errorRetry: string;
   /** The `onError` message of a failed `useDataGridServerAggregate` request (`aggregate-failed`). */
   aggregateFailed: string;
+  /** The `onError` message when a cell type's `resolveTexts` rejects and the paste stops (`paste-resolve-failed`), such as the `resolveLabels` of a lookup column. */
+  pasteResolveFailed: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */

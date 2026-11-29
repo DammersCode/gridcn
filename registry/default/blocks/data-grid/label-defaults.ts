@@ -280,6 +280,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       errorState: "Could not load rows.",
       errorRetry: "Retry",
       aggregateFailed: "Could not load the totals.",
+      pasteResolveFailed: "Could not look up the pasted values.",
       loading: "Loading…",
       datePlaceholder: "yyyy-mm-dd",
       dateCalendarAriaLabel: "Calendar",

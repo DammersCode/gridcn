@@ -9,7 +9,7 @@ type Row = { id: string; code: string };
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
 
-function mount(resolveTexts: NonNullable<typeof textCellType.resolveTexts>) {
+function mount(resolveTexts: NonNullable<typeof textCellType.resolveTexts>, onError?: (event: unknown) => void) {
   const known = new Map<string, string>();
   const codes = {
     ...textCellType,
@@ -23,6 +23,7 @@ function mount(resolveTexts: NonNullable<typeof textCellType.resolveTexts>) {
     cellTypes: { codes },
     getRowId: (row: unknown) => (row as Row).id,
     onDataChange,
+    onError,
   } as unknown as InternalSyncProps;
   const store = createDataGridStore(base);
   let generation = 0;
@@ -88,5 +89,28 @@ describe("cell type resolveTexts on paste", () => {
     await settle();
     expect(m.codes()).toEqual(["a", "b", "c"]);
     expect(m.store.getState().gatesPending.has("resolveTexts")).toBe(false);
+  });
+
+  it("warns in development only when the hook rejects without onError", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const m = mount(() => Promise.reject(new Error("down")));
+    m.paste("x");
+    await settle();
+    expect(warn.mock.calls.filter((call) => String(call[0]).includes("resolveTexts rejected"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it("sends a rejection once to onError as paste-resolve-failed with the label text, and the paste stays cancelled", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onError = vi.fn();
+    const failure = new Error("down");
+    const m = mount(() => Promise.reject(failure), onError);
+    m.paste("x");
+    await settle();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "paste-resolve-failed", message: "Could not look up the pasted values.", error: failure });
+    expect(m.codes()).toEqual(["a", "b", "c"]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

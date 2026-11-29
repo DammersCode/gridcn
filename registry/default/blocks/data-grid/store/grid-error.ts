@@ -15,6 +15,8 @@ export type GridErrorCode =
   | "export-failed"
   | "print-failed"
   | "aggregate-failed"
+  | "filter-values-failed"
+  | "paste-resolve-failed"
   | (string & {});
 
 /** What the grid's `onError` receives for one failed operation: a load, a save, or an add-on request. */
@@ -37,10 +39,12 @@ export type GridErrorInput = Omit<GridErrorEvent, "message"> & { message?: strin
 
 type ErrorSink = { getState(): object };
 
+const SAVE_CODES: ReadonlySet<string> = new Set(["save-refused", "save-timeout", "save-conflict-limit"]);
+
 const messageOf = (input: GridErrorInput, labels: DataGridLabels): string => {
   if (input.message !== undefined) return input.message;
   if (input.code === "load-failed") return labels.grid.errorState;
-  if (input.code.startsWith("save-")) return labels.grid.saveRejected(input.rowIds?.length ?? 1);
+  if (SAVE_CODES.has(input.code)) return labels.grid.saveRejected(input.rowIds?.length ?? 1);
   return input.code;
 };
 
