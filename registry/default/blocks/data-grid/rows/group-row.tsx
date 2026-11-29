@@ -17,14 +17,17 @@ import {
   useDataGridLabels,
   useDataGridRowCellState,
   useDataGridSelector,
+  useDataGridStoreApi,
   useDataGridVisibleColumns,
   type AnyColumnDef,
 } from "../store";
 import { groupLabelSpan } from "../store/group-positions";
+import { reportCallbackErrorOnce } from "../store/write-ack";
 import { aggregateText, isPivotColumn, pivotCellOf } from "../store/pivot-view";
 import type { RowMarkersMode } from "../types";
 import { DataGridGroupToggle } from "./group-toggle";
 import { DataGridGroupMarkerCell } from "./marker-cell";
+import { RenderBoundary, renderOr } from "./render-boundary";
 
 /** Props for {@link DataGridGroupRow}. */
 export type DataGridGroupRowProps = {
@@ -129,6 +132,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   const meta = useDataGridGroupRow(viewRowIndex);
   const cellState = useDataGridRowCellState(viewRowIndex);
   const labels = useDataGridLabels();
+  const storeApi = useDataGridStoreApi();
   const locale = useDataGridSelector((s) => s.locale);
   const cellTypes = useDataGridCellTypes();
   const visibleColumns = useDataGridVisibleColumns();
@@ -146,6 +150,8 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   const labelActive = cellState.activeCol !== null && cellState.activeCol < span;
   const labelRangeSelected = cellState.selectedColRanges.some(([start]) => start < span);
   const labelSelected = labelActive || labelRangeSelected;
+  const defaultLabel = labels.grouping.rowLabel(columnHeader, labelText, node.count);
+  const onLabelError = (error: unknown) => reportCallbackErrorOnce(storeApi.getState().dataWrite, "renderGroupLabel", "renderGroupLabel threw, so the group row shows labels.grouping.rowLabel:", error);
   return (
     <div
       ref={rowRef}
@@ -178,7 +184,13 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
         >
           {expandable && <DataGridGroupToggle groupId={node.id} label={labelText} expanded={expanded} />}
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-            {renderGroupLabel ? renderGroupLabel(ctx) : labels.grouping.rowLabel(columnHeader, labelText, node.count)}
+            {renderGroupLabel ? (
+              <RenderBoundary row={node} value={expanded} fallback={defaultLabel} onError={onLabelError}>
+                {renderOr(() => renderGroupLabel(ctx), () => defaultLabel, onLabelError)}
+              </RenderBoundary>
+            ) : (
+              defaultLabel
+            )}
           </span>
         </span>
       </GroupCell>

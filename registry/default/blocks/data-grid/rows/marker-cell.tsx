@@ -16,7 +16,10 @@ import {
   useDataGridIsRowChannelSelected,
   useDataGridIsRowSelected,
   useDataGridLabels,
+  useDataGridStoreApi,
 } from "../store";
+import { reportCallbackErrorOnce } from "../store/write-ack";
+import { RenderBoundary, renderOr } from "./render-boundary";
 
 /** Props for {@link DataGridMarkerCell}. */
 const REORDER_HANDLE_PROPS = { "data-grid-reorder-handle": "", style: { touchAction: "none" } } as const;
@@ -64,6 +67,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   const isRowChannelSelected = useDataGridIsRowChannelSelected(viewRowIndex);
   const isCellSelected = useDataGridIsRowCellSelected(viewRowIndex);
   const labels = useDataGridLabels();
+  const storeApi = useDataGridStoreApi();
 
   const style: CSSProperties = {
     gridColumnStart: 1,
@@ -91,7 +95,6 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       return showGrip ? REORDER_HANDLE_PROPS : undefined;
     },
   });
-  const customContent = renderMarker?.(markerCtx);
   const ownHandle = (
     <span
       data-grid-reorder-handle=""
@@ -105,6 +108,55 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       <GripVertical className="size-3.5" />
     </span>
   );
+
+  const builtIn = (showNumber || showCheckbox) && (
+    <span className={cn("flex h-full items-center justify-center", showGrip ? "min-w-0 flex-1" : "flex-1")}>
+      {showCheckbox && (
+        <Checkbox
+          data-grid-marker-checkbox=""
+          className={cn(
+            // the default 12px-wide ::after hit extension would overlap the neighbouring drag handle zone
+            "after:inset-x-0",
+            showGrip && "cursor-pointer",
+            swapOnHover && "hidden group-hover:flex data-checked:flex",
+            isRowChannelSelected && "flex",
+          )}
+          checked={isRowChannelSelected}
+          tabIndex={-1}
+          onCheckedChange={(checked, details) => {
+            // a pointer Shift press already extended the range in onCheckboxPointerDown
+            if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
+            actions.setRowChecked(rowId, checked === true);
+          }}
+          // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed (see use-grid-interaction.ts).
+          onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
+          aria-label={labels.markers.selectRow(rowNumber)}
+        />
+      )}
+      {showNumber && (
+        <span
+          data-grid-marker-number=""
+          className={cn(
+            "select-none text-xs tabular-nums text-muted-foreground",
+            showGrip && "cursor-default",
+            swapOnHover && "group-hover:hidden",
+            swapOnHover && isRowChannelSelected && "hidden",
+          )}
+        >
+          {rowNumber}
+        </span>
+      )}
+    </span>
+  );
+  // the fallback takes the handle back when the renderer claimed it
+  const markerFallback = () => (
+    <>
+      {showGrip && handleRead.current && ownHandle}
+      {builtIn}
+    </>
+  );
+  const onRenderError = (error: unknown) => reportCallbackErrorOnce(storeApi.getState().dataWrite, "renderMarker", "renderMarker threw, so the marker cell shows its built-in content:", error);
+  const customContent = renderMarker && renderOr(() => renderMarker(markerCtx), markerFallback, onRenderError);
 
   return (
     <div
@@ -145,50 +197,14 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       {renderMarker ? (
         <>
           {showGrip && !handleRead.current && ownHandle}
-          {customContent}
+          <RenderBoundary row={rowId} value={isRowChannelSelected} column={isCellSelected} fallback={markerFallback()} onError={onRenderError}>
+            {customContent}
+          </RenderBoundary>
         </>
       ) : (
         <>
           {showGrip && ownHandle}
-          {(showNumber || showCheckbox) && (
-            <span className={cn("flex h-full items-center justify-center", showGrip ? "min-w-0 flex-1" : "flex-1")}>
-              {showCheckbox && (
-                <Checkbox
-                  data-grid-marker-checkbox=""
-                  className={cn(
-                    // the default 12px-wide ::after hit extension would overlap the neighbouring drag handle zone
-                    "after:inset-x-0",
-                    showGrip && "cursor-pointer",
-                    swapOnHover && "hidden group-hover:flex data-checked:flex",
-                    isRowChannelSelected && "flex",
-                  )}
-                  checked={isRowChannelSelected}
-                  tabIndex={-1}
-                  onCheckedChange={(checked, details) => {
-                    // a pointer Shift press already extended the range in onCheckboxPointerDown
-                    if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
-                    actions.setRowChecked(rowId, checked === true);
-                  }}
-                  // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed (see use-grid-interaction.ts).
-                  onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
-                  aria-label={labels.markers.selectRow(rowNumber)}
-                />
-              )}
-              {showNumber && (
-                <span
-                  data-grid-marker-number=""
-                  className={cn(
-                    "select-none text-xs tabular-nums text-muted-foreground",
-                    showGrip && "cursor-default",
-                    swapOnHover && "group-hover:hidden",
-                    swapOnHover && isRowChannelSelected && "hidden",
-                  )}
-                >
-                  {rowNumber}
-                </span>
-              )}
-            </span>
-          )}
+          {builtIn}
         </>
       )}
     </div>

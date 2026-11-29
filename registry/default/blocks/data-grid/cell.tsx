@@ -21,7 +21,8 @@ import type { CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
 import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./store";
 import { getInternalActions } from "./store/internal-actions";
-import { callIsolated } from "./store/write-ack";
+import { callIsolated, reportCallbackErrorOnce } from "./store/write-ack";
+import { CellRenderError, RenderBoundary, renderOr } from "./rows/render-boundary";
 import { useDataGridRootContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
@@ -160,6 +161,12 @@ function placeInlineAlert(alert: HTMLElement | null): void {
   alert.toggleAttribute("data-above", box.bottom > top + scroller.clientHeight);
   const rtl = getComputedStyle(scroller).direction === "rtl";
   alert.toggleAttribute("data-end", rtl ? box.left < left : box.right > left + scroller.clientWidth);
+}
+
+const cellRenderError = () => <CellRenderError />;
+
+function reportCellRenderError(storeApi: ReturnType<typeof useDataGridStoreApi>, slot: "renderCell" | "Cell" | "Editor", error: unknown): void {
+  reportCallbackErrorOnce(storeApi.getState().dataWrite, slot, `${slot} threw, so the cell shows labels.grid.cellRenderError:`, error);
 }
 
 /** Renders via the column's cell type (`Cell`/`Editor`), or `column.renderCell` for a display-only override. */
@@ -366,6 +373,16 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       rejectionCount?: number | undefined;
     }) => ReactNode;
     content = (
+      <RenderBoundary
+        row={row}
+        value={value}
+        column={column}
+        fallback={cellRenderError()}
+        onError={(error) => {
+          reportCellRenderError(storeApi, "Editor", error);
+          cancel();
+        }}
+      >
       <EditingCellTypeContext value={cellType}>
       <Editor
         key={editSession}
@@ -384,9 +401,16 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         rejectionCount={editingRejectionCount}
       />
       </EditingCellTypeContext>
+      </RenderBoundary>
     );
   } else if (column.renderCell) {
-    content = column.renderCell({ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive });
+    const { renderCell } = column;
+    const onError = (error: unknown) => reportCellRenderError(storeApi, "renderCell", error);
+    content = (
+      <RenderBoundary row={row} value={value} column={column} fallback={cellRenderError()} onError={onError}>
+        {renderOr(() => renderCell({ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }), cellRenderError, onError)}
+      </RenderBoundary>
+    );
   } else {
     const Cell = cellType.Cell as unknown as (p: {
       value: unknown;
@@ -398,7 +422,11 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       options: unknown;
       isActive: boolean;
     }) => ReactNode;
-    content = <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />;
+    content = (
+      <RenderBoundary row={row} value={value} column={column} fallback={cellRenderError()} onError={(error) => reportCellRenderError(storeApi, "Cell", error)}>
+        <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />
+      </RenderBoundary>
+    );
   }
 
   const cell = (

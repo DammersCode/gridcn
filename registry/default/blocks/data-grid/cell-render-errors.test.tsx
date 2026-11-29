@@ -1,0 +1,248 @@
+import { act, cleanup, render } from "@testing-library/react";
+import { Component, StrictMode, type ReactNode } from "react";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
+import type { StoreApi } from "zustand/vanilla";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "./data-grid";
+import { useDataGridStoreApi, type DataGridStoreState } from "./store";
+import { textCellType } from "./cell-types/cell-types";
+import type { CellType } from "./types";
+
+type Row = { id: string; name: string; n: number };
+const FALLBACK = "Could not show this value.";
+const boom = new Error("bad cell");
+const rows: Row[] = [
+  { id: "r0", name: "N0", n: 1 },
+  { id: "r1", name: "N1", n: 2 },
+];
+
+class AppBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  override render(): ReactNode {
+    return this.state.failed ? "app fallback" : this.props.children;
+  }
+}
+
+function Throws(): ReactNode {
+  throw boom;
+}
+
+let reportError: ReturnType<typeof vi.fn>;
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 800 });
+});
+beforeEach(() => {
+  reportError = vi.fn();
+  vi.stubGlobal("reportError", reportError);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const flush = () => act(async () => await Promise.resolve());
+
+type Extra = Record<string, unknown> | undefined;
+function Grid({ columns, cellTypes, onProbe, provider, root }: { columns: ColumnDef<Row, unknown>[]; cellTypes?: Record<string, CellType> | undefined; onProbe?: ((api: StoreApi<DataGridStoreState>) => void) | undefined; provider?: Extra; root?: Extra }): ReactNode {
+  function Probe() {
+    onProbe?.(useDataGridStoreApi());
+    return null;
+  }
+  return (
+    <DataGridProvider columns={columns} defaultData={rows} getRowId={(row: Row) => row.id} cellTypes={cellTypes} {...provider}>
+      <Probe />
+      <DataGridRoot aria-label="Rows" {...root}>
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
+    </DataGridProvider>
+  );
+}
+
+function mount(columns: ColumnDef<Row, unknown>[], { cellTypes, strict = false, provider, root }: { cellTypes?: Record<string, CellType>; strict?: boolean; provider?: Extra; root?: Extra } = {}) {
+  let api!: StoreApi<DataGridStoreState>;
+  const tree = (
+    <AppBoundary>
+      <Grid columns={columns} cellTypes={cellTypes} onProbe={(a) => (api = a)} provider={provider} root={root} />
+    </AppBoundary>
+  );
+  const { container } = render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+  const cell = (rowId: string, columnId: string) => {
+    const rowIndex = rows.findIndex((r) => r.id === rowId);
+    return container.querySelector<HTMLElement>(`[data-grid-row-index="${rowIndex}"] [role="gridcell"][data-column-id="${columnId}"]`);
+  };
+  const write = (rowId: string, columnId: string, value: unknown) => act(() => api.getState().actions.commitCellValue({ rowId, columnId }, value));
+  return { api: () => api.getState(), container, cell, write, grids: () => container.querySelectorAll('[role="grid"], [role="treegrid"]').length };
+}
+
+const throwOn99: ColumnDef<Row, unknown>["renderCell"] = ({ value }) => {
+  if (value === 99) throw boom;
+  return String(value);
+};
+const columnsWith = (n: Partial<ColumnDef<Row, unknown>>): ColumnDef<Row, unknown>[] => [
+  { id: "name", header: "Name", accessorKey: "name" },
+  { id: "n", header: "N", accessorKey: "n", type: "number", ...n } as ColumnDef<Row, unknown>,
+];
+
+describe("a consumer render throw stays inside its cell", () => {
+  it("keeps the grid and its uncontrolled data when renderCell throws, shows the label in the gridcell, and reports the first throw of the grid", async () => {
+    const onError = vi.fn();
+    const grid = mount(columnsWith({ renderCell: throwOn99 }), { provider: { onError } });
+    grid.write("r0", "name", "edited");
+    grid.write("r1", "n", 99);
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r0", "name")?.textContent).toBe("edited");
+    const failed = grid.cell("r1", "n")!;
+    expect(failed.getAttribute("role")).toBe("gridcell");
+    expect(failed.getAttribute("aria-colindex")).toBe("2");
+    expect(failed.textContent).toBe(FALLBACK);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    grid.write("r0", "n", 99);
+    await flush();
+    expect(grid.cell("r0", "n")?.textContent).toBe(FALLBACK);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed cell whose value is NaN", () => {
+    const grid = mount([{ id: "n", header: "N", accessorFn: (row: Row) => (row.id === "r1" ? Number.NaN : row.n), renderCell: ({ value }) => (Number.isNaN(value) ? <Throws /> : String(value)) } as ColumnDef<Row, unknown>]);
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
+  });
+
+  it("renders the cell again when its value changes", () => {
+    const grid = mount(columnsWith({ renderCell: throwOn99 }));
+    grid.write("r1", "n", 99);
+    grid.write("r1", "n", 3);
+    expect(grid.cell("r1", "n")?.textContent).toBe("3");
+  });
+
+  it("catches a component that renderCell returns", async () => {
+    const grid = mount(columnsWith({ renderCell: ({ value }) => (value === 99 ? <Throws /> : String(value)) }));
+    grid.write("r1", "n", 99);
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
+    grid.write("r1", "n", 4);
+    expect(grid.cell("r1", "n")?.textContent).toBe("4");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("catches a custom cell type's Cell", async () => {
+    const boomType = { ...textCellType, Cell: ({ value }: { value: unknown }) => (value === "x" ? <Throws /> : String(value)) } as unknown as CellType;
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", type: "boom" } as unknown as ColumnDef<Row, unknown>], { cellTypes: { boom: boomType } });
+    grid.write("r1", "name", "x");
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r1", "name")?.textContent).toBe(FALLBACK);
+    expect(grid.cell("r0", "name")?.textContent).toBe("N0");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("stays clean under StrictMode", async () => {
+    const grid = mount(columnsWith({ renderCell: throwOn99 }), { strict: true });
+    grid.write("r1", "n", 99);
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("row-level render slots inside a gridcell", () => {
+  it("shows the built-in marker content when renderMarker throws for a row", async () => {
+    const renderMarker = ({ rowId }: { rowId: string }) => (rowId === "r1" ? <Throws /> : <i>{rowId}</i>);
+    const grid = mount(columnsWith({}), { provider: { rowMarkers: "number" }, root: { renderMarker } });
+    expect(grid.grids()).toBe(1);
+    const markers = [...grid.container.querySelectorAll("[data-grid-marker-cell]")].map((m) => m.textContent);
+    expect(markers).toEqual(["r0", "2"]);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("shows the default group label when renderGroupLabel throws for a group", async () => {
+    const renderGroupLabel = ({ label }: { label: string }) => {
+      if (label === "N1") throw boom;
+      return <i>{label}</i>;
+    };
+    const grid = mount(columnsWith({}), { provider: { defaultGroupBy: ["name"] }, root: { renderGroupLabel } });
+    expect(grid.grids()).toBe(1);
+    const labels = [...grid.container.querySelectorAll("[data-grid-group-label]")].map((m) => m.textContent);
+    expect(labels[0]).toBe("N0");
+    expect(labels[1]).toContain("N1");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+});
+
+describe("an Editor that throws ends the edit", () => {
+  let editorCommit = (): void => {};
+  const editorType = (throwsWhen: (p: { pending?: boolean | undefined }) => boolean) =>
+    ({
+      ...textCellType,
+      Editor: (p: { value: unknown; pending?: boolean | undefined; onChange(v: unknown): void; commit(): void }) => {
+        if (throwsWhen(p)) throw boom;
+        editorCommit = p.commit;
+        return <input aria-label="editor" defaultValue={String(p.value)} onChange={(e) => p.onChange(e.target.value)} />;
+      },
+    }) as unknown as CellType;
+  const typed: ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "edit" } as unknown as ColumnDef<Row, unknown>];
+
+  it("keeps the old value when the Editor throws on mount, and lets a new edit start", async () => {
+    let throwing = true;
+    const grid = mount(typed, { cellTypes: { edit: editorType(() => throwing) } });
+    act(() => grid.api().actions.startEditing({ rowId: "r0", columnId: "name" }));
+    expect(grid.grids()).toBe(1);
+    expect(grid.api().editing).toBeNull();
+    expect(grid.cell("r0", "name")?.textContent).toBe("N0");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    throwing = false;
+    act(() => grid.api().actions.startEditing({ rowId: "r0", columnId: "name" }));
+    expect(grid.api().editing).not.toBeNull();
+    expect(grid.cell("r0", "name")?.querySelector('input[aria-label="editor"]')).not.toBeNull();
+  });
+
+  it("drops the draft and the pending check when the Editor throws on a later render", async () => {
+    const check = vi.fn(() => new Promise<never>(() => {}));
+    const validate = { "~standard": { version: 1, vendor: "test", validate: check } };
+    const grid = mount([{ ...typed[0]!, validate } as unknown as ColumnDef<Row, unknown>], { cellTypes: { edit: editorType((p) => p.pending === true) } });
+    act(() => grid.api().actions.startEditing({ rowId: "r0", columnId: "name" }));
+    expect(grid.api().editing).not.toBeNull();
+    act(() => editorCommit());
+    expect(check).toHaveBeenCalled();
+    expect(grid.api().editing).toBeNull();
+    expect(grid.cell("r0", "name")?.textContent).toBe("N0");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    act(() => grid.api().actions.startEditing({ rowId: "r1", columnId: "name" }));
+    expect(grid.api().editing?.rowId).toBe("r1");
+  });
+});
+
+describe("a renderCell throw on the server", () => {
+  it("renders the label in the server markup and hydrates it without a mismatch", async () => {
+    const columns = columnsWith({ renderCell: ({ value }) => { if (value === 1) throw boom; return String(value); } });
+    const html = renderToString(<Grid columns={columns} />);
+    expect(html).toContain(FALLBACK);
+    await flush();
+    reportError.mockClear();
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+    const onRecoverableError = vi.fn();
+    await act(async () => void hydrateRoot(container, <Grid columns={columns} />, { onRecoverableError }));
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="grid"]')).not.toBeNull();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    container.remove();
+  });
+});
