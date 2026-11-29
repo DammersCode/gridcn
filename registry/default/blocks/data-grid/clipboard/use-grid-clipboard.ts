@@ -309,7 +309,7 @@ function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target
       const columnValidate = resolveColumnValidate(column, cellType);
       const { processCellFromClipboard } = s;
       const { value, validate } = processCellFromClipboard
-        ? parseWithHook("processCellFromClipboard", () => processCellFromClipboard(text, { row, column, get signal() { return run.signal; }, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, warnOnce)
+        ? parseWithHook("processCellFromClipboard", () => processCellFromClipboard(text, { row, column, get signal() { return run.signal; }, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, warnOnce, () => run.aborted)
         : safeFromText(cellType, text, column.options, columnValidate);
 
       if (isThenable(value)) pending++;

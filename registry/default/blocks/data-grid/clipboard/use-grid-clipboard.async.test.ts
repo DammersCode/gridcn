@@ -259,6 +259,20 @@ describe("processCellFromClipboard async", () => {
     expect(m.names()).toEqual(["two", "B", "C"]);
   });
 
+  it("reports no processCellFromClipboard rejection of a paste that a newer paste aborted", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const first = deferred<string>();
+    const answers = [() => first.promise, () => Promise.resolve("two")];
+    const m = mount({ processCellFromClipboard: () => answers.shift()!() });
+    m.paste("one");
+    m.paste("two");
+    first.reject(new DOMException("aborted", "AbortError"));
+    await settle();
+    expect(m.names()).toEqual(["two", "B", "C"]);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("a processCellFromClipboard rejection without a string form cancels the paste", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = mount({ processCellFromClipboard: () => Promise.reject(Object.create(null)) });

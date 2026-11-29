@@ -83,6 +83,27 @@ describe("buildImportedRows with a throwing processCellFromText", () => {
     expect(result.rejected.map((cell) => [cell.rowIndex, cell.gridColumnId])).toEqual([[1, "age"]]);
   });
 
+  it("reports no processCellFromText rejection that settles after the import was cancelled", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const controller = new AbortController();
+    const hook = (_text: string, ctx: { signal: AbortSignal }) => new Promise((_, reject) => ctx.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+    const built = buildImportedRowsRaw({
+      dataRows: [["Alice", "1"]],
+      mapping: [{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: "age" }],
+      columns: makeColumns(),
+      cellTypes: { text: textCellType, number: strictNumber } as never,
+      createRow: makeRow,
+      processCellFromText: hook as never,
+      signal: controller.signal,
+    });
+    controller.abort();
+    await built.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reportError).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it("hands the first throw of the hook to reportError, not one per cell", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);

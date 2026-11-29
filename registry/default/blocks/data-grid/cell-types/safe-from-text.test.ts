@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isRejectedText, isUnparseable, parseWithHook, rejectText, safeFromText, UnparseableTextError } from "./safe-from-text";
+import { isRejectedText, isUnparseable, parseWithHook, rejectText, safeFromText, settleHookFailure, UnparseableTextError } from "./safe-from-text";
 import { runValidateSync } from "../validation/validate-cell";
 import type { CellType } from "../types";
 
@@ -26,13 +26,14 @@ describe("safeFromText", () => {
     expect(runValidateSync(parsed.validate, parsed.value, {})).toEqual({ error: "The text could not be parsed", thrown: true });
   });
 
-  it("hands the first throw of each cell type to reportError", () => {
+  it("hands the first throw of each cell type to reportError", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const error = new Error("x");
     const type = { fromText: () => { throw error; } } as unknown as CellType;
     safeFromText(type, "a", undefined, undefined);
     safeFromText(type, "b", undefined, undefined);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[error]]);
   });
 });
@@ -67,7 +68,19 @@ describe("parseWithHook", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("rejects the cell and hands the first throw per scope to reportError", () => {
+  it("reports no rejection that settles after the run aborted", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const controller = new AbortController();
+    const parsed = parseWithHook("processCellFromClipboard", () => Promise.reject(new Error("aborted")), undefined, {}, () => controller.signal.aborted);
+    controller.abort();
+    await parsed.value;
+    await Promise.resolve();
+    expect(isUnparseable(settleHookFailure({ value: await parsed.value, validate: parsed.validate }))).toBe(true);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("rejects the cell and hands the first throw per scope to reportError", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const error = new Error("boom");
@@ -75,6 +88,7 @@ describe("parseWithHook", () => {
     const parsed = parseWithHook("processCellFromClipboard", () => { throw error; }, undefined, scope);
     parseWithHook("processCellFromClipboard", () => { throw new Error("again"); }, undefined, scope);
     expect(isUnparseable(parsed) && !isRejectedText(parsed)).toBe(true);
+    await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[error]]);
   });
 });
