@@ -86,10 +86,10 @@ describe.each(Object.keys(mounts))("the tree and detail features through %s", (n
   });
 });
 
-describe("a tree grid on the server", () => {
-  it("hydrates with the same tree rows it rendered on the server", () => {
+describe("a tree and detail grid on the server", () => {
+  it("hydrates with the same tree rows and open detail row it rendered on the server", () => {
     const grid = (
-      <DataGridProvider columns={columns} defaultData={rows} getRowId={getRowId} tree={treeData} getParentId={getParentId} defaultExpanded={{ mode: "expanded", ids: [] }}>
+      <DataGridProvider columns={columns} defaultData={rows} getRowId={getRowId} tree={treeData} getParentId={getParentId} defaultExpanded={{ mode: "expanded", ids: [] }} detail={detailRows} renderDetail={renderDetail} defaultDetailExpanded={open}>
         <DataGridRoot aria-label="Tree">
           <DataGridBody />
         </DataGridRoot>
@@ -98,16 +98,19 @@ describe("a tree grid on the server", () => {
     const html = renderToString(grid);
     expect(html).toContain('role="treegrid"');
     expect(html).toContain('aria-level="2"');
+    expect(html).toContain("<span>detail</span>");
     const container = document.createElement("div");
     container.innerHTML = html;
     document.body.append(container);
+    const serverLevels = container.querySelectorAll('[aria-level="2"]').length;
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     let root!: Root;
     act(() => {
       root = hydrateRoot(container, grid);
     });
     expect(errors).not.toHaveBeenCalled();
-    expect(container.querySelectorAll('[aria-level="2"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[aria-level="2"]')).toHaveLength(serverLevels);
+    expect(container.textContent).toContain("detail");
     act(() => root.unmount());
     container.remove();
   });
