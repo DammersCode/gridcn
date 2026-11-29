@@ -155,7 +155,8 @@ export { CellSpan } from "./cell-types/cell-span";
 
 export { CompactSelection } from "./selection/compact-selection";
 export { viewIndex, viewIndexes } from "./types";
-export { defineColumns, getCellValue } from "./columns/column-helpers";
+export { getCellValue } from "./columns/column-helpers";
+export { defineColumns } from "./data-grid-shared";
 export type { KeysMatching, TypedColumnDef, TypedTextColumnDef, AnyTypedColumn, AccessorLike, InferredValue } from "./columns/column-helpers";
 /** A column's sort-direction arrow + multi-sort priority number — string headers get it automatically while the column is sorted and not `sortable: false`; embed it inside a custom (ReactNode) header when you want it there. */
 export { DataGridSortIndicator, type DataGridSortIndicatorProps } from "./columns/sort-indicator";
@@ -254,7 +255,7 @@ export type {
   GridValidationErrorEvent,
 } from "./types";
 export { createFilterMatcher, type SearchMatch } from "./sort-filter";
-export { isFilterGroup } from "./sort-filter/filter-tree";
+export { isFilterGroup } from "./data-grid-shared";
 export type { PivotSpec } from "./group-types";
 
 /** Props for {@link DataGrid}: the sync props (the store's home) plus the root's render/layout props; each prop belongs to exactly one of the two surfaces. */

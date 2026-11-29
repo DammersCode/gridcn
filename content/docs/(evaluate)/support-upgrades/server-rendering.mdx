@@ -12,7 +12,7 @@ Until the grid mounts, its content box is a CSS size container. A container quer
 
 ## What the server renders [#server-html]
 
-`data-grid.tsx` starts with `"use client"`, so render the grid from a client component. The server HTML holds:
+`data-grid.tsx` starts with `"use client"`, so render the grid from a client component. To use the columns in server code, see [Share the columns with the server](#shared-columns). The server HTML holds:
 
 - the header row and the column group headers
 - every pinned column and the first 20 other columns
@@ -77,6 +77,67 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 ```
 
 With [`useDataGridServerRows`](/docs/data-modes/query-server-rows) in pages mode, pass the first page as `initialAnswer`, for example from a Server Component. The server HTML then holds the rows, and the hook sends no request until the state changes. In scroll mode, `initialAnswer` is block 0, rows `[0, blockSize)`. The hook sends no request for block 0, and it fetches block 1 when the rendered rows reach it.
+
+## Share the columns with the server [#shared-columns]
+
+`data-grid-shared` exports `defineColumns` and `isFilterGroup` without a `"use client"` directive. A Server Component, a Route Handler, and a Server Action can call them. In server code, each function that you import from `data-grid` is a client reference. Thus, a server call of `defineColumns` from `data-grid` fails with "Attempted to call defineColumns() from the server".
+
+The request parsers of `data-grid-server` also run in server code: `parseServerSpec`, `parseGroupPath`, `parseTreeParent`, and `ServerSpecError`.
+
+Define the columns in a module without a directive. Import this module on the server and in the client component. A column can hold functions, and a function cannot go from a Server Component to a client component as a prop.
+
+`order-columns.ts` defines the columns once:
+
+```ts
+import { defineColumns } from "@/components/data-grid/data-grid-shared";
+
+export type Order = { id: string; customer: string; total: number };
+
+export const orderColumns = defineColumns<Order>()([
+  { id: "customer", header: "Customer", accessorKey: "customer" },
+  { id: "total", header: "Total", accessorKey: "total", type: "number" },
+]);
+
+export const orderColumnIds: string[] = orderColumns.map((column) => column.id);
+```
+
+A Server Component shows the column ids:
+
+```tsx
+import { orderColumnIds } from "./order-columns";
+
+export default function OrdersHeading() {
+  return <p>{orderColumnIds.join(", ")}</p>;
+}
+```
+
+A Route Handler sends them:
+
+```ts
+import { orderColumnIds } from "./order-columns";
+
+export function GET() {
+  return Response.json(orderColumnIds);
+}
+```
+
+A Server Action refuses an edit of an unknown column:
+
+```ts
+"use server";
+
+import { orderColumnIds } from "./order-columns";
+
+export async function saveCell(columnId: string, value: string) {
+  if (!orderColumnIds.includes(columnId)) {
+    return { ok: false, reason: "unknown column" };
+  }
+  // Write the value to your data source here.
+  return { ok: true };
+}
+```
+
+The client component imports `orderColumns` from the same module and passes it to `columns`.
 
 ## Keep the first render equal [#hydration-rules]
 

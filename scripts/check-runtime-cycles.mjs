@@ -6,7 +6,7 @@ import { isTestFile } from "./_lib.mjs";
 
 const RUNTIME_IMPORT = /^(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']((?:\.|@\/registry\/)[^"']+)["']/gms;
 
-function resolveSpecifier(root, from, spec) {
+export function resolveSpecifier(root, from, spec) {
   const base = spec.startsWith("@/") ? resolve(root, spec.slice(2)) : resolve(dirname(from), spec);
   return [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`, base].find((f) => /\.tsx?$/.test(f) && existsSync(f));
 }

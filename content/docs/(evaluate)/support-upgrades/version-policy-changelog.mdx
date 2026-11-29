@@ -12,7 +12,7 @@ gridcn ships as source through the shadcn registry, so it has no npm version. A 
 |---|---|
 | Release | A git tag `vMAJOR.MINOR.PATCH` |
 | Breaking change | Any release can carry one. The changelog marks it **Breaking:**. |
-| Public API | The props, hooks, and exports that the docs name, and `data-grid-sdk` |
+| Public API | The props, hooks, and exports that the docs name, `data-grid-sdk`, and `data-grid-shared` |
 | Pinned release | `#<ref>` on the GitHub registry path |
 | Security fixes | Version 2.x, and 1.x for 90 days after the 2.0.0 tag, see [Supported versions](/docs/support-upgrades/security-policy#supported-versions) |
 
@@ -24,7 +24,7 @@ Any release can carry a change marked **Breaking:** in the changelog. Read the c
 
 ## Public API [#what-10-promises]
 
-The props, hooks, and exports that the docs name are the public API. The `data-grid-sdk` module is the API for add-on authors. [Write a plugin](/docs/recipes-custom-code/write-plugin) shows it. Anything else in an installed file is internal and can change in any release.
+The props, hooks, and exports that the docs name are the public API. The `data-grid-sdk` module is the API for add-on authors. [Write a plugin](/docs/recipes-custom-code/write-plugin) shows it. The `data-grid-shared` module holds the exports for server code. A name that leaves it is a breaking change. Anything else in an installed file is internal and can change in any release.
 
 Installed files are your source. [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn) shows how a new install treats the files that you changed.
 
