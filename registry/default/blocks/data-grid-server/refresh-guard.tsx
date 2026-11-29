@@ -210,10 +210,10 @@ export function useRefreshGuard({ trackUnacknowledged = false }: RefreshGuardOpt
   const acknowledge = useCallback((rowId: string) => holder.unacknowledged.delete(rowId), [holder]);
   const unacknowledgedRows = useCallback((): ReadonlySet<string> | null => (holder.unacknowledged.size > 0 ? holder.unacknowledged : null), [holder]);
   const pruneSaves = useCallback((oldestMark: number | null) => pruneSavesOn(holder, oldestMark), [holder]);
-  const streamUpdateRow = useCallback(
+  const updateRowOf = useCallback(
     <TData,>(change: DataChange<TData>) => {
       const columns = holder.store?.getState().columns;
-      return columns ? rowOfStreamUpdate(change, columns) : undefined;
+      return columns ? rowOfUpdate(change, columns) : undefined;
     },
     [holder],
   );
@@ -236,26 +236,56 @@ export function useRefreshGuard({ trackUnacknowledged = false }: RefreshGuardOpt
     },
     [holder],
   );
-  return { plugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, streamUpdateRow, setSettleListener, setSaveStartListener, setSavesSettledListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows };
+  return { plugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setSaveStartListener, setSavesSettledListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows };
+}
+
+type WritableColumn = { id: string; accessorKey?: unknown; setValue?: unknown };
+type UpdateOp<TData> = Extract<DataChange<TData>["ops"][number], { type: "update" }>;
+
+const shallowEqualRows = (a: unknown, b: unknown) =>
+  Object.is(a, b) || (typeof a === "object" && typeof b === "object" && a !== null && b !== null && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is((a as never)[key], (b as never)[key])));
+
+/** `op.cells` written onto `row` through the column setters; `null` when a cell names no writable column or a setter throws. */
+function writeCells<TData>(row: TData, op: UpdateOp<TData>, byId: ReadonlyMap<string, WritableColumn>): TData | null {
+  try {
+    for (const cell of op.cells!) {
+      const column = byId.get(cell.columnId);
+      if (!column || (!column.setValue && !column.accessorKey)) return null;
+      row = setCellValue(row, column as never, cell.value as never);
+    }
+    return row;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * The row a stream update writes onto the row that `data` holds now. A push made on a row that a block has replaced since carries
- * the whole row it was made on; writing only its cells keeps the old values of the other cells from coming back.
+ * The row an update writes onto the row that `data` holds now. A change made on a row that a page or a block has replaced since
+ * carries the whole row it was made on; writing only its cells keeps the newer values of the other cells.
+ * A user change whose cells do not rebuild its row from `prev` (a row transform, a column without a setter) keeps its whole row.
  * `applyChange` calls it with the current row, so it needs no pass of its own over the rows.
  */
-export function rowOfStreamUpdate<TData>(change: DataChange<TData>, columns: readonly { id: string }[]) {
-  if (change.source !== "stream") return undefined;
+export function rowOfUpdate<TData>(change: DataChange<TData>, columns: readonly WritableColumn[]) {
   const byId = new Map(columns.map((column) => [column.id, column] as const));
-  return (op: Extract<DataChange<TData>["ops"][number], { type: "update" }>, current: TData): TData => {
-    if (!op.cells || current === op.prev) return op.row;
-    let row = current;
-    for (const cell of op.cells) {
-      const column = byId.get(cell.columnId);
-      if (column) row = setCellValue(row, column as never, cell.value as never);
+  const stream = change.source === "stream";
+  return (op: UpdateOp<TData>, current: TData): TData => {
+    if (!op.cells || op.cells.length === 0 || current === op.prev) return op.row;
+    if (stream) {
+      let row = current;
+      for (const cell of op.cells) {
+        const column = byId.get(cell.columnId);
+        if (column) row = setCellValue(row, column as never, cell.value as never);
+      }
+      return row;
     }
-    return row;
+    if (!shallowEqualRows(writeCells(op.prev, op, byId), op.row)) return op.row;
+    return writeCells(current, op, byId) ?? op.row;
   };
+}
+
+/** `next` itself when the replayed rows hold the same row objects: the grid then knows its own array and keeps a late copy of it out. */
+export function emittedWhenSame<T>(replayed: T[], next: readonly unknown[]): T[] {
+  return replayed.length === next.length && replayed.every((row, index) => row === next[index]) ? (next as T[]) : replayed;
 }
 
 /** Applies the rule to an incoming page: a deleted row is dropped, a protected row keeps its local value by id, and a protected row the page lacks stays at the end. */

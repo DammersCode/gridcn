@@ -143,7 +143,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     return store ? { ...layoutView(store, expandedTest(expanded), () => undefined, pageWindowOf(pages)), loading: false, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store) } : emptyView();
   });
   const [error, setError] = useState<unknown>(null);
-  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, streamUpdateRow, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true });
+  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true });
   const { pager, plugins: pagerPlugins } = useGroupPager(pages, view.groupCount, treeStore ? "roots" : "groups");
   const seedRef = useRef(seed);
 
@@ -187,7 +187,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     return [...wantedBlocks(store)].some(([key, entry]) => engine.flight.has(key) || (!entry.list.blocks.has(entry.block) && !engine.failed.has(key)));
   };
 
-  const publish = () => {
+  const publish = (emitted?: readonly unknown[]) => {
     const store = getEngine().store;
     if (!store && getEngine().holding) return hold(true);
     if (!store) {
@@ -210,7 +210,8 @@ export function useGroupBlocks<TData, TCursor = never>(
     const engine = getEngine();
     // Group rows are `undefined`, so a landing that only fills groups keeps the array and the grid sees no data change.
     const shown = engine.view?.data ?? NO_ROWS;
-    const data = sameRows(shown, laid.data) ? shown : laid.data;
+    // The grid's own array keeps a late copy of it out of the grid.
+    const data = sameRows(shown, laid.data) ? shown : emitted && sameRows(emitted, laid.data) ? (emitted as typeof laid.data) : laid.data;
     const next = { ...laid, data, loading: engine.flight.size > 0, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store), laidFor: store.groupBy } satisfies ViewState<TData>;
     engine.view = next;
     // The old view stays until the rows under the window answer; a failed top block keeps it next to the error bar.
@@ -539,7 +540,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   /** Writes the updates into the held view, and keeps a user write as the local copy that the answers of the new spec keep. */
   const holdUpdates = (change: DataChange<TData>) => {
     const engine = getEngine();
-    const rowOf = streamUpdateRow(change);
+    const rowOf = updateRowOf(change);
     const updates = new Map(change.ops.flatMap((op) => (op.type === "update" ? [[op.rowId, op] as const] : [])));
     if (updates.size === 0) return;
     if (change.source !== "stream") {
@@ -559,14 +560,14 @@ export function useGroupBlocks<TData, TCursor = never>(
     });
   };
 
-  const applyUpdates = (change: DataChange<TData>) => {
+  const applyUpdates = (change: DataChange<TData>, next?: readonly unknown[]) => {
     const engine = getEngine();
     if (engine.holding) holdUpdates(change);
     const store = engine.store;
     if (!store) return;
     const index = engine.idIndex ?? indexRows(store, idOf);
     engine.idIndex = index;
-    const rowOf = streamUpdateRow(change);
+    const rowOf = updateRowOf(change);
     let written = false;
     for (const op of change.ops) {
       if (op.type !== "update") {
@@ -578,12 +579,12 @@ export function useGroupBlocks<TData, TCursor = never>(
       at.list.entries[at.offset] = rowOf ? rowOf(op, at.list.entries[at.offset] as TData) : op.row;
       written = true;
     }
-    if (written) publish();
+    if (written) publish(next);
     if (change.source === "stream" && change.ops.some((op) => op.type !== "update")) requestReshape("soon");
   };
 
   useLayoutEffect(() => {
-    apiRef.current = { seedStore, pump, pumpSoon, publish, reset, refreshFor, refreshForSaves, staleGroupBlocks, retry: retryFailed, applyUpdates: applyUpdates as (change: DataChange<never>) => void, evictRange };
+    apiRef.current = { seedStore, pump, pumpSoon, publish, reset, refreshFor, refreshForSaves, staleGroupBlocks, retry: retryFailed, applyUpdates: applyUpdates as (change: DataChange<never>, next?: readonly unknown[]) => void, evictRange };
   });
 
   const onRenderedRowsChange = useCallback(
@@ -679,7 +680,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     (next: readonly TData[], change: DataChange<TData>) => {
       if (handledChanges.current.has(change)) return;
       handledChanges.current.add(change);
-      apiRef.current.applyUpdates(change as DataChange<never>);
+      apiRef.current.applyUpdates(change as DataChange<never>, next);
       const onChange = live.current.options.onDataChange;
       if (onChange) isolate("onDataChange", () => onChange(next, change));
     },
@@ -759,7 +760,7 @@ function noop() {}
 const noopFlag = (_immediate: boolean) => {};
 const noopReason = (_reason: FetchReason) => {};
 const noopReport = (_report: SaveRefreshReport) => {};
-const noopChange = (_change: DataChange<never>) => {};
+const noopChange = (_change: DataChange<never>, _next?: readonly unknown[]) => {};
 const noopRange = (_range: RowRange) => {};
 const noopRetry = (_listId?: string) => {};
 
