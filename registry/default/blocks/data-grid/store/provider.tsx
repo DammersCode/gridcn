@@ -128,6 +128,7 @@ const CONFIG_KEYS = [
   "saveTimeoutMs",
   "onSaveRejected",
   "resolveSaveConflict",
+  "onError",
   "fetchFilterValues",
   "enableColumnSelection",
   "enableRangeSelection",

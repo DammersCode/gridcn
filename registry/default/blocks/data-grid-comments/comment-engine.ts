@@ -1,4 +1,4 @@
-import { isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   cellComments,
@@ -46,6 +46,8 @@ export type GridAdapter = {
   open(ref: { rowId: string; columnId: string }, by: "keyboard" | "pointer" | "menu"): boolean;
   /** The grid's locale and its `labels.comments` overrides. */
   gridLabels(): GridCommentsLabelLayer;
+  /** Sends an operational failure to the grid's `onError`. */
+  reportError?(input: GridErrorInput): void;
 };
 
 /** The writer: none (anonymous), a valid user, or a present but invalid `currentUser`. */
@@ -263,6 +265,10 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     isDisposed: () => disposed,
     warn: warnOnce,
     callSafely,
+    reportFetchError: (rowIds, error) =>
+      grid?.reportError?.({ code: "comments-fetch-failed", message: resolveCommentsLabels(grid.gridLabels(), optionsOf().labels).loadFailed, rowIds, error, retry: () => {
+        for (const rowId of rowIds) fetcher.retryFetch(rowId);
+      } }),
   });
   store.onVisibleChange = fetcher.onVisibleChange;
 

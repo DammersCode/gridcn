@@ -1163,6 +1163,11 @@
                "target": "components/data-grid/store/write-ack.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/grid-error.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/grid-error.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/save-tracker.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/save-tracker.ts"

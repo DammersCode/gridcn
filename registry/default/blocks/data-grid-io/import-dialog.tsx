@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, typ
 import { Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, emitGridError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
   DialogContent,
@@ -95,7 +95,7 @@ export type DataGridImportDialogProps<TData> = {
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Called with the fully-built rows on confirm; the consumer decides how to merge (replace, upsert, or a server call). Default: appends the rows to `data` as one undoable `"import"` change. A grid with `totalRowCount` holds a window of its result, so it has no default and needs this prop. Cells rejected by `validate` are already cleared in these rows. May be async (e.g. a server upsert) — the dialog stays pending until it settles and surfaces a rejection instead of closing. `ctx.signal` aborts when the user cancels or the dialog closes; pass it to your request. */
   onImport?: ((rows: TData[], ctx: ImportContext) => void | Promise<void>) | undefined;
-  /** Called once when `onImport` rejects, with the rejection. The dialog stays open. */
+  /** Called once when `onImport` rejects, with the rejection. The dialog stays open. Without it, the grid's `onError` receives `import-failed`. */
   onImportError?: ((error: unknown) => void) | undefined;
   /** Consumer-configurable preselection defaults (delimiter, header row, skip columns, mapping). Omit to keep the built-in detection. */
   importDefaults?: ImportDefaults | undefined;
@@ -298,11 +298,15 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
               } catch (callbackError) {
                 if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImportError threw", callbackError);
               }
-            } else if (process.env.NODE_ENV !== "production" && onImport) console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
+            } else {
+              emitGridError(storeApi, { code: "import-failed", message: labels.io.importMergeFailed, error }, () => {
+                if (process.env.NODE_ENV !== "production" && onImport) console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
+              });
+            }
           },
         );
     },
-    [onImport, onImportError, appendRows, actions, onOpenChange],
+    [onImport, onImportError, appendRows, actions, onOpenChange, storeApi, labels],
   );
 
   const onConfirm = useCallback(() => {

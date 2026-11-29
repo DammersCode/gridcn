@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,7 +25,7 @@ export type DataGridExportButtonProps<TData = unknown> = {
   formats?: readonly ExportFormat[] | undefined;
   /** Export options applied to both formats besides `format` itself, including `columns`, `formatCell`, and `output`; default `{ scope: 'view', includeHeaders: true }`. With `source`, the menu adds "all rows" items that export the source's rows; the plain items export the rows the grid holds. */
   options?: Omit<ExportGridOptions<TData>, "format"> | undefined;
-  /** Receives the rejection when an export fails; without it, the failure logs a dev-only warning. */
+  /** Receives the rejection when an export fails. Without it, the grid's `onError` receives `export-failed`; without both, the failure logs a dev-only warning. */
   onError?: ((error: unknown, format: ExportFormat) => void) | undefined;
 };
 
@@ -35,6 +36,7 @@ export type DataGridExportButtonProps<TData = unknown> = {
 export function DataGridExportButton<TData = unknown>(props: DataGridExportButtonProps<TData>): ReactNode {
   const { className, formats = ["xlsx", "csv"], options, onError } = props;
   const labels = useDataGridLabels();
+  const storeApi = useDataGridStoreApi();
   const { exportGrid } = useDataGridExport();
   const { source, ...loadedOptions } = options ?? {};
   const [running, setRunning] = useState(false);
@@ -67,7 +69,9 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
           onError(error, format);
           return;
         }
-        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] ${format} export failed`, error);
+        emitGridError(storeApi, { code: "export-failed", message: labels.io.exportFailed, error, retry: () => runExport(format, all) }, () => {
+          if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] ${format} export failed`, error);
+        });
       })
       .finally(() => {
         if (controllerRef.current === controller) setRunning(false);

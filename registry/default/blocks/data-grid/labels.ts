@@ -301,6 +301,8 @@ export type DataGridGridLabels = {
   errorState: string;
   /** The Retry button of the built-in error state. */
   errorRetry: string;
+  /** The `onError` message of a failed `useDataGridServerAggregate` request (`aggregate-failed`). */
+  aggregateFailed: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */
@@ -394,6 +396,8 @@ export type DataGridIOLabels = {
   importBuildFailed: string;
   /** aria-label for the print toolbar button. */
   printButtonAriaLabel: string;
+  /** The `onError` message of a failed print of the print button (`print-failed`). */
+  printFailed: string;
   /** Note shown under the printed table when the row cap cut the output; `printed` is the table's rows, `total` the scope rows. */
   printTruncated: (printed: number, total: number) => string;
   /** Note shown under a table printed from a `source` when a limit cut the output; the total is unknown. */

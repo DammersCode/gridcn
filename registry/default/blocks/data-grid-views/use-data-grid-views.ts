@@ -8,7 +8,7 @@ import {
   useDataGridSearchText,
   useDataGridSortState,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { isThenable, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitGridError, isThenable, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   MAX_DOCUMENT_LENGTH,
   MAX_VIEW_FILE_LENGTH,
@@ -51,7 +51,7 @@ export type UseDataGridViewsOptions = {
   onValueChange?: ((id: string | null) => void) | undefined;
   /** Open the default view after load when the grid still holds its start state and `value` and `defaultValue` are unset. Default `true`. */
   enableDefaultView?: boolean | undefined;
-  /** Called with a load or save failure. */
+  /** Called with a load or save failure. Without it, the grid's `onError` receives `views-load-failed` or `views-save-failed`. */
   onError?: ((error: unknown) => void) | undefined;
 };
 
@@ -205,6 +205,7 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   const [failed, setFailed] = useState<"load" | "save" | null>(null);
   const failedRef = useRef<"load" | "save" | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryRef = useRef(() => {});
   const pendingSaveRef = useRef<DataGridViewsDocument | null>(null);
   const savingRef = useRef(false);
   const storageRef = useRef(storage);
@@ -220,8 +221,13 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
     failedRef.current = kind;
     setError(cause);
     setFailed(kind);
-    callSafely(latest.current.onError, cause);
-  }, []);
+    const { onError } = latest.current;
+    if (onError) callSafely(onError, cause);
+    else {
+      const labels = storeApi.getState().labels.views;
+      emitGridError(storeApi, { code: kind === "load" ? "views-load-failed" : "views-save-failed", message: kind === "load" ? labels.loadFailed : labels.saveFailed, error: cause, retry: () => retryRef.current() });
+    }
+  }, [storeApi]);
 
   const clearError = useCallback(() => {
     failedRef.current = null;
@@ -550,6 +556,9 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
       void flushSaves();
     }
   }, [flushSaves]);
+  useLayoutEffect(() => {
+    retryRef.current = retry;
+  }, [retry]);
 
   return {
     views,

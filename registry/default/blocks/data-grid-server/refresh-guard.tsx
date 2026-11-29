@@ -145,17 +145,19 @@ function pruneSavesOn(holder: Holder, oldestGeneration: number | null) {
   }
 }
 
-function createGuardPlugin(holder: Holder): DataGridPlugin<unknown> {
+function createGuardPlugin(holder: Holder, gridStores: Set<DataGridStoreWrapper> | undefined): DataGridPlugin<unknown> {
   function RefreshGuardMount() {
     const store = useDataGridStoreApi();
     useEffect(() => {
       holder.store = store;
+      gridStores?.add(store);
       const unsubscribe = store.subscribe((state, prev) => trackSaves(holder, state, prev));
       setServerReshapeHandler(store, (trigger) => holder.onReshape?.(trigger));
       return () => {
         setServerReshapeHandler(store, null);
         unsubscribe();
         holder.store = null;
+        gridStores?.delete(store);
       };
     }, [store]);
     return null;
@@ -174,12 +176,14 @@ function createGuardPlugin(holder: Holder): DataGridPlugin<unknown> {
 export type RefreshGuardOptions = {
   /** Remember rows with a local change that no save acknowledged, for `evictionProtected`. Scroll mode only. */
   trackUnacknowledged?: boolean | undefined;
+  /** The set the guard adds its grid store to while it is mounted. */
+  gridStores?: Set<DataGridStoreWrapper> | undefined;
 };
 
 /** A plugin that gives the hook, which sits outside the provider, read access to the grid's save status and edit session. */
-export function useRefreshGuard({ trackUnacknowledged = false }: RefreshGuardOptions = {}) {
+export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: RefreshGuardOptions = {}) {
   const [holder] = useState<Holder>(() => ({ store: null, generation: 0, recording: false, savedAt: new Map(), structural: new Set(), onStructuralSettled: null, onSaveStarted: null, onSavesSettled: null, onReshape: null, pushed: new Map(), trackUnacknowledged, unacknowledged: new Set() }));
-  const [plugins] = useState(() => [createGuardPlugin(holder)]);
+  const [plugins] = useState(() => [createGuardPlugin(holder, gridStores)]);
   const savingRows = useCallback((): ProtectedRows => {
     const state = holder.store?.getState();
     if (!state) return null;

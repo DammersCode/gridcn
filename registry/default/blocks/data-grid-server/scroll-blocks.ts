@@ -15,7 +15,7 @@ import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, abortRequestsExcept, busy, commit
 import { evictedBlocksIn, evictSequenceRows, sequenceLoaded, shiftBlocks } from "./sequence-eviction";
 import { evictRows, forgetUnloaded, stampLanded, stampViewed, unloadRows } from "./scroll-eviction";
 import { useSaveRefresh, type SaveRefreshOptions, type SaveRefreshPolicy } from "./save-refresh";
-import { isolate, scheduleFrame, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, type ServerSpecState } from "./server-state";
+import { isolate, reportLoadFailure, scheduleFrame, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, type ServerSpecState } from "./server-state";
 import type { UseDataGridServerRowsRootProps } from "./use-data-grid-server-rows";
 
 /** Options of `useDataGridServerRows` in scroll mode. */
@@ -92,7 +92,7 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
    * and a grouped or pivoted grid shows the empty state and the source columns until the answer lands. Default `true`.
    */
   enableHold?: boolean | undefined;
-  /** Fires after a request fails. */
+  /** Fires after a request fails. Without it, the grid's `onError` receives the failure as `load-failed` with `retry`. */
   onError?: ((error: unknown) => void) | undefined;
   /** Fires after the rows of a block land, with the range they cover. The grid shows them on the next frame. */
   onLoaded?: ((range: RowRange) => void) | undefined;
@@ -126,7 +126,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const [count, setCount] = useState<number | null>(() => seed?.count ?? null);
   const [loadedCount, setLoadedCount] = useState(() => seed?.loadedCount ?? 0);
   const [skeletons, setSkeletons] = useState<number | null>(() => seed?.skeletons ?? null);
-  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows } = useRefreshGuard({ trackUnacknowledged: true });
+  const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows } = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores });
   const [loading, setLoading] = useState(seed === null);
   const [error, setError] = useState<unknown>(null);
   const [held, setHeld] = useState<{ rows: (TData | undefined)[]; count: number | null } | null>(null);
@@ -136,9 +136,9 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const heldEdits = useRef(new Set<string>());
   // A copy: a commit reads the set later, inside its state update, after the hold may have cleared it.
   const guardedNow = useCallback(() => unionIds(protectedRows(), heldEdits.current.size > 0 ? new Set(heldEdits.current) : null), [protectedRows]);
-  const live = useRef({ options, spec, refreshElsewhere: specState.refreshElsewhere });
+  const live = useRef({ options, spec, refreshElsewhere: specState.refreshElsewhere, gridStores: specState.gridStores, retry: () => {} });
   useLayoutEffect(() => {
-    live.current = { options, spec, refreshElsewhere: specState.refreshElsewhere };
+    live.current = { options, spec, refreshElsewhere: specState.refreshElsewhere, gridStores: specState.gridStores, retry: live.current.retry };
   });
 
   const warn = useCallback(
@@ -514,8 +514,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
         const failure = cause ?? new Error("fetchRows rejected");
         core.failed.set(key, { range, cursor, error: failure });
         setError(failure);
-        const onError = live.current.options.onError;
-        if (onError) isolate("onError", () => onError(failure));
+        reportLoadFailure(live.current.gridStores, live.current.options.onError, failure, () => live.current.retry());
       };
       const request = { spec: live.current.spec, start: range.start, end: range.end, cursor, reason: core.reason, signal: controller.signal } as ServerRowsRequest<TCursor>;
       let landed = false;
@@ -774,6 +773,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     }
     for (const { range, cursor } of failures) runFetch(range, cursor);
   }, [getCore, runFetch]);
+  useLayoutEffect(() => void (live.current.retry = retry), [retry]);
 
   // A protected row that left its old slot must not leave the slot marked loaded; the next window fetches it again.
   useLayoutEffect(() => {

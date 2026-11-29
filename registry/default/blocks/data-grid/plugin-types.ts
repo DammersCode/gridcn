@@ -51,6 +51,7 @@ export type DataGridReadState = Omit<
   DataGridStoreState,
   | "onDataChange"
   | "onValidationError"
+  | "onError"
   | "onBeforeEditStart"
   | "onEditEnd"
   | "onSortChange"

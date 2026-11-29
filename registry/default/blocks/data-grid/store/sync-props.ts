@@ -281,6 +281,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           saveTimeoutMs: props.saveTimeoutMs,
           onSaveRejected: props.onSaveRejected,
           resolveSaveConflict: props.resolveSaveConflict,
+          onError: props.onError,
           fetchFilterValues: props.fetchFilterValues,
           locale: props.locale ?? DEFAULT_LOCALE,
           labels,

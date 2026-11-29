@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { serverSpecKey, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { isThenable, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitGridError, isThenable, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -33,7 +33,7 @@ export type UseDataGridServerAggregateOptions = {
   columnIds?: readonly string[] | undefined;
   /** Wait in ms before each request starts: on mount, after a filter, quick-search, or `columnIds` change, and after `refresh()` and `retry()`. `0` starts at once. Default `150`. */
   debounceMs?: number | undefined;
-  /** Called once per failed request. */
+  /** Called once per failed request. Without it, the grid's `onError` receives `aggregate-failed`. */
   onError?: ((error: unknown) => void) | undefined;
   /** The `false | "settled"` subset of the server hooks' `refreshAfterSave` policy. `"settled"` (default) requests again once every save in flight has settled. `false` never does; call `refresh()` yourself. */
   refreshAfterSave?: false | "settled" | undefined;
@@ -154,7 +154,9 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
           setState((prev) => ({ ...prev, status: "error", error }));
-          notifyError(latest.current.options.onError, error);
+          const { onError } = latest.current.options;
+          if (onError) notifyError(onError, error);
+          else emitGridError(storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => setTick((t) => t + 1) });
         });
     };
     if (debounceMs <= 0) {
@@ -166,7 +168,7 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
       clearTimeout(timer);
       controller.abort();
     };
-  }, [key, columnKey, tick, debounceMs, warnDropped]);
+  }, [key, columnKey, tick, debounceMs, warnDropped, storeApi]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 

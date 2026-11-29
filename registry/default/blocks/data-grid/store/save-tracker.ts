@@ -3,6 +3,7 @@ import { isThenable } from "./async-gate";
 import { buildRollback } from "../interaction/rollback";
 import { createWarnOnce, warnDev } from "../is-dev";
 import type { DataWriteContext } from "./data-write";
+import { emitGridError } from "./grid-error";
 import { callIsolated, EMPTY_SAVE_STATUS, readRejections, refusedOps, reportCallbackError, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
@@ -265,6 +266,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         const kept = rejected.filter((entry) => entry.keep === true);
         const reverting = kept.length === 0 ? rejected : rejected.filter((entry) => entry.keep !== true);
         let reverted = false;
+        const merged = new Set<string>();
         markKeptCells(s, aliased, kept);
         try {
           if (refusedPrev.size > MAX_CHAINED_ROWS) refusedPrev.clear();
@@ -276,6 +278,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
             else if (entry.answer !== undefined) answers.set(id, entry.answer);
           }
           const mergeOps = mergeOpsOf(s, currentRows, answers);
+          for (const op of mergeOps) merged.add(op.rowId);
           // A row with a usable `current` gets its content from it; only a move of it reverts in place.
           const plainOps = refusedOps(aliased, reverting).filter((op) => !(currentRows.has(op.rowId) && (op.type === "update" || op.type === "delete")));
           const revert = buildRollback({ ops: chainRefusedPrev(plainOps), source: "rollback" }, s);
@@ -308,8 +311,13 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         liveWrites.delete(write);
         publishSaveStatus();
         const onSaveRejected = get().onSaveRejected;
-        if (!onSaveRejected) return;
-        callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
+        if (onSaveRejected) {
+          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
+          return;
+        }
+        // A row that a merge saves again has no outcome yet.
+        const ended = [...refusedRows].filter((rowId) => liveIds.has(rowId) && !merged.has(rowId));
+        if (ended.length > 0) emitGridError({ getState: get }, { code: error instanceof SaveTimeoutError ? "save-timeout" : "save-refused", rowIds: ended, error: failed ? error : null });
       };
       if (waiting.length === 0) {
         finish();
