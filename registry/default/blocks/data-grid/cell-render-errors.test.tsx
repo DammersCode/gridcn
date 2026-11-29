@@ -110,6 +110,7 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r0", "n")?.textContent).toBe(FALLBACK);
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
   });
 
   it("keeps a failed cell whose value is NaN", () => {
@@ -154,6 +155,7 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
     await flush();
     expect(reportError).toHaveBeenCalledTimes(1);
+    expect(console.error).not.toHaveBeenCalled();
   });
 });
 
@@ -166,6 +168,21 @@ describe("row-level render slots inside a gridcell", () => {
     expect(markers).toEqual(["r0", "2"]);
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it.each([
+    ["after it takes the drag handle", true],
+    ["before it takes the drag handle", false],
+  ])("keeps one drag handle when renderMarker throws %s", (_name, takesHandle) => {
+    const renderMarker = (ctx: { rowId: string; reorderHandleProps?: unknown }) => {
+      if (takesHandle) void ctx.reorderHandleProps;
+      if (ctx.rowId === "r1") throw boom;
+      return <i>{ctx.rowId}</i>;
+    };
+    const grid = mount(columnsWith({}), { provider: { rowMarkers: "reorder-number" }, root: { renderMarker } });
+    const failed = grid.container.querySelectorAll("[data-grid-marker-cell]")[1]!;
+    expect(failed.querySelectorAll("[data-grid-reorder-handle]")).toHaveLength(1);
+    expect(failed.textContent).toBe("2");
   });
 
   it("shows the default group label when renderGroupLabel throws for a group", async () => {
@@ -239,10 +256,12 @@ describe("a renderCell throw on the server", () => {
     container.innerHTML = html;
     document.body.append(container);
     const onRecoverableError = vi.fn();
-    await act(async () => void hydrateRoot(container, <Grid columns={columns} />, { onRecoverableError }));
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => void (root = hydrateRoot(container, <Grid columns={columns} />, { onRecoverableError })));
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(container.querySelector('[role="grid"]')).not.toBeNull();
     expect(reportError.mock.calls).toEqual([[boom]]);
+    act(() => root.unmount());
     container.remove();
   });
 });
