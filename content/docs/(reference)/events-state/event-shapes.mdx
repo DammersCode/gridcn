@@ -91,7 +91,7 @@ A gate runs before the grid acts and can stop the action:
 
 ## Callback timing and errors [#callback-errors]
 
-A callback runs synchronously, after the grid writes the change. Inside the callback, the store holds the new state. One exception: when a filter prop resets a paged grid to page 1, `onPageChange(1)` runs in a microtask after the sync. With a controlled value prop, the grid writes nothing, and the callback receives the next value.
+A callback runs synchronously, after the grid writes the change. Inside the callback, the store holds the new state. One exception: when a filter, `groupBy`, or `pivot` prop change resets a paged grid to page 1, `onPageChange(1)` runs in a microtask after the sync. With a controlled value prop, the grid writes nothing, and the callback receives the next value.
 
 Every callback runs isolated. If one throws, these rules apply:
 
