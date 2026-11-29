@@ -10,6 +10,7 @@ import {
   computeRowEditsBatch,
   patchesNeedAsyncCheck,
   prevalidatePatches,
+  startCreatedRows,
   startDuplicateCopies,
   warnFlagsForOps,
   type PatchRejection,
@@ -541,12 +542,6 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   const OK: RowActionResult = { ok: true };
   const serverOwnsGroups = (s: DataGridStoreState): boolean => s.groupMode === "server" && (s.groupLayout !== null || s.serverGroupLayout?.tree !== undefined);
   const skippedBy = (action: RowActionName, reason: RowActionSkipReason): RowActionResult => reportRowActionSkipped(get(), action, reason);
-  /** Ends a row factory gate that threw like one that rejected: aborts the results it already started, drops their rejections, and reports `"gate-threw"`. */
-  const gateThrew = (run: GateRun, started: Iterable<unknown>, action: RowActionName): RowActionResult => {
-    run.cancel();
-    for (const result of started) if (isThenable(result)) void Promise.resolve(result).then(undefined, () => {});
-    return skippedBy(action, "gate-threw");
-  };
   const requestDelete = (requested: number[]): RowActionResult => {
     const s = get();
     if (s.readOnly || s.serverHeld) return skippedBy("deleteRows", s.readOnly ? "readOnly" : "server-held");
@@ -1280,19 +1275,14 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy("insertRows", "group-row");
       if (anchor !== undefined && touchesUnloadedRow(s, [anchor], "insertRows")) return skippedBy("insertRows", "unloaded-rows");
       const dataRowIndex = insertDataIndex(s, viewRowIndex, position);
-      const rows: unknown[] = [];
       const run = ctx.gates.begin("createRow");
       const anchorRow = anchor === undefined ? undefined : s.data[anchor];
       // An anchor at level 1 shows at the top, also when its parent id names no row, itself, or a cycle.
       const nested = anchorRow !== undefined && treeViewActive(s) && (viewPositionAt(s, viewRowIndex)?.level ?? 1) > 1;
       const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnerOf(s.dataWrite)) || null : null;
       const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId };
-      try {
-        for (let i = 0; i < count; i++) rows.push(s.createRow(dataRowIndex + i, gateCtx));
-      } catch (error) {
-        reportCallbackError("createRow threw, so the insert is cancelled:", error);
-        return gateThrew(run, rows, "insertRows");
-      }
+      const rows = startCreatedRows(s.createRow, dataRowIndex, count, gateCtx, run);
+      if (!rows) return skippedBy("insertRows", "gate-threw");
       if (rows.some((row) => isThenable(row))) {
         holdInsertedRows(s, run, viewRowIndex, position, rows);
         return OK;
@@ -1352,14 +1342,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (dataRowIndexes.length === 0 && viewRowIndexes.length > 0 && s.groupLayout) return skippedBy("duplicateRows", "group-row");
       if (touchesUnloadedRow(s, dataRowIndexes, "duplicateRows")) return skippedBy("duplicateRows", "unloaded-rows");
       const run = ctx.gates.begin("duplicateRow");
-      const started = new Map<number, unknown>();
-      let copies: Map<number, unknown> | null;
-      try {
-        copies = startDuplicateCopies(s, dataRowIndexes, { signal: run.signal }, started);
-      } catch (error) {
-        reportCallbackError("duplicateRow threw, so the duplicate is cancelled:", error);
-        return gateThrew(run, started.values(), "duplicateRows");
-      }
+      const copies = startDuplicateCopies(s, dataRowIndexes, run);
+      if (copies === "threw") return skippedBy("duplicateRows", "gate-threw");
       if (!copies) return skippedBy("duplicateRows", "nothing-to-do");
       if (Array.from(copies.values()).some((copy) => isThenable(copy))) {
         holdDuplicateCopies(s, run, copies);
