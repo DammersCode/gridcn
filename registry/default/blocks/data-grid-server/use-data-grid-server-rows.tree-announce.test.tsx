@@ -7,6 +7,7 @@ import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/sto
 import { treeCellMetaAt } from "@/registry/default/blocks/data-grid/rows/tree-cell-meta";
 import { fakeTreeServer, treeRowsOf, type TreeRow } from "./tree-fake-server.test-helper";
 import { useDataGridServerRows, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 const columns = defineColumns<TreeRow>()([{ id: "name", header: "Name", accessorKey: "name", type: "text" }] as const);
 
@@ -31,7 +32,7 @@ function setup(extra: Record<string, unknown> = {}) {
   function Harness() {
     hook = useDataGridServerRows<TreeRow>({ mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0, fetchRows: server.fetchRows as never, getParentId: (row) => row.parent, hasChildren: server.hasChildren, defaultExpanded: { mode: "collapsed", ids: ["r2"] }, ...extra });
     return (
-      <DataGridProvider {...hook.gridProps} columns={columns}>
+      <DataGridProvider {...hook.gridProps} tree={treeData} columns={columns}>
         <DataGridRoot aria-label="Tree">
           <Probe />
         </DataGridRoot>
@@ -69,7 +70,7 @@ describe("a server tree parent whose first child list fails", () => {
     function Harness() {
       hook = useDataGridServerRows<TreeRow>({ mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0, fetchRows: server.fetchRows as never, getParentId: (row) => row.parent, hasChildren: server.hasChildren, defaultExpanded: { mode: "collapsed", ids: ["r2"] } });
       return (
-        <DataGridProvider {...hook.gridProps} columns={columns}>
+        <DataGridProvider {...hook.gridProps} tree={treeData} columns={columns}>
           <DataGridRoot aria-label="Tree">
             <Probe />
           </DataGridRoot>

@@ -4,6 +4,7 @@ import { createDataGridStore } from "./create-store";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import type { InternalSyncProps } from "./types";
 import { rowIdAtViewRow } from "./view-rows";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent: string | null; name: string; region: string; team: string };
 
@@ -25,13 +26,13 @@ const seed = (): Row[] => [
 ];
 
 function make(props: Partial<InternalSyncProps> = {}) {
-  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, getParentId: (row: Row) => row.parent, ...props } as unknown as InternalSyncProps);
+  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId: (row: Row) => row.parent, ...props } as unknown as InternalSyncProps);
   const state = () => store.getState();
   const ids = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
   return { state, actions: state().actions, ids };
 }
 
-const grouped = (props: Partial<InternalSyncProps> = {}) => make({ getParentId: undefined, defaultGroupBy: ["region", "team"], ...props });
+const grouped = (props: Partial<InternalSyncProps> = {}) => make({ tree: treeData, getParentId: undefined, defaultGroupBy: ["region", "team"], ...props });
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -125,7 +126,7 @@ describe("expandToDepth on groups", () => {
 
 describe("expandToDepth under a pivot", () => {
   it("opens and closes the group rows and keeps the pivot", () => {
-    const { state, actions } = make({ getParentId: undefined, defaultGroupBy: ["region", "team"], defaultPivot: { columnIds: ["name"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
+    const { state, actions } = make({ tree: treeData, getParentId: undefined, defaultGroupBy: ["region", "team"], defaultPivot: { columnIds: ["name"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
     expect(state().viewIndex).toHaveLength(2);
     actions.expandToDepth(1);
     expect(state().pivotColumnIds).toEqual(["name"]);

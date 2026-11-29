@@ -9,6 +9,7 @@ import {
   defineColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridSearch, DataGridToolbar } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type FileRow = { id: string; parent: string | null; name: string; kind: "Folder" | "File"; owner: string };
 
@@ -51,7 +52,7 @@ export default function DataGridTreeSearchDemo(): ReactNode {
   const rows = useMemo(() => generateFiles(), []);
   return (
     <div className="flex w-full flex-col gap-2">
-      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} getParentId={getParentId} defaultExpanded={startExpanded}>
+      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} tree={treeData} getParentId={getParentId} defaultExpanded={startExpanded}>
         <DataGridToolbar>
           <DataGridSearch placeholder="Search, e.g. roadmap" />
         </DataGridToolbar>

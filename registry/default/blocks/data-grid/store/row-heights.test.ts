@@ -7,6 +7,8 @@ import { EXPANDED } from "./group-state";
 import { getInternalActions } from "./internal-actions";
 import { createRowHeights, MIN_VARIABLE_ROW_HEIGHT_PX } from "./row-heights";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; n: number; tall?: boolean; parent?: string | null };
 
@@ -138,7 +140,7 @@ describe("row geometry with getRowHeight", () => {
     const g = grouped.state().rowGeometry;
     expect(Array.from({ length: g.count }, (_, i) => g.heightOf(i))).toEqual([36, 50, 36, 50, 36, 50, 36, 50, 36, 50, 36, 50]);
     const treeRows: Row[] = [{ id: "a", n: 0, parent: null }, { id: "b", n: 1, parent: "a" }];
-    const tree = makeStore({ defaultData: treeRows, getRowHeight: (row: Row) => (row.parent ? 60 : 30), getParentId: (row: Row) => row.parent, defaultExpanded: EXPANDED });
+    const tree = makeStore({ defaultData: treeRows, getRowHeight: (row: Row) => (row.parent ? 60 : 30), tree: treeData, getParentId: (row: Row) => row.parent, defaultExpanded: EXPANDED });
     expect(offsets(tree.state())).toEqual([0, 30, 90]);
   });
 
@@ -202,21 +204,21 @@ describe("detail props without renderDetail", () => {
     ["hasDetail", () => true],
   ])("warns once per grid with the fix when %s is set", (prop, value) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const grid = makeStore({ [prop]: value });
-    grid.sync({ [prop]: value });
+    const grid = makeStore({ detail: detailRows, [prop]: value });
+    grid.sync({ detail: detailRows, [prop]: value });
     expect(detailWarnings(warn)).toEqual([[`[data-grid] without renderDetail the grid shows no detail row and ignores ${prop}. Pass renderDetail, or remove ${prop}.`]]);
   });
 
   it("names every detail prop in one warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    makeStore({ detailHeight: 120, hasDetail: () => true });
+    makeStore({ detail: detailRows, detailHeight: 120, hasDetail: () => true });
     expect(detailWarnings(warn)).toEqual([["[data-grid] without renderDetail the grid shows no detail row and ignores detailHeight, hasDetail. Pass renderDetail, or remove detailHeight, hasDetail."]]);
   });
 
   it("does not warn with renderDetail, or when renderDetail goes away after mount", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const grid = makeStore({ renderDetail: () => null, detailExpanded: { mode: "collapsed", ids: ["r0"] }, detailHeight: 120 });
-    grid.sync({ renderDetail: undefined, detailExpanded: { mode: "collapsed", ids: ["r0"] }, detailHeight: 120 });
+    const grid = makeStore({ detail: detailRows, renderDetail: () => null, detailExpanded: { mode: "collapsed", ids: ["r0"] }, detailHeight: 120 });
+    grid.sync({ detail: detailRows, renderDetail: undefined, detailExpanded: { mode: "collapsed", ids: ["r0"] }, detailHeight: 120 });
     expect(detailWarnings(warn)).toEqual([]);
   });
 });

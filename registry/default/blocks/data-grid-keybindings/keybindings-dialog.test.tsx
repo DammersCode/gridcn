@@ -4,6 +4,7 @@ import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/defau
 import { DataGridKeybindingsDialog } from "./keybindings-dialog";
 import { ACTION_CATEGORY } from "./action-groups";
 import { DEFAULT_KEYMAP } from "@/registry/default/blocks/data-grid/keyboard";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -35,7 +36,7 @@ describe("DataGridKeybindingsDialog", () => {
   });
 
   it("lists the detail toggle once the grid renders detail rows", () => {
-    expect(listedActions({ renderDetail: () => null })).toContain("toggleDetail");
+    expect(listedActions({ detail: detailRows, renderDetail: () => null })).toContain("toggleDetail");
   });
 
   it("merges className into the dialog content", () => {

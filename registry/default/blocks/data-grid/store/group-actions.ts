@@ -11,9 +11,7 @@ import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-syn
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
-import { retryServerTreeParent, treeParentsHeldOpen } from "./server-tree-view";
-import { treeToggleAnnouncement } from "./tree-label";
-import { reflattenTreeView, treeAncestorIds, treeParentLevels, treeRowHasChildren } from "./tree-view-dispatch";
+import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentLevels, treeParentsHeldOpen, treeRowHasChildren } from "./feature-slots";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
@@ -156,7 +154,9 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
       commitExpanded(next);
       // A held-open tree parent shows no change to announce.
       if (!node) {
-        const announced = treeParentsHeldOpen(s) ? null : treeToggleAnnouncement(get(), groupId, opens);
+        const after = get();
+        const full = fullViewOf(after.viewIndex);
+        const announced = treeParentsHeldOpen(s) ? null : (treeFeatureOf(full)?.treeToggleAnnouncement(after, full, groupId, opens) ?? null);
         if (announced) set({ liveAnnouncement: announced });
         return;
       }

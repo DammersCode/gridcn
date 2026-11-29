@@ -35,7 +35,7 @@ export { forgetDeferredRows, pendingRows, rememberDeferredRows, resetDeferredRow
 import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataIndex, touchesViewInputs, type RowIndexCache } from "./row-index";
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
-import { parentIdOf } from "./tree-index";
+import { parentIdOf } from "./feature-slots";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf } from "./group-view";

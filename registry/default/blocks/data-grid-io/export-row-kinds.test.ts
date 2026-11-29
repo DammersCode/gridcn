@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createDataGridStore } from "@/registry/default/blocks/data-grid/store/create-store";
 import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/store/types";
 import { buildExportRows } from "./export-grid";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; parent: string | null; name: string };
 
@@ -27,7 +29,7 @@ const names = (out: string[][]) => out.map(([name]) => name);
 
 describe("export and print rows of a tree, variable row heights, and detail rows", () => {
   it("writes every tree row in tree order without an indent, also under closed parents, and only the shown rows for the page scope", () => {
-    const state = stateOf({ getParentId: (row: Row) => row.parent });
+    const state = stateOf({ tree: treeData, getParentId: (row: Row) => row.parent });
     expect(names(buildExportRows(state, "view"))).toEqual(["Project 1", "Module 1", "File 1", "Module 2", "Project 2"]);
     expect(names(buildExportRows(state, "view", { text: "display" }))).toEqual(["Project 1", "Module 1", "File 1", "Module 2", "Project 2"]);
     expect(names(buildExportRows(state, "page"))).toEqual(["Project 1", "Project 2"]);
@@ -35,7 +37,7 @@ describe("export and print rows of a tree, variable row heights, and detail rows
 
   it("writes the same rows with getRowHeight and open detail rows as without them", () => {
     const plain = buildExportRows(stateOf(), "view", { text: "display" });
-    const state = stateOf({ getRowHeight: (_row: Row, i: number) => 30 + i * 10, renderDetail: () => null, defaultDetailExpanded: { mode: "expanded", ids: [] } });
+    const state = stateOf({ getRowHeight: (_row: Row, i: number) => 30 + i * 10, detail: detailRows, renderDetail: () => null, defaultDetailExpanded: { mode: "expanded", ids: [] } });
     expect(state.rowGeometry.uniform).toBeNull();
     expect(buildExportRows(state, "view", { text: "display" })).toEqual(plain);
     expect(buildExportRows(state, "page")).toEqual(plain);

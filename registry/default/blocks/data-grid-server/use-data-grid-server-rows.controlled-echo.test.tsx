@@ -9,6 +9,7 @@ import { fakeServer, rowsOf, type Row } from "./group-fake-server.test-helper";
 import { fakeTreeServer, treeRowsOf } from "./tree-fake-server.test-helper";
 import type { ServerRowsRequest } from "./read-answer";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 const flatColumns = defineColumns<Row>()([
   { id: "region", header: "Region", accessorKey: "region", type: "text" },
@@ -97,7 +98,7 @@ async function mount(kind: Kind, { save = false } = {}) {
     probe.shown = hook.gridProps.data;
     probe.refresh = hook.refresh;
     return (
-      <DataGridProvider {...hook.gridProps} plugins={[...hook.gridProps.plugins, history.plugin]} columns={(kind === "tree" ? treeColumns : flatColumns) as never} locale={locale}>
+      <DataGridProvider {...hook.gridProps} tree={treeData} plugins={[...hook.gridProps.plugins, history.plugin]} columns={(kind === "tree" ? treeColumns : flatColumns) as never} locale={locale}>
         <DataGridRoot aria-label="Sales">
           <DataGridHeader />
           <DataGridBody />

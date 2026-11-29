@@ -19,6 +19,7 @@ import type { ServerRowsRequest } from "@/registry/default/blocks/data-grid-serv
 import { useDataGridViews, type UseDataGridViewsOptions, type UseDataGridViewsResult } from "./use-data-grid-views";
 import { createMemoryViewsStorage, type DataGridViewsStorage } from "./view-storage";
 import { emptyViewState, type DataGridViewState, type DataGridViewsDocument } from "./view-state";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 afterEach(cleanup);
 
@@ -710,7 +711,7 @@ describe("saved views on a grid without grouping props", () => {
   }
 
   it.each([
-    ["a tree grid", { getParentId: (r: Row) => (r.id === "r1" ? "r0" : null) }],
+    ["a tree grid", { tree: treeData, getParentId: (r: Row) => (r.id === "r1" ? "r0" : null) }],
     ["a flat grid", {}],
   ])("selecting or importing a view with groupBy keeps %s ungrouped and unmodified, and warns once", async (_, providerProps) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

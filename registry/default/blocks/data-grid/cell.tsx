@@ -33,8 +33,7 @@ import { closestGridRoot } from "./interaction/closest-grid-root";
 import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent, isOwnEvent } from "./interaction/event-ownership";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
-import { DataGridTreeLead } from "./rows/tree-toggle";
-import { DataGridDetailToggle, type DetailCellMeta } from "./rows/detail-toggle";
+import type { DetailCellMeta } from "./rows/detail-cell-meta";
 
 /** The "highlight-what-changed" fade pulse `flashCells` plays on the cells it marks; the keyframes `DataGridBody` injects once per grid (self-contained, no app global.css step). Duration reads `--grid-flash-duration` (default 1.2s; `0s` disables the pulse). */
 export const FLASH_ANIMATION = "grid-cell-flash var(--grid-flash-duration, 1.2s) ease-out";
@@ -192,7 +191,9 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const { interaction } = useDataGridRootContext();
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
   const storeApi = useDataGridStoreApi();
-  const { actions } = storeApi.getState();
+  const { actions, tree: treeFeature, detail: detailFeature } = storeApi.getState();
+  const TreeLead = treeFeature?.Lead;
+  const DetailToggle = detailFeature?.Toggle;
   const cellRef = useRef<HTMLDivElement | null>(null);
   // A live validation rejection on this cell's edit outranks its persisted `cellError`.
   const errorMessage = isEditing ? (editingError ?? cellError) : cellError;
@@ -457,8 +458,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       onContextMenu={isPinnedRow || isSkeleton ? undefined : onContextMenu}
       onFocus={isEditing ? onEditorFocus : isPinnedRow || isSkeleton ? undefined : onControlFocus}
     >
-      {tree && <DataGridTreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
-      {detail && !isSkeleton && <DataGridDetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
+      {tree && TreeLead && <TreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
+      {detail && !isSkeleton && DetailToggle && <DetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {isEditing ? (
         content
       ) : (

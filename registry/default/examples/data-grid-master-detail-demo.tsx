@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Line = { id: string; product: string; quantity: number; price: number };
 type Order = { id: string; order: string; customer: string; city: string; date: string; status: "Open" | "Shipped" | "Paid"; items: number; total: number; rep: string; lines: readonly Line[] };
@@ -103,6 +104,7 @@ export default function DataGridMasterDetailDemo(): ReactNode {
         onDataChange={setOrders}
         columns={columns}
         getRowId={getRowId}
+        detail={detailRows}
         renderDetail={renderDetail}
         detailHeight={detailHeight}
         defaultDetailExpanded={{ mode: "collapsed", ids: ["o0"] }}

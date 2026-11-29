@@ -12,6 +12,7 @@ import {
   useDataGridActions,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type FileRow = { id: string; parent: string | null; name: string; kind: "Folder" | "File"; size: number | null; owner: string };
 
@@ -78,7 +79,7 @@ export default function DataGridTreeDataDemo(): ReactNode {
   const rows = useMemo(() => generateFiles(), []);
   return (
     <div className="flex w-full flex-col gap-2">
-      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} getParentId={getParentId} headerClickBehavior="sort">
+      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} tree={treeData} getParentId={getParentId} headerClickBehavior="sort">
         <TreeControls />
         <div className="h-[380px] overflow-hidden rounded-md border border-border">
           <DataGridContextMenu className="flex h-full flex-col">

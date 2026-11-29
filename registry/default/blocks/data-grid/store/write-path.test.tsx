@@ -6,6 +6,7 @@ import { holeRowId } from "../data-grid-sdk";
 import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
 import type { SaveAck } from "./write-ack";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; name: string };
 
@@ -357,7 +358,7 @@ describe("duplicate row ids", () => {
     const write = (m: ReturnType<typeof mount>, rowId: string) => act(() => void m.state().actions.updateCells([{ rowId, columnId: "name", value: "Y" }], { source: "edit" }));
     write(mount({}, sparse()), "r0");
     write(mount({}), "a");
-    write(mount({ getParentId: () => null } as Partial<DataGridSyncProps<Row>>, duplicates()), "a");
+    write(mount({ tree: treeData, getParentId: () => null } as Partial<DataGridSyncProps<Row>>, duplicates()), "a");
     expect(duplicateWarnings(warn)).toBe(0);
     warn.mockRestore();
   });

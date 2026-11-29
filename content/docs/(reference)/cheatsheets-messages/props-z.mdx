@@ -42,6 +42,7 @@ Props of DataGrid, DataGridProvider.
 | `defaultSearchText` | The quick search text, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsearchtext) |
 | `defaultSelection` | The selection, seeded once. | [Selection and cell events](/docs/events-state/selection-cell-events#prop-defaultselection) |
 | `defaultSortState` | The sort, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsortstate) |
+| `detail` | The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `detailExpanded` | Controlled open detail rows by row id. Mode `"expanded"` opens every row except `ids`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `detailHeight` | Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]. A result that is not a finite number >= 1 takes 240. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `detailToggleColumn` | The column whose cells show the detail toggle. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
@@ -92,6 +93,7 @@ Props of DataGrid, DataGridProvider.
 | `sortMode` | Who sorts: `"client"` sorts `data`, `"server"` only tracks the sort. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortmode) |
 | `sortState` | The sort, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortstate) |
 | `totalRowCount` | Declares that `data` is a window of a larger result of this many rows. `null` means the size is unknown. | [Server rows contract](/docs/contracts/server-rows-contract) |
+| `tree` | The tree feature that `getParentId` and `treeColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `treeColumn` | The column whose cells show the indent and the expand toggle of a tree. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `validateRow` | Validates a whole row once after a write gesture commits. The row already has every cell of the gesture applied. | [Row validation and async checks](/docs/editing-cells/validate-rows-cross-field) |
 

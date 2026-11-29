@@ -19,9 +19,8 @@ import { rowOperationTargets } from "../store/row-operation-targets";
 import { isReorderMarkerMode } from "../rows/marker-width";
 import { dataIndexAt, groupIndexAt } from "../store/view-rows";
 import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
-import { treeRowHeldOpen } from "../store/server-tree-view";
+import { treeRowHeldOpen } from "../store/feature-slots";
 import { viewShapeOf } from "../store/view-shape";
-import { requestDetailFocus } from "../store/detail-rows";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
@@ -437,7 +436,7 @@ export function dispatchGridAction(args: {
       if (!target) break;
       preventDefault();
       actions.toggleDetail(target.rowId);
-      if (!target.open) requestDetailFocus(storeApi, target.rowId);
+      if (!target.open) state.detail?.requestDetailFocus(storeApi, target.rowId);
       break;
     }
     case "openCellMenu": {

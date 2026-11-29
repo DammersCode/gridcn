@@ -6,6 +6,8 @@ import { DataGridProvider, getInternalActions, useDataGridStoreApi, type DataGri
 import { DataGridRoot } from "../root";
 import { DataGridHeader } from "../header";
 import { DataGridBody } from "../body";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 // jsdom has no real canvas 2d context; stub `measureText` with a char-count-based width
 // (7px/char) so the committed widths below are deterministic.
@@ -200,7 +202,7 @@ describe("autosizeOnMount", () => {
 describe("the lead in front of the cell text", () => {
   // rows 1 > 2 > 3 at levels 1, 2, 3: a level adds the 16 px indent, the tree toggle 28 px, the detail toggle 24 px
   const getParentId = (row: Row) => ({ "2": "1", "3": "2" })[row.id] ?? null;
-  const tree: Props = { getParentId, defaultExpanded: { mode: "expanded", ids: [] } };
+  const tree: Props = { tree: treeData, getParentId, defaultExpanded: { mode: "expanded", ids: [] } };
   const measure = (props: Props) => {
     const { store } = mount(props);
     registerFonts(store());
@@ -216,9 +218,9 @@ describe("the lead in front of the cell text", () => {
   });
 
   it("adds the detail toggle in the toggle column, also next to the tree lead", () => {
-    expect(measure({ renderDetail: () => null })).toEqual({ a: 24 + 35 + 20, b: MEASURED.b });
-    expect(measure({ ...tree, renderDetail: () => null, detailToggleColumn: "b" })).toEqual({ a: 2 * 16 + 28 + 7 + 20, b: 24 + 7 + 20 });
-    expect(measure({ ...tree, renderDetail: () => null })).toEqual({ a: 2 * 16 + 28 + 24 + 7 + 20, b: MEASURED.b });
+    expect(measure({ detail: detailRows, renderDetail: () => null })).toEqual({ a: 24 + 35 + 20, b: MEASURED.b });
+    expect(measure({ ...tree, detail: detailRows, renderDetail: () => null, detailToggleColumn: "b" })).toEqual({ a: 2 * 16 + 28 + 7 + 20, b: 24 + 7 + 20 });
+    expect(measure({ ...tree, detail: detailRows, renderDetail: () => null })).toEqual({ a: 2 * 16 + 28 + 24 + 7 + 20, b: MEASURED.b });
   });
 });
 

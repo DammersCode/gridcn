@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { defineColumns, DataGrid } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
 import type { DataChange } from "../types";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply (same convention as column-ux.browser.test.tsx)
 import "@/app/global.css";
 
@@ -645,7 +646,7 @@ describe("row reorder over an open detail row", () => {
   it.each([0.25, 0.75])("drops after the data row of the detail when released at %s of the panel height", async (fraction) => {
     await render(
       <div style={{ height: 600 }}>
-        <DataGrid defaultData={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[600px]" rowMarkers="reorder" renderDetail={() => <div>Detail</div>} detailHeight={120} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }} />
+        <DataGrid defaultData={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[600px]" rowMarkers="reorder" detail={detailRows} renderDetail={() => <div>Detail</div>} detailHeight={120} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }} />
       </div>,
     );
     await expect.element(page.getByText("Detail")).toBeInTheDocument();

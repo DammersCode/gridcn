@@ -1,4 +1,4 @@
-import { toSafeText } from "../cell-types/safe-text";
+import { parentIdOf } from "./feature-slots";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -21,16 +21,6 @@ interface TreeIndexOptions<TData> {
   idToIndex: ReadonlyMap<string, number>;
   getParentId: GetParentId<TData>;
   warnOnce: WarnOnce;
-}
-
-/** The parent id of `row`; a throw warns once and makes the row a root. */
-export function parentIdOf<TData>(getParentId: GetParentId<TData>, row: TData, index: number, warnOnce: WarnOnce): string | null | undefined {
-  try {
-    return getParentId(row, index);
-  } catch (error) {
-    if (process.env.NODE_ENV !== "production") warnOnce("tree parent id threw", `getParentId threw for data row ${index}, so the row renders as a root. Catch the error inside getParentId and return null for a root row: ${toSafeText(error)}`);
-    return null;
-  }
 }
 
 /** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent, a cycle, and a duplicate row id warn: a missing parent is normal after a delete or a streamed child. */

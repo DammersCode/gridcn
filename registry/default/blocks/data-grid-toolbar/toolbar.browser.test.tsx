@@ -15,6 +15,7 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridToolbar, DataGridSearch, DataGridFilterMenu, DataGridColumnsMenu } from "./data-grid-toolbar";
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
 
@@ -256,7 +257,7 @@ describe("DataGridSearch in a tree", () => {
   it("counts the hits under closed parents, opens their parents on Next and Previous, and wraps", async () => {
     const onExpandedChange = vi.fn();
     await render(
-      <DataGridProvider data={treeRows} columns={treeColumns} getRowId={(r) => r.id} getParentId={(r) => r.parent} onExpandedChange={onExpandedChange}>
+      <DataGridProvider data={treeRows} columns={treeColumns} getRowId={(r) => r.id} tree={treeData} getParentId={(r) => r.parent} onExpandedChange={onExpandedChange}>
         <DataGridToolbar>
           <DataGridSearch />
         </DataGridToolbar>

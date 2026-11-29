@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGrid, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { fakeTreeServer, treeRowsOf, type TreeRow } from "./tree-fake-server.test-helper";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 const columns: ColumnDef<TreeRow, unknown>[] = [
   { id: "name", header: "Name", accessorKey: "name", type: "text" },
@@ -11,7 +12,7 @@ const columns: ColumnDef<TreeRow, unknown>[] = [
 
 function Grid({ server, treeColumn, mode = "scroll" }: { server: ReturnType<typeof fakeTreeServer>; treeColumn: string; mode?: "scroll" | "pages" }) {
   const hook = useDataGridServerRows<TreeRow>({ mode: mode as never, fetchRows: server.fetchRows as never, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren });
-  return <DataGrid {...hook.gridProps} columns={columns} treeColumn={treeColumn} aria-label="Tree" />;
+  return <DataGrid {...hook.gridProps} tree={treeData} columns={columns} treeColumn={treeColumn} aria-label="Tree" />;
 }
 
 afterEach(() => vi.restoreAllMocks());

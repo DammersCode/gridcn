@@ -7,6 +7,7 @@ import { createRowIndexCache } from "./row-index";
 import { computeTreeView, keepTreeParents, reflattenTreeView, treeLeavesOf, treeRowHasChildren } from "./tree-view-dispatch";
 import { viewRowOfSurvivingParent, viewShapeOfView } from "./view-shape";
 import { groupedPageSpan } from "./view-paging";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent: string | null; name: string };
 
@@ -64,7 +65,7 @@ describe("the tree index of a tree build", () => {
       return (row as Row).parent;
     };
     const rowIndexCache = createRowIndexCache();
-    const input = { getParentId, getRowId: (row: unknown) => (row as Row).id, rowIndexCache, filterActive: false, warn: () => {} };
+    const input = { tree: treeData, getParentId, getRowId: (row: unknown) => (row as Row).id, rowIndexCache, filterActive: false, warn: () => {} };
     computeTreeView(rows, accessor, [], [], EXPANDED, input);
     expect(calls).toBe(rows.length);
     computeTreeView(rows, accessor, [], [], COLLAPSED, input);

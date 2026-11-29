@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { gridElement, settle } from "./scroll-origin.test-helper";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -43,7 +44,7 @@ const allRows = makeRows(2000);
 function Grid({ apiRef, heights, data = allRows, tall }: { apiRef: { current: DataGridApi<Row> | null }; heights?: boolean; data?: Row[]; tall?: boolean }) {
   return (
     <div style={{ height: 400, width: 700 }}>
-      <DataGrid ref={apiRef} data={data} columns={columns} getRowId={(r) => r.id} detailHeight={120} renderDetail={() => null} getRowHeight={heights ? (row) => (row.age % 2 ? (tall ? 80 : 50) : 36) : undefined} className="h-100" />
+      <DataGrid ref={apiRef} data={data} columns={columns} getRowId={(r) => r.id} detailHeight={120} detail={detailRows} renderDetail={() => null} getRowHeight={heights ? (row) => (row.age % 2 ? (tall ? 80 : 50) : 36) : undefined} className="h-100" />
     </div>
   );
 }

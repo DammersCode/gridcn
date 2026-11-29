@@ -14,32 +14,30 @@ In a tree, such as a file system, each row has one parent or none. `getParentId`
 
 ## Build a tree [#build-tree]
 
-Set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. This grid shows an org chart:
+Pass `treeData` as `tree`, and set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. This grid shows an org chart:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { treeData } from "@/components/data-grid/tree-data";
 
 type Employee = { id: string; managerId: string | null; name: string };
-
 const columns = defineColumns<Employee>()([
   { id: "name", header: "Name", accessorKey: "name" },
 ]);
-
 const rows: Employee[] = [
   { id: "1", managerId: null, name: "Ada" },
   { id: "2", managerId: "1", name: "Grace" },
   { id: "3", managerId: "2", name: "Linus" },
 ];
-
 const getRowId = (row: Employee) => row.id;
 const getParentId = (row: Employee) => row.managerId;
-
 export function OrgChart() {
   return (
     <DataGrid
       defaultData={rows}
       columns={columns}
       getRowId={getRowId}
+      tree={treeData}
       getParentId={getParentId}
     />
   );
@@ -54,6 +52,7 @@ A row that names itself as its parent, rows that form a cycle, and a row whose `
 
 | Prop | Type | Default |
 |---|---|---|
+| `tree` | `treeData` | None: a flat grid |
 | `getParentId` | `(row, dataRowIndex) => string \| null \| undefined` | None: a flat grid |
 | `treeColumn` | `string` (a column id) | The first visible column |
 | `expanded` | `{ mode, ids }` | Uncontrolled |
@@ -78,7 +77,7 @@ When a parent closes over the active cell, the active cell moves to that parent.
 
 A sort orders the rows among their siblings, and each child stays under its parent.
 
-A filter keeps each matching row and all of its parent rows. While a filter is active, the grid holds these parents open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, your expanded state returns. A parent that matches shows without its children unless a child also matches.
+A filter keeps each matching row and its parents. While a filter is active, these parents stay open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, your expanded state returns. A parent that matches shows without its children unless a child also matches.
 
 Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, the clipboard, and the fill handle work on the rows in view only.
 
@@ -110,11 +109,11 @@ The indent of one level is the CSS variable `--grid-group-indent`, with the fall
 
 ## Pages of top-level rows [#pages]
 
-With `pageSize` set, a page holds `pageSize` top-level rows with the rows opened under them. `pager.unit` is `"roots"`. The footer reads `labels.pagination.rangeRoots`, and the page size menu takes its name from `labels.pagination.pageSizeRootsAriaLabel`. See [Client pagination](/docs/rows-pages-menus/client-pagination).
+With `pageSize` set, a page holds `pageSize` top-level rows and their open children. `pager.unit` is `"roots"`. The footer reads `labels.pagination.rangeRoots`, and `labels.pagination.pageSizeRootsAriaLabel` names the page size menu. See [Client pagination](/docs/rows-pages-menus/client-pagination).
 
 ## Server mode [#server-mode]
 
-`useDataGridServerRows` loads a tree from your server when you give it `getParentId` and `hasChildren`, and `spec.groupBy` is empty. Each request asks for one list: the top-level rows, or the children of one parent.
+`useDataGridServerRows` loads a tree from your server when you give it `getParentId` and `hasChildren`, and `spec.groupBy` is empty. Each request asks for one list: the top-level rows, or the children of one parent. Pass `tree={treeData}` to the grid too.
 
 - The request carries `tree: { parentId }`. `parentId` is `null` for the top-level rows. The grid sends at most 1,024 characters.
 - The answer holds the `rows` of that one list and its `totalRowCount`.

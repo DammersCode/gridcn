@@ -1,6 +1,5 @@
 import type { ServerTreeLayout } from "../group-types";
 import type { RowIndexCache } from "./row-index";
-import type { DataGridStoreState } from "./types";
 import { treeViewShape } from "./tree-shape";
 import { registerViewShape } from "./view-shape";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -79,14 +78,4 @@ export function retryServerTreeParent(full: readonly number[], rowId: string): b
 /** The child list status of `viewRow` in the server tree view `full`. */
 export function serverTreeStatusAt(full: readonly number[], viewRow: number): "loading" | "failed" | undefined {
   return builtByView.get(full)?.layout.status[viewRow];
-}
-
-/** Whether the parent at `viewRow` of the full view `full` is held open; a server tree parent whose list failed stays toggleable, so its toggle retries. */
-export function treeRowHeldOpen(s: Pick<DataGridStoreState, "filterState" | "searchText" | "groupMode" | "serverGroupLayout">, full: readonly number[], viewRow: number): boolean {
-  return treeParentsHeldOpen(s) && serverTreeStatusAt(full, viewRow) !== "failed";
-}
-
-/** Whether every tree parent shows open whatever `expanded` says: under a filter, and under a search of a server tree. */
-export function treeParentsHeldOpen(s: Pick<DataGridStoreState, "filterState" | "searchText" | "groupMode" | "serverGroupLayout">): boolean {
-  return s.filterState.length > 0 || (s.groupMode === "server" && s.serverGroupLayout?.tree !== undefined && s.searchText.trim() !== "");
 }

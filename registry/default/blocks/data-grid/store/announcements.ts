@@ -32,3 +32,9 @@ export function groupAnnouncementLabel(s: Pick<DataGridStoreState, "columns" | "
   const column = s.columns.find((candidate) => candidate.id === node.columnId);
   return s.labels.grouping.groupName(column ? columnLabelText(column) : node.columnId, node.label || s.labels.grouping.empty);
 }
+
+/** The name of the server group whose rows failed to load since `prev`. */
+export function newlyFailedGroupLabel(state: Pick<DataGridStoreState, "groupLayout" | "groupMode" | "columns" | "labels">, prev: Pick<DataGridStoreState, "groupLayout">): string | undefined {
+  const group = newlyFailedGroup(state, prev);
+  return group ? groupAnnouncementLabel(state, group) : undefined;
+}

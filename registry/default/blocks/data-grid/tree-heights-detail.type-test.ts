@@ -3,6 +3,8 @@ import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
 import type { ExpandedState, LiveAnnouncementKind, useDataGridAnnounce } from "./data-grid-sdk";
 import type { DataGridStoreState } from "./store";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; name: string; parent: string | null; lines: number };
 declare const rows: Row[];
@@ -18,7 +20,7 @@ export function detailRowsInferTheRow() {
     onDetailExpandedChange: (next) => void next.ids,
     hasDetail: (row) => row.lines > 0,
     detailHeight: (row, dataRowIndex) => row.lines * 36 + dataRowIndex,
-    renderDetail: (ctx): ReactNode => {
+    detail: detailRows, renderDetail: (ctx): ReactNode => {
       ctx.row.name satisfies string;
       ctx.rowId satisfies string;
       ctx.viewRowIndex satisfies number;
@@ -26,24 +28,24 @@ export function detailRowsInferTheRow() {
       return null;
     },
   });
-  useDataGridStoreProps({ data: rows, columns, defaultDetailExpanded: open, renderDetail: ({ row }) => row.name });
+  useDataGridStoreProps({ data: rows, columns, defaultDetailExpanded: open, detail: detailRows, renderDetail: ({ row }) => row.name });
   DataGrid({ store });
 }
 
 export function detailRowsRejectMisuse() {
   // @ts-expect-error ctx.row is a Row
-  DataGrid({ data: rows, columns, renderDetail: (ctx: { row: { other: number } }) => ctx.row.other });
+  DataGrid({ data: rows, columns, detail: detailRows, renderDetail: (ctx: { row: { other: number } }) => ctx.row.other });
   // @ts-expect-error hasDetail reads a Row
-  DataGrid({ data: rows, columns, hasDetail: (row: { other: number }) => row.other > 0, renderDetail: () => null });
+  DataGrid({ data: rows, columns, hasDetail: (row: { other: number }) => row.other > 0, detail: detailRows, renderDetail: () => null });
   // @ts-expect-error detailHeight returns a number
-  DataGrid({ data: rows, columns, detailHeight: (row) => row.name, renderDetail: () => null });
+  DataGrid({ data: rows, columns, detailHeight: (row) => row.name, detail: detailRows, renderDetail: () => null });
 }
 
 export function treeAndHeightsInferTheRow() {
   DataGrid({
     data: rows,
     columns,
-    getParentId: (row, dataRowIndex) => (dataRowIndex > 0 ? row.parent : null),
+    tree: treeData, getParentId: (row, dataRowIndex) => (dataRowIndex > 0 ? row.parent : null),
     treeColumn: "name",
     defaultExpanded: open,
     getRowHeight: (row, dataRowIndex) => row.lines * 20 + dataRowIndex,
@@ -54,17 +56,17 @@ export function treeAndHeightsInferTheRow() {
 
 export function treeAndHeightsRejectMisuse() {
   // @ts-expect-error getParentId returns a row id
-  DataGrid({ data: rows, columns, getParentId: (row: Row) => row.lines });
+  DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: Row) => row.lines });
   // @ts-expect-error getParentId reads a Row
-  DataGrid({ data: rows, columns, getParentId: (row: { other: string }) => row.other });
+  DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: { other: string }) => row.other });
   // @ts-expect-error getRowHeight returns a number
   DataGrid({ data: rows, columns, getRowHeight: (row: Row) => row.name });
   // @ts-expect-error treeColumn is one column id
-  DataGrid({ data: rows, columns, getParentId: (row: Row) => row.parent, treeColumn: ["name"] });
+  DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: Row) => row.parent, treeColumn: ["name"] });
 }
 
 export const renderOrderDetail =(ctx: DetailRenderCtx<Row>): ReactNode => ctx.row.name;
-DataGrid({ data: rows, columns, renderDetail: renderOrderDetail });
+DataGrid({ data: rows, columns, detail: detailRows, renderDetail: renderOrderDetail });
 // @ts-expect-error DetailRenderCtx carries the row type
 export const wrongDetail: DataGridProps<Row>["renderDetail"] = (ctx: DetailRenderCtx<{ other: number }>) => ctx.row.other;
 

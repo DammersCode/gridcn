@@ -6,6 +6,7 @@ import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-gr
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { fakeTreeServer, treeRowsOf, type TreeRow } from "./tree-fake-server.test-helper";
 import { useDataGridServerRows, type UseDataGridServerRowsResult } from "./use-data-grid-server-rows";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 // The parent field is nullable, which no typed text column takes; the edits in these tests write only text.
 const columns = [
@@ -48,7 +49,7 @@ function setup(mode: "scroll" | "pages", options: { rows?: TreeRow[]; expanded?:
       ...options.extra,
     } as never) as unknown as UseDataGridServerRowsResult<TreeRow>;
     return (
-      <DataGridProvider {...hook.gridProps} columns={columns}>
+      <DataGridProvider {...hook.gridProps} tree={treeData} columns={columns}>
         <DataGridRoot aria-label="Tree">
           <Probe />
         </DataGridRoot>

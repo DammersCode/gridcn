@@ -5,10 +5,11 @@ import { createDataGridStore } from "./create-store";
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import { treeCellMetaAt } from "../rows/tree-cell-meta";
 import { matchingRowTotal } from "./matching-total";
-import { treeParentsHeldOpen } from "./server-tree-view";
+import { treeParentsHeldOpen } from "./feature-slots";
 import { rowIdAtViewRow } from "./view-rows";
 import { viewPositionAt, viewShapeOf } from "./view-shape";
 import type { InternalSyncProps } from "./types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent: string | null };
 
@@ -36,7 +37,7 @@ function make(props: Partial<InternalSyncProps> = {}) {
     data: data(),
     columns,
     getRowId: (row: Row | undefined, index: number) => row?.id ?? `hole-${index}`,
-    getParentId: (row: Row) => row.parent,
+    tree: treeData, getParentId: (row: Row) => row.parent,
     totalRowCount: 5,
     sortMode: "server",
     filterMode: "server",

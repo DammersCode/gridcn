@@ -6,6 +6,7 @@ import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineCol
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "./paint-parity.test-helper";
 import { flashesIn, recordAcross, sampleGrid } from "./frame-timeline.test-helper";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import "@/app/global.css";
 
 type Row = { id: string; parent: string | null; name: string; qty: number };
@@ -28,7 +29,7 @@ const columns = defineColumns<Row>()([
 function Fixture({ dir = "ltr", props = {} }: { dir?: "ltr" | "rtl"; props?: Record<string, unknown> }) {
   return (
     <main dir={dir}>
-      <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} getParentId={(row: Row) => row.parent} {...props}>
+      <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} tree={treeData} getParentId={(row: Row) => row.parent} {...props}>
         <DataGridContextMenu>
           <DataGridRoot direction={dir} className="h-[320px] w-[480px]" aria-label="Tree">
             <DataGridHeader />
