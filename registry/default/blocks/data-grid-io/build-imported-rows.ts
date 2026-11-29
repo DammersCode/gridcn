@@ -82,7 +82,7 @@ type ImportCell = {
   importColumnIndex: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same TValidate erasure as BuildImportedRowsOptions.columns.
   column: ColumnDef<any, unknown, any>;
-  clearedValue: unknown;
+  cellType: ClearsValue;
   warn: boolean;
 };
 
@@ -114,10 +114,13 @@ export async function buildImportedRows<TData>(options: BuildImportedRowsOptions
 /** Validation yields to the event loop after this much work; a timer turn costs up to 16 ms on Windows. */
 const VALIDATE_YIELD_AFTER_MS = 40;
 
-function clearedValue(cellType: { clearValue(options?: unknown): unknown }, column: AnyColumnDef): unknown {
+type ClearsValue = { clearValue(options?: unknown): unknown };
+
+function clearedValue(cellType: ClearsValue, column: AnyColumnDef): unknown {
   const value = cellType.clearValue(column.options);
-  if (!isThenable(value)) return value;
-  value.then(undefined, () => {});
+  // a native promise only: a foreign thenable is a plain value, and its then must not run
+  if (Object.prototype.toString.call(value) !== "[object Promise]") return value;
+  void Promise.prototype.then.call(value, undefined, () => {});
   throw new TypeError(`[data-grid-io] clearValue of cell type "${column.type ?? "text"}" returned a promise, so the import stops. Return the empty value synchronously.`);
 }
 
@@ -271,7 +274,7 @@ function buildCellsForRange<TData>(
         ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, processCellFromText, () => signal.aborted)
         : safeFromText(cellType, parseText, options, columnValidate);
       items.push({ validate: parsed.validate as never, value: parsed.value, row: rows[rowIndex] });
-      cells.push({ rowIndex, importColumnIndex, column, clearedValue: clearedValue(cellType, column as AnyColumnDef), warn: column.validationMode === "warn" });
+      cells.push({ rowIndex, importColumnIndex, column, cellType, warn: column.validationMode === "warn" });
     }
   }
   return { items, cells };
@@ -391,7 +394,7 @@ function writeCells<TData>(
     const isRejected = "error" in result;
     const keepsValue = isRejected && cell.warn && !result.thrown;
     if (isRejected) (keepsValue ? flagged : rejected).push({ rowIndex: cell.rowIndex, importColumnIndex: cell.importColumnIndex, gridColumnId: cell.column.id, message: rejectionMessage(result) });
-    const value = keepsValue ? items[i]!.value : isRejected ? cell.clearedValue : result.value;
+    const value = keepsValue ? items[i]!.value : isRejected ? clearedValue(cell.cellType, cell.column as AnyColumnDef) : result.value;
 
     if (cell.rowIndex !== pendingRow) flush();
     pendingRow = cell.rowIndex;

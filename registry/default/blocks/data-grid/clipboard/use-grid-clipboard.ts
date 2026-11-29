@@ -278,6 +278,7 @@ async function settleCandidateValues(candidates: BulkCandidate[]): Promise<BulkC
 }
 
 const pageWarnOnce = createWarnOnce();
+const pasteThrew = (error: unknown) => reportCallbackError("a callback threw during the paste, so the paste is cancelled:", error);
 
 function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target: ViewCoord, warnOnce = pageWarnOnce, run = new GateRun("processCellFromClipboard")): { candidates: BulkCandidate[]; pending: number } {
   const candidates: BulkCandidate[] = [];
@@ -395,7 +396,7 @@ function applyParsedPaste(
         if (!now) return;
         runPaste(current, actions, final, now, latch, guard, storeApi, token);
       } catch (error) {
-        reportCallbackError("a callback threw during the paste, so the paste is cancelled:", error);
+        pasteThrew(error);
       }
     },
     (error: unknown) => {
@@ -506,7 +507,7 @@ function runPaste(
         if (!finish()) return;
         reportCallbackError("fromText rejected, so the paste is cancelled:", error);
       },
-    );
+    ).catch(pasteThrew);
     return true;
   }
   return applyResolution(s, actions, candidates, guard, storeApi, gateToken, false);
@@ -558,7 +559,7 @@ function holdForTexts(
         if (process.env.NODE_ENV !== "production") latch.warnOnce("resolve rejected", () => `resolveTexts rejected, so the paste is cancelled: ${toSafeText(error)}`);
       });
     },
-  );
+  ).catch(pasteThrew);
   return true;
 }
 
@@ -601,7 +602,7 @@ function applyResolution(
       actions.applyCellUpdates(reresolveBulkWrites(current, resolved.writes), "paste", resolved.rejected, resolved.warnings);
     },
     () => void finish(),
-  );
+  ).catch(pasteThrew);
   return true;
 }
 

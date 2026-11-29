@@ -249,24 +249,73 @@ describe.each(["development", "production"])("a promise where the grid writes a 
     expect(await others()).toEqual([]);
   });
 
+  function channels() {
+    vi.stubEnv("NODE_ENV", env);
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    return async () => {
+      await settle();
+      await settle();
+      process.off("unhandledRejection", onUnhandled);
+      return { reported: reportError.mock.calls.map(([e]) => String(e)), consoleErrors: error.mock.calls.length, unhandled };
+    };
+  }
+  const schema = { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } };
+  const select = (g: ReturnType<typeof grid>) => g.actions().selectCellAt({ col: 0, row: 0 });
+  const paste = (g: ReturnType<typeof grid>) => {
+    select(g);
+    pasteText(g.s(), g.actions(), "X\nY\nZ", undefined, g.store);
+  };
   it.each([
-    ["a paste of three cells held by processCellFromClipboard", (g: ReturnType<typeof grid>) => {
-      g.actions().selectCellAt({ col: 0, row: 0 });
-      pasteText(g.s(), g.actions(), "X\nY\nZ", undefined, g.store);
-    }, { processCellFromClipboard: async (text: string) => text }],
-    ["commitCellValue held by an async schema", (g: ReturnType<typeof grid>) => void commitA(g), {}],
-  ])("setValue on %s: the write reports once after it settles, and the rows and gates stay clear", async (_path, write, props) => {
-    const others = quiet();
-    const schema = { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } };
-    const g = grid({ ...props, columns: withName({ setValue: async (row: Row) => row, ...(_path.startsWith("commit") ? { validate: schema } : {}) }) });
+    ["a paste of three cells held by processCellFromClipboard", paste, { processCellFromClipboard: async (text: string) => text }, {}],
+    ["a paste held by an async schema", paste, {}, { validate: schema }],
+    ["a paste held by resolveTexts", paste, { cellTypes: { text: textCellType, probe: { ...textCellType, resolveTexts: async () => {} } } }, { type: "probe" }],
+    ["commitCellValue held by an async schema", (g: ReturnType<typeof grid>) => void commitA(g), {}, { validate: schema }],
+    ["an editor commit held by an async schema", (g: ReturnType<typeof grid>) => {
+      g.actions().startEditing({ rowId: "a", columnId: "name" });
+      g.actions().commitCellEdit("X");
+    }, {}, { validate: schema }],
+    ["a Delete held by an async schema", (g: ReturnType<typeof grid>) => {
+      g.actions().selectAll();
+      g.actions().deleteSelection();
+    }, {}, { validate: schema }],
+    ["updateCells held by an async schema", (g: ReturnType<typeof grid>) => void g.actions().updateCells([{ rowId: "a", columnId: "name", value: "X" }], { source: "edit" }), {}, { validate: schema }],
+  ])("setValue on %s: reportError gets the refusal once, nothing stays unhandled, and the rows and gates stay clear", async (_path, write, props, column) => {
+    const done = channels();
+    const g = grid({ ...props, columns: withName({ setValue: async (row: Row) => row, ...column }) });
     const before = g.s().data;
     write(g);
-    const reports = await others();
+    const { reported, consoleErrors, unhandled } = await done();
     expect(g.s().data).toBe(before);
-    expect(reports.length).toBe(1);
-    expect(String(reports[0])).toContain('setValue of column "name" returned a promise');
+    expect({ unhandled, consoleErrors, reported: reported.length }).toEqual({ unhandled: [], consoleErrors: 0, reported: 1 });
+    expect(reported[0]).toContain('setValue of column "name" returned a promise');
     expect([...g.s().gatesPending]).toEqual([]);
   });
+
+  it("updateCells held by an async schema settles as a dropped write after the refusal", async () => {
+    const done = channels();
+    const g = grid({ columns: withName({ setValue: async (row: Row) => row, validate: schema }) });
+    const verdict = g.actions().updateCells([{ rowId: "a", columnId: "name", value: "X" }], { source: "edit" });
+    await expect(verdict.settled).resolves.toEqual({ applied: 0, skipped: [], pending: false });
+    expect((await done()).reported).toHaveLength(1);
+  });
+
+  it("a Delete clears column A while a column outside the selection or a read-only one in it has an async clearValue, as in 2.1", async () => {
+    const done = channels();
+    const asyncType = { ...textCellType, clearValue: async () => "" };
+    const g = grid({ columns: [name, { ...columns[2]!, type: "late" }, { id: "locked", header: "Locked", accessorKey: "g", type: "late", readOnly: true }], cellTypes: { text: textCellType, late: asyncType } });
+    select(g);
+    g.actions().deleteSelection();
+    expect(g.names()[0]).toBe("");
+    g.actions().selectCellAt({ col: 2, row: 1 });
+    expect(() => g.actions().deleteSelection()).not.toThrow();
+    expect((await done()).unhandled).toEqual([]);
+  });
+
 
   it("clearValue: Delete over a range throws once, and the rows stay", async () => {
     const others = quiet();
@@ -276,6 +325,50 @@ describe.each(["development", "production"])("a promise where the grid writes a 
     expect(() => g.actions().deleteSelection()).toThrow('[data-grid] clearValue of cell type "probe" returned a promise, so the grid clears nothing. Return the empty value synchronously.');
     expect(g.s().data).toBe(before);
     expect(await others()).toEqual([]);
+  });
+});
+
+describe("a function seed that returns a promise", () => {
+  it.each(["defaultColumnLayout", "defaultPivot"])("%s keeps the first state, and a rejection goes to reportError once", async (seed) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    const plain = provider({});
+    const first = { pivot: plain().pivot, layout: plain().columnLayout };
+    cleanup();
+    const down = new Error("storage gone");
+    const state = provider({ groupBy: ["g"], [seed]: () => Promise.reject(down) });
+    await act(settle);
+    await settle();
+    process.off("unhandledRejection", onUnhandled);
+    expect({ pivot: state().pivot, layout: state().columnLayout }).toEqual(first);
+    expect({ reported: reportError.mock.calls, unhandled }).toEqual({ reported: [[down]], unhandled: [] });
+  });
+});
+
+describe("a foreign thenable is a plain value, and its then never runs", () => {
+  const lazy = () => ({ then: vi.fn(), sql: "now()" });
+  it("setValue and clearValue write it as the value", () => {
+    const fromSet = lazy();
+    const g = grid({ columns: withName({ setValue: (row: Row) => ({ ...row, name: fromSet }) }) });
+    commitA(g);
+    expect(g.s().data.find((row) => (row as Row).id === "a")).toMatchObject({ name: fromSet });
+    const fromClear = lazy();
+    const h = grid(textWith({ clearValue: () => fromClear }));
+    h.actions().selectCellAt({ col: 0, row: 0 });
+    h.actions().deleteSelection();
+    expect((h.s().data[0] as Row).name).toBe(fromClear);
+    expect([fromSet.then, fromClear.then].map((then) => then.mock.calls.length)).toEqual([0, 0]);
+  });
+
+  it("a function seed returns it untouched", async () => {
+    const seeded = lazy();
+    provider({ defaultSearchText: () => seeded });
+    await act(settle);
+    expect(seeded.then).not.toHaveBeenCalled();
   });
 });
 

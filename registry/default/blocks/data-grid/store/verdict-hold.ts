@@ -3,6 +3,7 @@ import type { ValidateResult } from "../validation/validate-cell";
 import { cellErrorKey } from "./compute";
 import type { GateTracker } from "./gate-signal";
 import type { DataGridStoreState } from "./types";
+import { reportCallbackError } from "./write-ack";
 
 /** Holds the async schema answers of single-cell writes under the `validate` gate. */
 export function createVerdictHold(gates: GateTracker, get: () => DataGridStoreState) {
@@ -13,11 +14,16 @@ export function createVerdictHold(gates: GateTracker, get: () => DataGridStoreSt
   const hold = <T>(pending: Promise<ValidateResult>, stale: (now: DataGridStoreState) => boolean, apply: (verdict: ValidateResult) => T | PromiseLike<T>): Promise<T | null> => {
     const run = gates.begin("validate", (now) => now.readOnly);
     gates.hold(run);
-    return pending.then((verdict) => {
-      gates.settle(run);
-      const now = get();
-      return run.aborted || now.readOnly || stale(now) ? null : apply(verdict);
-    });
+    return pending
+      .then((verdict) => {
+        gates.settle(run);
+        const now = get();
+        return run.aborted || now.readOnly || stale(now) ? null : apply(verdict);
+      })
+      .catch((error: unknown) => {
+        reportCallbackError("a callback threw during the write, so the write is cancelled:", error);
+        return null;
+      });
   };
 
   return {

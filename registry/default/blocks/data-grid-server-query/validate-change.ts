@@ -165,8 +165,9 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
   const { nativeValue } = options;
   const native = (column: PlanColumn, value: unknown): unknown => {
     const converted = nativeValue!(column, value);
-    if (typeof (converted as PromiseLike<unknown> | null)?.then !== "function") return converted;
-    (converted as PromiseLike<unknown>).then(undefined, () => {});
+    // a native promise only: a driver's lazy thenable, such as a raw SQL fragment, is a valid value, and its then must not run
+    if (Object.prototype.toString.call(converted) !== "[object Promise]") return converted;
+    void Promise.prototype.then.call(converted, undefined, () => {});
     throw new Error(`nativeValue: returned a promise for "${column.id}", so the change is refused; convert the value synchronously`);
   };
   const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, nativeValue ? native(column, value) : value);

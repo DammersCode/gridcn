@@ -18,7 +18,7 @@ import {
 } from "./commit";
 import { toSafeText } from "../cell-types/safe-text";
 import { createWarnOnce, warnDev } from "../is-dev";
-import { clearedValue, isThenable } from "./async-gate";
+import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
 import type { GateRun, GateTracker } from "./gate-signal";
 import { createSaveTracker } from "./save-tracker";
@@ -43,7 +43,7 @@ import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
-import { resolveClearWrites, resolveClearWritesThen, type ClearWrite } from "./clear-writes";
+import { clearWriteReader, resolveClearWrites, resolveClearWritesThen, type ClearWrite } from "./clear-writes";
 import { markChangedRows } from "./changed-rows";
 import { nextAnnouncement } from "./announcements";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
@@ -474,7 +474,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         if (settle() && token === clearGeneration && !now.readOnly && isBulkBatchCurrent(now, snapshot)) writeClears(now, { ...resolved, writes: reresolveBulkWrites(now, resolved.writes) }, source);
       },
       settle,
-    );
+    ).catch((error: unknown) => reportCallbackError("a callback threw during the write, so the write is cancelled:", error));
   };
 
   const writeClears = (s: DataGridStoreState, { writes, rejected, warnings }: BulkResolution, source: "delete" | "cut"): void => {
@@ -893,8 +893,10 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (validated instanceof Promise) {
         const token = ++ctx.streamGeneration;
         const dropped: UpdateCellsVerdict = { applied: 0, skipped: [], pending: false };
-        const settled = validated.then((accepted) => (ctx.streamGeneration !== token ? dropped : apply(accepted)));
-        void settled.catch(() => {});
+        const settled = validated.then((accepted) => (ctx.streamGeneration !== token ? dropped : apply(accepted))).catch((error: unknown) => {
+          reportCallbackError("a callback threw during the write, so the write is cancelled:", error);
+          return dropped;
+        });
         return { applied: 0, skipped: [], pending: true, settled };
       }
       return apply(validated);
@@ -1151,17 +1153,13 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const rects = selectionRects(s.selection, s.viewIndex.length, s.visibleColumns.length);
       if (rects.length === 0) return;
 
-      const resolvedCols = s.visibleColumns.map((column) => {
-        const cellType = s.cellTypes[column.type ?? "text"];
-        return cellType ? { columnId: column.id, value: clearedValue(cellType, column) } : null;
-      });
+      const writeAt = clearWriteReader(s);
       const writes: ClearWrite[] = [];
       for (const rect of rects) {
         for (let viewRow = rect.y; viewRow < rect.y + rect.height; viewRow++) {
           for (let col = rect.x; col < rect.x + rect.width; col++) {
-            const resolved = resolvedCols[col];
-            if (!resolved) continue;
-            writes.push({ viewRowIndex: viewRow, columnId: resolved.columnId, value: resolved.value });
+            const write = writeAt(viewRow, s.visibleColumns[col]);
+            if (write) writes.push(write);
           }
         }
       }
@@ -1173,11 +1171,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     _deleteCellsById(rowIds, columnIds) {
       const s = get();
       if (s.readOnly || s.serverHeld || rowIds.length === 0 || columnIds.length === 0) return;
-      const cleared = columnIds.flatMap((columnId) => {
-        const column = s.visibleColumns.find((c) => c.id === columnId);
-        const cellType = column ? s.cellTypes[column.type ?? "text"] : undefined;
-        return column && cellType ? [{ columnId, value: clearedValue(cellType, column) }] : [];
-      });
+      const columns = columnIds.map((columnId) => s.visibleColumns.find((c) => c.id === columnId));
+      const writeAt = clearWriteReader(s);
       const rowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId);
       const dataRows = new Set<number>();
       for (const rowId of rowIds) {
@@ -1188,7 +1183,10 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       // a row or column that left the view since the copy stays untouched, like any hidden cell
       s.viewIndex.forEach((dataRowIndex, viewRowIndex) => {
         if (!dataRows.has(dataRowIndex)) return;
-        for (const { columnId, value } of cleared) writes.push({ viewRowIndex, columnId, value });
+        for (const column of columns) {
+          const write = writeAt(viewRowIndex, column);
+          if (write) writes.push(write);
+        }
       });
       commitClearWrites(s, writes, "cut");
     },

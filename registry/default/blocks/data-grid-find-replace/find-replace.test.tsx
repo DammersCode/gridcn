@@ -367,6 +367,61 @@ describe("useDataGridFindReplace", () => {
     expect(harness.data().map((r) => r.name)).toEqual(["foobar one", "two", "foobar three"]);
   });
 
+  describe("a setValue that returns a promise", () => {
+    const schema = { "~standard": { version: 1 as const, vendor: "test", validate: async (value: unknown) => ({ value }) } };
+    const refusing = (patch: Partial<ColumnDef<Row, unknown>> = {}, fails = () => true): ColumnDef<Row, unknown>[] => [
+      { id: "name", header: "Name", accessorKey: "name", setValue: (row, value) => (fails() ? Promise.resolve(row) : { ...row, name: value as string }) as Row, ...patch },
+    ];
+    function channels() {
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown) => unhandled.push(reason);
+      process.on("unhandledRejection", onUnhandled);
+      return async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        process.off("unhandledRejection", onUnhandled);
+        vi.unstubAllGlobals();
+        return { reported: reportError.mock.calls.map(([error]) => String(error)), unhandled };
+      };
+    }
+
+    it("held by an async schema: Replace all reports the refusal once and writes nothing", async () => {
+      const done = channels();
+      const harness = setup({ columns: refusing({ validate: schema }) });
+      act(() => harness.findReplace().open("replace"));
+      await search("foo", "x");
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      const { reported, unhandled } = await done();
+      expect({ unhandled, reported: reported.length }).toEqual({ unhandled: [], reported: 1 });
+      expect(reported[0]).toContain('setValue of column "name" returned a promise');
+      expect(harness.data().map((r) => r.name)).toEqual(["foo one", "two", "Foo three"]);
+    });
+
+    it("after processReplace: the replace reports the refusal once and says it is cancelled", async () => {
+      const done = channels();
+      const harness = setup({ columns: refusing(), processReplace: async ({ plan }) => plan });
+      act(() => harness.findReplace().open("replace"));
+      await search("foo", "x");
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Replace cancelled"));
+      const { reported, unhandled } = await done();
+      expect({ unhandled, reported: reported.length }).toEqual({ unhandled: [], reported: 1 });
+    });
+
+    it("a Replace all that wrote nothing leaves its cells for the next Replace all", async () => {
+      const done = channels();
+      let failures = 1;
+      const harness = setup({ replaceAllLimit: 1, columns: refusing({ validate: schema }, () => failures-- > 0) });
+      act(() => harness.findReplace().open("replace"));
+      await search("foo", "foobar");
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      expect((await done()).reported).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      await waitFor(() => expect(harness.data().map((r) => r.name)).toEqual(["foobar one", "two", "Foo three"]));
+    });
+  });
+
   it("binds shift+alt+Enter to openFindReplace and mod+f to openFind", () => {
     const harness = setup();
     const { plugin } = harness.findReplace();
