@@ -1,6 +1,7 @@
 import { createWarnOnce } from "../is-dev";
 import type { ColumnPin } from "../types";
 import type { AnyColumnDef } from "../store/types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type WarnOnce = ReturnType<typeof createWarnOnce>;

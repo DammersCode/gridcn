@@ -25,6 +25,7 @@ import { requestDetailFocus } from "../store/detail-rows";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const warnedMissingTriggers = new WeakMap<object, Set<string>>();

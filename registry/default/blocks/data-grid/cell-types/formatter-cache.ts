@@ -1,4 +1,5 @@
 import { warnDev } from "../is-dev";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MAX_FORMATTERS = 1000;
