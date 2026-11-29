@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { isDev, isThenable, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type RecordSources<TData> =
   | readonly DataChange<TData>["source"][]
@@ -173,13 +175,13 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
   const readOnlyRef = useRef(false);
 
   const warnNotMounted = useCallback((method: string) => {
-    if (warnedNotMounted.current || !isDev()) return;
+    if (warnedNotMounted.current || process.env.NODE_ENV === "production") return;
     warnedNotMounted.current = true;
     console.warn(`[data-grid-history] ${method}() ran before the history plugin mounted, so it did nothing. Pass "plugin" (or "plugins" from useDataGridState) to the grid, and keep it in a plugins prop that you set after a spread.`);
   }, []);
 
   useEffect(() => {
-    if (!isDev()) return;
+    if (process.env.NODE_ENV === "production") return;
     const timer = setTimeout(() => {
       if (apiRef.current || warnedNotMounted.current) return;
       warnedNotMounted.current = true;
@@ -201,7 +203,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const { missing, hasHoles: holes } = findMissingRows(change, state.data, state.getRowId);
       // an unknown count (`null`, a cursor source) or a count above the loaded rows means `data` holds a part of the result
       const hasHoles = holes || state.totalRowCount === null || (typeof state.totalRowCount === "number" && state.totalRowCount > state.data.length);
-      if (!warnedSparseData.current && holes && missing.length > 0 && isDev()) {
+      if (!warnedSparseData.current && holes && missing.length > 0 && process.env.NODE_ENV !== "production") {
         warnedSparseData.current = true;
         console.warn(
           "[data-grid-history] undo ran over a sparse (lazy) data array: unloaded rows are holes, so an undo that needs them is blocked and keeps its entry. Use a hole-tolerant getRowId and pass a datasetKey (or call clear()) when server.refresh() replaces the rows or the dataset changes.",
@@ -370,6 +372,6 @@ function withoutPresentInserts<TData>(state: { data: readonly unknown[]; getRowI
   const present = new Set(state.data.map((row, index) => (row === undefined ? "" : state.getRowId(row, index))));
   const ops = change.ops.filter((op) => op.type !== "insert" || !present.has(op.rowId));
   if (ops.length === change.ops.length) return change;
-  if (isDev()) console.warn("[data-grid-history] record() skipped an insert of a row that data already holds. record() writes the change itself, so the call is safe, but you do not need to apply it to your own array first.");
+  if (process.env.NODE_ENV !== "production") console.warn("[data-grid-history] record() skipped an insert of a row that data already holds. record() writes the change itself, so the call is safe, but you do not need to apply it to your own array first.");
   return { ...change, ops };
 }

@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createCommentEngine, type CommentEngine } from "./comment-engine";
 import { createCommentsMount } from "./comments-mount";
 import { createCommentsOverlay } from "./comments-overlay";
 import { sameRecord } from "./comment-state";
 import { commentMenuItems, createMenuItemsResolver } from "./menu-items";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const RENDER_OPTION_KEYS = ["hideResolved", "labels", "className", "allowWhenReadOnly", "readOnly", "enableResolve", "enableEdit", "enableDelete", "canEdit", "canDelete", "canResolve", "canCreate", "fetchComments"] as const;
 
@@ -37,7 +38,7 @@ function readFunctionSeed(seed: UseDataGridCommentsOptions["defaultComments"]): 
   try {
     return seed();
   } catch (error) {
-    if (isDev()) console.warn(`[data-grid-comments] defaultComments threw, so the comments start empty: ${String(error)}`);
+    if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-comments] defaultComments threw, so the comments start empty: ${String(error)}`);
     return undefined;
   }
 }

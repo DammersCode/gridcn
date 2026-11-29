@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { applyChangeWith, holeRowId, isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { applyChangeWith, holeRowId } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isGroupsAnswer } from "./group-pages";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
 import { readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, type ServerRowsAnswer, type ServerRowsRequest, type WithRowId } from "./read-answer";
@@ -109,6 +109,7 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
 };
 
 import type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
+declare const process: { env: { NODE_ENV?: string | undefined } };
 export type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScrollResult } from "./scroll-types";
 
 /** Scroll mode of `useDataGridServerRows`: random access over a counted result, or a sequential chain of blocks. */
@@ -142,9 +143,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
 
   const warn = useCallback(
     (kind: string, message: string) => {
-      const core = getCore();
-      if (!isDev() || core.warned.has(kind)) return;
-      core.warned.add(kind);
+      if (process.env.NODE_ENV === "production" || getCore().warned.has(kind)) return;
+      getCore().warned.add(kind);
       console.warn(`[data-grid-server] ${message}`);
     },
     [getCore],
@@ -153,7 +153,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const overscanOf = useCallback(() => positiveInteger(live.current.options.overscan, DEFAULT_OVERSCAN, 0), []);
   const limits = useCallback((): FetchLimits => {
     const read = readFetchLimits(blockSize(), live.current.options);
-    if (read.maxLoadedRowsInvalid) warn("maxLoadedRows", `maxLoadedRows must be a number of rows or Infinity, so the hook uses ${DEFAULT_MAX_LOADED_ROWS}`);
+    if (process.env.NODE_ENV !== "production" && read.maxLoadedRowsInvalid) warn("maxLoadedRows", `maxLoadedRows must be a number of rows or Infinity, so the hook uses ${DEFAULT_MAX_LOADED_ROWS}`);
     return read;
   }, [blockSize, warn]);
   const seeding = useRef(false);
@@ -397,7 +397,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
         return;
       }
       if (live.current.options.source === "random" && typeof read.totalRowCount !== "number") {
-        warn("random-count", 'source is "random" but fetchRows answered without a totalRowCount; the rows end at this block. Answer the count with every block');
+        if (process.env.NODE_ENV !== "production") warn("random-count", 'source is "random" but fetchRows answered without a totalRowCount; the rows end at this block. Answer the count with every block');
       }
       const first = !core.ready;
       const nextCount = typeof read.totalRowCount === "number" ? read.totalRowCount : (core.count ?? range.start + read.rows.length);
@@ -440,7 +440,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       const expected = Math.min(range.end, nextCount) - range.start;
       const written = Math.max(0, Math.min(read.rows.length, expected));
       if (read.rows.length < expected) {
-        warn("short", `fetchRows returned ${read.rows.length} rows for rows [${range.start}, ${Math.min(range.end, nextCount)}); only those rows count as loaded and the rest stay unloaded`);
+        if (process.env.NODE_ENV !== "production") warn("short", `fetchRows returned ${read.rows.length} rows for rows [${range.start}, ${Math.min(range.end, nextCount)}); only those rows count as loaded and the rest stay unloaded`);
       }
       for (const [key, failure] of core.failed) {
         if (failure.range.start < range.start + written && range.start < failure.range.end) core.failed.delete(key);
@@ -708,7 +708,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     if (seeded !== null && seeded.specKey !== specKey) seedRef.current = null;
     if (seedRef.current !== null) {
       const { answer, cut } = seedRef.current;
-      if (cut) warn("seed-long", `initialAnswer holds more than blockSize (${blockSize()}) rows; only the first block is used`);
+      if (process.env.NODE_ENV !== "production" && cut) warn("seed-long", `initialAnswer holds more than blockSize (${blockSize()}) rows; only the first block is used`);
       seeding.current = true;
       land({ start: 0, end: blockSize() }, answer, undefined, { ids: savingRows(), mark: saveMark() });
       seeding.current = false;
@@ -811,7 +811,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   }, [getCore, blockSize, overscanOf]);
   const canRunTimed = useCallback(() => {
     const ok = canRevalidate();
-    if (!ok) warn("revalidate-skipped", "a timed refresh was skipped because the rendered rows of a sequential source end beyond 10 blocks; call refresh() yourself, and read canRevalidate() to know when it applies");
+    if (process.env.NODE_ENV !== "production" && !ok) warn("revalidate-skipped", "a timed refresh was skipped because the rendered rows of a sequential source end beyond 10 blocks; call refresh() yourself, and read canRevalidate() to know when it applies");
     return ok;
   }, [canRevalidate, warn]);
   const { request: requestReshape, cancel: cancelReshape } = useReshape({ delay: options.reshapeDelayMs, ordered: spec.sorts.length + spec.filters.length > 0, run: () => refreshRef.current("refresh"), busy: loading, canRun: canRunTimed, resetKey: specKey, warn });
@@ -933,7 +933,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
         });
       } else {
         setRows((prev) => {
-          if (isDev() && !core.warned.has("dropped")) warnDroppedEdit(prev, change, live.current.options.getRowId, warn);
+          if (process.env.NODE_ENV !== "production" && !core.warned.has("dropped")) warnDroppedEdit(prev, change, live.current.options.getRowId, warn);
           return replay(prev);
         });
         if (core.kind === "sequence") followRowOperations(change);

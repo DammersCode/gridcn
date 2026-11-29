@@ -1,9 +1,10 @@
 import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../types";
 import { groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
-import { isDev } from "../is-dev";
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * Read-only accessor the view-index builder uses to reach cell data without
@@ -66,7 +67,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
   }
   const compare = accessor.filterCompare?.(filter.columnId);
   const customMatch = accessor.customFilterMatch?.(filter.columnId, filter.operator);
-  if (!customMatch && !isBuiltInOperator(filter.operator) && isDev()) {
+  if (!customMatch && !isBuiltInOperator(filter.operator) && process.env.NODE_ENV !== "production") {
     const key = `${filter.columnId}:${filter.operator}`;
     if (!warnedUnwiredOperators.has(key) && warnedUnwiredOperators.size < MAX_WARNED_OPERATORS) {
       warnedUnwiredOperators.add(key);

@@ -11,6 +11,8 @@ import { sampleDiffers } from "./row-samples";
 import { treeRowLabel } from "./tree-label";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
 import { dataIndexAt } from "./view-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export const DEFAULT_DETAIL_HEIGHT_PX = 240;
 const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
@@ -51,8 +53,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   let stale = true;
   /** Row ids an id swap replaced since the last read: old id to new id. */
   const renames = new Map<string, string>();
-  const onCut = () => warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE);
-  const onFull = () => warnOnce("detail expanded full", () => DETAIL_EXPANDED_FULL_MESSAGE);
+  const onCut = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE); };
+  const onFull = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded full", () => DETAIL_EXPANDED_FULL_MESSAGE); };
 
   const hasOf = (row: unknown): boolean => {
     if (row === undefined) return false;
@@ -60,7 +62,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     try {
       return has(row);
     } catch (error) {
-      warnOnce("has detail threw", () => `hasDetail threw, so the row has no detail row. Catch the error inside hasDetail and return false for a row without a detail row: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") warnOnce("has detail threw", () => `hasDetail threw, so the row has no detail row. Catch the error inside hasDetail and return false for a row without a detail row: ${toSafeText(error)}`);
       return false;
     }
   };
@@ -71,11 +73,11 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     try {
       if (typeof height === "function") raw = height(row, index);
     } catch (error) {
-      warnOnce("detail height threw", () => `detailHeight threw for data row ${index}, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") warnOnce("detail height threw", () => `detailHeight threw for data row ${index}, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Catch the error inside detailHeight and return a height for every row that has a detail row: ${toSafeText(error)}`);
       return DEFAULT_DETAIL_HEIGHT_PX;
     }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));
-    warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1 for every row that has a detail row.`);
+    if (process.env.NODE_ENV !== "production") warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1 for every row that has a detail row.`);
     return DEFAULT_DETAIL_HEIGHT_PX;
   };
 

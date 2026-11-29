@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, typ
 import { Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, isDev, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +23,8 @@ import { importErrorKey, useDataGridImportPreview, type ImportTargetColumn, type
 import type { CheckImport, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 import { resolveImportLimits, type CsvDelimiter, type ImportCsvEncoding, type ImportLimits } from "./parse-import-file";
 import { acceptedTypeNames, Dropzone, DropzoneEmptyState, type DropzoneAccept, type DropzoneRejection } from "@/registry/default/blocks/dropzone/dropzone";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Accepted import file types, shared by the file input and the {@link Dropzone}. */
 const IMPORT_ACCEPT: DropzoneAccept = {
@@ -241,7 +243,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       const state = storeApi.getState();
       const block = appendBlockOf(state) ?? (hasUnloadedRows(state.data) ? "importNeedsOnImport" : null);
       if (block) {
-        if (block === "importNeedsOnImport" && isDev() && !warnedMissingOnImportRef.current) {
+        if (block === "importNeedsOnImport" && process.env.NODE_ENV !== "production" && !warnedMissingOnImportRef.current) {
           warnedMissingOnImportRef.current = true;
           console.warn("[data-grid-io] this grid holds a window of its result; pass onImport to send the rows to your server");
         }
@@ -294,9 +296,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
               try {
                 onImportError(error);
               } catch (callbackError) {
-                if (isDev()) console.warn("[data-grid-io] onImportError threw", callbackError);
+                if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImportError threw", callbackError);
               }
-            } else if (isDev() && onImport) console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
+            } else if (process.env.NODE_ENV !== "production" && onImport) console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
           },
         );
     },

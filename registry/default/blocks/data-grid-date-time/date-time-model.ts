@@ -1,5 +1,7 @@
-import { isDev, toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { instantOfWall, pad, startOfDay, wallMs, wallPartsOf, type WallTime } from "./zoned-time";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export type DateTimeLabels = {
   /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
@@ -150,7 +152,7 @@ export function cachedFormatter(locale: string, timeZone: string, format: Intl.D
   try {
     formatter = new Intl.DateTimeFormat(locale, { ...format, timeZone });
   } catch (error) {
-    if (isDev() && warned.size < MAX_WARNINGS && !warned.has(key)) {
+    if (process.env.NODE_ENV !== "production" && warned.size < MAX_WARNINGS && !warned.has(key)) {
       warned.add(key);
       console.warn(`[data-grid-date-time] invalid timeZone, locale, or displayFormat, showing the ISO text: ${error instanceof Error ? error.message : String(error)}`);
     }

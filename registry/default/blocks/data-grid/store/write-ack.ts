@@ -1,6 +1,8 @@
 import type { DataChange, DataOp } from "../types";
 import type { DataGridActions } from "./types";
 import { isThenable } from "./async-gate";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** One refusal in a {@link SaveAck}: the row the server refused, and optionally one of its columns. */
 export type SaveRejection<TData = unknown> = {
@@ -99,7 +101,7 @@ export const MAX_WRITE_REJECTIONS = 10_000;
 export function readRejections(change: DataChange<unknown>, ack: SaveAck, error: unknown, failed: boolean, warn?: (key: string, message: string) => void): SaveRejection[] {
   const rejected = ack?.rejected;
   if (!failed && Array.isArray(rejected) && rejected.length > MAX_WRITE_REJECTIONS) {
-    warn?.("rejection bound", `an onSave answer listed more than ${MAX_WRITE_REJECTIONS} rejections, so the grid refuses every row of that change. Send at most ${MAX_WRITE_REJECTIONS} rejections, or reject with an error`);
+    if (process.env.NODE_ENV !== "production") warn?.("rejection bound", `an onSave answer listed more than ${MAX_WRITE_REJECTIONS} rejections, so the grid refuses every row of that change. Send at most ${MAX_WRITE_REJECTIONS} rejections, or reject with an error`);
     return readRejections(change, undefined, undefined, true);
   }
   if (failed) {

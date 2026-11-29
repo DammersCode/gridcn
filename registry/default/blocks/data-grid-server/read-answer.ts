@@ -1,6 +1,8 @@
 import type { RowRange, ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupPathSegment } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Largest row count the server contract accepts; a bigger count clamps to it. */
 export const MAX_ROW_COUNT = 10_000_000;
@@ -83,12 +85,12 @@ export function readAnswer<TData, TCursor = never>(
   const limit = range.end - range.start;
   let rows: (TData | undefined)[] = raw.rows;
   if (rows.length > limit) {
-    warn("long", `fetchRows returned ${rows.length} rows for a request of ${limit}; only the first ${limit} are used`);
+    if (process.env.NODE_ENV !== "production") warn("long", `fetchRows returned ${rows.length} rows for a request of ${limit}; only the first ${limit} are used`);
     rows = rows.slice(0, limit);
   }
   const legacy = raw as { total?: unknown; hasNextPage?: unknown };
   if (("total" in legacy && !("totalRowCount" in raw)) || "hasNextPage" in legacy) {
-    warn("legacy", "the answer of fetchRows uses `total` or `hasNextPage`; rename them to `totalRowCount` and `hasMore`");
+    if (process.env.NODE_ENV !== "production") warn("legacy", "the answer of fetchRows uses `total` or `hasNextPage`; rename them to `totalRowCount` and `hasMore`");
   }
   let totalRowCount: number | null | undefined;
   if (raw.totalRowCount === undefined) totalRowCount = undefined;
@@ -98,7 +100,7 @@ export function readAnswer<TData, TCursor = never>(
     if (totalRowCount !== raw.totalRowCount) warn("count", `totalRowCount ${raw.totalRowCount} is above ${MAX_ROW_COUNT}; using ${MAX_ROW_COUNT}`);
   } else {
     totalRowCount = null;
-    warn("count", "totalRowCount must be a non-negative integer or null; treating the count as unknown");
+    if (process.env.NODE_ENV !== "production") warn("count", "totalRowCount must be a non-negative integer or null; treating the count as unknown");
   }
   const full = rows.length === limit;
   if (idOf) rows = firstCopies(rows as TData[], idOf, range.start, warn);
@@ -124,7 +126,7 @@ function firstCopies<TData>(rows: TData[], idOf: (row: TData, index: number) => 
     seen.add(id);
     return row;
   });
-  if (repeated) warn("duplicate", "fetchRows returned a duplicate row id; only the first row of each id is used, so make the sort total (add the row id as a last sort key)");
+  if (process.env.NODE_ENV !== "production" && repeated) warn("duplicate", "fetchRows returned a duplicate row id; only the first row of each id is used, so make the sort total (add the row id as a last sort key)");
   return kept;
 }
 

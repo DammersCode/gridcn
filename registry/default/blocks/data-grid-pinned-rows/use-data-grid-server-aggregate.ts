@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { serverSpecKey, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev, isThenable, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Longest text a server value keeps: longer text is cut, and a longer decimal string drops, because a cut changes its value. */
 const MAX_SERVER_AGGREGATE_TEXT = 1024;
@@ -130,7 +132,7 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
   const hasValues = useRef(false);
   const warned = useRef(false);
   const warnDropped = useCallback((id: string) => {
-    if (!isDev() || warned.current) return;
+    if (process.env.NODE_ENV === "production" || warned.current) return;
     warned.current = true;
     console.warn(`[data-grid-pinned-rows] useDataGridServerAggregate dropped the value of column "${id}": only text, finite numbers, booleans, and null are shown.`);
   }, []);

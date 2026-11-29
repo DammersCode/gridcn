@@ -7,6 +7,8 @@ import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { viewRowOfSurvivingParent } from "./view-shape";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The row channel and the rebuilt view it moves into; `sameRecords` keeps data indices as identity. */
 export type CarryRowsInput = {
@@ -108,10 +110,10 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       windowMode: windowModeActive(s),
       allMatching: s.allMatching,
     });
-    if (carried.lazy) warnHiddenCheckedIgnored("while the grid holds unloaded rows (a lazy source)");
+    if (process.env.NODE_ENV !== "production" && carried.lazy) warnHiddenCheckedIgnored("while the grid holds unloaded rows (a lazy source)");
     if (carried.capped && !warnedHiddenCheckedCap) {
       warnedHiddenCheckedCap = true;
-      warnDev(
+      if (process.env.NODE_ENV !== "production") warnDev(
         s.allMatching && !carried.allMatching
           ? `select all matching is cleared: more than ${MAX_HIDDEN_CHECKED_ROWS} rows were excluded`
           : `remembered checked rows are capped at ${MAX_HIDDEN_CHECKED_ROWS}; the rest are dropped`,

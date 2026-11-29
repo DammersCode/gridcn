@@ -1,5 +1,4 @@
 import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
-import { isDev } from "./is-dev";
 import { QueryError } from "./errors";
 import { type QueryLimits, resolveLimits } from "./limits";
 import { isSubMillisecond } from "./operands";
@@ -12,6 +11,8 @@ import { type RowScope, rowScopePredicate } from "./row-scope";
 import { serializeRow, serializeValue } from "./serialize-row";
 import { toSafeText } from "./safe-text";
 import { type SaveAnswer, type ValidatedChange, type WriteCounts, saveAnswer, validateChange } from "./validate-change";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Largest row count an answer carries; the grid clamps to the same bound. */
 export const MAX_TOTAL_ROW_COUNT = 10_000_000;
@@ -245,7 +246,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   const keyTextAlias = keyTextAliases(columns);
   // `required` refuses blank writes and promises no NOT NULL, so only the primary key drops the NULL branch.
   const nonNull = (column: PlanColumn): boolean => column.primaryKey;
-  if (isDev() && !map.visible.some((column) => column.searchable)) {
+  if (process.env.NODE_ENV !== "production" && !map.visible.some((column) => column.searchable)) {
     console.warn("gridcn query layer: no column sets `searchable`, so quick search matches every row.");
   }
   const internal = new WeakMap<object, RowsPlan>();

@@ -10,6 +10,8 @@ import type {
   ResolvedPlugins,
   PluginDataChangeObserver,
 } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The shared empty identity: a grid with no plugins never allocates a fresh resolved object per config sync. */
 export const EMPTY_PLUGINS: ResolvedPlugins = {
@@ -64,7 +66,7 @@ export function claimPluginAttachments(
   const kept: DataGridPlugin[] = [];
   for (const plugin of list) {
     if (ownedByAnotherStore(plugin, store)) {
-      warn(
+      if (process.env.NODE_ENV !== "production") warn(
         `attach:${plugin.name}`,
         `plugin "${plugin.name}" is already attached to another grid; a plugin instance attaches to one grid — pass a fresh plugin object (the add-on hook's result) to each grid`,
       );
@@ -94,10 +96,10 @@ export function warnPluginComponentRemounts(
     const prev = oldList.find((p) => p.name === next.name);
     if (!prev) continue;
     if (prev.Overlay !== undefined && prev.Overlay !== next.Overlay) {
-      warn(`remount-overlay:${next.name}`, `plugin "${next.name}"'s Overlay component identity changed; the overlay remounts and loses its state`);
+      if (process.env.NODE_ENV !== "production") warn(`remount-overlay:${next.name}`, `plugin "${next.name}"'s Overlay component identity changed; the overlay remounts and loses its state`);
     }
     if (prev.Mount !== undefined && prev.Mount !== next.Mount) {
-      warn(`remount-mount:${next.name}`, `plugin "${next.name}"'s Mount component identity changed; the mount remounts and loses its state`);
+      if (process.env.NODE_ENV !== "production") warn(`remount-mount:${next.name}`, `plugin "${next.name}"'s Mount component identity changed; the mount remounts and loses its state`);
     }
   }
 }
@@ -114,7 +116,7 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   const unique: DataGridPlugin[] = [];
   for (const plugin of list) {
     if (seen.has(plugin.name)) {
-      warn(
+      if (process.env.NODE_ENV !== "production") warn(
         `name:${plugin.name}`,
         `two plugins named "${plugin.name}"; the later one is ignored — the name is the plugin's React key and its identity`,
       );
@@ -171,7 +173,7 @@ export function mergePluginCommands(
     if (!plugin.commands) continue;
     for (const [name, command] of Object.entries(plugin.commands)) {
       if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
-        warn(
+        if (process.env.NODE_ENV !== "production") warn(
           `cmd-builtin:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s command "${name}" names a built-in action and is dropped — plugins cannot replace core behavior`,
         );
@@ -179,7 +181,7 @@ export function mergePluginCommands(
       }
       const prior = sourceOf[name];
       if (prior !== undefined) {
-        warn(`cmd-conflict:${name}:${prior}:${plugin.name}`, `plugins "${prior}" and "${plugin.name}" both define command "${name}"; the first plugin keeps it and the later command is dropped`);
+        if (process.env.NODE_ENV !== "production") warn(`cmd-conflict:${name}:${prior}:${plugin.name}`, `plugins "${prior}" and "${plugin.name}" both define command "${name}"; the first plugin keeps it and the later command is dropped`);
         continue;
       }
       merged[name] = command;
@@ -224,14 +226,14 @@ export function mergePluginKeymaps(
     const entries = { ...commandKeys(plugin.commands), ...plugin.keymap };
     for (const [name, bindings] of Object.entries(entries)) {
       if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
-        warn(
+        if (process.env.NODE_ENV !== "production") warn(
           `keymap-unpluggable:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s keymap binds "${name}", which is a built-in action; the entry is dropped — a plugin keymap binds the plugin's own commands`,
         );
         continue;
       }
       if (!plugin.commands || !(name in plugin.commands)) {
-        warn(
+        if (process.env.NODE_ENV !== "production") warn(
           `keymap-unknown:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s keymap binds "${name}" but the plugin defines no such command; the entry is dropped — a plugin keymap binds the plugin's own commands only`,
         );
@@ -247,7 +249,7 @@ export function mergePluginKeymaps(
       }
       const kept = given.filter((binding) => !taken.has(bindingSignature(binding)));
       if (kept.length < given.length) {
-        warn(
+        if (process.env.NODE_ENV !== "production") warn(
           `keymap-collide:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s binding for "${name}" repeats a key that another action, the default keymap, or the consumer's keymap already binds; the colliding binding is dropped`,
         );
@@ -257,7 +259,7 @@ export function mergePluginKeymaps(
         const keptSignatures = new Set(kept.map((binding) => bindingSignature(binding)));
         const searchKeys = merged.focusSearch.filter((binding) => !keptSignatures.has(bindingSignature(binding)));
         if (searchKeys.length < merged.focusSearch.length && plugin.name !== FIND_REPLACE_PLUGIN) {
-          warn(
+          if (process.env.NODE_ENV !== "production") warn(
             `keymap-search:${plugin.name}:${name}`,
             `plugin "${plugin.name}"'s binding for "${name}" takes the focusSearch key, so the key no longer focuses the toolbar search; set keymap.focusSearch to keep a search key or to [] to hand the key over`,
           );

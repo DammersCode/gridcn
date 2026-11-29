@@ -1,6 +1,7 @@
 import { type Column, type Table, getTableColumns } from "drizzle-orm";
 import { type ColumnMap, type ColumnSpec, defineColumnMap } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { isDev } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export type ColumnsFromDrizzleTableOptions<Id extends string> = {
   /** The columns the client may see, by the table's property names. Required: no helper maps a whole table. */
@@ -45,7 +46,7 @@ function specFor(id: string, column: Column): ColumnSpec {
       return { ...base, type: "text" };
     }
     default:
-      if (isDev()) console.warn(`gridcn query layer: column "${id}" has the type ${columnType}, which the column map reads as text. Override it if that is wrong.`);
+      if (process.env.NODE_ENV !== "production") console.warn(`gridcn query layer: column "${id}" has the type ${columnType}, which the column map reads as text. Override it if that is wrong.`);
       return { ...base, type: "text" };
   }
 }

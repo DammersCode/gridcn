@@ -85,13 +85,14 @@ A direct write waits for an async Standard Schema:
 | <span id="controlled-data-late-echo" />An `onDataChange` that skips its setter for a write that lands before the previous write renders | The grid drops the skipped write at the next render | The grid keeps the skipped write, and the next write that the app takes carries it | To refuse a write, set a new array, such as a copy of your current rows. |
 | <span id="server-rows-replaced-row" />A user change in `useDataGridServerRows` on a row that a page or a block replaced after the change was made | The hook writes the whole row the change was made on | The hook writes only the cells of the change onto the newer row. A change whose cells do not rebuild its row from `prev` writes its whole row. | Nothing to change in the grid. A save that writes `op.row` writes the older row: write `op.cells` for an update that lists them. |
 
-## Column widths [#column-widths]
+## Column widths and builds [#column-widths]
 
-Flex widths round in another way:
+Flex widths round in another way, and the bundler has one new requirement:
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
 | <span id="flex-width-rounding" />The spare pixel where the free width of flex columns does not divide evenly | Goes to the columns with the largest remainder | Follows the column edges, which stay within half a pixel of the exact share | Update a test or a visual snapshot of exact column widths. |
+| <span id="node-env-required" />A build that does not replace `process.env.NODE_ENV` and has no `process` global | The grid shows its development warnings | The grid throws on mount | Let the bundler replace `process.env.NODE_ENV`, as React needs too. Next.js and Vite do. |
 
 ## Related
 

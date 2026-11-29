@@ -6,7 +6,6 @@ import {
   applyInlineScrollDelta,
   combineRects,
   isColumnReadOnly,
-  isDev,
   isThenable,
   toSafeText,
   inlineAutoScrollStep,
@@ -36,6 +35,8 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const rowsOf = (rect: GridRect) => Array.from({ length: rect.height }, (_, i) => ({ viewRowIndex: rect.y + i }));
 
@@ -216,7 +217,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
     }
     return { viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" };
   });
-  if (skippedHoleRows > 0 && isDev()) {
+  if (skippedHoleRows > 0 && process.env.NODE_ENV !== "production") {
     console.warn(
       `[data-grid-fill] the fill target skipped ${skippedHoleRows} unloaded row(s) (lazy grid): unloaded cells are never filled and the selection still expands over them. Fill over a lazy grid covers loaded rows only.`,
     );
@@ -405,7 +406,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {
-          if (settle() && isDev()) console.warn(`[data-grid] processFill rejected, so the fill is cancelled: ${toSafeText(error)}`);
+          if (settle() && process.env.NODE_ENV !== "production") console.warn(`[data-grid] processFill rejected, so the fill is cancelled: ${toSafeText(error)}`);
         },
       );
     },

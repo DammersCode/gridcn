@@ -1,8 +1,10 @@
 import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
-import { createWarnOnce, isDev, isThenable, parseWithHook, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { createWarnOnce, isThenable, parseWithHook, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { cellOriginOf } from "./cell-origin";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** One import-column -> grid-column mapping entry; `null` skips the import column. */
 export type ImportColumnMapping = { importColumnIndex: number; gridColumnId: string | null };
@@ -180,7 +182,7 @@ function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImporte
       seenColumns.add(m.gridColumnId);
       return true;
     }
-    if (isDev() && !warnedColumns.has(m.gridColumnId)) {
+    if (process.env.NODE_ENV !== "production" && !warnedColumns.has(m.gridColumnId)) {
       warnedColumns.add(m.gridColumnId);
       console.warn(`[data-grid-io] buildImportedRows: grid column "${m.gridColumnId}" is mapped by more than one import column - the first mapping wins`);
     }

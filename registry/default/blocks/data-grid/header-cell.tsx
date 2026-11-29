@@ -19,6 +19,8 @@ import { columnHeaderText, columnLabelText as headerLabelText } from "./columns/
 import { gridAttrSelector } from "./data-attributes";
 import { isPivotColumn } from "./store/pivot-view";
 import { fromInteractiveContent } from "./interaction/event-ownership";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const POPUP_SELECTOR = `${gridAttrSelector("headerMenuPopup")}, ${gridAttrSelector("headerFilterPopup")}`;
 
@@ -166,7 +168,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
 
   const unnamedNodeHeader = typeof column.header !== "string" && column.headerText === undefined && !columnHeaderText(column);
   useEffect(() => {
-    if (unnamedNodeHeader) warnDev(`column "${column.id}" has a node header with no plain text; set headerText so menus, export, and assistive technology can name it`);
+    if (process.env.NODE_ENV !== "production" && unnamedNodeHeader) warnDev(`column "${column.id}" has a node header with no plain text; set headerText so menus, export, and assistive technology can name it`);
   }, [unnamedNodeHeader, column.id]);
   const sorted = sortState.some((sort) => sort.columnId === column.id);
   const defaultContent = (

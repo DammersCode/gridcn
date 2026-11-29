@@ -1,4 +1,4 @@
-import { isDev, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   cellComments,
@@ -31,6 +31,8 @@ import type {
   UseDataGridCommentsOptions,
 } from "./types";
 import { cleanText, isSafeId, parseSaveAnswer, resolveBounds, validateAuthor, validateChange, type Bounds } from "./validate";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MAX_BUSY_ROWS = 10_000;
 const EXPIRE_INTERVAL_MS = 60_000;
@@ -111,7 +113,7 @@ export type EngineConfig = {
 function createWarnOnce(): (key: string, message: string) => void {
   const warned = new Set<string>();
   return (key, message) => {
-    if (!isDev() || warned.has(key)) return;
+    if (process.env.NODE_ENV === "production" || warned.has(key)) return;
     warned.add(key);
     console.warn(`[data-grid-comments] ${message}`);
   };
@@ -119,7 +121,7 @@ function createWarnOnce(): (key: string, message: string) => void {
 
 function callSafely(fn: () => unknown): void {
   const report = (error: unknown) => {
-    if (isDev()) console.error("[data-grid-comments] a callback threw", error);
+    if (process.env.NODE_ENV !== "production") console.error("[data-grid-comments] a callback threw", error);
   };
   try {
     const result = fn();
@@ -231,7 +233,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       core.propRaw = new Map();
       core.rawOf = new Map();
     }
-    if (core.dropped > 0) warnOnce("seed-dropped", `${core.dropped} seed record(s) were dropped (invalid or over a bound)`);
+    if (process.env.NODE_ENV !== "production" && core.dropped > 0) warnOnce("seed-dropped", `${core.dropped} seed record(s) were dropped (invalid or over a bound)`);
   }
   if (config.initialComments) applySeed(config.initialComments);
 
@@ -271,7 +273,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     if (user === undefined) return { kind: "anonymous" };
     const valid = validateAuthor(user);
     if (valid) return { kind: "user", user: valid };
-    warnOnce("invalid-user", "`currentUser` is present but invalid (`id` must be 1..128 characters without control characters); every comment write is refused");
+    if (process.env.NODE_ENV !== "production") warnOnce("invalid-user", "`currentUser` is present but invalid (`id` must be 1..128 characters without control characters); every comment write is refused");
     return { kind: "invalid" };
   }
 
@@ -543,7 +545,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
         if (change) valid.push({ index, change });
         else invalid.push(index);
       });
-      if (invalid.length > 0) warnOnce("remote-invalid", `${invalid.length} remote change(s) were dropped (invalid)`);
+      if (process.env.NODE_ENV !== "production" && invalid.length > 0) warnOnce("remote-invalid", `${invalid.length} remote change(s) were dropped (invalid)`);
       const result = dispatch({ type: "remote", changes: valid, invalid, truncated: Math.max(0, list.length - batch.length), now: now() });
       return result.verdict as ApplyRemoteVerdict;
     },
@@ -563,7 +565,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     syncProp(next) {
       refreshBounds();
       dispatch({ type: "propChange", next, now: now() });
-      if (core.dropped > 0) warnOnce("prop-dropped", `${core.dropped} record(s) of the comments prop were dropped (invalid or over a bound)`);
+      if (process.env.NODE_ENV !== "production" && core.dropped > 0) warnOnce("prop-dropped", `${core.dropped} record(s) of the comments prop were dropped (invalid or over a bound)`);
     },
     create: (input) => execute({ action: "create", rowId: input.rowId, columnId: input.columnId, text: input.text }),
     edit: (id, text, base) => {

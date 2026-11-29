@@ -32,7 +32,6 @@ import {
   type GateAbortReason,
   type GateRun,
   isComposingKey,
-  isDev,
   useDataGridInputDebounce,
   useDataGridInstanceId,
   useDataGridGateTracker,
@@ -48,6 +47,8 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useFindResultWalk } from "./use-find-result-walk";
 import { MAX_REPLACE_INPUT_LENGTH, parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplaceOptions, type ReplacePlan } from "./plan-replace";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export type PanelStore = {
   getOptions(): PanelOptions;
@@ -380,7 +381,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
             return;
           }
           if (!isUsablePlan(result, limit)) {
-            if (isDev()) console.warn("[data-grid-find-replace] processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled");
+            if (process.env.NODE_ENV !== "production") console.warn("[data-grid-find-replace] processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled");
             setStatus({ kind: "cancelled" });
             return;
           }
@@ -398,7 +399,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
         (error: unknown) => {
           gates.settle(hookRun);
           if (!current()) return;
-          if (isDev()) console.warn("[data-grid-find-replace] processReplace threw; the replace is cancelled", error);
+          if (process.env.NODE_ENV !== "production") console.warn("[data-grid-find-replace] processReplace threw; the replace is cancelled", error);
           setStatus({ kind: "cancelled" });
         },
       );

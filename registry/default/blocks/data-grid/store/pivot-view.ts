@@ -3,11 +3,12 @@ import { toSafeText } from "../cell-types/safe-text";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
 import type { CellType } from "../types";
 import type { GroupLayout, GroupNode, ServerGroupLayout, ServerPivotLayout } from "../group-types";
-import { isDev } from "../is-dev";
 import type { DataGridPivotLabels } from "../labels";
 import { buildPivotColumns, type PivotColumnDef } from "../pivot-columns";
 import type { AnyColumnDef } from "./types";
 import { groupIndexAt, groupLayoutOfView } from "./view-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The generated columns of the held set and their header groups. Present only under pivot. */
 export type PivotView = {
@@ -182,7 +183,7 @@ export function withoutGeneratedWidths(widths: Record<string, number>, columns: 
 export function createPrefixClashReporter(): (ids: readonly string[]) => void {
   let reported = false;
   return (ids) => {
-    if (reported || !isDev()) return;
+    if (reported || process.env.NODE_ENV === "production") return;
     reported = true;
     console.error(`[data-grid] under pivot, the ids ${ids.slice(0, 5).map((id) => `"${id}"`).join(", ")} start with "__pivot:" or "__pivotgroup:", which generated columns own, so the grid drops them; rename them`);
   };

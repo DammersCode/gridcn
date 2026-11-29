@@ -3,7 +3,6 @@
 import { useCallback, useEffect, type RefObject } from "react";
 import type { ViewCoord, GridRect } from "../types";
 import { getCellValue } from "../columns/column-helpers";
-import { isDev } from "../is-dev";
 import { forEachMember, runsLength } from "../selection/compact-selection";
 import { gridAttrSelector } from "../data-attributes";
 import { isOwnEvent } from "../interaction/event-ownership";
@@ -26,6 +25,8 @@ import { parseWithHook, safeFromText, settleHookFailure } from "../cell-types/sa
 import { candidateRowIds, reresolveBulkWrites, snapshotBulkBatch, useBulkGeneration, type BulkGeneration } from "../validation/bulk-generation";
 import { dataIndexAt } from "../store/view-rows";
 import { pivotCellText } from "../store/pivot-view";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Options for {@link useGridClipboard}. */
 export type UseGridClipboardOptions = {
@@ -116,7 +117,7 @@ function serializeDisjointRows(s: DataGridStoreState, rows: readonly RowRun[], c
   const maxRows = cols.length === 0 ? total : Math.max(1, Math.floor(MAX_COPY_CELLS / cols.length));
   const rowCount = Math.min(total, maxRows);
   // A truncated copy warns in development, as the paste cap does in runPaste.
-  if (rowCount < total && isDev()) {
+  if (rowCount < total && process.env.NODE_ENV !== "production") {
     console.warn(`[data-grid] copy truncated to ${rowCount} of ${total} rows (MAX_COPY_CELLS)`);
   }
 
@@ -161,7 +162,7 @@ function allViewRows(s: DataGridStoreState): readonly RowRun[] {
 export function serializeCopyScope(s: DataGridStoreState, scope: CopyScope): string[][] {
   if (scope.kind === "rect") {
     const maxRows = Math.max(1, Math.floor(MAX_COPY_CELLS / Math.max(1, scope.rect.width)));
-    if (scope.rect.height > maxRows && isDev()) {
+    if (scope.rect.height > maxRows && process.env.NODE_ENV !== "production") {
       console.warn(`[data-grid] copy truncated to ${maxRows} of ${scope.rect.height} rows (MAX_COPY_CELLS)`);
     }
     return serializeRect(s, { ...scope.rect, height: Math.min(scope.rect.height, maxRows) });
@@ -392,12 +393,12 @@ function applyParsedPaste(
         if (!now) return;
         runPaste(current, actions, final, now, latch, guard, storeApi, token);
       } catch (error) {
-        latch.warnOnce("threw", () => `processCellFromClipboard threw, so the paste is cancelled: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") latch.warnOnce("threw", () => `processCellFromClipboard threw, so the paste is cancelled: ${toSafeText(error)}`);
       }
     },
     (error: unknown) => {
       if (!finish()) return;
-      latch.warnOnce("rejected", () => `processPaste rejected, so the paste is cancelled: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") latch.warnOnce("rejected", () => `processPaste rejected, so the paste is cancelled: ${toSafeText(error)}`);
     },
   );
   return true;
@@ -464,7 +465,7 @@ function runPaste(
 
   // Cap AFTER processPaste so a consumer hook cannot re-expand a truncated grid past the bound.
   const cappedCells = truncatePasteGrid(finalCells, MAX_PASTE_CELLS);
-  if (cappedCells.length < finalCells.length && isDev()) {
+  if (cappedCells.length < finalCells.length && process.env.NODE_ENV !== "production") {
     console.warn(`[data-grid] paste truncated to ${cappedCells.length} of ${finalCells.length} rows (MAX_PASTE_CELLS)`);
   }
 
@@ -501,7 +502,7 @@ function runPaste(
       },
       (error: unknown) => {
         if (!finish()) return;
-        latch.warnOnce("cell rejected", () => `processCellFromClipboard rejected, so the paste is cancelled: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") latch.warnOnce("cell rejected", () => `processCellFromClipboard rejected, so the paste is cancelled: ${toSafeText(error)}`);
       },
     );
     return true;
@@ -550,7 +551,7 @@ function holdForTexts(
     },
     (error: unknown) => {
       if (!finish()) return;
-      latch.warnOnce("resolve rejected", () => `resolveTexts rejected, so the paste is cancelled: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") latch.warnOnce("resolve rejected", () => `resolveTexts rejected, so the paste is cancelled: ${toSafeText(error)}`);
     },
   );
   return true;

@@ -2,6 +2,8 @@ import type { CommentStore } from "./comment-store";
 import type { ReduceResult, CommentEvent } from "./comment-state";
 import type { CellComment, UseDataGridCommentsOptions } from "./types";
 import { validateComment, type Bounds } from "./validate";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export const FETCH_DEBOUNCE_MS = 150;
 export const FETCH_BATCH = 200;
@@ -118,7 +120,7 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       if (valid) records.push(valid);
       else invalid += 1;
     }
-    if (invalid > 0) warn("fetch-invalid", `${invalid} fetched record(s) were dropped (invalid)`);
+    if (process.env.NODE_ENV !== "production" && invalid > 0) warn("fetch-invalid", `${invalid} fetched record(s) were dropped (invalid)`);
     for (const row of rowIds) {
       failedAt.delete(row);
       retryHalf.delete(row);

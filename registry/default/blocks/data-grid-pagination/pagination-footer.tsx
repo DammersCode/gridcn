@@ -6,11 +6,13 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DEFAULT_LABELS, type DataGridPaginationLabels } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, isDev, mergeLabelLayers, useDataGridSelector, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, mergeLabelLayers, useDataGridSelector, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridPaginationControls } from "./use-data-grid-pagination";
 import { useDataGridPager } from "./use-data-grid-pager";
 import { useStashedPager } from "./pager-stash";
 import { DEFAULT_PAGE_SIZES, pageWindow } from "./pagination-math";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Default window size for {@link DataGridPaginationPages} when its `windowSize` prop is omitted. */
 const DEFAULT_PAGE_WINDOW_SIZE = 5;
@@ -74,7 +76,7 @@ function ProviderPaginationBar(props: DataGridPaginationBarProps): ReactNode {
   const serverRows = useDataGridSelector<unknown, boolean>((s) => s.totalRowCount !== undefined && s.pageSize === null) && !stashed;
   const warned = useRef(false);
   useEffect(() => {
-    if (!serverRows || warned.current || !isDev()) return;
+    if (!serverRows || warned.current || process.env.NODE_ENV === "production") return;
     // the server pager registers in the commit's effects; warn only if none has arrived by the next task
     const timer = setTimeout(() => {
       warned.current = true;

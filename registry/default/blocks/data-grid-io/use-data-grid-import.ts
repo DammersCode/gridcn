@@ -20,7 +20,9 @@ import { resolveImportMapping, type ImportTargetColumn, type ImportDefaults } fr
 import { runImportCheck, type CheckImport, type ImportCheck } from "./import-check";
 import { buildImportedRows, IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type BuildImportedRowsResult, type ImportColumnMapping } from "./build-imported-rows";
 import { DEFAULT_LABELS, type AnyCellType } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev, isThenable, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export type { ImportTargetColumn, ImportDefaults };
 
@@ -205,7 +207,7 @@ async function settleMapping(
   try {
     return await Promise.race([mapped, aborted]);
   } catch (error) {
-    if (isDev() && !gate.signal.aborted) console.warn("[data-grid-io] mapColumn rejected, so the built-in column match is used", error);
+    if (process.env.NODE_ENV !== "production" && !gate.signal.aborted) console.warn("[data-grid-io] mapColumn rejected, so the built-in column match is used", error);
     return fallback();
   } finally {
     gate.stop();
@@ -475,14 +477,14 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const build = useCallback(
     async <TData,>(buildOptions: BuildImportOptions<TData>): Promise<ImportBuildResult<TData> | null> => {
       if (!preview) {
-        if (isDev() && !warnedNoPreviewRef.current) {
+        if (process.env.NODE_ENV !== "production" && !warnedNoPreviewRef.current) {
           warnedNoPreviewRef.current = true;
           console.warn("[data-grid-io] build() ran before a file was loaded and returns null; call loadFile() first");
         }
         return null;
       }
       const { processImportRows, checkImport, columns, cellTypes, ...rest } = buildOptions;
-      if (!(columns && cellTypes) && !gridColumns && isDev()) console.warn("[data-grid-io] build() found no grid; pass `columns` and `cellTypes` or call it under a DataGridProvider");
+      if (!(columns && cellTypes) && !gridColumns && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] build() found no grid; pass `columns` and `cellTypes` or call it under a DataGridProvider");
       const signal = rest.signal ?? new AbortController().signal;
       const buildColumns = columns ?? ((gridColumns ?? []) as BuildImportedRowsOptions<TData>["columns"]);
       const finish = async (dataRows: string[][]): Promise<ImportBuildResult<TData>> => {

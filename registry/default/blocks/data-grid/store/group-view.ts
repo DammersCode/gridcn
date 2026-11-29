@@ -12,6 +12,8 @@ import { buildServerGroupView } from "./server-group-view";
 import { computeServerTreeView, type ServerTreeInput } from "./server-tree-view";
 import { computeTreeView, treeGroupingOf, type TreeInput } from "./tree-view-dispatch";
 import { groupLayoutOfView, registerGroupLayout } from "./view-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** What a grouped rebuild reads: the group columns, which groups are open, and where to warn. */
 export type GroupingInput = {
@@ -60,7 +62,7 @@ export function groupingOf(s: GroupingState): GroupingInput | null {
   const warn = warnerOf(s.dataWrite);
   if (s.groupMode === "server") return { groupBy: s.groupBy, expanded: s.expanded, warn, server: { layout: s.serverGroupLayout } };
   if (s.totalRowCount !== undefined || s.sortMode === "server") {
-    warn("ungrouped window", "groupBy needs every row on the client: with totalRowCount or sortMode=\"server\" the grid shows the rows ungrouped");
+    if (process.env.NODE_ENV !== "production") warn("ungrouped window", "groupBy needs every row on the client: with totalRowCount or sortMode=\"server\" the grid shows the rows ungrouped");
     return null;
   }
   const pivot = clientPivotOf(s, warn);
@@ -72,7 +74,7 @@ function clientPivotOf(s: GroupingState, warn: (key: string, message: string) =>
   if (columnId === undefined) return undefined;
   const column = s.columns.find((c) => c.id === columnId);
   if (!column || column.groupable === false || s.groupBy.includes(columnId)) {
-    warn("pivot column", `pivot names the column ${JSON.stringify(columnId.slice(0, 64))}, which is unknown, not groupable, or a groupBy column, so the grid ignores the pivot`);
+    if (process.env.NODE_ENV !== "production") warn("pivot column", `pivot names the column ${JSON.stringify(columnId.slice(0, 64))}, which is unknown, not groupable, or a groupBy column, so the grid ignores the pivot`);
     return undefined;
   }
   return { columnId, values: pivotValues(s.columns), previous: s.groupLayout?.pivot };
@@ -131,7 +133,9 @@ export function groupBuildInput(
     aggregates: aggregateSpecs(columns),
     rowAt: (rowIndex) => data[rowIndex],
     labelOf: labelReader(columns, cellTypes, accessor),
-    onReducerError: (columnId, error) => grouping.warn?.(`reducer ${columnId}`, `the aggregate of column "${columnId}" threw, so its groups show null: ${toSafeText(error)}`),
+    onReducerError: (columnId, error) => {
+      if (process.env.NODE_ENV !== "production") grouping.warn?.(`reducer ${columnId}`, `the aggregate of column "${columnId}" threw, so its groups show null: ${toSafeText(error)}`);
+    },
   };
 }
 
@@ -165,7 +169,7 @@ function groupedViewOf(args: GroupedViewArgs): GroupedView | null {
   if (grouping.pivot) return pivotGroupedView(args, grouping.pivot);
   const leaves = buildViewIndex(data.length, accessor, { sorts: sortsBesideGroups(sortState, grouping.groupBy), filters: filterState });
   const grouped = buildGroupView(groupBuildInput(data, columns, accessor, cellTypes, grouping, sortState, leaves), grouping.expanded);
-  if (!grouped) grouping.warn?.("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
+  if (process.env.NODE_ENV !== "production" && !grouped) grouping.warn?.("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
   return grouped;
 }
 
@@ -176,11 +180,11 @@ function pivotGroupedView(args: GroupedViewArgs, pivot: NonNullable<GroupingInpu
   const input = groupBuildInput(data, columns, accessor, cellTypes, grouping, sortState, leaves);
   const built = buildPivot({ ...input, aggregates: [], pivotColumnId: pivot.columnId, values: pivot.values, previous: pivot.previous });
   if (!built) {
-    grouping.warn?.("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
+    if (process.env.NODE_ENV !== "production") grouping.warn?.("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
     return null;
   }
   if ("tooLarge" in built) {
-    grouping.warn?.("pivot too large", `the pivot holds more than ${MAX_PIVOT_CELLS.toLocaleString("en-US")} cells (group rows times generated columns), so the grid shows the rows ungrouped; filter the rows, or pivot or group by a column with fewer keys`);
+    if (process.env.NODE_ENV !== "production") grouping.warn?.("pivot too large", `the pivot holds more than ${MAX_PIVOT_CELLS.toLocaleString("en-US")} cells (group rows times generated columns), so the grid shows the rows ungrouped; filter the rows, or pivot or group by a column with fewer keys`);
     return null;
   }
   return flattenGroupTree(built.tree, grouping.expanded);
@@ -189,11 +193,11 @@ function pivotGroupedView(args: GroupedViewArgs, pivot: NonNullable<GroupingInpu
 function serverGroupedView(dataLength: number, grouping: GroupingInput): GroupedView | null {
   const layout = grouping.server?.layout;
   if (!layout) {
-    grouping.warn?.("server layout", 'groupMode="server" needs a groupLayout prop: the grid shows the rows ungrouped. useDataGridServerRows passes it through gridProps');
+    if (process.env.NODE_ENV !== "production") grouping.warn?.("server layout", 'groupMode="server" needs a groupLayout prop: the grid shows the rows ungrouped. useDataGridServerRows passes it through gridProps');
     return null;
   }
   const result = buildServerGroupView(layout, dataLength, grouping.groupBy);
-  if ("invalid" in result) grouping.warn?.("server layout invalid", `the groupLayout prop is invalid (${result.invalid}), so the grid shows the rows ungrouped`);
+  if (process.env.NODE_ENV !== "production" && "invalid" in result) grouping.warn?.("server layout invalid", `the groupLayout prop is invalid (${result.invalid}), so the grid shows the rows ungrouped`);
   return "view" in result ? result.view : null;
 }
 

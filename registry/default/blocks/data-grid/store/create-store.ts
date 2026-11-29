@@ -80,7 +80,7 @@ import {
 import { resolveSelectionConfig } from "./selection-config";
 import { withMatchCase } from "./filter-match-case";
 import { toSafeText } from "../cell-types/safe-text";
-import { createWarnOnce, isDev, warnDev } from "../is-dev";
+import { createWarnOnce, warnDev } from "../is-dev";
 import {
   NO_HIDDEN_CHECKED_ROWS,
   NO_REMEMBERED_ROWS,
@@ -136,6 +136,7 @@ import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
 
@@ -182,7 +183,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
   const warnedGroupIssues = new Set<string>();
   const warnGroupIssues = (model: ColumnGroupModel | null): void => {
-    if (!model || !isDev()) return;
+    if (!model || process.env.NODE_ENV === "production") return;
     for (const issue of model.issues) {
       if (warnedGroupIssues.has(issue)) continue;
       warnedGroupIssues.add(issue);
@@ -288,7 +289,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initPageSize = init.pageSize !== undefined ? init.pageSize : (init.defaultPageSize ?? null);
   const initPage = init.page ?? init.defaultPage ?? 1;
   const warnsUnhandledSpecAtMount = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortChange === undefined && init.onFilterChange === undefined && init.sortState === undefined && init.filterState === undefined;
-  if (warnsUnhandledSpecAtMount) {
+  if (process.env.NODE_ENV !== "production" && warnsUnhandledSpecAtMount) {
     queueMicrotask(() => warnDev('totalRowCount makes sorting and filtering server-side by default, and nothing here handles onSortChange or onFilterChange, so the grid will not reorder or narrow its rows. Fetch rows for the spec, or set sortMode="client" and filterMode="client" to work on the loaded rows'));
   }
   const initGroupBy = initialGroupBy(init, effectiveLayout.columns);
@@ -348,13 +349,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const warnHiddenCheckedIgnored = (reason: string): void => {
     if (warnedHiddenCheckedIgnored) return;
     warnedHiddenCheckedIgnored = true;
-    warnDev(`checkedRowsLifetime="across-filters" falls back to "until-cleared" ${reason}`);
+    if (process.env.NODE_ENV !== "production") warnDev(`checkedRowsLifetime="across-filters" falls back to "until-cleared" ${reason}`);
   };
   // `rowId -> dataIndex` for updateCells: row moves invalidate it, value patches keep it warm.
   // A tree warns on its own duplicate ids; the store is not readable until createStore returns.
   let isTree = () => init.getParentId !== undefined;
   const warnDuplicateRowId = (rowId: string) => isTree() || warnStoreOnce("duplicate row id", `getRowId returned the same id "${rowId}" for more than one row, so a write by that id changes only the first of those rows. Return a unique id for every row.`);
-  const rowIndexCache = createRowIndexCache(isDev() ? warnDuplicateRowId : undefined);
+  const rowIndexCache = createRowIndexCache(process.env.NODE_ENV !== "production" ? warnDuplicateRowId : undefined);
   const announceChecked = (s: DataGridStoreState, next: Parameters<typeof checkedChange>[1]) =>
     checkedChange(s, next, () => rowIndexCache.resolve(s.data, s.getRowId));
   const flashExpiry = new Map<string, number>();
@@ -380,7 +381,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         }
       }
     },
-    stuck: (name) => warnStoreOnce(`stuck gate ${name}`, `${name} has not settled after 30 seconds and gateTimeoutMs is not set, so the grid keeps waiting; settle the promise on every path, or set gateTimeoutMs`),
+    stuck: (name) => { if (process.env.NODE_ENV !== "production") warnStoreOnce(`stuck gate ${name}`, `${name} has not settled after 30 seconds and gateTimeoutMs is not set, so the grid keeps waiting; settle the promise on every path, or set gateTimeoutMs`); },
     publish: (gatesPending) => store.setState({ gatesPending }),
     subscribe: (listener) => store.subscribe(listener),
   });
@@ -482,7 +483,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       (error: unknown) => {
         if (!finish()) return;
-        warnGateOnce("onBeforeEditStart rejected", () => `onBeforeEditStart rejected, so the edit does not start: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") warnGateOnce("onBeforeEditStart rejected", () => `onBeforeEditStart rejected, so the edit does not start: ${toSafeText(error)}`);
       },
     );
   };
@@ -513,7 +514,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   let rowIdsDerivation: { rows: CompactSelectionLike; viewIndex: readonly number[]; data: readonly unknown[]; getRowId: (row: unknown, index: number) => string; rowIds: string[] } | null = null;
   let columnIdsDerivation: { columns: CompactSelectionLike; visibleColumns: readonly AnyColumnDef[]; columnIds: string[] } | null = null;
   if (init.checkedRowsLifetime === "across-filters" && init.totalRowCount === undefined && (initSortMode === "server" || initFilterMode === "server")) {
-    warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
+    if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
   const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState });
   const initViewIndex = computeViewIndex(initData, effectiveLayout.columns, viewSorts(initSortMode, initSortState), viewFilters(initFilterMode, initFilterState, initFilterJoin), undefined, initCellTypes, initPageSize === null ? null : { page: initPage, pageSize: initPageSize }, initSortLocale, initGrouping);
@@ -522,7 +523,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   // `selection` wins over `defaultSelection`, and both resolve here (not in the provider), so the
   // server render and the first client paint already show them.
   const initSelectionValue = init.selection ?? init.defaultSelection;
-  if (init.selection !== undefined && init.defaultSelection !== undefined) warnDev("both `selection` and `defaultSelection` were provided; `selection` wins (controlled) and `defaultSelection` is ignored");
+  if (process.env.NODE_ENV !== "production" && init.selection !== undefined && init.defaultSelection !== undefined) warnDev("both `selection` and `defaultSelection` were provided; `selection` wins (controlled) and `defaultSelection` is ignored");
   let initialSelection = emptySelection();
   let initialActiveCell: ViewCoord | null = null;
   if (initSelectionValue) {
@@ -647,7 +648,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const initPlugins = resolvePluginsList(init.plugins, api, pluginWarnOnce);
     const initKeymap = mergePluginKeymaps(initPlugins.list, init.keymap, pluginWarnOnce, init.commands);
     const initCommands = mergePluginCommands(initPlugins.list, init.commands, pluginWarnOnce);
-    if (isDev()) {
+    if (process.env.NODE_ENV !== "production") {
       validateKeymap(initKeymap);
       validateSharedBindings(initKeymap);
     }
@@ -1206,7 +1207,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       selectAllMatching() {
         const s = get();
         if (s.pivot) {
-          warnStoreOnce("pivot checks", "selectAllMatching() does nothing under pivot: pivot rows cannot be checked");
+          if (process.env.NODE_ENV !== "production") warnStoreOnce("pivot checks", "selectAllMatching() does nothing under pivot: pivot rows cannot be checked");
           return { ok: false, reason: "disabled" };
         }
         if (!s.enableRowSelection) return { ok: false, reason: "disabled" };

@@ -3,7 +3,8 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * One remote user's (or cursor's) selection painted into the grid (multiplayer presence),
@@ -96,7 +97,7 @@ function isValidRange(range: unknown): range is GridRect {
 
 /** Dev-only warning, core's `warnDev` pattern with this add-on's own prefix (import-boundary rule: add-ons import only from core's block-root barrel). */
 export function warnDev(message: string): void {
-  if (isDev()) console.warn(`[data-grid-presence] ${message}`);
+  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-presence] ${message}`);
 }
 
 /** Shared empty-array identity for the no-highlights state, so a grid with none never allocates a fresh `[]` per render. */
@@ -178,7 +179,7 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
 export function createPresenceStore(): PresenceStoreApi {
   const warned = new Set<string>();
   const warnOnce = (key: () => string, message: string): void => {
-    if (!isDev()) return;
+    if (process.env.NODE_ENV === "production") return;
     const k = key();
     if (warned.has(k)) return;
     warned.add(k);
@@ -189,17 +190,17 @@ export function createPresenceStore(): PresenceStoreApi {
     setPresenceHighlights(highlights) {
       const cleaned: PresenceHighlightEntry[] = [];
       if (!Array.isArray(highlights)) {
-        warnOnce(() => "not-array", "setPresenceHighlights: ignored a payload that is not an array");
+        if (process.env.NODE_ENV !== "production") warnOnce(() => "not-array", "setPresenceHighlights: ignored a payload that is not an array");
         set({ highlights: EMPTY_HIGHLIGHTS });
         return;
       }
       for (const entry of highlights.slice(0, MAX_PRESENCE_ENTRIES)) {
         const result = sanitizeEntry(entry);
-        if (typeof result === "string") warnOnce(() => `${result}:${safeKey(entry)}`, `setPresenceHighlights: dropped an entry — ${result}`);
-        else cleaned.push(result);
+        if (typeof result !== "string") cleaned.push(result);
+        else if (process.env.NODE_ENV !== "production") warnOnce(() => `${result}:${safeKey(entry)}`, `setPresenceHighlights: dropped an entry — ${result}`);
       }
       if (highlights.length > MAX_PRESENCE_ENTRIES) {
-        warnOnce(() => "entries", `setPresenceHighlights: kept the first ${MAX_PRESENCE_ENTRIES} entries and dropped the rest`);
+        if (process.env.NODE_ENV !== "production") warnOnce(() => "entries", `setPresenceHighlights: kept the first ${MAX_PRESENCE_ENTRIES} entries and dropped the rest`);
       }
       set({ highlights: cleaned });
     },

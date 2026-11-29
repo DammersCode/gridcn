@@ -39,7 +39,6 @@ import { moveGroupBlock, moveWithinGroups, type ColumnGroupModel } from "../colu
 import { withLogicalPin } from "../columns/column-pin";
 import type { createWarnOnce } from "../is-dev";
 import { warnLegacyFilterKeys, withLogicalFilter } from "../columns/legacy-filter-keys";
-import { isDev } from "../is-dev";
 import { pivotCellAt, pivotTextReader } from "./pivot-view";
 import type {
   AnyColumnDef,
@@ -47,6 +46,8 @@ import type {
   InternalSyncProps,
   SelectionChangeDetails,
 } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Stable key for a search-match Set membership check: `"${viewRow}:${columnId}"`. */
 export function searchMatchKey(viewRow: number, columnId: string): string {
@@ -498,7 +499,7 @@ export function incrementalViewIndex(
   const opts = { sorts: sortState, filters: filterState };
   const result = withSortLocale(sortLocale, () => updateViewIndex(prevViewIndex, touchedRows, accessor, opts));
   if (result.viewIndex === null) return null;
-  if (isDev() && Math.random() < INCREMENTAL_VIEW_ASSERT_RATE) {
+  if (process.env.NODE_ENV !== "production" && Math.random() < INCREMENTAL_VIEW_ASSERT_RATE) {
     const reference = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, opts));
     if (!sameElements(result.viewIndex, reference)) {
       console.error(

@@ -1,7 +1,9 @@
 import { getCellValue, type AnyColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
-import { displayText, isDev, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Longest cell text an Excel worksheet holds; XLSX export and print cut longer text to it, CSV only a `formatCell` string. */
 export const MAX_CELL_TEXT = 32_767;
@@ -175,7 +177,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
       rowCount += rows.length;
       const batchBytes = onBatch(rows);
       if (Number.isFinite(batchBytes)) byteCount += batchBytes;
-      else if (!warnedBatchBytes && isDev()) {
+      else if (!warnedBatchBytes && process.env.NODE_ENV !== "production") {
         warnedBatchBytes = true;
         console.warn("[data-grid-io] onBatch must return the byte size it kept as a finite number; this batch counts as 0 bytes");
       }
@@ -189,7 +191,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
     try {
       onProgress?.({ rowCount, byteCount });
     } catch (error) {
-      if (isDev()) console.warn("[data-grid-io] onProgress threw", error);
+      if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onProgress threw", error);
     }
   };
 
@@ -214,7 +216,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
     void Promise.resolve(iterator?.return?.()).catch(() => {});
   }
 
-  if (truncated && isDev()) console.warn(`[data-grid-io] export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`);
+  if (truncated && process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`);
   return { rowCount, truncated };
 }
 

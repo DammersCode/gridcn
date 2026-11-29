@@ -14,9 +14,10 @@ import type { AnyColumnDef, DataGridStoreState } from "./types";
 import type { RowIndexCache } from "./row-index";
 import { viewRowOfDataIndex } from "./row-index";
 import { holeRowId, holeRowIndex } from "./compute";
-import { isDev } from "../is-dev";
 import { warnDev } from "../is-dev";
 import { dataIndexAt } from "./view-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The fields derivation and resolution read off the store. */
 type SelectionStateSource = {
@@ -127,7 +128,7 @@ export function resolveSelectionState(
   warned: ResolveWarnFlag,
 ): { grid: GridSelection; selection: SelectionState; activeCell: ViewCoord | undefined } {
   const warn = () => {
-    if (isDev() && !warned.value) {
+    if (process.env.NODE_ENV !== "production" && !warned.value) {
       warned.value = true;
       warnDev("a controlled selection value names rows, columns, or range corners that no longer resolve (a row left the data, a column is hidden); the resolvable subset was applied");
     }

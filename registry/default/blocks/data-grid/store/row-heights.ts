@@ -6,6 +6,8 @@ import type { DataWriteContext } from "./data-write";
 import { createDetailRows, type DetailAt, type DetailRowsState } from "./detail-rows";
 import { sampleDiffers } from "./row-samples";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type GetRowHeight = (row: unknown, dataRowIndex: number) => number;
 type Inputs = Pick<DataGridStoreState, "viewIndex" | "data" | "getRowId" | "dataWrite" | "detailExpanded"> & { rowGeometry?: RowGeometry | undefined };
@@ -37,7 +39,7 @@ const DETAIL_PROPS = ["detailExpanded", "defaultDetailExpanded", "onDetailExpand
 export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (typeof DETAIL_PROPS)[number] | "renderDetail">, warnOnce: (key: string, message: () => string) => void) {
   const ignored = init.renderDetail === undefined ? DETAIL_PROPS.filter((prop) => init[prop] !== undefined).join(", ") : "";
   // Checked at creation only: turning renderDetail off later is valid.
-  if (ignored) warnOnce("detail without renderDetail", () => `without renderDetail the grid shows no detail row and ignores ${ignored}. Pass renderDetail, or remove ${ignored}.`);
+  if (process.env.NODE_ENV !== "production" && ignored) warnOnce("detail without renderDetail", () => `without renderDetail the grid shows no detail row and ignores ${ignored}. Pass renderDetail, or remove ${ignored}.`);
   let fn: GetRowHeight | undefined = init.getRowHeight;
   const detail = createDetailRows(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX);
   let rowHeight = resolveRowHeight(undefined, undefined);
@@ -53,11 +55,11 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     try {
       raw = fn!(row, index);
     } catch (error) {
-      warnOnce("row height threw", () => `getRowHeight threw for data row ${index}, so the row takes rowHeight. Catch the error inside getRowHeight and return a height for every row: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") warnOnce("row height threw", () => `getRowHeight threw for data row ${index}, so the row takes rowHeight. Catch the error inside getRowHeight and return a height for every row: ${toSafeText(error)}`);
       return FALLBACK;
     }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(MIN_VARIABLE_ROW_HEIGHT_PX, Math.round(raw)));
-    warnOnce("row height invalid", () => `getRowHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the row takes rowHeight. Return a finite number >= 1 for every row.`);
+    if (process.env.NODE_ENV !== "production") warnOnce("row height invalid", () => `getRowHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the row takes rowHeight. Return a finite number >= 1 for every row.`);
     return FALLBACK;
   };
 
@@ -121,7 +123,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     // The cache holds floored heights; group rows and holes take `rowHeight` as it is in uniform mode.
     const rowGeometry = variableGeometry(view.length, (viewRow) => (cache && view[viewRow]! >= 0 ? cache[view[viewRow]!] || undefined : undefined), rowHeight, { detailOf: open ? shownDetail : undefined });
     if (exceedsBrowserCap(rowGeometry.total)) {
-      warnOnce("row height cap", () => `the rows need ${rowGeometry.total}px of scroll height with getRowHeight or open detail rows, which is above the browser height limit of about 15 million px; rows past it are unreachable by scrolling. Show fewer rows, return smaller heights, or open fewer detail rows.`);
+      if (process.env.NODE_ENV !== "production") warnOnce("row height cap", () => `the rows need ${rowGeometry.total}px of scroll height with getRowHeight or open detail rows, which is above the browser height limit of about 15 million px; rows past it are unreachable by scrolling. Show fewer rows, return smaller heights, or open fewer detail rows.`);
     }
     return { rowGeometry, renamed: details.renamed };
   };

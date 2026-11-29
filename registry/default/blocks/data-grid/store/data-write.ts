@@ -50,6 +50,7 @@ import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, request
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
 import { dataIndexAt, rowAtViewRow, viewEntryAt } from "./view-rows";
 import type { CarryRowsInput } from "./view-follow";
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * The data-write cluster's streaming bookkeeping: the mutable `let` state shared by the write
@@ -115,7 +116,7 @@ export function resolveRefOrWarn(ctx: DataWriteContext, s: DataGridStoreState, r
   const coord = resolveCellRef(s, ctx.rowIndexCache, ref);
   if (!coord && !ctx.warnedStaleCellRef) {
     ctx.warnedStaleCellRef = true;
-    warnDev(`CellRef { rowId: ${toSafeText(ref.rowId)}, columnId: ${toSafeText(ref.columnId)} } does not resolve in the current view (row no longer in data, or column hidden); the action is a no-op`);
+    if (process.env.NODE_ENV !== "production") warnDev(`CellRef { rowId: ${toSafeText(ref.rowId)}, columnId: ${toSafeText(ref.columnId)} } does not resolve in the current view (row no longer in data, or column hidden); the action is a no-op`);
   }
   return coord;
 }
@@ -125,7 +126,7 @@ export function warnViewIndexIds(ctx: DataWriteContext, rowIds: readonly unknown
   if (ctx.warnedViewIndexIds) return;
   if (!rowIds.some((id) => typeof id === "number")) return;
   ctx.warnedViewIndexIds = true;
-  warnDev(`${action} takes stable row ids, and a number here is not a row id. To address rows by view index, call ${action}At`);
+  if (process.env.NODE_ENV !== "production") warnDev(`${action} takes stable row ids, and a number here is not a row id. To address rows by view index, call ${action}At`);
 }
 
 /**
@@ -147,7 +148,7 @@ export function writeThenEmit(
   markChangedRows(s.actions, change, (rowId) => next[ctx.rowIndexCache.resolve(next, s.getRowId).get(rowId) ?? -1]);
   if (s.dataControlled && !s.onDataChange && !s.onSave && change.source !== "rollback" && !ctx.warnedUnreceivedWrite) {
     ctx.warnedUnreceivedWrite = true;
-    warnDev("data is controlled and no onDataChange receives this change, so the grid drops it on the next render. Pass onDataChange, use defaultData, or set readOnly.");
+    if (process.env.NODE_ENV !== "production") warnDev("data is controlled and no onDataChange receives this change, so the grid drops it on the next render. Pass onDataChange, use defaultData, or set readOnly.");
   }
   const onDataChange = s.onDataChange;
   const onSave = change.source === "rollback" || change.source === "stream" || change.source === "id-swap" ? undefined : s.onSave;
@@ -534,7 +535,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   const warnGateOnce = createWarnOnce();
   const touchesUnloadedRow = (s: DataGridStoreState, dataRowIndexes: readonly number[], operation: string): boolean => {
     if (!dataRowIndexes.some((i) => s.data[i] === undefined && i >= 0 && i < s.data.length)) return false;
-    warnGateOnce("unloaded rows", `${operation} is a no-op while its target rows are still unloaded (scroll mode): load the range first, or delete known ids with deleteRows`);
+    if (process.env.NODE_ENV !== "production") warnGateOnce("unloaded rows", `${operation} is a no-op while its target rows are still unloaded (scroll mode): load the range first, or delete known ids with deleteRows`);
     return true;
   };
   const OK: RowActionResult = { ok: true };
@@ -547,7 +548,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const dataRowIndexes = requested.filter((i) => s.data[i] !== undefined);
     const unloaded = requested.filter((i) => s.data[i] === undefined && i >= 0 && i < s.data.length).length;
     if (unloaded > 0) {
-      warnGateOnce("unloaded rows", "deleteRows skips the target rows that are still unloaded (scroll mode) and deletes the loaded ones");
+      if (process.env.NODE_ENV !== "production") warnGateOnce("unloaded rows", "deleteRows skips the target rows that are still unloaded (scroll mode) and deletes the loaded ones");
       reportRowActionSkipped(s, "deleteRows", "unloaded-rows", unloaded);
     }
     if (dataRowIndexes.length === 0) return unloaded > 0 ? { ok: false, reason: "unloaded-rows" } : skippedBy("deleteRows", "nothing-to-do");
@@ -565,7 +566,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     try {
       verdict = confirm({ rowIds, hiddenCount, signal: run.signal });
     } catch (error) {
-      warnGateOnce("threw", () => `onBeforeDeleteRows threw, so the delete is cancelled: ${toSafeText(error)}`);
+      if (process.env.NODE_ENV !== "production") warnGateOnce("threw", () => `onBeforeDeleteRows threw, so the delete is cancelled: ${toSafeText(error)}`);
       return skippedBy("deleteRows", "gate-threw");
     }
     if (typeof verdict === "boolean") {
@@ -592,7 +593,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       },
       (error: unknown) => {
         if (!finish()) return;
-        warnGateOnce("rejected", () => `onBeforeDeleteRows rejected, so the delete is cancelled: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") warnGateOnce("rejected", () => `onBeforeDeleteRows rejected, so the delete is cancelled: ${toSafeText(error)}`);
         skippedBy("deleteRows", "gate-threw");
       },
     );
@@ -709,7 +710,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       },
       (error: unknown) => {
         if (!finish()) return;
-        warnGateOnce("createRow rejected", () => `createRow rejected, so the insert is cancelled: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") warnGateOnce("createRow rejected", () => `createRow rejected, so the insert is cancelled: ${toSafeText(error)}`);
         skippedBy("insertRows", "gate-threw");
       },
     );
@@ -748,7 +749,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       },
       (error: unknown) => {
         if (!finish()) return;
-        warnGateOnce("duplicateRow rejected", () => `duplicateRow rejected, so the duplicate is cancelled: ${toSafeText(error)}`);
+        if (process.env.NODE_ENV !== "production") warnGateOnce("duplicateRow rejected", () => `duplicateRow rejected, so the duplicate is cancelled: ${toSafeText(error)}`);
         skippedBy("duplicateRows", "gate-threw");
       },
     );
@@ -758,11 +759,11 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (serverOwnsGroups(s)) return "server-groups";
     // A server sort owns the order too: the next fetch would put the moved rows back.
     if (treeViewActive(s)) {
-      warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field.");
+      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field.");
       return "view-ordered";
     }
     if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
-      warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
+      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
       return "view-ordered";
     }
     return null;
@@ -801,7 +802,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     for (let i = 0; i < data.length; i++) {
       // Indexed access sees sparse holes; a reorder would shift scroll mode's in-flight block bookkeeping.
       if (data[i] === undefined) {
-        warnGateOnce("reorder unloaded rows", "reorderRows is a no-op while rows are still unloaded (scroll mode): load the range first");
+        if (process.env.NODE_ENV !== "production") warnGateOnce("reorder unloaded rows", "reorderRows is a no-op while rows are still unloaded (scroll mode): load the range first");
         return skippedBy("moveRows", "unloaded-rows").ok;
       }
     }
@@ -861,13 +862,13 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const s = get();
     if (patches.length === 0) return { applied: 0, skipped: [], pending: false };
     if (options?.source === undefined) {
-      warnGateOnce("updateCells source", 'updateCells and updateRows need a source, so this call is refused. Pass source: "stream" for a push from your server, or source: "edit" for a user edit');
+      if (process.env.NODE_ENV !== "production") warnGateOnce("updateCells source", 'updateCells and updateRows need a source, so this call is refused. Pass source: "stream" for a push from your server, or source: "edit" for a user edit');
       return { applied: 0, skipped: patches.map((_, patchIndex) => ({ patchIndex, reason: "no-source" })), pending: false };
     }
     if (s.readOnly && options.source !== "stream") return { applied: 0, skipped: patches.map((_, patchIndex) => ({ patchIndex, reason: "readonly" })), pending: false };
     if (s.serverHeld && HELD_GESTURE_SOURCES.has(options.source)) return { applied: 0, skipped: patches.map((_, patchIndex) => ({ patchIndex, reason: "server-held" })), pending: false };
     if (patches.length > MAX_STREAM_PATCHES && options.source === "stream") {
-      warnGateOnce("stream patch limit", `a "stream" call takes at most ${MAX_STREAM_PATCHES} patches; the ${patches.length - MAX_STREAM_PATCHES} after them skip with reason "limit". Send smaller batches`);
+      if (process.env.NODE_ENV !== "production") warnGateOnce("stream patch limit", `a "stream" call takes at most ${MAX_STREAM_PATCHES} patches; the ${patches.length - MAX_STREAM_PATCHES} after them skip with reason "limit". Send smaller batches`);
       const beyond: UpdateCellsSkip[] = [];
       for (let patchIndex = MAX_STREAM_PATCHES; patchIndex < patches.length; patchIndex++) beyond.push({ patchIndex, reason: "limit" });
       const verdict = updateCellsCore(patches.slice(0, MAX_STREAM_PATCHES), options, prevalidatedWarnings);
@@ -970,7 +971,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   const commitChangeCore = (change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void => {
     const s = get();
     if (s.readOnly && change.source !== "stream" && change.source !== "rollback") return;
-    if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) return warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`);
+    if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) return void (process.env.NODE_ENV !== "production" && warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`));
     if (change.ops.length === 0) return;
     const nextData = applyChange(s.data, change, s.getRowId);
     followStaleRows(ctx, change.ops);
@@ -1263,11 +1264,11 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (s.readOnly || s.serverHeld) return skippedBy("insertRows", s.readOnly ? "readOnly" : "server-held");
       if (serverOwnsGroups(s)) return skippedBy("insertRows", "server-groups");
       if (!s.createRow) {
-        warnGateOnce("no createRow", "row insertion is a no-op because no `createRow` prop was provided");
+        if (process.env.NODE_ENV !== "production") warnGateOnce("no createRow", "row insertion is a no-op because no `createRow` prop was provided");
         return skippedBy("insertRows", "no-factory");
       }
       if (count <= 0 || !Number.isInteger(count)) {
-        if (count > 0) warnGateOnce("insertRows count", `insertRows: count must be an integer (got ${count})`);
+        if (process.env.NODE_ENV !== "production" && count > 0) warnGateOnce("insertRows count", `insertRows: count must be an integer (got ${count})`);
         return skippedBy("insertRows", "nothing-to-do");
       }
       if (createRun && !createRun.aborted) ctx.gates.abortRun(createRun, "superseded");
@@ -1300,7 +1301,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const dataRowIndexByRowId = ctx.rowIndexCache.resolve(s.data, s.getRowId);
       if (options?.source === "stream") {
         if (rowIds.length > MAX_STREAM_PATCHES) {
-          warnGateOnce("stream delete limit", `a "stream" call takes at most ${MAX_STREAM_PATCHES} patches or row ids; the ${rowIds.length - MAX_STREAM_PATCHES} after them are skipped. Send smaller batches`);
+          if (process.env.NODE_ENV !== "production") warnGateOnce("stream delete limit", `a "stream" call takes at most ${MAX_STREAM_PATCHES} patches or row ids; the ${rowIds.length - MAX_STREAM_PATCHES} after them are skipped. Send smaller batches`);
         }
         const ops: DataOp<unknown>[] = [];
         const seen = new Set<string>();
@@ -1334,7 +1335,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (s.readOnly || s.serverHeld) return skippedBy("duplicateRows", s.readOnly ? "readOnly" : "server-held");
       if (serverOwnsGroups(s)) return skippedBy("duplicateRows", "server-groups");
       if (!s.duplicateRow) {
-        warnGateOnce("no duplicateRow", "duplicateRows is a no-op because no `duplicateRow` prop was provided");
+        if (process.env.NODE_ENV !== "production") warnGateOnce("no duplicateRow", "duplicateRows is a no-op because no `duplicateRow` prop was provided");
         return skippedBy("duplicateRows", "no-factory");
       }
       if (duplicateRun && !duplicateRun.aborted) ctx.gates.abortRun(duplicateRun, "superseded");
@@ -1376,18 +1377,18 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       for (const { oldId, row } of swaps) {
         const index = indexById.get(oldId);
         if (index === undefined || swappedOld.has(oldId)) {
-          warnGateOnce("replaceRowId unknown", `replaceRowId: no row has the id "${oldId}", or it is swapped twice, so that swap was skipped`);
+          if (process.env.NODE_ENV !== "production") warnGateOnce("replaceRowId unknown", `replaceRowId: no row has the id "${oldId}", or it is swapped twice, so that swap was skipped`);
           continue;
         }
         let newId: string;
         try {
           newId = s.getRowId(row, index);
         } catch {
-          warnGateOnce("replaceRowId getRowId", "replaceRowId: getRowId threw for the new row, so that swap was skipped");
+          if (process.env.NODE_ENV !== "production") warnGateOnce("replaceRowId getRowId", "replaceRowId: getRowId threw for the new row, so that swap was skipped");
           continue;
         }
         if (newId !== oldId && (indexById.has(newId) || claimed.has(newId))) {
-          warnGateOnce("replaceRowId taken", `replaceRowId: another row already has the id "${newId}", so that swap was skipped`);
+          if (process.env.NODE_ENV !== "production") warnGateOnce("replaceRowId taken", `replaceRowId: another row already has the id "${newId}", so that swap was skipped`);
           continue;
         }
         swappedOld.add(oldId);

@@ -1,5 +1,6 @@
 import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef } from "../types";
-import { isDev } from "../is-dev";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Keys of `T` whose value extends `V` (nullable `V` also matches the non-null key type). */
 export type KeysMatching<T, V> = {
@@ -89,7 +90,7 @@ export function defineColumns<TData, TExtra extends ExtraCellTypes = {}>(): <con
   ...excessKeyCheck: RejectExcessColumnKeys<TData, TExtra, T>
 ) => T {
   return (columns, ..._excessKeyCheck) => {
-    if (isDev()) {
+    if (process.env.NODE_ENV !== "production") {
       for (const column of columns) {
         if (!column.accessorKey && !column.accessorFn) {
           console.warn(`[data-grid] column "${column.id}" has neither accessorKey nor accessorFn`);

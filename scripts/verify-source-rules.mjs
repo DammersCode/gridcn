@@ -96,7 +96,7 @@ export function sourceRuleProblems(root) {
     }
   };
 
-  scan(["registry/default/blocks"], /\.tsx?$/, /process\.env\.NODE_ENV/, "read the environment through isDev", (file) => basename(file) === "is-dev.ts");
+  scan(["registry/default/blocks"], /\.tsx?$/, /\bisDev\(\)/, "read process.env.NODE_ENV directly; minifiers fold the literal but not an isDev() call, so its dev code stays in production", (file) => basename(file) === "is-dev.ts");
   scan(["registry/default/blocks"], /\.tsx?$/, /\.isComposing\b/, "read IME state through isComposingKey, which also covers the Safari keyCode 229 confirm key", (file) => basename(file) === "is-composing-key.ts");
   scan(["registry/default/blocks"], /\.tsx?$/, /Math\.(?:min|max)\(\.\.\./, "reduce or loop instead of spreading into Math.min or Math.max; a large array throws RangeError");
   scan(["registry/default/blocks"], /\.tsx?$/, /\[-?\d+(?:\.\d+)?px\]/, "use a Tailwind scale value or a CSS variable with a fallback; a preset cannot change a fixed px size");

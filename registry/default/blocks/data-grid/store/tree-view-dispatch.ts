@@ -10,6 +10,8 @@ import { buildTreeIndex, type TreeIndex } from "./tree-index";
 import { treeViewShape } from "./tree-shape";
 import type { DataGridStoreState } from "./types";
 import { registerViewShape } from "./view-shape";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** What a tree rebuild reads besides the rows, the sorts, and the filters. */
 export type TreeInput = {
@@ -30,7 +32,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
   const layout = s.groupMode === "server" ? s.serverGroupLayout?.tree : undefined;
   if (layout) return { groupBy: NO_GROUPS, expanded: s.expanded, warn, serverTree: { layout, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, warn } };
   if (s.totalRowCount !== undefined) {
-    warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows.");
+    if (process.env.NODE_ENV !== "production") warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows.");
     return null;
   }
   const tree: TreeInput = { getParentId, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, filterActive: s.filterState.length > 0, warn };

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridRowIdToViewRow, useDataGridVisibleColumns, type DataGridPlugin, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev, isThenable, useDataGridStoreApi, viewRowsMoved, visibleColumnsMoved } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, useDataGridStoreApi, viewRowsMoved, visibleColumnsMoved } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   createPresenceStore,
   isRowIdPresenceHighlight,
@@ -15,6 +15,8 @@ import {
   type RowIdRangePresenceHighlight,
 } from "./presence-store";
 import { renderPresenceOverlay, resolveHighlights } from "./presence-overlay";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Options for {@link useDataGridPresence}. */
 export type UseDataGridPresenceOptions = {
@@ -116,7 +118,7 @@ function createPresenceOverlay(
     const key = `unresolved:${entry.id}`;
     if (warnedRangeIssues.has(key)) return;
     warnedRangeIssues.add(key);
-    warnDev(`presence entry "${entry.id}" has ${unresolvedCount} columnId(s) not in the visible columns (hidden or unknown); those cells are dropped`);
+    if (process.env.NODE_ENV !== "production") warnDev(`presence entry "${entry.id}" has ${unresolvedCount} columnId(s) not in the visible columns (hidden or unknown); those cells are dropped`);
   };
   const reportedExcess = new Map<string, string>();
   const callExcessRects = (ctx: ExcessRectsContext): void => {
@@ -132,7 +134,7 @@ function createPresenceOverlay(
     const key = `excess:${entry.id}`;
     if (warnedRangeIssues.has(key)) return;
     warnedRangeIssues.add(key);
-    warnDev(`presence entry "${entry.id}" resolves to ${total} fragments, above the ${kept}-rect budget; the excess is not painted (downsample the remote selection or filter it)`);
+    if (process.env.NODE_ENV !== "production") warnDev(`presence entry "${entry.id}" resolves to ${total} fragments, above the ${kept}-rect budget; the excess is not painted (downsample the remote selection or filter it)`);
   };
 
   function PresenceOverlay(ctx: OverlayPluginCtx): ReactNode {
@@ -181,7 +183,7 @@ function createPresenceMount(store: PresenceStoreApi): ComponentType {
   function PresenceMount(): ReactNode {
     const gridStoreApi = useDataGridStoreApi();
     useEffect(() => {
-      if (!isDev()) return;
+      if (process.env.NODE_ENV === "production") return;
       let warned = false;
       const viewSpaceActive = () =>
         store.getState().highlights.some((entry) => !isRowIdPresenceHighlight(entry) && !isRowIdRangePresenceHighlight(entry));
