@@ -94,3 +94,23 @@ describe("an async nativeValue", () => {
     expect(unhandled).toEqual([]);
   });
 });
+
+describe("a foreign thenable from the executor or rowScope", () => {
+  it("nativeValue may answer a lazy SQL fragment: the change keeps it, and its then never runs", () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- a lazy thenable, like a query builder fragment
+    const fragment = { then: vi.fn(), sql: "now()" };
+    const { executor } = spyExecutor();
+    const query = createGridQuery<Record<string, unknown>, never, unknown>({ columns, executor: { ...executor, nativeValue: () => fragment } });
+    expect(query.validateChange(change).updates[0]!.values).toEqual({ name: fragment });
+    expect(fragment.then).not.toHaveBeenCalled();
+  });
+
+  it("a rowScope thenable is refused as a non-scope, and its then never runs", () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- a lazy thenable, like a query builder fragment
+    const scope = { then: vi.fn() };
+    const { query, reads } = makeQuery(() => scope);
+    expect(() => query.parse({ spec, start: 0, end: 10 }, context)).toThrow("rowScope:");
+    expect(() => query.parse({ spec, start: 0, end: 10 }, context)).not.toThrow("returned a promise");
+    expect({ thenCalls: scope.then.mock.calls.length, reads }).toEqual({ thenCalls: 0, reads: [] });
+  });
+});

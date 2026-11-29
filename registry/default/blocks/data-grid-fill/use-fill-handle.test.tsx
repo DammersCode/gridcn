@@ -558,6 +558,29 @@ describe("useFillHandle staleness guard — async fill held against a real store
     });
   });
 
+  it.each([
+    ["held by an async schema", true, undefined],
+    ["after an async processFill", false, async ({ cells }: { cells: string[][] }) => cells],
+  ])("a setValue that returns a promise on a fill %s reports once to reportError, writes nothing, and frees the gate", async (_how, withSchema, processFill) => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    const held = heldSchema();
+    const columns = held.columns.map((column) => (column.id === "qty" ? { ...column, setValue: async (row: Row) => row, ...(withSchema ? {} : { validate: undefined }) } : column)) as ColumnDef<Row, unknown>[];
+    const onDataChange = vi.fn();
+    const result = setUpFill(makeWrapper(columns, { onDataChange }), processFill as never);
+    act(() => result.current.fill.fillDown());
+    held.release(2);
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    process.off("unhandledRejection", onUnhandled);
+    vi.unstubAllGlobals();
+    expect({ unhandled, reported: reportError.mock.calls.length, changes: onDataChange.mock.calls.length, pending: [...result.current.storeApi.getState().gatesPending] }).toEqual({ unhandled: [], reported: 1, changes: 0, pending: [] });
+    expect(String(reportError.mock.calls[0]![0])).toContain('setValue of column "qty" returned a promise');
+  });
+
   it("processFill returning false vetoes the fill and keeps the selection", () => {
     const onDataChange = vi.fn();
     const result = setUpFill(makeWrapper(columns, { onDataChange }), () => false);

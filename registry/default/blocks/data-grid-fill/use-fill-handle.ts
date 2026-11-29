@@ -38,6 +38,7 @@ import type { FillStoreApi } from "./fill-store";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
+const fillThrew = (error: unknown) => reportCallbackError("a callback threw during the fill, so the fill is cancelled:", error);
 const rowsOf = (rect: GridRect) => Array.from({ length: rect.height }, (_, i) => ({ viewRowIndex: rect.y + i }));
 
 /** Cells a fill is about to write, resolved before the write so a re-sort cannot shift them. */
@@ -351,7 +352,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
           actions.applyCellUpdates(applied, "fill", resolved.rejected, resolved.warnings);
           // Pulse the cells that actually landed — the re-resolved batch, not the held one.
           actions.flashCells(flashed);
-        }, settle);
+        }, settle).catch(fillThrew);
       } else {
         const flashed = flashCellsFor(storeApi.getState(), resolution.writes);
         actions.applyCellUpdates(resolution.writes, "fill", resolution.rejected, resolution.warnings);
@@ -408,7 +409,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
         (error: unknown) => {
           if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error);
         },
-      );
+      ).catch(fillThrew);
     },
     [finishFill, gates, guard, storeApi],
   );

@@ -5,17 +5,16 @@ export function isThenable<T = unknown>(value: unknown): value is PromiseLike<T>
   return typeof value === "object" && value !== null && typeof (value as { then?: unknown }).then === "function";
 }
 
-/** Throws in every build where the grid needs a plain value and got a promise; the promise's own rejection is dropped, so the throw is the one report. */
-export function refusePromise(value: PromiseLike<unknown>, message: string): never {
-  value.then(undefined, () => {});
-  throw new TypeError(`[data-grid] ${message}`);
-}
+/** Whether `value` is a native promise, also one from another realm; a foreign thenable, such as a query builder, is a plain value. */
+export const isPromise = (value: unknown): value is Promise<unknown> => Object.prototype.toString.call(value) === "[object Promise]";
 
-/** The empty value of `column` from its cell type's `clearValue`; throws in every build when that returns a promise. */
-export function clearedValue(cellType: { clearValue(options?: unknown): unknown }, column: { type?: string | undefined; options?: unknown }): unknown {
-  const value = cellType.clearValue(column.options);
-  if (isThenable(value)) refusePromise(value, `clearValue of cell type "${column.type ?? "text"}" returned a promise, so the grid clears nothing. Return the empty value synchronously.`);
-  return value;
+/** Runs `onRejected` on a native promise without calling a `then` that the app overrode. */
+export const onPromiseRejection = (value: Promise<unknown>, onRejected: (error: unknown) => void): void => void Promise.prototype.then.call(value, undefined, onRejected);
+
+/** Throws in every build where the grid needs a plain value and got a native promise; the promise's own rejection is dropped, so the throw is the one report. */
+export function refusePromise(value: Promise<unknown>, message: string): never {
+  onPromiseRejection(value, () => {});
+  throw new TypeError(`[data-grid] ${message}`);
 }
 
 /** Whether `value` is an `async` function; a plain function that returns a promise is not one. */

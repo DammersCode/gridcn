@@ -1,5 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
-import { isThenable } from "./async-gate";
+import { isPromise, onPromiseRejection } from "./async-gate";
 import { reportCallbackError } from "./write-ack";
 import { warnDev } from "../is-dev";
 import type { PivotSpec } from "../group-types";
@@ -15,8 +15,10 @@ function readSeed(name: string, seed: unknown): unknown {
   if (typeof seed !== "function") return undefined;
   try {
     const value = (seed as () => unknown)();
-    if (process.env.NODE_ENV !== "production" && isThenable(value)) warnDev(`${name} returned a promise, so the grid keeps its first state. Return the value directly; for a value that loads, mount the grid after it has loaded.`);
-    return value;
+    if (!isPromise(value)) return value;
+    if (process.env.NODE_ENV !== "production") warnDev(`${name} returned a promise, so the grid keeps its first state. Return the value directly; for a value that loads, mount the grid after it has loaded.`);
+    onPromiseRejection(value, (error) => reportCallbackError(`${name} rejected, so the grid keeps its first state:`, error));
+    return undefined;
   } catch (error) {
     reportCallbackError(`${name} threw, so the grid keeps its first state:`, error);
     return undefined;

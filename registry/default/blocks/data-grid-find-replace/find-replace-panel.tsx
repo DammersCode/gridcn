@@ -94,6 +94,16 @@ function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: 
   return seen < rowsBefore.size;
 }
 
+/** Writes `patches` as one replace; `undefined` when a callback of the write threw, which goes to `reportError`. */
+function writeReplace<T>(updateCells: (patches: ReplacePlan["patches"], options: { source: "replace"; reorder: "defer" }) => T, patches: ReplacePlan["patches"]): T | undefined {
+  try {
+    return updateCells(patches, { source: "replace", reorder: "defer" });
+  } catch (error) {
+    reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error);
+    return undefined;
+  }
+}
+
 function isUsablePlan(plan: unknown, limit: number): plan is ReplacePlan {
   if (typeof plan !== "object" || plan === null) return false;
   const { patches } = plan as { patches?: unknown };
@@ -308,13 +318,17 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     const closedParents = !only && s.searchMatches.some((match) => match.row < 0);
     const plan = planReplace(s, find, replacement, { ...panelStore.getOptions(), ...searchOptions, only, skip });
     const run = (finalPlan: ReplacePlan) => {
-      if (!only) {
-        if (!finalPlan.remaining) replaced.clear();
-        else for (const { rowId, columnId } of finalPlan.patches) replaced.set(rowId, (replaced.get(rowId) ?? new Set()).add(columnId));
+      if (!only && !finalPlan.remaining) replaced.clear();
+      const verdict = finalPlan.patches.length === 0 ? null : writeReplace(api.actions.updateCells, finalPlan.patches);
+      if (verdict === undefined) {
+        setStatus({ kind: "cancelled" });
+        return;
       }
-      const verdict = finalPlan.patches.length === 0 ? null : api.actions.updateCells(finalPlan.patches, { source: "replace", reorder: "defer" });
       const token = ++applyTokenRef.current;
       const finish = (settled: { applied: number; skipped: readonly unknown[] } | null) => {
+        // a dropped or failed write wrote nothing, so the next Replace All plans its cells again
+        const wrote = settled === null ? finalPlan.patches.length === 0 : settled.applied > 0 || settled.skipped.length > 0;
+        if (!only && finalPlan.remaining && wrote) for (const { rowId, columnId } of finalPlan.patches) replaced.set(rowId, (replaced.get(rowId) ?? new Set()).add(columnId));
         setStatus({
           kind: "replaced",
           replaced: settled?.applied ?? 0,
@@ -403,7 +417,11 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
           reportCallbackError("processReplace threw, so the replace is cancelled:", error);
           setStatus({ kind: "cancelled" });
         },
-      );
+      )
+      .catch((error: unknown) => {
+        reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error);
+        if (hookToken === applyTokenRef.current) setStatus({ kind: "cancelled" });
+      });
   };
 
   const replaceOne = () => {

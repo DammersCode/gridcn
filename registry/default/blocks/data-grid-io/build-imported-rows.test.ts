@@ -53,6 +53,35 @@ function makeRow(index: number): Row {
   return { id: `row-${index}`, name: "", age: null };
 }
 
+describe("buildImportedRows and a clearValue that is not a plain value", () => {
+  const build = (clearValue: () => unknown, dataRows: string[][]) =>
+    buildImportedRows({
+      dataRows,
+      mapping: [{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: "age" }],
+      columns: makeColumns(),
+      cellTypes: { text: textCellType, number: { ...numberCellType, clearValue } } as never,
+      createRow: makeRow,
+    });
+
+  it("reads clearValue only for a cell that needs it, so an import with no invalid cell ignores an async one, as in 2.1", async () => {
+    const clearValue = vi.fn(async () => null);
+    await expect(build(clearValue, [["Alice", "30"]])).resolves.toEqual([{ id: "row-0", name: "Alice", age: 30 }]);
+    expect(clearValue).not.toHaveBeenCalled();
+  });
+
+  it("rejects with the refusal for an invalid cell whose clearValue returns a promise", async () => {
+    await expect(build(async () => null, [["Alice", "-1"]])).rejects.toThrow('[data-grid-io] clearValue of cell type "number" returned a promise, so the import stops.');
+  });
+
+  it("writes a foreign thenable as the cleared value without calling its then", async () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- a lazy thenable, like a query builder fragment
+    const lazy = { then: vi.fn() };
+    const rows = await build(() => lazy, [["Alice", "-1"]]);
+    expect(rows[0]!.age).toBe(lazy);
+    expect(lazy.then).not.toHaveBeenCalled();
+  });
+});
+
 describe("buildImportedRows with a throwing processCellFromText", () => {
   const nullProto = Object.assign(Object.create(null), { a: 1 });
   const hooks: [string, (text: string, ctx: { fromText: (raw: string) => unknown }) => unknown][] = [

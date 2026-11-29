@@ -46,8 +46,8 @@ function scopeOperand(column: PlanColumn, value: unknown, maxNumberLength: numbe
 
 /** The predicate of a `rowScope` result; throws (a 500, never a wider result) on anything that is not a plain, valid equality set. */
 export function rowScopePredicate(columns: ColumnMap, scope: unknown, maxNumberLength: number = DEFAULT_LIMITS.maxNumberLength): Predicate {
-  if (typeof (scope as PromiseLike<unknown> | null)?.then === "function") {
-    (scope as PromiseLike<unknown>).then(undefined, () => {});
+  if (Object.prototype.toString.call(scope) === "[object Promise]") {
+    void Promise.prototype.then.call(scope, undefined, () => {});
     throw new Error("rowScope: returned a promise; return the scope synchronously from the context of the call");
   }
   const prototype: unknown = typeof scope === "object" && scope !== null ? Object.getPrototypeOf(scope) : undefined;
