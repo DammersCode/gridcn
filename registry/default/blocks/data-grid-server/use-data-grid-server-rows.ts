@@ -343,6 +343,8 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const failRequest = useCallback((requestKey: string, error: unknown) => {
     const failure = error ?? new Error("fetchRows rejected");
     live.current.settledOnce = true;
+    // Set before the render, so a retry from the onError microtask is not a no-op.
+    live.current.error = failure;
     setSettled((prev) => ({ ...prev, key: requestKey, error: failure }));
     reportLoadFailure(gridStores, live.current.options.onError, failure, () => retryRef.current());
   }, [gridStores]);
