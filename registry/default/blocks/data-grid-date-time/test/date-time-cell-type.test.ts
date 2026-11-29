@@ -52,8 +52,6 @@ describe("dateTime fromText", () => {
     "2026-11-27 12:00:60",
     "2026-02-30",
     "2026-13-01 10:00",
-    "2026-11-27T13:30:00.1234Z",
-    "2026-11-27T13:30:00.0000001Z",
     "2026-11-27T12:00+24:00",
     "2026-11-27T12:00+05:3",
     "Nov 27, 2026, 2:30 PM",
@@ -75,6 +73,27 @@ describe("dateTime fromText", () => {
     for (const text of ["2026-11-27T13:30:00Z", "2026-11-27 14:30+01:00", "2026-11-27T19:00:00.5+0530", "2026-11-27T10:30-03", "2026-11-27T13:30:00.123000Z", "1969-12-31T23:59:59.999Z", "0026-06-15T08:00:00.000Z"]) {
       expect(fromText(text), text).toBe(parseInstant(text));
     }
+  });
+});
+
+describe("dateTime microsecond text", () => {
+  const utc: DateTimeOptions = { timeZone: "UTC" };
+
+  it.each(["2024-01-01T10:00:00.123456Z", "2024-01-01T10:00:00.123456+00:00", "2024-01-01 10:00:00.1239+00", "2024-01-01T11:00:00.1234567+01:00"])("reads %s to the millisecond", (text) => {
+    expect(fromText(text, utc)).toBe("2024-01-01T10:00:00.123Z");
+    expect(display(text, utc)).toBe("Jan 1, 2024, 10:00 AM");
+    expect(dateTimeCellType.filter!.setValues!(text, utc)).toEqual([{ value: "2024-01-01", label: "Jan 1, 2024" }]);
+  });
+
+  it("refuses a filter bound with a nonzero digit past the millisecond, as the query layer does", () => {
+    const predicate = (value: string) => makeFilterPredicate(rowAccessorFor([{ id: "at", header: "At", accessorKey: "at", type: "dateTime", options: utc }] as never, [{ at: "2024-01-01T10:00:00.123Z" }], types as never), [{ columnId: "at", operator: "equals", value } as never])(0);
+    expect(predicate("2024-01-01T10:00:00.123000Z")).toBe(true);
+    expect(predicate("2024-01-01T10:00:00.123456Z")).toBe(false);
+  });
+
+  it("orders readable values by instant, then text, and puts text without an instant last", () => {
+    const values = ["not a time", "2024-01-01T10:00:00.000+05:00", null, "2024-01-01T06:00:00.000Z", "2024-01-01T05:00:00.000000Z", "2024-01-01T05:00:00.000Z"];
+    expect([...values].sort(dateTimeCellType.compare!)).toEqual([null, "2024-01-01T05:00:00.000000Z", "2024-01-01T05:00:00.000Z", "2024-01-01T10:00:00.000+05:00", "2024-01-01T06:00:00.000Z", "not a time"]);
   });
 });
 
@@ -206,12 +225,12 @@ describe("dateTime filter", () => {
       const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator, value } as never]);
       return rows.filter((_, index) => keep(index)).map((row) => row.id);
     };
-    expect(rows.map((row) => dateTimeCellType.filter!.setValues!(row.at, { timeZone: "+05:00" }).length)).toEqual([1, 1, 0, 0, 0]);
+    expect(rows.map((row) => dateTimeCellType.filter!.setValues!(row.at, { timeZone: "+05:00" }).length)).toEqual([1, 1, 1, 0, 0]);
     expect(kept("isAnyOf", ["", "2026-11-27"])).toEqual([1, 3, 4, 5]);
-    expect(kept("isAnyOf", [""])).toEqual([3, 4, 5]);
-    expect(kept("isNoneOf", [""])).toEqual([1, 2]);
+    expect(kept("isAnyOf", [""])).toEqual([4, 5]);
+    expect(kept("isNoneOf", [""])).toEqual([1, 2, 3]);
     expect(kept("isNoneOf", ["", "2026-11-27"])).toEqual([2]);
-    expect(kept("isNoneOf", ["2026-11-27"])).toEqual([2, 3, 4, 5]);
+    expect(kept("isNoneOf", ["2026-11-27"])).toEqual([2, 4, 5]);
   });
 });
 

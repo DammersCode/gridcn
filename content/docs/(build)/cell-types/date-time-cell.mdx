@@ -74,7 +74,7 @@ A picked day replaces the day of the draft and keeps its time. A draft without a
 - Quick search and find and replace read the wall time in the column zone, the text of the editor input. This runs in the browser only: a server that answers `searchText` matches its own text of the column.
 - Paste, fill, import, replace, and the editor read ISO text with `Z` or an offset. A `T` or a space separates the date and the time, and the seconds and the fraction are optional.
 - Text without a zone, `yyyy-mm-dd hh:mm[:ss[.fff]]`, is wall time in the column zone. A date alone, `yyyy-mm-dd`, is the start of that day in the zone. Blank text stores `null`.
-- The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects a digit other than zero past the millisecond and text over 40 characters. A rejected paste keeps the cell value.
+- The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects text over 40 characters. Digits past the millisecond, as in PostgreSQL text, are cut off. A rejected paste keeps the cell value.
 - An XLSX cell with no number format, or with a format such as `yyyy-mm-dd hh:mm`, imports as wall time in the zone. A cell in a date-only format imports as the start of its day.
 - XLSX export writes the ISO text, not an Excel date.
 
@@ -84,7 +84,7 @@ A picked day replaces the day of the draft and keeps its time. A draft without a
 
 ## Sort, filter, and group [#sort-filter]
 
-The sort orders by instant, with empty cells last. The filter operators are `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`. The value input is a date picker.
+The sort orders by instant, then text without an instant, with empty cells last. The filter operators are `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`. The value input is a date picker.
 
 - A bound is a day `yyyy-mm-dd` in the column zone, or an instant with `Z` or an offset. An instant bound compares exactly.
 - A day bound covers the whole day. `equals` keeps its instants, `gt` keeps the later instants, and `lte` keeps the instants up to its end.

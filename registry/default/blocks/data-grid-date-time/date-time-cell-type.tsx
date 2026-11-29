@@ -3,7 +3,7 @@
 import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { DateTimeEditor } from "./date-time-editor";
 import { dayOf, filterTest, isBlank } from "./date-time-filter";
-import { cachedFormatter, displayDateTime, parseDateTime, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
+import { cachedFormatter, displayDateTime, instantMsOf, parseDateTime, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
 import { utcDayMs } from "./zoned-time";
 
 const DAY_LABEL_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
@@ -56,7 +56,11 @@ export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions>
   compare: (a, b) => {
     if (a == null) return b == null ? 0 : -1;
     if (b == null) return 1;
-    return compareText(storedText(a), storedText(b));
+    const aMs = instantMsOf(a);
+    const bMs = instantMsOf(b);
+    // a value without an instant sorts after every instant, so the order stays transitive
+    if (Number.isNaN(aMs) !== Number.isNaN(bMs)) return Number.isNaN(aMs) ? 1 : -1;
+    return aMs - bMs || compareText(storedText(a), storedText(b));
   },
   filter: {
     operators: DATE_TIME_OPERATORS,
