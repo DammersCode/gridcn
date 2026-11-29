@@ -12,7 +12,7 @@ Export writes the rows of the grid to a CSV or XLSX file. `DataGridExportButton`
 
 <InstallCommand item="data-grid-io" manual manualSlot={<ManualInstall item="data-grid-io" />} />
 
-The add-on depends on `hucre` 1.1.0 for XLSX and on `papaparse` for CSV import. npm saves `hucre` as `^1.1.0`. Remove the `^` to pin it. `papaparse` loads with the add-on. The grid loads `hucre` on the first XLSX or XLS read or write.
+The add-on depends on `hucre` 1.1.0 for XLSX and on `papaparse` for CSV import. npm saves `hucre` as `^1.1.0`. Remove the `^` to pin it. The grid loads `papaparse` on the first CSV or TSV import, and `hucre` on the first XLSX or XLS read or write.
 
 ## Download a file [#export]
 
