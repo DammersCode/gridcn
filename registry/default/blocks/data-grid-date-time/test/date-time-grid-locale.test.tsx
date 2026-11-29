@@ -87,6 +87,21 @@ describe("dateTime and the grid locale", () => {
     expect(optionsOf("own")).toBe(options);
   });
 
+  it("re-resolves the columns when the cellTypes prop adds or replaces the type", () => {
+    const own = { ...textCellType };
+    const withTypes = (types: Record<string, unknown>) => (
+      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} cellTypes={types as never} locale="de-DE">
+        <Probe />
+      </DataGridProvider>
+    );
+    const { rerender } = render(withTypes({}));
+    expect(optionsOf("bare")).toBeUndefined();
+    rerender(withTypes({ dateTime: dateTimeCellType }));
+    expect(display("bare")).toBe("27.11.2026, 13:30");
+    rerender(withTypes({ dateTime: own }));
+    expect(optionsOf("berlin")).toEqual({ timeZone: "Europe/Berlin" });
+  });
+
   it("renders the same locale text in the server HTML and in the browser", () => {
     const server = /<span>([^<]*)<\/span>/.exec(renderToString(grid("de-DE")))?.[1];
     expect(server).toBe("27.11.2026, 14:30|27.11.2026, 13:30|27 Nov 2026, 13:30");
