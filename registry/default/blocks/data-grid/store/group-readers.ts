@@ -1,7 +1,7 @@
 import { leavesOfTree, type GroupTree } from "../sort-filter/build-group-view";
 import type { GroupNode } from "../group-types";
 import { fullViewOf } from "./compute";
-import { treeLeavesOf } from "./tree-view-dispatch";
+import { treeLeavesOf } from "./tree-slot";
 import type { DataGridStoreState } from "./types";
 
 type GroupedState = Pick<DataGridStoreState, "viewIndex" | "groupLayout">;

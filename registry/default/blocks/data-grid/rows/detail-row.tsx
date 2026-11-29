@@ -18,7 +18,7 @@ import { isExpanded } from "../store/group-state";
 import { warnGroupOnce } from "../store/group-view";
 import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
-import { detailCellId } from "./detail-toggle";
+import { detailCellId } from "./detail-cell-meta";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

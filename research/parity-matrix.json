@@ -640,6 +640,7 @@
       "id": "tree-data",
       "feature": "Tree data",
       "options": [
+        "tree",
         "getParentId",
         "treeColumn"
       ],
@@ -771,6 +772,7 @@
       "id": "detail",
       "feature": "Detail rows",
       "options": [
+        "detail",
         "detailHeight",
         "hasDetail",
         "detailToggleColumn",

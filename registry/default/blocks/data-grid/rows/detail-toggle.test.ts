@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailCellId } from "./detail-toggle";
+import { detailCellId } from "./detail-cell-meta";
 
 describe("detailCellId", () => {
   it("encodes a row id with a lone surrogate instead of throwing", () => {

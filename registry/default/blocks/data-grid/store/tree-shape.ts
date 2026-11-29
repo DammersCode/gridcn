@@ -2,9 +2,6 @@ import type { TreeView } from "../sort-filter/build-tree-view";
 import { viewRowOfDataIndex } from "./row-index";
 import type { ViewShape } from "./view-shape";
 
-/** Indent steps a tree row at `level` shows: at most 31, so deeper rows keep their true `aria-level` without the indent. */
-export const treeIndentSteps = (level: number): number => Math.min(Math.max(level - 1, 0), 31);
-
 /**
  * The view shape of a flattened tree, for the rows `start..end` of its full view. A page starts at a root, so every parent of a
  * page row sits on the page. On a page the roots count the page, as the top-level groups do; deeper rows keep their sibling counts.

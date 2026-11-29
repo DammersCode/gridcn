@@ -10,6 +10,8 @@ import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
+import type { DataGridDetailFeature } from "./detail-slot";
+import type { DataGridTreeFeature } from "./tree-slot";
 import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
@@ -333,6 +335,8 @@ export type DataGridSyncProps<TData = unknown> = {
    * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Ignored while `groupBy` is set.
    */
   getParentId?: ((row: TData, dataRowIndex: number) => string | null | undefined) | undefined;
+  /** The tree feature that `getParentId` and `treeColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. Read once at store creation. */
+  tree?: DataGridTreeFeature | undefined;
   /**
    * The height in px of a data row; tree rows use it too, while group rows and unloaded rows take `rowHeight`. The grid rounds each
    * result to whole px and clamps it to [16, 10,000]; a result that is not a finite number >= 1 takes `rowHeight`. A new function
@@ -341,6 +345,8 @@ export type DataGridSyncProps<TData = unknown> = {
   getRowHeight?: ((row: TData, dataRowIndex: number) => number) | undefined;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
   treeColumn?: string | undefined;
+  /** The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. Read once at store creation. */
+  detail?: DataGridDetailFeature | undefined;
   /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
   detailHeight?: number | ((row: TData, dataRowIndex: number) => number) | undefined;
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
@@ -870,7 +876,7 @@ export type DataGridStoreState = Omit<
 /** `DataGridStoreState` with `data` typed as `readonly TData[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
 export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly TData[] };
 
-type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite";
+type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 
 export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions, RowActionSkipReason } from "./action-types";

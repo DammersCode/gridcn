@@ -10,7 +10,7 @@ import { colRangesContain } from "./selection/selected-col-ranges-for-row";
 import { DataGridCell } from "./cell";
 import { DataGridMarkerCell } from "./rows/marker-cell";
 import { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
-import { useDataGridDetailCellMeta, type DetailCellMeta } from "./rows/detail-toggle";
+import { useDataGridDetailCellMeta, type DetailCellMeta } from "./rows/detail-cell-meta";
 import type { GridColumnLayout, MarkerCellRenderer, RenderedColumn } from "./layout-context";
 import type { RowMarkersMode } from "./types";
 import { dataHeightOf } from "./virtualization/row-geometry";

@@ -1,0 +1,8 @@
+import { DataGridDetailRow } from "./rows/detail-row";
+import { DataGridDetailToggle } from "./rows/detail-toggle";
+import type { DataGridDetailFeature } from "./store/detail-slot";
+import { createDetailRows, requestDetailFocus } from "./store/detail-rows";
+import { DataGridDetailShadowMask } from "./virtualization/use-detail-shadow-mask";
+
+/** Detail rows for a grid with `renderDetail`: pass it as `detail={detailRows}`. A grid that does not import it bundles none of the detail code. */
+export const detailRows: DataGridDetailFeature = { createDetailRows, requestDetailFocus, Row: DataGridDetailRow, Toggle: DataGridDetailToggle, ShadowMask: DataGridDetailShadowMask };

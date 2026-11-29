@@ -9,8 +9,10 @@ import { buildPivot, MAX_PIVOT_CELLS } from "../sort-filter/build-pivot";
 import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { buildServerGroupView } from "./server-group-view";
-import { computeServerTreeView, type ServerTreeInput } from "./server-tree-view";
-import { computeTreeView, treeGroupingOf, type TreeInput } from "./tree-view-dispatch";
+import type { ServerTreeInput } from "./server-tree-view";
+import { treeOps, type TreeViewFeature } from "./tree-ops";
+import { registerTreeView } from "./tree-slot";
+import type { TreeInput } from "./tree-view-dispatch";
 import { groupLayoutOfView, registerGroupLayout } from "./view-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -28,9 +30,11 @@ export type GroupingInput = {
   tree?: TreeInput | undefined;
   /** Set while a server hook lays out a tree; `groupBy` is then empty and no row is bucketed. */
   serverTree?: ServerTreeInput | undefined;
+  /** The tree feature that builds the view of `tree` or `serverTree`. */
+  treeFeature?: TreeViewFeature | undefined;
 };
 
-type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState">;
+type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState" | "tree">;
 
 const warners = new WeakMap<object, (key: string, message: string) => void>();
 
@@ -56,7 +60,10 @@ export function groupModeOf(props: { groupMode?: "client" | "server" | undefined
 export function groupingOf(s: GroupingState): GroupingInput | null {
   if (s.groupBy.length === 0) {
     if (process.env.NODE_ENV !== "production" && s.pivotColumnIds.length > 0) warnerOf(s.dataWrite)("pivot without groupBy", "pivot needs groupBy: the grid ignores the pivot until groupBy names a column");
-    return s.getParentId ? treeGroupingOf(s, warnerOf(s.dataWrite)) : null;
+    if (!s.getParentId) return null;
+    const treeFeature = s.tree ?? treeOps;
+    const grouping = treeFeature.treeGroupingOf(s, warnerOf(s.dataWrite));
+    return grouping && { ...grouping, treeFeature };
   }
   if (process.env.NODE_ENV !== "production" && s.getParentId) warnerOf(s.dataWrite)("tree with groups", "getParentId and groupBy exclude each other: while groupBy is set the grid ignores getParentId. Pass getParentId for a tree, or groupBy for groups.");
   const warn = warnerOf(s.dataWrite);
@@ -152,8 +159,9 @@ type GroupedViewArgs = {
 /** The full view of a grouped or tree grid with its hierarchy registered; `null` leaves the rows flat. */
 export function computeGroupedView(args: GroupedViewArgs): number[] | null {
   const { grouping } = args;
-  if (grouping.tree) return computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.expanded, grouping.tree);
-  if (grouping.serverTree) return computeServerTreeView(args.data, grouping.serverTree);
+  const treeFeature = grouping.treeFeature ?? treeOps;
+  if (grouping.tree) return registerTreeView(treeFeature.computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.expanded, grouping.tree), treeFeature);
+  if (grouping.serverTree) return registerTreeView(treeFeature.computeServerTreeView(args.data, grouping.serverTree), treeFeature);
   const grouped = groupedViewOf(args);
   if (grouped) registerGroupLayout(grouped.viewIndex, grouped.layout);
   return grouped?.viewIndex ?? null;

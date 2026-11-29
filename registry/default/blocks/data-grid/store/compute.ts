@@ -32,7 +32,7 @@ import { carryViewShape, viewShapeOfView } from "./view-shape";
 import { groupedPageSpan } from "./view-paging";
 import { dataIndexOf, recordKeyAt, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { computeGroupedView, type GroupingInput } from "./group-view";
-import { treeHitsToView, treeLeavesOf } from "./tree-view-dispatch";
+import { treeHitsToView, treeLeavesOf } from "./tree-slot";
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { textAccessorFor } from "./text-accessor";
 import { moveGroupBlock, moveWithinGroups, type ColumnGroupModel } from "../columns/column-groups";

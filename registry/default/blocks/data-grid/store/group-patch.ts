@@ -6,9 +6,8 @@ import { makeFilterPredicate } from "../sort-filter/incremental-view-index";
 import { fullViewOf, textAccessorFor, viewSorts } from "./compute";
 import { groupKeyOf, groupKeyText } from "./group-state";
 import { aggregateSpecs, warnGroupOnce } from "./group-view";
-import { parentIdOf } from "./tree-index";
+import { parentIdOf, treeFeatureOf, treeLeavesOf } from "./tree-slot";
 import type { DataGridStoreState, UpdateCellsReorder } from "./types";
-import { keepTreeParents, treeLeavesOf } from "./tree-view-dispatch";
 import { registerGroupLayout } from "./view-rows";
 
 /**
@@ -140,7 +139,7 @@ export function movesTreeCells(s: Pick<DataGridStoreState, "getParentId" | "data
 export function treeReorder(s: Pick<DataGridStoreState, "getParentId" | "data" | "viewIndex" | "dataWrite">, nextData: readonly unknown[], rows: readonly number[], requested: UpdateCellsReorder | undefined, resolved: UpdateCellsReorder): UpdateCellsReorder {
   if (!treeViewActive(s)) return resolved;
   if (!movesTreeRows(s, nextData, rows)) {
-    keepTreeParents(nextData, s.data);
+    treeFeatureOf(fullViewOf(s.viewIndex))?.keepTreeParents(nextData, s.data);
     return resolved;
   }
   return resolved === "never" && requested !== "never" ? (requested ?? "defer") : resolved;

@@ -12,7 +12,7 @@ import type { DataGridGroupingLabels } from "../labels";
 import { isPivotColumn, pivotCellText, type PivotView } from "../store/pivot-view";
 import { groupRowExpandable } from "../store/group-positions";
 import { viewShapeOf } from "../store/view-shape";
-import { treeIndentSteps } from "../store/tree-shape";
+import { treeIndentSteps } from "../store/tree-slot";
 import { COLLAPSED } from "../store/group-state";
 import type { ExpandedState, GroupLayout } from "../group-types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node

@@ -36,12 +36,12 @@ export type RowHeightsInternalActions = {
 const DETAIL_PROPS = ["detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange", "detailHeight", "hasDetail"] as const;
 
 /** The per-grid height cache behind `rowGeometry`: heights by data index, read from the latest `getRowHeight`, plus the open detail rows. */
-export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (typeof DETAIL_PROPS)[number] | "renderDetail">, warnOnce: (key: string, message: () => string) => void) {
+export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (typeof DETAIL_PROPS)[number] | "renderDetail" | "detail">, warnOnce: (key: string, message: () => string) => void) {
   const ignored = init.renderDetail === undefined ? DETAIL_PROPS.filter((prop) => init[prop] !== undefined).join(", ") : "";
   // Checked at creation only: turning renderDetail off later is valid.
   if (process.env.NODE_ENV !== "production" && ignored) warnOnce("detail without renderDetail", () => `without renderDetail the grid shows no detail row and ignores ${ignored}. Pass renderDetail, or remove ${ignored}.`);
   let fn: GetRowHeight | undefined = init.getRowHeight;
-  const detail = createDetailRows(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX);
+  const detail = (init.detail?.createDetailRows ?? createDetailRows)(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX);
   let rowHeight = resolveRowHeight(undefined, undefined);
   let heights: Float64Array | null = null;
   let readFrom: readonly unknown[] = [];

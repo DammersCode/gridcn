@@ -3,7 +3,7 @@ import { searchTextReader } from "../sort-filter/build-view-index";
 import type { DataOp } from "../types";
 import { buildSearchMatchRows, computeSearchMatches, fullViewOf, MAX_SEARCH_MATCHES, searchMatchKey, textAccessorFor } from "./compute";
 import { createFrameTimer, type FrameTimer } from "./frame-timer";
-import { treeLeavesOf } from "./tree-view-dispatch";
+import { treeLeavesOf } from "./tree-slot";
 import type { DataGridStoreState } from "./types";
 import { groupLayoutOfView } from "./view-rows";
 

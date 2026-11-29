@@ -123,8 +123,8 @@ import { planColumnOrder } from "./column-order";
 import { plainSeed } from "./function-seed";
 import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
-import { loadedRowCount, nextAnnouncement } from "./announcements";
-import { newlyFailedLabel } from "./tree-label";
+import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
+import { treeFeatureOf } from "./tree-slot";
 import { allMatchingCheckedCount } from "./selected-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
@@ -516,7 +516,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   if (init.checkedRowsLifetime === "across-filters" && init.totalRowCount === undefined && (initSortMode === "server" || initFilterMode === "server")) {
     if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
-  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState });
+  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState, tree: init.tree });
   const initViewIndex = computeViewIndex(initData, effectiveLayout.columns, viewSorts(initSortMode, initSortState), viewFilters(initFilterMode, initFilterState, initFilterJoin), undefined, initCellTypes, initPageSize === null ? null : { page: initPage, pageSize: initPageSize }, initSortLocale, initGrouping);
   const initPivot = pivotOf(heldSetOf({ groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, groupLayout: groupLayoutOfView(initViewIndex) }), effectiveLayout.columns, initLabels);
   const visibleColumns = computeVisibleColumns(effectiveLayout.columns, effectiveLayout.columnOrder, effectiveLayout.hiddenColumns, initPivot, initGroupBy);
@@ -1538,7 +1538,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   store.subscribe((state, prev) => {
     if (state.saveStatus !== prev.saveStatus) streamQueue.release(state.saveStatus);
     if (state.totalRowCount !== undefined && !warnsUnhandledSpecAtMount) warnUnhandledServerSpec(state, prev, warnStoreOnce);
-    const failedLabel = newlyFailedLabel(state, prev);
+    const failedLabel = newlyFailedGroupLabel(state, prev) ?? treeFeatureOf(fullViewOf(state.viewIndex))?.newlyFailedTreeLabel(state, prev);
     if (failedLabel !== undefined) {
       store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "groupFailed", 0, false, failedLabel) });
       return;
