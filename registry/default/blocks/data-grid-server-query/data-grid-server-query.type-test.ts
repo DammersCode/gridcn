@@ -2,7 +2,7 @@ import type { FetchFilterValues } from "@/registry/default/blocks/data-grid/data
 import type { FetchAggregatesRequest } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import type { ServerRowsPageRequest, ServerRowsRequest } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import type { ServerFetchAnswer } from "@/registry/default/blocks/data-grid-server/read-answer";
-import { type ColumnMap, type GridQuery, type RowsAnswer, QueryError, defineColumnMap, describeFilterOperators, handleGridRequest } from "./data-grid-server-query";
+import { type ColumnMap, type GridQuery, type GridRequestErrorContext, type QueryErrorCode, type RowsAnswer, QueryError, defineColumnMap, describeFilterOperators, handleGridRequest } from "./data-grid-server-query";
 
 type Row = { id: number; name: string | null };
 declare const plain: GridQuery<Row>;
@@ -36,6 +36,10 @@ export const route = (req: Request) => handleGridRequest(req, plain.fetchRows);
 export const scopedRoute = (req: Request) => handleGridRequest(req, scoped.fetchRows, { context: { tenantId: 1 } });
 // @ts-expect-error the route must pass the context the factory needs
 export const scopedRouteWithoutContext = (req: Request) => handleGridRequest(req, scoped.fetchRows);
+export const loggedRoute = (req: Request) =>
+  handleGridRequest(req, plain.fetchRows, {
+    onError: ({ status, code }: GridRequestErrorContext) => void [status satisfies number, code satisfies QueryErrorCode | "server-error"],
+  });
 export const routeWithBodyCap = (req: Request) => handleGridRequest(req, plain.fetchRows, { maxBodyBytes: 1024 });
 declare const thenableRun: (input: unknown) => PromiseLike<RowsAnswer<{ id: number }>>;
 export const thenableRoute = (req: Request) => handleGridRequest(req, thenableRun);

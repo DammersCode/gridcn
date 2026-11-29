@@ -40,12 +40,12 @@ export function warnAsyncSlots(props: Pick<InternalSyncProps, "columns" | "cellT
   check("getRowId", props.getRowId, "Return an id that the row already holds.");
   check("processCellForClipboard", props.processCellForClipboard, "Return the text of the cell directly.");
   for (const column of props.columns) {
-    for (const slot in COLUMN_SLOTS) check(`the ${slot} of column "${column.id}"`, (column as Record<string, unknown>)[slot], COLUMN_SLOTS[slot]!);
+    for (const [slot, hint] of Object.entries(COLUMN_SLOTS)) check(`the ${slot} of column "${column.id}"`, (column as Record<string, unknown>)[slot], hint);
     check(`the filter.match of column "${column.id}"`, column.filter?.match, RETURN_IT);
   }
   for (const [key, type] of Object.entries(props.cellTypes ?? {})) {
     if (!type) continue;
-    for (const slot in CELL_TYPE_SLOTS) check(`the ${slot} of cell type "${key}"`, (type as Record<string, unknown>)[slot], CELL_TYPE_SLOTS[slot]!);
+    for (const [slot, hint] of Object.entries(CELL_TYPE_SLOTS)) check(`the ${slot} of cell type "${key}"`, (type as Record<string, unknown>)[slot], hint);
     check(`the filter.match of cell type "${key}"`, type.filter?.match, RETURN_IT);
   }
   for (const [name, command] of Object.entries(props.commands ?? {})) check(`the when of command "${name}"`, command?.when, "Return a boolean, and wait inside run.");

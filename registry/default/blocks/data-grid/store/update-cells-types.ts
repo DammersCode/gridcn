@@ -73,7 +73,7 @@ export type UpdateCellsVerdict = {
   skipped: UpdateCellsSkip[];
   /** True when the batch is held for async validation. */
   pending: boolean;
-  /** Present when `pending`: resolves with the final verdict, or with nothing applied when a newer write superseded the batch. */
+  /** Present when `pending`: resolves with the final verdict, or with nothing applied when a newer write superseded the batch or a callback of the write threw (that error goes to `reportError`). It never rejects. */
   settled?: Promise<UpdateCellsVerdict> | undefined;
 };
 

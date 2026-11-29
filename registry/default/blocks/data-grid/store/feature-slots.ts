@@ -34,12 +34,12 @@ export function withoutMissingFeatures<Props extends Partial<FeatureProps>>(prop
   let next = props;
   const treeProps = features.tree ? "" : usedProps(props, ["getParentId", "treeColumn"]);
   if (treeProps) {
-    if (process.env.NODE_ENV !== "production" && props.getParentId) warnOnce("tree feature missing", () => `the tree feature is missing, so the grid ignores ${treeProps} and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid.`);
+    if (process.env.NODE_ENV !== "production" && props.getParentId) warnOnce("tree feature missing", () => `the tree feature is missing, so the grid ignores ${treeProps} and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid. The grid reads tree once, when it mounts: pass it from the first render, or remount the grid with a new key.`);
     next = { ...next, getParentId: undefined, treeColumn: undefined };
   }
   const detailProps = features.detail ? "" : usedProps(props, ["renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange"]);
   if (detailProps) {
-    if (process.env.NODE_ENV !== "production" && props.renderDetail) warnOnce("detail feature missing", () => `the detail feature is missing, so the grid ignores ${detailProps} and shows no detail row. Add import { detailRows } from "@/components/data-grid/detail-rows" and pass detail={detailRows} to the grid.`);
+    if (process.env.NODE_ENV !== "production" && props.renderDetail) warnOnce("detail feature missing", () => `the detail feature is missing, so the grid ignores ${detailProps} and shows no detail row. Add import { detailRows } from "@/components/data-grid/detail-rows" and pass detail={detailRows} to the grid. The grid reads detail once, when it mounts: pass it from the first render, or remount the grid with a new key.`);
     next = { ...next, renderDetail: undefined, detailHeight: undefined, hasDetail: undefined, detailToggleColumn: undefined, detailExpanded: undefined, defaultDetailExpanded: undefined, onDetailExpandedChange: undefined };
   }
   return next;

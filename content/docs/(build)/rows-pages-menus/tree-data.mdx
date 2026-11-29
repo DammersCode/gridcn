@@ -14,7 +14,7 @@ In a tree, such as a file system, each row has one parent or none. `getParentId`
 
 ## Build a tree [#build-tree]
 
-Pass `treeData` as `tree`, and set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. This grid shows an org chart:
+Pass `treeData` as `tree`, and set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. The grid reads `tree` once: pass it from the first render, or remount with a new `key`. This grid shows an org chart:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -69,7 +69,7 @@ These actions of `useDataGridActions` change the tree:
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
 - `reveal(rowId)` opens every parent of the row, so the row enters the view.
 
-To open the top-level parents on load, pass their row ids as `defaultExpanded={{ mode: "collapsed", ids }}`. Without server rendering, call `expandToDepth(1)` through the `DataGrid` ref in a `useLayoutEffect`, after the rows are in `data`. Then the parents open before the first frame.
+To open the top-level parents on load, pass their ids as `defaultExpanded={{ mode: "collapsed", ids }}`. Without server rendering, call `expandToDepth(1)` through the `DataGrid` ref in a `useLayoutEffect`, after the rows are in `data`. Then the parents open before the first frame.
 
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still opens and closes parents.
 
@@ -77,7 +77,7 @@ When a parent closes over the active cell, the active cell moves to that parent.
 
 A sort orders the rows among their siblings, and each child stays under its parent.
 
-A filter keeps each matching row and its parents. While a filter is active, these parents stay open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, your expanded state returns. A parent that matches shows without its children unless a child also matches.
+A filter keeps each matching row and its parents. While a filter is active, these parents stay open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, your expanded state returns. A matching parent shows without its children unless a child matches too.
 
 Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, the clipboard, and the fill handle work on the rows in view only.
 
@@ -115,16 +115,16 @@ With `pageSize` set, a page holds `pageSize` top-level rows and their open child
 
 `useDataGridServerRows` loads a tree from your server when you give it `getParentId` and `hasChildren`, and `spec.groupBy` is empty. Each request asks for one list: the top-level rows, or the children of one parent. Pass `tree={treeData}` to the grid too.
 
-- The request carries `tree: { parentId }`. `parentId` is `null` for the top-level rows. The grid sends at most 1,024 characters.
+- The request carries `tree: { parentId }`. `parentId` is `null` for the top-level rows.
 - The answer holds the `rows` of that one list and its `totalRowCount`.
 - `hasChildren(row)` returns `false` or `undefined` for a leaf, `true` for a parent, or the child count of the parent. A number sizes the placeholder rows until the children load.
 - The `sort`, `filter`, and `search` of the spec apply to every level. Under a filter, the server returns at every level the rows that match or hold a match. The grid holds their parents open.
 
-A fake server answers these requests in this demo. The line above the grid shows the `tree` of the last request:
+In this demo, a fake server answers. The line above the grid shows the `tree` of the last request:
 
 <ComponentPreview name="data-grid-server-tree-demo" />
 
-An open parent loads its children while their rows are in view. With server pagination, a page holds top-level rows, and the open children do not count toward the page size. A failed list closes its parent and keeps the other rows. `retry()` or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
+An open parent loads its children while their rows are in view. With server pagination, open children do not count toward the page size. A failed list closes its parent and keeps the other rows. `retry()` or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
 
 On a server tree:
 

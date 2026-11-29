@@ -72,8 +72,8 @@ describe.each(Object.keys(mounts))("the tree and detail features through %s", (n
     view.rerender(mount({}));
     expect(screen.getByTestId("probe").textContent).toBe("tree=false detail=0");
     expect(warnings(warn)).toEqual([
-      '[data-grid] the tree feature is missing, so the grid ignores getParentId and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid.',
-      '[data-grid] the detail feature is missing, so the grid ignores renderDetail, defaultDetailExpanded and shows no detail row. Add import { detailRows } from "@/components/data-grid/detail-rows" and pass detail={detailRows} to the grid.',
+      '[data-grid] the tree feature is missing, so the grid ignores getParentId and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid. The grid reads tree once, when it mounts: pass it from the first render, or remount the grid with a new key.',
+      '[data-grid] the detail feature is missing, so the grid ignores renderDetail, defaultDetailExpanded and shows no detail row. Add import { detailRows } from "@/components/data-grid/detail-rows" and pass detail={detailRows} to the grid. The grid reads detail once, when it mounts: pass it from the first render, or remount the grid with a new key.',
     ]);
   });
 

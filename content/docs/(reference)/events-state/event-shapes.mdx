@@ -83,11 +83,11 @@ A gate runs before the grid acts and can stop the action:
 - `processReplace` returns `false` to stop a find and replace. It can also return a rewritten plan.
 - `createRow` returns the row for an insert. A rejected promise cancels the insert.
 - `duplicateRow` returns the row for a duplicate. A rejected promise cancels the duplicate.
-- `processCellFromClipboard` returns the value of a pasted cell. A rejected promise cancels the paste.
+- `processCellFromClipboard` returns the value of a pasted cell. A throw or a rejected promise rejects that cell, and the paste goes on.
 
 `onSave` is a save acknowledgement. It is neither a reporting callback nor a gate: see [onSave](/docs/events-state/data-change-events#onsave).
 
-`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processFill`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection cancels the action and goes to `reportError`. `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
+`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processFill`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection goes to `reportError`. It cancels the action, except for `processCellFromClipboard`, where it rejects only that cell. `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
 
 ## Callback timing and errors [#callback-errors]
 
@@ -112,26 +112,26 @@ A function that the grid calls for each row, cell, or render reports only its fi
 - `onError` replaces the log line that the grid writes for a failure without a handler. The grid still shows the failure: the error state, the failed mark of a row, and the message of a dialog.
 - The grid calls `onError` in a microtask after the failure, never during a render and never on the server. A throw or a rejection of `onError` goes to `reportError`.
 
-| `code` | Sent when | Callback that wins | `retry` |
-|---|---|---|---|
-| `load-failed` | A request of `useDataGridServerRows` fails | The `onError` option of the hook | Yes |
-| `save-refused` | The server refuses a save, and no merge saves the rows again | `onSaveRejected` | No |
-| `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No |
-| `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No |
-| `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes |
-| `comments-fetch-failed` | `fetchComments` fails | `onFetchError` | Yes |
-| `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No |
-| `import-failed` | `onImport` of the import dialog rejects | `onImportError` | No |
-| `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes |
-| `print-failed` | A print of `DataGridPrintButton` fails | None | Yes |
-| `aggregate-failed` | `fetchAggregates` of `useDataGridServerAggregate` or of a `serverAggregateRow` fails | The `onError` option of the hook or the row | Yes |
-| `filter-values-failed` | `fetchFilterValues` rejects or answers without a `values` array | None | No |
-| `paste-resolve-failed` | The `resolveTexts` of a cell type rejects, such as the `resolveLabels` of a lookup column, and the paste stops | None | No |
+| `code` | Sent when | Callback that wins | `retry` | `message` label |
+|---|---|---|---|---|
+| `load-failed` | A request of `useDataGridServerRows` fails | The `onError` option of the hook | Yes | `grid.errorState` |
+| `save-refused` | The server refuses a save, and no merge saves the rows again | `onSaveRejected` | No | `grid.saveRejected` |
+| `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No | `grid.saveRejected` |
+| `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No | `grid.saveRejected` |
+| `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes | `views.loadFailed`, `views.saveFailed` |
+| `comments-fetch-failed` | `fetchComments` fails | `onFetchError` | Yes | `comments.loadFailed` |
+| `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No | The `labels.error` of the lookup column options |
+| `import-failed` | `onImport` of the import dialog rejects, or `checkImport` fails | `onImportError`, for `onImport` only | No | `io.importMergeFailed`, `io.checkFailed` |
+| `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes | `io.exportFailed` |
+| `print-failed` | A print of `DataGridPrintButton` fails | None | Yes | `io.printFailed` |
+| `aggregate-failed` | `fetchAggregates` of `useDataGridServerAggregate` or of a `serverAggregateRow` fails | The `onError` option of the hook or the row | Yes | `grid.aggregateFailed` |
+| `filter-values-failed` | `fetchFilterValues` rejects or answers without a `values` array | None | No | `toolbar.headerFilterError` |
+| `paste-resolve-failed` | The `resolveTexts` of a cell type rejects, such as the `resolveLabels` of a lookup column, and the paste stops | None | No | `grid.pasteResolveFailed` |
 
 A `GridErrorEvent` holds these fields:
 
 - `code`: one of the codes above. A plugin can send a code of its own through `emitGridError`.
-- `message`: the display text from `labels`, such as `labels.grid.errorState` for `load-failed`.
+- `message`: the display text from the label of the table, such as `labels.grid.errorState` for `load-failed`. A lookup column takes it from its own options, so translate the `labels.error` of each lookup column too. A plugin passes its own text.
 - `error`: the rejection or the thrown value. It is `null` when the server answered with `{ rejected }`.
 - `rowIds`: the rows of a save or a comments request. `columnId`: the column of a lookup or a header filter.
 - `retry`: runs the failed operation again. It is absent where the table says No.

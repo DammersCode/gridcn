@@ -332,13 +332,13 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         }
         const limited = [...capped].map(liveId);
         if (limited.length > 0) {
-          emitGridError({ getState: get }, { code: "save-conflict-limit", rowIds: limited, error: null }, () => {
+          emitGridError({ getState: get }, { code: "save-conflict-limit", message: get().labels.grid.saveRejected(limited.length), rowIds: limited, error: null }, () => {
             if (process.env.NODE_ENV !== "production") warnGateOnce("conflict limit", "the server refused the merged row 3 times, so resolveSaveConflict is not asked again and the row reverts");
           });
         }
         // A row that a merge saves again has no outcome yet.
         const ended = [...refusedRows].filter((rowId) => liveIds.has(rowId) && !merged.has(rowId) && !limited.includes(rowId));
-        if (ended.length > 0) emitGridError({ getState: get }, { code: error instanceof SaveTimeoutError ? "save-timeout" : "save-refused", rowIds: ended, error: failed ? error : null });
+        if (ended.length > 0) emitGridError({ getState: get }, { code: error instanceof SaveTimeoutError ? "save-timeout" : "save-refused", message: get().labels.grid.saveRejected(ended.length), rowIds: ended, error: failed ? error : null });
       };
       if (waiting.length === 0) {
         finish();

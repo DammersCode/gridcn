@@ -14,7 +14,7 @@ An order has line items, and a ticket has a history. `renderDetail` returns the 
 
 ## Show a detail row [#show-detail]
 
-Set `detail={detailRows}`, `renderDetail`, and `detailHeight`. Each row then shows a toggle. This grid shows the lines of each order:
+Set `detail={detailRows}`, `renderDetail`, and `detailHeight`. Each row then shows a toggle. The grid reads `detail` once: pass it from the first render, or remount with a new `key`. This grid shows the lines of each order:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -56,7 +56,7 @@ export function Orders({ orders }: { orders: Order[] }) {
 
 `renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, and `close()`. `viewRowIndex` is the [view index](/docs/concepts/state-view-index) of the data row: its position in the sorted and filtered rows. A new `renderDetail` function renders every open detail row again. A throw shows `labels.detail.error` in that row.
 
-The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. A new `hasDetail` function applies to every toggle and open row at once, and each new function costs one check of every rendered row. Define both functions outside the component, or memoize them. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
+The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. A new `hasDetail` function applies to every toggle and open row at once, at one check per rendered row. Define both functions outside the component, or memoize them. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
 
 ### Height [#height]
 
@@ -144,8 +144,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 
 ## Limits [#limits]
 
-- The grid never grows a detail row to its content.
-- `ids` holds at most 10,000 row ids, and a longer `detailExpanded` keeps its first 10,000. At that count, a toggle that opens a further row does nothing and reads `labels.grouping.tooManyOpen`. Both warn once in development.
+- `ids` holds at most 10,000 row ids, and a longer `detailExpanded` keeps its first 10,000. At that count, a further toggle does nothing and reads `labels.grouping.tooManyOpen`. Both warn once in development.
 - Export, print, copy, paste, and fill skip detail rows.
 - The tests run in Chromium. Test detail rows in the other browsers you ship to.
 

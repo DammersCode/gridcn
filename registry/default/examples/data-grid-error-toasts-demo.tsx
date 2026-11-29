@@ -47,7 +47,7 @@ export default function DataGridErrorToastsDemo(): ReactNode {
       if (refuseSaves) throw new Error("The server refused the change");
       for (const op of change.ops) {
         if (op.type !== "update") continue;
-        db.current = db.current.map((task) => (task.id === op.rowId ? { ...task, ...(op.row as Task) } : task));
+        db.current = db.current.map((task) => (task.id === op.rowId ? { ...task, ...op.row } : task));
       }
     },
   });

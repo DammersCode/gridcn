@@ -84,7 +84,10 @@ export type GridStores = Set<DataGridStoreWrapper>;
 export function reportLoadFailure(stores: GridStores, onError: ((error: unknown) => void) | undefined, error: unknown, retry: () => void): void {
   if (onError) isolate("onError", () => onError(error));
   // One microtask later, so a retry that onError runs at once finds the failed request settled.
-  else emitGridError(stores.values().next().value, { code: "load-failed", error, retry: () => queueMicrotask(retry) });
+  else {
+    const store = stores.values().next().value;
+    if (store) emitGridError(store, { code: "load-failed", message: store.getState().labels.grid.errorState, error, retry: () => queueMicrotask(retry) });
+  }
 }
 
 /** The refresh guard first, then the consumer's plugins; the array keeps its identity while `own` does. */

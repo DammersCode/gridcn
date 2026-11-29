@@ -97,11 +97,9 @@ export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, r
     current.counts = { saved: 0, rejected: 0, failed: 0 };
     current.changes = [];
     if (typeof policy === "function") {
-      let wanted = false;
-      callIsolated("refreshAfterSave threw:", () => {
-        wanted = policy(report);
-      });
-      if (process.env.NODE_ENV !== "production" && typeof (wanted as unknown as PromiseLike<unknown> | null)?.then === "function" && !warnedPolicies.has(policy)) {
+      let wanted: unknown = false;
+      callIsolated("refreshAfterSave threw:", () => (wanted = policy(report)));
+      if (process.env.NODE_ENV !== "production" && isThenable(wanted) && !warnedPolicies.has(policy)) {
         warnedPolicies.add(policy);
         console.warn("[data-grid-server] refreshAfterSave returned a promise, so the grid refreshes without waiting for it. Return a boolean synchronously.");
       }
