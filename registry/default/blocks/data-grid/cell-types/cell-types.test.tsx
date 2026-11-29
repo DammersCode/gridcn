@@ -266,6 +266,42 @@ describe("selectCellType plain-string choices", () => {
   });
 });
 
+describe("selectCellType text round trip", () => {
+  type Choices = GridCellTypes["select"]["options"]["choices"];
+  const roundTrips = (choices: Choices) => {
+    const options = { choices };
+    for (const value of [null, ...choices.map((c) => (typeof c === "string" ? c : c.value))]) expect(selectCellType.fromText(selectCellType.toText(value, options), options)).toBe(value);
+  };
+
+  it("writes the value where the label reads back as another choice", () => {
+    const options = { choices: [{ value: "a", label: "b" }, "b"] };
+    expect(selectCellType.toText("a", options)).toBe("a");
+    expect(selectCellType.toText("b", options)).toBe("b");
+    roundTrips(options.choices);
+    const chained = { choices: [{ value: "a", label: "b" }, { value: "b", label: "c" }] };
+    roundTrips(chained.choices);
+    // a pasted label that equals another value reads as that value
+    expect(selectCellType.fromText("b", chained)).toBe("b");
+    expect(selectCellType.fromText("c", chained)).toBe("b");
+  });
+
+  it("round-trips duplicate labels, case collisions, an empty label, and a label with spaces around it", () => {
+    roundTrips([{ value: "x", label: "Same" }, { value: "y", label: "Same" }]);
+    roundTrips([{ value: "o1", label: "Open" }, { value: "o2", label: "open" }]);
+    roundTrips([{ value: "e", label: "" }, { value: "s", label: " pad " }, { value: "t", label: "  " }]);
+  });
+
+  it("keeps the label as text for choices without collisions, and in display, search, and sort", () => {
+    const options = { choices: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }, "Gamma"] };
+    expect(options.choices.map((c) => selectCellType.toText(typeof c === "string" ? c : c.value, options))).toEqual(["Alpha", "Beta", "Gamma"]);
+    expect(selectCellType.toText("alpha", options)).toBe("Alpha");
+    const colliding = { choices: [{ value: "a", label: "b" }, { value: "b", label: "z" }] };
+    expect(selectCellType.toDisplayText!("a", colliding)).toBe("b");
+    expect(selectCellType.toSearchText!("a", colliding)).toBe("b");
+    expect(selectCellType.compare!("a", "b", colliding)).toBeLessThan(0);
+  });
+});
+
 describe("dateCellType value pipeline", () => {
   it("fromText accepts ISO yyyy-mm-dd unchanged", () => {
     expect(dateCellType.fromText("2026-07-03")).toBe("2026-07-03");
