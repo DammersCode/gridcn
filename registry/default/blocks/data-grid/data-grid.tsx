@@ -255,7 +255,7 @@ export type {
   GridValidationErrorEvent,
 } from "./types";
 export { createFilterMatcher, type SearchMatch } from "./sort-filter";
-export { isFilterGroup } from "./sort-filter/filter-tree";
+export { isFilterGroup } from "./data-grid-shared";
 export type { PivotSpec } from "./group-types";
 
 /** Props for {@link DataGrid}: the sync props (the store's home) plus the root's render/layout props; each prop belongs to exactly one of the two surfaces. */

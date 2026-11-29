@@ -82,7 +82,7 @@ it("lists the runtime names of the `data-grid-sdk` module, a public add-on surfa
 
 // Removing a name from the server-safe entry is Breaking, so the list is pinned exactly.
 it("exports from `data-grid-shared` the same functions as the `data-grid` barrel", () => {
-  expect(Object.keys(dataGridShared).sort()).toEqual(["defineColumns"]);
+  expect(Object.keys(dataGridShared).sort()).toEqual(["defineColumns", "isFilterGroup"]);
   for (const [name, value] of Object.entries(dataGridShared)) expect(dataGrid[name as keyof typeof dataGrid], name).toBe(value);
 });
 

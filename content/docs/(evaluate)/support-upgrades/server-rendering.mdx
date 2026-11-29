@@ -80,7 +80,9 @@ With [`useDataGridServerRows`](/docs/data-modes/query-server-rows) in pages mode
 
 ## Share the columns with the server [#shared-columns]
 
-`data-grid-shared` exports `defineColumns` without a `"use client"` directive. A Server Component, a Route Handler, and a Server Action can call it. In server code, each function that you import from `data-grid` is a client reference. Thus, a server call of `defineColumns` from `data-grid` fails with "Attempted to call defineColumns() from the server".
+`data-grid-shared` exports `defineColumns` and `isFilterGroup` without a `"use client"` directive. A Server Component, a Route Handler, and a Server Action can call them. In server code, each function that you import from `data-grid` is a client reference. Thus, a server call of `defineColumns` from `data-grid` fails with "Attempted to call defineColumns() from the server".
+
+The request parsers of `data-grid-server` also run in server code: `parseServerSpec`, `parseGroupPath`, `parseTreeParent`, and `ServerSpecError`.
 
 Define the columns in a module without a directive. Import this module on the server and in the client component. A column can hold functions, and a function cannot go from a Server Component to a client component as a prop.
 

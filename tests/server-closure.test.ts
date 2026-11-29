@@ -4,12 +4,32 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { serverClosure } from "../scripts/server-closure.mjs";
 
-function closure(files: Record<string, string>) {
+function closure(files: Record<string, string>, options?: { clientBoundary?: boolean }) {
   const root = mkdtempSync(join(tmpdir(), "server-closure-"));
   mkdirSync(join(root, "src"));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(root, "src", name), text);
-  return serverClosure(root, join(root, "src", "entry.ts"));
+  return serverClosure(root, join(root, "src", "entry.ts"), options);
 }
+
+describe("serverClosure with clientBoundary", () => {
+  const barrel = {
+    "entry.ts": 'export { useRows } from "./use-rows";\nexport { parse } from "./parse";',
+    "use-rows.ts": '"use client";\nimport { useState } from "react";\nexport const useRows = () => useState(0);',
+  };
+
+  it("stops at a use client file below the entry, as a bundler does", () => {
+    expect(closure({ ...barrel, "parse.ts": "export const parse = (x: unknown) => x;" }, { clientBoundary: true }).errors).toEqual([]);
+  });
+
+  it("fails a plain module next to the boundary that imports client code", () => {
+    const result = closure({ ...barrel, "parse.ts": 'import { sdk } from "./sdk";\nexport const parse = sdk;', "sdk.ts": 'import { createContext } from "react";\nexport const sdk = createContext(0);' }, { clientBoundary: true });
+    expect(result.errors).toEqual(["src/sdk.ts: imports react"]);
+  });
+
+  it("still fails a directive in the entry", () => {
+    expect(closure({ "entry.ts": '"use client";\nexport const a = 1;' }, { clientBoundary: true }).errors).toHaveLength(1);
+  });
+});
 
 describe("serverClosure", () => {
   it("passes a closure of plain modules", () => {

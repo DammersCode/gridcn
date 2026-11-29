@@ -10,8 +10,13 @@ const CLIENT_ONLY = /^(?:react|react-dom|zustand)(?:\/|$)|^@base-ui\/|^@\/lib\/|
 // shortcut: reads only top-level let/var and `new` collections or Intl objects, skips UPPER_CASE constants and misses `{}`/`[]` caches; parse with a tokenizer if one slips by.
 const MODULE_STATE =/^(?:export\s+)?(?:let|var)\s+\w+|^(?:export\s+)?const\s+(?![A-Z][A-Z0-9_]*\b)\w+[^=\n]*=\s*new\s+(?:WeakMap|WeakSet|WeakRef|Map|Set|Intl\.\w+)\b/gm;
 
-/** Walks the runtime imports from `entry`; `errors` break a server import, `state` lists module-level caches and collators. */
-export function serverClosure(root, entry) {
+const USE_CLIENT = /^\s*["']use client["']/m;
+
+/**
+ * Walks the runtime imports from `entry`; `errors` break a server import, `state` lists module-level caches and collators.
+ * With `clientBoundary`, a "use client" file below the entry ends the walk there, as in a bundler: server code gets a client reference.
+ */
+export function serverClosure(root, entry, { clientBoundary = false } = {}) {
   const rel = (file) => relative(root, file).replaceAll("\\", "/");
   const errors = [];
   const state = [];
@@ -20,6 +25,7 @@ export function serverClosure(root, entry) {
     if (seen.has(file)) return;
     seen.add(file);
     const text = stripComments(readFileSync(file, "utf8"));
+    if (clientBoundary && file !== entry && USE_CLIENT.test(text)) return;
     if (DIRECTIVE.test(text)) errors.push(`${rel(file)}: has a "use client" or "use server" directive`);
     for (const match of text.matchAll(MODULE_STATE)) state.push(`${rel(file)}: ${match[0].trim()}`);
     for (const m of text.matchAll(IMPORT)) {

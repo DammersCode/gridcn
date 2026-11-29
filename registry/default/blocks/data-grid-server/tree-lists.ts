@@ -1,12 +1,12 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ExpandedState, ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
+import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** Longest parent id a tree request carries; a row with a longer id never opens. */
-export const MAX_PARENT_ID_LENGTH = 1024;
+export { MAX_PARENT_ID_LENGTH };
 /** Deepest level a tree lays out; a row at this level never opens. */
 export const MAX_TREE_DEPTH = 256;
 

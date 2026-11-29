@@ -273,6 +273,11 @@
                 "target": "components/data-grid/data-grid-shared.ts"
             },
             {
+                "path": "registry/default/blocks/data-grid/data-grid-sdk-shared.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/data-grid-sdk-shared.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/live-region.tsx",
                "type": "registry:component",
                "target": "components/data-grid/live-region.tsx"
@@ -2298,6 +2303,11 @@
                "path": "registry/default/blocks/data-grid-server/parse-server-spec.ts",
                "type": "registry:component",
                "target": "components/data-grid-server/parse-server-spec.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-server/parent-id-limit.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/parent-id-limit.ts"
             },
             {
                "path": "registry/default/blocks/data-grid-server/save-refresh.ts",

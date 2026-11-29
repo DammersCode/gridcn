@@ -1,7 +1,7 @@
 import type { FilterGroup, FilterNode, FilterOperator, FilterOperatorInput, FilterSpec, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupKey, GroupPathSegment, ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, isBuiltInOperator } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_PARENT_ID_LENGTH } from "./tree-lists";
+import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, isBuiltInOperator } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 
 /** What a request may do with one column. Every field is optional. */
 export type ServerSpecColumnRules = {
