@@ -74,6 +74,7 @@ describe("buildImportedRows and a clearValue that is not a plain value", () => {
   });
 
   it("writes a foreign thenable as the cleared value without calling its then", async () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- a lazy thenable, like a query builder fragment
     const lazy = { then: vi.fn() };
     const rows = await build(() => lazy, [["Alice", "-1"]]);
     expect(rows[0]!.age).toBe(lazy);

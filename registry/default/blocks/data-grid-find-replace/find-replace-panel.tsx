@@ -94,6 +94,16 @@ function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: 
   return seen < rowsBefore.size;
 }
 
+/** Writes `patches` as one replace; `undefined` when a callback of the write threw, which goes to `reportError`. */
+function writeReplace<T>(updateCells: (patches: ReplacePlan["patches"], options: { source: "replace"; reorder: "defer" }) => T, patches: ReplacePlan["patches"]): T | undefined {
+  try {
+    return updateCells(patches, { source: "replace", reorder: "defer" });
+  } catch (error) {
+    reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error);
+    return undefined;
+  }
+}
+
 function isUsablePlan(plan: unknown, limit: number): plan is ReplacePlan {
   if (typeof plan !== "object" || plan === null) return false;
   const { patches } = plan as { patches?: unknown };
@@ -309,11 +319,8 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     const plan = planReplace(s, find, replacement, { ...panelStore.getOptions(), ...searchOptions, only, skip });
     const run = (finalPlan: ReplacePlan) => {
       if (!only && !finalPlan.remaining) replaced.clear();
-      let verdict: ReturnType<typeof api.actions.updateCells> | null;
-      try {
-        verdict = finalPlan.patches.length === 0 ? null : api.actions.updateCells(finalPlan.patches, { source: "replace", reorder: "defer" });
-      } catch (error) {
-        reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error);
+      const verdict = finalPlan.patches.length === 0 ? null : writeReplace(api.actions.updateCells, finalPlan.patches);
+      if (verdict === undefined) {
         setStatus({ kind: "cancelled" });
         return;
       }

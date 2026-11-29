@@ -350,6 +350,7 @@ describe("a function seed that returns a promise", () => {
 });
 
 describe("a foreign thenable is a plain value, and its then never runs", () => {
+  // oxlint-disable-next-line unicorn/no-thenable -- a lazy thenable, like a query builder fragment
   const lazy = () => ({ then: vi.fn(), sql: "now()" });
   it("setValue and clearValue write it as the value", () => {
     const fromSet = lazy();
