@@ -258,6 +258,11 @@ export function rowOfStreamUpdate<TData>(change: DataChange<TData>, columns: rea
   };
 }
 
+/** `next` itself when the replayed rows hold the same row objects: the grid then knows its own array and keeps a late copy of it out. */
+export function emittedWhenSame<T>(replayed: T[], next: readonly unknown[]): T[] {
+  return replayed.length === next.length && replayed.every((row, index) => row === next[index]) ? (next as T[]) : replayed;
+}
+
 /** Applies the rule to an incoming page: a deleted row is dropped, a protected row keeps its local value by id, and a protected row the page lacks stays at the end. */
 export function keepProtectedRows<TData>(
   incoming: readonly TData[],

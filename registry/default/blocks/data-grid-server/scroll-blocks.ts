@@ -6,7 +6,7 @@ import { applyChangeWith, holeRowId, isDev } from "@/registry/default/blocks/dat
 import { isGroupsAnswer } from "./group-pages";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
 import { readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, type ServerRowsAnswer, type ServerRowsRequest, type WithRowId } from "./read-answer";
-import { pruneIds, stashGuardedRows, trackDeletes, unionIds, useRefreshGuard, writeBlocks, type ProtectedRows } from "./refresh-guard";
+import { emittedWhenSame, pruneIds, stashGuardedRows, trackDeletes, unionIds, useRefreshGuard, writeBlocks, type ProtectedRows } from "./refresh-guard";
 import { cursorKey, MAX_SEEN_CURSORS, needsNextBlock, skeletonCount, startsSequence, stepSequence } from "./scroll-sequence";
 import { chunkAligned, chunkRange, expandRange, mergeRanges, rangeSize, subtractRanges, sumRangeSizes } from "./range-math";
 import { DEFAULT_MAX_LOADED_ROWS, MAX_SEQUENTIAL_REVALIDATE_BLOCKS, distanceToCentre, dueWanted, keepRange, rangesIntersect, readFetchLimits, trackWanted, type FetchLimits } from "./fetch-hygiene";
@@ -915,7 +915,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       const core = getCore();
       commit();
       // `next` is the grid's snapshot and can predate rows a landed block wrote; replaying the operations on the latest rows keeps them.
-      const replay = (prev: (TData | undefined)[]) => (change.ops.length > 0 ? (applyChangeWith(prev as TData[], change, getRowId, { rowOfUpdate: streamUpdateRow(change) }) as (TData | undefined)[]) : (next.slice() as (TData | undefined)[]));
+      const replay = (prev: (TData | undefined)[]) => (change.ops.length > 0 ? emittedWhenSame(applyChangeWith(prev as TData[], change, getRowId, { rowOfUpdate: streamUpdateRow(change) }) as (TData | undefined)[], next) : (next.slice() as (TData | undefined)[]));
       // A write during the hold changes the held rows only: their indexes mean nothing in the rows of the new spec. A push reaches the
       // answer through the refresh guard; a user write is kept as the local copy of its row, and the answers of the new spec keep it.
       if (holding.current) {
