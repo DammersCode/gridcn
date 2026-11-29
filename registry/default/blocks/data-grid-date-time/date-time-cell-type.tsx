@@ -3,7 +3,7 @@
 import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { DateTimeEditor } from "./date-time-editor";
 import { dayOf, filterTest, isBlank } from "./date-time-filter";
-import { cachedFormatter, displayDateTime, parseDateTime, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
+import { cachedFormatter, displayDateTime, instantMsOf, parseDateTime, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
 import { utcDayMs } from "./zoned-time";
 
 const DAY_LABEL_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
@@ -31,6 +31,9 @@ const DATE_TIME_OPERATORS: readonly BuiltInFilterOperator[] = ["equals", "notEqu
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+// the core gives a cell type with this key the grid locale as `options.locale` when the column sets none
+const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
+
 /**
  * `dateTime`: an instant stored as the canonical `toISOString` text (`YYYY-MM-DDTHH:mm:ss.sssZ`) or
  * `null`, shown and typed as wall time in the column `timeZone`. `toText` (copy, export, fill) writes
@@ -39,6 +42,7 @@ const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * date alone as the start of that day there. A filter day bound is a day in the zone.
  */
 export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions> = {
+  [FOLLOWS_GRID_LOCALE]: true,
   Cell: DateTimeCell,
   Editor: DateTimeEditor,
   numeric: true,
@@ -52,17 +56,20 @@ export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions>
   compare: (a, b) => {
     if (a == null) return b == null ? 0 : -1;
     if (b == null) return 1;
-    return compareText(storedText(a), storedText(b));
+    const aMs = instantMsOf(a);
+    const bMs = instantMsOf(b);
+    // a value without an instant sorts after every instant, so the order stays transitive
+    if (Number.isNaN(aMs) !== Number.isNaN(bMs)) return Number.isNaN(aMs) ? 1 : -1;
+    return aMs - bMs || compareText(storedText(a), storedText(b));
   },
   filter: {
     operators: DATE_TIME_OPERATORS,
     valueInput: "date",
-    match: (value, filter, options) => filterTest(filter, zoneOf(options as DateTimeOptions | undefined))(value),
+    match: (value, filter, options) => filterTest(filter, zoneOf(options))(value),
     compare: compareText,
     setValues: (value, options) => {
-      const columnOptions = options as DateTimeOptions | undefined;
-      const day = dayOf(value, zoneOf(columnOptions));
-      return day === null ? [] : [{ value: day, label: dayLabel(day, columnOptions?.locale ?? "en-US") }];
+      const day = dayOf(value, zoneOf(options));
+      return day === null ? [] : [{ value: day, label: dayLabel(day, options?.locale ?? "en-US") }];
     },
   },
 };

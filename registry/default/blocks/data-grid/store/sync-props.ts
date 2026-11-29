@@ -403,7 +403,15 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const nextLocale = props.locale ?? DEFAULT_LOCALE;
         const localeChanged = nextLocale !== memory.lastColumnsLocale;
         memory.lastColumnsLocale = nextLocale;
-        const nextColumns = knownColumns ? withGridLocale(carryRuntimePins(props.columns, knownColumns), nextLocale, warnStoreOnce) : localeChanged ? withGridLocale(s.columns, nextLocale, warnStoreOnce) : s.columns;
+        // Widens each typed CellType to the untyped registry shape.
+        const propsCellTypes = props.cellTypes as unknown as ProvidedCellTypes;
+        const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : resolveCellTypes(propsCellTypes);
+        memory.lastPropsCellTypes = propsCellTypes;
+        const nextColumns = knownColumns
+          ? withGridLocale(carryRuntimePins(props.columns, knownColumns), nextLocale, nextCellTypes, warnStoreOnce)
+          : localeChanged || nextCellTypes !== s.cellTypes
+            ? withGridLocale(s.columns, nextLocale, nextCellTypes, warnStoreOnce)
+            : s.columns;
         const reseededHidden = knownColumns ? defHiddenColumnIds(props.columns.filter((c) => !knownColumns.has(c.id))) : [];
         const nextHiddenColumns = reseededHidden.length > 0 ? [...s.hiddenColumns, ...reseededHidden] : s.hiddenColumns;
         // An inline `columnGroups` literal rebuilds the model; the old model stays while structure and headers are equal.
@@ -416,10 +424,6 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           }
         }
         const groupsChanged = memory.groupModel !== s.columnGroupModel;
-        // Widens each typed CellType to the untyped registry shape.
-        const propsCellTypes = props.cellTypes as unknown as ProvidedCellTypes;
-        const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : resolveCellTypes(propsCellTypes);
-        memory.lastPropsCellTypes = propsCellTypes;
         const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE));
         const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group);
         if (props.page === undefined && nextPage !== 1 && nextPageSize !== null && (!sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds)) {

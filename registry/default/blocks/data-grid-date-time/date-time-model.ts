@@ -15,7 +15,7 @@ export type DateTimeOptions = {
   timeZone?: string | undefined;
   /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
   displayFormat?: Intl.DateTimeFormatOptions | undefined;
-  /** Language of `displayFormat`. Default `"en-US"`. */
+  /** Language of `displayFormat`. Default: the grid `locale`, which defaults to `"en-US"`. */
   locale?: string | undefined;
   labels?: { [K in keyof DateTimeLabels]?: DateTimeLabels[K] | undefined } | undefined;
 };
@@ -35,7 +35,7 @@ function isRealDay(year: number, month: number, day: number): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-/** Reads `yyyy-mm-dd`, `yyyy-mm-dd hh:mm[:ss[.fff]]`, and the same with `Z` or an offset; `null` for any other text, a part out of range, or a nonzero digit past the millisecond. */
+/** Reads `yyyy-mm-dd`, `yyyy-mm-dd hh:mm[:ss[.fffffffff]]`, and the same with `Z` or an offset, such as PostgreSQL text; digits past the millisecond are cut off. `null` for any other text or a part out of range. */
 export function readDateTimeText(text: string): DateTimeText | null {
   if (text.length > MAX_TEXT) return null;
   const match = DATE_TIME_TEXT.exec(text);
@@ -46,7 +46,7 @@ export function readDateTimeText(text: string): DateTimeText | null {
   const day = Number(dayText);
   if (!isRealDay(year, month, day)) return null;
   if (hour === undefined) return { kind: "day", day: `${yearText}-${monthText}-${dayText}` };
-  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59 || /[1-9]/.test(fraction.slice(3))) return null;
+  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return null;
   const wall: WallTime = { year, month, day, hour: Number(hour), minute: Number(minute), second: Number(second), millisecond: Number(fraction.padEnd(3, "0").slice(0, 3)) };
   if (zone === undefined) return { kind: "wall", wall };
   if (zone.toUpperCase() === "Z") return { kind: "instant", ms: wallMs(wall) };

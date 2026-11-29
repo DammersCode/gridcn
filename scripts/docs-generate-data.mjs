@@ -685,7 +685,7 @@ export const OPTION_PURPOSE = {
   "multiSelect cell type.labels": "Overrides the text of the editor and the `+N` text of the cell.",
   "dateTime cell type.timeZone": "Sets the IANA zone or fixed offset that the cell shows and reads wall time in. Default `\"UTC\"`.",
   "dateTime cell type.displayFormat": "Sets the `Intl.DateTimeFormatOptions` of the shown value. Default `{ dateStyle: \"medium\", timeStyle: \"short\" }`.",
-  "dateTime cell type.locale": "Sets the language of `displayFormat` and of the header filter days. Default `\"en-US\"`.",
+  "dateTime cell type.locale": "Sets the language of `displayFormat` and of the header filter days. Default: the grid `locale`.",
   "dateTime cell type.labels": "Overrides the placeholder of the editor input and the message for a refused draft.",
   "DataGridExportButton.className": "Adds a class name to the button.",
   "exportGrid.columns": "Lists the ids of the columns to export, in order. Default: the visible columns.",

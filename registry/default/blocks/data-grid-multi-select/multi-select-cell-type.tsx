@@ -70,7 +70,7 @@ export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelec
       if (filter.operator === "notEmpty") return values.length > 0;
       return false;
     },
-    setValues: (value, options) => readValues(value).map((entry) => ({ value: entry, label: labelOf(entry, options as MultiSelectOptions | undefined) })),
+    setValues: (value, options) => readValues(value).map((entry) => ({ value: entry, label: labelOf(entry, options) })),
   },
   align: "start",
 };
