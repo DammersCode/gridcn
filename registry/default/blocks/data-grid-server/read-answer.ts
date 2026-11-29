@@ -97,7 +97,7 @@ export function readAnswer<TData, TCursor = never>(
   else if (raw.totalRowCount === null) totalRowCount = null;
   else if (typeof raw.totalRowCount === "number" && Number.isSafeInteger(raw.totalRowCount) && raw.totalRowCount >= 0) {
     totalRowCount = Math.min(raw.totalRowCount, MAX_ROW_COUNT);
-    if (totalRowCount !== raw.totalRowCount) warn("count", `totalRowCount ${raw.totalRowCount} is above ${MAX_ROW_COUNT}; using ${MAX_ROW_COUNT}`);
+    if (process.env.NODE_ENV !== "production" && totalRowCount !== raw.totalRowCount) warn("count", `totalRowCount ${raw.totalRowCount} is above ${MAX_ROW_COUNT}; using ${MAX_ROW_COUNT}`);
   } else {
     totalRowCount = null;
     if (process.env.NODE_ENV !== "production") warn("count", "totalRowCount must be a non-negative integer or null; treating the count as unknown");

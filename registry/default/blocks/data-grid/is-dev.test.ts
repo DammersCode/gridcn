@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -22,11 +22,11 @@ describe("isDev", () => {
     vi.unstubAllEnvs();
   });
 
-  it("throws when the literal was not replaced and no process global exists, as React's npm entry does", () => {
+  it("falls back to development when the process global is unavailable", () => {
     const real = globalThis.process;
     vi.stubGlobal("process", undefined);
     try {
-      expect(() => isDev()).toThrow(TypeError);
+      expect(isDev()).toBe(true);
     } finally {
       vi.stubGlobal("process", real);
     }
@@ -53,13 +53,51 @@ describe("isDev in a bundled production build", () => {
   });
 });
 
+// vite is not a root dependency; resolve the copy vitest runs on
+const viteUrl = pathToFileURL(createRequire(createRequire(import.meta.url).resolve("vitest/package.json")).resolve("vite")).href;
+
+// a child process, because vite's native plugins break when loaded through vitest's module runner
+const runNode = (script: string, env = process.env) => promisify(execFile)(process.execPath, ["--input-type=module", "-e", script], { env });
+
+describe("dev-only code on the Vite dev server", () => {
+  it("replaces the literal for a browser client with no process global, so warnings stay on", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "is-dev-serve-"));
+    await copyFile(path.resolve(process.cwd(), "registry/default/blocks/data-grid/is-dev.ts"), path.join(dir, "is-dev.ts"));
+    // no `define`: the replacement under test is the one Vite applies by default
+    const config = {
+      configFile: false,
+      root: dir,
+      cacheDir: path.join(dir, ".vite"),
+      logLevel: "silent",
+      appType: "custom",
+      server: { middlewareMode: true, ws: false, hmr: false, watch: null },
+      optimizeDeps: { noDiscovery: true, include: [] },
+    };
+    const script = [
+      `import { createServer } from ${JSON.stringify(viteUrl)};`,
+      `const server = await createServer(${JSON.stringify(config)});`,
+      `const result = await server.transformRequest("/is-dev.ts");`,
+      "process.stdout.write(result.code);",
+      "await server.close();",
+    ].join("\n");
+    // vitest sets NODE_ENV=test, which Vite would copy into the replacement
+    const { NODE_ENV: _, ...env } = process.env;
+    try {
+      const { stdout } = await runNode(script, env as NodeJS.ProcessEnv);
+      const warn = vi.fn();
+      vm.runInNewContext(`${stdout.replace(/^export /gm, "")}\nwarnDev("on");`, { console: { warn } });
+      expect(warn).toHaveBeenCalledWith("[data-grid] on");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
 describe("dev-only code in a Vite production bundle", () => {
   // one message behind a dev check, and one passed straight to a warn callback
   const warnings = ["is bound to multiple actions", "nothing handles onSortChange"];
 
   async function viteBundle(mode: "production" | "development"): Promise<string> {
-    // vite is not a root dependency; resolve the copy vitest runs on
-    const vitePath = createRequire(createRequire(import.meta.url).resolve("vitest/package.json")).resolve("vite");
     const block = (file: string) => JSON.stringify(path.resolve(process.cwd(), "registry/default/blocks/data-grid", file));
     const dir = await mkdtemp(path.join(tmpdir(), "is-dev-vite-"));
     const entry = path.join(dir, "entry.js");
@@ -85,10 +123,9 @@ describe("dev-only code in a Vite production bundle", () => {
         rolldownOptions: { input: entry, output: { entryFileNames: "entry.js" } },
       },
     };
-    // a child process, because vite's native plugins break when loaded through vitest's module runner
-    const script = `import { build } from ${JSON.stringify(pathToFileURL(vitePath).href)};\nawait build(${JSON.stringify(config)});\n`;
+    const script = `import { build } from ${JSON.stringify(viteUrl)};\nawait build(${JSON.stringify(config)});\n`;
     try {
-      await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script]);
+      await runNode(script);
       return await readFile(path.join(dir, "dist", "entry.js"), "utf8");
     } finally {
       await rm(dir, { recursive: true, force: true });

@@ -25,6 +25,7 @@ import { requestDetailFocus } from "../store/detail-rows";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
 import type { InteractionLayout } from "./pointer-geometry";
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const warnedMissingTriggers = new WeakMap<object, Set<string>>();
 
@@ -164,7 +165,7 @@ export function dispatchGridAction(args: {
       if (!scrollRef.current) return;
       const trigger = findTrigger();
       if (trigger) open(trigger);
-      else warnMissingTriggerOnce(storeApi, slotProp, `${action} found no ${triggerLabel} for "${column.id}"; wire ${slotProp} to enable it`);
+      else if (process.env.NODE_ENV !== "production") warnMissingTriggerOnce(storeApi, slotProp, `${action} found no ${triggerLabel} for "${column.id}"; wire ${slotProp} to enable it`);
     };
     const frame = requestAnimationFrame(() => {
       const second = requestAnimationFrame(retry);
