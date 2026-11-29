@@ -109,7 +109,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 
 ## Operational errors [#operational-errors]
 
-`onError` receives one `GridErrorEvent` for each failed load, save, or add-on request. A throw in your own callback is no operational error: it goes to `reportError`, also with `onError` set.
+`onError` receives one `GridErrorEvent` for each failed load, save, or add-on request. A throw in your own callback is no operational error: it goes to `reportError`, also with `onError` set. A throw of `onSave`, `checkImport`, or `onImport` fails its operation instead.
 
 - Each failure has one receiver, and the callback of the operation wins. For example, with `onSaveRejected`, a refused save and the final refusal of a conflict do not reach `onError`.
 - A block of the grid setup, such as an import into a server grid without `onImport`, is no operational error. The dialog shows it, and `onError` does not get it.
