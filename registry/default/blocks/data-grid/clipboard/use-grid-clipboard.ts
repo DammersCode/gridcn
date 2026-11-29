@@ -395,7 +395,7 @@ function applyParsedPaste(
         if (!now) return;
         runPaste(current, actions, final, now, latch, guard, storeApi, token);
       } catch (error) {
-        reportCallbackError("processCellFromClipboard threw, so the paste is cancelled:", error);
+        reportCallbackError("a callback threw during the paste, so the paste is cancelled:", error);
       }
     },
     (error: unknown) => {
@@ -504,7 +504,7 @@ function runPaste(
       },
       (error: unknown) => {
         if (!finish()) return;
-        reportCallbackError("processCellFromClipboard rejected, so the paste is cancelled:", error);
+        reportCallbackError("fromText rejected, so the paste is cancelled:", error);
       },
     );
     return true;
