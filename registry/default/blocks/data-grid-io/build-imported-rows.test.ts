@@ -687,6 +687,23 @@ describe("buildImportedRows unique() against existing rows", () => {
       expect(result.flagged).toEqual([{ rowIndex: 0, importColumnIndex: -1, gridColumnId: "age", message: "bad" }]);
     });
 
+    it("hands the first throw and the first rejection of validateRow to reportError", async () => {
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const thrown = new Error("thrown");
+      const rejected = new Error("rejected");
+      const throwing = () => {
+        throw thrown;
+      };
+      const rejecting = () => Promise.reject(rejected);
+      await run(throwing);
+      await run(throwing);
+      await run(rejecting);
+      await Promise.resolve();
+      expect(reportError.mock.calls).toEqual([[thrown], [rejected]]);
+      vi.unstubAllGlobals();
+    });
+
     it("cancels between chunks", async () => {
       const controller = new AbortController();
       const dataRows = Array.from({ length: 4_100 }, () => ["x"]);

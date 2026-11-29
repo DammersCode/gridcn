@@ -1,7 +1,7 @@
 import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
-import { isThenable, parseWithHook, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { cellOriginOf } from "./cell-origin";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -70,7 +70,7 @@ export type BuildImportedRowsOptions<TData> = {
   signal?: AbortSignal | undefined;
   /** The rows the import joins. `unique()` compares each imported value with them and with the other imported rows. The default append passes the grid's `data`. Default `[]`. */
   existingRows?: readonly TData[] | undefined;
-  /** Runs once per built row after the build parses its cells, like the grid's `validateRow`. A verdict entry for a mapped column clears that cell and lands in `rejected`; an entry for an unmapped column lands in `flagged` with `importColumnIndex` `-1`. A throw or a rejection gives that row no verdict. Rows run in chunks, so `signal` cancels between chunks. */
+  /** Runs once per built row after the build parses its cells, like the grid's `validateRow`. A verdict entry for a mapped column clears that cell and lands in `rejected`; an entry for an unmapped column lands in `flagged` with `importColumnIndex` `-1`. A throw or a rejection gives that row no verdict; the first throw and the first rejection per function go to `reportError`. Rows run in chunks, so `signal` cancels between chunks. */
   validateRow?: ((row: TData, rowId: string, ctx: GateContext) => Record<string, string> | null | undefined | Promise<Record<string, string> | null | undefined>) | undefined;
   /** The id `validateRow` receives for built row `index`. Default: `String(index)`. */
   getRowId?: ((row: TData, index: number) => string) | undefined;
@@ -148,10 +148,14 @@ async function validateBuiltRows<TData>(
       const row = rows[start + offset]!;
       try {
         const verdict = validateRow(row, getRowId(row, start + offset), gateCtx);
-        if (isThenable(verdict)) settling.push(Promise.resolve(verdict as Promise<Verdict>).then((value) => void (verdicts[offset] = value), () => undefined));
-        else verdicts[offset] = verdict;
-      } catch {
-        // a throw gives the row no verdict
+        if (isThenable(verdict)) {
+          const onRejected = (error: unknown) => {
+            if (!signal.aborted) reportCallbackErrorOnce(validateRow, "import validateRow rejected", "validateRow rejected during an import, so the row gets no verdict:", error);
+          };
+          settling.push(Promise.resolve(verdict as Promise<Verdict>).then((value) => void (verdicts[offset] = value), onRejected));
+        } else verdicts[offset] = verdict;
+      } catch (error) {
+        reportCallbackErrorOnce(validateRow, "import validateRow threw", "validateRow threw during an import, so the row gets no verdict:", error);
       }
     }
     if (settling.length > 0) await Promise.all(settling);

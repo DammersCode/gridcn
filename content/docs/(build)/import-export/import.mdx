@@ -33,7 +33,7 @@ export function ImportOrders() {
 
 `createRow(index)` builds the base row, with defaults for columns that the file lacks.
 
-`createRow` can return a promise. A rejection imports nothing. Cancel stops a pending import.
+`createRow` can return a promise. A rejection imports nothing. Cancel stops a pending import. If `createRow` or `processImportRows` throws or rejects, the dialog shows `labels.io.importBuildFailed`, and the error goes to `reportError`.
 
 Without `onImport`, a confirm appends the rows to `data` with one `commitChange` of the `"import"` source. That is one undo entry. The change reaches `onDataChange`, `onSave`, and `validateRow` like any other write. Replacing `data` does none of this. A grid with a `totalRowCount` or a `readOnly` grid has no default. Its import button is disabled, and its `title` gives the reason (`labels.io.importNeedsOnImport` or `labels.io.importReadOnly`). Pass `onImport` on a server grid.
 

@@ -7,7 +7,7 @@ import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/looku
 import type { LookupOption } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
 import "@/app/global.css";
 
-// Without any handler, each operational failure of a UI add-on keeps the sink it had in 2.1.
+// Without any handler, each operational failure of a UI add-on writes a development warning.
 
 type Row = { id: string; name: string };
 const rows: Row[] = [{ id: "r0", name: "Alice" }];
@@ -90,7 +90,7 @@ describe("UI add-on failures without handlers", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("lookup-load-failed: a rejected fetchOptions shows Retry, and reports nothing", async () => {
+  it("lookup-load-failed: a rejected fetchOptions shows Retry and logs a dev warning", async () => {
     type LookupRow = { id: string; customer: LookupOption };
     const lookupColumns: readonly ColumnDef<LookupRow, unknown>[] = [
       { id: "customer", header: "Customer", accessorKey: "customer", type: "lookup", options: { fetchOptions: () => Promise.reject(new Error("offline")), debounceMs: 0 }, width: 200 },
@@ -104,6 +104,6 @@ describe("UI add-on failures without handlers", () => {
     await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
     expect(reportError).not.toHaveBeenCalled();
     expect(consoleError).not.toHaveBeenCalled();
-    expect(consoleWarn).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(warned("[data-grid] lookup-load-failed:")).toBe(true));
   });
 });

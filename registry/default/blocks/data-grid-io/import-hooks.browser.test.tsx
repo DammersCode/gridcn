@@ -75,15 +75,24 @@ describe("import hook points in the dialog", () => {
     expect(onImport.mock.calls[0]![0]).toEqual([{ id: "imported-0", name: "Ann", age: "3" }]);
   });
 
-  it("says the rows could not be prepared when a row hook throws, and never calls onImport", async () => {
+  it.each([
+    ["processImportRows throws", { processImportRows: () => { throw new Error("bad hook"); } }],
+    ["processImportRows rejects", { processImportRows: () => Promise.reject(new Error("bad hook")) }],
+    ["createRow throws", { createRow: () => { throw new Error("bad hook"); } }],
+    ["createRow rejects", { createRow: () => Promise.reject(new Error("bad hook")) }],
+  ] as const)("says the rows could not be prepared when %s, reports the error once, and never calls onImport", async (_name, hooks) => {
     const onImport = vi.fn();
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    await render(<Harness onImport={onImport} processImportRows={() => { throw new Error("bad hook"); }} />);
+    await render(<Harness onImport={onImport} {...(hooks as Partial<DataGridImportButtonProps<Row>>)} />);
     await openAndUpload(csv("Name,Age" + NL + "Ann,3"));
     await expect.element(page.getByText("Showing 1 of 1 rows")).toBeInTheDocument();
     await confirm();
     await expect.element(page.getByText("The rows could not be prepared for import. Check the file and try again.")).toBeInTheDocument();
     expect(onImport).not.toHaveBeenCalled();
+    expect(reportError.mock.calls.map((call) => String(call[0]))).toEqual(["Error: bad hook"]);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

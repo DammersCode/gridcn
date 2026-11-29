@@ -338,7 +338,11 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         }
         // A row that a merge saves again has no outcome yet.
         const ended = [...refusedRows].filter((rowId) => liveIds.has(rowId) && !merged.has(rowId) && !limited.includes(rowId));
-        if (ended.length > 0) emitGridError({ getState: get }, { code: error instanceof SaveTimeoutError ? "save-timeout" : "save-refused", message: get().labels.grid.saveRejected(ended.length), rowIds: ended, error: failed ? error : null });
+        if (ended.length === 0) return;
+        const timedOut = error instanceof SaveTimeoutError;
+        const input = { code: timedOut ? "save-timeout" : "save-refused", message: get().labels.grid.saveRejected(ended.length), rowIds: ended, error: failed ? error : null };
+        // a throw or a rejection of onSave is a fault of the app, so it outlives production builds
+        emitGridError({ getState: get }, input, failed && !timedOut ? () => reportCallbackError("onSave failed, so the change reverts:", error) : undefined);
       };
       if (waiting.length === 0) {
         finish();

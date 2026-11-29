@@ -137,7 +137,7 @@ describe("a failed fetchFilterValues and the grid's onError", () => {
     return renderHook(() => useServerFilterValues(city as AnyColumnDef, ""), { wrapper });
   }
 
-  it("without onError shows the error line and reports nothing", async () => {
+  it("without onError shows the error line and writes one development warning", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const error = vi.spyOn(console, "error");
@@ -146,7 +146,7 @@ describe("a failed fetchFilterValues and the grid's onError", () => {
     await waitFor(() => expect(result.current?.status).toBe("error"));
     expect(reportError).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([text]) => String(text).startsWith("[data-grid] filter-values-load-failed:"))).toHaveLength(1);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });

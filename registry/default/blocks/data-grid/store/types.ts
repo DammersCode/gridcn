@@ -119,7 +119,8 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * Receives each failed operation once: a load, a refused or timed-out save, a conflict past the round limit, and the
    * requests of the add-ons. A callback of the operation itself, such as `onSaveRejected`, wins over it. It replaces the
-   * log line the grid writes for a failure without a handler; the grid still shows the failure in its UI.
+   * development warning the grid writes for a failure without a handler; the grid still shows the failure in its UI.
+   * Without it and `onSaveRejected`, a throw or a rejection of `onSave` goes to `reportError`.
    * A throw or a rejection goes to `reportError`. See {@link GridErrorEvent}.
    */
   onError?: ((event: GridErrorEvent) => void) | undefined;

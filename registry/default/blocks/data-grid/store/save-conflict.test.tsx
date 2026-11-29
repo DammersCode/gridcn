@@ -124,7 +124,7 @@ describe("resolveSaveConflict", () => {
     m.edit("a", "name", "X");
     await flush();
     expect(m.row("a")).toEqual(theirs);
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.filter(([text]) => String(text).includes("does not have the id"))).toHaveLength(1);
   });
 
   it("a throwing resolver falls back to the server's row and logs", async () => {
