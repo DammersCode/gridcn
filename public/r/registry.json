@@ -268,6 +268,11 @@
           "target": "components/data-grid/data-grid-sdk.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/data-grid-shared.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/data-grid-shared.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/live-region.tsx",
           "type": "registry:component",
           "target": "components/data-grid/live-region.tsx"
