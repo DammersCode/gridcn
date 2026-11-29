@@ -156,7 +156,7 @@ export type DataGridSyncProps<TData = unknown> = {
   processCellFromClipboard?: ((text: string, ctx: ClipboardPasteCtx<TData>) => NonNullable<unknown> | null | undefined | Promise<unknown>) | undefined;
   /**
    * Runs on the parsed paste grid before it's applied; returning `false` (or a promise of `false`)
-   * vetoes the paste entirely. A second paste aborts a pending one with the reason `"superseded"`. A rejection cancels the
+   * vetoes the paste entirely. A second paste aborts a pending one with the reason `"superseded"`. A throw or a rejection cancels the
    * paste. The cell cap applies to the settled grid. `signal` aborts when the grid goes read-only,
    * an edit starts, `gateTimeoutMs` runs out, or the grid unmounts; an aborted result is dropped.
    */
@@ -273,7 +273,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side.
    * In a tree, `ctx.parentId` is the anchor's parent id (null when the anchor shows at the top and outside a tree): a new row with that parent lands next to the anchor among its siblings.
    * A promise holds the insert until every row settles; a newer insert aborts a pending one (`"superseded"`)
-   * and a rejection cancels it. A throw reaches the caller of the insert. `signal` aborts when the grid goes read-only, the row the insert
+   * and a throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, the row the insert
    * was anchored to is gone, or the grid unmounts; an aborted result is dropped.
    */
   createRow?: ((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null }) => TData | Promise<TData>) | undefined;
@@ -283,7 +283,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * UUID, so the copy's `getRowId()` never collides with its source's React key). Absent makes
    * `duplicateRows` a dev-warning no-op — mirrors `createRow`/`insertRow`. A promise holds the
    * duplicate until every copy settles; a newer duplicate aborts a pending one (`"superseded"`) and a
-   * rejection cancels it. A throw reaches the caller of the duplicate. `signal` aborts when the grid goes read-only, every source row is gone,
+   * throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.
    */
   duplicateRow?: ((row: TData, index: number, ctx: GateContext) => TData | Promise<TData>) | undefined;
@@ -487,7 +487,7 @@ export type DataGridSyncProps<TData = unknown> = {
     * then makes no state change at all (no session, no active cell move). A checkbox cell opens no editor;
     * the veto holds or blocks its toggle instead. A promise holds the editor: it opens when
     * the promise settles, unless the promise is `false`, the user moved to another cell, or the
-    * grid went read-only. A newer edit start aborts a pending one (`"superseded"`). A rejection cancels, and a throw reaches the caller of the edit start.
+    * grid went read-only. A newer edit start aborts a pending one (`"superseded"`). A throw or a rejection cancels.
     * `signal` aborts when the active cell moves to another cell, the edit is cancelled (Escape), the grid
     * goes read-only, or the grid unmounts; an aborted result is dropped.
     */

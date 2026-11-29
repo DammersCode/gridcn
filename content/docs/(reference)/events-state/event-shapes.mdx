@@ -89,7 +89,7 @@ A gate runs before the grid acts and can stop the action:
 
 `onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processFill`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection goes to `reportError`. It cancels the action, except for `processCellFromClipboard`, where it rejects only that cell.
 
-A throw of `onBeforeDeleteRows`, `processReplace`, or `processCellFromClipboard` acts like a rejection. The grid does not catch a throw of the other gates. The action does not run. After a user gesture, the browser reports the throw as an uncaught error. An API call such as `insertRow` throws it to its caller.
+A throw of a gate acts like a rejection, so no throw leaves the event handler or the API call.
 
 `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
 

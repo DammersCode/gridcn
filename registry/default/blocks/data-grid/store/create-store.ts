@@ -444,7 +444,14 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       if (editStartRun && !editStartRun.aborted) gates.abortRun(editStartRun, "superseded");
       const ref = { rowId, columnId };
       const run = gates.begin("onBeforeEditStart", (now) => cursorLeft(now, ref, s.activeCell));
-      const verdict = gate({ ...ref, viewRowIndex: coord.row, viewColumnIndex: coord.col }, { signal: run.signal });
+      let verdict: ReturnType<typeof gate>;
+      try {
+        verdict = gate({ ...ref, viewRowIndex: coord.row, viewColumnIndex: coord.col }, { signal: run.signal });
+      } catch (error) {
+        run.cancel();
+        reportCallbackError("onBeforeEditStart threw, so the edit does not start:", error);
+        return;
+      }
       if (verdict === false) return;
       if (isThenable<boolean | void>(verdict)) {
         editStartRun = run;

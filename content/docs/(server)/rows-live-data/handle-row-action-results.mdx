@@ -23,7 +23,7 @@ Each of the six row actions returns `{ ok: true }` once it ran or an async gate 
 | `"server-held"` | The spec changed, and the grid holds the old rows until the answers land. |
 | `"no-factory"` | `createRow` or `duplicateRow` is missing. |
 | `"gate-declined"` | `onBeforeDeleteRows` returned `false`, or its promise resolved with `false`. |
-| `"gate-threw"` | `onBeforeDeleteRows` threw or rejected, or a promise of `createRow` or `duplicateRow` rejected. A throw of `createRow` or `duplicateRow` reaches the caller of the action and reports no skip. |
+| `"gate-threw"` | `onBeforeDeleteRows`, `createRow`, or `duplicateRow` threw or rejected. |
 | `"nothing-to-do"` | No target row matched, `count` was 0, or a row move had nowhere to go. |
 | `"view-ordered"` | A row move was refused because an active sort or filter owns the row order. |
 | `"group-row"` | An insert or a duplicate started on a group row, which holds no data. |

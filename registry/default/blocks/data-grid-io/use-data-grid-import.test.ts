@@ -275,7 +275,7 @@ describe("useDataGridImportPreview — limit errors map to their own keys", () =
 });
 
 describe("useDataGridImportPreview — mapColumn", () => {
-  it("a synchronous throw of mapColumn fails the load with errorParseFailed and is not reported", async () => {
+  it("a synchronous throw of mapColumn falls back to the built-in match like a rejection and reports once", async () => {
     mockedParse.mockResolvedValue({ rows: [["Name"], ["A-row"]], delimiter: "," });
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
@@ -286,9 +286,9 @@ describe("useDataGridImportPreview — mapColumn", () => {
     await act(async () => {
       await result.current.loadFile(FILE_B, TARGETS);
     });
-    expect(result.current.error).toBe("errorParseFailed");
-    expect(result.current.preview).toBeNull();
-    expect(reportError).not.toHaveBeenCalled();
+    expect(result.current.error).toBeNull();
+    expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }]);
+    expect(reportError).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });

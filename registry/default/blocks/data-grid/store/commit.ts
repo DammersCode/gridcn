@@ -577,13 +577,13 @@ export function computeDeleteBatch(
 
 /**
  * Calls `duplicateRow` once per source row (descending, like {@link computeDuplicateBatch}) and keys
- * each result, a copy or a promise of one, by its source data index. `null` when nothing resolves.
+ * each result, a copy or a promise of one, by its source data index, into `copies`. `null` when nothing resolves.
+ * After a throw of `duplicateRow`, `copies` holds the results that came before it.
  */
-export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: readonly number[], gate: GateContext): Map<number, unknown> | null {
+export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: readonly number[], gate: GateContext, copies = new Map<number, unknown>()): Map<number, unknown> | null {
   const duplicateRow = s.duplicateRow;
   const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
   if (!duplicateRow || uniqueAscending.length === 0) return null;
-  const copies = new Map<number, unknown>();
   for (let i = uniqueAscending.length - 1; i >= 0; i--) {
     const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
     const sourceRow = s.data[sourceIndex];

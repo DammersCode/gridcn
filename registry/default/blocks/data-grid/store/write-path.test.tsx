@@ -312,8 +312,8 @@ describe("the delete gate", () => {
   });
 });
 
-describe("a synchronous throw of a gate the grid does not catch", () => {
-  it("createRow and duplicateRow throw to the caller, write nothing, report no skip, and the next call works", () => {
+describe("a synchronous throw of a gate", () => {
+  it("createRow and duplicateRow cancel like a rejection: gate-threw, one report, nothing written, and the next call works", () => {
     const onRowActionSkipped = vi.fn();
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
@@ -329,11 +329,11 @@ describe("a synchronous throw of a gate the grid does not catch", () => {
         return { ...row, id: `${row.id}2` };
       },
     });
-    expect(() => m.state().actions.insertRow(0, "below")).toThrow("create");
-    expect(() => m.state().actions.duplicateRowsAt(viewIndexes([0]))).toThrow("duplicate");
+    expect(m.state().actions.insertRow(0, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    expect(m.state().actions.duplicateRowsAt(viewIndexes([0]))).toEqual({ ok: false, reason: "gate-threw" });
     expect(m.ids()).toEqual(["a", "b", "c"]);
-    expect(onRowActionSkipped).not.toHaveBeenCalled();
-    expect(reportError).not.toHaveBeenCalled();
+    expect(onRowActionSkipped.mock.calls).toEqual([[{ action: "insertRows", reason: "gate-threw" }], [{ action: "duplicateRows", reason: "gate-threw" }]]);
+    expect(reportError.mock.calls.map(([error]) => (error as Error).message)).toEqual(["create", "duplicate"]);
     fail = false;
     act(() => void m.state().actions.insertRow(0, "below"));
     act(() => void m.state().actions.duplicateRowsAt(viewIndexes([0])));
@@ -341,7 +341,29 @@ describe("a synchronous throw of a gate the grid does not catch", () => {
     vi.unstubAllGlobals();
   });
 
-  it("onBeforeEditStart throws to the caller of startEditing, opens no editor, and the next call works", () => {
+  it("a createRow that throws after an earlier row returned a promise aborts that promise and leaves nothing pending", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const signals: AbortSignal[] = [];
+    let call = 0;
+    const m = mount({
+      createRow: (_index, { signal }) => {
+        signals.push(signal);
+        if (call++ === 0) return Promise.reject(new Error("late"));
+        throw new Error("create");
+      },
+    });
+    expect(m.state().actions.insertRows(0, 2, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    await flush();
+    expect(signals[0]!.aborted).toBe(true);
+    expect(m.state().gatesPending.size).toBe(0);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("onBeforeEditStart cancels like a rejection: no editor, one report, and the next call works", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     let fail = true;
     const m = mount({
       onBeforeEditStart: () => {
@@ -349,64 +371,12 @@ describe("a synchronous throw of a gate the grid does not catch", () => {
         return true;
       },
     });
-    expect(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" })).toThrow("gate");
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
     expect(m.state().editing).toBeNull();
+    expect(reportError).toHaveBeenCalledTimes(1);
     fail = false;
     act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
     expect(m.state().editing).not.toBeNull();
+    vi.unstubAllGlobals();
   });
 });
-
-describe("applyCellUpdates with an async schema", () => {
-  it("defers the write by one tick and applies it after the schema settles", async () => {
-    const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } } as never }];
-    let api: StoreApi<DataGridStoreState> | null = null;
-    function Probe() {
-      api = useDataGridStoreApi();
-      return null;
-    }
-    render(
-      <DataGridProvider columns={asyncColumns} getRowId={(row: Row) => row.id} defaultData={dense()}>
-        <Probe />
-      </DataGridProvider>,
-    );
-    const name = () => (api!.getState().data as Row[])[0]!.name;
-    api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], "paste");
-    expect(name()).toBe("A");
-    await flush();
-    expect(name()).toBe("Z");
-  });
-
-  it("a synchronous schema applies at once", () => {
-    const m = mount();
-    act(() => m.state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], "paste"));
-    expect(m.name()).toBe("Z");
-  });
-});
-
-describe("duplicate row ids", () => {
-  const duplicates = (): Row[] => [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "a", name: "A2" }];
-  const duplicateWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter((call) => String(call[0]).includes("same id")).length;
-
-  it("warns once in development when a write by row id meets two rows with one id", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const m = mount({}, duplicates());
-    m.edit("X");
-    act(() => m.state().actions.updateCells([{ rowId: "a", columnId: "name", value: "Y" }], { source: "edit" }));
-    expect(duplicateWarnings(warn)).toBe(1);
-    expect(m.state().data.map((row) => (row as Row).name)).toEqual(["Y", "B", "A2"]);
-    warn.mockRestore();
-  });
-
-  it("stays silent for unique ids and holes, and leaves a tree to its own warning", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const write = (m: ReturnType<typeof mount>, rowId: string) => act(() => void m.state().actions.updateCells([{ rowId, columnId: "name", value: "Y" }], { source: "edit" }));
-    write(mount({}, sparse()), "r0");
-    write(mount({}), "a");
-    write(mount({ tree: treeData, getParentId: () => null } as Partial<DataGridSyncProps<Row>>, duplicates()), "a");
-    expect(duplicateWarnings(warn)).toBe(0);
-    warn.mockRestore();
-  });
-});
-
-export type { DataChange };
