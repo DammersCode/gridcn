@@ -117,7 +117,7 @@ const cases: Case[] = [
     }),
   ),
   {
-    code: "comments-fetch-failed",
+    code: "comments-load-failed",
     own: true,
     run: async ({ onError, own }) => {
       function Grid() {
@@ -158,7 +158,7 @@ const cases: Case[] = [
     },
   },
   {
-    code: "filter-values-failed",
+    code: "filter-values-load-failed",
     own: false,
     run: async ({ onError }) => {
       function Values() {

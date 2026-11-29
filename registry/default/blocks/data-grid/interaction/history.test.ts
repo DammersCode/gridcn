@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { applyChange, createHistory, invertChange } from "./history";
 import { computeDuplicateBatch, startDuplicateCopies } from "../store/commit";
 import type { DataGridStoreState } from "../store/types";
+import { GateRun } from "../store/gate-signal";
 import type { DataChange, DataOp } from "../types";
 import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
@@ -503,7 +504,7 @@ describe("computeDuplicateBatch with applyChange", () => {
       getRowId: (r: R) => r.id,
       duplicateRow: (r: R) => ({ id: `${r.id}${++n}` }),
     } as unknown as DataGridStoreState;
-    const copies = startDuplicateCopies(state, [0, 2], { signal: new AbortController().signal })!;
+    const copies = startDuplicateCopies(state, [0, 2], new GateRun("duplicateRow")) as Map<number, unknown>;
     const batch = computeDuplicateBatch(state, [0, 2], copies)!;
     const expected = batch.nextData.map((r) => (r as R).id);
     expect(expected).toEqual(["a", "a2", "b", "c", "c1"]);

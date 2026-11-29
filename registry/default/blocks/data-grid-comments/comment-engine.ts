@@ -258,7 +258,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     warn: warnOnce,
     callSafely,
     reportFetchError: (rowIds, error) =>
-      grid?.reportError?.({ code: "comments-fetch-failed", message: resolveCommentsLabels(grid.gridLabels(), optionsOf().labels).loadFailed, rowIds, error, retry: () => {
+      grid?.reportError?.({ code: "comments-load-failed", message: resolveCommentsLabels(grid.gridLabels(), optionsOf().labels).loadFailed, rowIds, error, retry: () => {
         for (const rowId of rowIds) fetcher.retryFetch(rowId);
       } }),
   });

@@ -10,6 +10,7 @@ import {
   computeRowEditsBatch,
   patchesNeedAsyncCheck,
   prevalidatePatches,
+  startCreatedRows,
   startDuplicateCopies,
   warnFlagsForOps,
   type PatchRejection,
@@ -1274,14 +1275,14 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy("insertRows", "group-row");
       if (anchor !== undefined && touchesUnloadedRow(s, [anchor], "insertRows")) return skippedBy("insertRows", "unloaded-rows");
       const dataRowIndex = insertDataIndex(s, viewRowIndex, position);
-      const rows: unknown[] = [];
       const run = ctx.gates.begin("createRow");
       const anchorRow = anchor === undefined ? undefined : s.data[anchor];
       // An anchor at level 1 shows at the top, also when its parent id names no row, itself, or a cycle.
       const nested = anchorRow !== undefined && treeViewActive(s) && (viewPositionAt(s, viewRowIndex)?.level ?? 1) > 1;
       const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnerOf(s.dataWrite)) || null : null;
       const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId };
-      for (let i = 0; i < count; i++) rows.push(s.createRow(dataRowIndex + i, gateCtx));
+      const rows = startCreatedRows(s.createRow, dataRowIndex, count, gateCtx, run);
+      if (!rows) return skippedBy("insertRows", "gate-threw");
       if (rows.some((row) => isThenable(row))) {
         holdInsertedRows(s, run, viewRowIndex, position, rows);
         return OK;
@@ -1341,7 +1342,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (dataRowIndexes.length === 0 && viewRowIndexes.length > 0 && s.groupLayout) return skippedBy("duplicateRows", "group-row");
       if (touchesUnloadedRow(s, dataRowIndexes, "duplicateRows")) return skippedBy("duplicateRows", "unloaded-rows");
       const run = ctx.gates.begin("duplicateRow");
-      const copies = startDuplicateCopies(s, dataRowIndexes, { signal: run.signal });
+      const copies = startDuplicateCopies(s, dataRowIndexes, run);
+      if (copies === "threw") return skippedBy("duplicateRows", "gate-threw");
       if (!copies) return skippedBy("duplicateRows", "nothing-to-do");
       if (Array.from(copies.values()).some((copy) => isThenable(copy))) {
         holdDuplicateCopies(s, run, copies);

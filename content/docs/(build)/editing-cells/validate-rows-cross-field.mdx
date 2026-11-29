@@ -55,7 +55,7 @@ export function Lines({ lines }: { lines: Line[] }) {
 
 A newer change that touches the row cancels its pending verdict.
 
-`validateRow` can return a promise. The write commits first. The verdict merges after the promise settles. A newer verdict for the same row replaces a pending one. The grid drops a verdict for a row that is gone. A rejected promise or a thrown error adds no error and keeps the write.
+`validateRow` can return a promise. The write commits first. The verdict merges after the promise settles. A newer verdict for the same row replaces a pending one. The grid drops a verdict for a row that is gone. A rejected promise or a thrown error adds no cell error and keeps the write.
 
 `validateRow` receives `{ signal }` as its third argument. The signal aborts when a newer verdict replaces this one, the row is gone, `gateTimeoutMs` runs out, or the grid unmounts. The grid drops an aborted verdict.
 

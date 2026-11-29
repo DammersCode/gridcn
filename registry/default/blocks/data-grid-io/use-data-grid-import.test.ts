@@ -274,6 +274,26 @@ describe("useDataGridImportPreview — limit errors map to their own keys", () =
   });
 });
 
+describe("useDataGridImportPreview — mapColumn", () => {
+  it("a synchronous throw of mapColumn falls back to the built-in match like a rejection and reports once", async () => {
+    mockedParse.mockResolvedValue({ rows: [["Name"], ["A-row"]], delimiter: "," });
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const mapColumn = () => {
+      throw new Error("map");
+    };
+    const { result } = renderHook(() => useDataGridImportPreview({ defaults: { mapColumn } }));
+    await act(async () => {
+      await result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }]);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+});
+
 describe("useDataGridImportPreview — unsupported Excel formats", () => {
   it("surfaces errorUnsupportedExcelFormat for an .xls that is not a BIFF8 workbook", async () => {
     mockedParse.mockRejectedValue(new Error("unsupported-excel-format"));

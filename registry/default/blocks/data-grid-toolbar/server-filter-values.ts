@@ -99,7 +99,7 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
     setResult((previous) => ({ ...previous, status: "loading" }));
     const fail = (error: unknown) => {
       setResult((previous) => ({ ...previous, status: "error" }));
-      emitGridError(storeApi, { code: "filter-values-failed", message: storeApi.getState().labels.toolbar.headerFilterError, columnId, error });
+      emitGridError(storeApi, { code: "filter-values-load-failed", message: storeApi.getState().labels.toolbar.headerFilterError, columnId, error });
     };
     void (async () => {
       try {

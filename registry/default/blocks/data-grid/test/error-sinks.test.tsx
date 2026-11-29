@@ -119,7 +119,7 @@ describe("operational failures without handlers", () => {
     expectNothingReported();
   });
 
-  it("comments-fetch-failed: a rejected fetchComments marks the rows failed, and reports nothing", async () => {
+  it("comments-load-failed: a rejected fetchComments marks the rows failed, and reports nothing", async () => {
     vi.useFakeTimers();
     let engine: CommentEngine | null = null;
     try {
