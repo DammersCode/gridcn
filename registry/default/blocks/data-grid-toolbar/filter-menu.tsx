@@ -46,19 +46,31 @@ const NO_CUSTOM_OPERATORS: CustomOperators = new Map();
 type SortableModule = typeof import("./sortable");
 type SortableRow = import("./sortable").SortableRow;
 let sortableModule: SortableModule | null = null;
-let sortableLoad: Promise<SortableModule> | null = null;
+let sortableLoad: Promise<unknown> | null = null;
+let sortableFailed = false;
 
-// @dnd-kit loads after mount instead of with every page that shows the toolbar.
-function loadSortable(): Promise<SortableModule> {
+// @dnd-kit loads after mount instead of with every page that shows the toolbar. A failed load reports once for all instances; only the next open loads again.
+function loadSortable(): void {
   sortableLoad ??= import("./sortable").then(
     (module) => (sortableModule = module),
     (error: unknown) => {
       sortableLoad = null;
-      throw error;
+      sortableFailed = true;
+      reportCallbackError("the drag code of the filter rows failed to load:", error);
     },
   );
-  return sortableLoad;
 }
+
+const preloadSortable = () => {
+  if (!sortableFailed) loadSortable();
+};
+
+const noop = () => {};
+// Until @dnd-kit is in, the rows render the same elements without pointer drag; the keys of the drag handle still reorder.
+const INERT_SORTABLE: SortableModule = {
+  SortableList: ({ children }) => children,
+  Sortable: ({ children }) => children({ ref: noop, handleRef: noop, isDragSource: false }),
+};
 
 /** Props for {@link DataGridFilterMenu}. */
 export type DataGridFilterMenuProps = {
@@ -171,23 +183,25 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
   const unlockRootScroll = useCallback(() => rootScrollLockRef.current?.(), []);
   const draggingRef = useRef(false);
 
-  const [dnd, setDnd] = useState(sortableModule);
-  const loadDnd = useCallback(() => {
-    loadSortable().then(setDnd, (error: unknown) => reportCallbackError("the filter rows failed to load:", error));
-  }, []);
+  // Taken when the popup opens, so a load that lands while it is open never remounts the rows.
+  const [dnd, setDnd] = useState(() => sortableModule ?? INERT_SORTABLE);
   useEffect(() => {
-    if (dnd) return;
+    if (sortableModule) return;
     if (typeof requestIdleCallback !== "function") {
-      const timer = setTimeout(loadDnd);
+      const timer = setTimeout(preloadSortable);
       return () => clearTimeout(timer);
     }
-    const idle = requestIdleCallback(loadDnd);
+    const idle = requestIdleCallback(preloadSortable);
     return () => cancelIdleCallback(idle);
-  }, [dnd, loadDnd]);
+  }, []);
+  const takeSortable = () => {
+    setDnd(sortableModule ?? INERT_SORTABLE);
+    if (!sortableModule) loadSortable();
+  };
 
   useEffect(() => {
     const before = idsBeforeAddRef.current;
-    if (!before || !dnd) return;
+    if (!before) return;
     idsBeforeAddRef.current = null;
     let added: string | undefined;
     forEachFilterSpec(filters, (f) => {
@@ -195,14 +209,14 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     });
     const row = added === undefined ? null : gripRefs.current.get(added)?.closest("[data-grid-filter-row]");
     row?.querySelector<HTMLElement>('[role="combobox"]')?.focus({ preventScroll: true });
-  }, [filters, dnd]);
+  }, [filters]);
 
   useEffect(() => {
     const pendingId = pendingFocusFilterIdRef.current;
-    if (!pendingId || !dnd) return;
+    if (!pendingId) return;
     pendingFocusFilterIdRef.current = null;
     (gripRefs.current.get(pendingId) ?? addButtonRef.current)?.focus({ preventScroll: true });
-  }, [filters, dnd]);
+  }, [filters]);
 
   const releaseDragRafRef = useRef(0);
   useEffect(
@@ -302,7 +316,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     <Popover
       onOpenChange={(open, details) => {
         if (open) draggingRef.current = false;
-        if (open && !dnd) loadDnd();
+        if (open) takeSortable();
         if (details.reason === "escape-key" && draggingRef.current) details.cancel();
       }}
     >
@@ -333,8 +347,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
           </div>
-          {filters.length > 0 && !dnd && <div aria-busy="true" className="h-10" />}
-          {filters.length > 0 && dnd && <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="max-h-75 overflow-y-auto" />}
+          {filters.length > 0 && <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="max-h-75 overflow-y-auto" />}
         </div>
       </PopoverContent>
     </Popover>

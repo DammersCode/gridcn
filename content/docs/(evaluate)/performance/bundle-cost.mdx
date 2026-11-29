@@ -36,7 +36,9 @@ The date picker loads on the first calendar open. `react-day-picker` and `date-f
 
 `data-grid-io` imports the xlsx reader and the xlsx writer with a dynamic `import()`. Your bundler puts each one in its own chunk. The browser fetches the chunk on the first xlsx or xls import, or on the first xlsx export. CSV import and export never fetch it.
 
-The filter menu of `data-grid-toolbar` and the sort button of `data-grid-sort-list` import `@dnd-kit` with a dynamic `import()`. The browser fetches it in a chunk of its own when it is idle after the add-on mounts, or when the menu opens first. The filter and sort rows show once the chunk is in.
+The filter menu of `data-grid-toolbar` and the sort button of `data-grid-sort-list` import `@dnd-kit` with a dynamic `import()`. The browser fetches it in a chunk of its own when it is idle after the add-on mounts, or when the menu opens first. Until the chunk is in, the rows show and work without pointer drag. ArrowUp and ArrowDown on the drag handle reorder them. Pointer drag works from the first open after the chunk is in.
+
+When the chunk fails to load, the grid sends the error to `reportError` once. The next open of the menu asks for the chunk again. Some browsers and bundlers keep a failed chunk until the page reloads.
 
 The rest of gridcn loads with the module that imports it. To defer a whole add-on, import the component that uses it with `React.lazy` or `next/dynamic`.
 
