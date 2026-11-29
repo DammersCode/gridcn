@@ -173,7 +173,7 @@ function GridWithConfirm() {
 }
 ```
 
-A newer delete aborts the pending one and runs instead. After the promise resolves, the grid reads its state again. If the grid became `readOnly`, it drops a `true` result. It also drops the result after a change of the row set or the checks. A callback that throws or rejects cancels the delete and warns in development.
+A newer delete aborts the pending one and runs instead. After the promise resolves, the grid reads its state again. If the grid became `readOnly`, it drops a `true` result. It also drops the result after a change of the row set or the checks. A callback that throws or rejects cancels the delete and calls `reportError`.
 
 Settle the promise on every path, also when the user dismisses the dialog. A promise that never settles waits until a newer delete replaces it. `gateTimeoutMs` aborts it. Without that prop, the grid warns once in development after 30 seconds.
 

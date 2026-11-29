@@ -22,6 +22,8 @@ These warnings come from calls that change or read rows.
 | <span id="expandtodepth-depth-needs-more-than-10-000-ids" />`[data-grid] expandToDepth(<depth>) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first.` | Pass a smaller depth, or filter the rows first. The call returns `{ ok: false, reason: "limit" }`, and the live region reads `labels.grouping.tooManyOpen`. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | <span id="groupby-needs-every-row-on-the-client-with" />`[data-grid] groupBy needs every row on the client: with totalRowCount or sortMode="server" the grid shows the rows ungrouped` | Group on the server, or hold every row and set `sortMode` to `"client"`. | [Query server rows](/docs/data-modes/query-server-rows) |
 | <span id="groupby-needs-loaded-rows-while-rows-are-unloaded" />`[data-grid] groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped` | Group on the server, or load every row before you set `groupBy`. | [Query server rows](/docs/data-modes/query-server-rows) |
+| <span id="groupmode-server-needs-a-grouplayout-prop-the-grid" />`[data-grid] groupMode="server" needs a groupLayout prop: the grid shows the rows ungrouped. useDataGridServerRows passes it through gridProps` | Spread the `gridProps` of `useDataGridServerRows` onto the grid, or pass `groupLayout` yourself. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
+| <span id="the-grouplayout-prop-is-invalid-reason-so-the" />`[data-grid] the groupLayout prop is invalid (<reason>), so the grid shows the rows ungrouped` | Pass the `groupLayout` that `useDataGridServerRows` builds, or fix the shape that the reason names. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | <span id="the-aggregate-of-column-id-threw-so-its" />`[data-grid] the aggregate of column "<id>" threw, so its groups show null: <error>` | Fix the `aggregate` function of the column so that it returns a value for every input. The grid hands the error to `reportError`. Where the platform has none, it prints the text and the error as a console error. It reports the first throw of each grid and column. | [DataGrid props](/docs/components-props/data-grid-props#rows-and-ids) |
 | <span id="pivot-needs-groupby-the-grid-ignores-the-pivot" />`[data-grid] pivot needs groupBy: the grid ignores the pivot until groupBy names a column` | Set `groupBy` to 1 to 4 columns together with `pivot`. | [Pivot](/docs/rows-pages-menus/pivot#warnings) |
 | <span id="pivot-names-the-column-id-which-is-unknown" />`[data-grid] pivot names the column "<id>", which is unknown, not groupable, or a groupBy column, so the grid ignores the pivot` | Name a groupable column in `pivot.columnIds` that is not in `groupBy`. | [Pivot](/docs/rows-pages-menus/pivot#warnings) |
@@ -88,7 +90,7 @@ These messages come from `onSave` and `onSaveRejected`.
 
 ## Gate warnings [#gate-warnings]
 
-These warnings come from gates that return a promise. The grid prints each one once per grid.
+These messages come from gates and row checks. A gate reports each failure. `validateRow` reports its first throw and its first rejection per grid, and the grid prints the 30-second warning once per gate.
 
 | Message | What to do | Page |
 | --- | --- | --- |
