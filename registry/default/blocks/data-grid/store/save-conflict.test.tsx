@@ -330,3 +330,62 @@ describe("resolveSaveConflict", () => {
     expect(m.state().saveStatus.get("a")).toBe("failed");
   });
 });
+
+describe("conflict round limit", () => {
+  // A server that refuses every merge with a newer row; the stop keeps a missing cap from looping forever.
+  const refusingServer = (stopAfter = 20) => {
+    let version = 1;
+    return vi.fn(() => (++version > stopAfter ? Promise.resolve<SaveAck<Row>>(undefined) : Promise.resolve(refuse({ ...theirs, version }))));
+  };
+
+  it(
+    "stops asking after three rounds, reverts like a refusal without a server row, and sends one save-conflict-limit",
+    async () => {
+      const attempts: number[] = [];
+      const onError = vi.fn();
+      const onSave = refusingServer();
+      const m = mount(onSave, {
+        onError,
+        resolveSaveConflict: (ctx) => {
+          attempts.push(ctx.attempt);
+          return "mine";
+        },
+      });
+      m.edit("a", "name", "X");
+      for (let i = 0; i < 8; i++) await flush();
+      expect(attempts).toEqual([1, 2, 3]);
+      expect(onSave).toHaveBeenCalledTimes(4);
+      expect(m.row("a")).toEqual({ ...theirs, version: 4 });
+      expect(m.state().saveStatus.get("a")).toBe("failed");
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError.mock.calls[0]![0]).toMatchObject({ code: "save-conflict-limit", rowIds: ["a"] });
+    },
+    5000,
+  );
+
+  it("sends one save-refused when the resolver ends the loop with theirs", async () => {
+    const answers: SaveResolution<Row>[] = ["mine", "mine", "theirs"];
+    const onError = vi.fn();
+    const m = mount(refusingServer(), { onError, resolveSaveConflict: () => answers.shift() });
+    m.edit("a", "name", "X");
+    for (let i = 0; i < 8; i++) await flush();
+    expect(answers).toEqual([]);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "save-refused", rowIds: ["a"] });
+  });
+
+  it("counts again after a write of the user", async () => {
+    const attempts: number[] = [];
+    const m = mount(refusingServer(), {
+      resolveSaveConflict: (ctx) => {
+        attempts.push(ctx.attempt);
+        return attempts.length === 2 ? "theirs" : "mine";
+      },
+    });
+    m.edit("a", "name", "X");
+    for (let i = 0; i < 4; i++) await flush();
+    m.edit("a", "name", "Y");
+    for (let i = 0; i < 4; i++) await flush();
+    expect(attempts.slice(0, 3)).toEqual([1, 2, 1]);
+  });
+});

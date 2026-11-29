@@ -84,7 +84,15 @@ export type SaveConflictContext<TData> = {
   message?: string | undefined;
   /** Aborts when a newer write to the row starts or the grid unmounts; an answer after that is ignored. */
   signal: AbortSignal;
+  /**
+   * The round of this conflict, from 1. A `"merge"` change that the server refuses again starts the next round. After
+   * round 3 the grid stops asking, reverts the row as for a refusal without `current`, and sends `save-conflict-limit` to `onError`.
+   */
+  attempt: number;
 };
+
+/** The most rounds `resolveSaveConflict` answers for one row before the grid reverts it. */
+export const MAX_CONFLICT_ROUNDS = 3;
 
 /** The answer of `resolveSaveConflict`: take the server's row, keep the grid's row, or save a merged row. */
 export type SaveResolution<TData> = "theirs" | "mine" | { row: TData } | void;

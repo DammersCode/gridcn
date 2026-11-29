@@ -117,7 +117,8 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   resolveSaveConflict?: ((ctx: SaveConflictContext<TData>) => SaveResolution<TData> | PromiseLike<SaveResolution<TData>>) | undefined;
   /**
-   * Receives each failed operation once: a load, a refused or timed-out save, and the requests of the add-ons. A callback of the operation itself, such as `onSaveRejected`, wins over it. It replaces the
+   * Receives each failed operation once: a load, a refused or timed-out save, a conflict past the round limit, and the
+   * requests of the add-ons. A callback of the operation itself, such as `onSaveRejected`, wins over it. It replaces the
    * log line the grid writes for a failure without a handler; the grid still shows the failure in its UI.
    * A throw or a rejection goes to `reportError`. See {@link GridErrorEvent}.
    */

@@ -114,6 +114,7 @@ This covers `onDataChange`, `onSave`, `onSaveRejected`, the plugin observers, an
 | `load-failed` | A request of `useDataGridServerRows` fails | The `onError` option of the hook | Yes |
 | `save-refused` | The server refuses a save, and no merge saves the rows again | `onSaveRejected` | No |
 | `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No |
+| `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No |
 | `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes |
 | `comments-fetch-failed` | `fetchComments` fails | `onFetchError` | Yes |
 | `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No |

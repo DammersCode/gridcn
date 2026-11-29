@@ -126,7 +126,7 @@ onSave={async (change) => {
 
 ## Resolve a conflict [#resolve-a-conflict]
 
-When a refusal carries `current`, the revert takes the server row. To decide per row, pass `resolveSaveConflict` to the provider. It receives a `SaveConflictContext`, `{ rowId, mine, theirs, change, message, signal }` for each refused row with a usable `current`. It does not run on a `readOnly` grid. `mine` is the row in the grid, and `theirs` is `current`. Return one of these:
+When a refusal carries `current`, the revert takes the server row. To decide per row, pass `resolveSaveConflict` to the provider. It receives a `SaveConflictContext`, `{ rowId, mine, theirs, change, message, signal, attempt }` for each refused row with a usable `current`. It does not run on a `readOnly` grid. `mine` is the row in the grid, and `theirs` is `current`. Return one of these:
 
 | Return | Result |
 | --- | --- |
@@ -134,12 +134,11 @@ When a refusal carries `current`, the revert takes the server row. To decide per
 | `"mine"` | The grid keeps its row. |
 | `{ row }` | The grid takes your merged row. |
 
-In this demo, you pick one of the three answers:
+In this demo, pick one of the three answers:
 
 <ComponentPreview name="data-grid-save-conflict-demo" />
 
 `"mine"` and `{ row }` commit one change with `source: "merge"` on top of the server row. `onSave` receives it, and history does not record it. A returned promise keeps the row `saving` until it settles. `signal` aborts when a newer write to the row starts or the grid unmounts.
-
 This handler keeps the user's `customer` and takes the server's other fields: `({ mine, theirs }) => ({ row: { ...theirs, customer: mine.customer } })`.
 
 A change that took server content has `DataChange.serverRowIds`. `useDataGridHistory` drops older undo steps for those rows.
