@@ -1774,6 +1774,11 @@
           "target": "components/data-grid-toolbar/filter-menu.tsx"
         },
         {
+          "path": "registry/default/blocks/data-grid-toolbar/sortable.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid-toolbar/sortable.tsx"
+        },
+        {
           "path": "registry/default/blocks/data-grid-toolbar/filter-value-input.tsx",
           "type": "registry:component",
           "target": "components/data-grid-toolbar/filter-value-input.tsx"
@@ -2433,6 +2438,11 @@
           "path": "registry/default/blocks/data-grid-sort-list/sort-list.tsx",
           "type": "registry:component",
           "target": "components/data-grid-sort-list/sort-list.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-sort-list/sortable.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid-sort-list/sortable.tsx"
         }
       ],
       "categories": [
