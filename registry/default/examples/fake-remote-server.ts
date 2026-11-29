@@ -188,7 +188,16 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
   }
 
   function applyOps(ops: DataChange<T>["ops"]): void {
-    const next = applyChange(order.map((id) => rows.get(id)!), { ops, source: "app" }, (row) => row.id);
+    // An update that lists cells writes only those fields (a demo column's id is its field), so the other values stay.
+    const latest = new Map(rows);
+    const written = ops.map((op) => {
+      const stored = latest.get(op.rowId);
+      if (op.type !== "update" || !op.cells?.length || stored === undefined) return op;
+      const row = { ...stored, ...Object.fromEntries(op.cells.map((cell) => [cell.columnId, cell.value])) } as T;
+      latest.set(op.rowId, row);
+      return { ...op, row };
+    });
+    const next = applyChange(order.map((id) => rows.get(id)!), { ops: written, source: "app" }, (row) => row.id);
     rows.clear();
     for (const row of next) rows.set(row.id, row);
     order = next.map((row) => row.id);

@@ -40,6 +40,17 @@ describe("createRemoteServer applyOps", () => {
 
     expect(await ids(server, 6)).toEqual(["row-2", "row-3", "row-4", "row-0", "row-1", "row-5"]);
   });
+
+  it("writes only the listed cells of an update built on an older row, and the whole row of an update without cells", async () => {
+    const server = createRemoteServer();
+    const [r0, r1] = (await server.fetchPage({ page: 1, pageSize: 2 })).rows;
+    server.applyOps([{ type: "update", rowId: r0!.id, row: { ...r0!, score: 7 }, prev: r0!, cells: [{ columnId: "score", value: 7, prev: r0!.score }] }]);
+    // Built on r0 as it was before the first update.
+    server.applyOps([{ type: "update", rowId: r0!.id, row: { ...r0!, name: "N" }, prev: r0!, cells: [{ columnId: "name", value: "N", prev: r0!.name }] }]);
+    server.applyOps([{ type: "update", rowId: r1!.id, row: { ...r1!, name: "W", score: 1 }, prev: r1! }]);
+    const [s0, s1] = (await server.fetchPage({ page: 1, pageSize: 2 })).rows;
+    expect([s0, s1]).toEqual([{ ...r0!, name: "N", score: 7 }, { ...r1!, name: "W", score: 1 }]);
+  });
 });
 
 describe("createRemoteServer filter groups", () => {
