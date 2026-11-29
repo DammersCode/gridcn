@@ -59,7 +59,7 @@ const isCount = (value: unknown): value is number => typeof value === "number" &
 function count(value: unknown, field: string, warn: Warn): number {
   if (!isCount(value)) throw new TypeError(`fetchRows answered ${field} that is not a non-negative integer`);
   if (value <= MAX_ROW_COUNT) return value;
-  warn("count", `${field} ${value} is above ${MAX_ROW_COUNT}; using ${MAX_ROW_COUNT}`);
+  if (process.env.NODE_ENV !== "production") warn("count", `${field} ${value} is above ${MAX_ROW_COUNT}; using ${MAX_ROW_COUNT}`);
   return MAX_ROW_COUNT;
 }
 

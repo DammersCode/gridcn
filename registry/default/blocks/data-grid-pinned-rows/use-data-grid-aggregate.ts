@@ -42,7 +42,7 @@ function warnSparseData(owner: object, scope: "view" | "page" | "all", holes: nu
 }
 
 function warnUnknownSpecKey(owner: object, columnId: string): void {
-  warnOnce(
+  if (process.env.NODE_ENV !== "production") warnOnce(
     owner,
     "spec-key",
     `[data-grid-pinned-rows] useDataGridAggregate: spec key "${columnId}" matches no column id and is ignored (check for a typo)`,

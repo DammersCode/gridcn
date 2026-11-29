@@ -1,6 +1,8 @@
 import { createWarnOnce } from "../is-dev";
 import type { ColumnPin } from "../types";
 import type { AnyColumnDef } from "../store/types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type WarnOnce = ReturnType<typeof createWarnOnce>;
 
@@ -12,7 +14,7 @@ const warnPageOnce = createWarnOnce();
 export function readColumnPin(value: unknown, warnOnce: WarnOnce = warnPageOnce): ColumnPin | undefined {
   if (value === "start" || value === "end") return value;
   if (typeof value !== "string" || !Object.hasOwn(LEGACY_PIN, value)) return undefined;
-  warnOnce("legacy pin", `pin: "left" is now "start" and pin: "right" is now "end"; "${value}" is read as "${LEGACY_PIN[value]}"`);
+  if (process.env.NODE_ENV !== "production") warnOnce("legacy pin", `pin: "left" is now "start" and pin: "right" is now "end"; "${value}" is read as "${LEGACY_PIN[value]}"`);
   return LEGACY_PIN[value];
 }
 

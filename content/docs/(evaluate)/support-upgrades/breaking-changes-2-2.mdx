@@ -92,7 +92,7 @@ Flex widths round in another way, and the bundler has one new requirement:
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
 | <span id="flex-width-rounding" />The spare pixel where the free width of flex columns does not divide evenly | Goes to the columns with the largest remainder | Follows the column edges, which stay within half a pixel of the exact share | Update a test or a visual snapshot of exact column widths. |
-| <span id="node-env-required" />A build that does not replace `process.env.NODE_ENV` and has no `process` global | The grid shows its development warnings | The grid throws on mount | Let the bundler replace `process.env.NODE_ENV`, as React needs too. Next.js and Vite do. |
+| <span id="node-env-required" />A build that does not replace `process.env.NODE_ENV` and has no `process` global | The grid shows its development warnings | The grid throws on mount or import (`defineColumns` reads the value at import time). `isDev()` itself behaves as in 2.1. | Let the bundler replace `process.env.NODE_ENV`, as React needs too. Next.js and Vite do. Server-side files need a `process` global. Node, Bun, and Deno have one. |
 
 ## Related
 

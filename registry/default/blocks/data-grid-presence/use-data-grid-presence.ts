@@ -112,7 +112,7 @@ function createPresenceOverlay(
     const key = `${entry.id}:${entry.columnId}`;
     if (warnedColumns.has(key)) return;
     warnedColumns.add(key);
-    warnDev(`presence entry "${entry.id}" references column "${entry.columnId}" which is not in the visible columns (hidden or unknown); the entry is dropped`);
+    if (process.env.NODE_ENV !== "production") warnDev(`presence entry "${entry.id}" references column "${entry.columnId}" which is not in the visible columns (hidden or unknown); the entry is dropped`);
   };
   const warnUnresolvedColumns = (entry: RowIdRangePresenceHighlight, unresolvedCount: number): void => {
     const key = `unresolved:${entry.id}`;
