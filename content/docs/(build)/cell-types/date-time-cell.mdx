@@ -47,7 +47,7 @@ A cell holds the text of `Date.prototype.toISOString()`, such as `2026-11-27T13:
 
 ## Wall time and time zones [#wall-time]
 
-`timeZone` takes an IANA zone, such as `"Europe/Berlin"`, or a fixed offset, such as `"+05:30"`. The default is `"UTC"`. The cell shows the instant through `Intl.DateTimeFormat` in that zone, with `displayFormat` in the language of `locale`. If `Intl` rejects the zone, the locale, or the format, the cell shows the ISO text and logs one development warning. For the same text on the server and in the browser, pin `locale` and `timeZone`, and set `displayFormat` to `{ dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }`. See [DateTimeOptions](/docs/add-options/cell-types/date-time-options#datetimeoptions).
+`timeZone` takes an IANA zone, such as `"Europe/Berlin"`, or a fixed offset, such as `"+05:30"`. The default is `"UTC"`. The cell shows the instant through `Intl.DateTimeFormat` in that zone, with `displayFormat` in the language of `locale`. `locale` defaults to the `locale` of the grid. If `Intl` rejects the zone, the locale, or the format, the cell shows the ISO text and logs one development warning. For the same text on the server and in the browser, pin `locale` and `timeZone`, and set `displayFormat` to `{ dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }`. See [DateTimeOptions](/docs/add-options/cell-types/date-time-options#datetimeoptions).
 
 On a daylight saving change, one wall time can name two instants or none. The type reads typed and pasted wall time with these rules:
 

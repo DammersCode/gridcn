@@ -290,12 +290,13 @@ type WarnOnce = ReturnType<typeof createWarnOnce>;
 
 const GRID_LOCALE = Symbol("gridLocale");
 type LocaleOptions = { locale?: string | undefined; format?: unknown; displayFormat?: unknown; [GRID_LOCALE]?: true | undefined };
-const LOCALE_FORMAT_KEYS = new Map<string, "format" | "displayFormat">([["number", "format"], ["date", "displayFormat"]]);
+// dateTime always formats through Intl, so it takes the grid locale without a format option
+const LOCALE_FORMAT_KEYS = new Map<string, "format" | "displayFormat" | undefined>([["number", "format"], ["date", "displayFormat"], ["dateTime", undefined]]);
 const columnsByLocale = new WeakMap<AnyColumnDef, { locale: string; resolved: AnyColumnDef }>();
 
 /**
- * `columns` with the grid `locale` merged into the `options` of `number` columns with `format` and `date` columns
- * with `displayFormat` that set no `locale` themselves; without that option the locale has no effect. The default locale changes nothing. A column resolved earlier is resolved again from its own `options`.
+ * `columns` with the grid `locale` merged into the `options` of `number` columns with `format`, `date` columns
+ * with `displayFormat`, and `dateTime` columns that set no `locale` themselves; a `number` or `date` column without its format option ignores the grid locale. The default locale changes nothing. A column resolved earlier is resolved again from its own `options`.
  */
 export function withGridLocale(columns: readonly AnyColumnDef[], locale: string, warnOnce?: WarnOnce): readonly AnyColumnDef[] {
   let resolved: AnyColumnDef[] | null = null;
@@ -314,7 +315,8 @@ function resolveColumnLocale(source: AnyColumnDef, locale: string, warnOnce?: Wa
   const options = column.options as LocaleOptions | undefined;
   const injected = options?.[GRID_LOCALE] === true;
   if (!column.type || !LOCALE_FORMAT_KEYS.has(column.type) || (options?.locale !== undefined && !injected)) return column;
-  if (injected ? options.locale === locale : locale === DEFAULT_LOCALE || options?.[LOCALE_FORMAT_KEYS.get(column.type)!] === undefined) return column;
+  const formatKey = LOCALE_FORMAT_KEYS.get(column.type);
+  if (injected ? options.locale === locale : locale === DEFAULT_LOCALE || (formatKey !== undefined && options?.[formatKey] === undefined)) return column;
   const cached = columnsByLocale.get(column);
   if (cached?.locale === locale) return cached.resolved;
   const own: LocaleOptions = { ...options };

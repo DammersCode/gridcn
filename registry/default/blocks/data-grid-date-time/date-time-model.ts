@@ -15,7 +15,7 @@ export type DateTimeOptions = {
   timeZone?: string | undefined;
   /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
   displayFormat?: Intl.DateTimeFormatOptions | undefined;
-  /** Language of `displayFormat`. Default `"en-US"`. */
+  /** Language of `displayFormat`. Default: the grid `locale`, which defaults to `"en-US"`. */
   locale?: string | undefined;
   labels?: { [K in keyof DateTimeLabels]?: DateTimeLabels[K] | undefined } | undefined;
 };
