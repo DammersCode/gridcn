@@ -65,7 +65,9 @@ The editor opens over the cell with a typed input above a calendar. The calendar
 | <kbd>Escape</kbd> | Close the editor and keep the old value. |
 | <kbd>Tab</kbd> | Move between the input and the calendar. The focus wraps at both ends and stays in the editor. |
 
-A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input. A click outside the editor closes it and keeps the old value. While an async check is pending, the editor stays open, and <kbd>Escape</kbd> cancels the edit. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
+A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input.
+
+A click or a tap outside the editor commits a changed draft in place. A draft that the type cannot read keeps the old value. If an async check is pending, such a close hides the popup, and a rejection shows it again with the draft. <kbd>Escape</kbd> cancels the edit. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
 
 ## Clipboard, fill, import, and export [#text-forms]
 
