@@ -76,6 +76,10 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 }
 ```
 
+<Callout type="warn" title="Pass a few thousand rows as a prop at most">
+If a Server Component passes more than a few thousand rows as a prop, the page sends every row to the browser. Its React Server Components payload holds all of them, also the rows that the grid does not show. In a test app, 100,000 rows made a page of 56 MB. For more rows, load them by page with `useDataGridServerRows`, or fetch them in the client component.
+</Callout>
+
 With [`useDataGridServerRows`](/docs/data-modes/query-server-rows) in pages mode, pass the first page as `initialAnswer`, for example from a Server Component. The server HTML then holds the rows, and the hook sends no request until the state changes. In scroll mode, `initialAnswer` is block 0, rows `[0, blockSize)`. The hook sends no request for block 0, and it fetches block 1 when the rendered rows reach it.
 
 ## Share the columns with the server [#shared-columns]
