@@ -326,11 +326,11 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         liveWrites.delete(write);
         publishSaveStatus();
         const onSaveRejected = get().onSaveRejected;
+        const limited = [...capped].map(liveId);
         if (onSaveRejected) {
-          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
+          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted, ...(limited.length > 0 ? { conflictLimitRowIds: limited } : {}) }));
           return;
         }
-        const limited = [...capped].map(liveId);
         if (limited.length > 0) {
           emitGridError({ getState: get }, { code: "save-conflict-limit", message: get().labels.grid.saveRejected(limited.length), rowIds: limited, error: null }, () => {
             if (process.env.NODE_ENV !== "production") warnGateOnce("conflict limit", "the server refused the merged row 3 times, so resolveSaveConflict is not asked again and the row reverts");

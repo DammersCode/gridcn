@@ -95,6 +95,8 @@ export type SaveRejectedContext<TData> = {
   error: unknown;
   /** `true` when the grid wrote a revert; `false` when every refused entry set `keep` or nothing was left to revert. */
   reverted: boolean;
+  /** The rows whose merged row the server refused for round {@link MAX_CONFLICT_ROUNDS}, so the grid reverted them without asking `resolveSaveConflict` again. Absent when no row reached the cap. */
+  conflictLimitRowIds?: readonly string[] | undefined;
 };
 
 /** What `resolveSaveConflict` receives for one refused row that has a usable `current`. */
@@ -112,7 +114,7 @@ export type SaveConflictContext<TData> = {
   signal: AbortSignal;
   /**
    * The round of this conflict, from 1. A `"merge"` change that the server refuses again starts the next round. After
-   * round 3 the grid stops asking, reverts the row as for a refusal without `current`, and sends `save-conflict-limit` to `onError` (with `onSaveRejected`, only that callback hears of the final refusal).
+   * round 3 the grid stops asking, reverts the row as for a refusal without `current`, and sends `save-conflict-limit` to `onError` (with `onSaveRejected`, only that callback hears of the final refusal, through `conflictLimitRowIds`).
    */
   attempt: number;
 };

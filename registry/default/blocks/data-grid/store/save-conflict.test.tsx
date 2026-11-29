@@ -387,6 +387,16 @@ describe("conflict round limit", () => {
     expect(warn.mock.calls.filter((call) => String(call[0]).includes("refused the merged row"))).toHaveLength(0);
   });
 
+  it("names the rows at the cap in conflictLimitRowIds of the final refusal only", async () => {
+    const onSaveRejected = vi.fn();
+    const m = mount(refusingServer(), { onSaveRejected, resolveSaveConflict: () => "mine" });
+    m.edit("a", "name", "X");
+    for (let i = 0; i < 8; i++) await flush();
+    const contexts = onSaveRejected.mock.calls.map(([ctx]) => ctx as Record<string, unknown>);
+    expect(contexts.map((ctx) => ctx["conflictLimitRowIds"])).toEqual([undefined, undefined, undefined, ["a"]]);
+    expect(contexts.slice(0, 3).every((ctx) => !("conflictLimitRowIds" in ctx))).toBe(true);
+  });
+
   it("moves the round count with renameRow", async () => {
     const attempts: number[] = [];
     const saves: ReturnType<typeof deferred<SaveAck<Row>>>[] = [];
