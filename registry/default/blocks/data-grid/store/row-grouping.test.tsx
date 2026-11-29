@@ -42,6 +42,18 @@ const EMPTY = "__group:region=";
 afterEach(() => vi.restoreAllMocks());
 
 describe("a grid that groups", () => {
+  it("shows null for an aggregate function that throws and reports the first throw of the grid per column", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const throwing: ColumnDef<Row, unknown> = { id: "qty", header: "Qty", accessorKey: "qty", type: "number", aggregate: () => { throw boom; } };
+    const { state, actions } = make({ columns: [columns[0]!, columns[1]!, throwing] } as Partial<InternalSyncProps>);
+    actions.updateCells([{ rowId: "1", columnId: "qty", value: 9 }], { source: "stream" });
+    expect(state().groupLayout!.rows.map((row) => row.aggregates["qty"])).toEqual([null, null, null]);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+  });
+
   it("starts with one collapsed header per group and keeps the layout beside the view", () => {
     const { state, ids } = make();
     expect(ids()).toEqual([NORTH, SOUTH, EMPTY]);

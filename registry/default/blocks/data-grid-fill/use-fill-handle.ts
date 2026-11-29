@@ -7,7 +7,7 @@ import {
   combineRects,
   isColumnReadOnly,
   isThenable,
-  toSafeText,
+  reportCallbackError,
   inlineAutoScrollStep,
   candidateRowIds,
   gridAttrSelector,
@@ -406,7 +406,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {
-          if (settle() && process.env.NODE_ENV !== "production") console.warn(`[data-grid] processFill rejected, so the fill is cancelled: ${toSafeText(error)}`);
+          if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error);
         },
       );
     },

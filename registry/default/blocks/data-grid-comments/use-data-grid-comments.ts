@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import { reportCallbackError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createCommentEngine, type CommentEngine } from "./comment-engine";
 import { createCommentsMount } from "./comments-mount";
 import { createCommentsOverlay } from "./comments-overlay";
 import { sameRecord } from "./comment-state";
 import { commentMenuItems, createMenuItemsResolver } from "./menu-items";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "./types";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
-declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const RENDER_OPTION_KEYS = ["hideResolved", "labels", "className", "allowWhenReadOnly", "readOnly", "enableResolve", "enableEdit", "enableDelete", "canEdit", "canDelete", "canResolve", "canCreate", "fetchComments"] as const;
 
@@ -32,13 +31,13 @@ function plainSeed(seed: UseDataGridCommentsOptions["defaultComments"]): readonl
   return typeof seed === "function" ? undefined : seed;
 }
 
-/** A function seed runs once on the client after mount, so a seed that reads `localStorage` matches the server render; a throw starts the comments empty. */
+/** A function seed runs once on the client after mount, so a seed that reads `localStorage` matches the server render; a throw starts the comments empty and goes to `reportError`. */
 function readFunctionSeed(seed: UseDataGridCommentsOptions["defaultComments"]): readonly CellComment[] | undefined {
   if (typeof seed !== "function") return undefined;
   try {
     return seed();
   } catch (error) {
-    if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-comments] defaultComments threw, so the comments start empty: ${String(error)}`);
+    reportCallbackError("defaultComments threw, so the comments start empty:", error);
     return undefined;
   }
 }

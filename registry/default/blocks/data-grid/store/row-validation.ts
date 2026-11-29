@@ -1,13 +1,11 @@
 import type { StoreApi } from "zustand/vanilla";
 import type { DataOp } from "../types";
-import { toSafeText } from "../cell-types/safe-text";
+import { reportCallbackErrorOnce } from "./write-ack";
 import { isThenable } from "./async-gate";
 import { cellErrorKey } from "./compute";
 import type { GateRun, GateTracker } from "./gate-signal";
 import type { RowIndexCache } from "./row-index";
 import type { DataGridStoreState } from "./types";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
-declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type RowVerdict = Record<string, string> | null;
 
@@ -15,7 +13,8 @@ export type RowValidationDeps = {
   getStore: () => StoreApi<DataGridStoreState>;
   rowIndexCache: RowIndexCache;
   gates: GateTracker;
-  warnOnce: (key: string, message: string | (() => string)) => void;
+  /** Bounds the reports of a failing `validateRow` to one per grid. */
+  reportScope: object;
 };
 
 export type RowValidation = {
@@ -35,7 +34,7 @@ export type RowValidation = {
   renameRow: (oldId: string, newId: string) => void;
 };
 
-export function createRowValidation({ getStore, rowIndexCache, gates, warnOnce }: RowValidationDeps): RowValidation {
+export function createRowValidation({ getStore, rowIndexCache, gates, reportScope }: RowValidationDeps): RowValidation {
   // cellErrors keys of each row's last validateRow verdict, so a re-run clears only its own messages.
   const rowValidationKeys = new Map<string, string[]>();
   // rowId -> its newest pending async verdict; a newer run for the row supersedes and aborts the older one.
@@ -138,7 +137,7 @@ export function createRowValidation({ getStore, rowIndexCache, gates, warnOnce }
         if (settledVerdicts.size === 1) queueMicrotask(flushSettledVerdicts);
       },
       (error: unknown) => {
-        if (release() && process.env.NODE_ENV !== "production") warnOnce("validateRow rejected", () => `validateRow rejected, so the row gets no verdict: ${toSafeText(error)}`);
+        if (release()) reportCallbackErrorOnce(reportScope, "validateRow rejected", "validateRow rejected, so the row gets no verdict:", error);
       },
     );
   };
@@ -162,7 +161,7 @@ export function createRowValidation({ getStore, rowIndexCache, gates, warnOnce }
         verdict = validateRow(row, rowId, { get signal() { return run.signal; } });
       } catch (error) {
         if (pendingRowVerdicts.size > 0 || settledVerdicts.size > 0) supersedeRowVerdict(rowId);
-        if (process.env.NODE_ENV !== "production") warnOnce("validateRow threw", () => `validateRow threw, so the row gets no verdict: ${toSafeText(error)}`);
+        reportCallbackErrorOnce(reportScope, "validateRow threw", "validateRow threw, so the row gets no verdict:", error);
         continue;
       }
       if (isThenable<RowVerdict>(verdict)) {

@@ -133,13 +133,18 @@ describe("tree lists", () => {
     expect(laid.tree.status).toEqual([undefined, undefined, "failed"]);
   });
 
-  it("treats a throwing hasChildren as a leaf", () => {
+  it("treats a throwing hasChildren as a leaf and reports the first throw of the hook", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const store = storeOf();
     const warn = vi.fn();
-    land(store, null, [{ id: "a" }]);
-    const laid = layoutTreeView(store, options({ warn, hasChildren: () => { throw new Error("boom"); } }));
-    expect(laid.tree.expandable[0]).toBe(0);
-    expect(warn).toHaveBeenCalledWith("has-children", expect.stringContaining("boom. Catch the error inside hasChildren and return false or a count"));
+    const boom = new Error("boom");
+    land(store, null, [{ id: "a" }, { id: "b" }]);
+    const laid = layoutTreeView(store, options({ warn, hasChildren: () => { throw boom; } }));
+    layoutTreeView(store, options({ warn, hasChildren: () => { throw boom; } }));
+    expect([...laid.tree.expandable]).toEqual([0, 0]);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
   });
 
   it("keeps a row with a child list when its block is evicted, and drops the others", () => {

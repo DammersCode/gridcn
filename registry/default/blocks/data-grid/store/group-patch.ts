@@ -5,7 +5,7 @@ import { refreshPivotCells } from "../sort-filter/build-pivot";
 import { makeFilterPredicate } from "../sort-filter/incremental-view-index";
 import { fullViewOf, textAccessorFor, viewSorts } from "./compute";
 import { groupKeyOf, groupKeyText } from "./group-state";
-import { aggregateSpecs, warnGroupOnce } from "./group-view";
+import { aggregateSpecs, warnerOf } from "./group-view";
 import { parentIdOf, treeFeatureOf, treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState, UpdateCellsReorder } from "./types";
 import { registerGroupLayout } from "./view-rows";
@@ -122,8 +122,7 @@ export function treeViewActive(s: Pick<DataGridStoreState, "viewIndex">): boolea
 export function movesTreeRows(s: Pick<DataGridStoreState, "getParentId" | "data" | "viewIndex" | "dataWrite">, nextData: readonly unknown[], rows: Iterable<number>): boolean {
   const { getParentId } = s;
   if (!getParentId || !treeViewActive(s)) return false;
-  const warn = (key: string, message: string) => warnGroupOnce(s.dataWrite, key, message);
-  const parentOf = (data: readonly unknown[], index: number) => (data[index] === undefined ? null : parentIdOf(getParentId, data[index], index, warn) || null);
+  const parentOf = (data: readonly unknown[], index: number) => (data[index] === undefined ? null : parentIdOf(getParentId, data[index], index, warnerOf(s.dataWrite)) || null);
   for (const index of rows) if (parentOf(s.data, index) !== parentOf(nextData, index)) return true;
   return false;
 }

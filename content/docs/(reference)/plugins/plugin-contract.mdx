@@ -44,7 +44,7 @@ A plugin needs only `name`. [Plugin model](/docs/plugins/plugin-shape) explains 
 
 ### onDataChange [#ondatachange]
 
-The grid calls `onDataChange(next, change, ctx)` after the store write, your `onDataChange` prop, and your `onSave` prop. Observers run in array order. An observer that throws logs a console warning, and the remaining observers still run. See [Plugin events](/docs/plugins/plugin-events).
+The grid calls `onDataChange(next, change, ctx)` after the store write, your `onDataChange` prop, and your `onSave` prop. Observers run in array order. The throw of an observer goes to `reportError`, and the remaining observers still run. See [Plugin events](/docs/plugins/plugin-events).
 
 ### commands [#commands]
 

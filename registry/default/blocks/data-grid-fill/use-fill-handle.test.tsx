@@ -633,12 +633,16 @@ describe("useFillHandle staleness guard — async fill held against a real store
       await settle();
       expect(onDataChange).not.toHaveBeenCalled();
 
-      const rejecting = setUpFill(makeWrapper(columns, { onDataChange }), () => Promise.reject(new Error("down")));
-      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const down = new Error("down");
+      const rejecting = setUpFill(makeWrapper(columns, { onDataChange }), () => Promise.reject(down));
       act(() => rejecting.current.fill.fillDown());
       await settle();
       expect(onDataChange).not.toHaveBeenCalled();
       expect(rejecting.current.storeApi.getState().gatesPending.has("processFill")).toBe(false);
+      expect(reportError.mock.calls).toEqual([[down]]);
+      vi.unstubAllGlobals();
     });
   });
 

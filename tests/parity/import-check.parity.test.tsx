@@ -27,6 +27,7 @@ describe.each(ALL_MODES)("the import check in mode %s", (mode) => {
       built.rows,
       { signal: new AbortController().signal, mapping: [], fileName: "people.csv", rejected: built.rejected },
       new Set(state.visibleColumns.map((column) => column.id)),
+      () => {},
     );
     expect(seen[0]).toHaveLength(2);
     expect(check).toEqual({ status: "checked", refusals: [{ rowIndex: 1, columnId: "n", message: "taken" }], more: 0, summary: { created: 1, skipped: 1 } });

@@ -111,9 +111,14 @@ describe("processReplace", () => {
 
   it("cancels when the hook throws or returns something that is not a plan", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const throwing = await render(<Harness processReplace={() => Promise.reject(new Error("no"))} />);
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const no = new Error("no");
+    const throwing = await render(<Harness processReplace={() => Promise.reject(no)} />);
     await replaceAll();
     await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("Replace cancelled");
+    expect(reportError.mock.calls).toEqual([[no]]);
+    vi.unstubAllGlobals();
     await throwing.unmount();
     await render(<Harness processReplace={(() => ({ patches: "all" })) as never} />);
     await replaceAll();

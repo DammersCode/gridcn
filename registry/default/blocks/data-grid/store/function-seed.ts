@@ -1,5 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
-import { toSafeText } from "../cell-types/safe-text";
+import { reportCallbackError } from "./write-ack";
 import { warnDev } from "../is-dev";
 import type { PivotSpec } from "../group-types";
 import type { FilterNode, SortSpec } from "../types";
@@ -15,7 +15,7 @@ function readSeed(name: string, seed: unknown): unknown {
   try {
     return (seed as () => unknown)();
   } catch (error) {
-    if (process.env.NODE_ENV !== "production") warnDev(`${name} threw, so the grid keeps its first state: ${toSafeText(error)}`);
+    reportCallbackError(`${name} threw, so the grid keeps its first state:`, error);
     return undefined;
   }
 }

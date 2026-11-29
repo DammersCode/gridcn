@@ -47,7 +47,7 @@ import { resolveSelectionConfig } from "./selection-config";
 import { sameGroupBy } from "./group-state";
 import type { ServerPivotLayout } from "../group-types";
 import { EXPANDED_CUT_MESSAGE, syncGroupState, syncPivotState, type GroupSyncMemory } from "./group-sync";
-import { groupModeOf, groupingOf, heldSetOf, warnGroupOnce } from "./group-view";
+import { groupModeOf, groupingOf, heldSetOf, warnerOf } from "./group-view";
 import { parentIdOf, reflattenTreeView } from "./feature-slots";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { appendedPivotLayout } from "./group-patch";
@@ -365,7 +365,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const idsSwapped = !foreignData && props.getRowId !== s.getRowId && sampledRowIdsDiffer(nextData, s.getRowId, props.getRowId);
         const nextGetRowId = foreignData || idsSwapped ? props.getRowId : s.getRowId;
         // An inline `getParentId` is a new function every render too; keep the old one while it places every sampled row alike.
-        const parentsOf = (getParentId: NonNullable<typeof s.getParentId>) => (row: unknown, index: number) => parentIdOf(getParentId, row, index, (key, message) => warnGroupOnce(s.dataWrite, key, message));
+        const parentsOf = (getParentId: NonNullable<typeof s.getParentId>) => (row: unknown, index: number) => parentIdOf(getParentId, row, index, warnerOf(s.dataWrite));
         const keepsParents = !foreignData && props.getParentId !== undefined && s.getParentId !== undefined && (props.getParentId === s.getParentId || !sampledRowIdsDiffer(nextData, parentsOf(s.getParentId), parentsOf(props.getParentId)));
         const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
         const heightsStale = rowHeights.adopt(props, s.activeCell ? (dataIndexAt(s, s.activeCell.row) ?? -1) : -1);

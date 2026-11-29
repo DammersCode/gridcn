@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { textCellType } from "../cell-types/text";
 import { createDataGridStore } from "../store/create-store";
 import { getInternalActions } from "../store/internal-actions";
 import type { InternalSyncProps } from "../store/types";
@@ -46,7 +47,10 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
   };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("processPaste async", () => {
   it("a sync result writes in the same tick", () => {
@@ -115,17 +119,43 @@ describe("processPaste async", () => {
     expect(m.names()).toEqual(["A", "B", "C"]);
   });
 
-  it("a rejection writes nothing, warns, and leaves the pipeline usable", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const results: Promise<string[][]>[] = [Promise.reject(new Error("down")), Promise.resolve([["ok"]])];
-    const m = mount({ processPaste: () => results.shift()! });
+  it("a rejection writes nothing, goes to reportError each time, and leaves the pipeline usable", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const results: (() => Promise<string[][]>)[] = [() => Promise.reject(down), () => Promise.reject(down), () => Promise.resolve([["ok"]])];
+    const m = mount({ processPaste: () => results.shift()!() });
     m.paste("raw");
     await settle();
     expect(m.names()).toEqual(["A", "B", "C"]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("processPaste rejected"))).toBe(true);
+    m.paste("raw");
+    await settle();
+    expect(reportError.mock.calls).toEqual([[down], [down]]);
     m.paste("raw");
     await settle();
     expect(m.names()).toEqual(["ok", "B", "C"]);
+  });
+
+  it("a throw of app code after an async processPaste cancels the paste and goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const m = mount({ processPaste: ({ cells }) => Promise.resolve(cells), columns: [{ ...columns[0]!, readOnly: () => { throw down; } }, columns[1]!] });
+    m.paste("raw");
+    await settle();
+    expect(m.names()).toEqual(["A", "B", "C"]);
+    expect(reportError.mock.calls).toEqual([[down]]);
+  });
+
+  it("an async fromText that rejects cancels the paste and goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } as InternalSyncProps["cellTypes"] });
+    m.paste("raw");
+    await settle();
+    expect(m.names()).toEqual(["A", "B", "C"]);
+    expect(reportError.mock.calls).toEqual([[down]]);
   });
 
   it("a sync throw propagates and leaves nothing held", () => {
@@ -237,13 +267,17 @@ describe("processCellFromClipboard async", () => {
     expect(m.names()).toEqual(["A", "B", "C"]);
   });
 
-  it("one rejected cell is rejected alone and the rest of the paste lands", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const m = mount({ processCellFromClipboard: (text) => (text === "bad" ? Promise.reject(new Error("down")) : Promise.resolve(text)) });
+  it("one rejected cell is rejected alone, the rest lands, and reportError gets the first rejection of the grid only", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const m = mount({ processCellFromClipboard: (text) => (text === "bad" ? Promise.reject(down) : Promise.resolve(text)) });
     m.paste("good\nbad");
     await settle();
     expect(m.names()).toEqual(["good", "B", "C"]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("processCellFromClipboard threw for a cell"))).toBe(true);
+    m.paste("bad\nbad");
+    await settle();
+    expect(reportError.mock.calls).toEqual([[down]]);
     m.paste("fine");
     await settle();
     expect(m.names()).toEqual(["fine", "B", "C"]);

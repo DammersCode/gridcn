@@ -105,8 +105,9 @@ describe("a validateRow that throws", () => {
     expect((api.getState().data[0] as Row).name).toBe("y");
   });
 
-  it("warns once for a throw and once for a rejection", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("reports once for a throw and once for a rejection", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     let mode: "throw" | "reject" = "reject";
     const api = mount([{ id: "name", header: "Name", accessorKey: "name" }], {
       validateRow: () => {
@@ -120,7 +121,8 @@ describe("a validateRow that throws", () => {
     });
     mode = "throw";
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "a2" } }], { source: "stream" });
-    expect(warn.mock.calls.map((call) => String(call[0]).includes("rejected") ? "rejected" : "threw")).toEqual(["rejected", "threw"]);
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: no", "Error: boom"]);
+    vi.unstubAllGlobals();
   });
 
   it("keeps a multi-row write whole", () => {

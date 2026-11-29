@@ -75,16 +75,19 @@ describe("mapColumn async", () => {
     expect(result.current.isParsing).toBe(false);
   });
 
-  it("a rejected mapColumn falls back to the built-in match and warns, with no stuck state", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("a rejected mapColumn falls back to the built-in match and goes to reportError, with no stuck state", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
     vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Name"], ["x"]], delimiter: "," });
-    const { result } = renderHook(() => useDataGridImportPreview({ columnFallback: (i) => `Column ${i}`, defaults: { mapColumn: () => Promise.reject(new Error("down")) } }));
+    const { result } = renderHook(() => useDataGridImportPreview({ columnFallback: (i) => `Column ${i}`, defaults: { mapColumn: () => Promise.reject(down) } }));
     await act(async () => {
       await result.current.loadFile(FILE, TARGETS);
     });
     expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }]);
     expect(result.current.isParsing).toBe(false);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("mapColumn rejected"))).toBe(true);
+    expect(reportError.mock.calls).toEqual([[down]]);
+    vi.unstubAllGlobals();
   });
 
   it("gateTimeoutMs.mapColumn aborts a pending mapColumn and falls back to the built-in match", async () => {

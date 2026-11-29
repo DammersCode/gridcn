@@ -22,7 +22,7 @@ import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
 import type { GateRun, GateTracker } from "./gate-signal";
 import { createSaveTracker } from "./save-tracker";
-import { callIsolated, type SaveAck } from "./write-ack";
+import { callIsolated, reportCallbackError, reportCallbackErrorOnce, type SaveAck } from "./write-ack";
 import { withMoveNeighbors } from "./move-neighbors";
 import { NO_REMEMBERED_ROWS, withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { applyChange } from "../interaction/history";
@@ -38,7 +38,7 @@ import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewAc
 import { parentIdOf } from "./feature-slots";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
-import { groupingOf } from "./group-view";
+import { groupingOf, warnerOf } from "./group-view";
 import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
@@ -566,7 +566,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     try {
       verdict = confirm({ rowIds, hiddenCount, signal: run.signal });
     } catch (error) {
-      if (process.env.NODE_ENV !== "production") warnGateOnce("threw", () => `onBeforeDeleteRows threw, so the delete is cancelled: ${toSafeText(error)}`);
+      reportCallbackError("onBeforeDeleteRows threw, so the delete is cancelled:", error);
       return skippedBy("deleteRows", "gate-threw");
     }
     if (typeof verdict === "boolean") {
@@ -593,7 +593,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       },
       (error: unknown) => {
         if (!finish()) return;
-        if (process.env.NODE_ENV !== "production") warnGateOnce("rejected", () => `onBeforeDeleteRows rejected, so the delete is cancelled: ${toSafeText(error)}`);
+        reportCallbackError("onBeforeDeleteRows rejected, so the delete is cancelled:", error);
         skippedBy("deleteRows", "gate-threw");
       },
     );
@@ -710,7 +710,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       },
       (error: unknown) => {
         if (!finish()) return;
-        if (process.env.NODE_ENV !== "production") warnGateOnce("createRow rejected", () => `createRow rejected, so the insert is cancelled: ${toSafeText(error)}`);
+        reportCallbackError("createRow rejected, so the insert is cancelled:", error);
         skippedBy("insertRows", "gate-threw");
       },
     );
@@ -749,7 +749,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       },
       (error: unknown) => {
         if (!finish()) return;
-        if (process.env.NODE_ENV !== "production") warnGateOnce("duplicateRow rejected", () => `duplicateRow rejected, so the duplicate is cancelled: ${toSafeText(error)}`);
+        reportCallbackError("duplicateRow rejected, so the duplicate is cancelled:", error);
         skippedBy("duplicateRows", "gate-threw");
       },
     );
@@ -1281,7 +1281,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const anchorRow = anchor === undefined ? undefined : s.data[anchor];
       // An anchor at level 1 shows at the top, also when its parent id names no row, itself, or a cycle.
       const nested = anchorRow !== undefined && treeViewActive(s) && (viewPositionAt(s, viewRowIndex)?.level ?? 1) > 1;
-      const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnGateOnce) || null : null;
+      const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnerOf(s.dataWrite)) || null : null;
       const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId };
       for (let i = 0; i < count; i++) rows.push(s.createRow(dataRowIndex + i, gateCtx));
       if (rows.some((row) => isThenable(row))) {
@@ -1383,8 +1383,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         let newId: string;
         try {
           newId = s.getRowId(row, index);
-        } catch {
-          if (process.env.NODE_ENV !== "production") warnGateOnce("replaceRowId getRowId", "replaceRowId: getRowId threw for the new row, so that swap was skipped");
+        } catch (error) {
+          reportCallbackErrorOnce(warnGateOnce, "replaceRowId getRowId", "replaceRowId: getRowId threw for the new row, so that swap was skipped:", error);
           continue;
         }
         if (newId !== oldId && (indexById.has(newId) || claimed.has(newId))) {

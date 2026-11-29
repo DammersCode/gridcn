@@ -15,6 +15,7 @@ import { resolveBulkWrites, type BulkCandidate, type BulkResolution } from "../v
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
 import { emitGridError } from "../store/grid-error";
+import { reportCallbackError } from "../store/write-ack";
 import { GateRun } from "../store/gate-signal";
 import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
@@ -394,12 +395,12 @@ function applyParsedPaste(
         if (!now) return;
         runPaste(current, actions, final, now, latch, guard, storeApi, token);
       } catch (error) {
-        if (process.env.NODE_ENV !== "production") latch.warnOnce("threw", () => `processCellFromClipboard threw, so the paste is cancelled: ${toSafeText(error)}`);
+        reportCallbackError("processCellFromClipboard threw, so the paste is cancelled:", error);
       }
     },
     (error: unknown) => {
       if (!finish()) return;
-      if (process.env.NODE_ENV !== "production") latch.warnOnce("rejected", () => `processPaste rejected, so the paste is cancelled: ${toSafeText(error)}`);
+      reportCallbackError("processPaste rejected, so the paste is cancelled:", error);
     },
   );
   return true;
@@ -503,7 +504,7 @@ function runPaste(
       },
       (error: unknown) => {
         if (!finish()) return;
-        if (process.env.NODE_ENV !== "production") latch.warnOnce("cell rejected", () => `processCellFromClipboard rejected, so the paste is cancelled: ${toSafeText(error)}`);
+        reportCallbackError("processCellFromClipboard rejected, so the paste is cancelled:", error);
       },
     );
     return true;

@@ -37,7 +37,7 @@ export type UseDataGridHistoryOptions<TData> = {
    * `"rows-not-loaded"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
    * server page or a cursor source); the entry stays, so the same call works after the rows load.
    * `"rows-gone"`: `data` holds the whole result and lacks the rows; the entry is dropped. The live region announces both.
-   * A throw is logged and does not stop the grid.
+   * A throw goes to `reportError` and does not stop the grid.
    */
   onSkip?: ((ctx: HistorySkip) => void) | undefined;
 };

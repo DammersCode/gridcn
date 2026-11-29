@@ -1,5 +1,5 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import type { ExpandedState, ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { reportCallbackErrorOnce, type ExpandedState, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
@@ -166,7 +166,7 @@ function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: Tree
     if (process.env.NODE_ENV !== "production" && typeof (answer as PromiseLike<unknown> | null)?.then === "function") warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
     return answer === true ? -1 : childHint(answer);
   } catch (error) {
-    if (process.env.NODE_ENV !== "production") warn("has-children", `hasChildren threw, so the row shows as a leaf: ${error instanceof Error ? error.message : "unknown error"}. Catch the error inside hasChildren and return false or a count`);
+    reportCallbackErrorOnce(warn, "hasChildren", "hasChildren threw, so the row shows as a leaf:", error);
     return 0;
   }
 }
