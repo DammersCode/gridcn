@@ -5,7 +5,7 @@ import { createFilterMatcher } from "@/registry/default/blocks/data-grid/data-gr
 import type { FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS, sortCollator, UnparseableTextError, useOptionalDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { LookupEditor } from "./lookup-editor";
-import { adoptOwner, isUnresolved, MAX_LOOKUP_TEXT, readLookup, MAX_KNOWN_LABELS, recallOption, rememberOption, sanitizeOptions, type LookupOptions, type LookupValue } from "./lookup-model";
+import { adoptOwner, isUnresolved, MAX_LOOKUP_TEXT, readLookup, MAX_KNOWN_LABELS, recallOption, rememberOption, sanitizeOptions, type LookupOption, type LookupOptions, type LookupValue } from "./lookup-model";
 
 function LookupCell({ value, options, columnId }: CellRenderProps<unknown, LookupValue, LookupOptions>) {
   const grid = useOptionalDataGridStoreApi();
@@ -72,7 +72,7 @@ export const lookupCellType: CellType<unknown, LookupValue, LookupOptions> = {
       if (label !== "" && !recallOption(fetchOptions, label) && unknown.size < MAX_KNOWN_LABELS) unknown.add(label);
     }
     if (unknown.size === 0) return;
-    return resolveLabels({ labels: [...unknown], signal }).then((answer) => {
+    return new Promise<readonly LookupOption[]>((resolve) => resolve(resolveLabels({ labels: [...unknown], signal }))).then((answer) => {
       for (const option of sanitizeOptions(answer, unknown.size, MAX_KNOWN_LABELS)) rememberOption(fetchOptions, option);
     });
   },

@@ -53,7 +53,7 @@ async function readBody(req: Request, maxBytes: number): Promise<string | null> 
  */
 export async function handleGridRequest<TContext = never, TAnswer = unknown>(
   req: Request,
-  run: (input: unknown, ...opts: CallArgs<TContext>) => Promise<TAnswer>,
+  run: (input: unknown, ...opts: CallArgs<TContext>) => PromiseLike<TAnswer>,
   ...opts: [TContext] extends [never] ? [opts?: HandleGridRequestOptions] : [opts: HandleGridRequestOptions & { context: TContext }]
 ): Promise<Response> {
   const options = (opts[0] ?? {}) as HandleGridRequestOptions & { context?: TContext | undefined };

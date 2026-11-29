@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
+import { isThenable } from "./async-gate";
 import { reportCallbackError } from "./write-ack";
 import { warnDev } from "../is-dev";
 import type { PivotSpec } from "../group-types";
@@ -13,7 +14,9 @@ export const plainSeed = <T>(seed: T | undefined): Exclude<T, () => unknown> | u
 function readSeed(name: string, seed: unknown): unknown {
   if (typeof seed !== "function") return undefined;
   try {
-    return (seed as () => unknown)();
+    const value = (seed as () => unknown)();
+    if (process.env.NODE_ENV !== "production" && isThenable(value)) warnDev(`${name} returned a promise, so the grid keeps its first state. Return the value directly; for a value that loads, mount the grid after it has loaded.`);
+    return value;
   } catch (error) {
     reportCallbackError(`${name} threw, so the grid keeps its first state:`, error);
     return undefined;

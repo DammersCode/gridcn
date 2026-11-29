@@ -1,4 +1,53 @@
+import type { InternalSyncProps } from "./types";
+
 /** Whether an event-time gate answered with a promise instead of a plain value. */
 export function isThenable<T = unknown>(value: unknown): value is PromiseLike<T> {
   return typeof value === "object" && value !== null && typeof (value as { then?: unknown }).then === "function";
+}
+
+/** Throws in every build where the grid needs a plain value and got a promise; the promise's own rejection is dropped, so the throw is the one report. */
+export function refusePromise(value: PromiseLike<unknown>, message: string): never {
+  value.then(undefined, () => {});
+  throw new TypeError(`[data-grid] ${message}`);
+}
+
+/** The empty value of `column` from its cell type's `clearValue`; throws in every build when that returns a promise. */
+export function clearedValue(cellType: { clearValue(options?: unknown): unknown }, column: { type?: string | undefined; options?: unknown }): unknown {
+  const value = cellType.clearValue(column.options);
+  if (isThenable(value)) refusePromise(value, `clearValue of cell type "${column.type ?? "text"}" returned a promise, so the grid clears nothing. Return the empty value synchronously.`);
+  return value;
+}
+
+/** Whether `value` is an `async` function; a plain function that returns a promise is not one. */
+export const isAsyncFunction = (value: unknown): boolean => typeof value === "function" && Object.prototype.toString.call(value) === "[object AsyncFunction]";
+
+const RETURN_IT = "Return the result directly.";
+const SCHEMA = "For an async check, pass a Standard Schema whose validate returns a promise.";
+const COLUMN_SLOTS: Record<string, string> = {
+  validate: SCHEMA,
+  readOnly: "Return a boolean from what the row already holds.",
+  accessorFn: "Load the value into the row before you pass data.",
+  sortCompare: "Compare what the rows already hold.",
+  aggregate: "Reduce the values that the rows already hold.",
+  renderCell: "Render from what the row already holds, and load remote values into the rows.",
+};
+const CELL_TYPE_SLOTS: Record<string, string> = { validate: SCHEMA, isEmpty: RETURN_IT, compare: RETURN_IT, isEqual: RETURN_IT, toText: RETURN_IT, toSearchText: RETURN_IT };
+
+/** Development only: one warning per `async` function in a slot that the grid calls synchronously and that gives a wrong result with a promise. */
+export function warnAsyncSlots(props: Pick<InternalSyncProps, "columns" | "cellTypes" | "getRowId" | "commands" | "processCellForClipboard">, warnOnce: (key: string, message: string) => void): void {
+  const check = (subject: string, fn: unknown, hint: string) => {
+    if (isAsyncFunction(fn)) warnOnce(`async ${subject}`, `${subject} is an async function, but the grid calls it synchronously and takes its promise as the result. ${hint}`);
+  };
+  check("getRowId", props.getRowId, "Return an id that the row already holds.");
+  check("processCellForClipboard", props.processCellForClipboard, "Return the text of the cell directly.");
+  for (const column of props.columns) {
+    for (const slot in COLUMN_SLOTS) check(`the ${slot} of column "${column.id}"`, (column as Record<string, unknown>)[slot], COLUMN_SLOTS[slot]!);
+    check(`the filter.match of column "${column.id}"`, column.filter?.match, RETURN_IT);
+  }
+  for (const [key, type] of Object.entries(props.cellTypes ?? {})) {
+    if (!type) continue;
+    for (const slot in CELL_TYPE_SLOTS) check(`the ${slot} of cell type "${key}"`, (type as Record<string, unknown>)[slot], CELL_TYPE_SLOTS[slot]!);
+    check(`the filter.match of cell type "${key}"`, type.filter?.match, RETURN_IT);
+  }
+  for (const [name, command] of Object.entries(props.commands ?? {})) check(`the when of command "${name}"`, command?.when, "Return a boolean, and wait inside run.");
 }

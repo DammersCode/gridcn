@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { DataChange, SaveAck, SaveContext } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+const warnedPolicies = new WeakSet<object>();
 
 /** What `refreshAfterSave` sees when it decides: the saves that settled since the last refresh. */
 export type SaveRefreshReport = {
@@ -97,6 +101,10 @@ export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, r
       callIsolated("refreshAfterSave threw:", () => {
         wanted = policy(report);
       });
+      if (process.env.NODE_ENV !== "production" && typeof (wanted as unknown as PromiseLike<unknown> | null)?.then === "function" && !warnedPolicies.has(policy)) {
+        warnedPolicies.add(policy);
+        console.warn("[data-grid-server] refreshAfterSave returned a promise, so the grid refreshes without waiting for it. Return a boolean synchronously.");
+      }
       if (!wanted) return;
     }
     live.current.refresh(report);

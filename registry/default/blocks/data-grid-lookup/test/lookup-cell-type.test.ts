@@ -77,6 +77,15 @@ describe("lookupCellType resolveTexts", () => {
     expect(() => lookupCellType.fromText("Nobody", options)).toThrow(UnparseableTextError);
   });
 
+  it("takes a plain answer of resolveLabels like a promise, and a sync throw as a rejection", async () => {
+    const options = makeOptions({ resolveLabels: (() => [globex]) as unknown as LookupOptions["resolveLabels"] });
+    await lookupCellType.resolveTexts!(["Globex"], options, { signal });
+    expect(lookupCellType.fromText("Globex", options)).toEqual(globex);
+    const down = new Error("down");
+    const throwing = makeOptions({ resolveLabels: () => { throw down; } });
+    await expect(lookupCellType.resolveTexts!(["Globex"], throwing, { signal })).rejects.toBe(down);
+  });
+
   it("does nothing when every label is known or no resolveLabels is set", () => {
     const resolveLabels = vi.fn(async () => []);
     const options = makeOptions({ resolveLabels });

@@ -163,7 +163,13 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
   if (ops.length > limits.maxChangeOps) throw new QueryError("limit-exceeded", ["ops"]);
   const scope = scopeEqualities(options.scope);
   const { nativeValue } = options;
-  const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, nativeValue ? nativeValue(column, value) : value);
+  const native = (column: PlanColumn, value: unknown): unknown => {
+    const converted = nativeValue!(column, value);
+    if (typeof (converted as PromiseLike<unknown> | null)?.then !== "function") return converted;
+    (converted as PromiseLike<unknown>).then(undefined, () => {});
+    throw new Error(`nativeValue: returned a promise for "${column.id}", so the change is refused; convert the value synchronously`);
+  };
+  const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, nativeValue ? native(column, value) : value);
   // By field: two ids may share one physical column, and an alias must not write the key or the scope.
   const fixedFields = new Set([key.field, ...scope.map((entry) => entry.column.field)]);
   const fixed = (column: PlanColumn) => fixedFields.has(column.field);

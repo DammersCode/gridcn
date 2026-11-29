@@ -1,5 +1,9 @@
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import { detectSeries, type SeriesDescriptor } from "./detect-series";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+const warnedDetectors = new WeakSet<object>();
 
 /** Direction a fill drag or extrapolation extends in. */
 export type FillDirection = "up" | "down" | "left" | "right";
@@ -62,7 +66,16 @@ export function generateFill(
   const srcW = source[0]?.length ?? 0;
   const axis = directionAxis(direction);
   const forceCopy = opts.forceCopy === true;
-  const detect = opts.detect ?? detectSeries;
+  const detectOwn = opts.detect ?? detectSeries;
+  const detect = (values: readonly string[]): SeriesDescriptor | null => {
+    const series = detectOwn(values);
+    if (typeof (series as PromiseLike<unknown> | null)?.then !== "function") return series;
+    if (process.env.NODE_ENV !== "production" && !warnedDetectors.has(detectOwn)) {
+      warnedDetectors.add(detectOwn);
+      console.warn("[data-grid-fill] detectSeries returned a promise, so the fill copies the values. Return the series synchronously.");
+    }
+    return null;
+  };
 
   // source is rectangular (srcH x srcW) by contract, so row/col indices below are always in-bounds
   const series: (SeriesDescriptor | null)[] =
