@@ -120,6 +120,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed a flex column that reached its `maxWidth`: it rendered 1px wider than `maxWidth` when the grid had free width left.
 - Fixed pinned-end columns in the server HTML: they sat outside the visible part of the grid until the grid measured its box in the browser. They sit at the end of the visible part from the start.
 - Changed the grid cells: only a cell that matches the search carries the classes of the search highlight, so the server HTML of a grid with 270 visible cells is about 48% smaller (385 kB to 202 kB) and each cell element holds about 700 bytes less.
+- Fixed a fast scroll up: the grid rendered twice per frame, because the end of each scroll step read as a turn of direction. It renders once, like a scroll down: a 600 px step up costs about 6 ms of script, style, and layout instead of 26 ms.
 
 ## 2.1.0 - 2026-11-23
 

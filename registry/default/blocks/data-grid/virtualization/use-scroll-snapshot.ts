@@ -18,7 +18,13 @@ export type ScrollSnapshot = {
   /** Signed px moved since the previous commit — raw per-tick velocity input for overscan sizing (computeWindow/computeIndices stay pure functions of this, no hidden state). */
   deltaTop: number;
   deltaLeft: number;
+  /** Sign of the last nonzero `deltaTop` (-1 up, 1 down, 0 before any move); a tick that does not move keeps it, so a settle never reads as a turn. */
+  directionTop: ScrollDirection;
+  /** Sign of the last nonzero `deltaLeft`, kept the same way as {@link directionTop}. */
+  directionLeft: ScrollDirection;
 };
+
+type ScrollDirection = -1 | 0 | 1;
 
 export const INITIAL_SNAPSHOT: ScrollSnapshot = {
   scrollTop: 0,
@@ -30,6 +36,8 @@ export const INITIAL_SNAPSHOT: ScrollSnapshot = {
   isScrolling: false,
   deltaTop: 0,
   deltaLeft: 0,
+  directionTop: 0,
+  directionLeft: 0,
 };
 
 /** Debounced isScrolling reset, re-armed every scroll tick — the safety net when `scrollend` doesn't fire (Safari has no support; jsdom declares the IDL attribute but never dispatches it). */
@@ -61,17 +69,23 @@ function readGeometry(element: HTMLElement): ScrollGeometry {
   };
 }
 
+const directionOf = (delta: number, previous: ScrollDirection): ScrollDirection => (delta === 0 ? previous : delta < 0 ? -1 : 1);
+
 function toSnapshot(geometry: ScrollGeometry, isScrolling: boolean, previous: ScrollSnapshot): ScrollSnapshot {
   const { scrollTop, scrollLeft } = geometry;
+  const deltaTop = scrollTop - previous.scrollTop;
+  const deltaLeft = scrollLeft - previous.scrollLeft;
   return {
     ...geometry,
     isScrolling,
-    deltaTop: scrollTop - previous.scrollTop,
-    deltaLeft: scrollLeft - previous.scrollLeft,
+    deltaTop,
+    deltaLeft,
+    directionTop: directionOf(deltaTop, previous.directionTop),
+    directionLeft: directionOf(deltaLeft, previous.directionLeft),
   };
 }
 
-/** Deltas excluded on purpose: they're pure functions of scrollTop/scrollLeft, so they never differ when those are equal. */
+/** Deltas and directions excluded on purpose: with equal scrollTop/scrollLeft the deltas are 0 and the directions carry over. */
 function snapshotsEqual(a: ScrollSnapshot, b: ScrollSnapshot): boolean {
   return (
     a.scrollTop === b.scrollTop &&

@@ -103,13 +103,13 @@ function computeWindow(
   if (!element) {
     return { start: 0, end: Math.min(rowCount, previewRows), windowTop: 0, measured: false, element: null };
   }
-  const { clientHeight: rawClientHeight, deltaTop } = snapshot;
+  const { clientHeight: rawClientHeight, directionTop } = snapshot;
   // A shrunken row count leaves the snapshot past the end until the browser clamps the scroll.
   const scrollTop = Math.min(snapshot.scrollTop, maxScrollTop(opts, rawClientHeight));
   const clientHeight = rawClientHeight === 0 ? ZERO_HEIGHT_ROWS * rowHeight : Math.max(0, rawClientHeight - bottomInset);
   const variable = variableOf(rowGeometry);
   if (variable) {
-    const edges = variableWindow(variable, scrollTop - dataRowTop, scrollTop + clientHeight - dataRowTop, velocityPx, overscan, deltaTop < 0);
+    const edges = variableWindow(variable, scrollTop - dataRowTop, scrollTop + clientHeight - dataRowTop, velocityPx, overscan, directionTop < 0);
     const end = Math.min(rowCount, edges.end, edges.start + MAX_RENDERED_ROWS);
     return { start: edges.start, end: Math.max(edges.start, end), windowTop: variable.offsetOf(edges.start), measured: true, element };
   }
@@ -121,7 +121,7 @@ function computeWindow(
   );
   const velocityRows = Math.min(maxVelocityRows, Math.max(0, Math.ceil(velocityPx / rowHeight) - 1));
   const leadingOverscan = overscan + velocityRows;
-  const scrollingUp = deltaTop < 0;
+  const scrollingUp = directionTop < 0;
   const startOverscan = scrollingUp ? leadingOverscan : overscan;
   const endOverscan = scrollingUp ? overscan : leadingOverscan;
   const start = Math.max(0, Math.floor((scrollTop - dataRowTop) / rowHeight) - startOverscan);

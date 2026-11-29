@@ -1,0 +1,78 @@
+import { page, userEvent } from "vitest/browser";
+import { Profiler } from "react";
+import { describe, expect, it } from "vitest";
+import { render } from "vitest-browser-react";
+import { DataGrid, type ColumnDef } from "../data-grid";
+import "@/app/global.css";
+
+type Row = { id: string; [key: string]: string };
+
+const COLUMN_COUNT = 40;
+const columns: ColumnDef<Row, unknown>[] = Array.from({ length: COLUMN_COUNT }, (_, i) => ({ id: `c${i}`, header: `C${i}`, accessorKey: `c${i}`, type: "text", width: 120 }));
+const rows: Row[] = Array.from({ length: 1000 }, (_, r) => ({ id: `row-${r}`, ...Object.fromEntries(columns.map((column, c) => [column.id, `${r}:${c}`])) }));
+
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+// Past the scrollend commit and the 150 ms idle reset of the velocity estimate.
+const settle = async () => {
+  for (let i = 0; i < 3; i++) await frame();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+};
+
+async function renderCounted() {
+  const counter = { commits: 0 };
+  await render(
+    <Profiler id="grid" onRender={() => counter.commits++}>
+      <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-90 w-300" />
+    </Profiler>,
+  );
+  await expect.element(page.getByRole("grid")).toBeInTheDocument();
+  await settle();
+  return counter;
+}
+
+const scroller = () => document.querySelector<HTMLElement>('[role="grid"]')!;
+
+describe("scroll direction and commits", () => {
+  it("commits as often per PageUp as per PageDown", async () => {
+    const counter = await renderCounted();
+    await userEvent.click(page.getByRole("gridcell", { name: "0:1", exact: true }));
+    await settle();
+    const commitsPerKey = async (key: string, presses: number) => {
+      const before = counter.commits;
+      for (let i = 0; i < presses; i++) {
+        await userEvent.keyboard(`{${key}}`);
+        await settle();
+      }
+      return counter.commits - before;
+    };
+    // Away from the top, where the clamped overscan differs; the first PageUp only moves the active cell to the top of the viewport.
+    await commitsPerKey("PageDown", 3);
+    const down = await commitsPerKey("PageDown", 5);
+    await commitsPerKey("PageUp", 1);
+    const up = await commitsPerKey("PageUp", 5);
+    expect(scroller().scrollTop).toBeGreaterThan(0);
+    expect(up).toBe(down);
+  });
+
+  it.each([
+    ["vertical", "scrollTop", 600],
+    ["horizontal", "scrollLeft", 300],
+  ] as const)("commits as often per %s scroll step back as forward", async (_axis, property, step) => {
+    const counter = await renderCounted();
+    // Starts and ends away from the edge, where the clamped overscan would differ.
+    scroller()[property] = 4 * step;
+    await settle();
+    const commitsPerStep = async (delta: number) => {
+      const before = counter.commits;
+      for (let i = 0; i < 4; i++) {
+        scroller()[property] += delta;
+        await settle();
+      }
+      return counter.commits - before;
+    };
+    const forward = await commitsPerStep(step);
+    const back = await commitsPerStep(-step);
+    expect(scroller()[property]).toBe(4 * step);
+    expect(back).toBe(forward);
+  });
+});
