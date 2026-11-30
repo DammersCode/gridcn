@@ -280,9 +280,12 @@ async function settleCandidateValues(candidates: BulkCandidate[]): Promise<BulkC
 const pageWarnOnce = createWarnOnce();
 const pasteThrew = (error: unknown) => reportCallbackError("a callback threw during the paste, so the paste is cancelled:", error);
 
-/** The text is the cell's own copy text, and a type with `isEqual` reads it back to another text, such as a `dateTime` with digits past the millisecond: the paste keeps the stored value. A type without `isEqual` normalizes such a value, as before. */
+// a cell type with this key keeps a cell on a paste of its own copy text that it reads back to another text
+const KEEPS_OWN_PASTE = Symbol.for("gridcn.keeps-own-paste");
+
+/** The text is the cell's own copy text, and an opted-in type (`dateTime`, whose copy text is the stored text) reads it back to another text: the paste keeps the stored value. */
 function isOwnLossyText(cellType: NonNullable<DataGridStoreState["cellTypes"][string]>, column: DataGridStoreState["visibleColumns"][number], row: unknown, text: string, parsed: ParsedCellText): boolean {
-  return cellType.isEqual !== undefined && !isUnparseable(parsed) && !isThenable(parsed.value) && exportText(cellType, parsed.value, column.options) !== text && exportText(cellType, getCellValue<unknown, typeof column>(row, column), column.options) === text;
+  return (cellType as { [KEEPS_OWN_PASTE]?: unknown })[KEEPS_OWN_PASTE] === true && !isUnparseable(parsed) && !isThenable(parsed.value) && exportText(cellType, parsed.value, column.options) !== text && exportText(cellType, getCellValue<unknown, typeof column>(row, column), column.options) === text;
 }
 
 function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target: ViewCoord, warnOnce = pageWarnOnce, run = new GateRun("processCellFromClipboard")): { candidates: BulkCandidate[]; pending: number } {
