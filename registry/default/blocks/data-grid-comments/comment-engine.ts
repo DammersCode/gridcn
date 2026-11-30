@@ -187,6 +187,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
   };
 
   function reportSaveFailure(ctx: CommentRejectedCtx): void {
+    // a save that fails after unmount has no grid to show it
+    if (disposed) return;
     const failed = ctx.error !== undefined;
     const change = ctx.change!;
     const { rowId, columnId } = change.kind === "delete" ? change : change.comment;
@@ -197,9 +199,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     else emitGridError(null, input, fallback);
   }
 
-  // after dispose() the store still settles a write, but nothing reaches the app
   const fire = (emits: readonly Emit[]): void => {
-    if (disposed) return;
     queue.push(...emits);
     if (firing) return;
     firing = true;

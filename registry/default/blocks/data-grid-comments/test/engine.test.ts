@@ -171,20 +171,32 @@ describe("local writes without onCommentSave", () => {
       expect(warn.mock.calls.some(([text]) => String(text).includes("comments-save-failed"))).toBe(!error);
     });
 
-    it("reports nothing and fires no callback when the save fails after dispose()", async () => {
+    it("reports nothing when the save fails after dispose()", async () => {
       const onError = vi.fn();
       let fail!: (error: unknown) => void;
       const h = mount(() => new Promise((_, reject) => (fail = reject)), onError);
       const edit = await h.engine.edit("c1", "mine");
       h.engine.dispose();
-      const changesBefore = h.changes.length;
       fail(new Error("late"));
       if (edit.ok) await edit.settled;
       await Promise.resolve();
       expect(onError).not.toHaveBeenCalled();
       expect(reportError).not.toHaveBeenCalled();
-      expect(h.changes).toHaveLength(changesBefore);
       expect(h.engine.store.core.pending.has("c1")).toBe(false);
+    });
+
+    it("still fires onCommentsChange and onLocalChange for a save that succeeds after dispose(), as in 2.1", async () => {
+      let accept!: () => void;
+      const h = mount(() => new Promise<void>((resolve) => (accept = resolve)), vi.fn());
+      const edit = await h.engine.edit("c1", "mine");
+      h.engine.dispose();
+      const changesBefore = h.changes.length;
+      const localBefore = h.local.length;
+      accept();
+      if (edit.ok) await edit.settled;
+      expect(h.changes.slice(changesBefore).map((c) => c.source)).toEqual(["ack"]);
+      expect(h.local).toHaveLength(localBefore + 1);
+      expect(live(h)?.text).toBe("mine");
     });
   });
   it("enforces maxCommentsPerCell and maxComments with reason limit", async () => {
