@@ -61,7 +61,7 @@ describe("useColumnReorder document listener lifecycle", () => {
 
   it.each([
     ["window blur", () => window.dispatchEvent(new Event("blur"))],
-    ["a lost pointer capture", () => document.dispatchEvent(Object.assign(new Event("lostpointercapture"), { pointerId: 1 }))],
+    ["a pointercancel", () => document.dispatchEvent(Object.assign(new Event("pointercancel"), { pointerId: 1 }))],
   ])("%s ends a pending gesture so the next press arms again", (_name, loseGesture) => {
     const addSpy = vi.spyOn(document, "addEventListener");
     const args = makeArgs();

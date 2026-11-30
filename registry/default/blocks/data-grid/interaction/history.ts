@@ -154,7 +154,8 @@ export function applyChangeWith<TData>(
     }
   }
 
-  const sorted = [...inserts].sort((a, b) => a.index - b.index);
+  // a negative or NaN index inserts at the start, so no two rows compete for one slot
+  const sorted = inserts.map((op) => ({ row: op.row, index: Math.max(0, op.index) || 0 })).sort((a, b) => a.index - b.index);
   const total = postDelete.length + sorted.length;
   if (total === 0) return [];
 

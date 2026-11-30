@@ -228,7 +228,7 @@ describe("DataGridHeaderDropdown", () => {
     expect(grid.scrollLeft).toBeLessThan(200);
   });
 
-  it("Shift+Alt+ArrowDown warns in development when no header menu is wired", async () => {
+  it("Shift+Alt+ArrowDown sorts the active column without a warning when no header menu is wired", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await render(
       <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
@@ -241,7 +241,8 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.querySelector('[role="gridcell"]')).toBeTruthy());
     await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"]')!);
     await userEvent.keyboard("{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}");
-    await vi.waitFor(() => expect(warn.mock.calls.some(([message]) => String(message).includes("column menu"))).toBe(true));
+    await vi.waitFor(() => expect(document.querySelector('[role="columnheader"][aria-sort="ascending"]')).toBeTruthy());
+    expect(warn.mock.calls.some(([message]) => String(message).includes("column menu"))).toBe(false);
     warn.mockRestore();
   });
 

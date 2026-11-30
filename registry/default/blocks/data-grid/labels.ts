@@ -307,6 +307,8 @@ export type DataGridGridLabels = {
   pasteResolveFailed: string;
   /** Text of a cell whose `renderCell`, or the `Cell` or `Editor` of its cell type, threw during a render. */
   cellRenderError: string;
+  /** Error of an editor whose typed text the cell type cannot read; a `rejectText(message)` in `fromText` shows its `message` instead. */
+  editorTextRejected: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */
@@ -669,7 +671,7 @@ export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in 
   for (const layer of layers) {
     if (!layer) continue;
     for (const [key, value] of Object.entries(layer)) {
-      if (value !== undefined) result[key] = value;
+      if (value !== undefined && key !== "__proto__") result[key] = value;
     }
   }
   return result as T;
@@ -684,7 +686,8 @@ export function deepMergeLabels<T>(base: T, override: DeepPartialLabels<T> | und
   const result: Record<string, unknown> = { ...base };
   for (const key of Object.keys(overrideRecord)) {
     const overrideValue = overrideRecord[key];
-    if (overrideValue === undefined) continue;
+    // a `__proto__` key of parsed JSON would replace the prototype of the result
+    if (overrideValue === undefined || key === "__proto__") continue;
     const baseValue = (base as Record<string, unknown>)[key];
     result[key] = isPlainObject(baseValue) && isPlainObject(overrideValue) ? deepMergeLabels(baseValue, overrideValue) : overrideValue;
   }

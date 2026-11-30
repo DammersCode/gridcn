@@ -1,4 +1,5 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
+import { DataGrid } from "../data-grid";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
@@ -582,5 +583,29 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
 
     expect(outcome).toBe("ok");
     expect(onDataChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDataGridClipboard.pasteFromClipboard from a surface that unmounts", () => {
+  it("lands a paste whose async schema settles after the calling component unmounts, as a context menu does on close", async () => {
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { readText: vi.fn().mockResolvedValue("z") } });
+    const settle: (() => void)[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => new Promise((resolve) => settle.push(() => resolve({ value }))) } };
+    const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: schema as never }];
+    const onDataChange = vi.fn();
+    let clip: ReturnType<typeof useDataGridClipboard> | null = null;
+    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Menu() {
+      clip = useDataGridClipboard();
+      store = useDataGridStoreApi();
+      return null;
+    }
+    const grid = (menu: boolean) => <DataGrid data={rows()} columns={asyncColumns} getRowId={(r: Row) => r.id} onDataChange={onDataChange} toolbar={menu ? <Menu /> : null} />;
+    const view = render(grid(true));
+    act(() => store!.getState().actions.selectCellAt({ col: 0, row: 0 }));
+    expect(await act(() => clip!.pasteFromClipboard())).toBe("ok");
+    view.rerender(grid(false));
+    await act(async () => settle.forEach((resolve) => resolve()));
+    expect(onDataChange).toHaveBeenCalledTimes(1);
   });
 });

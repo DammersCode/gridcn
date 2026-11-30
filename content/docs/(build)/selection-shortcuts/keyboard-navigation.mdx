@@ -60,7 +60,7 @@ They need a `reorder` family `rowMarkers` mode. A read-only grid ignores them. S
 
 <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>ArrowUp</kbd> (`openColumnFilter`) opens the header filter of the focused header button's column, or else the active cell's column. It needs a `renderHeaderFilter` slot on the root and a column that offers a set filter. Otherwise it does nothing.
 
-<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>ArrowDown</kbd> (`openColumnMenu`) opens the column menu, which needs a `renderHeaderMenu` slot. It opens the menu of the focused header button's column, or else the active cell's column.
+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>ArrowDown</kbd> (`openColumnMenu`) opens the column menu, which needs a `renderHeaderMenu` slot. It opens the menu of the focused header button's column, or else the active cell's column. Without a `renderHeaderMenu` slot, the key cycles the sort of that column, as a header click does with `headerClickBehavior="sort"`.
 
 ## Two-stage Ctrl+A [#two-stage-ctrla]
 

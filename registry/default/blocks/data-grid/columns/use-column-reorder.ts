@@ -105,7 +105,6 @@ export function useColumnReorder(args: {
       };
 
       const handleLost = (e: Event) => {
-        if (e.type === "lostpointercapture" && e.target !== document) return;
         if ("pointerId" in e && e.pointerId !== pendingRef.current?.pointerId) return;
         teardown();
       };
@@ -113,13 +112,11 @@ export function useColumnReorder(args: {
       document.addEventListener("pointermove", handleMove);
       document.addEventListener("pointerup", handleUp);
       document.addEventListener("pointercancel", handleLost);
-      document.addEventListener("lostpointercapture", handleLost);
       window.addEventListener("blur", handleLost);
       cleanupRef.current = () => {
         document.removeEventListener("pointermove", handleMove);
         document.removeEventListener("pointerup", handleUp);
         document.removeEventListener("pointercancel", handleLost);
-        document.removeEventListener("lostpointercapture", handleLost);
         window.removeEventListener("blur", handleLost);
       };
     },

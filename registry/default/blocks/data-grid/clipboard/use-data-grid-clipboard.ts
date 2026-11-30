@@ -5,7 +5,7 @@ import { serializeCells } from "./serialize-cells";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridStoreState } from "../store";
 import { rowIdAtViewRow } from "../store/compute";
 import { useBulkGeneration } from "../validation/bulk-generation";
-import { copyScopeCellIds, pasteText, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
+import { copyScopeCellIds, pasteGuards, pasteText, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
 
 /** The paste result: `"ok"` (a paste started), `"permission-denied"`, `"empty"` (no text on the clipboard), or `"refused"` (the grid started no paste). */
 export type PasteFromClipboardResult = "ok" | "permission-denied" | "empty" | "refused";
@@ -154,7 +154,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
     }
     if (!text) return "empty";
     const s = storeApi.getState();
-    const applied = pasteText(s, actions, text, guard, storeApi);
+    const applied = pasteText(s, actions, text, pasteGuards.get(storeApi) ?? guard, storeApi);
     return applied ? "ok" : "refused";
   }, [storeApi, actions, guard]);
 

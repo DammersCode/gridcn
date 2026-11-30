@@ -50,6 +50,20 @@ describe("useAsyncValidate", () => {
     expect(result.current.pending).toBe(false);
   });
 
+  it("waits for a schema that returns a thenable that is not a native Promise", async () => {
+    const actions = mockActions();
+    // oxlint-disable-next-line unicorn/no-thenable -- a schema library's own promise type
+    const thenable = { then: (resolve: (r: { issues: { message: string }[] }) => void) => resolve({ issues: [{ message: "taken" }] }) };
+    const schema = mockAsyncSchema<number>(() => thenable as never);
+    const column = { id: "c", header: "C", validate: schema } as unknown as AnyColumnDef;
+    const { result } = renderHook(() => useAsyncValidate(actions, column));
+
+    await act(async () => result.current.commit(5));
+
+    expect(actions._commitCellEdit).not.toHaveBeenCalled();
+    expect(actions._setEditingError).toHaveBeenCalledWith("taken");
+  });
+
   it("async schema: sets pending true, then commits result.value on success and clears pending", async () => {
     const actions = mockActions();
     let resolveFn: (r: { value: number }) => void = () => {};
