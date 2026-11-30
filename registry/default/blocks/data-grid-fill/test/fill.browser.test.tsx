@@ -643,13 +643,16 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// a test sets this to keep the schema pending until it releases it
+let schemaHold: Promise<void> | null = null;
+
 /** Async Standard Schema over the value column: rejects anything above 100, otherwise negates. */
 const asyncValueSchema = {
   "~standard": {
     version: 1,
     vendor: "mock",
     validate: async (value: unknown) => {
-      await delay(30);
+      await (schemaHold ?? delay(30));
       return typeof value === "number" && value > 100 ? { issues: [{ message: "too big" }] } : { value: -(value as number) };
     },
   },
@@ -688,10 +691,14 @@ describe("data-grid-fill with an async schema", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     await selectValueColumn(4);
+    const held = Promise.withResolvers<void>();
+    schemaHold = held.promise;
     await userEvent.keyboard("{Control>}d{/Control}");
 
     await delay(5);
     expect(onDataChange).not.toHaveBeenCalled(); // held while the schema resolves
+    schemaHold = null;
+    held.resolve();
 
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
     const [nextData] = onDataChange.mock.calls[0]!;

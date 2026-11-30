@@ -30,8 +30,14 @@ describe("data-grid-open-ended-demo", () => {
 
   it.each(["Infinite scroll", "Pages without a total"])("%s: the grid is busy while the first request runs", async (mode) => {
     await render(<DataGridOpenEndedDemo />);
+    // recorded as it happens: under load the request can settle before a later look at the grid
+    let sawBusy = false;
+    const look = () => (sawBusy ||= document.querySelector("[role=\"grid\"][aria-busy=\"true\"]") !== null);
+    const observer = new MutationObserver(look);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy"] });
     await page.getByRole("button", { name: mode }).click();
-    await expect.element(page.getByRole("grid")).toHaveAttribute("aria-busy", "true");
+    await expect.poll(look).toBe(true);
+    observer.disconnect();
   });
 
   it("the pages tab keeps Next enabled while the server has more and shows no total", async () => {

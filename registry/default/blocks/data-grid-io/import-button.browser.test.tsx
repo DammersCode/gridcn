@@ -568,13 +568,16 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// a test sets this to keep the schema pending until it releases it
+let schemaHold: Promise<void> | null = null;
+
 /** Async Standard Schema over the age column: rejects negatives, otherwise doubles. */
 const asyncAgeSchema = {
   "~standard": {
     version: 1,
     vendor: "mock",
     validate: async (value: unknown) => {
-      await delay(30);
+      await (schemaHold ?? delay(30));
       return typeof value === "number" && value < 0
         ? { issues: [{ message: "must be non-negative" }] }
         : { value: typeof value === "number" ? value * 2 : value };
@@ -616,12 +619,16 @@ describe("DataGridImportButton with an async schema", () => {
     await expect.element(page.getByText("Alice")).toBeInTheDocument();
 
     const confirm = page.getByRole("button", { name: "Import", exact: true });
+    const held = Promise.withResolvers<void>();
+    schemaHold = held.promise;
     await userEvent.click(confirm);
 
     // held: the dialog stays open and its confirm button is disabled — the existing pending affordance
     await delay(5);
     expect(imported).toBeNull();
     await expect.element(confirm).toBeDisabled();
+    schemaHold = null;
+    held.resolve();
 
     await vi.waitFor(() => expect(imported).not.toBeNull());
     // Alice's 30 doubled; Bob's -5 rejected, so his age falls back to the cell type's clearValue()
