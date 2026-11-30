@@ -4,6 +4,8 @@ import { toSafeText } from "./safe-text";
 function dayText(value: unknown): string | null {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return null;
+    // Drizzle and PGlite answer a day as UTC midnight, node-postgres as local midnight.
+    if (value.getTime() % 86_400_000 === 0) return value.toISOString().slice(0, 10);
     return `${String(value.getFullYear()).padStart(4, "0")}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
   }
   const text = toSafeText(value);

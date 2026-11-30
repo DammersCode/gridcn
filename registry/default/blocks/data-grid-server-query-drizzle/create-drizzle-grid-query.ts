@@ -83,6 +83,8 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
     paging: options.paging,
     executor: {
       capabilities,
+      // A Drizzle column of data type "date" encodes a `Date` only: `timestamp()`, `date({ mode: "date" })`, and integer timestamps.
+      nativeValue: (column, value) => (typeof value === "string" && physical.get(column.id)?.dataType === "date" ? new Date(value) : value),
       where: (plan) => renderer.predicate(plan.where),
       orderBy: (plan) => renderer.orderBy(plan.orderBy),
       selectRows: (plan, page) => {
