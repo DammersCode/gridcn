@@ -184,15 +184,21 @@ export type BuildImportOptions<TData> = Omit<BuildImportedRowsOptions<TData>, "d
   checkImport?: CheckImport<TData> | undefined;
 };
 
-type MappingGate = { signal: AbortSignal; arm: () => void; stop: () => void };
+type MappingGate = { signal: AbortSignal; arm: () => void; stop: () => void; abort: () => void };
 
-/** The `mapColumn` signal: aborts with `signal`, or through the grid's gate run (`gateTimeoutMs.mapColumn`) once {@link MappingGate.arm} holds it. */
+/** The `mapColumn` signal: aborts with `signal`, through {@link MappingGate.abort}, or through the grid's gate run (`gateTimeoutMs.mapColumn`) once {@link MappingGate.arm} holds it. */
 function mappingGate(signal: AbortSignal, gates: GateTracker | null): MappingGate {
   const run = gates?.begin("mapColumn");
+  const own = new AbortController();
+  const stop = () => run && gates!.settle(run);
   return {
-    signal: run ? AbortSignal.any([signal, run.signal]) : signal,
+    signal: AbortSignal.any(run ? [signal, own.signal, run.signal] : [signal, own.signal]),
     arm: () => run && gates!.hold(run),
-    stop: () => run && gates!.settle(run),
+    stop,
+    abort: () => {
+      own.abort();
+      stop();
+    },
   };
 }
 
@@ -226,7 +232,8 @@ function mapImportHeaders(
   try {
     mapped = resolveImportMapping(importHeaders, gridColumns, { ...options, signal: gate.signal });
   } catch (error) {
-    gate.stop();
+    // a mapColumn call of an earlier header may still run on the signal
+    gate.abort();
     reportCallbackError("mapColumn threw, so the built-in column match is used:", error);
     return builtIn();
   }

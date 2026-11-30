@@ -852,10 +852,14 @@ function scanMessageSites(rows) {
   for (const file of dirs.flatMap((d) => walkSources(join(root, d)))) {
     const rel = relative(root, file).split(sep).join("/");
     const lines = readLf(file).split("\n");
+    const isCall = (line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && MESSAGE_CALL.test(line);
     lines.forEach((line, i) => {
-      if (/^\s*(\/\/|\*|\/\*)/.test(line) || !MESSAGE_CALL.test(line)) return;
+      if (!isCall(line)) return;
       if (/^\s*(export )?(function|const) /.test(line) && !/throw|console/.test(line)) return;
-      const window = lines.slice(i, i + 8).join("\n");
+      // the window ends before the next message call, so the text of a later call never covers this one
+      let end = i + 1;
+      while (end < Math.min(i + 8, lines.length) && !isCall(lines[end])) end++;
+      const window = lines.slice(i, end).join("\n");
       const covered = rows.some((m) => m.file === rel && window.includes(m.find)) || OMITTED.some((o) => o.file === rel && line.includes(o.line));
       if (!covered) problems.push(`messages: no row or OMITTED entry for ${rel}:${i + 1}: ${line.trim().slice(0, 100)}`);
     });

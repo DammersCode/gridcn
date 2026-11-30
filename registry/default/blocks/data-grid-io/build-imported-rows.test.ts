@@ -637,6 +637,33 @@ describe("buildImportedRows unique() against existing rows", () => {
     expect(result.flagged).toEqual([]);
   });
 
+  describe("a createRow that throws on a later row", () => {
+    for (const path of ["small", "chunked"] as const) {
+      it(`on the ${path} path drops the rejection of an earlier row and rejects with the throw`, async () => {
+        let handled = false;
+        const earlier = Promise.reject(new Error("earlier"));
+        const then = earlier.then.bind(earlier);
+        earlier.then = ((onFulfilled, onRejected) => {
+          handled ||= onRejected !== undefined;
+          return then(onFulfilled, onRejected);
+        }) as typeof earlier.then;
+        const build = buildImportedRowsRaw<Row>({
+          dataRows: [["Alice"], ["Bob"]],
+          mapping: [{ importColumnIndex: 0, gridColumnId: "name" }],
+          columns: makeColumns(),
+          cellTypes: { text: textCellType, number: numberCellType } as never,
+          createRow: (index) => {
+            if (index === 0) return earlier as never;
+            throw new Error("later");
+          },
+          ...(path === "chunked" ? { processCellFromText: (text: string) => text } : {}),
+        });
+        await expect(build).rejects.toThrow("later");
+        expect(handled).toBe(true);
+      });
+    }
+  });
+
   describe("validateRow", () => {
     const run = (validateRow: BuildImportedRowsOptions<Row>["validateRow"], extra: Partial<BuildImportedRowsOptions<Row>> = {}) =>
       buildImportedRowsRaw({
@@ -701,6 +728,24 @@ describe("buildImportedRows unique() against existing rows", () => {
       await run(rejecting);
       await Promise.resolve();
       expect(reportError.mock.calls).toEqual([[thrown], [rejected]]);
+      vi.unstubAllGlobals();
+    });
+
+    it("reports a throw of getRowId as getRowId, and gives that row no verdict", async () => {
+      vi.stubGlobal("reportError", undefined);
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const validateRow = vi.fn(() => ({ name: "taken" }));
+      const result = await run(validateRow, {
+        getRowId: (_row, index) => {
+          if (index === 1) throw new Error("no id");
+          return `r${index}`;
+        },
+      });
+      await Promise.resolve();
+      expect(result.rejected.map((cell) => cell.rowIndex)).toEqual([0]);
+      expect(validateRow).toHaveBeenCalledTimes(1);
+      expect(consoleError.mock.calls.map(([text]) => text)).toEqual(["[data-grid] getRowId threw during an import, so the row gets no verdict:"]);
+      consoleError.mockRestore();
       vi.unstubAllGlobals();
     });
 
