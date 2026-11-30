@@ -74,16 +74,16 @@ An instant with a nonzero digit after the millisecond answers `unsupported-value
 
 ## Import rows [#import-rows]
 
-`parseImportRows(input, { columns, limits })` reads the body of an import request, `{ rows: Record<string, unknown>[] }`, and returns `{ rows, rejected }`. It applies no `rowScope`. `rows` keep the primary key the client sent. Before an insert into a key the database assigns, drop the key.
+`parseImportRows(input, { columns, limits })` reads the body of an import request, `{ rows: Record<string, unknown>[] }`, and returns `{ rows, rejected }`. It applies no `rowScope`. `rows` keep the client's primary key.
 
 - More than `maxImportRows` rows, a row that is not an object, or an unmapped or `serverOnly` key throws a `QueryError`.
 - A value over `maxValueLength`, or a number text over `maxNumberLength`, throws `limit-exceeded`.
 - An int or decimal value past `maxNumberLength` digits is an `out-of-range` refusal. Trailing zeros do not count.
 - An instant with a nonzero digit after the millisecond is a `too-many-decimals` refusal. An `epoch-s` value with a fraction of a second throws `unsupported-value`.
-- A value that does not fit its column kind is a refusal, and so is a missing value in a `required` column. The row stays out of `rows`, and `rejected` names it as `{ rowIndex, columnId, code, message }`. `message` is English. A route maps `code`, such as `"not-a-number"`, to its own language. `IMPORT_REFUSAL_MESSAGES` lists every code.
-- In `rows`, a number stays a number, or becomes canonical text when sent as text. A date is `YYYY-MM-DD`, an instant is ISO text, and a blank value is `null`.
+- A value that does not fit its column kind is a refusal, and so is a missing value in a `required` column. The row stays out of `rows`, and `rejected` names it as `{ rowIndex, columnId, code, message }`. A route maps the `code` of the English `message` to its own language. `IMPORT_REFUSAL_MESSAGES` lists every code.
+- In `rows`, a number stays a number, or canonical text when sent as text. A date is `YYYY-MM-DD`, an instant is ISO text, and a blank value is `null`.
 
-`query.parseImportRows(input, { context })` reads rows keyed by field, in the ORM's form, with the `rowScope` values. It skips the primary key the client sent, so the database assigns the key.
+`query.parseImportRows(input, { context })` reads rows keyed by field, in the ORM's form, with the `rowScope` values and without the client's primary key.
 
 An import check route answers `{ rejected }`. The save route inserts `rows`. Pass `maxBodyBytes` to `handleGridRequest` for an import route. The default is 512 KiB.
 
