@@ -212,7 +212,10 @@ function DateEditor({
     // ISO date text is direction-neutral, so it must not inherit the grid's layout direction.
     dir: "auto" as const,
     placeholder: labels.grid.datePlaceholder,
-    onChange: (e: ChangeEvent<HTMLInputElement>) => setText(e.target.value),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      touched.current = true;
+      setText(e.target.value);
+    },
     // React fires no onChange when typed text replaces equal text, but the user still typed it
     onInput: () => {
       touched.current = true;
