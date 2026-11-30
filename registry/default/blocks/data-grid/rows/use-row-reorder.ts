@@ -75,6 +75,8 @@ export function useRowReorder(args: {
   getDragRows: (pressedRow: number) => CompactSelectionLike;
   /** The grid's scroll element, for edge auto-scroll; null before the root mounts. */
   getScrollElement: () => HTMLElement | null;
+  /** A value that changes when the view rows change; a drop after a change is cancelled, as the armed rows point at other records. */
+  viewVersion?: () => unknown;
 }): RowReorderHandlers {
   const { enabled } = args;
   const argsRef = useRef(args);
@@ -153,6 +155,7 @@ export function useRowReorder(args: {
       if (pendingRef.current) return;
 
       pendingRef.current = { row: viewRowIndex, startX: event.clientX, startY: event.clientY, pointerId: event.pointerId };
+      let armedView: unknown;
       pointerPointRef.current = { x: event.clientX, y: event.clientY };
 
       const handleMove = (e: PointerEvent) => {
@@ -171,6 +174,7 @@ export function useRowReorder(args: {
           safeSetPointerCapture(captureEl, pending.pointerId);
           captureRef.current = captureEl ? { el: captureEl, pointerId: pending.pointerId } : null;
           if (captureEl?.style) captureEl.style.cursor = "grabbing";
+          armedView = argsRef.current.viewVersion?.();
           setDrag({ draggingRow: pending.row, rows: argsRef.current.getDragRows(pending.row), overRow: hit.row, position: hit.position });
           if (rafRef.current === null) rafRef.current = requestAnimationFrame(runFrame);
           return;
@@ -185,7 +189,7 @@ export function useRowReorder(args: {
         const pending = pendingRef.current;
         if (!pending || e.pointerId !== pending.pointerId) return;
         const finalState = dragStateRef.current;
-        if (finalState && finalState.overRow !== null) {
+        if (finalState && finalState.overRow !== null && argsRef.current.viewVersion?.() === armedView) {
           argsRef.current.onReorder(finalState.rows, finalState.overRow, finalState.position);
         }
         teardown();
@@ -197,7 +201,7 @@ export function useRowReorder(args: {
       };
 
       const handleLost = (e: Event) => {
-        if (e.type === "lostpointercapture" && e.target !== document) return;
+        if (e.type === "lostpointercapture" && e.target !== document && e.target !== captureRef.current?.el) return;
         if ("pointerId" in e && e.pointerId !== pendingRef.current?.pointerId) return;
         teardown();
       };

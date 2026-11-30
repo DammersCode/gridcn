@@ -142,6 +142,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed `applyCellUpdates` on a column with an async schema: when the rows moved before the schema answered, the values landed on the rows that then sat at the given view rows. The write holds the `validate` gate, lands on the rows it targeted, and is dropped when one of them is gone or the sort or filter changed.
 - Fixed `updateCells` with `reorder: "defer"` or `"frame"` followed by hiding or showing a column, or by a page change: the grid dropped the rows it still had to re-place, so they stayed out of order and `reconcileView` did not move them. The next frame or `reconcileView` re-places them.
 - Fixed the checked-rows announcement on a grid with a client `groupBy`: its count included the checked group rows. It counts the data rows.
+- Fixed a row drag across a change of the view rows, such as a page change or a new `data` array: the drop moved the rows that sat at the dragged positions when the drag started, which then could be other rows. Such a drop moves nothing. A row drag also ends when the grid loses its pointer capture.
 
 ## 2.1.0 - 2026-11-23
 
