@@ -63,7 +63,7 @@ describe("parseWithHook", () => {
   it("rejects a cell without a report when the hook passes on a deliberate fromText rejection", () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
-    const parsed = parseWithHook("processCellFromClipboard", () => { throw new UnparseableTextError("not a choice"); }, undefined, {});
+    const parsed = parseWithHook("processCellFromClipboard", () => { throw new UnparseableTextError("not a choice"); }, undefined, { scope: {} });
     expect(isRejectedText(parsed)).toBe(true);
     expect(reportError).not.toHaveBeenCalled();
   });
@@ -72,7 +72,7 @@ describe("parseWithHook", () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const controller = new AbortController();
-    const parsed = parseWithHook("processCellFromClipboard", () => Promise.reject(new Error("aborted")), undefined, {}, () => controller.signal.aborted);
+    const parsed = parseWithHook("processCellFromClipboard", () => Promise.reject(new Error("aborted")), undefined, { scope: {}, aborted: () => controller.signal.aborted });
     controller.abort();
     await parsed.value;
     await Promise.resolve();
@@ -85,8 +85,8 @@ describe("parseWithHook", () => {
     vi.stubGlobal("reportError", reportError);
     const error = new Error("boom");
     const scope = {};
-    const parsed = parseWithHook("processCellFromClipboard", () => { throw error; }, undefined, scope);
-    parseWithHook("processCellFromClipboard", () => { throw new Error("again"); }, undefined, scope);
+    const parsed = parseWithHook("processCellFromClipboard", () => { throw error; }, undefined, { scope });
+    parseWithHook("processCellFromClipboard", () => { throw new Error("again"); }, undefined, { scope });
     expect(isUnparseable(parsed) && !isRejectedText(parsed)).toBe(true);
     await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[error]]);

@@ -635,3 +635,7 @@ export const colorChoiceNumber: GridCellTypes["select"]["options"] = { choices: 
 import { createFilterMatcher } from "./data-grid";
 // @ts-expect-error - errorScope is internal to the grid view
 export const scopedMatcher = createFilterMatcher({ columnId: "a", operator: "equals", value: "x" }, { errorScope: {} });
+import { parseWithHook } from "./data-grid-sdk";
+// @ts-expect-error - the 4th argument is { scope, aborted? }; a 2.1 warnOnce no longer fits
+export const parsedWithWarnOnce = parseWithHook("processCellFromText", () => 1, undefined, (_key: string, _message: () => string) => {});
+export const parsedWithScope = parseWithHook("processCellFromText", () => 1, undefined, { scope: {}, aborted: () => false });
