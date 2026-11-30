@@ -32,6 +32,17 @@ export function normalizePayloadText(headText, workText) {
   return { status: "real-kept", text };
 }
 
+// Windows refuses to open a payload for a moment after the build wrote it (a scanner holds it)
+function writeWithRetry(file, text, tries = 20) {
+  try {
+    writeFileSync(file, text);
+  } catch (error) {
+    if (tries === 0) throw error;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+    writeWithRetry(file, text, tries - 1);
+  }
+}
+
 function main() {
   const changed = execSync("git diff HEAD --name-only public/r", { encoding: "utf8" }).trim().split("\n").filter(Boolean);
   for (const f of changed) {
@@ -48,7 +59,7 @@ function main() {
     }
     const { status, text } = normalizePayloadText(head, readFileSync(f, "utf8"));
     if (status === "drift-discarded") execSync(`git checkout HEAD -- ${f}`, { stdio: "ignore" });
-    else writeFileSync(f, text);
+    else writeWithRetry(f, text);
     console.log(`${status} ${f}`);
   }
   console.log("done");
