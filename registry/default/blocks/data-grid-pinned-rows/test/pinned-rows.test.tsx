@@ -263,11 +263,12 @@ describe("pinned rows — aria index layout", () => {
   it("orders aria-rowindex as header=1, pinned-top next, then data rows, pinned-bottom last", () => {
     render(<PinnedGrid data={makeRows(3)} topRows={[totals]} bottomRows={[totals]} />);
     const topRow = document.querySelector(`${gridAttrSelector("pinnedRowBand", "top")} [role="row"]`);
+    expect(document.querySelector("[data-grid-header-layer]")).toHaveAttribute("aria-rowindex", "1");
     expect(topRow).toHaveAttribute("aria-rowindex", "2");
 
     const dataRows = screen
       .getAllByRole("row")
-      .filter((r) => !r.closest(gridAttrSelector("pinnedRowBand")) && r.getAttribute("aria-rowindex") !== null);
+      .filter((r) => !r.closest(gridAttrSelector("pinnedRowBand")) && r.hasAttribute("data-grid-row-index"));
     expect(dataRows.map((r) => r.getAttribute("aria-rowindex"))).toEqual(["3", "4", "5"]);
 
     const bottomRow = document.querySelector(`${gridAttrSelector("pinnedRowBand", "bottom")} [role="row"]`);
@@ -278,7 +279,7 @@ describe("pinned rows — aria index layout", () => {
     render(<PinnedGrid data={makeRows(2)} topRows={[totals, totals]} />);
     const dataRows = screen
       .getAllByRole("row")
-      .filter((r) => !r.closest(gridAttrSelector("pinnedRowBand")) && r.getAttribute("aria-rowindex") !== null);
+      .filter((r) => !r.closest(gridAttrSelector("pinnedRowBand")) && r.hasAttribute("data-grid-row-index"));
     // header=1, pinned-top=2,3, data starts at 4
     expect(dataRows.map((r) => r.getAttribute("aria-rowindex"))).toEqual(["4", "5"]);
   });
