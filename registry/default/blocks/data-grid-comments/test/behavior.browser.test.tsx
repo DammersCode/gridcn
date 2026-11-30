@@ -1,7 +1,7 @@
 import axe from "axe-core";
 import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
@@ -298,7 +298,9 @@ describe("comments: conflicts and retries", () => {
     await expect.element(page.getByText("Changed by someone else")).not.toBeInTheDocument();
   });
 
-  it("a thrown save keeps the draft and Retry resubmits", async () => {
+  it("a thrown save keeps the draft, goes to reportError, and Retry resubmits", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     let calls = 0;
     await render(
       <Harness
@@ -320,6 +322,8 @@ describe("comments: conflicts and retries", () => {
     await page.getByRole("button", { name: "Retry" }).click();
     await expect.poll(() => handle?.getComments()[0]?.text).toBe("Retry me");
     expect(calls).toBe(2);
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: offline"]);
+    vi.unstubAllGlobals();
   });
 
   it("a gate refusal shows an inline message", async () => {

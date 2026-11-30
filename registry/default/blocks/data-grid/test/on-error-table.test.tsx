@@ -256,6 +256,7 @@ describe.each(cases)("$code", ({ code, own, defaultWarn = `[data-grid] ${codeOf(
     await run({ onError, own: ownCallback });
     expect(ownCallback).toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("sends a throw and a rejection of the grid's onError to reportError", async () => {
