@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const props = { value: null, options: undefined, onChange: () => {}, commit: () => {}, cancel: () => {}, column: { id: "at", header: "Starts" }, pending: false } as never;
+const props = { value: null, options: undefined, onChange: () => {}, commit: () => {}, cancel: () => {}, column: { id: "at", header: "Starts" }, pending: false } as unknown as Parameters<typeof DateTimeEditor>[0];
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 describe("dateTime editor when the calendar fails to load", () => {
