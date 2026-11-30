@@ -369,7 +369,14 @@ function applyParsedPaste(
 
   const tiled = tileToHeight(cells, targetHeight(s));
   const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
-  const gated = s.processPaste ? s.processPaste({ cells: tiled, target, signal: run.signal }) : tiled;
+  let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
+  try {
+    gated = s.processPaste ? s.processPaste({ cells: tiled, target, signal: run.signal }) : tiled;
+  } catch (error) {
+    run.cancel();
+    reportCallbackError("processPaste threw, so the paste is cancelled:", error);
+    return false;
+  }
   if (!isThenable<string[][] | false>(gated)) return runPaste(s, actions, gated, target, latch, guard, storeApi);
 
   const gates = storeApi ? gateTrackerOf(storeApi) : undefined;

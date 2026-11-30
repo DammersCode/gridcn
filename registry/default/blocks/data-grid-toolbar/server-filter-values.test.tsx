@@ -137,7 +137,7 @@ describe("a failed fetchFilterValues and the grid's onError", () => {
     return renderHook(() => useServerFilterValues(city as AnyColumnDef, ""), { wrapper });
   }
 
-  it("without onError shows the error line and reports nothing", async () => {
+  it("without onError shows the error line and writes one development warning", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const error = vi.spyOn(console, "error");
@@ -146,7 +146,7 @@ describe("a failed fetchFilterValues and the grid's onError", () => {
     await waitFor(() => expect(result.current?.status).toBe("error"));
     expect(reportError).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([text]) => String(text).startsWith("[data-grid] filter-values-load-failed:"))).toHaveLength(1);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -154,11 +154,11 @@ describe("a failed fetchFilterValues and the grid's onError", () => {
   it.each([
     ["a rejection", () => Promise.reject(new Error("offline"))],
     ["an answer in another shape", () => Promise.resolve({ values: 3 })],
-  ])("sends %s once as filter-values-failed with the label text and the column", async (_label, impl) => {
+  ])("sends %s once as filter-values-load-failed with the label text and the column", async (_label, impl) => {
     const onError = vi.fn();
     const { result } = setupWith(onError, impl as unknown as FetchFilterValues);
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-failed", message: "Could not load values.", columnId: "city" });
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-load-failed", message: "Could not load values.", columnId: "city" });
     expect(result.current?.status).toBe("error");
   });
 });

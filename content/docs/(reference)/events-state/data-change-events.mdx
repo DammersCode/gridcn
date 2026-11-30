@@ -123,7 +123,7 @@ async function save(change: DataChange<Row>) {
 - The second argument is `{ actions, signal }`. `signal` aborts when the grid unmounts or `saveTimeoutMs` runs out.
 - A promise that resolves with nothing accepts the change.
 - A promise that resolves with `{ rejected }` refuses the listed rows or cells. Each entry holds `rowId` and can hold `columnId`, `message`, and `current`. `current` is the row as the server holds it. The revert puts it in place of the refused row. While a newer write to the row is pending, the grid ignores `current`. A refused delete restores the row. A refused insert removes it.
-- A promise that rejects refuses the whole change. A save that outlives `saveTimeoutMs` is refused with `reason: "timeout"`. A throw inside `onSave` refuses the whole change too.
+- A promise that rejects refuses the whole change. A save that outlives `saveTimeoutMs` is refused with `reason: "timeout"`. A throw inside `onSave` refuses the whole change too. Without `onSaveRejected` and the grid's `onError`, the grid hands the rejection or the throw to `reportError`.
 - The revert of a refused save runs on a `readOnly` grid too. A rejection with `keep: true` leaves the value and marks its cells with `message` instead.
 
 `useDataGridRowSaveStatus(rowId)` reads the `RowSaveStatus` of one row. The row carries `data-save-status="saving"` while the promise is pending. The grid reverts each refused entry through `onDataChange` with `source: "rollback"`. A refused row shows `data-save-status="failed"`.

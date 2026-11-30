@@ -367,7 +367,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
    */
   href?: Method<(value: TValue, options?: TOptions) => string | null> | undefined;
   /** Filter capabilities for this type; each member falls back to the name-derived default when absent. */
-  filter?: CellTypeFilter | undefined;
+  filter?: CellTypeFilter<TOptions> | undefined;
 };
 
 /**

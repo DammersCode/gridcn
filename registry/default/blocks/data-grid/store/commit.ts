@@ -6,7 +6,9 @@ import { isStandardSchema, runValidateSync, type ValidateResult } from "../valid
 import { runValidateBatch, runValidateSettled, type ValidateBatchItem } from "../validation/validate-batch";
 import { cellErrorKey, isColumnReadOnly } from "./compute";
 import { resolveColumnValidate } from "../cell-types/capabilities";
-import type { GateContext } from "./gate-signal";
+import type { GateContext, GateRun } from "./gate-signal";
+import { isThenable } from "./async-gate";
+import { reportCallbackError } from "./write-ack";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, InternalSyncProps, UpdateCellsSkip } from "./types";
 import { dataIndexAt } from "./view-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -575,20 +577,45 @@ export function computeDeleteBatch(
   return { nextData, ops };
 }
 
+/** Ends a row factory that threw like one that rejected: aborts `run`, drops the rejections of the results it already started, and reports the error. */
+function factoryThrew(run: GateRun, started: Iterable<unknown>, error: unknown, report: (error: unknown) => void): void {
+  run.cancel();
+  for (const result of started) if (isThenable(result)) void Promise.resolve(result).then(undefined, () => {});
+  report(error);
+}
+
+/** Calls `createRow` for `count` rows from `dataRowIndex`; `null` after a throw, which ends like a rejection. */
+export function startCreatedRows(createRow: NonNullable<DataGridStoreState["createRow"]>, dataRowIndex: number, count: number, gate: Parameters<NonNullable<DataGridStoreState["createRow"]>>[1], run: GateRun): unknown[] | null {
+  const rows: unknown[] = [];
+  try {
+    for (let i = 0; i < count; i++) rows.push(createRow(dataRowIndex + i, gate));
+    return rows;
+  } catch (error) {
+    factoryThrew(run, rows, error, (thrown) => reportCallbackError("createRow threw, so the insert is cancelled:", thrown));
+    return null;
+  }
+}
+
 /**
  * Calls `duplicateRow` once per source row (descending, like {@link computeDuplicateBatch}) and keys
- * each result, a copy or a promise of one, by its source data index. `null` when nothing resolves.
+ * each result, a copy or a promise of one, by its source data index. `null` when nothing resolves, `"threw"` after a throw, which ends like a rejection.
  */
-export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: readonly number[], gate: GateContext): Map<number, unknown> | null {
+export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: readonly number[], run: GateRun): Map<number, unknown> | null | "threw" {
   const duplicateRow = s.duplicateRow;
   const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
   if (!duplicateRow || uniqueAscending.length === 0) return null;
   const copies = new Map<number, unknown>();
+  const gate: GateContext = { signal: run.signal };
   for (let i = uniqueAscending.length - 1; i >= 0; i--) {
     const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
     const sourceRow = s.data[sourceIndex];
     if (sourceRow === undefined) continue;
-    copies.set(sourceIndex, duplicateRow(sourceRow, sourceIndex + 1 + i, gate));
+    try {
+      copies.set(sourceIndex, duplicateRow(sourceRow, sourceIndex + 1 + i, gate));
+    } catch (error) {
+      factoryThrew(run, copies.values(), error, (thrown) => reportCallbackError("duplicateRow threw, so the duplicate is cancelled:", thrown));
+      return "threw";
+    }
   }
   return copies.size > 0 ? copies : null;
 }

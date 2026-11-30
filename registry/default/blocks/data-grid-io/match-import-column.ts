@@ -21,7 +21,7 @@ export type ImportDefaults = {
   /**
    * Override the initial mapping per source column; return undefined to fall back to the
    * built-in matcher, null to skip. Wins over `defaultSkipColumns`. A promise holds the mapping
-   * until it settles; a rejection falls back to the built-in matcher. `signal` aborts when a newer
+   * until it settles; a throw or a rejection falls back to the built-in matcher. `signal` aborts when a newer
    * parse of the dialog supersedes this one or the dialog unmounts; an aborted mapping is dropped.
    * Inside a grid, `gateTimeoutMs.mapColumn` aborts a pending mapping and falls back to the built-in matcher.
    */
@@ -92,7 +92,13 @@ export function resolveImportMapping(
     const header = importHeaders[index] ?? "";
     return defaultSkipColumns && isDefaultSkipped(header, index, defaultSkipColumns) ? null : gridColumnId;
   });
-  const overrides = matched.map((_, index) => mapColumn?.(importHeaders[index] ?? "", index, gateCtx));
+  const overrides: (string | null | undefined | Promise<string | null | undefined>)[] = [];
+  try {
+    for (const [index, header] of importHeaders.entries()) overrides.push(mapColumn?.(header, index, gateCtx));
+  } catch (error) {
+    for (const pending of overrides.filter((override) => isThenable(override))) void Promise.resolve(pending).then(undefined, () => {});
+    throw error;
+  }
   const combine = (resolved: readonly (string | null | undefined)[]) => {
     const claimed = new Set<string>();
     return overridden.map((kept, index) => {

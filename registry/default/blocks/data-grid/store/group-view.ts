@@ -1,5 +1,6 @@
 import type { StoreApi } from "zustand/vanilla";
 import { toSafeText } from "../cell-types/safe-text";
+import { reportTextThrow } from "../cell-types/display-text";
 import type { CellType, FilterNode, SortSpec } from "../types";
 import type { GroupKey, ExpandedState, ServerGroupLayout, ServerPivotLayout } from "../group-types";
 import type { ServerAggregate } from "../server-spec";
@@ -121,7 +122,8 @@ function labelReader(columns: readonly AnyColumnDef[], cellTypes: Record<string,
     if (!format) return toSafeText(key);
     try {
       return toSafeText(format(accessor.getValue?.(rowIndex, columnId), column?.options));
-    } catch {
+    } catch (error) {
+      reportTextThrow(format, error);
       return toSafeText(key);
     }
   };

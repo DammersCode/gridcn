@@ -1,9 +1,9 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useCommitGuard, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad } from "./zoned-time";
@@ -45,36 +45,75 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   target.focus({ preventScroll: true });
 }
 
-/** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits, Escape or a click outside discards, and a picked day changes the draft only. */
+/** True when the focus sits on the page, the grid element, or inside the cell that holds `anchor`, so a popup that opens again may take it. */
+function focusIsFree(anchor: Element | null): boolean {
+  const holder = anchor?.ownerDocument.activeElement ?? document.activeElement;
+  if (!holder || holder === holder.ownerDocument.body) return true;
+  return holder === anchor?.closest('[role="grid"]') || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
+}
+
+/** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
 export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | null, DateTimeOptions>) {
   const labels = deepMergeLabels(DEFAULT_LABELS, options?.labels);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
   const invalidId = useId();
   const opening = value == null ? "" : wallText(value, options);
   const [text, setText] = useState(initialText ?? opening);
   const [invalid, setInvalid] = useState(false);
+  const [open, setOpen] = useState(true);
   const committed = useCommitGuard();
   const cancelled = useCommitGuard();
 
   const lastRejectionCount = useRef(rejectionCount ?? 0);
+  // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes.
+  const reopenFocus = useRef<boolean | null>(null);
+  const refocusFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(refocusFrame.current), []);
   useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
+    if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
+      committed.reset();
+      // a close during the validation hid the popup; the rejected edit stays, so its popup shows again
+      if (!open) {
+        reopenFocus.current = focusIsFree(triggerRef.current);
+        setOpen(true);
+        // a sync rejection lands before the popup unmounts, so its ref does not run again
+        if (reopenFocus.current) {
+          inputRef.current?.focus({ preventScroll: true });
+          // WebKit finishes the focus move of the outside press after this call and lands on the grid.
+          refocusFrame.current = requestAnimationFrame(() => {
+            if (reopenFocus.current && focusIsFree(triggerRef.current)) inputRef.current?.focus({ preventScroll: true });
+          });
+        }
+      }
+    }
     lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
+  }, [rejectionCount, committed, open]);
 
-  useSeedFocus(inputRef, initialText);
+  // The portal commits its content one render after mount; a mount effect would read a null ref.
+  const setInputRef = useCallback((el: HTMLInputElement | null) => {
+    inputRef.current = el;
+    if (!el || reopenFocus.current === false) return;
+    el.focus({ preventScroll: true });
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+  }, []);
+
+  // an untouched draft keeps the value, so seconds and the side of a repeated hour survive; `undefined` when it does not parse
+  const draftValue = (): string | null | undefined => {
+    if (text === opening) return value;
+    try {
+      return parseDateTime(text, options);
+    } catch {
+      return undefined;
+    }
+  };
 
   const commitDraft = () => {
-    let next: string | null;
-    // an untouched draft keeps the value, so seconds and the side of a repeated hour survive
-    if (text === opening) next = value;
-    else {
-      try {
-        next = parseDateTime(text, options);
-      } catch {
-        setInvalid(true);
-        return;
-      }
+    const next = draftValue();
+    if (next === undefined) {
+      setInvalid(true);
+      return;
     }
     if (!committed.tryCommit()) return;
     onChange(next);
@@ -83,6 +122,15 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
 
   const discard = () => {
     if (committed.tryCommit()) cancel();
+  };
+  // an outside press or touch tap commits a changed draft in place, as the longText editor does
+  const closeDraft = () => {
+    const next = draftValue();
+    if (next === undefined || text === opening) discard();
+    else if (committed.tryCommit()) {
+      onChange(next);
+      commit({ dx: 0, dy: 0 });
+    }
   };
   // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
   const escape = () => {
@@ -104,23 +152,27 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
 
   return (
     <Popover
-      open
+      open={open}
       onOpenChange={(next, details) => {
         if (!next && details.reason === "escape-key" && isComposingKey(details.event)) {
           details.cancel();
           return;
         }
         if (next) return;
+        setOpen(false);
+        reopenFocus.current = null;
         if (details.reason === "escape-key") escape();
-        else discard();
+        else closeDraft();
       }}
     >
-      <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate text-end" />}>
+      <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span ref={triggerRef} className="block w-full min-w-0 truncate text-end" />}>
         {displayDateTime(value, options)}
       </PopoverTrigger>
       <PopoverContent
         aria-label={columnLabelText(column)}
         data-grid-cell-editor=""
+        // Base UI's open-focus would take the focus from a control the user moved to; the input ref owns it.
+        initialFocus={false}
         align="start"
         className="w-auto gap-0 p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
@@ -130,7 +182,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
       >
         <div className="p-2 pb-0">
           <Input
-            ref={inputRef}
+            ref={setInputRef}
             value={text}
             onChange={(event) => {
               setText(event.target.value);

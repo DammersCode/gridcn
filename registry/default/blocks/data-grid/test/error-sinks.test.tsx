@@ -9,7 +9,7 @@ import type { DataGridViewsStorage } from "@/registry/default/blocks/data-grid-v
 import { useDataGridServerAggregate, type ServerAggregateResult } from "@/registry/default/blocks/data-grid-pinned-rows/use-data-grid-server-aggregate";
 import { createCommentEngine, type CommentEngine } from "@/registry/default/blocks/data-grid-comments/comment-engine";
 
-// Without any handler, each operational failure keeps the sink it had in 2.1: UI state only, nothing logged or reported.
+// Without any handler, each operational failure shows in the UI and writes one development warning; a throw or a rejection of onSave goes to reportError.
 
 type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -37,6 +37,12 @@ function expectNothingReported() {
   expect(consoleWarn).not.toHaveBeenCalled();
 }
 
+function expectWarned(code: string) {
+  expect(reportError).not.toHaveBeenCalled();
+  expect(consoleError).not.toHaveBeenCalled();
+  expect(consoleWarn.mock.calls.filter(([text]) => String(text).startsWith(`[data-grid] ${code}:`))).toHaveLength(1);
+}
+
 function mountSaving(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
@@ -54,21 +60,23 @@ function mountSaving(props: Partial<DataGridSyncProps<Row>>) {
 }
 
 describe("operational failures without handlers", () => {
-  it("save-refused: a rejected onSave reverts and marks the row, and reports nothing", async () => {
-    const state = mountSaving({ onSave: () => Promise.reject(new Error("down")) });
+  it("save-refused: a rejected onSave reverts and marks the row, and goes to reportError", async () => {
+    const down = new Error("down");
+    const state = mountSaving({ onSave: () => Promise.reject(down) });
     await waitFor(() => expect(state().saveStatus.get("a")).toBe("failed"));
     expect((state().data as Row[])[0]!.name).toBe("A");
-    expectNothingReported();
+    expect(reportError.mock.calls).toEqual([[down]]);
+    expect(consoleWarn).not.toHaveBeenCalled();
   });
 
-  it("save-timeout: a save past saveTimeoutMs reverts and marks the row, and reports nothing", async () => {
+  it("save-timeout: a save past saveTimeoutMs reverts and marks the row, and warns", async () => {
     const state = mountSaving({ onSave: () => new Promise(() => {}), saveTimeoutMs: 10 });
     await waitFor(() => expect(state().saveStatus.get("a")).toBe("failed"));
     expect((state().data as Row[])[0]!.name).toBe("A");
-    expectNothingReported();
+    await waitFor(() => expectWarned("save-timeout"));
   });
 
-  it("load-failed: a rejected fetchRows shows the error state, and reports nothing", async () => {
+  it("load-failed: a rejected fetchRows shows the error state, and warns", async () => {
     function Grid() {
       const server = useDataGridServerRows<Row>({ getRowId: (row) => row.id, fetchRows: () => Promise.reject(new Error("offline")) });
       return (
@@ -79,13 +87,13 @@ describe("operational failures without handlers", () => {
     }
     render(<Grid />);
     await waitFor(() => expect(screen.getByText("Could not load rows.")).toBeInTheDocument());
-    expectNothingReported();
+    await waitFor(() => expectWarned("load-failed"));
   });
 
   it.each<[string, DataGridViewsStorage, "load" | "save"]>([
     ["views-load-failed", { load: () => Promise.reject(new Error("offline")), save: () => {} }, "load"],
     ["views-save-failed", { load: () => ({ version: 1, defaultViewId: null, views: [] }), save: () => Promise.reject(new Error("offline")) }, "save"],
-  ])("%s: the views result holds the failure, and nothing is reported", async (_code, storage, kind) => {
+  ])("%s: the views result holds the failure, and warns", async (code, storage, kind) => {
     let views!: UseDataGridViewsResult;
     function Probe() {
       views = useDataGridViews({ storage });
@@ -101,10 +109,10 @@ describe("operational failures without handlers", () => {
       act(() => void views.saveView("Mine"));
     }
     await waitFor(() => expect(views.failed).toBe(kind));
-    expectNothingReported();
+    await waitFor(() => expectWarned(code));
   });
 
-  it("aggregate-failed: a rejected fetchAggregates sets status error, and reports nothing", async () => {
+  it("aggregate-failed: a rejected fetchAggregates sets status error, and warns", async () => {
     let result!: ServerAggregateResult;
     function Probe() {
       result = useDataGridServerAggregate({ fetchAggregates: () => Promise.reject(new Error("offline")), debounceMs: 0 });
@@ -116,10 +124,10 @@ describe("operational failures without handlers", () => {
       </DataGridProvider>,
     );
     await waitFor(() => expect(result.status).toBe("error"));
-    expectNothingReported();
+    await waitFor(() => expectWarned("aggregate-failed"));
   });
 
-  it("comments-fetch-failed: a rejected fetchComments marks the rows failed, and reports nothing", async () => {
+  it("comments-load-failed: a rejected fetchComments marks the rows failed, and reports nothing", async () => {
     vi.useFakeTimers();
     let engine: CommentEngine | null = null;
     try {

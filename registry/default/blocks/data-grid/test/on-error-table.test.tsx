@@ -15,8 +15,8 @@ import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinne
 import { useDataGridComments } from "@/registry/default/blocks/data-grid-comments/use-data-grid-comments";
 import { useServerFilterValues } from "@/registry/default/blocks/data-grid-toolbar/server-filter-values";
 
-// Every code against every handler setup: no handler keeps the 2.1 sink, the grid's onError alone gets one event,
-// and the callback of the operation wins over the grid's onError.
+// Every code against every handler setup: no handler writes one development warning (a throw or a rejection of
+// onSave goes to reportError instead), the grid's onError alone gets one event, and the callback of the operation wins.
 
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
@@ -30,7 +30,7 @@ const offline = () => Promise.reject(new Error("offline"));
 const settle = async (ms = 30) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
 type Handlers = { onError?: ((event: GridErrorEvent) => void) | undefined; own?: ((...args: unknown[]) => void) | undefined };
-type Case = { code: string; own: boolean; defaultWarn?: string; run: (handlers: Handlers) => Promise<void> };
+type Case = { code: string; own: boolean; defaultWarn?: string; reports?: string; run: (handlers: Handlers) => Promise<void> };
 
 function Shell({ onError, plugins, children, props }: { onError?: Handlers["onError"]; plugins?: DataGridSyncProps<Row>["plugins"]; children?: React.ReactNode; props?: Partial<DataGridSyncProps<Row>> }) {
   return (
@@ -84,7 +84,23 @@ const cases: Case[] = [
       await settle();
     },
   },
-  { code: "save-refused", own: true, run: ({ onError, own }) => editAndSettle({ onSave: offline, onSaveRejected: own }, onError) },
+  { code: "save-refused (rejection)", own: true, reports: "Error: offline", run: ({ onError, own }) => editAndSettle({ onSave: offline, onSaveRejected: own }, onError) },
+  {
+    code: "save-refused (throw)",
+    own: true,
+    reports: "Error: thrown",
+    run: ({ onError, own }) =>
+      editAndSettle(
+        {
+          onSave: () => {
+            throw new Error("thrown");
+          },
+          onSaveRejected: own,
+        },
+        onError,
+      ),
+  },
+  { code: "save-refused (answer)", own: true, run: ({ onError, own }) => editAndSettle({ onSave: () => Promise.resolve<SaveAck<Row>>({ rejected: [{ rowId: "a" }] }), onSaveRejected: own }, onError) },
   { code: "save-timeout", own: true, run: ({ onError, own }) => editAndSettle({ onSave: () => new Promise(() => {}), saveTimeoutMs: 10, onSaveRejected: own }, onError) },
   {
     code: "save-conflict-limit",
@@ -117,7 +133,7 @@ const cases: Case[] = [
     }),
   ),
   {
-    code: "comments-fetch-failed",
+    code: "comments-load-failed",
     own: true,
     run: async ({ onError, own }) => {
       function Grid() {
@@ -158,7 +174,7 @@ const cases: Case[] = [
     },
   },
   {
-    code: "filter-values-failed",
+    code: "filter-values-load-failed",
     own: false,
     run: async ({ onError }) => {
       function Values() {
@@ -199,18 +215,28 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
 const codeOf = (label: string) => label.split(" ")[0]!;
 const warnedWith = (text: string) => consoleWarn.mock.calls.some((call) => String(call[0]).includes(text));
 
-describe.each(cases)("$code", ({ code, own, defaultWarn, run }) => {
-  it("without handlers keeps the 2.1 sink", async () => {
+describe.each(cases)("$code", ({ code, own, defaultWarn = `[data-grid] ${codeOf(code)}:`, reports, run }) => {
+  const reported = () => reportError.mock.calls.map((call) => String(call[0]));
+
+  it("without handlers writes one development warning, or reports the throw of the app", async () => {
     await run({});
-    expect(reportError).not.toHaveBeenCalled();
+    expect(reported()).toEqual(reports ? [reports] : []);
     expect(consoleError).not.toHaveBeenCalled();
-    if (defaultWarn) expect(warnedWith(defaultWarn)).toBe(true);
+    expect(warnedWith(defaultWarn)).toBe(!reports);
+  });
+
+  it("without handlers in a production build writes no warning", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await run({});
+    expect(reported()).toEqual(reports ? [reports] : []);
+    expect(warnedWith(defaultWarn)).toBe(false);
   });
 
   it("with the grid's onError alone sends exactly one event and no warning", async () => {
@@ -220,7 +246,8 @@ describe.each(cases)("$code", ({ code, own, defaultWarn, run }) => {
     expect(onError.mock.calls[0]![0]).toMatchObject({ code: codeOf(code) });
     expect(typeof onError.mock.calls[0]![0].message).toBe("string");
     expect(onError.mock.calls[0]![0].message).not.toBe(codeOf(code));
-    if (defaultWarn) expect(warnedWith(defaultWarn)).toBe(false);
+    expect(warnedWith(defaultWarn)).toBe(false);
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it.runIf(own)("with the callback of the operation sends nothing to the grid's onError", async () => {
@@ -229,6 +256,7 @@ describe.each(cases)("$code", ({ code, own, defaultWarn, run }) => {
     await run({ onError, own: ownCallback });
     expect(ownCallback).toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("sends a throw and a rejection of the grid's onError to reportError", async () => {

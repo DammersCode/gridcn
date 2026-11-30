@@ -124,7 +124,23 @@ describe("resolveSaveConflict", () => {
     m.edit("a", "name", "X");
     await flush();
     expect(m.row("a")).toEqual(theirs);
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.filter(([text]) => String(text).includes("does not have the id"))).toHaveLength(1);
+  });
+
+  it("a merged row whose getRowId throws falls back to the server's row and reports the throw", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const getRowId = (row: Row) => {
+      if (row.name === "MERGED") throw boom;
+      return row.id;
+    };
+    const m = mount(() => Promise.resolve(refuse()), { getRowId, resolveSaveConflict: () => ({ row: { ...theirs, name: "MERGED" } }) });
+    m.edit("a", "name", "X");
+    await flush();
+    expect(m.row("a")).toEqual(theirs);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
   });
 
   it("a throwing resolver falls back to the server's row and logs", async () => {
@@ -138,6 +154,18 @@ describe("resolveSaveConflict", () => {
     await flush();
     expect(m.row("a")).toEqual(theirs);
     expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it("a rejecting resolver falls back to the server's row and goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const m = mount(() => Promise.resolve(refuse()), { resolveSaveConflict: () => Promise.reject(boom) });
+    m.edit("a", "name", "X");
+    await flush();
+    expect(m.row("a")).toEqual(theirs);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
   });
 
   it("an async resolver keeps the row saving until it answers", async () => {
@@ -373,6 +401,16 @@ describe("conflict round limit", () => {
     expect(onSaveRejected).toHaveBeenCalledTimes(4);
     expect(onError).not.toHaveBeenCalled();
     expect(warn.mock.calls.filter((call) => String(call[0]).includes("refused the merged row"))).toHaveLength(0);
+  });
+
+  it("names the rows at the cap in conflictLimitRowIds of the final refusal only", async () => {
+    const onSaveRejected = vi.fn();
+    const m = mount(refusingServer(), { onSaveRejected, resolveSaveConflict: () => "mine" });
+    m.edit("a", "name", "X");
+    for (let i = 0; i < 8; i++) await flush();
+    const contexts = onSaveRejected.mock.calls.map(([ctx]) => ctx as Record<string, unknown>);
+    expect(contexts.map((ctx) => ctx["conflictLimitRowIds"])).toEqual([undefined, undefined, undefined, ["a"]]);
+    expect(contexts.slice(0, 3).every((ctx) => !("conflictLimitRowIds" in ctx))).toBe(true);
   });
 
   it("moves the round count with renameRow", async () => {

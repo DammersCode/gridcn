@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper } from "@/registry/default/blocks/data-grid/data-grid";
-import { rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { reportCallbackErrorOnce, rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /**
  * The rule: a block that lands (refresh, retry or window load) replaces every row it carries, except a row that has a pending
@@ -251,14 +251,16 @@ const shallowEqualRows = (a: unknown, b: unknown) =>
 
 /** `op.cells` written onto `row` through the column setters; `null` when a cell names no writable column or a setter throws. */
 function writeCells<TData>(row: TData, op: UpdateOp<TData>, byId: ReadonlyMap<string, WritableColumn>): TData | null {
+  let column: WritableColumn | undefined;
   try {
     for (const cell of op.cells!) {
-      const column = byId.get(cell.columnId);
+      column = byId.get(cell.columnId);
       if (!column || (!column.setValue && !column.accessorKey)) return null;
       row = setCellValue(row, column as never, cell.value as never);
     }
     return row;
-  } catch {
+  } catch (error) {
+    reportCallbackErrorOnce(column!, "setValue", "a column setValue threw, so the whole changed row is written:", error);
     return null;
   }
 }

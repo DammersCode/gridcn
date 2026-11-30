@@ -385,7 +385,14 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       const filled = generateFillText(s, source, strip, { ...opts, detect: detectSeries });
       if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
       const run = gates.begin("processFill", (now) => now.readOnly);
-      const processed = processFill ? processFill({ source, target: strip, cells: filled, signal: run.signal }) : filled;
+      let processed: ReturnType<NonNullable<typeof processFill>>;
+      try {
+        processed = processFill ? processFill({ source, target: strip, cells: filled, signal: run.signal }) : filled;
+      } catch (error) {
+        run.cancel();
+        reportCallbackError("processFill threw, so the fill is cancelled:", error);
+        return;
+      }
       if (!isThenable<string[][] | false>(processed)) {
         if (processed !== false) finishFill(s, source, strip, processed);
         return;

@@ -47,7 +47,7 @@ A cell holds the text of `Date.prototype.toISOString()`, such as `2026-11-27T13:
 
 ## Wall time and time zones [#wall-time]
 
-`timeZone` takes an IANA zone, such as `"Europe/Berlin"`, or a fixed offset, such as `"+05:30"`. The default is `"UTC"`. The cell shows the instant through `Intl.DateTimeFormat` in that zone, with `displayFormat` in the language of `locale`. If `Intl` rejects the zone, the locale, or the format, the cell shows the ISO text and logs one development warning. For the same text on the server and in the browser, pin `locale` and `timeZone`, and set `displayFormat` to `{ dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }`. See [DateTimeOptions](/docs/add-options/cell-types/date-time-options#datetimeoptions).
+`timeZone` takes an IANA zone, such as `"Europe/Berlin"`, or a fixed offset, such as `"+05:30"`. The default is `"UTC"`. The cell shows the instant through `Intl.DateTimeFormat` in that zone, with `displayFormat` in the language of `locale`. `locale` defaults to the `locale` of the grid. If `Intl` rejects the zone, the locale, or the format, the cell shows the ISO text and logs one development warning. For the same text on the server and in the browser, pin `locale` and `timeZone`, and set `displayFormat` to `{ dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }`. See [DateTimeOptions](/docs/add-options/cell-types/date-time-options#datetimeoptions).
 
 On a daylight saving change, one wall time can name two instants or none. The type reads typed and pasted wall time with these rules:
 
@@ -65,7 +65,9 @@ The editor opens over the cell with a typed input above a calendar. The calendar
 | <kbd>Escape</kbd> | Close the editor and keep the old value. |
 | <kbd>Tab</kbd> | Move between the input and the calendar. The focus wraps at both ends and stays in the editor. |
 
-A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input. A click outside the editor closes it and keeps the old value. While an async check is pending, the editor stays open, and <kbd>Escape</kbd> cancels the edit. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
+A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input.
+
+A click or a tap outside the editor commits a changed draft in place. A draft that the type cannot read keeps the old value. If an async check is pending, such a close hides the popup, and a rejection shows it again with the draft. <kbd>Escape</kbd> cancels the edit. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
 
 ## Clipboard, fill, import, and export [#text-forms]
 
@@ -74,7 +76,7 @@ A picked day replaces the day of the draft and keeps its time. A draft without a
 - Quick search and find and replace read the wall time in the column zone, the text of the editor input. This runs in the browser only: a server that answers `searchText` matches its own text of the column.
 - Paste, fill, import, replace, and the editor read ISO text with `Z` or an offset. A `T` or a space separates the date and the time, and the seconds and the fraction are optional.
 - Text without a zone, `yyyy-mm-dd hh:mm[:ss[.fff]]`, is wall time in the column zone. A date alone, `yyyy-mm-dd`, is the start of that day in the zone. Blank text stores `null`.
-- The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects a digit other than zero past the millisecond and text over 40 characters. A rejected paste keeps the cell value.
+- The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects text over 40 characters. Digits past the millisecond, as in PostgreSQL text, are cut off. A rejected paste keeps the cell value.
 - An XLSX cell with no number format, or with a format such as `yyyy-mm-dd hh:mm`, imports as wall time in the zone. A cell in a date-only format imports as the start of its day.
 - XLSX export writes the ISO text, not an Excel date.
 
@@ -84,7 +86,7 @@ A picked day replaces the day of the draft and keeps its time. A draft without a
 
 ## Sort, filter, and group [#sort-filter]
 
-The sort orders by instant, with empty cells last. The filter operators are `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`. The value input is a date picker.
+The sort orders by instant, then text without an instant, with empty cells last. The filter operators are `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`. The value input is a date picker.
 
 - A bound is a day `yyyy-mm-dd` in the column zone, or an instant with `Z` or an offset. An instant bound compares exactly.
 - A day bound covers the whole day. `equals` keeps its instants, `gt` keeps the later instants, and `lte` keeps the instants up to its end.

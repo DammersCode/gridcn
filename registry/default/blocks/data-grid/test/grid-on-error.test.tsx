@@ -240,7 +240,7 @@ describe("add-on failures reach the grid's onError", () => {
     await waitFor(() => expect(result.status).toBe("ready"));
   });
 
-  it("comments-fetch-failed through the grid adapter", async () => {
+  it("comments-load-failed through the grid adapter", async () => {
     vi.useFakeTimers();
     const reportGridError = vi.fn();
     const engine = createCommentEngine({ getOptions: () => ({ fetchComments: () => Promise.reject(new Error("offline")) }), controlled: false, initialComments: undefined, now: () => Date.now() });
@@ -249,7 +249,7 @@ describe("add-on failures reach the grid's onError", () => {
       engine.noteRowsRendered(["a"]);
       await vi.advanceTimersByTimeAsync(200);
       expect(reportGridError).toHaveBeenCalledTimes(1);
-      expect(reportGridError.mock.calls[0]![0]).toMatchObject({ code: "comments-fetch-failed", message: "Could not load comments", rowIds: ["a"] });
+      expect(reportGridError.mock.calls[0]![0]).toMatchObject({ code: "comments-load-failed", message: "Could not load comments", rowIds: ["a"] });
     } finally {
       engine.dispose();
       vi.useRealTimers();

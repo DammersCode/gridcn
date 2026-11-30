@@ -59,7 +59,7 @@ export function Flights({ flights }: { flights: Flight[] }) {
 | --- | --- | --- | --- |
 | `timeZone` | `string` | `"UTC"` | The IANA zone or fixed offset that the cell shows and reads wall time in. `"UTC"` is also the default of the query layer, so the server and the browser read a day the same way. |
 | `displayFormat` | `Intl.DateTimeFormatOptions` | `{ dateStyle: "medium", timeStyle: "short" }` | The format of the shown value. The cell always formats in the column `timeZone`. Pass a new object to change it. |
-| `locale` | `string` | `"en-US"` | The language of `displayFormat` and of the header filter day labels. |
+| `locale` | `string` | the grid `locale` | The language of `displayFormat` and of the header filter day labels. |
 | `labels` | `Partial<DateTimeLabels>` | English | The text of the editor. Each field that you leave out stays English. |
 
 The grid builds one formatter for each locale, zone, and format. To render the same text on the server and in every browser, pin `locale` and `timeZone`, and give `displayFormat` a 24-hour clock with `hourCycle: "h23"`. The space before AM or PM differs between ICU versions. A zone, a locale, or a format that `Intl` rejects shows the ISO text and logs one development warning for each such set.
@@ -73,7 +73,7 @@ The grid builds one formatter for each locale, zone, and format. To render the s
 | `placeholder` | `string` | `"yyyy-mm-dd hh:mm"` |
 | `invalid` | `string` | `"Not a valid date and time"` |
 
-The calendar keeps the English month names, day names, and navigation button names of react-day-picker, and its week starts on Sunday. `labels` and `locale` do not change them.
+The calendar keeps the English month names, day names, and navigation button names of react-day-picker, and its week starts on Sunday. `labels`, `locale`, and the grid `locale` do not change them.
 
 ## Stored value [#stored-value]
 

@@ -50,7 +50,7 @@ export function OrdersGrid() {
 }
 ```
 
-The toast id is the `code`, so a second failure of the same kind replaces the first toast.
+The toast id is the `code`, so a second failure of the same kind replaces the first toast. `onError` receives an event object, not the error. To log the error with its stack, pass `event.error` to your logger.
 
 ## What reaches onError [#what-reaches-onerror]
 

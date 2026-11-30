@@ -1,5 +1,5 @@
 import { numberCellType, type AnyColumnDef, type CellPatch, type CellRef, type SearchOptions } from "@/registry/default/blocks/data-grid/data-grid";
-import { createTextMatcher, dataIndexOf, fullViewOf, isColumnReadOnly, isUnparseable, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { createTextMatcher, dataIndexOf, fullViewOf, isColumnReadOnly, isUnparseable, reportCallbackErrorOnce, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Longest find or replacement text; longer input is cut. */
 export const MAX_REPLACE_INPUT_LENGTH = 1_000;
@@ -62,7 +62,8 @@ function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]):
       if (value == null) return "";
       try {
         return toSafeText(toText(value, options));
-      } catch {
+      } catch (error) {
+        reportCallbackErrorOnce(toText, "toText", "a cell type's toText threw, so the raw value is shown:", error);
         return toSafeText(value);
       }
     },

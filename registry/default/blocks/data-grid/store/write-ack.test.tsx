@@ -648,7 +648,7 @@ describe("SaveRejection.current", () => {
     d.resolve({ rejected: [{ rowId: "a", current: { id: "zzz", name: "BAD", note: "b" } }] });
     await flush();
     expect(m.value("a", "name")).toBe("A");
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.filter(([text]) => String(text).includes("has another id"))).toHaveLength(1);
   });
 
   it("is skipped while a newer write to the row is pending", async () => {

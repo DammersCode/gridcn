@@ -16,6 +16,21 @@ const cellOf = (columnId = "at") => document.querySelector<HTMLElement>(`[role="
 const editor = () => document.querySelector<HTMLElement>("[data-grid-cell-editor]");
 const inputOf = () => editor()?.querySelector<HTMLInputElement>("input") ?? null;
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
+async function startRejectable(resolvers: (() => void)[], onDataChange?: (rows: readonly Row[]) => void) {
+  const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<{ issues: { message: string }[] }>((resolve) => resolvers.push(() => resolve({ issues: [{ message: "taken" }] }))) } };
+  const rejectable = [{ ...columns[0], validate: schema }] as unknown as typeof columns;
+  await render(<DataGrid defaultData={[{ id: "r0", at: "2026-11-27T13:30:00.000Z" }]} onDataChange={onDataChange} columns={rejectable} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+  await userEvent.click(cellOf());
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(inputOf).not.toBeNull();
+  inputOf()!.select();
+  await userEvent.keyboard("2026-11-28 09:00");
+}
+
 async function startEdit(at: string | null, onDataChange?: (rows: readonly Row[]) => void): Promise<HTMLInputElement> {
   await render(<DataGrid defaultData={[{ id: "r0", at }]} onDataChange={onDataChange} columns={columns} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
   await userEvent.click(cellOf());
@@ -148,19 +163,81 @@ describe("dateTime editor", () => {
     expect(input.value).toMatch(/^\d{4}-\d{2}-\d{2} 00:00$/);
   });
 
-  it("discards the draft on Escape and on a click outside", async () => {
+  it("discards the draft on Escape", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
     input.select();
     await userEvent.keyboard("2026-01-01 10:00{Escape}");
     await expect.poll(editor).toBeNull();
-    await userEvent.keyboard("{Enter}");
-    await expect.poll(inputOf).not.toBeNull();
-    inputOf()!.select();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("commits a picked day on a click on another cell, which takes the focus", async () => {
+    const changes: (readonly Row[])[] = [];
+    await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
+    await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
+    await userEvent.click(editor()!.querySelector<HTMLElement>('[data-day="2026-11-15"] button')!);
+    await userEvent.click(cellOf("plain"));
+    await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-11-15T13:30:00.000Z");
+    await expect.poll(editor).toBeNull();
+    await expect.poll(() => document.activeElement).toBe(cellOf("plain"));
+  });
+
+  it("commits a typed draft on a click on the header", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
+    input.select();
     await userEvent.keyboard("2026-01-01 10:00");
     await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-01-01T09:00:00.000Z");
+    await expect.poll(editor).toBeNull();
+  });
+
+  it("commits on a click outside the grid and leaves the focus on the clicked control", async () => {
+    const changes: (readonly Row[])[] = [];
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.textContent = "outside";
+    outside.style.cssText = "position:fixed;left:0;bottom:0;z-index:9999";
+    try {
+      const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
+      input.select();
+      await userEvent.keyboard("2026-01-01 10:00");
+      await userEvent.click(outside);
+      await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-01-01T09:00:00.000Z");
+      await expect.poll(editor).toBeNull();
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it("keeps the old value when a click outside closes a draft that does not parse", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
+    input.select();
+    await userEvent.keyboard("next Friday");
+    await userEvent.click(cellOf("plain"));
     await expect.poll(editor).toBeNull();
     expect(changes).toHaveLength(0);
+    expect(cellOf().textContent).toBe("Nov 27, 2026, 2:30 PM");
+  });
+
+  it("commits a picked day on a touch tap on another cell", async () => {
+    const changes: (readonly Row[])[] = [];
+    await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
+    await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
+    await userEvent.click(editor()!.querySelector<HTMLElement>('[data-day="2026-11-15"] button')!);
+    const target = cellOf("plain");
+    const box = target.getBoundingClientRect();
+    const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 9, isPrimary: true, button: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    target.dispatchEvent(new PointerEvent("pointerdown", init));
+    target.dispatchEvent(new PointerEvent("pointerup", init));
+    // the compatibility mouse events of a tap, which Base UI reads as the outside press
+    target.dispatchEvent(new MouseEvent("mousedown", init));
+    target.dispatchEvent(new MouseEvent("mouseup", init));
+    target.dispatchEvent(new MouseEvent("click", init));
+    await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-11-15T13:30:00.000Z");
+    await expect.poll(editor).toBeNull();
   });
 
   it("announces a draft that does not parse with a message linked to the input, and clears it on typing", async () => {
@@ -198,7 +275,7 @@ describe("dateTime editor", () => {
     expect(changes).toHaveLength(0);
   });
 
-  it("while an async validation is pending, ignores a day pick and a click outside, closes on Escape, and writes nothing", async () => {
+  it("while an async validation is pending, ignores a day pick, closes on Escape, and writes nothing", async () => {
     const changes: (readonly Row[])[] = [];
     const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<never>(() => {}) } };
     const pendingColumns = [{ ...columns[0], validate: schema }] as unknown as typeof columns;
@@ -212,12 +289,74 @@ describe("dateTime editor", () => {
     await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
     await userEvent.click(editor()!.querySelector<HTMLElement>('[data-day="2026-11-15"] button')!);
     expect(inputOf()?.value).toBe("2026-11-28 09:00");
-    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
-    expect(editor()).not.toBeNull();
-    inputOf()!.focus();
     await userEvent.keyboard("{Escape}");
     await expect.poll(editor).toBeNull();
     expect(changes).toHaveLength(0);
+  });
+
+  it("hides the popup on a click outside during an async validation and shows it again with the draft and the focus on a rejection", async () => {
+    const resolvers: (() => void)[] = [];
+    const changes: (readonly Row[])[] = [];
+    await startRejectable(resolvers, (rows) => changes.push(rows));
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await expect.poll(editor).toBeNull();
+    resolvers[0]!();
+    await expect.poll(inputOf).not.toBeNull();
+    await frames(5);
+    expect(inputOf()?.value).toBe("2026-11-28 09:00");
+    expect(document.activeElement).toBe(inputOf());
+    expect(changes).toHaveLength(0);
+  });
+
+  it("shows the popup again on a rejection but leaves the focus on a control the user moved to", async () => {
+    const resolvers: (() => void)[] = [];
+    const outside = document.body.appendChild(document.createElement("button"));
+    outside.textContent = "outside";
+    outside.style.cssText = "position:fixed;left:0;bottom:0;z-index:9999";
+    try {
+      await startRejectable(resolvers);
+      await userEvent.click(outside);
+      await expect.poll(editor).toBeNull();
+      resolvers[0]!();
+      await expect.poll(inputOf).not.toBeNull();
+      await frames(5);
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it("keeps the popup and the focus in it when a sync validation rejects on a click on the header", async () => {
+    const changes: (readonly Row[])[] = [];
+    const rejecting = [{ ...columns[0], validate: (value: string | null) => (value === "2026-11-28T08:00:00.000Z" ? "taken" : null) }] as unknown as typeof columns;
+    await render(<DataGrid defaultData={[{ id: "r0", at: "2026-11-27T13:30:00.000Z" }]} onDataChange={(rows) => changes.push(rows)} columns={rejecting} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(inputOf).not.toBeNull();
+    inputOf()!.select();
+    await userEvent.keyboard("2026-11-28 09:00");
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await frames(10);
+    await expect.poll(inputOf).not.toBeNull();
+    expect(inputOf()?.value).toBe("2026-11-28 09:00");
+    expect(document.activeElement).toBe(inputOf());
+    expect(changes).toHaveLength(0);
+  });
+
+  it("ends the edit without a write when the grid turns read-only", async () => {
+    const changes: (readonly Row[])[] = [];
+    const grid = (readOnly: boolean) => <DataGrid defaultData={[{ id: "r0", at: "2026-11-27T13:30:00.000Z" }]} onDataChange={(rows) => changes.push(rows)} readOnly={readOnly} columns={columns} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />;
+    const screen = await render(grid(false));
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(inputOf).not.toBeNull();
+    inputOf()!.select();
+    await userEvent.keyboard("2026-11-28 09:00");
+    await screen.rerender(grid(true));
+    await expect.poll(editor).toBeNull();
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    expect(changes).toHaveLength(0);
+    expect(cellOf().textContent).toBe("Nov 27, 2026, 2:30 PM");
   });
 
   it("leaves Enter and Escape of an IME composition to the composition", async () => {

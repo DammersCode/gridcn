@@ -115,8 +115,9 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         let mergedId: string | undefined;
         try {
           mergedId = merged === undefined || merged === null ? undefined : s.getRowId(merged, index);
-        } catch {
-          mergedId = undefined;
+        } catch (error) {
+          reportCallbackErrorOnce(warnGateOnce, "merged getRowId", "getRowId threw for the row of resolveSaveConflict, so the server's row is taken:", error);
+          continue;
         }
         if (mergedId !== rowId) {
           if (process.env.NODE_ENV !== "production") warnGateOnce("merged row id", `resolveSaveConflict returned a row that does not have the id "${rowId}", so the server's row is taken`);
@@ -326,11 +327,11 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         liveWrites.delete(write);
         publishSaveStatus();
         const onSaveRejected = get().onSaveRejected;
+        const limited = [...capped].map(liveId);
         if (onSaveRejected) {
-          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted }));
+          callIsolated("onSaveRejected threw:", () => onSaveRejected({ change, rejected, error: failed ? error : null, reverted, ...(limited.length > 0 ? { conflictLimitRowIds: limited } : {}) }));
           return;
         }
-        const limited = [...capped].map(liveId);
         if (limited.length > 0) {
           emitGridError({ getState: get }, { code: "save-conflict-limit", message: get().labels.grid.saveRejected(limited.length), rowIds: limited, error: null }, () => {
             if (process.env.NODE_ENV !== "production") warnGateOnce("conflict limit", "the server refused the merged row 3 times, so resolveSaveConflict is not asked again and the row reverts");
@@ -338,7 +339,11 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         }
         // A row that a merge saves again has no outcome yet.
         const ended = [...refusedRows].filter((rowId) => liveIds.has(rowId) && !merged.has(rowId) && !limited.includes(rowId));
-        if (ended.length > 0) emitGridError({ getState: get }, { code: error instanceof SaveTimeoutError ? "save-timeout" : "save-refused", message: get().labels.grid.saveRejected(ended.length), rowIds: ended, error: failed ? error : null });
+        if (ended.length === 0) return;
+        const timedOut = error instanceof SaveTimeoutError;
+        const input = { code: timedOut ? "save-timeout" : "save-refused", message: get().labels.grid.saveRejected(ended.length), rowIds: ended, error: failed ? error : null };
+        // a throw or a rejection of onSave is a fault of the app, so it outlives production builds
+        emitGridError({ getState: get }, input, failed && !timedOut ? () => reportCallbackError("onSave failed, so the change reverts:", error) : undefined);
       };
       if (waiting.length === 0) {
         finish();

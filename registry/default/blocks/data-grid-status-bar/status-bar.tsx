@@ -12,6 +12,7 @@ import {
   useDataGridSelectedRows,
   useDataGridVisibleColumns,
   numberCellType,
+  selectCellType,
   type DataGridStatusBarLabels,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { forEachDataIndex, matchingRowTotal, mergeLabelLayers, useDataGridSelector, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -84,7 +85,8 @@ export function DataGridStatusBar({
     const column = visibleColumns.find((c) => c.id === stats.numericColumnId);
     const cellType = column ? (cellTypes[column.type ?? "text"] ?? cellTypes["text"]) : undefined;
     const toDisplayText = cellType?.toDisplayText;
-    if (!column || !toDisplayText) return null;
+    // A select display text is a choice label, never a number format.
+    if (!column || !toDisplayText || toDisplayText === selectCellType.toDisplayText) return null;
     const options = column.options as { format?: unknown; decimals?: unknown } | undefined;
     if (toDisplayText === numberCellType.toDisplayText && !options?.format) {
       const decimals = options?.decimals;

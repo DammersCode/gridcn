@@ -69,13 +69,24 @@ export function callOnce<T>(scope: object | undefined, key: string, call: () => 
   }
 }
 
-/** Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}. */
-export function callIsolated(message: string, call: () => unknown): void {
+/** What {@link callIsolated} returns for a callback that returns `T`. */
+export type Isolated<T> = T extends PromiseLike<infer U> ? Promise<U | undefined> : T | undefined;
+
+/**
+ * Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}.
+ * Returns the callback's value, or `undefined` after a throw. For a promise it returns a promise that never rejects: it resolves with the value, or `undefined` after a rejection.
+ */
+export function callIsolated<T>(message: string, call: () => T): Isolated<T> {
   try {
     const result = call();
-    if (isThenable(result)) void result.then(undefined, (error: unknown) => reportCallbackError(message, error));
+    if (!isThenable(result)) return result as Isolated<T>;
+    return Promise.resolve(result).then(undefined, (error: unknown) => {
+      reportCallbackError(message, error);
+      return undefined;
+    }) as Isolated<T>;
   } catch (error) {
     reportCallbackError(message, error);
+    return undefined as Isolated<T>;
   }
 }
 
@@ -100,6 +111,8 @@ export type SaveRejectedContext<TData> = {
   error: unknown;
   /** `true` when the grid wrote a revert; `false` when every refused entry set `keep` or nothing was left to revert. */
   reverted: boolean;
+  /** The rows whose merged row the server refused for round {@link MAX_CONFLICT_ROUNDS}, so the grid reverted them without asking `resolveSaveConflict` again. Absent when no row reached the cap. */
+  conflictLimitRowIds?: readonly string[] | undefined;
 };
 
 /** What `resolveSaveConflict` receives for one refused row that has a usable `current`. */
@@ -117,7 +130,7 @@ export type SaveConflictContext<TData> = {
   signal: AbortSignal;
   /**
    * The round of this conflict, from 1. A `"merge"` change that the server refuses again starts the next round. After
-   * round 3 the grid stops asking, reverts the row as for a refusal without `current`, and sends `save-conflict-limit` to `onError` (with `onSaveRejected`, only that callback hears of the final refusal).
+   * round 3 the grid stops asking, reverts the row as for a refusal without `current`, and sends `save-conflict-limit` to `onError` (with `onSaveRejected`, only that callback hears of the final refusal, through `conflictLimitRowIds`).
    */
   attempt: number;
 };

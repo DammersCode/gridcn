@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { applyChangeWith, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -204,9 +204,14 @@ describe("replaying a user update", () => {
     expect([replay({ row, cells: [{ columnId: "gone", value: 7, prev: 5 }] }), replay({ row, cells: [{ columnId: "computed", value: 7, prev: 5 }] })]).toEqual([row, row]);
   });
 
-  it("keeps the whole row when a setter builds a new nested object, or throws on the replaced row", () => {
+  it("keeps the whole row when a setter builds a new nested object, or throws on the replaced row, and reports the throw", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const nested = { ...made, address: { city: "X" } };
     const strict = { ...made, name: "S" };
     expect([replay({ row: nested, cells: [{ columnId: "city", value: "X", prev: undefined }] }), replay({ row: strict, cells: [{ columnId: "strict", value: "S", prev: "A" }] })]).toEqual([nested, strict]);
+    await Promise.resolve();
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: not A"]);
+    vi.unstubAllGlobals();
   });
 });

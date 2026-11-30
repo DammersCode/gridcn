@@ -312,6 +312,75 @@ describe("the delete gate", () => {
   });
 });
 
+describe("a synchronous throw of a gate", () => {
+  it("createRow and duplicateRow cancel like a rejection: gate-threw, one report, nothing written, and the next call works", () => {
+    const onRowActionSkipped = vi.fn();
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    let fail = true;
+    const m = mount({
+      onRowActionSkipped,
+      createRow: (index) => {
+        if (fail) throw new Error("create");
+        return { id: `n${index}`, name: "N" };
+      },
+      duplicateRow: (row) => {
+        if (fail) throw new Error("duplicate");
+        return { ...row, id: `${row.id}2` };
+      },
+    });
+    expect(m.state().actions.insertRow(0, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    expect(m.state().actions.duplicateRowsAt(viewIndexes([0]))).toEqual({ ok: false, reason: "gate-threw" });
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(onRowActionSkipped.mock.calls).toEqual([[{ action: "insertRows", reason: "gate-threw" }], [{ action: "duplicateRows", reason: "gate-threw" }]]);
+    expect(reportError.mock.calls.map(([error]) => (error as Error).message)).toEqual(["create", "duplicate"]);
+    fail = false;
+    act(() => void m.state().actions.insertRow(0, "below"));
+    act(() => void m.state().actions.duplicateRowsAt(viewIndexes([0])));
+    expect(m.ids()).toEqual(["a", "a2", "n1", "b", "c"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("a createRow that throws after an earlier row returned a promise aborts that promise and leaves nothing pending", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const signals: AbortSignal[] = [];
+    let call = 0;
+    const m = mount({
+      createRow: (_index, { signal }) => {
+        signals.push(signal);
+        if (call++ === 0) return Promise.reject(new Error("late"));
+        throw new Error("create");
+      },
+    });
+    expect(m.state().actions.insertRows(0, 2, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    await flush();
+    expect(signals[0]!.aborted).toBe(true);
+    expect(m.state().gatesPending.size).toBe(0);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("onBeforeEditStart cancels like a rejection: no editor, one report, and the next call works", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    let fail = true;
+    const m = mount({
+      onBeforeEditStart: () => {
+        if (fail) throw new Error("gate");
+        return true;
+      },
+    });
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
+    expect(m.state().editing).toBeNull();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    fail = false;
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
+    expect(m.state().editing).not.toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("applyCellUpdates with an async schema", () => {
   it("defers the write by one tick and applies it after the schema settles", async () => {
     const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } } as never }];

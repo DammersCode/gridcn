@@ -214,6 +214,27 @@ async function settleMapping(
   }
 }
 
+/** The initial mapping of `importHeaders`; a throwing, rejected, or timed-out `mapColumn` falls back to the built-in match. */
+function mapImportHeaders(
+  importHeaders: readonly string[],
+  gridColumns: readonly ImportTargetColumn[],
+  options: Pick<ImportDefaults, "defaultSkipColumns" | "mapColumn">,
+  gate: MappingGate,
+): (string | null)[] | Promise<(string | null)[]> {
+  const builtIn = () => resolveImportMapping(importHeaders, gridColumns, { defaultSkipColumns: options.defaultSkipColumns }) as (string | null)[];
+  let mapped: ReturnType<typeof resolveImportMapping>;
+  try {
+    mapped = resolveImportMapping(importHeaders, gridColumns, { ...options, signal: gate.signal });
+  } catch (error) {
+    gate.stop();
+    reportCallbackError("mapColumn threw, so the built-in column match is used:", error);
+    return builtIn();
+  }
+  if (isThenable(mapped)) return settleMapping(mapped, builtIn, gate);
+  gate.stop();
+  return mapped;
+}
+
 /**
  * Owns the parse -> preview -> column-mapping state for the import dialog. File I/O and header
  * matching are pure functions ({@link parseImportFile}, {@link applyImportOptions}); this hook only
@@ -286,7 +307,13 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       let parsed: ParsedImportFile;
       if (custom) {
         if (file.size > effectiveLimits.maxFileBytes) throw new Error(FILE_TOO_LARGE_MESSAGE);
-        const checked = await custom(file, { signal: signal ?? new AbortController().signal, limits: effectiveLimits, valueMode, ...extra });
+        let checked: ParsedImportFile;
+        try {
+          checked = await custom(file, { signal: signal ?? new AbortController().signal, limits: effectiveLimits, valueMode, ...extra });
+        } catch (error) {
+          if (!signal?.aborted && importErrorKey(error) === "errorParseFailed") reportCallbackError("parseFile failed, so the dialog shows errorParseFailed:", error);
+          throw error;
+        }
         if (typeof checked !== "object" || checked === null) throw new Error("invalid-import-rows");
         assertImportRows(checked.rows, effectiveLimits);
         parsed = sanitizeParsedFile(checked);
@@ -327,11 +354,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       const hasHeaderRow = initialHasHeaderRow;
       hasHeaderRowRef.current = hasHeaderRow;
       const importHeaders = computeImportHeaders(parsed.rows, hasHeaderRow, columnFallback);
-      const gate = mapGate(controller.signal);
-      const mapped = resolveImportMapping(importHeaders, gridColumns, { defaultSkipColumns, mapColumn, signal: gate.signal });
-      const matched = isThenable(mapped)
-        ? await settleMapping(mapped, () => resolveImportMapping(importHeaders, gridColumns, { defaultSkipColumns }) as (string | null)[], gate)
-        : (gate.stop(), mapped);
+      const matched = await mapImportHeaders(importHeaders, gridColumns, { defaultSkipColumns, mapColumn }, mapGate(controller.signal));
       if (generation !== parseGenerationRef.current) return; // superseded while mapColumn was pending
       setPreview({
         fileName: file.name,
@@ -357,12 +380,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
 
   const mapForReparse = useCallback(
     (importHeaders: readonly string[], signal: AbortSignal): (string | null)[] | Promise<(string | null)[]> => {
-      const gridColumns = gridColumnsRef.current;
-      const gate = mapGate(signal);
-      const mapped = resolveImportMapping(importHeaders, gridColumns, { defaultSkipColumns, mapColumn, signal: gate.signal });
-      return isThenable(mapped)
-        ? settleMapping(mapped, () => resolveImportMapping(importHeaders, gridColumns, { defaultSkipColumns }) as (string | null)[], gate)
-        : (gate.stop(), mapped);
+      return mapImportHeaders(importHeaders, gridColumnsRef.current, { defaultSkipColumns, mapColumn }, mapGate(signal));
     },
     [defaultSkipColumns, mapColumn, mapGate],
   );

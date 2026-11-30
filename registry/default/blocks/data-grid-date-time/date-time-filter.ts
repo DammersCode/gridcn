@@ -21,7 +21,8 @@ type Bound = { from: number; to: number } | { at: number };
 /** A filter bound: a day in the column zone spans its first instant to the next day's, an instant with an offset is exact; `null` for any other text. */
 function boundOf(raw: string, timeZone: string): Bound | null {
   const read = readDateTimeText(raw.trim());
-  if (read?.kind === "instant") return { at: read.ms };
+  // a bound exact past the millisecond is refused, as the query layer refuses it
+  if (read?.kind === "instant") return /\.\d{3}\d*[1-9]/.test(raw) ? null : { at: read.ms };
   if (read?.kind !== "day") return null;
   try {
     // the next day by its parts: the ISO text of 10000-01-01 has a six-digit year

@@ -176,10 +176,13 @@ describe("processPaste async", () => {
     expect(reportError.mock.calls).toEqual([[down]]);
   });
 
-  it("a sync throw propagates and leaves nothing held", () => {
+  it("a sync throw cancels the paste like a rejection, reports once, and leaves nothing held", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const calls = [() => { throw new Error("sync"); }, () => [["ok"]]];
     const m = mount({ processPaste: () => calls.shift()!() });
-    expect(() => m.paste("raw")).toThrow("sync");
+    expect(m.paste("raw")).toBe(false);
+    expect(reportError).toHaveBeenCalledTimes(1);
     m.paste("raw");
     expect(m.names()).toEqual(["ok", "B", "C"]);
   });
