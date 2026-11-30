@@ -52,7 +52,7 @@ describe("Delete under maxWriteCells", () => {
 describe("the maxWriteCells the store holds", () => {
   it("is the default without the prop, after the prop is removed, and for NaN or a negative number", () => {
     let props: Partial<DataGridSyncProps<Row>> = {};
-    const wrapper = ({ children }: { children: ReactNode }) => createElement(DataGridProvider<Row>, { data: [], columns, getRowId: (row: Row) => row.id, ...props }, children);
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(DataGridProvider<Row>, { data: [], columns, getRowId: (row: Row) => row.id, ...props, children });
     const { result, rerender } = renderHook(() => useDataGridStore((s) => s.maxWriteCells), { wrapper });
     expect(result.current).toBe(DEFAULT_MAX_WRITE_CELLS);
     for (const [value, held] of [[50, 50], [undefined, DEFAULT_MAX_WRITE_CELLS], [Number.NaN, DEFAULT_MAX_WRITE_CELLS], [-1, DEFAULT_MAX_WRITE_CELLS], [Infinity, Infinity]] as const) {
