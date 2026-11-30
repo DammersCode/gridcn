@@ -135,7 +135,6 @@
     "MAX_FILTER_DEPTH",
     "MAX_TOTAL_ROW_COUNT",
     "assertCustomOperatorHandlers",
-    "createGridQuery",
     "createSqlRenderer",
     "defaultOperatorsFor",
     "escapeLike",
