@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { use, useMemo, useSyncExternalStore } from "react";
 import { isMacPlatform } from "./platform";
 import { formatShortcut } from "./shortcut-label";
-import { useOptionalDataGridLabels } from "../store/hooks";
+import { DataGridStoreContext } from "../store/store-context";
 
 const subscribeNever = () => () => {};
 const serverIsMac = () => false;
@@ -15,6 +15,9 @@ const serverIsMac = () => false;
  */
 export function useShortcutLabel(binding: string): string[] {
   const isMac = useSyncExternalStore(subscribeNever, isMacPlatform, serverIsMac);
-  const keys = useOptionalDataGridLabels()?.keybindings.keys;
+  // the store context, not the store hooks: those import the provider, which imports this file
+  const store = use(DataGridStoreContext);
+  const keysOf = () => store?.getState().labels.keybindings.keys;
+  const keys = useSyncExternalStore(store ? store.subscribe : subscribeNever, keysOf, keysOf);
   return useMemo(() => formatShortcut(binding, isMac, keys), [binding, isMac, keys]);
 }

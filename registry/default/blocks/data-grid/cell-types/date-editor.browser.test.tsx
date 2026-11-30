@@ -188,3 +188,14 @@ describe("date editor", () => {
     expect(changes).toHaveLength(0);
   });
 });
+
+describe("date calendar locale", () => {
+  it("names the month and the weekdays in the grid locale and starts the week on Monday in de-DE", async () => {
+    await render(<DataGrid locale="de-DE" labels={{ grid: { calendarNextMonth: "Nächster Monat" } }} defaultData={[{ id: "r0", joined: "2026-12-01" }]} columns={columns} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.querySelector('[role="grid"][aria-label="Dezember 2026"]')).not.toBeNull();
+    expect(document.querySelector("th[aria-label]")?.getAttribute("aria-label")).toBe("Montag");
+    expect(document.querySelector('button[aria-label="Nächster Monat"]')).not.toBeNull();
+  });
+});
