@@ -16,9 +16,10 @@ export type FilterMatcherOptions = {
   custom?: ((text: string, filter: FilterSpec) => boolean) | undefined;
   /** Respects letter case in the text and set operators. Default `false`: `"bonn"` equals `"Bonn"`. */
   matchCase?: boolean | undefined;
-  /** The grid a throw of `compare` or `custom` reports once for, per column; without it, once per function. */
-  errorScope?: object | undefined;
 };
+
+/** The grid a throw of `compare` or `custom` reports once for, per column; without it, once per function. */
+export type ScopedFilterMatcherOptions = FilterMatcherOptions & { errorScope?: object | undefined };
 
 const lowerCase = (text: string) => text.toLowerCase();
 const sameCase = (text: string) => text;
@@ -47,7 +48,7 @@ export function isBuiltInOperator(operator: string): boolean {
 }
 
 /** The column comparator's order, or `undefined` when it throws or returns NaN. */
-function customOrder(text: string, bound: string, columnId: string, { compare, errorScope }: FilterMatcherOptions): number | undefined {
+function customOrder(text: string, bound: string, columnId: string, { compare, errorScope }: ScopedFilterMatcherOptions): number | undefined {
   if (!compare) return undefined;
   try {
     const order = compare(text, bound);
@@ -59,7 +60,7 @@ function customOrder(text: string, bound: string, columnId: string, { compare, e
 }
 
 /** A custom operator's test: a throw fails the row; without an evaluator every row passes. */
-function customOperatorTest(filter: FilterSpec, { custom, errorScope }: FilterMatcherOptions): (text: string) => boolean {
+function customOperatorTest(filter: FilterSpec, { custom, errorScope }: ScopedFilterMatcherOptions): (text: string) => boolean {
   if (!custom) return () => true;
   return (text) => {
     try {

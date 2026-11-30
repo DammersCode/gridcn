@@ -1,7 +1,7 @@
 import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../types";
 import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
-import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
+import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type ScopedFilterMatcherOptions } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -87,7 +87,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
       );
     }
   }
-  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope });
+  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
   if (numberTest) {
     return (row: number) => {

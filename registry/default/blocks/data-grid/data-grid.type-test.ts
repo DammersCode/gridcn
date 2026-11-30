@@ -632,3 +632,6 @@ export const percentOptionsText: GridCellTypes["number"]["options"] = { editAsPe
 export const colorChoice: GridCellTypes["select"]["options"] = { choices: [{ value: "a", label: "A", color: "var(--chart-1)" }] };
 // @ts-expect-error - a choice color is CSS color text
 export const colorChoiceNumber: GridCellTypes["select"]["options"] = { choices: [{ value: "a", label: "A", color: 1 }] };
+import { createFilterMatcher } from "./data-grid";
+// @ts-expect-error - errorScope is internal to the grid view
+export const scopedMatcher = createFilterMatcher({ columnId: "a", operator: "equals", value: "x" }, { errorScope: {} });
