@@ -167,6 +167,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed a `lookup` key whose label changed: a paste of the old label stored the key with the old label. The old label is forgotten, so it follows `unresolvedPaste` or `resolveLabels`.
 - Fixed `parseFilterState` of `data-grid-url-state` on a link whose 64th filter sits in a negated group: it stopped reading at that filter, never saw the group close, and dropped the whole group, so the grid showed the rows the group excluded. It keeps reading the group marks after the 64th filter.
 - Fixed the `dateTime` editor of `data-grid-date-time` when its calendar code failed to load: the editor broke on that open and on every later open. The editor keeps its input, the failure goes to `reportError`, and the next open loads the calendar again.
+- Fixed the `accept` of `Dropzone`: a wildcard MIME type with a capital letter, such as `"Image/*"`, matched no file, and an extension without its dot, such as `"csv"`, matched any name that ends in those letters, such as `notcsv`. A wildcard matches in any case, and `"csv"` matches like `".csv"`.
 
 ## 2.1.0 - 2026-11-23
 

@@ -30,11 +30,12 @@ export function matchesAccept(file: File, accept: DropzoneAccept): boolean {
   if (Object.keys(accept).length === 0) return true;
   const name = file.name.toLowerCase();
   const type = file.type.toLowerCase();
-  for (const [mime, extensions] of Object.entries(accept)) {
+  for (const [rawMime, extensions] of Object.entries(accept)) {
+    const mime = rawMime.toLowerCase();
     if (mime === "*/*") return true;
     if (mime.endsWith("/*") && type.startsWith(mime.slice(0, -1))) return true;
-    if (type !== "" && type === mime.toLowerCase()) return true;
-    if (extensions.some((ext) => name.endsWith(ext.toLowerCase()))) return true;
+    if (type !== "" && type === mime) return true;
+    if (extensions.some((ext) => ext !== "" && name.endsWith((ext.startsWith(".") ? ext : `.${ext}`).toLowerCase()))) return true;
   }
   return false;
 }
