@@ -135,6 +135,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     renderedRowsRef,
     renderMarker,
     renderGroupLabel,
+    cellErrorScope,
   } = useDataGridRootContext();
   const readOnly = useDataGridReadOnly();
   const storeApi = useDataGridStoreApi();
@@ -417,6 +418,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               onMarkerCheckboxPointerDown={interaction.onMarkerCheckboxPointerDown}
               onMarkerReorderPointerDown={rowReorder.onMarkerDragPointerDown}
               renderMarker={renderMarker}
+              cellErrorScope={cellErrorScope}
               isRowReorderDragging={rowReorder.dragState?.rows.hasIndex(viewRowIndex) ?? false}
               rowRef={rowRegistry.getCallback(key)}
               getGridLine={rowRegistry.gridLine}

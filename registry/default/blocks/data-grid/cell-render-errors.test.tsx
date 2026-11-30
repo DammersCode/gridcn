@@ -1,5 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { Component, StrictMode, type ReactNode } from "react";
+import { Component, StrictMode, useState, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import type { StoreApi } from "zustand/vanilla";
@@ -8,6 +8,7 @@ import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type Colu
 import { useDataGridStoreApi, type DataGridStoreState } from "./store";
 import { textCellType } from "./cell-types/cell-types";
 import type { CellType } from "./types";
+import { isColumnReadOnly } from "./store/compute";
 
 type Row = { id: string; name: string; n: number };
 const FALLBACK = "Could not show this value.";
@@ -113,6 +114,28 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
+  it("lets the throw reach the app's boundary with enableCellErrorBoundary={false}", async () => {
+    const grid = mount(columnsWith({ renderCell: throwOn99 }), { root: { enableCellErrorBoundary: false } });
+    grid.write("r1", "n", 99);
+    expect(grid.grids()).toBe(0);
+    expect(grid.container.textContent).toBe("app fallback");
+    await flush();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a component throw out of the grid's report with enableCellErrorBoundary={false}", async () => {
+    const grid = mount(columnsWith({ renderCell: ({ value }) => (value === 99 ? <Throws /> : String(value)) }), { root: { enableCellErrorBoundary: false } });
+    grid.write("r1", "n", 99);
+    expect(grid.container.textContent).toBe("app fallback");
+    await flush();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("runs a renderCell that calls a hook, as in 2.1", () => {
+    const grid = mount(columnsWith({ renderCell: ({ value }) => `${useState("v")[0]}${String(value)}` }));
+    expect(grid.cell("r0", "n")?.textContent).toBe("v1");
+  });
+
   it("keeps a failed cell whose value is NaN", () => {
     const grid = mount([{ id: "n", header: "N", accessorFn: (row: Row) => (row.id === "r1" ? Number.NaN : row.n), renderCell: ({ value }) => (Number.isNaN(value) ? <Throws /> : String(value)) } as ColumnDef<Row, unknown>]);
     expect(grid.grids()).toBe(1);
@@ -195,6 +218,83 @@ describe("row-level render slots inside a gridcell", () => {
     const labels = [...grid.container.querySelectorAll("[data-grid-group-label]")].map((m) => m.textContent);
     expect(labels[0]).toBe("N0");
     expect(labels[1]).toContain("N1");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+});
+
+describe("a per-cell app function that throws during a render or a write", () => {
+  const readOnly = (row: Row) => {
+    if (row.id === "r1") throw boom;
+    return false;
+  };
+
+  it("treats a cell whose readOnly throws as read-only on every write path, and reports once", async () => {
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", readOnly }]);
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r1", "name")?.hasAttribute("data-readonly")).toBe(true);
+    expect(grid.cell("r0", "name")?.hasAttribute("data-readonly")).toBe(false);
+    act(() => grid.api().actions.startEditing({ rowId: "r1", columnId: "name" }));
+    expect(grid.api().editing).toBeNull();
+    grid.write("r1", "name", "commit");
+    act(() => void grid.api().actions.updateCells([{ rowId: "r1", columnId: "name", value: "paste" }], { source: "edit" }));
+    act(() => grid.api().actions.selectCellAt({ row: 1, col: 0 }));
+    act(() => grid.api().actions.deleteSelection());
+    expect(grid.cell("r1", "name")?.textContent).toBe("N1");
+    grid.write("r0", "name", "ok");
+    expect(grid.cell("r0", "name")?.textContent).toBe("ok");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("fails closed in isColumnReadOnly, which paste, fill, find and replace, and Delete ask", () => {
+    expect(isColumnReadOnly({ id: "name", accessorKey: "name", readOnly } as never, rows[1])).toBe(true);
+  });
+
+  it("gives no extra class when getRowClassName, getCellClassName, or cellClassName throws", async () => {
+    const thrower = (ctx: { rowId?: string; id?: string }) => {
+      if ((ctx.rowId ?? ctx.id) === "r1") throw boom;
+      return "ok";
+    };
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", cellClassName: thrower as never }], { root: { getRowClassName: thrower, getCellClassName: thrower } });
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r0", "name")?.classList.contains("ok")).toBe(true);
+    expect(grid.cell("r1", "name")?.classList.contains("ok")).toBe(false);
+    expect(grid.cell("r1", "name")?.textContent).toBe("N1");
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(3);
+  });
+
+  it("writes nothing to a cell whose accessorFn throws", () => {
+    const setValue = vi.fn((row: Row, value: unknown) => ({ ...row, n: value as number }));
+    const grid = mount([
+      { id: "calc", header: "Calc", type: "checkbox", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n > 0; }, setValue } as unknown as ColumnDef<Row, unknown>,
+    ]);
+    try {
+      act(() => grid.api().actions.startEditing({ rowId: "r1", columnId: "calc" }));
+    } catch {
+      // the store reads the value and throws out of the action
+    }
+    expect(grid.api().editing).toBeNull();
+    for (const write of [() => grid.write("r1", "calc", true), () => act(() => void grid.api().actions.updateCells([{ rowId: "r1", columnId: "calc", value: true }], { source: "edit" }))]) {
+      try {
+        write();
+      } catch {
+        // as above
+      }
+    }
+    expect(grid.api().data[1]).toBe(rows[1]);
+    expect(grid.grids()).toBe(1);
+  });
+
+  it("shows an empty cell when accessorFn throws", async () => {
+    const grid = mount([
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } } as ColumnDef<Row, unknown>,
+    ]);
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r0", "calc")?.textContent).toBe("1");
+    expect(grid.cell("r1", "calc")?.textContent).toBe("");
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
   });

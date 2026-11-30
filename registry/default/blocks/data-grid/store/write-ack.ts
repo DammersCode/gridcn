@@ -53,6 +53,22 @@ export function reportCallbackErrorOnce(scope: object, key: string, message: str
   else queueMicrotask(() => reportCallbackError(message, error));
 }
 
+/** Reports the first throw of the per-row or per-cell function `key` per `scope` as "`key` threw:". */
+export function reportOnce(scope: object, key: string, error: unknown): void {
+  reportCallbackErrorOnce(scope, key, `${key} threw:`, error);
+}
+
+/** Runs a per-row or per-cell consumer function; a throw goes to {@link reportOnce} and returns `fallback()`. Also the only catch of a render throw on the server. Without `scope` the throw leaves. */
+export function callOnce<T>(scope: object | undefined, key: string, call: () => T, fallback: () => T): T {
+  if (!scope) return call();
+  try {
+    return call();
+  } catch (error) {
+    reportOnce(scope, key, error);
+    return fallback();
+  }
+}
+
 /** Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}. */
 export function callIsolated(message: string, call: () => unknown): void {
   try {

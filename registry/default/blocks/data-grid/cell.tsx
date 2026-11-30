@@ -17,12 +17,13 @@ import { cn } from "@/lib/utils";
 import { COLUMN_BORDER } from "./columns/column-border";
 import { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector } from "./data-attributes";
 import type { CellType, ViewCoord } from "./types";
-import type { CellClassNameReader } from "./rows/use-class-name-revision";
+import { safeClass, type CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
 import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./store";
 import { getInternalActions } from "./store/internal-actions";
-import { callIsolated, reportCallbackErrorOnce } from "./store/write-ack";
-import { CellRenderError, RenderBoundary, renderOr } from "./rows/render-boundary";
+import { isColumnReadOnly } from "./store/compute";
+import { callIsolated, callOnce } from "./store/write-ack";
+import { CellRenderError, RenderBoundary } from "./rows/render-boundary";
 import { useDataGridRootContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
@@ -163,12 +164,6 @@ function placeInlineAlert(alert: HTMLElement | null): void {
   alert.toggleAttribute("data-end", rtl ? box.left < left : box.right > left + scroller.clientWidth);
 }
 
-const cellRenderError = () => <CellRenderError />;
-
-function reportCellRenderError(storeApi: ReturnType<typeof useDataGridStoreApi>, slot: "renderCell" | "Cell" | "Editor", error: unknown): void {
-  reportCallbackErrorOnce(storeApi.getState().dataWrite, slot, `${slot} threw, so the cell shows labels.grid.cellRenderError:`, error);
-}
-
 /** Renders via the column's cell type (`Cell`/`Editor`), or `column.renderCell` for a display-only override. */
 function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const {
@@ -196,7 +191,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     tree,
     detail,
   } = props;
-  const { interaction } = useDataGridRootContext();
+  const { interaction, cellErrorScope } = useDataGridRootContext();
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
   const storeApi = useDataGridStoreApi();
   const { actions, tree: treeFeature, detail: detailFeature } = storeApi.getState();
@@ -207,15 +202,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const errorMessage = isEditing ? (editingError ?? cellError) : cellError;
 
   const pinned = column.pin;
-  // no setValue/accessorKey = no write path (accessorFn-only, display computed) → readOnly by construction, matching the store's write-skip rule.
   // row === undefined marks a lazy-loading hole (skeleton row): never passed to consumer callbacks, which may read row fields.
-  const columnReadOnly =
-    (!column.setValue && !column.accessorKey) ||
-    (typeof column.readOnly === "function"
-      ? row === undefined
-        ? undefined
-        : column.readOnly(row)
-      : column.readOnly);
+  const columnReadOnly = row === undefined && typeof column.readOnly === "function" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, row);
   const readOnly = isPinnedRow || Boolean(gridReadOnly || columnReadOnly);
   const opaque = pinned || isPinnedRow;
 
@@ -263,7 +251,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   // Pinned rows get no handlers. Skeleton cells keep pointerdown (the store's edit paths skip a missing row)
   // but not click and double-click, which could open an editor with nothing to edit.
   // Explicit TData=unknown: the narrowed row type ({} | null) would otherwise drive inference.
-  const value = row === undefined ? undefined : getCellValue<unknown, typeof column>(row, column);
+  const value = row === undefined ? undefined : callOnce(cellErrorScope, "accessorFn", () => getCellValue<unknown, typeof column>(row, column), () => undefined);
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => interaction.onCellPointerDown(coord, event),
@@ -310,12 +298,13 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   // utilities, so a per-column override can still beat a grid-wide default.
   const classNameCtx = { value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex };
   const gridCellClassName = row === undefined ? undefined : getCellClassName?.(classNameCtx, classNameRevision ?? 0);
+  const { cellClassName } = column;
   const columnCellClassName =
-    typeof column.cellClassName === "function"
-      ? row === undefined
+    typeof cellClassName !== "function"
+      ? cellClassName
+      : row === undefined
         ? undefined
-        : column.cellClassName(classNameCtx)
-      : column.cellClassName;
+        : safeClass(cellErrorScope, "cellClassName", () => cellClassName.call(column, classNameCtx));
 
   // An editor calls onChange then commit synchronously; commit reads the ref onChange last wrote.
   // The seed runs in a layout effect (a render-time ref write bails the compiler), before a checkbox editor's
@@ -351,12 +340,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   }, [actions, asyncValidate]);
 
   let content: ReactNode;
-  if (isSkeleton) {
-    // Static shimmer block (CSS animate-pulse only, no per-frame JS) sized to roughly a text line;
-    // never rendered for checkbox/select cells specially — one shape covers every column type since
-    // there's no real value to shape it around yet.
-    content = <div className="h-4 w-3/4 motion-safe:animate-pulse rounded-md bg-muted" />;
-  } else if (isEditing) {
+  if (isEditing) {
     const Editor = cellType.Editor as unknown as (p: {
       value: unknown;
       initialText?: string | undefined;
@@ -373,16 +357,6 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       rejectionCount?: number | undefined;
     }) => ReactNode;
     content = (
-      <RenderBoundary
-        row={row}
-        value={value}
-        column={column}
-        fallback={cellRenderError()}
-        onError={(error) => {
-          reportCellRenderError(storeApi, "Editor", error);
-          cancel();
-        }}
-      >
       <EditingCellTypeContext value={cellType}>
       <Editor
         key={editSession}
@@ -401,16 +375,9 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         rejectionCount={editingRejectionCount}
       />
       </EditingCellTypeContext>
-      </RenderBoundary>
     );
   } else if (column.renderCell) {
-    const { renderCell } = column;
-    const onError = (error: unknown) => reportCellRenderError(storeApi, "renderCell", error);
-    content = (
-      <RenderBoundary row={row} value={value} column={column} fallback={cellRenderError()} onError={onError}>
-        {renderOr(() => renderCell({ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }), cellRenderError, onError)}
-      </RenderBoundary>
-    );
+    content = callOnce(cellErrorScope, "renderCell", () => column.renderCell!({ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }), () => <CellRenderError />);
   } else {
     const Cell = cellType.Cell as unknown as (p: {
       value: unknown;
@@ -422,12 +389,18 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       options: unknown;
       isActive: boolean;
     }) => ReactNode;
-    content = (
-      <RenderBoundary row={row} value={value} column={column} fallback={cellRenderError()} onError={(error) => reportCellRenderError(storeApi, "Cell", error)}>
-        <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />
-      </RenderBoundary>
-    );
+    content = <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />;
   }
+  const shown = isSkeleton ? (
+    // Static shimmer block (CSS animate-pulse only, no per-frame JS) sized to roughly a text line;
+    // never rendered for checkbox/select cells specially — one shape covers every column type since
+    // there's no real value to shape it around yet.
+    <div className="h-4 w-3/4 motion-safe:animate-pulse rounded-md bg-muted" />
+  ) : (
+    <RenderBoundary scope={cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? cancel : undefined}>
+      {content}
+    </RenderBoundary>
+  );
 
   const cell = (
     <div
@@ -493,14 +466,14 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       {tree && TreeLead && <TreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {detail && !isSkeleton && DetailToggle && <DetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {isEditing ? (
-        content
+        shown
       ) : (
         <span
           className={cn(
             "w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap",
           )}
         >
-          {content}
+          {shown}
         </span>
       )}
       {errorMessage && isEditing && (

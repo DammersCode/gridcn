@@ -16,10 +16,9 @@ import {
   useDataGridIsRowChannelSelected,
   useDataGridIsRowSelected,
   useDataGridLabels,
-  useDataGridStoreApi,
 } from "../store";
-import { reportCallbackErrorOnce } from "../store/write-ack";
-import { RenderBoundary, renderOr } from "./render-boundary";
+import { callOnce } from "../store/write-ack";
+import { RenderBoundary } from "./render-boundary";
 
 /** Props for {@link DataGridMarkerCell}. */
 const REORDER_HANDLE_PROPS = { "data-grid-reorder-handle": "", style: { touchAction: "none" } } as const;
@@ -39,6 +38,8 @@ export type DataGridMarkerCellProps = {
   renderMarker?: MarkerCellRenderer | undefined;
   /** True while this row is the reorder-drag source (dims the marker, like the column reorder does to its header cell). */
   isReorderDragging: boolean;
+  /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
+  cellErrorScope?: object | undefined;
   /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group. */
   rowNumber?: number | undefined;
 };
@@ -58,7 +59,7 @@ export type DataGridMarkerCellProps = {
  * the plain row-select surface.
  */
 export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGridMarkerCellProps): ReactNode {
-  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging } = props;
+  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope } = props;
   const rowNumber = props.rowNumber === undefined ? viewRowIndex + 1 : props.rowNumber;
   const actions = useDataGridActions();
   // chrome (wrapper tint/data-row-selected) keeps the rows-or-range union; the built-in checkbox shows the checked rows only
@@ -67,7 +68,6 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   const isRowChannelSelected = useDataGridIsRowChannelSelected(viewRowIndex);
   const isCellSelected = useDataGridIsRowCellSelected(viewRowIndex);
   const labels = useDataGridLabels();
-  const storeApi = useDataGridStoreApi();
 
   const style: CSSProperties = {
     gridColumnStart: 1,
@@ -155,8 +155,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       {builtIn}
     </>
   );
-  const onRenderError = (error: unknown) => reportCallbackErrorOnce(storeApi.getState().dataWrite, "renderMarker", "renderMarker threw, so the marker cell shows its built-in content:", error);
-  const customContent = renderMarker && renderOr(() => renderMarker(markerCtx), markerFallback, onRenderError);
+  const customContent = renderMarker && callOnce(cellErrorScope, "renderMarker", () => renderMarker(markerCtx), markerFallback);
 
   return (
     <div
@@ -197,7 +196,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       {renderMarker ? (
         <>
           {showGrip && !handleRead.current && ownHandle}
-          <RenderBoundary row={rowId} value={isRowChannelSelected} column={isCellSelected} fallback={markerFallback()} onError={onRenderError}>
+          <RenderBoundary scope={cellErrorScope} slot="renderMarker" row={rowId} value={isRowChannelSelected} column={isCellSelected} fallback={markerFallback()}>
             {customContent}
           </RenderBoundary>
         </>

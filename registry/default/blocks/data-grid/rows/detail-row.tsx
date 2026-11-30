@@ -14,7 +14,6 @@ import { apiHandleOf } from "../store/api";
 import { takeDetailFocusRequest } from "../store/detail-rows";
 import { viewRowOfDataIndex } from "../store/row-index";
 import { isExpanded } from "../store/group-state";
-import { reportCallbackErrorOnce } from "../store/write-ack";
 import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-cell-meta";
@@ -77,10 +76,6 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const close = useCallback(() => {
     if (isExpanded(storeApi.getState().detailExpanded, rowId)) actions.toggleDetail(rowId);
   }, [storeApi, actions, rowId]);
-  const onRenderError = useCallback(
-    (error: unknown) => reportCallbackErrorOnce(storeApi.getState().dataWrite, "renderDetail", "renderDetail threw, so the detail row shows labels.detail.error:", error),
-    [storeApi],
-  );
 
   useLayoutEffect(() => {
     if (!takeDetailFocusRequest(storeApi, rowId)) return;
@@ -163,7 +158,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
-          <RenderBoundary row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>} onError={onRenderError}>
+          <RenderBoundary scope={storeApi.getState().dataWrite} slot="renderDetail" row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>}>
             <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} close={close} />
           </RenderBoundary>
         </div>

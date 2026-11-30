@@ -2,40 +2,44 @@
 
 import { Component, type ReactNode } from "react";
 import { useDataGridLabels } from "../store";
+import { reportOnce } from "../store/write-ack";
 
-type ResetInputs = { row: unknown; value?: unknown; column?: unknown };
-type RenderBoundaryProps = ResetInputs & { fallback: ReactNode; onError: (error: unknown) => void; children: ReactNode };
+type RenderBoundaryProps = {
+  /** Reports the first throw of `slot` per scope (a grid). Without a scope the throw goes on to the app, as with `enableCellErrorBoundary={false}`. */
+  scope: object | undefined;
+  slot: string;
+  row: unknown;
+  value?: unknown;
+  column?: unknown;
+  fallback: ReactNode;
+  onError?: (() => void) | undefined;
+  children: ReactNode;
+};
+type RenderBoundaryState = { failed: boolean; error?: unknown; last: RenderBoundaryProps };
 
 /** Keeps a throw of consumer render code inside its cell or detail row; a new `row`, `value`, or `column` renders the content again. */
-export class RenderBoundary extends Component<RenderBoundaryProps, ResetInputs & { failed: boolean }> {
-  override state = { row: this.props.row, value: this.props.value, column: this.props.column, failed: false };
+export class RenderBoundary extends Component<RenderBoundaryProps, RenderBoundaryState> {
+  override state: RenderBoundaryState = { failed: false, last: this.props };
 
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown): Partial<RenderBoundaryState> {
+    return { failed: true, error };
   }
 
-  static getDerivedStateFromProps(props: RenderBoundaryProps, state: ResetInputs): (ResetInputs & { failed: boolean }) | null {
+  static getDerivedStateFromProps(props: RenderBoundaryProps, { last }: RenderBoundaryState): Partial<RenderBoundaryState> | null {
     // Object.is, so a NaN value does not reset the boundary into a second throw
-    if (Object.is(props.row, state.row) && Object.is(props.value, state.value) && Object.is(props.column, state.column)) return null;
-    return { row: props.row, value: props.value, column: props.column, failed: false };
+    return Object.is(props.row, last.row) && Object.is(props.value, last.value) && Object.is(props.column, last.column) ? null : { failed: false, last: props };
   }
 
   override componentDidCatch(error: unknown): void {
-    this.props.onError(error);
+    if (!this.props.scope) return;
+    reportOnce(this.props.scope, this.props.slot, error);
+    this.props.onError?.();
   }
 
   override render(): ReactNode {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
-/** Calls a consumer render function; a throw returns `fallback`. A boundary does not run on the server, so this is what catches a server throw. */
-export function renderOr(render: () => ReactNode, fallback: () => ReactNode, onError: (error: unknown) => void): ReactNode {
-  try {
-    return render();
-  } catch (error) {
-    onError(error);
-    return fallback();
+    if (!this.state.failed) return this.props.children;
+    if (!this.props.scope) throw this.state.error;
+    return this.props.fallback;
   }
 }
 

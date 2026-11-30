@@ -106,6 +106,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     renderGroupLabel,
     getRowClassName,
     getCellClassName,
+    enableCellErrorBoundary = true,
     children,
   } = props;
   const rowHeight = resolveRowHeight(density, rowHeightProp);
@@ -433,6 +434,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       renderMarker: stableRenderMarker,
       renderMarkerHeader: stableRenderMarkerHeader,
       renderGroupLabel: stableRenderGroupLabel,
+      cellErrorScope: enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined,
       // Erasure boundary: DataGridRootContextValue is one shared non-generic context for every
       // DataGridRoot<TData>, so a typed caller's callbacks widen to <unknown> here — safe because
       // every row they ever receive at runtime came from this same subtree's DataGridProvider.
@@ -462,6 +464,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       renderHeaderMenu,
       renderHeaderFilter,
       stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel,
+      enableCellErrorBoundary,
+      storeApi,
       classNames,
     ],
   );

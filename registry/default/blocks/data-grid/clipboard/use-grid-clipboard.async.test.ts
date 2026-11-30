@@ -147,13 +147,13 @@ describe("processPaste async", () => {
     expect(reportError.mock.calls).toEqual([[down]]);
   });
 
-  it("names the paste, not processCellFromClipboard, for a readOnly throw after an async processPaste", async () => {
+  it("skips a cell whose readOnly throws after an async processPaste, and names readOnly", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const down = new Error("down");
     const m = mount({ processPaste: ({ cells }) => Promise.resolve(cells), columns: [{ ...columns[0]!, readOnly: () => { throw down; } }, columns[1]!] });
     m.paste("raw");
     await settle();
-    expect(error.mock.calls).toEqual([["[data-grid] a callback threw during the paste, so the paste is cancelled:", down]]);
+    expect(error.mock.calls).toEqual([["[data-grid] readOnly threw:", down]]);
   });
 
   it("names fromText for an async fromText rejection", async () => {

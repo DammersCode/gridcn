@@ -22,5 +22,12 @@ export function treeRowText(value: unknown, column: AnyColumnDef, cellType: Cell
 export function treeRowLabel(s: TreeLabelState, row: unknown): string {
   const column = s.visibleColumns[treeColumnIndex(s)];
   if (!column || row === undefined) return s.labels.grouping.empty;
-  return treeRowText(getCellValue<unknown, typeof column>(row, column), column, s.cellTypes[column.type ?? "text"], s.labels.grouping.empty);
+  let value: unknown;
+  try {
+    value = getCellValue<unknown, typeof column>(row, column);
+  } catch {
+    // the cell of this value reports the throw
+    return s.labels.grouping.empty;
+  }
+  return treeRowText(value, column, s.cellTypes[column.type ?? "text"], s.labels.grouping.empty);
 }
