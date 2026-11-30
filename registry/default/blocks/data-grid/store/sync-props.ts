@@ -274,6 +274,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           ...(rememberedPatch ? announceChecked(s, { selection: s.selection, ...rememberedPatch }) : {}),
           onBeforeDeleteRows: props.onBeforeDeleteRows,
           inputDebounceMs: props.inputDebounceMs,
+          maxWriteCells: props.maxWriteCells,
           onPageChange: props.onPageChange,
           onPageSizeChange: props.onPageSizeChange,
           pageSizeOptions: props.pageSizeOptions,

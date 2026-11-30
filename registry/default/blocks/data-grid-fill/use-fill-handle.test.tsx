@@ -675,6 +675,29 @@ describe("useFillHandle staleness guard — async fill held against a real store
     expect(onDataChange.mock.calls[0]![1].ops).toEqual([expect.objectContaining({ rowId: "2", cells: [expect.objectContaining({ columnId: "qty", value: 99 })] })]);
   });
 
+  it("refuses a fill over maxWriteCells before it builds any text, warns, and announces; a fill of exactly maxWriteCells cells runs", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onDataChange = vi.fn();
+    const processFill = vi.fn(({ cells }: { cells: string[][] }) => cells);
+    const plainColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(plainColumns, { onDataChange, maxWriteCells: 2 }), processFill);
+    act(() => result.current.actions.extendToAt({ col: 1, row: 2 }));
+
+    act(() => result.current.fill.fillDown());
+    expect(processFill).not.toHaveBeenCalled();
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith("[data-grid-fill] fill changed nothing: it covers 3 cells, more than maxWriteCells (2). Select fewer cells, or raise maxWriteCells.");
+    expect(result.current.storeApi.getState().liveAnnouncement).toMatchObject({ kind: "tooManyCells", count: 3 });
+
+    act(() => result.current.actions.extendToAt({ col: 1, row: 1 }));
+    act(() => result.current.fill.fillDown());
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
   describe("async processFill", () => {
     const heldProcess = () => {
       const resolvers: ((cells: string[][] | false) => void)[] = [];

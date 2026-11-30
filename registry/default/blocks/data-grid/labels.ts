@@ -331,6 +331,8 @@ export type DataGridGridLabels = {
   historyRowsNotLoaded: string;
   /** Live-region text when an undo or redo step is skipped because its rows no longer exist. */
   historyRowsGone: string;
+  /** Live-region text when a Delete or a fill covers more cells than `maxWriteCells` and changes nothing. */
+  tooManyCells: string;
 };
 
 /** Import/export add-on strings (`data-grid-io`): export dropdown + import dialog. */

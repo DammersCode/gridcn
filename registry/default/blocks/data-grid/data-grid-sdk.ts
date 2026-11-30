@@ -108,6 +108,7 @@ export { pageOfFullRow, pageUnitsOf, viewShapeOf } from "./store/group-pages";
 export { measureColumnAutosizeWidth } from "./columns/measure-column-text";
 export { groupPathOf, type ColumnGroupModel } from "./columns/column-groups";
 export { createWarnOnce, isDev } from "./is-dev";
+export { writeCapRefusal } from "./store/write-cap";
 export { isThenable } from "./store/async-gate";
 export { keepsCheckedRows } from "./store/hidden-checked-rows";
 export { isComposingKey } from "./interaction/is-composing-key";

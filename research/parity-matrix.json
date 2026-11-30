@@ -1167,8 +1167,10 @@
     {
       "id": "fill",
       "feature": "Fill",
-      "options": [],
-      "note": "Fill skips rows not loaded yet and warns.",
+      "options": [
+        "maxWriteCells"
+      ],
+      "note": "Fill skips rows not loaded yet and warns. A fill or a Delete over maxWriteCells cells changes nothing in every mode.",
       "cells": {
         "L": {
           "status": "supported",

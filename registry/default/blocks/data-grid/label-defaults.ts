@@ -294,6 +294,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       saveRejected: (count) => `${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"} not saved`,
       historyRowsNotLoaded: "Undo or redo needs rows that are not loaded yet",
       historyRowsGone: "Undo or redo skipped: the rows no longer exist",
+      tooManyCells: "Too many cells. Nothing changed. Select fewer cells.",
     },
     io: {
       exportButtonAriaLabel: "Export",

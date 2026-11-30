@@ -46,6 +46,7 @@ import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkB
 import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
 import { markChangedRows } from "./changed-rows";
 import { nextAnnouncement } from "./announcements";
+import { rectsArea, writeCapRefusal } from "./write-cap";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
 import { dataIndexAt, viewEntryAt } from "./view-rows";
@@ -1132,6 +1133,13 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (s.readOnly || s.serverHeld) return;
       const rects = selectionRects(s.selection, s.viewIndex.length, s.visibleColumns.length);
       if (rects.length === 0) return;
+      const cells = rectsArea(rects);
+      const refusal = writeCapRefusal(s, "Delete", cells);
+      if (refusal) {
+        warnDev(refusal);
+        set({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "tooManyCells", cells) });
+        return;
+      }
 
       const writeAt = clearWriteReader(s);
       const writes: ClearWrite[] = [];

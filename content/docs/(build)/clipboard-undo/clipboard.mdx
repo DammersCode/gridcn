@@ -55,8 +55,10 @@ Select a range, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>C</kbd>, and paste int
 | Pasted cells | 200,000 | The paste applies only the first rows that fit. |
 | Pasted HTML | 16,000,000 characters (80 characters for each of the 200,000 cells a paste can write) | The grid ignores the HTML and reads the plain text. |
 | Pasted plain text | 51,200,000 characters, 200,000 cells at 256 characters each | The paste writes nothing. |
+| Cells cleared by <kbd>Delete</kbd> | `maxWriteCells`, 200,000 by default | The <kbd>Delete</kbd> writes nothing. |
+| Cells of one fill, source and target together | `maxWriteCells`, 200,000 by default | The fill writes nothing and skips `processFill`. |
 
-A truncated copy or paste warns in the browser console in development.
+A truncated copy or paste and a refused <kbd>Delete</kbd> or fill warn in the browser console in development. After a refused <kbd>Delete</kbd> or fill, the live region reads `labels.grid.tooManyCells`. `maxWriteCells={Infinity}` lifts the cap.
 
 <Callout type="warn" title="Real-world clipboard HTML is messy">
   The HTML reader takes the first `<table>`. A merged cell keeps its text in its first position

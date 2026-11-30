@@ -39,6 +39,7 @@ describe("deleteSelection perf (100k rows × 20 columns)", () => {
       columns: makeColumns(),
       getRowId: (row: WideRow) => row.id,
       onDataChange,
+      maxWriteCells: Infinity,
     } as InternalSyncProps);
 
     const actions = store.getState().actions;

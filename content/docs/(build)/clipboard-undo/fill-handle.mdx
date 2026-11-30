@@ -92,7 +92,7 @@ In scroll mode, a fill target can cover rows that are not loaded. The grid fills
 
 ## Options
 
-Pass these options to `useDataGridFill`. Every option is optional:
+Pass these options to `useDataGridFill`. Each is optional:
 
 {/* props: UseDataGridFillOptions */}
 
@@ -112,7 +112,7 @@ Pass these options to `useDataGridFill`. Every option is optional:
 
 A promise holds the fill as the `processFill` gate. When it resolves, the selection expands and the cells write. A newer fill, `readOnly`, or a changed row set drops the answer. `useDataGridGatePending` and `gateTimeoutMs` cover the gate.
 
-This option cancels large fills:
+This option cancels fills below `maxWriteCells`:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";

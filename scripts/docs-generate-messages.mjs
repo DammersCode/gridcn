@@ -201,6 +201,7 @@ export const MESSAGES = [
     title: "Layout warnings",
     intro: "These warnings come from the size of the grid.",
     rows: [
+      dev("<Delete|fill> changed nothing: it covers <n> cells, more than maxWriteCells (<max>). Select fewer cells, or raise maxWriteCells.", "store/write-cap.ts", "changed nothing: it covers", "Select fewer cells, or raise `maxWriteCells`. `Infinity` lifts the cap. A fill prints the text with `[data-grid-fill]`.", "/docs/clipboard-undo/clipboard#known-limitations"),
       dev("rowHeight <value> is not a finite number >= 1, so the rows take the density height of <height>px. Pass a finite number >= 1.", "root-dev-warnings.ts", "is not a finite number >= 1, so the rows take the density height", "Pass a finite number of at least 1, or leave `rowHeight` out to use the `density` height.", "/docs/components-props/data-grid-props#prop-rowheight"),
       { text: "[data-grid] <rowCount> rows at <rowHeight>px need <height>px of scroll height, which is above the browser height limit ...", file: "registry/default/blocks/data-grid/body.tsx", find: "which is above the browser height limit", fix: "Show fewer rows at once. Page them with server pagination, or narrow the view with a filter.", page: "/docs/performance/row-limits" },
       { text: "[data-grid] rendered row count (<n>) does not match the expected window size (<expected>) — start=<start> end=<end> activeRowOffWindow=<flag>.", file: "registry/default/blocks/data-grid/body.tsx", find: "does not match the expected window size", fix: "Report this as a bug with the values in the text.", page: "/docs/performance/virtualization" },
@@ -466,6 +467,7 @@ export const MESSAGES = [
       { text: "Saved views could not be loaded.", file: "registry/default/blocks/data-grid/label-defaults.ts", find: 'loadFailed: "Saved views could not be loaded."', fix: "Shows in the views popover when `load` fails. The `labels` prop of `DataGridViews` replaces it.", page: "/docs/sort-filter-search/saved-views#storage" },
       { text: "Your last change could not be saved.", file: "registry/default/blocks/data-grid/label-defaults.ts", find: 'saveFailed: "Your last change could not be saved."', fix: "Shows in the views popover when `save` fails. The `labels` prop of `DataGridViews` replaces it.", page: "/docs/sort-filter-search/saved-views#storage" },
       { text: "<n> rows not saved", file: `${CORE}/label-defaults.ts`, find: 'saveRejected: (count) => `${count', fix: "The live region reads it when `onSave` refuses rows. `labels.grid.saveRejected` replaces it.", page: "/docs/save-server/save-edits#what-onsave-receives" },
+      { text: "Too many cells. Nothing changed. Select fewer cells.", file: `${CORE}/label-defaults.ts`, find: 'tooManyCells: "Too many cells. Nothing changed. Select fewer cells."', fix: "The live region reads it when a Delete or a fill covers more than `maxWriteCells` cells. `labels.grid.tooManyCells` replaces it.", page: "/docs/accessibility/live-region-messages" },
       { text: "Too many rows to open.", file: `${CORE}/label-defaults.ts`, find: "tooManyOpen: \"Too many rows to open.\"", fix: "The live region reads it when a group, a tree parent, or a detail row stays closed because 10,000 are open. Close one, then open the next. When `expandToDepth` needs more than 10,000 ids, it reads it too. Pass a smaller depth. `labels.grouping.tooManyOpen` replaces it.", page: "/docs/components-props/data-grid-props#rows-and-ids" },
     ],
   },
@@ -478,6 +480,8 @@ const CODE = "throws an internal code that the import dialog maps to a label in 
 
 /** Call sites that print or throw a message without a row. `line` is a fragment of the call line. */
 export const OMITTED = [
+  { file: `${B}/data-grid/store/data-write.ts`, line: "warnDev(refusal);", reason: FORWARD },
+  { file: `${B}/data-grid-fill/use-fill-handle.ts`, line: "console.warn(`[data-grid-fill] ${refusal}`)", reason: FORWARD },
   { file: `${B}/data-grid/store/write-ack.ts`, line: "reportCallbackError(message, error)", reason: FORWARD },
   ...["store/data-write.ts"].map((file) => ({ file: `${B}/data-grid/${file}`, line: 'reportCallbackError("a callback threw during the write, so the write is cancelled:"', reason: "prints the message of the verdict-hold row above" })),
   { file: `${B}/data-grid/store/data-write.ts`, line: 'callIsolated("a callback threw:", emit)', reason: "the text of a change callback that ran after the write; Callback timing and errors covers these callbacks" },
