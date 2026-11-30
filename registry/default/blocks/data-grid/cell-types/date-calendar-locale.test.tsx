@@ -27,6 +27,13 @@ describe.each([
     expect(screen.getByRole("button", { name: "Dienstag, 1. Dezember 2026, ausgewählt" })).toBeTruthy();
   });
 
+  it("shows bare day numbers in a locale whose day format adds a suffix", () => {
+    render(<Calendar localeTag="ja-JP" labels={labels} mode="single" defaultMonth={december} />);
+    const days = [...document.querySelectorAll("td button")].map((button) => button.textContent);
+    expect(days).toContain("1");
+    expect(days.some((day) => day?.includes("日"))).toBe(false);
+  });
+
   it("starts the week on Sunday in en-US and falls back to en-US for a tag Intl refuses", () => {
     const english = buildDefaultLabels("en-US").grid;
     render(<Calendar localeTag="not a tag" labels={english} mode="single" defaultMonth={december} />);

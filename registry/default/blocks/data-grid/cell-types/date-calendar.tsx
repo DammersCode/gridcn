@@ -26,11 +26,13 @@ export default function LocalizedCalendar({ localeTag, labels, ...props }: Compo
   };
   const caption = format({ month: "long", year: "numeric" });
   const fullDate = format({ dateStyle: "full" });
+  // a day format adds a suffix such as 日 in ja-JP, so the day number goes through a number format
+  const digits = new Intl.NumberFormat(locale);
   return (
     <Calendar
       lang={locale}
       weekStartsOn={firstWeekday(locale)}
-      formatters={{ formatCaption: caption, formatWeekdayName: format({ weekday: "short" }), formatDay: format({ day: "numeric" }) }}
+      formatters={{ formatCaption: caption, formatWeekdayName: format({ weekday: "short" }), formatDay: (date) => digits.format(date.getDate()) }}
       labels={{
         labelGrid: caption,
         labelWeekday: format({ weekday: "long" }),
