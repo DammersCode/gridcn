@@ -11,7 +11,8 @@ import {
   serializeCopyScope,
   serializeRect,
   targetHeight,
-  tileToHeight,
+  MAX_PASTE_CELLS,
+  tileToSelection,
 } from "./use-grid-clipboard";
 import type { ViewCoord } from "../types";
 import type { BulkWrite } from "../validation/validate-batch";
@@ -303,23 +304,57 @@ describe("resolvePasteTarget", () => {
   });
 });
 
-describe("tileToHeight", () => {
+describe("tileToSelection", () => {
   it("tiles a single pasted row down to fill a taller target height", () => {
-    expect(tileToHeight([["x", "y"]], 3)).toEqual([
+    expect(tileToSelection([["x", "y"]], 3, 1)).toEqual([
       ["x", "y"],
       ["x", "y"],
       ["x", "y"],
     ]);
   });
 
-  it("leaves a multi-row paste untouched even if the target is taller", () => {
-    const cells = [["a"], ["b"]];
-    expect(tileToHeight(cells, 5)).toBe(cells);
+  it("repeats a block on both axes when the selection is a whole multiple of it", () => {
+    expect(tileToSelection([["a", "b"], ["c", "d"]], 4, 4)).toEqual([
+      ["a", "b", "a", "b"],
+      ["c", "d", "c", "d"],
+      ["a", "b", "a", "b"],
+      ["c", "d", "c", "d"],
+    ]);
   });
 
-  it("leaves a single row untouched when the target height is 1", () => {
+  it("repeats on one axis when only that size is a whole multiple of the block", () => {
+    expect(tileToSelection([["a", "b"], ["c", "d"]], 4, 3)).toEqual([
+      ["a", "b"],
+      ["c", "d"],
+      ["a", "b"],
+      ["c", "d"],
+    ]);
+    expect(tileToSelection([["a"], ["b"]], 3, 2)).toEqual([
+      ["a", "a"],
+      ["b", "b"],
+    ]);
+  });
+
+  it("leaves a block untouched when the selection is no whole multiple of it", () => {
+    const cells = [["a"], ["b"]];
+    expect(tileToSelection(cells, 5, 1)).toBe(cells);
+    const wide = [["a", "b"]];
+    expect(tileToSelection(wide, 1, 3)).toBe(wide);
+  });
+
+  it("repeats a ragged block only downward", () => {
+    expect(tileToSelection([["a", "b"], ["c"]], 4, 4)).toEqual([["a", "b"], ["c"], ["a", "b"], ["c"]]);
+  });
+
+  it("leaves a single row untouched when the target is one cell", () => {
     const cells = [["a"]];
-    expect(tileToHeight(cells, 1)).toBe(cells);
+    expect(tileToSelection(cells, 1, 1)).toBe(cells);
+  });
+
+  it("stops repeating at the paste cap before it builds the rows", () => {
+    const tiled = tileToSelection([["a", "b"]], 1_000_000, 4);
+    expect(tiled.length).toBe(MAX_PASTE_CELLS / 4);
+    expect(tiled[0]).toEqual(["a", "b", "a", "b"]);
   });
 });
 

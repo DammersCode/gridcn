@@ -216,18 +216,26 @@ function writeClipboardEvent(event: ClipboardEvent, cells: string[][], sanitizeF
   event.clipboardData?.setData("text/html", html);
 }
 
-/**
- * Single pasted row tiles down to fill a taller target selection height ; otherwise the parsed grid is used as-is.
- * Exported for direct unit testing; not part of the public hook surface.
- */
-export function tileToHeight(cells: string[][], height: number): string[][] {
-  if (cells.length !== 1 || height <= 1) return cells;
-  const onlyRow = cells[0]!; // cells.length === 1 checked above
-  return Array.from({ length: height }, () => onlyRow);
-}
-
 /** Max cells a single paste may touch — same rationale/precedent as {@link MAX_COPY_CELLS}. */
 export const MAX_PASTE_CELLS = 200_000;
+
+function warnPasteTruncated(kept: number, rows: number): void {
+  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows (MAX_PASTE_CELLS)`);
+}
+
+/**
+ * Repeats the pasted block along each axis where the target selection is a whole multiple of it; a
+ * ragged block repeats only downward. The rows stop at {@link MAX_PASTE_CELLS}, before they are built.
+ * Exported for direct unit testing; not part of the public hook surface.
+ */
+export function tileToSelection(cells: string[][], height: number, width: number): string[][] {
+  const blockWidth = cells[0]?.length ?? 0;
+  const across = blockWidth > 0 && width > blockWidth && width % blockWidth === 0 && cells.every((row) => row.length === blockWidth) ? width / blockWidth : 1;
+  const tiledHeight = height > cells.length && height % cells.length === 0 ? Math.min(height, Math.max(cells.length, Math.floor(MAX_PASTE_CELLS / (blockWidth * across || 1)))) : cells.length;
+  if (across === 1 && tiledHeight === cells.length) return cells;
+  const rows = across === 1 ? cells : cells.map((row) => Array.from({ length: width }, (_, c) => row[c % blockWidth]!));
+  return Array.from({ length: tiledHeight }, (_, r) => rows[r % rows.length]!);
+}
 
 /**
  * Truncates a paste grid to the first rows that fit under `maxCells` (row-summed). The paste anchor
@@ -385,7 +393,9 @@ function applyParsedPaste(
     latch.run = null;
   }
 
-  const tiled = tileToHeight(cells, targetHeight(s));
+  const height = targetHeight(s);
+  const tiled = tileToSelection(cells, height, s.selection.current?.range.width ?? 1);
+  if (tiled !== cells && tiled.length < height) warnPasteTruncated(tiled.length, height);
   const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
@@ -493,9 +503,7 @@ function runPaste(
 
   // Cap AFTER processPaste so a consumer hook cannot re-expand a truncated grid past the bound.
   const cappedCells = truncatePasteGrid(finalCells, MAX_PASTE_CELLS);
-  if (cappedCells.length < finalCells.length && process.env.NODE_ENV !== "production") {
-    console.warn(`[data-grid] paste truncated to ${cappedCells.length} of ${finalCells.length} rows (MAX_PASTE_CELLS)`);
-  }
+  if (cappedCells.length < finalCells.length) warnPasteTruncated(cappedCells.length, finalCells.length);
 
   if (!warmed) {
     const textsRun = new GateRun("resolveTexts", (now) => now.readOnly || now.editing !== null);
