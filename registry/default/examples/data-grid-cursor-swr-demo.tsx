@@ -46,6 +46,7 @@ function InfiniteScroll(): ReactNode {
           data={rows}
           columns={columns}
           getRowId={getRowId}
+          readOnly
           onRenderedRowsChange={({ end }) => {
             if (hasNextPage && !isValidating && data?.length === loadedPages && end >= rows.length - 20) void setSize(loadedPages + 1);
           }}
@@ -82,7 +83,7 @@ function Pages(): ReactNode {
     <div className="flex flex-col gap-2">
       <div className="text-sm text-muted-foreground">{isValidating ? "Fetching…" : "Pages already loaded come from the SWR cache."}</div>
       <div className="flex h-[360px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider data={data?.[page - 1]?.rows ?? NO_ROWS} columns={columns} getRowId={getRowId}>
+        <DataGridProvider data={data?.[page - 1]?.rows ?? NO_ROWS} columns={columns} getRowId={getRowId} readOnly>
           <DataGridRoot className="min-h-0 flex-1">
             <DataGridHeader />
             <DataGridBody />

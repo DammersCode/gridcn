@@ -187,6 +187,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the example `data-grid-open-ended-demo`: it passed five of the `providerProps` and none of the `rootProps`, so the grid showed no loading state, no load error, and no Retry. It passes both. Because it has no `onSave`, it is read-only, and its columns do not sort or filter, which the fake server does not support.
 - Fixed the examples `data-grid-server-query-demo`, `data-grid-server-grouping-demo`, and `data-grid-server-pivot-demo`: if the in-browser database did not start, they showed the start text without end. They show the error, and they close the database when they unmount. The seed of `data-grid-server-query-demo-db` binds its values as a parameter.
 - Fixed the example `data-grid-announcements-demo`: next to a second grid, its "Last announcement" line showed the text of the first live region on the page. It reads `useDataGridLiveAnnouncement()` of its own grid.
+- Fixed the examples that lost edits or repeated ids: `data-grid-cursor-react-query-demo` and `data-grid-cursor-swr-demo` are read-only, because they store no edit; `data-grid-export-all-demo` saves edits to its fake server; and `data-grid-playground-demo` gives imported rows a random id.
 
 ## 2.1.0 - 2026-11-23
 

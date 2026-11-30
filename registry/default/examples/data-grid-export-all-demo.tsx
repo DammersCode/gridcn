@@ -41,6 +41,7 @@ export default function DataGridExportAllDemo(): ReactNode {
       const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters as RemoteFilterNode[], search: spec.searchText, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
+    onSave: async (change) => remote.applyOps(change.ops),
   });
 
   const exportSource = useMemo(() => createExportSource(remote), [remote]);
