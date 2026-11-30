@@ -26,7 +26,7 @@ import {
 import { withRootJoin } from "../sort-filter/filter-tree";
 import { withSortLocale } from "../sort-filter/sort-collator";
 import { getCellValue } from "../columns/column-helpers";
-import { callOnce } from "./write-ack";
+import { reportOnce } from "./write-ack";
 import { selectCell } from "../selection/selection-ops";
 import { keepsCheckedRows } from "./hidden-checked-rows";
 import { carryViewShape, viewShapeOfView } from "./view-shape";
@@ -621,7 +621,13 @@ export function toggleSortAdditive(sortState: SortSpec[], columnId: string, dire
 export function isColumnReadOnly(column: AnyColumnDef, row: unknown): boolean {
   if (!column.setValue && !column.accessorKey) return true;
   const { readOnly } = column;
-  return typeof readOnly === "function" ? callOnce(column, "readOnly", () => readOnly.call(column, row), () => true) : Boolean(readOnly);
+  if (typeof readOnly !== "function") return Boolean(readOnly);
+  try {
+    return readOnly.call(column, row);
+  } catch (error) {
+    reportOnce(column, "readOnly", error);
+    return true;
+  }
 }
 
 /** Clamps `n` into `[0, max]`; `max < 0` (empty view) clamps to 0. */

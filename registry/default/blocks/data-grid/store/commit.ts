@@ -8,7 +8,7 @@ import { cellErrorKey, isColumnReadOnly } from "./compute";
 import { resolveColumnValidate } from "../cell-types/capabilities";
 import type { GateContext, GateRun } from "./gate-signal";
 import { isThenable } from "./async-gate";
-import { callOnce, reportCallbackError } from "./write-ack";
+import { reportCallbackError, reportOnce } from "./write-ack";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, InternalSyncProps, UpdateCellsSkip } from "./types";
 import { dataIndexAt } from "./view-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -251,7 +251,12 @@ function sameCellValue(cellType: CellType | undefined, column: AnyColumnDef, pre
   if (Object.is(prev, next)) return true;
   if (!cellType?.isEqual) return false;
   // a throw counts as a change, so the write is never dropped
-  return callOnce(cellType.isEqual, "isEqual", () => cellType.isEqual!(prev, next, column.options) === true, () => false);
+  try {
+    return cellType.isEqual(prev, next, column.options) === true;
+  } catch (error) {
+    reportOnce(cellType.isEqual, "isEqual", error);
+    return false;
+  }
 }
 
 /** Looks up the column, data row, and cell type at a view coord; null when any part is unresolvable. */
