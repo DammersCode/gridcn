@@ -47,6 +47,7 @@ const entries: [string, (query: ReturnType<typeof makeQuery>["query"], apply: ne
   ["save", (q, apply) => q.save(apply)(change, context)],
   ["selection", (q) => q.selection({ selection: { mode: "allMatching", excludedIds: [] }, spec }, context)],
   ["selectionPlan", (q) => q.selectionPlan({ selection: { mode: "allMatching", excludedIds: [] }, spec }, context)],
+  ["parseImportRows", (q) => q.parseImportRows({ rows: [] }, context)],
 ];
 
 function makeQuery(rowScope: (ctx: { tenant: number }) => unknown) {

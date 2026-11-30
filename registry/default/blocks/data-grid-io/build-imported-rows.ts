@@ -254,6 +254,15 @@ function finishSmallImport<TData>(
   return { rows: writeCells(rows, cells, items, results, rejected, flagged), rejected, flagged };
 }
 
+// a cell type with this key reads zone-less `yyyy-mm-ddThh:mm:ss.sss` as wall time, so a stored workbook date imports with its time
+const READS_STORED_DATE = Symbol.for("gridcn.reads-stored-date");
+
+/** The text a cell type reads for a stored workbook date, whose UTC fields hold the wall time of the sheet. */
+function storedDateText(cellType: { fromText: unknown }, date: Date): string | undefined {
+  if (cellType.fromText === dateCellType.fromText) return date.toISOString().slice(0, 10);
+  return (cellType as { [READS_STORED_DATE]?: unknown })[READS_STORED_DATE] === true ? date.toISOString().slice(0, 23) : undefined;
+}
+
 /** One resolved mapping entry: the source column index paired with its target column definition. */
 type ResolvedMapping = { importColumnIndex: number; gridColumnId: string };
 
@@ -292,9 +301,7 @@ function buildCellsForRange<TData>(
       const parseText =
         typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text)
           ? String(origin)
-          : origin instanceof Date && cellType.fromText === dateCellType.fromText
-            ? origin.toISOString().slice(0, 10)
-            : text;
+          : (origin instanceof Date && storedDateText(cellType, origin)) || text;
       // as never: validate is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText

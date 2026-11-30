@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CellType, ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { buildXlsx, exportGrid, type ExportGridOptions, type XlsxWriterMode } from "./export-grid";
@@ -90,10 +90,13 @@ describe("xlsxWriter: stream", () => {
     }
   });
 
-  it("caps an export of the loaded rows at the rows of an Excel worksheet", async () => {
+  it("caps an export of the loaded rows at the rows of an Excel worksheet and names that limit in the warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const many = Array.from({ length: 1_048_576 }, () => rows[0]!);
     const result = await exportGrid(makeState(many), { format: "xlsx", xlsxWriter: "stream", columns: ["flag"], output: () => {} });
     expect(result).toEqual({ rowCount: 1_048_575, truncated: true });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("rows (the Excel sheet limit)"));
+    warn.mockRestore();
   }, 60_000);
 
   it("writes an empty sheet with only the header, and with no header at all", async () => {

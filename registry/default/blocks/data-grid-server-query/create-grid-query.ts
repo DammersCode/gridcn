@@ -10,7 +10,8 @@ import { combine } from "./plan";
 import { type RowScope, rowScopePredicate } from "./row-scope";
 import { serializeRow, serializeValue, significantDigits } from "./serialize-row";
 import { toSafeText } from "./safe-text";
-import { type SaveAnswer, type ValidatedChange, type WriteCounts, saveAnswer, validateChange } from "./validate-change";
+import { type SaveAnswer, type ValidatedChange, type WriteCounts, saveAnswer, scopeWrites, validateChange } from "./validate-change";
+import { type ParsedImportRows, readImportRows } from "./parse-import-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -177,6 +178,12 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
   selection: ((input: unknown, ...opts: CallArgs<TContext>) => Promise<SelectionAnswer<TRow>>) & { readonly maxBodyBytes: number };
   /** The plan of a selection with `rowScope` applied, for `where` and `orderBy`: the filter of a bulk write over the selected rows. */
   selectionPlan(input: unknown, ...opts: CallArgs<TContext>): RowsPlan;
+  /**
+   * `parseImportRows` with the factory's columns, `limits`, and `rowScope`, for an import route. `rows` are keyed by field like the
+   * inserts of `validateChange`, hold each value in the form the ORM writes (a `Date` for a Drizzle `timestamp` column), and carry
+   * the `rowScope` values; a client value for a scoped field, or for an alias id of it, is skipped. With `rowScope`, a call without `context` throws.
+   */
+  parseImportRows(input: unknown, ...opts: CallArgs<TContext>): ParsedImportRows;
   capabilities: AdapterCapabilities;
 }
 
@@ -473,6 +480,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
       ),
     selection: Object.assign(selection, { maxBodyBytes: selectionBodyBytes(resolveLimits(limits)) }),
     selectionPlan: (input: unknown, callOptions?: { context?: unknown }) => register(parseSelected(input, callOptions).plan),
+    parseImportRows: (input: unknown, callOptions?: { context?: unknown }) => readImportRows(input, { columns, limits }, { nativeValue: executor.nativeValue?.bind(executor), scope: scopeWrites(scoped(callOptions)) }),
     capabilities: executor.capabilities,
   } as unknown as GridQuery<TRow, TContext, TWhere, TOrder, TCursor>;
 }

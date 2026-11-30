@@ -3,6 +3,7 @@ import { cellTypes, type CellType, type ColumnDef } from "@/registry/default/blo
 import { buildImportedRows } from "./build-imported-rows";
 import { parseImportFile } from "./parse-import-file";
 import { workbookFile } from "./xlsx-fixtures.test-helper";
+import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/data-grid-date-time";
 
 type Row = Record<string, unknown>;
 
@@ -165,5 +166,14 @@ describe("xlsx import of a formatted date into a date column", () => {
   it("keeps the formatted text in a text column", async () => {
     const textColumn = { id: "t", accessorKey: "t" } as ColumnDef<Row, unknown>;
     expect((await importOne({ value: new Date(Date.UTC(2024, 0, 15)), style: { numFmt: "dd/mm/yyyy" } }, textColumn)).value).toBe("15/01/2024");
+  });
+
+  it.each([
+    ["dd/mm/yyyy", new Date(Date.UTC(2024, 0, 5)), "2024-01-05T05:00:00.000Z"],
+    ["d.m.yyyy hh:mm", new Date(Date.UTC(2024, 0, 15, 13, 30)), "2024-01-15T18:30:00.000Z"],
+  ] as const)("imports the stored date and time under the format %s as wall time in the dateTime column zone", async (numFmt, value, expected) => {
+    const column = { id: "at", accessorKey: "at", type: "dateTime", options: { timeZone: "America/New_York" } } as ColumnDef<Row, unknown>;
+    const types = { ...builtinTypes, dateTime: dateTimeCellType as unknown as CellType<Row, unknown, unknown> };
+    expect((await importOne({ value, style: { numFmt } }, column, { types })).value).toBe(expected);
   });
 });

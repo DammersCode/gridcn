@@ -78,12 +78,8 @@ A click or a tap outside the editor commits a changed draft in place. A draft th
 - Text without a zone, `yyyy-mm-dd hh:mm[:ss[.fff]]`, is wall time in the column zone. A date alone, `yyyy-mm-dd`, is the start of that day in the zone. Blank text stores `null`.
 - The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects text over 40 characters. Digits past the millisecond, as in PostgreSQL text, are cut off. A rejected paste keeps the cell value.
 - Two values are equal when they hold the same instant with the same digits past the millisecond. A write of an equal value changes nothing. A paste of a cell with digits past the millisecond onto itself keeps the value. A paste onto another cell stores the value cut at the millisecond.
-- An XLSX cell with no number format, or with a format such as `yyyy-mm-dd hh:mm`, imports as wall time in the zone. A cell in a date-only format imports as the start of its day.
+- An XLSX date cell imports its stored date and time as wall time in the zone, in any number format, such as `dd/mm/yyyy` or `m/d/yy h:mm`.
 - XLSX export writes the ISO text, not an Excel date.
-
-<Callout type="warn" title="Import locale-formatted XLSX times with valueMode raw">
-  If a workbook shows its times in a locale format, such as `m/d/yy h:mm`, the type rejects those cells. Pass `valueMode: "raw"` to read the stored value of each cell.
-</Callout>
 
 ## Sort, filter, and group [#sort-filter]
 

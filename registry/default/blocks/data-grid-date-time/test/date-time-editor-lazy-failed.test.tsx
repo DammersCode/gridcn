@@ -23,6 +23,7 @@ describe("dateTime editor when the calendar fails to load", () => {
     await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(1));
     await settle();
     expect(document.querySelector("[data-grid-cell-editor] input")).not.toBeNull();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
     first.unmount();
 
     render(<DateTimeEditor {...props} />);

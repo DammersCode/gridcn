@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { drizzle as drizzleSqlite } from "drizzle-orm/better-sqlite3";
-import { type SQL, asc } from "drizzle-orm";
+import { type SQL, asc, eq } from "drizzle-orm";
 import { date, integer, pgTable, timestamp } from "drizzle-orm/pg-core";
 import { integer as sqliteInteger, sqliteTable } from "drizzle-orm/sqlite-core";
 import { Kysely, PGliteDialect } from "kysely";
@@ -69,6 +69,22 @@ describe("Drizzle writes and reads date columns of mode date", () => {
     const run = query.save(async (change) => ({ updates: change.updates.map((write) => db.update(sqliteEvents).set(write.values).where(write.where).run().changes), deletes: [], moves: [] }));
     await expect(run(update({ at: "2024-04-01T02:00:00.000Z" }))).resolves.toEqual({ rejected: [] });
     expect(db.select({ at: sqliteEvents.at }).from(sqliteEvents).orderBy(asc(sqliteEvents.id)).all()).toEqual([{ at: new Date("2024-04-01T02:00:00.000Z") }]);
+  });
+
+  it("imports a day and instants into PostgreSQL date and timestamp columns and a SQLite integer timestamp column", async () => {
+    const db = drizzle(pg);
+    const query = createDrizzleGridQuery({ db: db as never, table: pgEvents, columns: pgColumns });
+    const parsed = query.parseImportRows({ rows: [{ id: 2, day: "2024-04-01", at: "2024-04-01T02:00:00.000Z", atz: "2024-04-01T02:00:00.000Z" }] });
+    expect(parsed.rejected).toEqual([]);
+    await db.insert(pgEvents).values(parsed.rows as never);
+    expect((await pg.query("select day::text, at::text, (atz at time zone 'UTC')::text as atz from events where id = 2")).rows).toEqual([{ day: "2024-04-01", at: "2024-04-01 02:00:00", atz: "2024-04-01 02:00:00" }]);
+    await pg.exec("delete from events where id = 2");
+
+    const lite = drizzleSqlite(sqlite);
+    const liteQuery = createDrizzleGridQuery({ db: lite as never, table: sqliteEvents, columns: sqliteColumns });
+    lite.insert(sqliteEvents).values(liteQuery.parseImportRows({ rows: [{ id: 2, at: "2024-04-01T02:00:00.000Z" }] }).rows as never).run();
+    expect(lite.select({ at: sqliteEvents.at }).from(sqliteEvents).where(eq(sqliteEvents.id, 2)).all()).toEqual([{ at: new Date("2024-04-01T02:00:00.000Z") }]);
+    sqlite.exec("delete from events where id = 2");
   });
 
   it("reads a date column as its stored day west of UTC", async () => {

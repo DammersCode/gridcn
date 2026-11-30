@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { toSafeText } from "./safe-text";
 import { rejectText } from "./safe-from-text";
 import { createFormatterCache, formatKey } from "./formatter-cache";
-import { lazy, Suspense, use, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { use, useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type KeyboardEvent } from "react";
 import { useStore } from "zustand";
 import { CalendarIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -19,10 +19,40 @@ import { isComposingKey } from "../interaction/is-composing-key";
 import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { compareIsoDates } from "../sort-filter/builtin-compare";
+import { reportCallbackError } from "../store/write-ack";
 
 const IMPLIED_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
-// react-day-picker and date-fns load on the first calendar open, not with every grid
-const Calendar = lazy(() => import("./date-calendar"));
+type CalendarComponent = (typeof import("./date-calendar"))["default"];
+let loadedCalendar: CalendarComponent | null = null;
+let calendarLoad: Promise<unknown> | null = null;
+
+// react-day-picker and date-fns load on the first calendar open, not with every grid; a failed load reports and the next open loads again
+function loadCalendar(): Promise<unknown> {
+  return (calendarLoad ??= import("./date-calendar").then(
+    (module) => (loadedCalendar = module.default),
+    (error: unknown) => {
+      calendarLoad = null;
+      reportCallbackError("the calendar of the date editor failed to load:", error);
+    },
+  ));
+}
+
+/** The calendar once loaded; a busy placeholder while it loads, nothing after a failed load. */
+function LazyCalendar(props: ComponentProps<CalendarComponent>) {
+  // null while loading, false after a failed load
+  const [Calendar, setCalendar] = useState<CalendarComponent | null | false>(() => loadedCalendar);
+  useEffect(() => {
+    if (Calendar !== null) return;
+    let alive = true;
+    void loadCalendar().then(() => {
+      if (alive) setCalendar(() => loadedCalendar ?? false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [Calendar]);
+  return Calendar ? <Calendar {...props} /> : Calendar === null && <div aria-busy="true" className="h-72 w-64" />;
+}
 
 /** Calendar-validity probe for an ISO-shaped `yyyy-mm-dd`: UTC so no time-zone can shift a day; `setUTCFullYear` (unlike the `Date.UTC` constructor) maps 0-99 to themselves, so `0026-01-01` stays 0026. */
 function isRealIsoDate(iso: string): boolean {
@@ -311,23 +341,21 @@ function DateEditor({
           )}
         </div>
         {calendarOpen && (
-          <Suspense fallback={<div aria-busy="true" className="h-72 w-64" />}>
-            <Calendar
-              mode="single"
-              selected={selectedDay}
-              {...(selectedDay ? { defaultMonth: selectedDay } : {})}
-              disabled={outsideRange(options)}
-              onSelect={(date) => {
-                if (!date) return;
-                const day = localDateToIsoDatePart(date);
-                // a min or max that is no plain date disables no day, so the check of typed text decides here too
-                if (toIsoDatePart(day, options) === null) return;
-                // a rejected pick stays stashed in the grid, so a later Enter sends the shown text instead
-                touched.current = true;
-                commitValue(day, { dx: 0, dy: 0 });
-              }}
-            />
-          </Suspense>
+          <LazyCalendar
+            mode="single"
+            selected={selectedDay}
+            {...(selectedDay ? { defaultMonth: selectedDay } : {})}
+            disabled={outsideRange(options)}
+            onSelect={(date) => {
+              if (!date) return;
+              const day = localDateToIsoDatePart(date);
+              // a min or max that is no plain date disables no day, so the check of typed text decides here too
+              if (toIsoDatePart(day, options) === null) return;
+              // a rejected pick stays stashed in the grid, so a later Enter sends the shown text instead
+              touched.current = true;
+              commitValue(day, { dx: 0, dy: 0 });
+            }}
+          />
         )}
       </PopoverContent>
     </Popover>

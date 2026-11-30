@@ -204,6 +204,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the examples `data-grid-server-query-demo`, `data-grid-server-grouping-demo`, and `data-grid-server-pivot-demo`: if the in-browser database did not start, they showed the start text without end. They show the error, and they close the database when they unmount. The seed of `data-grid-server-query-demo-db` binds its values as a parameter.
 - Fixed the example `data-grid-announcements-demo`: next to a second grid, its "Last announcement" line showed the text of the first live region on the page. It reads `useDataGridLiveAnnouncement()` of its own grid.
 - Fixed the examples that lost edits or repeated ids: `data-grid-cursor-react-query-demo` and `data-grid-cursor-swr-demo` are read-only, because they store no edit; `data-grid-export-all-demo` saves edits to its fake server; and `data-grid-playground-demo` gives imported rows a random id.
+- Fixed the development warning of `data-grid-io` when an xlsx export of the loaded rows stops at the Excel sheet limit of 1,048,576 rows: it named `maxRows` as the cause. It names the Excel sheet limit.
+- Fixed an import route on a Drizzle factory of `data-grid-server-query`: the rows of `parseImportRows` hold dates as text, so an insert into a Drizzle `timestamp` or `date({ mode: "date" })` column threw. `query.parseImportRows(input, { context })` reads with the columns, `limits`, and `rowScope` of the factory: it gives each value in the form the ORM writes, keyed by field, and writes the `rowScope` values onto every row over any client value, as the inserts of `save` do. The standalone `parseImportRows` applies no `rowScope`.
+- Fixed the header row of a grid without column groups: it had no `aria-rowindex`, while the body rows count from 2. It carries `aria-rowindex="1"`.
+- Fixed the `date` editor when its calendar code failed to load: the editor broke on that open and on every later open. The editor keeps its input, the failure goes to `reportError`, and the next open of the calendar loads it again.
 
 ## 2.1.0 - 2026-11-23
 

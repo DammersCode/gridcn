@@ -115,7 +115,7 @@ describe("DataGrid without the data-grid-pinned-rows add-on", () => {
 describe("DataGrid row placement", () => {
   it("gives rows a window-relative gridRowStart in the canvas (viewRowIndex - windowStart + 1)", () => {
     render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} />);
-    const dataRows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex") !== null);
+    const dataRows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // window start is 0 for a 5-row dataset, so gridRowStart == viewRowIndex + 1 here
     const starts = dataRows.map((r) => r.style.gridRowStart);
     expect(starts).toEqual(["1", "2", "3", "4", "5"]);
@@ -123,7 +123,7 @@ describe("DataGrid row placement", () => {
 
   it("gives rows the correct aria-rowindex", () => {
     render(<DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} />);
-    const dataRows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex") !== null);
+    const dataRows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(dataRows.map((r) => r.getAttribute("aria-rowindex"))).toEqual(["2", "3", "4"]);
   });
 });
@@ -250,7 +250,7 @@ describe("DataGrid programmatic styling API", () => {
         getRowClassName={(row: Row) => (row.id === "0" ? "bg-red-500" : undefined)}
       />,
     );
-    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rows[0]!.className).toContain("bg-red-500");
     expect(rows[0]!.className).toContain("group/row"); // built-in class survives the merge
     expect(rows[1]!.className).not.toContain("bg-red-500");
@@ -267,7 +267,7 @@ describe("DataGrid programmatic styling API", () => {
       />
     );
     const { rerender } = render(grid("a"));
-    const rowClasses = () => screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex")).map((r) => r.className);
+    const rowClasses = () => screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index")).map((r) => r.className);
     expect(rowClasses().every((c) => c.includes("row-a"))).toBe(true);
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-a");
     rerender(grid("b"));
@@ -423,7 +423,7 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
       />,
     );
 
-    const dataRows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const dataRows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     const skeletonRow = dataRows[1]!;
     expect(skeletonRow.getAttribute("aria-busy")).toBe("true");
 
@@ -996,14 +996,14 @@ describe("DataGrid selection changes re-render only overlays + the two affected 
 
   it("selecting a different cell in the real DataGrid tree does not change already-rendered row DOM identity", () => {
     render(<DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} />);
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
 
     const grid = screen.getByRole("grid");
     fireEvent.keyDown(grid, { key: "ArrowDown" });
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // same DOM row elements are reused (React didn't remount them) — proxy for "rows didn't re-render"
     expect(rowsAfter.map((r) => r)).toEqual(rowsBefore.map((r) => r));
   });
@@ -1218,14 +1218,14 @@ describe("row prop identity survives a scroll that keeps the same rows in view",
     render(<DataGrid data={makeRows(10000)} columns={columns} getRowId={(r) => r.id} />);
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } }); // settle on a fixed window first
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
 
     // same scrollTop again: the row window ({start,end}) is unchanged, so renderedColumns/layout/
     // readOnly/rowMarkers passed to every DataGridRow are the same references as last render —
     // DataGridRow's memo must bail and React must reuse every existing row node.
     fireEvent.scroll(grid, { target: { scrollTop: 720 } });
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rowsAfter).toEqual(rowsBefore);
   });
 
@@ -1233,14 +1233,14 @@ describe("row prop identity survives a scroll that keeps the same rows in view",
     render(<DataGrid data={makeRows(10000)} columns={columns} getRowId={(r) => r.id} />);
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } });
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // row that was 2nd from the top (survives the coming shift, since only the top row scrolls out)
     const survivorAriaIndex = rowsBefore[1]!.getAttribute("aria-rowindex");
     const survivorGridRowStartBefore = rowsBefore[1]!.style.gridRowStart;
 
     fireEvent.scroll(grid, { target: { scrollTop: 720 + 36 } }); // exactly one row-height (rowHeight default 36)
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // the SAME row (by aria-rowindex, i.e. same underlying data row) is still the SAME DOM node —
     // not remounted — and its gridRowStart stays put (the grid origin trails the window).
     const survivorAfter = rowsAfter.find((r) => r.getAttribute("aria-rowindex") === survivorAriaIndex)!;
@@ -1405,11 +1405,11 @@ describe("DataGridCell memo prop-stability audit", () => {
     );
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } }); // settle on a fixed window first
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
 
     fireEvent.scroll(grid, { target: { scrollTop: 720 } }); // identical window: {start,end} unchanged
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rowsAfter).toEqual(rowsBefore);
   });
 
@@ -1428,7 +1428,7 @@ describe("DataGridCell memo prop-stability audit", () => {
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } });
     rerender(<TestGrid n={1} />);
-    const cell = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"))[0]!;
+    const cell = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"))[0]!;
     expect(cell.className).toContain("render-1");
   });
 
@@ -1442,7 +1442,7 @@ describe("DataGridCell memo prop-stability audit", () => {
         getCellClassName={() => "cell-class"}
       />,
     );
-    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rows[0]!.className).toContain("row-0");
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-class");
   });
@@ -1468,7 +1468,7 @@ describe("DataGridCell memo prop-stability audit", () => {
     rerender(<TestGrid tick={1} />);
     expect(renderCell.mock.calls.length).toBe(before);
     rerender(<TestGrid tick={2} mark="changed" />);
-    const row = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"))[0]!;
+    const row = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"))[0]!;
     expect(row.className).toContain("row-changed");
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-changed");
   });

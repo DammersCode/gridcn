@@ -182,7 +182,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
 
   if (headerRows.length === 0) {
     return (
-      <div role="row" style={layerStyle} className={className} data-grid-header-layer="">
+      <div role="row" aria-rowindex={1} style={layerStyle} className={className} data-grid-header-layer="">
         {marker}
         {renderedColumns.map((rendered) => renderLeaf(rendered, 1))}
         {indicator}
