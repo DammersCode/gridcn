@@ -89,7 +89,7 @@ export type DataWriteContext = {
   /** Dev-warns at most once per grid that a write reached controlled `data` with no `onDataChange` or `onSave`. */
   warnedUnreceivedWrite: boolean;
   /** `onDataChange` calls waiting for the outermost write to return; see {@link writeThenEmit}. */
-  pendingEmits: (() => unknown)[];
+  pendingEmits: Emit[];
   /** How many {@link writeThenEmit} writes are running, nested through store subscribers. */
   writeDepth: number;
   /** The grid's imperative handle, handed to plugin `onDataChange` observers; set at store creation, before any write can run. */
@@ -156,7 +156,7 @@ export function writeThenEmit(
   const onSave = change.source === "rollback" || change.source === "stream" || change.source === "id-swap" ? undefined : s.onSave;
   const observers = s.plugins.observers;
   const pluginApi = ctx.pluginApi;
-  ctx.pendingEmits.push(() => {
+  ctx.pendingEmits.push(["onSave", () => {
     callIsolated("onDataChange threw:", () => onDataChange?.(next, change));
     if (onSave) {
       const controller = new AbortController();
@@ -171,7 +171,7 @@ export function writeThenEmit(
       const observerCtx = { api: pluginApi };
       for (const observer of observers) callIsolated("a plugin onDataChange observer threw; the change was applied and the remaining observers still run", () => observer(next, change, observerCtx));
     }
-  });
+  }]);
   ctx.writeDepth += 1;
   try {
     write();
@@ -195,15 +195,18 @@ const STREAM_REJECTION_SCAN_LIMIT = 16;
 /** Sources only a user gesture writes; a server hold refuses them, while the sources of consumer writes pass. */
 const HELD_GESTURE_SOURCES: ReadonlySet<DataChange<unknown>["source"]> = new Set(["paste", "fill", "cut", "delete", "replace", "row-operation", "history", "import"]);
 
+/** A consumer callback call and the callback name its throw is reported under. */
+export type Emit = [label: string, emit: () => unknown];
+
 /** Queues `emits` behind the pending emits; runs the queue at once when no store write is in progress. */
-export function emitAfterWrites(ctx: DataWriteContext, ...emits: (() => unknown)[]): void {
+export function emitAfterWrites(ctx: DataWriteContext, ...emits: Emit[]): void {
   ctx.pendingEmits.push(...emits);
   if (ctx.writeDepth === 0) flushEmits(ctx);
 }
 
 /** Delivers every queued emit even when one throws; a throw goes to `reportCallbackError`. */
 function flushEmits(ctx: DataWriteContext): void {
-  for (let emit = ctx.pendingEmits.shift(); emit; emit = ctx.pendingEmits.shift()) callIsolated("a callback threw:", emit);
+  for (let next = ctx.pendingEmits.shift(); next; next = ctx.pendingEmits.shift()) callIsolated(`${next[0]} threw:`, next[1]);
 }
 
 /**
@@ -412,7 +415,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         return { rowId, columnId, viewRowIndex: viewRowIndex ?? -1, value, message };
       }),
     };
-    emitAfterWrites(ctx, () => onValidationError(event));
+    emitAfterWrites(ctx, ["onValidationError", () => onValidationError(event)]);
   };
 
   /** Reports the cells a caller's validator refused through `onValidationError`, queued behind the write's `onDataChange`. */
@@ -421,7 +424,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const s = get();
     const onValidationError = s.onValidationError;
     if (!onValidationError || s.readOnly) return;
-    emitAfterWrites(ctx, () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: [...rejected] }));
+    emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: [...rejected] })]);
   };
 
   type HeldBulk = { run: GateRun | null; generation: number };
@@ -1080,7 +1083,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const restoreSelection = stale ? {} : { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
       if ("error" in result) {
         set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
-        emitAfterWrites(ctx, () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" }));
+        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" })]);
         return;
       }
       if ("noop" in result) {
@@ -1093,7 +1096,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
             ...(result.warnings ? { cellErrors: mergeCellErrors(s.cellErrors, result.warnings) } : {}),
           }),
         );
-        emitAfterWrites(ctx, () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" }));
+        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" })]);
         return;
       }
       ctx.rowIndexCache.rebase(result.data);
@@ -1113,7 +1116,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           }),
         );
         // Queued inside the write, so a throwing onDataChange cannot drop it.
-        emitAfterWrites(ctx, () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" }));
+        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" })]);
       });
   };
 

@@ -108,6 +108,18 @@ describe("consumer callbacks of the view actions", () => {
     expect(() => act(() => state().actions.setColumnWidth("n", 240))).not.toThrow();
     expect(state().columnWidths["n"]).toBe(240);
   });
+
+  it.each([
+    ["onSortChange", (s: DataGridStoreState) => s.actions.setSorts([{ columnId: "n", direction: "desc" }])],
+    ["onFilterChange", (s: DataGridStoreState) => s.actions.setFilters([{ columnId: "n", operator: "equals", value: "4" }])],
+    ["onSearchTextChange", (s: DataGridStoreState) => s.actions.setSearch("5")],
+    ["onColumnLayoutChange", (s: DataGridStoreState) => s.actions.setColumnWidth("n", 240)],
+    ["onPageChange", (s: DataGridStoreState) => s.actions.setPage(2)],
+  ] as const)("a throwing %s is reported under its own name", (name, act_) => {
+    const state = mount({ defaultPageSize: 3, [name]: boom });
+    act(() => act_(state()));
+    expect(console.error).toHaveBeenCalledWith(`[data-grid] ${name} threw:`, expect.any(Error));
+  });
 });
 
 describe("consumer callbacks of store listeners", () => {
