@@ -61,7 +61,7 @@ The search reads each cell as its search text. That is the `toSearchText` of its
 
 `actions.setSearch(text, { matchCase, wholeCell })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal the text. Both default to `false` and stay set across later searches. The [find and replace](/docs/sort-filter-search/find-replace) panel sets them.
 
-Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1000+`, for example `3/1000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
+Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1,000+` in the grid `locale`, for example `3/1,000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
 
 ## Navigate matches
 

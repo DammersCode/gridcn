@@ -186,7 +186,7 @@ describe("DataGridSearch", () => {
     await renderGrid(bigRows);
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("needle");
-    await expect.element(page.getByText("1/1000+")).toBeInTheDocument();
+    await expect.element(page.getByText("1/1,000+")).toBeInTheDocument();
   });
 
   it("at 100k rows, typing a common term never remounts the rendered row window", async () => {
@@ -203,7 +203,7 @@ describe("DataGridSearch", () => {
 
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("user");
-    await expect.element(page.getByText("1/1000+")).toBeInTheDocument();
+    await expect.element(page.getByText("1/1,000+")).toBeInTheDocument();
 
     // same DOM node set (by reference) — the row window was never rebuilt, only highlight attrs changed.
     // toEqual on DOM nodes compares attributes, not identity, so assert reference equality per element.
