@@ -5,15 +5,18 @@ import type { DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 function hasHole(data: readonly unknown[]): boolean {
+  // drops the loop from a production build, where no call remains but the function stays
+  if (process.env.NODE_ENV === "production") return false;
   for (let i = 0; i < data.length; i++) if (data[i] === undefined) return true;
   return false;
 }
 
 /** Warns once per store when a client sort or filter changes while `data` holds unloaded rows or fewer rows than `totalRowCount`. */
 export function watchClientViewOverHoles(store: StoreApi<DataGridStoreState>): () => void {
+  if (process.env.NODE_ENV === "production") return () => {};
   let warned = false;
   return store.subscribe((state, prev) => {
-    if (warned || process.env.NODE_ENV === "production") return;
+    if (warned) return;
     const sortChanged = state.sortMode !== "server" && state.sortState !== prev.sortState;
     const filterChanged = state.filterMode !== "server" && (state.filterState !== prev.filterState || state.filterJoin !== prev.filterJoin);
     if (!sortChanged && !filterChanged) return;

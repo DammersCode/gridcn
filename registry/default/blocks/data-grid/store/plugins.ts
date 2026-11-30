@@ -259,8 +259,8 @@ export function mergePluginKeymaps(
       if (takesSearchKey && merged.focusSearch) {
         const keptSignatures = new Set(kept.map((binding) => bindingSignature(binding)));
         const searchKeys = merged.focusSearch.filter((binding) => !keptSignatures.has(bindingSignature(binding)));
-        if (searchKeys.length < merged.focusSearch.length && plugin.name !== FIND_REPLACE_PLUGIN) {
-          if (process.env.NODE_ENV !== "production") warn(
+        if (process.env.NODE_ENV !== "production" && searchKeys.length < merged.focusSearch.length && plugin.name !== FIND_REPLACE_PLUGIN) {
+          warn(
             `keymap-search:${plugin.name}:${name}`,
             `plugin "${plugin.name}"'s binding for "${name}" takes the focusSearch key, so the key no longer focuses the toolbar search; set keymap.focusSearch to keep a search key or to [] to hand the key over`,
           );
