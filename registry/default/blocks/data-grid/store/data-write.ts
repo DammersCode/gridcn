@@ -49,7 +49,7 @@ import { markChangedRows } from "./changed-rows";
 import { nextAnnouncement } from "./announcements";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
-import { dataIndexAt, rowAtViewRow, viewEntryAt } from "./view-rows";
+import { dataIndexAt, recordKeyAt, rowAtViewRow, viewEntryAt, viewRowOfGroupId } from "./view-rows";
 import type { CarryRowsInput } from "./view-follow";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -265,10 +265,15 @@ export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unkno
   };
 }
 
+/** Whether view rows differ from data indices: paging, groups, a tree, a sort, or a filter. */
+function viewReordersRows(s: DataGridStoreState): boolean {
+  return s.pageSize !== null || s.groupLayout !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0;
+}
+
 /**
- * After a write that moves rows (an insert or duplicate under a sort, a filter, or paging, and every
- * row-moving `commitChange`), follow the active row by identity and collapse the range onto it; the
- * cursor clears when its row is gone. The row channel follows its records.
+ * After a write that moves rows (an insert or duplicate under a sort, a filter, groups, or paging, and every
+ * row-moving `commitChange`), follow the active row or group by identity and collapse the range onto it;
+ * the cursor clears when its row is gone. The row channel follows its records.
  */
 export function followActiveRow(s: DataGridStoreState, nextData: readonly unknown[], viewIndex: readonly number[]): Pick<DataGridStoreState, "selection" | "activeCell"> {
   const checked = s.selection.rows;
@@ -285,8 +290,10 @@ export function followActiveRow(s: DataGridStoreState, nextData: readonly unknow
     });
     rows = remapRowChannel(checked, s.viewIndex, viewIndex, (prevDataRow) => nextIndexOf.get(s.data[prevDataRow]));
   }
-  const activeRecord = s.activeCell ? rowAtViewRow(s, s.activeCell.row) : undefined;
-  const row = activeRecord === undefined ? -1 : viewIndex.indexOf(nextData.indexOf(activeRecord));
+  const activeKey = s.activeCell ? recordKeyAt(s.viewIndex, s.activeCell.row) : undefined;
+  const activeRecord = typeof activeKey === "number" ? s.data[activeKey] : undefined;
+  const nextDataRow = activeRecord === undefined ? -1 : nextData.indexOf(activeRecord);
+  const row = typeof activeKey === "string" ? viewRowOfGroupId(viewIndex, activeKey) : nextDataRow === -1 ? -1 : viewIndex.indexOf(nextDataRow);
   if (!s.activeCell || row === -1) return { selection: { ...emptySelection(), rows }, activeCell: null };
   const cell = { col: s.activeCell.col, row };
   return { selection: { ...emptySelection(), rows, current: { cell, range: rectFromCorners(cell, cell), rangeStack: [] } }, activeCell: cell };
@@ -392,7 +399,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (ctx.reshape) ctx.reshape("urgent");
       else stale = clearStaleRows(ctx);
     }
-    if (s.pageSize === null && s.groupLayout === null && !treeViewActive(s) && viewSorts(s.sortMode, s.sortState).length === 0 && viewFilters(s.filterMode, s.filterState, s.filterJoin).length === 0) {
+    if (!viewReordersRows(s)) {
       resetDeferredRows(ctx);
       set({ viewStale: stale.staleRowIds.size > 0, staleRowIds: stale.staleRowIds });
       return;
@@ -615,7 +622,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const view = rebuildRowOpView(s, batch.nextData);
     const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
     // In a tree a row below an open parent lands after its subtree, so the rows follow by id.
-    if (s.pageSize !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+    if (viewReordersRows(s)) {
       const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
       pruneRowValidationKeys(batch.nextData, s.getRowId);
       writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
@@ -649,7 +656,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     ctx.lastEmittedData = batch.nextData;
     const view = rebuildRowOpView(s, batch.nextData);
     const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    if (s.pageSize !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+    if (viewReordersRows(s)) {
       const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
       pruneRowValidationKeys(batch.nextData, s.getRowId);
       writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
@@ -760,8 +767,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (process.env.NODE_ENV !== "production") warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field.");
       return "view-ordered";
     }
-    if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
-      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
+    if (s.groupLayout !== null || s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort, filter, or groupBy is active (the view order is owned by them)");
       return "view-ordered";
     }
     return null;
