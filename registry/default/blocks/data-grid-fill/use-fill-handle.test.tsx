@@ -131,6 +131,17 @@ describe("buildFillWrites", () => {
     ]);
   });
 
+  it.each([{ decimals: 0 }, undefined])("fills a large integer rightward into another number column exactly (options %o)", (options) => {
+    type Wide = { id: string; a: number | null; b: number | null };
+    const wideColumns: readonly ColumnDef<Wide, unknown>[] = [
+      { id: "a", header: "A", accessorKey: "a", type: "number", options },
+      { id: "b", header: "B", accessorKey: "b", type: "number", options },
+    ];
+    const s = fakeState({ data: [{ id: "1", a: 9007199254740991, b: null }], columns: wideColumns, visibleColumns: wideColumns });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 1, height: 1 }, { x: 1, y: 0, width: 1, height: 1 });
+    expect(syncResolution(resolution).writes).toEqual([{ viewRowIndex: 0, columnId: "b", value: 9007199254740991 }]);
+  });
+
   it("forceCopy (Alt-drag) tiles the source instead of extrapolating a series", () => {
     const s = fakeState();
     const source: GridRect = { x: 1, y: 0, width: 1, height: 2 };

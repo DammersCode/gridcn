@@ -94,9 +94,10 @@ function cellText(s: DataGridReadState, viewRow: number, colIndex: number): stri
   if (!cellType) return "";
   // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
   const value = getCellValue<unknown, typeof column>(row, column);
-  if (cellType.toText !== numberCellType.toText) return cellType.toText(value, column.options);
-  // a series continues the stored numbers at Excel's 15 digits, not the text rounded to `decimals`; `fromText` rounds each result again
-  return typeof value === "number" && Number.isFinite(value) ? String(Number(value.toPrecision(15))) : cellType.toText(value, undefined);
+  const decimals = (column.options as { decimals?: unknown } | undefined)?.decimals;
+  if (cellType.toText !== numberCellType.toText || decimals === undefined || typeof value !== "number" || !Number.isFinite(value)) return cellType.toText(value, column.options);
+  // the stored number, not the text rounded to `decimals`; 15 digits drop float noise such as 0.1 + 0.2, and `fromText` rounds each result again
+  return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(15)));
 }
 
 /** The source cell the plain copy puts at strip cell (`row`, `col`): its column and stored value. */
