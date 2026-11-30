@@ -22,7 +22,7 @@ The layers run from the least effort to the most:
 This CSS underlines the cells that match the quick search:
 
 ```css
-[role="grid"] [data-search-match] {
+:is([role="grid"], [role="treegrid"]) [data-search-match] {
   text-decoration: underline;
 }
 ```

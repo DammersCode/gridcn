@@ -81,7 +81,7 @@ The [nuqs adapter docs](https://nuqs.dev/docs/adapters) list the adapters for ot
 
 ## Keys and prefix [#prefix]
 
-The add-on writes the keys `sort`, `group`, `filter`, `q`, `cols`, `hide`, `widths`, and `pins`. `prefix` namespaces them, so several grids can share one page. `<DataGridUrlState prefix="orders" />` writes `orders_sort`, `orders_filter`, and `orders_q`.
+The add-on writes the keys `sort`, `group`, `filter`, `join`, `q`, `cols`, `hide`, `widths`, and `pins`. `prefix` namespaces them, so several grids can share one page. `<DataGridUrlState prefix="orders" spec={["sort", "filter", "search"]} />` writes `orders_sort`, `orders_filter`, and `orders_q`.
 
 A filter group is a segment `[or` or `[and` (`[notor` or `[notand` when negated), then its rows, then a `]` segment:
 
