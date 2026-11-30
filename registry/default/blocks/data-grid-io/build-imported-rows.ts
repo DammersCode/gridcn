@@ -258,7 +258,7 @@ function finishSmallImport<TData>(
 const READS_STORED_DATE = Symbol.for("gridcn.reads-stored-date");
 
 /** The text a cell type reads for a stored workbook date, whose UTC fields hold the wall time of the sheet. */
-function storedDateText(cellType: CellType<unknown, unknown, unknown>, date: Date): string | undefined {
+function storedDateText(cellType: { fromText: unknown }, date: Date): string | undefined {
   if (cellType.fromText === dateCellType.fromText) return date.toISOString().slice(0, 10);
   return (cellType as { [READS_STORED_DATE]?: unknown })[READS_STORED_DATE] === true ? date.toISOString().slice(0, 23) : undefined;
 }
