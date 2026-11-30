@@ -3,13 +3,13 @@ export const MAX_URL_PAGE = 1_000_000;
 
 /**
  * URL encoding for the 1-based `page` number: the plain decimal string, omitted entirely when
- * `page` is 1 (the default), matching `join`'s omit-at-default convention.
+ * `page` is 1 (the default), matching `join`'s omit-at-default convention. A page past {@link MAX_URL_PAGE} writes `MAX_URL_PAGE`.
  *
  * @example serializePage(1) // => "" (the default; omitted from the URL)
  * @example serializePage(3) // => "3"
  */
 export function serializePage(page: number): string {
-  return page <= 1 ? "" : String(page);
+  return page <= 1 ? "" : String(Math.min(page, MAX_URL_PAGE));
 }
 
 /**
