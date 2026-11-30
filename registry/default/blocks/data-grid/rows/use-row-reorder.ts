@@ -76,7 +76,7 @@ export function useRowReorder(args: {
   /** The grid's scroll element, for edge auto-scroll; null before the root mounts. */
   getScrollElement: () => HTMLElement | null;
   /** A value that changes when the view rows change; a drop after a change is cancelled, as the armed rows point at other records. */
-  viewVersion?: () => unknown;
+  viewVersion?: (() => unknown) | undefined;
 }): RowReorderHandlers {
   const { enabled } = args;
   const argsRef = useRef(args);

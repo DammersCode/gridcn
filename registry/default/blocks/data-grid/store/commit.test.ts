@@ -137,7 +137,7 @@ describe("computeCellPatchBatch", () => {
 
   it("runs validateMany for a cell after an earlier patch to the same row", () => {
     const cols = manyColumns((cells) => cells.map((cell) => (cell.value === 99 ? "taken" : null)));
-    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() });
+    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() } as unknown as Partial<DataGridStoreState>);
     const batch = computeCellPatchBatch(s, [
       { rowId: "1", columnId: "name", value: "Dana" },
       { rowId: "1", columnId: "age", value: 99 },
@@ -147,7 +147,7 @@ describe("computeCellPatchBatch", () => {
 
   it("gives validateMany only loaded rows, so an unknown row id cannot reject the other cells", () => {
     const cols = manyColumns((cells) => cells.map((cell) => (cell.row.id === "none" ? "no" : null)));
-    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() });
+    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() } as unknown as Partial<DataGridStoreState>);
     const batch = computeCellPatchBatch(s, [
       { rowId: "ghost", columnId: "age", value: 1 },
       { rowId: "1", columnId: "age", value: 2 },

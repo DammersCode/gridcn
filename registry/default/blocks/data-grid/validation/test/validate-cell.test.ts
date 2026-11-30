@@ -11,6 +11,7 @@ function mockSchema<TValue>(
 
 describe("runValidatePending with a thenable schema answer", () => {
   it("waits for a thenable that is not a native Promise", async () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- a schema library that answers with its own thenable
     const thenable = { then: (resolve: (result: { value: unknown }) => void) => resolve({ value: "parsed" }) };
     const pending = runValidatePending(mockSchema(() => thenable as never), "raw", {});
     expect(pending).toBeInstanceOf(Promise);
