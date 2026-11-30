@@ -225,7 +225,8 @@ export const selectCellType: CellType<unknown, string | null, GridCellTypes["sel
   fromText: (text, options) => {
     const trimmed = text.trim();
     if (trimmed === "") return null;
-    const choice = findChoice(options?.choices, trimmed);
+    // copy writes a value with outer spaces as it is when its label reads as another choice
+    const choice = (options?.choices && choiceIndex(resolveSelectChoices(options.choices)).byValue.get(text)) ?? findChoice(options?.choices, trimmed);
     if (!choice) throw new UnparseableTextError("not a choice");
     return choice.value;
   },
