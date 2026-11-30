@@ -235,7 +235,7 @@ export function tileToSelection(cells: string[][], height: number, width: number
   const tiledHeight = whole || cells.length === 1 ? Math.max(height, cells.length) : cells.length;
   if (tiledWidth === blockWidth && tiledHeight === cells.length) return cells;
   const rows = tiledWidth === blockWidth ? cells : cells.map((row) => Array.from({ length: tiledWidth }, (_, c) => row[c % blockWidth]!));
-  const cappedHeight = Math.min(tiledHeight, Math.max(cells.length, Math.floor(MAX_PASTE_CELLS / Math.max(1, tiledWidth))));
+  const cappedHeight = Math.min(tiledHeight, Math.max(cells.length, Math.floor(MAX_PASTE_CELLS / tiledWidth)));
   return Array.from({ length: cappedHeight }, (_, r) => rows[r % rows.length]!);
 }
 

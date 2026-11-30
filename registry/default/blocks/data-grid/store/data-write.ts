@@ -422,8 +422,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const s = get();
     const onValidationError = s.onValidationError;
     if (!onValidationError || s.readOnly) return;
-    const unreadable = s.labels.grid.editorTextRejected;
-    const shown = rejected.map((cell) => (cell.message === UNPARSEABLE_MESSAGE ? { ...cell, message: unreadable } : cell));
+    const shown = rejected.map((cell) => (cell.message === UNPARSEABLE_MESSAGE ? { ...cell, message: s.labels.grid.editorTextRejected } : cell));
     emitAfterWrites(ctx, () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown }));
   };
 
