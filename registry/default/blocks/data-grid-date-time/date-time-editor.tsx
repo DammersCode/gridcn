@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, deepMergeLabels, isComposingKey, reportCallbackError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, deepMergeLabels, GRID_ROLE_SELECTOR, isComposingKey, reportCallbackError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad } from "./zoned-time";
 
@@ -76,7 +76,7 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
 function focusIsFree(anchor: Element | null): boolean {
   const holder = anchor?.ownerDocument.activeElement ?? document.activeElement;
   if (!holder || holder === holder.ownerDocument.body) return true;
-  return holder === anchor?.closest('[role="grid"]') || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
+  return holder === anchor?.closest(GRID_ROLE_SELECTOR) || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
 }
 
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
