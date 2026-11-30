@@ -11,6 +11,7 @@ export type GridErrorCode =
   | "views-load-failed"
   | "views-save-failed"
   | "comments-load-failed"
+  | "comments-save-failed"
   | "lookup-load-failed"
   | "import-failed"
   | "export-failed"
