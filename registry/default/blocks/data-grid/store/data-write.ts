@@ -770,8 +770,12 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (process.env.NODE_ENV !== "production") warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field.");
       return "view-ordered";
     }
-    if (s.groupLayout !== null || s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
-      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort, filter, or groupBy is active (the view order is owned by them)");
+    if (s.groupLayout !== null) {
+      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder groups", "reorderRows is a no-op while groupBy groups the rows (the groups own the view order)");
+      return "view-ordered";
+    }
+    if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
       return "view-ordered";
     }
     return null;
