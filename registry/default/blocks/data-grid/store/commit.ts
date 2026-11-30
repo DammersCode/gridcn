@@ -646,19 +646,14 @@ export function computeDuplicateBatch(
   const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
   if (uniqueAscending.length === 0) return null;
 
+  const landing = uniqueAscending.filter((index) => s.data[index] !== undefined && copies.get(index) !== undefined);
   const nextData = s.data.slice();
-  const opsByIndex = new Map<number, DataOp<unknown>>();
-  for (let i = uniqueAscending.length - 1; i >= 0; i--) {
-    const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
-    const sourceRow = s.data[sourceIndex];
-    if (sourceRow === undefined) continue;
-    const insertAt = sourceIndex + 1;
-    const finalIndex = insertAt + i;
+  for (let i = landing.length - 1; i >= 0; i--) nextData.splice(landing[i]! + 1, 0, copies.get(landing[i]!));
+  // Each copy lands after its source, shifted by the copies of the sources above it.
+  const ops = landing.map<DataOp<unknown>>((sourceIndex, i) => {
     const copy = copies.get(sourceIndex);
-    if (copy === undefined) continue;
-    nextData.splice(insertAt, 0, copy);
-    opsByIndex.set(sourceIndex, { type: "insert", rowId: s.getRowId(copy, finalIndex), row: copy, index: finalIndex });
-  }
-  const ops = uniqueAscending.map((index) => opsByIndex.get(index)).filter((op): op is DataOp<unknown> => op != null);
+    const index = sourceIndex + 1 + i;
+    return { type: "insert", rowId: s.getRowId(copy, index), row: copy, index };
+  });
   return { nextData, ops };
 }

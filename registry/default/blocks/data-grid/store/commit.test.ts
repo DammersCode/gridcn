@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
-import { checkDevGuardrails, computeCellPatchBatch, computeInsertRowsBatch, computeRowEditsBatch } from "./commit";
+import { checkDevGuardrails, computeCellPatchBatch, computeDuplicateBatch, computeInsertRowsBatch, computeRowEditsBatch } from "./commit";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 
 type Row = { id: string; name: string; age: number; locked: string };
@@ -107,6 +107,16 @@ describe("computeRowEditsBatch", () => {
       { viewRowIndex: 0, columnId: "name", value: "second" },
     ]);
     expect(batch?.ops[0]).toMatchObject({ cells: [{ columnId: "name", value: "second", prev: null }] });
+  });
+});
+
+describe("computeDuplicateBatch", () => {
+  it("puts each insert op at its copy's index when an earlier source gets no copy", () => {
+    const s = fakeState({ duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+    const copy = { id: "3-copy", name: "Bob", age: 40, locked: "orig" };
+    const batch = computeDuplicateBatch(s, [0, 2], new Map<number, unknown>([[0, undefined], [2, copy]]));
+    expect(batch?.nextData.indexOf(copy)).toBe(3);
+    expect(batch?.ops).toEqual([{ type: "insert", rowId: "3-copy", row: copy, index: 3 }]);
   });
 });
 

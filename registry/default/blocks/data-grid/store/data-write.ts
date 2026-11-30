@@ -668,7 +668,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return;
     }
     // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
-    const uniqueAscendingViewRows = Array.from(new Set(viewRowIndexes)).sort((a, b) => a - b);
+    const copied = viewRowIndexes.filter((viewRow) => copies.get(dataIndexAt(s, viewRow) ?? -1) !== undefined);
+    const uniqueAscendingViewRows = Array.from(new Set(copied)).sort((a, b) => a - b);
     let selection = s.selection;
     let activeCell = s.activeCell;
     uniqueAscendingViewRows.forEach((viewRow, i) => {
