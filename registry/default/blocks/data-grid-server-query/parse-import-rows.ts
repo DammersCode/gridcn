@@ -137,6 +137,7 @@ export function syncNativeValue(nativeValue: NativeValue): NativeValue {
  * The bounds apply before any value is read: `maxImportRows` rows, only mapped columns that are not `serverOnly`,
  * values within `maxValueLength` and `maxNumberLength`. A request outside the bounds throws a `QueryError`.
  * A value that does not fit its column kind is a refusal, not an error: the row stays out of `rows` and `rejected` names the cell.
+ * `rows` keep the primary key the client sent, for a natural key or a client-made id; drop it before an insert into a key the database assigns.
  * It applies no `rowScope`; an import route on a factory with `rowScope` calls the factory's `parseImportRows` with the call `context`.
  */
 export function parseImportRows(input: unknown, options: ParseImportRowsOptions): ParsedImportRows {
@@ -146,16 +147,17 @@ export function parseImportRows(input: unknown, options: ParseImportRowsOptions)
 /** What the factory's `parseImportRows` writes: each value through the executor's `nativeValue`, and the `rowScope` values. */
 export type ImportWrite = { nativeValue?: NativeValue | undefined; scope: readonly { column: PlanColumn; value: unknown }[] };
 
-/** {@link parseImportRows}; with `write`, `rows` are keyed by field like the inserts of `validateChange`, and a scoped field takes the scope value and skips the client value. */
+/** {@link parseImportRows}; with `write`, `rows` are keyed by field like the inserts of `validateChange`: the client's primary key is skipped, and a scoped field takes the scope value. */
 export function readImportRows(input: unknown, options: ParseImportRowsOptions, write?: ImportWrite): ParsedImportRows {
   const native = write?.nativeValue && syncNativeValue(write.nativeValue);
-  // By field: an alias id of a scoped column must not decide the scoped value.
-  const fixedFields = new Set(write?.scope.map((entry) => entry.column.field));
+  const limits = resolveLimits(options.limits);
+  const { byId } = mapOf(options.columns);
+  const key = write && [...byId.values()].find((column) => column.primaryKey);
+  // By field: an alias id must not write the key or decide the scoped value.
+  const fixedFields = new Set([...(key ? [key.field] : []), ...(write?.scope.map((entry) => entry.column.field) ?? [])]);
   // A plain assignment to `__proto__` sets the prototype instead of the mapped column's key.
   const put = (target: Raw, column: PlanColumn, value: unknown) =>
     Object.defineProperty(target, write ? column.field : column.id, { value: native ? native(column, value) : value, enumerable: true, writable: true, configurable: true });
-  const limits = resolveLimits(options.limits);
-  const { byId } = mapOf(options.columns);
   if (!isRecord(input) || !Array.isArray(input["rows"])) throw new QueryError("invalid-request", ["rows"]);
   const source: unknown[] = input["rows"];
   if (source.length > limits.maxImportRows) throw new QueryError("limit-exceeded", ["rows"]);

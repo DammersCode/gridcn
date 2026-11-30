@@ -181,7 +181,8 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
   /**
    * `parseImportRows` with the factory's columns, `limits`, and `rowScope`, for an import route. `rows` are keyed by field like the
    * inserts of `validateChange`, hold each value in the form the ORM writes (a `Date` for a Drizzle `timestamp` column), and carry
-   * the `rowScope` values; a client value for a scoped field, or for an alias id of it, is skipped. With `rowScope`, a call without `context` throws.
+   * the `rowScope` values. A client value for the primary key or a scoped field, or for an alias id of either, is skipped, so the
+   * database assigns the key. With `rowScope`, a call without `context` throws.
    */
   parseImportRows(input: unknown, ...opts: CallArgs<TContext>): ParsedImportRows;
   capabilities: AdapterCapabilities;
