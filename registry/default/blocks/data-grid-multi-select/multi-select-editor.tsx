@@ -57,11 +57,16 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     if (!pending) setDraft((current) => (current.includes(entry) ? current.filter((v) => v !== entry) : canonicalValues([...current, entry], options)));
   };
 
+  // once a list went to the grid, a bare commit would send that list again, so every later finish sends the shown draft
+  const sent = useRef(false);
   const finish = (movement: { dx: number; dy: number }) => {
     if (!committed.tryCommit()) return;
     // the opening list again, also after a check and an uncheck, writes nothing, so a write of the app during the edit stays
-    if (draft.length === opening.length && draft.every((entry) => opening.includes(entry))) commit(movement);
-    else commitValue(draft, movement);
+    if (!sent.current && draft.length === opening.length && draft.every((entry) => opening.includes(entry))) commit(movement);
+    else {
+      sent.current = true;
+      commitValue(draft, movement);
+    }
   };
 
   // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel

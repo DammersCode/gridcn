@@ -51,6 +51,23 @@ describe("date editor", () => {
     expect(changes).toHaveLength(0);
   });
 
+  it("never sends a rejected calendar day again on Enter", async () => {
+    let attempts = 0;
+    // refuses the first commit only, so a resend of the rejected day would land
+    const validate = () => (++attempts === 1 ? "not yet" : null);
+    const checked = defineColumns<Row>()([{ id: "joined", header: "Joined", accessorKey: "joined", type: "date", width: 200, validate }] as const);
+    const changes: (readonly Row[])[] = [];
+    await startEdit(checked, (rows) => changes.push(rows));
+    const day = (n: string) => [...(editor()?.querySelectorAll<HTMLButtonElement>("[data-slot='calendar'] td:not([data-outside]) button") ?? [])].find((button) => button.textContent === n);
+    await expect.poll(() => day("15")).toBeDefined();
+    await userEvent.click(day("15")!);
+    await expect.poll(() => attempts).toBe(1);
+    await userEvent.click(inputOf()!);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(editor).toBeNull();
+    expect(changes.map((rows) => rows[0]!.joined)).not.toContain("2026-11-15");
+  });
+
   it("keeps the typed draft and the editor on Shift+Tab and then Tab", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit(columns, (rows) => changes.push(rows));

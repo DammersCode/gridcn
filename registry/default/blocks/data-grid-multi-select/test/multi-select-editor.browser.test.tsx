@@ -250,6 +250,25 @@ describe("multiSelect editor", () => {
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
+  it("never sends a rejected list again after the user removed the entry", async () => {
+    const onDataChange = vi.fn();
+    let attempts = 0;
+    // refuses the first commit only, so a resend of the rejected list would land
+    const validate = () => (++attempts === 1 ? "pick one" : null);
+    const checked: readonly ColumnDef<Row, unknown>[] = [columns[0]!, { ...columns[1]!, validate } as ColumnDef<Row, unknown>];
+    await render(<div style={{ width: 420, height: 300 }}><DataGrid data={[{ id: "r1", name: "one", tags: ["Bug"] }]} columns={checked} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} /></div>);
+    await openEditor();
+    await userEvent.click(option("UI"));
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(() => attempts).toBe(1);
+    expect(combobox()).not.toBeNull();
+    await userEvent.click(option("UI"));
+    combobox()!.focus();
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(combobox).toBeNull();
+    expect(onDataChange.mock.calls.map((call) => (call[0] as Row[])[0]!.tags)).not.toContainEqual(["Bug", "ui"]);
+  });
+
   it("axe finds no violation in the page while the editor is open on an empty cell", async () => {
     await setup();
     await openEditor(2);
