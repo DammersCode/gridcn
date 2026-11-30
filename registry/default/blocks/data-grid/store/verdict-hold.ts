@@ -34,10 +34,13 @@ export function createVerdictHold(gates: GateTracker, get: () => DataGridStoreSt
       const key = cellErrorKey(cell.rowId, cell.columnId);
       const mine = ++token;
       newestByCell.set(key, mine);
+      const drop = () => {
+        if (newestByCell.get(key) === mine) newestByCell.delete(key);
+      };
       return hold(pending, () => newestByCell.get(key) !== mine, (verdict) => {
-        newestByCell.delete(key);
+        drop();
         return apply(verdict);
-      });
+      }).finally(drop);
     },
     /** Drops the held answer of `cell`: a write that needed no wait replaced it. */
     release: (cell: CellRef) => void newestByCell.delete(cellErrorKey(cell.rowId, cell.columnId)),
