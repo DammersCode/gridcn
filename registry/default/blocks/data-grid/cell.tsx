@@ -307,19 +307,16 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         : safeClass(cellErrorScope, "cellClassName", () => cellClassName.call(column, classNameCtx));
 
   // An editor calls onChange then commit synchronously; commit reads the ref onChange last wrote.
-  // The seed runs in a layout effect (a render-time ref write bails the compiler) and never mid-edit, so a typed draft is never reset.
   const pendingValueRef = useRef<unknown>(value);
   // no onChange or commitValue since the edit opened: commit closes without validating or writing, so an app write during the edit stays
   const untouchedRef = useRef(true);
-  const pendingSessionRef = useRef(editSession);
-  useLayoutEffect(() => {
-    if (!isEditing || pendingSessionRef.current !== editSession) {
-      pendingValueRef.current = value;
+  // the reset runs as the cleanup of the ending session, before the next editor's mount effects, so their onChange stays
+  useLayoutEffect(
+    () => () => {
       untouchedRef.current = true;
-      pendingSessionRef.current = editSession;
-    }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditing, editSession]);
+    },
+    [isEditing, editSession],
+  );
   const onChange = useCallback((nextValue: unknown) => {
     pendingValueRef.current = nextValue;
     untouchedRef.current = false;

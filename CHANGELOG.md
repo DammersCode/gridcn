@@ -39,6 +39,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed a cell editor on a column whose Standard Schema returns a thenable that is not a native `Promise`: the editor committed at once and did not wait for the answer. It waits as for a `Promise`.
 - Fixed a paste of an HTML table with a `rowspan` cell past the end of a shorter row below it: the span reached one row too far and shifted a later row by one cell.
 - Fixed the shortcut label of the `cancel` action: it read "Cancel edit", but the action clears the selection, and an editor handles its own Escape. `labels.keybindings.actions.cancel` reads "Clear selection".
+- Fixed a custom `Editor` that calls `onChange` in a layout effect on mount: the grid reset the value afterwards, so a commit wrote nothing. The value stays.
 - Fixed `renderGroupLabel` on the `DataGrid` wrapper: the wrapper never passed it to the root, so the group rows kept the default label. `DataGrid` passes every root prop to the root.
 - Fixed `columnsFromDrizzleTable` of `data-grid-server-query-drizzle`: an `overrides` key set to `undefined`, such as `type: undefined`, replaced the generated value. It keeps the generated value, like a left-out key.
 - Fixed the `labels` options of `data-grid-comments`, `data-grid-date-time`, `data-grid-lookup`, `data-grid-multi-select`, `data-grid-pagination`, `data-grid-status-bar`, and `data-grid-views` under `exactOptionalPropertyTypes`: a key set to `undefined` compiles and keeps the default, like a key of the grid `labels` prop.
