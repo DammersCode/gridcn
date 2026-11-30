@@ -294,6 +294,7 @@ describe("selectCellType text round trip", () => {
   it("round-trips a value with spaces around it whose label reads as another choice", () => {
     roundTrips([{ value: " a ", label: "B" }, "B"]);
     roundTrips([{ value: " a ", label: "" }, "a"]);
+    roundTrips([{ value: "  ", label: "B" }, "B"]);
     // a trimmed paste still finds the trimmed value
     expect(selectCellType.fromText(" a ", { choices: ["a"] })).toBe("a");
   });
