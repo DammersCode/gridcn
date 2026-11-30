@@ -125,7 +125,7 @@ import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
 import { allMatchingCheckedCount } from "./selected-rows";
-import { dataIndexAt, groupLayoutOfView } from "./view-rows";
+import { dataIndexAt, dataIndexOf, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
 import { EXPANDED_CUT_MESSAGE, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
@@ -145,7 +145,7 @@ function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<string, 
   let rows = s.selection.rows.length;
   if (s.groupLayout !== null) {
     forEachMember(s.selection.rows.runs(), (viewRow) => {
-      if ((s.viewIndex[viewRow] ?? 0) < 0) rows -= 1;
+      if (dataIndexOf(s.viewIndex, viewRow) === undefined) rows -= 1;
     });
   }
   return rows + s.hiddenCheckedRowIds.size;
