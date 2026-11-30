@@ -1,4 +1,4 @@
-import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, remapRowChannel, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
+import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
 import type { ValidateResult } from "../validation/validate-cell";
 import { createVerdictHold } from "./verdict-hold";
 import {
@@ -40,7 +40,6 @@ import { parentIdOf } from "./feature-slots";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
-import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
@@ -49,7 +48,8 @@ import { markChangedRows } from "./changed-rows";
 import { nextAnnouncement } from "./announcements";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
-import { dataIndexAt, recordKeyAt, rowAtViewRow, viewEntryAt, viewRowOfGroupId } from "./view-rows";
+import { dataIndexAt, viewEntryAt } from "./view-rows";
+import { followActiveRow, viewReordersRows } from "./follow-active-row";
 import type { CarryRowsInput } from "./view-follow";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -263,40 +263,6 @@ export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unkno
     ...(staleRowIds === s.staleRowIds ? {} : { staleRowIds }),
     ...computeSearchMatches(nextData, s.columns, viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
   };
-}
-
-/** Whether view rows differ from data indices: paging, groups, a tree, a sort, or a filter. */
-function viewReordersRows(s: DataGridStoreState): boolean {
-  return s.pageSize !== null || s.groupLayout !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0;
-}
-
-/**
- * After a write that moves rows (an insert or duplicate under a sort, a filter, groups, or paging, and every
- * row-moving `commitChange`), follow the active row or group by identity and collapse the range onto it;
- * the cursor clears when its row is gone. The row channel follows its records.
- */
-export function followActiveRow(s: DataGridStoreState, nextData: readonly unknown[], viewIndex: readonly number[]): Pick<DataGridStoreState, "selection" | "activeCell"> {
-  const checked = s.selection.rows;
-  let rows = emptySelection().rows;
-  if (checked.length > 0) {
-    const records = new Set<unknown>();
-    forEachMember(checked.runs(), (viewRow) => {
-      const record = rowAtViewRow(s, viewRow);
-      if (record !== undefined) records.add(record);
-    });
-    const nextIndexOf = new Map<unknown, number>();
-    nextData.forEach((record, index) => {
-      if (records.has(record)) nextIndexOf.set(record, index);
-    });
-    rows = remapRowChannel(checked, s.viewIndex, viewIndex, (prevDataRow) => nextIndexOf.get(s.data[prevDataRow]));
-  }
-  const activeKey = s.activeCell ? recordKeyAt(s.viewIndex, s.activeCell.row) : undefined;
-  const activeRecord = typeof activeKey === "number" ? s.data[activeKey] : undefined;
-  const nextDataRow = activeRecord === undefined ? -1 : nextData.indexOf(activeRecord);
-  const row = typeof activeKey === "string" ? viewRowOfGroupId(viewIndex, activeKey) : nextDataRow === -1 ? -1 : viewIndex.indexOf(nextDataRow);
-  if (!s.activeCell || row === -1) return { selection: { ...emptySelection(), rows }, activeCell: null };
-  const cell = { col: s.activeCell.col, row };
-  return { selection: { ...emptySelection(), rows, current: { cell, range: rectFromCorners(cell, cell), rangeStack: [] } }, activeCell: cell };
 }
 
 /** `remap` with its selection's row channel replaced by `rows`; the remap holds the pre-write channel. */

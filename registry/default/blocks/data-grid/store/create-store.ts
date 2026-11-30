@@ -14,7 +14,7 @@ import {
 } from "../types";
 import { validateKeymap, validateSharedBindings } from "../keyboard";
 import { readColumnPin } from "../columns/column-pin";
-import { CompactSelection, forEachMember } from "../selection/compact-selection";
+import { CompactSelection } from "../selection/compact-selection";
 import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
 import { getCellValue } from "../columns/column-helpers";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
@@ -124,8 +124,8 @@ import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
-import { allMatchingCheckedCount } from "./selected-rows";
-import { dataIndexAt, dataIndexOf, groupLayoutOfView } from "./view-rows";
+import { checkedTotal } from "./selected-rows";
+import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
 import { EXPANDED_CUT_MESSAGE, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
@@ -136,20 +136,6 @@ import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
 declare const process: { env: { NODE_ENV?: string | undefined } };
-
-type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
-
-/** The checked total: the data rows of the rows channel plus the hidden checked rows, or the "all matching" count (`null` for a result of unknown size). */
-function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<string, number>): number | null {
-  if (s.allMatching) return allMatchingCheckedCount(s, resolveRowIds);
-  let rows = s.selection.rows.length;
-  if (s.groupLayout !== null) {
-    forEachMember(s.selection.rows.runs(), (viewRow) => {
-      if (dataIndexOf(s.viewIndex, viewRow) === undefined) rows -= 1;
-    });
-  }
-  return rows + s.hiddenCheckedRowIds.size;
-}
 
 /** The announcement for a selection change, or nothing when the checked total stays equal or is unknown. */
 function checkedChange(
