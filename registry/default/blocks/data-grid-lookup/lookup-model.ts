@@ -143,10 +143,7 @@ export function rememberOption(owner: object, option: LookupOption): void {
   }
   const labelKey = option.label.toLowerCase();
   // runs on every render of a shown cell, the scroll hot path
-  const previous = index.byValue.get(option.value);
-  if (previous?.label === option.label && index.byLabel.has(labelKey)) return;
-  const previousKey = previous?.label.toLowerCase();
-  if (previousKey !== undefined && previousKey !== labelKey && index.byLabel.get(previousKey)?.value === option.value) index.byLabel.delete(previousKey);
+  if (index.byValue.get(option.value)?.label === option.label && index.byLabel.has(labelKey)) return;
   const same = index.byLabel.get(labelKey);
   index.byLabel.delete(labelKey);
   // a label shared by two keys is ambiguous and resolves to nothing
@@ -182,9 +179,9 @@ export function adoptOwner(grid: object, columnId: string, owner: object, cacheK
   else if (own !== inherited) for (const option of inherited.byValue.values()) if (!own.byValue.has(option.value)) rememberOption(owner, option);
 }
 
-/** The remembered option whose label (case-insensitive) or key equals `text`. */
+/** The remembered option whose label (case-insensitive) or key equals `text`, with the label last remembered for that key. */
 export function recallOption(owner: object, text: string): LookupOption | undefined {
   const index = known.get(owner);
   const byLabel = index?.byLabel.get(text.toLowerCase());
-  return byLabel === null ? index?.byValue.get(text) : (byLabel ?? index?.byValue.get(text));
+  return byLabel ? (index?.byValue.get(byLabel.value) ?? byLabel) : index?.byValue.get(text);
 }
