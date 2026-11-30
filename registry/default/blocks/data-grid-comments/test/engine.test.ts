@@ -142,6 +142,7 @@ describe("local writes without onCommentSave", () => {
       ],
       ["a rejection", () => Promise.reject(new Error("offline")), new Error("offline")],
       ["a refusal", () => ({ rejected: { reason: "forbidden" } }), null],
+      ["an answer it cannot read", () => ({ comment: { id: "c1" } }) as never, null],
     ];
 
     function mount(onCommentSave: UseDataGridCommentsOptions["onCommentSave"], onError: ((event: unknown) => void) | undefined) {
