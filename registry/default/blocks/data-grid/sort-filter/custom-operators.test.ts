@@ -46,11 +46,11 @@ describe("custom operators", () => {
     expect(matchesFilter("Berlin", inRegion, { custom: match })).toBe(true);
   });
 
-  it("fails the row when the matcher throws", () => {
+  it("keeps the row when the matcher throws, so a broken matcher hides no data", () => {
     const throwing = () => {
       throw new Error("boom");
     };
-    expect(createFilterMatcher(inRegion, { custom: throwing })("Berlin")).toBe(false);
+    expect(createFilterMatcher(inRegion, { custom: throwing })("Berlin")).toBe(true);
   });
 
   it("does not narrow rows without a matcher", () => {

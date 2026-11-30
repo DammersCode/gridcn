@@ -300,6 +300,39 @@ describe("a per-cell app function that throws during a render or a write", () =>
   });
 });
 
+describe("a sort, filter, or write function that throws", () => {
+  const names = (grid: ReturnType<typeof mount>) => [...grid.container.querySelectorAll('[role="gridcell"][data-column-id="name"]')].map((c) => c.textContent);
+
+  it("sorts by text when a cell type's compare throws, and reports once", async () => {
+    const throwing = { ...textCellType, compare: () => { throw boom; } } as unknown as CellType;
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", type: "t" } as unknown as ColumnDef<Row, unknown>], { cellTypes: { t: throwing }, provider: { defaultSortState: [{ columnId: "name", direction: "desc" }] } });
+    expect(grid.grids()).toBe(1);
+    expect(names(grid)).toEqual(["N1", "N0"]);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("keeps the row when a filter match throws, and reports once", async () => {
+    const match = (value: unknown) => {
+      if (value === "N1") throw boom;
+      return value === "N0";
+    };
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
+    expect(names(grid)).toEqual(["N0", "N1"]);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("writes the value when a cell type's isEqual throws, and reports once", async () => {
+    const throwing = { ...textCellType, isEqual: () => { throw boom; } } as unknown as CellType;
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", type: "t" } as unknown as ColumnDef<Row, unknown>], { cellTypes: { t: throwing } });
+    grid.write("r0", "name", "new");
+    expect(grid.cell("r0", "name")?.textContent).toBe("new");
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+});
+
 describe("an Editor that throws ends the edit", () => {
   let editorCommit = (): void => {};
   const editorType = (throwsWhen: (p: { pending?: boolean | undefined }) => boolean) =>
