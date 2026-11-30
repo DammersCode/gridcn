@@ -97,7 +97,7 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
 
   const singleFormat = formats.length === 1 && !source;
   const trigger = (
-    <Button type="button" variant="ghost" size="icon" className={className} aria-label={labels.io.exportButtonAriaLabel} aria-busy={running || undefined} onClick={singleFormat ? () => (running ? cancelExport() : runExport(formats[0]!, false)) : undefined}>
+    <Button type="button" variant="ghost" size="icon" className={className} aria-label={singleFormat && running ? labels.io.exportCancel : labels.io.exportButtonAriaLabel} aria-busy={running || undefined} onClick={singleFormat ? () => (running ? cancelExport() : runExport(formats[0]!, false)) : undefined}>
       <Download />
     </Button>
   );

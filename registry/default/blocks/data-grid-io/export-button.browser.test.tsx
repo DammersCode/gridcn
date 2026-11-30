@@ -33,6 +33,19 @@ function renderGrid(formats?: readonly ("xlsx" | "csv")[]) {
 }
 
 describe("DataGridExportButton (browser)", () => {
+  it("names the single-format button Cancel export while a tracked export runs", async () => {
+    let release!: () => void;
+    const output = () => new Promise<void>((resolve) => (release = resolve));
+    await render(
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+        <DataGridExportButton formats={["csv"]} options={{ output }} />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Export" }));
+    await expect.element(page.getByRole("button", { name: "Cancel export" })).toHaveAttribute("aria-busy", "true");
+    release();
+    await expect.element(page.getByRole("button", { name: "Export" })).not.toHaveAttribute("aria-busy");
+  });
   it("formats={['csv']} exports on click without opening a menu", async () => {
     const createObjectURL = vi.fn(() => "blob:mock-url");
     const originalCreateObjectURL = URL.createObjectURL;
