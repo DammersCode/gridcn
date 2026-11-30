@@ -169,6 +169,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the `dateTime` editor of `data-grid-date-time` when its calendar code failed to load: the editor broke on that open and on every later open. The editor keeps its input, the failure goes to `reportError`, and the next open loads the calendar again.
 - Fixed the `accept` of `Dropzone`: a wildcard MIME type with a capital letter, such as `"Image/*"`, matched no file, and an extension without its dot, such as `"csv"`, matched any name that ends in those letters, such as `notcsv`. A wildcard matches in any case, and `"csv"` matches like `".csv"`.
 - Fixed `useDataGridUrlPagination` past page 1,000,000: it wrote the page to the URL, which then read as page 1. It writes page 1,000,000, the highest page the URL holds.
+- Fixed `createLocalStorageViewsStorage` after a failed save: the page kept its unsaved views over every newer document that another tab saved later. A save in another tab now replaces the unsaved views.
 
 ## 2.1.0 - 2026-11-23
 

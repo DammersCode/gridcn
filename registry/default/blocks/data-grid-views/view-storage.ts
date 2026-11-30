@@ -46,7 +46,7 @@ export const DEFAULT_VIEWS_KEY = "gridcn-views";
 /**
  * Stores views as one JSON entry in `localStorage`. A save in another tab, or in another grid of this page with the same key, reloads the views here. When the browser blocks or fills the store,
  * `save` keeps the document in memory for this page and throws, so the hook reports the failure; `load`
- * returns the memory copy until a save succeeds. Malformed text counts as no document; text over the size limit throws.
+ * returns the memory copy until a save succeeds or another tab saves. Malformed text counts as no document; text over the size limit throws.
  * `key` defaults to `"gridcn-views"`.
  */
 export function createLocalStorageViewsStorage(key = DEFAULT_VIEWS_KEY): DataGridViewsStorage {
@@ -70,7 +70,10 @@ export function createLocalStorageViewsStorage(key = DEFAULT_VIEWS_KEY): DataGri
     },
     subscribe: (onChange) => {
       const onStorage = (event: StorageEvent) => {
-        if (event.key === key || event.key === null) onChange();
+        if (event.key !== key && event.key !== null) return;
+        // another tab wrote after this page's failed save, so its document is the newer one
+        memoryByKey.delete(key);
+        onChange();
       };
       globalThis.addEventListener?.("storage", onStorage);
       const listeners = pageListenersByKey.get(key) ?? new Set();

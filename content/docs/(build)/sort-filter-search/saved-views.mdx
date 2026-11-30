@@ -48,7 +48,7 @@ function OrdersGrid({ rows }: { rows: Order[] }) {
 }
 ```
 
-With no props, views persist in `localStorage` under `gridcn-views`. Grids with the same columns can share it and stay in sync. Two mounted grids with other columns on one key warn in development, so give such a grid its own `storage` key. If `localStorage` is blocked or full, the views stay in memory for the page.
+With no props, views persist in `localStorage` under `gridcn-views`. Grids with the same columns can share it and stay in sync. Two mounted grids with other columns on one key warn in development, so give such a grid its own `storage` key. If `localStorage` is blocked or full, the views stay in memory for the page, until a save in another tab replaces them.
 
 ## What a view holds [#what-a-view-holds]
 
