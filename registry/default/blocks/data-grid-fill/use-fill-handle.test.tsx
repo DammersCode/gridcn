@@ -355,6 +355,29 @@ describe("buildFillWrites over a lazy (sparse) grid", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it("leaves loaded targets alone when the source row is unloaded", () => {
+    const sparse: Row[] = new Array(3);
+    sparse[1] = { id: "2", name: "b", qty: 4 };
+    sparse[2] = { id: "3", name: "c", qty: 6 };
+    const s = fakeState({ data: sparse, viewIndex: [0, 1, 2] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 2, height: 1 }, { x: 0, y: 1, width: 2, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([]);
+  });
+});
+
+describe("buildFillWrites over a grouped grid", () => {
+  it("leaves data targets alone when the source row is a group row", () => {
+    const s = fakeState({ viewIndex: [-1, 0, 1] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 2, height: 1 }, { x: 0, y: 1, width: 2, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([]);
+  });
+
+  it("tiles only the data rows of a source that spans a group row", () => {
+    const s = fakeState({ viewIndex: [0, -1, 2, 3] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 1, height: 2 }, { x: 0, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([{ viewRowIndex: 2, columnId: "name", value: "a" }]);
+  });
 });
 
 describe("buildFillWrites with an async schema", () => {

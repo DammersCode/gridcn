@@ -201,14 +201,16 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
     }
   }
 
-  const candidates: BulkCandidate[] = entries.map((entry) => {
+  const candidates: BulkCandidate[] = entries.flatMap((entry) => {
     let { value, validate } = entry.parsed;
     if (plain) {
       const run = runOf(entry.row, entry.col);
       const rejected = rejectedRuns.has(run);
       if (rejected || !seriesRuns.has(run)) {
         const sourceCell = tiledSourceCell(s, plain.source, plain.relativeStrip, plain.direction, entry.row, entry.col);
-        if (sourceCell?.columnId === entry.column.id) {
+        // a group row or an unloaded row has no value to copy, so its empty text must not clear the target
+        if (!sourceCell) return [];
+        if (sourceCell.columnId === entry.column.id) {
           value = sourceCell.value;
           validate = resolveColumnValidate(entry.column, entry.cellType);
         } else if (rejected) {
@@ -216,7 +218,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
         }
       }
     }
-    return { viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" };
+    return [{ viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" }];
   });
   if (skippedHoleRows > 0 && process.env.NODE_ENV !== "production") {
     console.warn(
