@@ -129,6 +129,7 @@ export async function printGrid(gridState: DataGridReadState, options: PrintGrid
     const colCount = state.visibleColumns.length;
     const maxRows = Math.min(normalizeLimit(options.maxRows, DEFAULT_PRINT_MAX_ROWS), Math.floor(PRINT_CELL_CEILING / Math.max(colCount, 1)));
     const { rows, note } = options.source ? await sourcePrintRows(state, options.source, maxRows, signal) : loadedPrintRows(state, options.scope ?? "view", maxRows);
+    signal.throwIfAborted();
     openPrintDocument(state, options, rows, note);
     return { rowCount: rows.length, truncated: note !== undefined };
   } finally {
