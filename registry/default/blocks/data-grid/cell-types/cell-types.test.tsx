@@ -162,11 +162,12 @@ describe("checkboxCellType value pipeline", () => {
     }
   });
 
-  it("fromText treats anything else as false, never throws", () => {
-    expect(checkboxCellType.fromText("false")).toBe(false);
-    expect(checkboxCellType.fromText("no")).toBe(false);
-    expect(checkboxCellType.fromText("garbage")).toBe(false);
-    expect(checkboxCellType.fromText("")).toBe(false);
+  it("fromText accepts the false token set and blank text as false, and rejects other text", () => {
+    for (const token of ["false", "0", "no", "off", "", "  ", "FALSE", "No"]) {
+      expect(checkboxCellType.fromText(token)).toBe(false);
+    }
+    expect(() => checkboxCellType.fromText("garbage")).toThrow(UnparseableTextError);
+    expect(() => checkboxCellType.fromText("2")).toThrow(UnparseableTextError);
   });
 
   it("toText serializes as 'true'/'false'", () => {
@@ -322,11 +323,11 @@ describe("dateCellType value pipeline", () => {
   });
 
   it("fromText rejects ISO-shaped but calendar-invalid dates, and keeps a real leap day", () => {
-    expect(dateCellType.fromText("2026-02-30")).toBeNull();
-    expect(dateCellType.fromText("2026-13-45")).toBeNull();
-    expect(dateCellType.fromText("2026-02-29")).toBeNull(); // 2026 is not a leap year
-    expect(dateCellType.fromText("2026-00-10")).toBeNull();
-    expect(dateCellType.fromText("2026-01-00")).toBeNull();
+    expect(() => dateCellType.fromText("2026-02-30")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-13-45")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-02-29")).toThrow(UnparseableTextError); // 2026 is not a leap year
+    expect(() => dateCellType.fromText("2026-00-10")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-01-00")).toThrow(UnparseableTextError);
     expect(dateCellType.fromText("2024-02-29")).toBe("2024-02-29"); // 2024 is a leap year
   });
 
@@ -336,12 +337,12 @@ describe("dateCellType value pipeline", () => {
   });
 
   it("fromText rejects non-ISO dates that Date.parse would roll into the next month", () => {
-    expect(dateCellType.fromText("Feb 30, 2026")).toBeNull();
-    expect(dateCellType.fromText("02/30/2026")).toBeNull();
-    expect(dateCellType.fromText("2026/02/30")).toBeNull();
-    expect(dateCellType.fromText("2026-02-30T10:00Z")).toBeNull();
-    expect(dateCellType.fromText("Feb 29, 2026")).toBeNull();
-    expect(dateCellType.fromText("31 April 2026")).toBeNull();
+    expect(() => dateCellType.fromText("Feb 30, 2026")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("02/30/2026")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026/02/30")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-02-30T10:00Z")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("Feb 29, 2026")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("31 April 2026")).toThrow(UnparseableTextError);
   });
 
   it.each([
@@ -355,7 +356,7 @@ describe("dateCellType value pipeline", () => {
     "Jul 2026",
     "2026",
   ])("fromText rejects %s", (text) => {
-    expect(dateCellType.fromText(text)).toBeNull();
+    expect(() => dateCellType.fromText(text)).toThrow(UnparseableTextError);
   });
 
   it.each([
@@ -364,7 +365,7 @@ describe("dateCellType value pipeline", () => {
   ])("fromText parses %s in linear time", (_name, make) => {
     const text = make();
     const start = performance.now();
-    expect(dateCellType.fromText(text)).toBeNull();
+    expect(() => dateCellType.fromText(text)).toThrow(UnparseableTextError);
     expect(performance.now() - start).toBeLessThan(50);
   });
 
@@ -374,7 +375,7 @@ describe("dateCellType value pipeline", () => {
     "Mar 5, 2026 10:00 Feb 30",
     "Feb 5 Mar 5 2026",
   ])("fromText rejects %s, which names a second month", (text) => {
-    expect(dateCellType.fromText(text)).toBeNull();
+    expect(() => dateCellType.fromText(text)).toThrow(UnparseableTextError);
   });
 
   it.each([
@@ -406,16 +407,16 @@ describe("dateCellType value pipeline", () => {
     expect(dateCellType.fromText("30 January 2026")).toBe("2026-01-30");
   });
 
-  it("fromText returns null for unparseable/empty input, never throws", () => {
-    expect(dateCellType.fromText("not a date")).toBeNull();
+  it("fromText rejects unreadable text and returns null for blank text", () => {
+    expect(() => dateCellType.fromText("not a date")).toThrow(UnparseableTextError);
     expect(dateCellType.fromText("")).toBeNull();
     expect(dateCellType.fromText("   ")).toBeNull();
   });
 
   it("fromText rejects dates outside options.min/max", () => {
     const options = { min: "2026-01-01", max: "2026-12-31" };
-    expect(dateCellType.fromText("2025-12-31", options)).toBeNull();
-    expect(dateCellType.fromText("2027-01-01", options)).toBeNull();
+    expect(() => dateCellType.fromText("2025-12-31", options)).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2027-01-01", options)).toThrow(UnparseableTextError);
     expect(dateCellType.fromText("2026-06-15", options)).toBe("2026-06-15");
   });
 

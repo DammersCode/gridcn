@@ -2,5 +2,5 @@
 export function focusIsFree(anchor: Element | null | undefined): boolean {
   const holder = anchor?.ownerDocument.activeElement ?? document.activeElement;
   if (!holder || holder === holder.ownerDocument.body) return true;
-  return holder === anchor?.closest('[role="grid"]') || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
+  return holder === anchor?.closest('[role="grid"],[role="treegrid"]') || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
 }

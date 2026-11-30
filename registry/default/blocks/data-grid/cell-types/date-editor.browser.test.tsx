@@ -21,6 +21,38 @@ async function startEdit(gridColumns: typeof columns, onDataChange?: (rows: read
   return inputOf()!;
 }
 
+describe("date editor typed text", () => {
+  it("shows text that names no day as the cell error on Enter and keeps the value", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit(columns, (rows) => changes.push(rows));
+    input.select();
+    await userEvent.keyboard("31.12.2026{Enter}");
+    await expect.poll(() => cellOf().getAttribute("aria-invalid")).toBe("true");
+    expect(cellOf().querySelector('[role="alert"]')?.textContent).toBe("Could not read this value.");
+    expect(inputOf()?.value).toBe("31.12.2026");
+    expect(changes).toHaveLength(0);
+  });
+
+  it("commits a typed day on a click outside", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit(columns, (rows) => changes.push(rows));
+    input.select();
+    await userEvent.keyboard("2026-12-01");
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await expect.poll(() => changes.at(-1)?.[0]?.joined).toBe("2026-12-01");
+  });
+
+  it("replaces the value with the typed key and keeps the next keys after it", async () => {
+    const changes: (readonly Row[])[] = [];
+    await render(<DataGrid defaultData={[{ id: "r0", joined: "2026-11-27" }]} onDataChange={(rows) => changes.push(rows)} columns={columns} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("2");
+    await expect.poll(() => inputOf()?.value).toBe("2");
+    await userEvent.keyboard("026-12-02{Enter}");
+    await expect.poll(() => changes.at(-1)?.[0]?.joined).toBe("2026-12-02");
+  });
+});
+
 describe("date editor", () => {
   it("moves Shift+Tab from the input to the last control of the editor, not to the cell behind it", async () => {
     const changes: (readonly Row[])[] = [];

@@ -10,12 +10,13 @@ import {
   useDataGridStoreApi,
   useDataGridVisibleColumns,
   type ColumnDefOf,
+  type DataGridProviderProps,
   type ExternalStoreProps,
   type OwnedStoreProps,
 } from "./store";
 import { apiHandleOf } from "./store/api";
 import { DataGridRoot } from "./root";
-import type { DataGridRootProps } from "./root-props";
+import { DATA_GRID_ROOT_PROP_KEYS, type DataGridRootProps } from "./root-props";
 import { DataGridHeader, type HeaderCellRenderer } from "./header";
 import { DataGridBody } from "./body";
 
@@ -301,66 +302,22 @@ export function createDataGridHooks<TData>() {
   };
 }
 
+const ROOT_PROP_KEYS: ReadonlySet<string> = new Set(DATA_GRID_ROOT_PROP_KEYS);
+
 /**
  * Convenience wrapper: provider + scroll root + header + body. Compose the
  * parts directly (`DataGridProvider`/`DataGridRoot`/`DataGridHeader`/`DataGridBody`)
  * for custom layouts (toolbar, overlays, context menu).
  */
 export function DataGrid<TData>(props: DataGridProps<TData>): ReactNode {
-  // The root keeps exactly DATA_GRID_ROOT_PROP_KEYS; the rest (the sync props plus `store`) goes to the provider.
-  const {
-    className,
-    "aria-label": ariaLabel,
-    "aria-labelledby": ariaLabelledBy,
-    rowHeight,
-    markerWidth,
-    density,
-    headerHeight,
-    columnOverscan,
-    direction,
-    emptyState,
-    loading,
-    loadingState,
-    error,
-    onRetry,
-    errorState,
-    renderHeaderCell,
-    renderHeaderMenu,
-    renderHeaderFilter,
-    renderMarker,
-    renderMarkerHeader,
-    getRowClassName,
-    getCellClassName,
-    children,
-    toolbar,
-    ...rest
-  } = props;
+  const { renderHeaderCell, toolbar, children, ...rest } = props;
+  const rootProps: Record<string, unknown> = {};
+  const providerProps: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rest)) (ROOT_PROP_KEYS.has(key) ? rootProps : providerProps)[key] = value;
   return (
-    <DataGridProvider {...rest}>
+    <DataGridProvider {...(providerProps as DataGridProviderProps<TData>)}>
       {toolbar}
-      <DataGridRoot
-        className={className}
-        aria-label={ariaLabel}
-        aria-labelledby={ariaLabelledBy}
-        rowHeight={rowHeight}
-        markerWidth={markerWidth}
-        density={density}
-        headerHeight={headerHeight}
-        columnOverscan={columnOverscan}
-        direction={direction}
-        emptyState={emptyState}
-        error={error}
-        onRetry={onRetry}
-        errorState={errorState}
-        loading={loading}
-        loadingState={loadingState}
-        renderHeaderMenu={renderHeaderMenu}
-        renderHeaderFilter={renderHeaderFilter}
-        renderMarker={renderMarker}
-        renderMarkerHeader={renderMarkerHeader}
-        getRowClassName={getRowClassName}
-        getCellClassName={getCellClassName}
-      >
+      <DataGridRoot {...(rootProps as DataGridRootProps<TData>)}>
         {children ?? (
           <>
             <DataGridHeader renderHeaderCell={renderHeaderCell} />

@@ -203,7 +203,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
 
         edit: "Edit cell",
         typeToReplace: "Type to replace",
-        cancel: "Cancel edit",
+        cancel: "Clear selection",
         clearContents: "Delete contents",
         insertRowBelow: "Insert row below",
         insertRowAbove: "Insert row above",
@@ -282,6 +282,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       aggregateFailed: "Could not load the totals.",
       pasteResolveFailed: "Could not look up the pasted values.",
       cellRenderError: "Could not show this value.",
+      editorTextRejected: "Could not read this value.",
       loading: "Loading…",
       datePlaceholder: "yyyy-mm-dd",
       dateCalendarAriaLabel: "Calendar",

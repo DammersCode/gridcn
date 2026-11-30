@@ -48,7 +48,7 @@ These rules apply:
 - With duplicate row ids, an operation uses the first row with that id.
 - A `move` applies as a delete plus an insert at `to`.
 - The `index` of a `delete` and the `from` of a `move` are positions before the whole change. They are not running positions.
-- The `index` of an `insert` and the `to` of a `move` are positions in the result. An insert `index` past the end puts the row last.
+- The `index` of an `insert` and the `to` of a `move` are positions in the result. An insert `index` past the end puts the row last, and a negative or `NaN` index puts it first.
 - `insert` operations apply in ascending `index` order, whatever their order in `ops`.
 
 ## invertChange [#invertchange]

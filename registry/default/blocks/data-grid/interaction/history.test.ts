@@ -192,6 +192,22 @@ describe("applyChange", () => {
     expect(result.map((r) => r.id)).toEqual(["b", "c"]);
   });
 
+  it("inserts at the start for a negative or NaN index and keeps every row", () => {
+    const row = (id: string) => ({ id, name: id, age: 1 });
+    const change: DataChange<Row> = {
+      source: "row-operation",
+      ops: [
+        { type: "insert", rowId: "d", row: row("d"), index: 0 },
+        { type: "insert", rowId: "e", row: row("e"), index: -1 },
+        { type: "insert", rowId: "f", row: row("f"), index: Number.NaN },
+      ],
+    };
+    const ids = applyChange(rows, change, getRowId).map((r) => r.id);
+    expect(ids).toHaveLength(6);
+    expect(new Set(ids)).toEqual(new Set(["a", "b", "c", "d", "e", "f"]));
+    expect(ids.slice(3)).toEqual(["a", "b", "c"]);
+  });
+
   it("inserts at min(index, length)", () => {
     const change: DataChange<Row> = {
       source: "row-operation",

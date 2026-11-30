@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { toSafeText } from "./safe-text";
+import { rejectText } from "./safe-from-text";
 import { createFormatterCache, formatKey } from "./formatter-cache";
 import { lazy, Suspense, use, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { useStore } from "zustand";
@@ -13,7 +14,7 @@ import { COMPARISON_FILTER_OPERATORS, SET_FILTER_OPERATORS, TEXT_FILTER_OPERATOR
 import { displayText } from "./display-text";
 import { useCommitGuard } from "../interaction/use-commit-guard";
 import { focusIsFree } from "../interaction/focus-is-free";
-import { useCellTextInsets } from "../interaction/use-cell-editor";
+import { useCellTextInsets, useRejectDraft } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
@@ -144,7 +145,7 @@ function DateCell({ value, options }: CellRenderProps<unknown, string | null, Gr
   return <CellSpan text={displayText(dateCellType, value, options)} />;
 }
 
-/** Popover + Calendar (shadcn date-picker pattern): opens on edit start; picking a date commits and stays; a small typed-input above the calendar accepts ISO or Date.parse-able text with Enter to commit. With `calendarTrigger` the calendar stays closed until the input group's calendar button opens it. */
+/** Popover + Calendar (shadcn date-picker pattern): opens on edit start; picking a date commits and stays; a small typed-input above the calendar accepts ISO or Date.parse-able text with Enter to commit, and an outside press commits a typed draft that reads as a day. With `calendarTrigger` the calendar stays closed until the input group's calendar button opens it. */
 function DateEditor({
   value,
   options,
@@ -154,12 +155,14 @@ function DateEditor({
   column,
   pending,
   rejectionCount,
+  initialText,
 }: CellEditorProps<unknown, string | null, GridCellTypes["date"]["options"]>) {
   const labels = useStore(use(DataGridStoreContext)!, (state) => state.labels);
+  const rejectDraft = useRejectDraft();
   const inputRef = useRef<HTMLInputElement>(null);
   const { triggerRef, measure } = useCellTextInsets();
-  const [text, setText] = useState(() => dateCellType.toText(value));
-  const touched = useRef(false);
+  const [text, setText] = useState(() => initialText ?? dateCellType.toText(value));
+  const touched = useRef(initialText !== undefined);
   const [open, setOpen] = useState(true);
   const calendarTrigger = options?.calendarTrigger === true;
   const [calendarOpen, setCalendarOpen] = useState(!calendarTrigger);
@@ -199,6 +202,25 @@ function DateEditor({
   const discard = () => {
     if (committed.tryCommit()) cancel();
   };
+  // `undefined` when the draft names no day the column takes
+  const draftValue = (): string | null | undefined => {
+    try {
+      return dateCellType.fromText(text, options);
+    } catch {
+      return undefined;
+    }
+  };
+  const commitDraft = () => {
+    const next = draftValue();
+    if (next === undefined) rejectDraft(undefined);
+    else commitValue(next, { dx: 0, dy: 1 });
+  };
+  // an outside press commits a typed draft that reads as a day, as the longText editor does
+  const closeDraft = () => {
+    const next = touched.current ? draftValue() : undefined;
+    if (next === undefined) discard();
+    else commitValue(next, { dx: 0, dy: 0 });
+  };
   // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
   const escape = () => {
     if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
@@ -224,7 +246,7 @@ function DateEditor({
       // Enter or Escape during IME composition confirms or cancels the composition, not the edit.
       if (isComposingKey(e)) return;
       if (e.key === "Enter") {
-        if (touched.current) commitValue(dateCellType.fromText(text, options), { dx: 0, dy: 1 });
+        if (touched.current) commitDraft();
         else if (committed.tryCommit()) commit({ dx: 0, dy: 1 });
       } else if (e.key === "Escape") {
         escape();
@@ -246,7 +268,7 @@ function DateEditor({
         if (!next) reopenFocus.current = null;
         if (next) return;
         if (details.reason === "escape-key") escape();
-        else discard();
+        else closeDraft();
       }}
     >
       <PopoverTrigger
@@ -312,7 +334,7 @@ function DateEditor({
   );
 }
 
-/** `date`: ISO `yyyy-mm-dd` storage; fromText accepts ISO or any Date.parse-able string, normalized and range-checked against min/max. */
+/** `date`: ISO `yyyy-mm-dd` storage; fromText accepts ISO or any Date.parse-able string, normalized and range-checked against min/max, returns null for blank text, and rejects the rest. */
 export const dateCellType: CellType<unknown, string | null, GridCellTypes["date"]["options"]> = {
   Cell: DateCell,
   Editor: DateEditor,
@@ -320,7 +342,7 @@ export const dateCellType: CellType<unknown, string | null, GridCellTypes["date"
   filter: { operators: [...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS], valueInput: "date" },
   toText: (value) => toSafeText(value),
   toDisplayText: (value, options) => formatDateDisplay(value, options),
-  fromText: (text, options) => toIsoDatePart(text, options),
+  fromText: (text, options) => toIsoDatePart(text, options) ?? (text.trim() ? rejectText() : null),
   clearValue: () => null,
   isEmpty: (value) => value == null,
   compare: compareIsoDates,

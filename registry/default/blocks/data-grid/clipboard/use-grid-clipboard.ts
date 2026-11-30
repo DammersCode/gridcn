@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, type RefObject } from "react";
-import type { ViewCoord, GridRect } from "../types";
+import type { CellType, ViewCoord, GridRect } from "../types";
 import { getCellValue } from "../columns/column-helpers";
 import { forEachMember, runsLength } from "../selection/compact-selection";
 import { gridAttrSelector } from "../data-attributes";
@@ -9,13 +9,13 @@ import { isOwnEvent } from "../interaction/event-ownership";
 import { closestGridRoot } from "../interaction/closest-grid-root";
 import { serializeCells } from "./serialize-cells";
 import { parseClipboard } from "./parse-clipboard";
-import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
+import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type AnyColumnDef, type DataGridActions, type DataGridStoreState } from "../store";
 import { isColumnReadOnly } from "../store/compute";
 import { resolveBulkWrites, type BulkCandidate, type BulkResolution } from "../validation/validate-batch";
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
 import { emitGridError } from "../store/grid-error";
-import { reportCallbackError } from "../store/write-ack";
+import { callOnce, reportCallbackError, reportOnce } from "../store/write-ack";
 import { GateRun } from "../store/gate-signal";
 import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
@@ -75,13 +75,23 @@ function serializeRowSlice(s: DataGridStoreState, viewRow: number, colStart: num
       cells.push("");
       continue;
     }
-    const cellType = s.cellTypes[column.type ?? "text"];
-    // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
-    const value = getCellValue<unknown, typeof column>(row, column);
-    const defaultText = cellType ? exportText(cellType, value, column.options) : "";
-    cells.push(s.processCellForClipboard ? s.processCellForClipboard(value, { row, column, text: defaultText }) : defaultText);
+    cells.push(cellClipboardText(s, row, column, s.cellTypes[column.type ?? "text"]));
   }
   return cells;
+}
+
+/** One cell's copy text; a throwing `accessorFn` copies empty text and a throwing `processCellForClipboard` the cell type's text, so one cell never empties the clipboard. */
+function cellClipboardText(s: DataGridStoreState, row: unknown, column: AnyColumnDef, cellType: CellType | undefined): string {
+  let value: unknown;
+  try {
+    value = getCellValue<unknown, AnyColumnDef>(row, column);
+  } catch (error) {
+    reportOnce(column.accessorFn ?? column, "accessorFn", error);
+    return "";
+  }
+  const text = cellType ? exportText(cellType, value, column.options) : "";
+  const process = s.processCellForClipboard;
+  return process ? callOnce(process, "processCellForClipboard", () => process(value, { row, column, text }), () => text) : text;
 }
 
 /** Serializes `rect` to a 2D string grid via each cell type's `toText`, honoring `processCellForClipboard` when provided. */
@@ -138,11 +148,7 @@ function serializeDisjointRows(s: DataGridStoreState, rows: readonly RowRun[], c
         cells.push("");
         continue;
       }
-      const { column, cellType } = entry;
-      // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
-      const value = getCellValue<unknown, typeof column>(row, column);
-      const defaultText = cellType ? exportText(cellType, value, column.options) : "";
-      cells.push(s.processCellForClipboard ? s.processCellForClipboard(value, { row, column, text: defaultText }) : defaultText);
+      cells.push(cellClipboardText(s, row, entry.column, entry.cellType));
     }
     out.push(cells);
   }, rowCount);
@@ -674,6 +680,9 @@ function ownsClipboardEvent(event: ClipboardEvent, root: Element): boolean {
   return !editable || target.closest(gridAttrSelector("cellEditor")) !== null;
 }
 
+/** The paste guard of each mounted grid root; it lives as long as the grid, not as the menu that started a paste. */
+export const pasteGuards = new WeakMap<object, BulkGeneration>();
+
 /**
  * Wires native `copy`/`cut`/`paste` events to the grid so OS-native shortcuts and menu actions work.
  * The root listener takes the events from inside the grid; a document listener takes the events that
@@ -689,6 +698,9 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   const storeApi = useDataGridStoreApi();
   // One counter for this grid's paste surface: a second paste supersedes a still-validating first.
   const guard = useBulkGeneration();
+  useEffect(() => {
+    pasteGuards.set(storeApi, guard);
+  }, [storeApi, guard]);
 
   const onCopy = useCallback(
     (event: ClipboardEvent, root: Element) => {

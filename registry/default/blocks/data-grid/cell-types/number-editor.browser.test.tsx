@@ -36,6 +36,17 @@ describe("number editor", () => {
     await expect.poll(() => changes.at(-1)?.[0]?.amount).toBe(12.5);
   });
 
+  it("shows unreadable typed text as the cell error and keeps the editor open", async () => {
+    const changes: (readonly Row[])[] = [];
+    const input = await startEdit([{ id: "r0", amount: 1 }], (rows) => changes.push(rows));
+    input.select();
+    await userEvent.keyboard("abc{Enter}");
+    await expect.poll(() => cellOf().getAttribute("aria-invalid")).toBe("true");
+    expect(cellOf().querySelector('[role="alert"]')?.textContent).toBe("Could not read this value.");
+    expect(cellOf().querySelector("input")?.value).toBe("abc");
+    expect(changes).toHaveLength(0);
+  });
+
   it("drops the draft on Escape and keeps the value", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit([{ id: "r0", amount: 7 }], (rows) => changes.push(rows));

@@ -21,6 +21,18 @@ describe("DataGrid root props", () => {
     const { container } = render(<DataGrid data={data} columns={columns} getRowId={(r: Row) => r.id} aria-labelledby="title" />);
     expect(container.querySelector('[role="grid"]')?.getAttribute("aria-labelledby")).toBe("title");
   });
+
+  it("passes renderGroupLabel to the root", () => {
+    const { getByTestId } = render(<DataGrid data={data} columns={columns} getRowId={(r: Row) => r.id} defaultGroupBy={["name"]} renderGroupLabel={({ label }) => <b data-testid="label">{label}</b>} />);
+    expect(getByTestId("label").textContent).toBe("A");
+  });
+
+  it("passes enableCellErrorBoundary to the root", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const throwing: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", renderCell: () => { throw new Error("boom"); } }];
+    expect(() => render(<DataGrid data={data} columns={throwing} getRowId={(r: Row) => r.id} enableCellErrorBoundary={false} />)).toThrow("boom");
+    error.mockRestore();
+  });
 });
 
 describe("DataGrid shell", () => {

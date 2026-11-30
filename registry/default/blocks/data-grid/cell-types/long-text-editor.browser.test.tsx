@@ -29,6 +29,18 @@ async function startEdit(resolvers: (() => void)[]) {
 }
 
 describe("longText editor", () => {
+  it("replaces the value with the typed key and keeps the next keys after it", async () => {
+    const changes: (readonly Row[])[] = [];
+    const columns = defineColumns<Row>()([{ id: "notes", header: "Notes", accessorKey: "notes", type: "longText", width: 220 }] as const);
+    await render(<DataGrid defaultData={[{ id: "r0", notes: "old" }]} onDataChange={(rows) => changes.push(rows)} columns={columns} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("n");
+    await expect.poll(() => textareaOf()?.value).toBe("n");
+    await userEvent.keyboard("ew");
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await expect.poll(() => changes.at(-1)?.[0]?.notes).toBe("new");
+  });
+
   it("opens the popup again with the draft and the focus in it when a validation rejects after a click outside closed it", async () => {
     const resolvers: (() => void)[] = [];
     await startEdit(resolvers);

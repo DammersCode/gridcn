@@ -1,7 +1,9 @@
 import type { AnyColumnDef } from "../store";
 import type { AutosizeOptions, CellType, SortSpec } from "../types";
 import { offersSetFilter } from "../cell-types/capabilities";
-import { displayText } from "../cell-types/display-text";
+import { displayText, reportTextThrow } from "../cell-types/display-text";
+import { toSafeText } from "../cell-types/safe-text";
+import { reportOnce } from "../store/write-ack";
 import { getCellValue } from "./column-helpers";
 import { columnHeaderText, columnLabelText } from "./column-format-helpers";
 import { CELL_PADDING_BUFFER, DEFAULT_CELL_INLINE_PADDING, measureTextWidths } from "./measure-column-text";
@@ -180,7 +182,13 @@ export function computeAutosizeWidths(
         texts.add(state.groupingLabels!.rowLabel(owner ? columnLabelText(owner) : node.columnId, node.label || state.groupingLabels!.empty, node.count).slice(0, MAX_SAMPLE_TEXT_LENGTH));
       }
       if (rowValue === undefined) continue; // lazy hole
-      const value = getCellValue<unknown, AnyColumnDef>(rowValue, column);
+      let value: unknown;
+      try {
+        value = getCellValue<unknown, AnyColumnDef>(rowValue, column);
+      } catch (error) {
+        reportOnce(column.accessorFn ?? column, "accessorFn", error);
+        continue;
+      }
       const lead =
         (column.id === treeColumnId ? treeIndentSteps(treeShape!.position(shapeState, row)?.level ?? 1) * groupIndent + treeToggleWidth : 0) +
         (column.id === detailColumnId ? detailToggleWidth : 0);
@@ -189,7 +197,13 @@ export function computeAutosizeWidths(
         chipWidth = Math.max(chipWidth, lead + chipRow);
         continue;
       }
-      const text = displayText(cellType, value, column.options).slice(0, MAX_SAMPLE_TEXT_LENGTH);
+      let text: string;
+      try {
+        text = displayText(cellType, value, column.options).slice(0, MAX_SAMPLE_TEXT_LENGTH);
+      } catch (error) {
+        reportTextThrow(cellType.toDisplayText ?? cellType.toText, error);
+        text = toSafeText(value).slice(0, MAX_SAMPLE_TEXT_LENGTH);
+      }
       if (lead > 0) (ledTexts.get(lead) ?? ledTexts.set(lead, new Set()).get(lead)!).add(text);
       else if (text) cellTexts.add(text);
     }
