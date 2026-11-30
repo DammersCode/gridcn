@@ -1,6 +1,6 @@
-type StoredNumber = { text: string; value: number };
+type StoredValue = { text: string; value: number | Date };
 
-type CellOrigin = string | StoredNumber | undefined;
+type CellOrigin = string | StoredValue | undefined;
 
 // Only rows the parser built carry an origin, checked against the cell text: a rebuilt row or an edited cell has none and never reads the column's locale.
 const rowOrigins = new WeakMap<readonly string[], CellOrigin[]>();
@@ -21,13 +21,13 @@ export function markFileTextCell(row: readonly string[], column: number, text: s
   originsOf(row)[column] = text;
 }
 
-/** Records the stored number behind the formatted text of a workbook cell. */
-export function markStoredNumber(row: readonly string[], column: number, text: string, value: number): void {
+/** Records the stored number or date behind the formatted text of a workbook cell. */
+export function markStoredValue(row: readonly string[], column: number, text: string, value: number | Date): void {
   originsOf(row)[column] = { text, value };
 }
 
-/** Where an import cell's text came from: the file's own text, the stored number behind formatted text, or `undefined` when unknown. */
-export function cellOriginOf(row: readonly string[], column: number, text: string): "file-text" | number | undefined {
+/** Where an import cell's text came from: the file's own text, the stored number or date behind formatted text, or `undefined` when unknown. */
+export function cellOriginOf(row: readonly string[], column: number, text: string): "file-text" | number | Date | undefined {
   const origin = rowOrigins.get(row)?.[column];
   if (typeof origin === "string") return origin === text ? "file-text" : undefined;
   return origin?.text === text ? origin.value : undefined;

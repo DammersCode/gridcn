@@ -1,6 +1,6 @@
 import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
+import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { cellOriginOf } from "./cell-origin";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -290,7 +290,12 @@ function buildCellsForRange<TData>(
       const origin = cellOriginOf(sourceRow, importColumnIndex, text);
       const plainOptions = withoutLocaleReading(column.options);
       const options = origin === "file-text" ? column.options : plainOptions;
-      const parseText = typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text) ? String(origin) : text;
+      const parseText =
+        typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text)
+          ? String(origin)
+          : origin instanceof Date && cellType.fromText === dateCellType.fromText
+            ? origin.toISOString().slice(0, 10)
+            : text;
       // as never: validate is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText

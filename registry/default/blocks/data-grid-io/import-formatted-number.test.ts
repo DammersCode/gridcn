@@ -148,3 +148,22 @@ describe("import rows without known provenance", () => {
     expect(result.value, String(result.text)).toBeNull();
   });
 });
+
+describe("xlsx import of a formatted date into a date column", () => {
+  const dateColumn = { id: "d", accessorKey: "d", type: "date" } as ColumnDef<Row, unknown>;
+
+  it.each([
+    ["dd/mm/yyyy", new Date(Date.UTC(2024, 0, 5)), "05/01/2024", "2024-01-05"],
+    ["dd/mm/yyyy", new Date(Date.UTC(2024, 0, 15)), "15/01/2024", "2024-01-15"],
+    ["d.m.yyyy hh:mm", new Date(Date.UTC(2024, 0, 15, 13, 30)), "15.1.2024 13:30", "2024-01-15"],
+  ] as const)("imports the stored date under the format %s, never its text", async (numFmt, value, text, expected) => {
+    const result = await importOne({ value, style: { numFmt } }, dateColumn);
+    expect(result.text).toBe(text);
+    expect(result.value).toBe(expected);
+  });
+
+  it("keeps the formatted text in a text column", async () => {
+    const textColumn = { id: "t", accessorKey: "t" } as ColumnDef<Row, unknown>;
+    expect((await importOne({ value: new Date(Date.UTC(2024, 0, 15)), style: { numFmt: "dd/mm/yyyy" } }, textColumn)).value).toBe("15/01/2024");
+  });
+});

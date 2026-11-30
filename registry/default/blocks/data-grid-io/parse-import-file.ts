@@ -1,7 +1,7 @@
 import type Papa from "papaparse";
 import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
-import { markFileTextCell, markFileTextRow, markStoredNumber } from "./cell-origin";
+import { markFileTextCell, markFileTextRow, markStoredValue } from "./cell-origin";
 
 /** CSV delimiter choices exposed in the import dialog; `undefined` means auto-detect. */
 export type CsvDelimiter = "," | ";" | "\t" | "|";
@@ -315,6 +315,8 @@ function cellText(value: CellValue, numFmt: string | undefined, formatValue: For
 }
 
 const DATE_TIME_OR_FRACTION_TOKEN = /[dmyhsDMYHS/@]/;
+// a day or a year token; `m` alone is a minute as often as a month, so a time-only format has no date
+const DATE_TOKEN = /[dy]/i;
 
 const ONE_NUMBER = /^[^\d]*\d[\d,]*(?:\.\d+)?[^\d]*$/;
 
@@ -340,7 +342,8 @@ function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits,
     const cells = grid[row]!;
     cells[col] = text;
     if (typeof value === "string") markFileTextCell(cells, col, text);
-    else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredNumber(cells, col, text, value);
+    else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredValue(cells, col, text, value);
+    else if (valueMode === "formatted" && value instanceof Date && Number.isFinite(value.getTime()) && numFmt !== undefined && DATE_TOKEN.test(fractionView(numFmt))) markStoredValue(cells, col, text, value);
   });
   return grid;
 }
