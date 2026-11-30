@@ -36,7 +36,7 @@ async function fetchAfter(cursor: string | undefined, limit: number, signal: Abo
   return { rows, nextCursor: to < SERVER_SIZE ? `after:${to - 1}` : null };
 }
 
-function Grid({ server }: { server: UseDataGridServerRowsResult<Row> }): ReactNode {
+function Grid({ server }: { server: Pick<UseDataGridServerRowsResult<Row>, "providerProps" | "rootProps"> }): ReactNode {
   return (
     <div className="h-[360px] overflow-hidden rounded-md border border-border">
       <DataGridProvider {...server.providerProps} columns={columns} readOnly>
