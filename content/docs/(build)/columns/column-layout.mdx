@@ -20,7 +20,7 @@ A `ColumnLayout` holds four parts:
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `defaultColumnLayout` | `Partial<ColumnLayout>` | none |
+| `defaultColumnLayout` | `Partial<ColumnLayout> \| (() => Partial<ColumnLayout> \| null \| undefined)` | none |
 | `columnLayout` | `Partial<ColumnLayout>` | none |
 | `onColumnLayoutChange` | `(next: ColumnLayout) => void` | none |
 
@@ -28,7 +28,7 @@ A `ColumnLayout` holds four parts:
 
 1. Pass `onColumnLayoutChange`. It receives a `ColumnLayout` snapshot after every committed change. Store the snapshot.
 2. Load the stored snapshot on the next visit.
-3. Give it to the grid. If the first render already has the layout, for example from a cookie, pass it as `defaultColumnLayout`. The grid reads that prop once, at mount.
+3. Give it to the grid. If the first render already has the layout, for example from a cookie, pass it as `defaultColumnLayout`. The grid reads that prop once, at mount. The prop also takes a function that returns the layout, `null`, or `undefined`. The function runs once in the browser after mount, never on the server.
 4. If the layout loads after the first render, pass it as `columnLayout`.
 
 `localStorage` does not exist on the server, so a layout from it is unknown at the first render in Next.js. Load it in an effect. The grid shows the default layout first, then the saved one:

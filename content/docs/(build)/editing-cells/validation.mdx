@@ -173,10 +173,10 @@ Delete and Cut validate the empty value of the cell type. A column that rejects 
 
 These sources apply:
 
-- `"stream"` marks an `updateCells` or `updateRows` call.
-- `"replace"` marks a find-and-replace batch.
+- `"stream"` marks an `updateCells` or `updateRows` call, unless its `source` is `"edit"` or `"replace"`.
+- `"replace"` marks a find-and-replace batch, or such a call with `source: "replace"`.
 - `"delete"` and `"cut"` mark a Delete or Cut clear.
-- `"edit"` marks a rejected checkbox toggle or an `editRows` call.
+- `"edit"` marks a rejected checkbox toggle, an `editRows` call, or an `updateCells` or `updateRows` call with `source: "edit"`.
 
 Each entry has `rowId`, `columnId`, `viewRowIndex`, `value`, and `message`. A row outside the view reports `viewRowIndex: -1`.
 
