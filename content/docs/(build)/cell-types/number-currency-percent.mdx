@@ -91,7 +91,7 @@ The type rejects any other shape, so a wrong guess never changes a value:
 - Compact text such as `1.2K`, unit text, and accounting negatives such as `(5)`.
 - Scientific notation with a currency or percent sign, and the lakh groups of `12,34,567`.
 
-A rejected paste or fill leaves the cell unchanged. A rejected typed value keeps the editor open and shows `labels.grid.editorTextRejected` as the cell error. To read other formats, set `processCellFromClipboard` for paste, or `processCellFromText` for import.
+A rejected paste or fill leaves the cell unchanged, and `onValidationError` reports it with the message `labels.grid.editorTextRejected`. A rejected typed value keeps the editor open and shows `labels.grid.editorTextRejected` as the cell error. To read other formats, set `processCellFromClipboard` for paste, or `processCellFromText` for import.
 
 Import reads only the file's own text this way. A CSV cell and a text cell of a workbook read with the currency and percent signs of the column. A numeric XLSX cell in a number, currency, or percent format imports its stored number when its text is not a plain number. A row that `processImportRows` or `parseFile` builds as a new array, and a cell text that a hook changes, read only as plain numbers.
 

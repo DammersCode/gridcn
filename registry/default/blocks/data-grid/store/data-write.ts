@@ -18,6 +18,7 @@ import {
   resolveEditTarget,
 } from "./commit";
 import { toSafeText } from "../cell-types/safe-text";
+import { UNPARSEABLE_MESSAGE } from "../cell-types/safe-from-text";
 import { createWarnOnce, warnDev } from "../is-dev";
 import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
@@ -421,7 +422,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const s = get();
     const onValidationError = s.onValidationError;
     if (!onValidationError || s.readOnly) return;
-    emitAfterWrites(ctx, () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: [...rejected] }));
+    const unreadable = s.labels.grid.editorTextRejected;
+    const shown = rejected.map((cell) => (cell.message === UNPARSEABLE_MESSAGE ? { ...cell, message: unreadable } : cell));
+    emitAfterWrites(ctx, () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown }));
   };
 
   type HeldBulk = { run: GateRun | null; generation: number };

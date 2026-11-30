@@ -307,7 +307,7 @@ export type DataGridGridLabels = {
   pasteResolveFailed: string;
   /** Text of a cell whose `renderCell`, or the `Cell` or `Editor` of its cell type, threw during a render. */
   cellRenderError: string;
-  /** Error of an editor whose typed text the cell type cannot read; a `rejectText(message)` in `fromText` shows its `message` instead. */
+  /** Error of an editor whose typed text the cell type cannot read, and the `onValidationError` message of a pasted or filled cell that `fromText` refuses; a `rejectText(message)` in `fromText` gives its `message` instead. */
   editorTextRejected: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
