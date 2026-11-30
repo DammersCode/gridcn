@@ -146,6 +146,22 @@ describe("mapColumn signal", () => {
     expect(signals[0]!.aborted).toBe(false);
   });
 
+  it("aborts the signal of the other pending mapColumn calls when one rejects", async () => {
+    vi.stubGlobal("reportError", vi.fn());
+    vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Name", "Other"], ["x", "y"]], delimiter: "," });
+    const signals: AbortSignal[] = [];
+    const { result } = preview((_header, index, ctx) => {
+      signals.push(ctx.signal);
+      return index === 1 ? Promise.reject(new Error("bad header")) : new Promise<string>(() => {});
+    });
+    await act(async () => {
+      await result.current.loadFile(FILE, TARGETS);
+    });
+    expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: null }]);
+    expect(signals[0]!.aborted).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
   it("aborts the signal of an earlier header's pending mapColumn when a later header's mapColumn throws", async () => {
     vi.stubGlobal("reportError", vi.fn());
     vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Name", "Other"], ["x", "y"]], delimiter: "," });

@@ -31,6 +31,9 @@ const DATE_TIME_OPERATORS: readonly BuiltInFilterOperator[] = ["equals", "notEqu
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** The fraction digits past the millisecond without trailing zeros; `""` for a value without them. */
+const finerDigits = (value: unknown): string => (typeof value === "string" ? (/:\d{2}\.\d{3}(\d+)/.exec(value)?.[1] ?? "").replace(/0+$/, "") : "");
+
 // the core gives a cell type with this key the grid locale as `options.locale` when the column sets none
 const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
 
@@ -53,11 +56,11 @@ export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions>
   fromText: (text, options) => parseDateTime(text, options),
   clearValue: () => null,
   isEmpty: isBlank,
-  // by instant: digits past the millisecond or an offset form are no change
+  // the instant reads to the millisecond, so the digits past it compare too: a write that changes only them is kept
   isEqual: (a, b) => {
     const aMs = instantMsOf(a);
     const bMs = instantMsOf(b);
-    return Number.isNaN(aMs) || Number.isNaN(bMs) ? Object.is(a, b) : aMs === bMs;
+    return Number.isNaN(aMs) || Number.isNaN(bMs) ? Object.is(a, b) : aMs === bMs && finerDigits(a) === finerDigits(b);
   },
   compare: (a, b) => {
     if (a == null) return b == null ? 0 : -1;
