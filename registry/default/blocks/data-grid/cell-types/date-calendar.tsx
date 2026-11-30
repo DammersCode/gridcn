@@ -7,7 +7,7 @@ type CalendarLabels = Pick<DataGridGridLabels, "calendarPreviousMonth" | "calend
 
 /** The first weekday of `locale`, 0 for Sunday; `undefined` where the engine has no week info. */
 function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined {
-  const tag = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+  const tag = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined };
   const firstDay = (tag.getWeekInfo?.() ?? tag.weekInfo)?.firstDay;
   return firstDay === undefined ? undefined : ((firstDay % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6);
 }

@@ -7,7 +7,7 @@ type CalendarLabels = Pick<DataGridLabels["grid"], "calendarPreviousMonth" | "ca
 
 // shortcut: a copy of the core's date-calendar.tsx, which the add-on cannot import; share it once data-grid-sdk exports it
 function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined {
-  const tag = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+  const tag = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined };
   const firstDay = (tag.getWeekInfo?.() ?? tag.weekInfo)?.firstDay;
   return firstDay === undefined ? undefined : ((firstDay % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6);
 }
