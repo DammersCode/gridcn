@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DataGridBody,
@@ -71,8 +71,12 @@ function createMockServer() {
 export default function DataGridSaveConflictDemo(): ReactNode {
   const server = useMemo(() => createMockServer(), []);
   const [strategy, setStrategy] = useState<Strategy>("merge");
-  const [log, setLog] = useState<string[]>([]);
-  const record = (line: string) => setLog((prev) => [line, ...prev].slice(0, 6));
+  const [log, setLog] = useState<{ id: number; line: string }[]>([]);
+  const nextLogId = useRef(0);
+  const record = (line: string) => {
+    const id = nextLogId.current++;
+    setLog((prev) => [{ id, line }, ...prev].slice(0, 6));
+  };
 
   const resolveSaveConflict = ({ rowId, mine, theirs }: SaveConflictContext<Order>): SaveResolution<Order> => {
     const resolution: SaveResolution<Order> = strategy === "merge" ? { row: { ...theirs, note: mine.note } } : strategy;
@@ -121,7 +125,7 @@ export default function DataGridSaveConflictDemo(): ReactNode {
         </div>
       </DataGridProvider>
       <ul role="log" aria-label="Save conflicts" className="m-0 flex min-h-16 list-none flex-col gap-1 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
-        {log.length === 0 ? <li>No conflict yet.</li> : log.map((line, i) => <li key={i}>{line}</li>)}
+        {log.length === 0 ? <li>No conflict yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
       </ul>
     </div>
   );

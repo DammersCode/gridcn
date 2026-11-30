@@ -52,7 +52,7 @@ const columns = defineColumns<Employee>()([
     type: "number",
     width: 70,
     flex: 1,
-    // Per-column string form: every cell in this column gets right-aligned emphasis.
+    // Per-column string form: every cell in this column gets medium-weight digits of equal width.
     cellClassName: "font-medium tabular-nums",
     headerClassName: "text-end",
   },

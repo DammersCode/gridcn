@@ -22,13 +22,15 @@ function showErrorToast(event: GridErrorEvent) {
   toast.error(event.message, { id: event.code, action: event.retry ? { label: "Retry", onClick: event.retry } : undefined });
 }
 
+const SEED_TASKS = Array.from({ length: 30 }, (_, i): Task => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, owner: OWNERS[i % OWNERS.length]! }));
+
 /**
  * One `onError` callback shows a toast for each failed operation of the grid. "Fail next load" makes the next request of
  * `useDataGridServerRows` fail: the toast offers Retry, which loads again. With "Refuse saves" on, an edit is refused: the
  * grid reverts the cell, marks the row, and the toast says how many rows were not saved.
  */
 export default function DataGridErrorToastsDemo(): ReactNode {
-  const db = useRef(Array.from({ length: 30 }, (_, i): Task => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, owner: OWNERS[i % OWNERS.length]! })));
+  const db = useRef(SEED_TASKS);
   const failNextLoad = useRef(false);
   const [refuseSaves, setRefuseSaves] = useState(false);
 

@@ -43,8 +43,12 @@ export default function DataGridIdSwapDemo(): ReactNode {
   const [createOnServer] = useState(createMockServer);
   const clientId = useRef(0);
   const latest = useRef<readonly Contact[]>(initialRows);
-  const [log, setLog] = useState<string[]>([]);
-  const record = (line: string) => setLog((prev) => [line, ...prev].slice(0, 6));
+  const [log, setLog] = useState<{ id: number; line: string }[]>([]);
+  const nextLogId = useRef(0);
+  const record = (line: string) => {
+    const id = nextLogId.current++;
+    setLog((prev) => [{ id, line }, ...prev].slice(0, 6));
+  };
 
   const onDataChange = (next: readonly Contact[], change: DataChange<Contact>) => {
     latest.current = next;
@@ -88,7 +92,7 @@ export default function DataGridIdSwapDemo(): ReactNode {
         </div>
       </DataGridProvider>
       <ul role="log" aria-label="Data changes" className="m-0 flex min-h-16 list-none flex-col gap-1 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
-        {log.length === 0 ? <li>No change yet.</li> : log.map((line, i) => <li key={i}>{line}</li>)}
+        {log.length === 0 ? <li>No change yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
       </ul>
     </div>
   );

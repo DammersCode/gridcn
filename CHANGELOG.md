@@ -183,6 +183,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the example `data-grid-detail-panel-demo`: after an edit, the side panel showed the old values of the row. The panel reads the rows that the grid edits.
 - Fixed the example `data-grid-io-hooks-demo`: a second import of the sample file added rows with the ids of the first one, so an edit of such a row wrote to the first row. A taken or empty id gets a number suffix.
 - Fixed the examples `data-grid-actions-demo` (Edit opens the Name cell by row id and column id), `data-grid-cell-errors-demo` (an error that is no list of refused cells stays an error), `data-grid-lazy-demo` (the grid is read-only, because it has no `onSave` and an unloaded row dropped its edits), and `data-grid-io-demo` and `data-grid-export-all-demo` (imported rows get a random id, so a reload cannot repeat one).
+- Fixed small faults of the examples: `data-grid-async-gates-demo` upper-cases only pasted SKUs, not labels; the window count of `data-grid-lazy-react-query-demo` follows the query cache; the log lines of `data-grid-id-swap-demo`, `data-grid-row-action-results-demo`, `data-grid-save-conflict-demo`, and `data-grid-write-ack-demo` have stable keys; `data-grid-validation-demo` passes the history plugin; the cursor and pagination examples keep one empty array while a page loads; and `data-grid-custom-cell-demo` passes one `cellTypes` object.
 
 ## 2.1.0 - 2026-11-23
 

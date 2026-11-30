@@ -26,6 +26,8 @@ const columns = defineColumns<Ticket>()([
   },
 ]);
 
+const CELL_TYPES = { multiSelect: multiSelectCellType };
+
 const INITIAL: Ticket[] = [
   { id: "t1", title: "Login button overlaps", labels: ["bug", "ui"] },
   { id: "t2", title: "Export to PDF", labels: ["feature"] },
@@ -41,7 +43,7 @@ export default function DataGridMultiSelectDemo(): ReactNode {
   const [data, setData] = useState<readonly Ticket[]>(INITIAL);
   return (
     <div className="h-[220px] w-full overflow-hidden rounded-md border border-border">
-      <DataGridProvider data={data} onDataChange={setData} columns={columns} getRowId={(row) => row.id} cellTypes={{ multiSelect: multiSelectCellType }}>
+      <DataGridProvider data={data} onDataChange={setData} columns={columns} getRowId={(row) => row.id} cellTypes={CELL_TYPES}>
         <DataGridRoot className="h-full rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />

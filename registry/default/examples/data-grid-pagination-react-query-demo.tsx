@@ -28,6 +28,8 @@ const columns = defineColumns<DemoRow>()([
  * the edit into the cached page, and `onSave` writes it to the fake server, then `invalidateQueries`
  * drops the cached pages so the grid refetches and shows the server's truth.
  */
+const NO_ROWS: never[] = [];
+
 function PaginatedReactQueryGrid(): ReactNode {
   const server = useMemo(() => createRemoteServer(), []);
   const queryClient = useQueryClient();
@@ -74,7 +76,7 @@ function PaginatedReactQueryGrid(): ReactNode {
         {query.isPending ? "Loading page…" : `Page ${pager.page} of ${pager.pageCount} · ${query.data?.total ?? 0} rows on the server`}
       </div>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider data={query.data?.rows ?? []} columns={columns} onDataChange={onDataChange} onSave={onSave}>
+        <DataGridProvider data={query.data?.rows ?? NO_ROWS} columns={columns} onDataChange={onDataChange} onSave={onSave}>
           <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />

@@ -37,8 +37,12 @@ export default function DataGridRowActionResultsDemo(): ReactNode {
   const grid = useRef<DataGridApi<Task> | null>(null);
   const [serverDelayMs, setServerDelayMs] = useState<number>(SERVER_DELAYS_MS[0]);
   const [readOnly, setReadOnly] = useState(false);
-  const [log, setLog] = useState<string[]>([]);
-  const record = (line: string) => setLog((prev) => [line, ...prev].slice(0, 8));
+  const [log, setLog] = useState<{ id: number; line: string }[]>([]);
+  const nextLogId = useRef(0);
+  const record = (line: string) => {
+    const id = nextLogId.current++;
+    setLog((prev) => [{ id, line }, ...prev].slice(0, 8));
+  };
 
   const onBeforeDeleteRows = ({ rowIds, signal }: { rowIds: readonly string[]; signal: AbortSignal }): boolean | Promise<boolean> => {
     if (rowIds.some((id) => LOCKED_IDS.has(id))) return false;
@@ -99,7 +103,7 @@ export default function DataGridRowActionResultsDemo(): ReactNode {
         </DataGridRoot>
       </DataGridProvider>
       <ul role="log" aria-label="Row action results" className="m-0 flex min-h-16 list-none flex-col gap-1 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
-        {log.length === 0 ? <li>No action yet.</li> : log.map((line, i) => <li key={i}>{line}</li>)}
+        {log.length === 0 ? <li>No action yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
       </ul>
     </div>
   );
