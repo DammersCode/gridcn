@@ -7,6 +7,9 @@ import { makeFilterPredicate, rowAccessorFor } from "@/registry/default/blocks/d
 import { buildImportedRows } from "@/registry/default/blocks/data-grid-io/build-imported-rows";
 import { parseImportFile } from "@/registry/default/blocks/data-grid-io/parse-import-file";
 import { workbookFile } from "@/registry/default/blocks/data-grid-io/xlsx-fixtures.test-helper";
+import { createDataGridStore } from "@/registry/default/blocks/data-grid/store/create-store";
+import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/store/types";
+import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
 import { parseInstant } from "../../data-grid-server-query/operands";
 import { dateTimeCellType, type DateTimeOptions } from "../data-grid-date-time";
 import { CASE_ROWS, CASE_ZONE, FILTER_CASES } from "./filter-cases.test-helper";
@@ -91,7 +94,15 @@ describe("dateTime microsecond text", () => {
     expect(predicate("2024-01-01T10:00:00.123456Z")).toBe(false);
   });
 
-  it("counts two values of one instant as equal, so a paste of a cell onto itself writes nothing", () => {
+  it("writes nothing for a paste of a microsecond cell onto itself", () => {
+    const stored = "2024-01-01T10:00:00.123456Z";
+    const store = createDataGridStore({ data: [{ id: "r0", at: stored }], columns: [{ id: "at", header: "At", accessorKey: "at", type: "dateTime", options: utc }], cellTypes: types, getRowId: (row: { id: string }) => row.id } as unknown as InternalSyncProps);
+    store.getState().actions.selectCellAt({ col: 0, row: 0 });
+    pasteText(store.getState(), store.getState().actions, dateTimeCellType.toText(stored, utc), undefined, store);
+    expect((store.getState().data[0] as { at: string }).at).toBe(stored);
+  });
+
+  it("counts two values of one instant as equal", () => {
     const isEqual = (a: unknown, b: unknown) => dateTimeCellType.isEqual?.(a as string, b as string, utc) ?? Object.is(a, b);
     const stored = "2024-01-01T10:00:00.123456Z";
     expect(isEqual(stored, fromText(dateTimeCellType.toText(stored, utc), utc))).toBe(true);
