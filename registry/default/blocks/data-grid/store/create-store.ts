@@ -1151,7 +1151,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       selectAll() {
         const s = get();
-        if (!s.enableRangeSelection) return;
+        if (!s.enableRangeSelection || s.viewIndex.length === 0 || s.visibleColumns.length === 0) return;
         const active = s.activeCell ?? { col: 0, row: 0 };
         // The stage carries over only while the last selectAll's selection and activeCell are still in the store.
         const priorStage =
@@ -1190,7 +1190,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       setRowCheckedAt(index, checked) {
         const s = get();
         const { selection, enableRowSelection, enableMultiRange } = s;
-        if (!enableRowSelection || (checked && s.pivot)) return;
+        if (!enableRowSelection || (checked && s.pivot) || !(index >= 0 && index < s.viewIndex.length)) return;
         const base = CompactSelection.adopt(selection.rows);
         const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
         set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });

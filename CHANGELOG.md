@@ -144,6 +144,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the checked-rows announcement on a grid with a client `groupBy`: its count included the checked group rows. It counts the data rows.
 - Fixed a row drag across a change of the view rows, such as a page change or a new `data` array: the drop moved the rows that sat at the dragged positions when the drag started, which then could be other rows. Such a drop moves nothing. A row drag also ends when the grid loses its pointer capture.
 - Fixed `duplicateRows` when `duplicateRow` returns `undefined` for a source row: the `index` of each later `insert` operation was one too high, and the checked rows below shifted onto other rows. Both count only the copies that land.
+- Fixed `selectAll` (Mod+A) in a grid without rows or visible columns: it selected a cell that does not exist. It selects nothing. `setRowCheckedAt` ignores an index outside the view.
 
 ## 2.1.0 - 2026-11-23
 
