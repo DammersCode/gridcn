@@ -45,9 +45,9 @@ function classNameSignature(
 /**
  * Reads `getRowClassName` and `getCellClassName` through a ref, so an inline callback leaves the memoized
  * rows alone. `revision` increments when a new callback returns different classes for the rendered rows;
- * pass it to rows and cells to re-render them.
+ * pass it to rows and cells to re-render them. With `catchThrows` false, a throw of a hook reaches the app.
  */
-export function useClassNameRevision(hooks: ClassNameHooks, renderedRef: RefObject<RenderedRows | null>) {
+export function useClassNameRevision(hooks: ClassNameHooks, renderedRef: RefObject<RenderedRows | null>, catchThrows: boolean) {
   const storeApi = useDataGridStoreApi();
   const latest = useRef(hooks);
   const previous = useRef(hooks);
@@ -70,8 +70,8 @@ export function useClassNameRevision(hooks: ClassNameHooks, renderedRef: RefObje
     if (changed) setRevision((r) => r + 1);
   }, [hooks, renderedRef, storeApi]);
 
-  const getRowClassName = useCallback<RowClassNameReader>((row, viewRowIndex) => safeClass(storeApi.getState().dataWrite, "getRowClassName", () => latest.current.getRowClassName?.(row, viewRowIndex)), [storeApi]);
-  const getCellClassName = useCallback<CellClassNameReader>((ctx) => safeClass(storeApi.getState().dataWrite, "getCellClassName", () => latest.current.getCellClassName?.(ctx)), [storeApi]);
+  const getRowClassName = useCallback<RowClassNameReader>((row, viewRowIndex) => safeClass(catchThrows ? storeApi.getState().dataWrite : undefined, "getRowClassName", () => latest.current.getRowClassName?.(row, viewRowIndex)), [storeApi, catchThrows]);
+  const getCellClassName = useCallback<CellClassNameReader>((ctx) => safeClass(catchThrows ? storeApi.getState().dataWrite : undefined, "getCellClassName", () => latest.current.getCellClassName?.(ctx)), [storeApi, catchThrows]);
   const hasRowHook = hooks.getRowClassName !== undefined;
   const hasCellHook = hooks.getCellClassName !== undefined;
   return useMemo(

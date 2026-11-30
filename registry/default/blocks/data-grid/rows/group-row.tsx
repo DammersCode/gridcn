@@ -25,8 +25,7 @@ import { aggregateText, isPivotColumn, pivotCellOf } from "../store/pivot-view";
 import type { RowMarkersMode } from "../types";
 import { DataGridGroupToggle } from "./group-toggle";
 import { DataGridGroupMarkerCell } from "./marker-cell";
-import { RenderBoundary } from "./render-boundary";
-import { callOnce } from "../store/write-ack";
+import { RenderBoundary, RenderFunction } from "./render-boundary";
 
 /** Props for {@link DataGridGroupRow}. */
 export type DataGridGroupRowProps = {
@@ -184,7 +183,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
             {renderGroupLabel ? (
               <RenderBoundary scope={cellErrorScope} slot="renderGroupLabel" row={node} value={expanded} fallback={defaultLabel}>
-                {callOnce(cellErrorScope, "renderGroupLabel", () => renderGroupLabel(ctx), () => defaultLabel)}
+                <RenderFunction render={renderGroupLabel} ctx={ctx} />
               </RenderBoundary>
             ) : (
               defaultLabel

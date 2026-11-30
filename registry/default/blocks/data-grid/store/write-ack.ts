@@ -58,7 +58,7 @@ export function reportOnce(scope: object, key: string, error: unknown): void {
   reportCallbackErrorOnce(scope, key, `${key} threw:`, error);
 }
 
-/** Runs a per-row or per-cell consumer function; a throw goes to {@link reportOnce} and returns `fallback()`. Also the only catch of a render throw on the server. Without `scope` the throw leaves. */
+/** Runs a per-row or per-cell consumer function; a throw goes to {@link reportOnce} and returns `fallback()`. On the server, the only catch of an `accessorFn` or class hook throw. Never wraps a render function: a catch would swallow the suspend signal of `use`. Without `scope` the throw leaves. */
 export function callOnce<T>(scope: object | undefined, key: string, call: () => T, fallback: () => T): T {
   if (!scope) return call();
   try {

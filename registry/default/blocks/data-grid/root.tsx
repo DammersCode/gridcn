@@ -408,7 +408,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
 
   const renderedRowsRef = useRef<RenderedRows | null>(null);
   const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
-  const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef);
+  const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef, enableCellErrorBoundary);
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const contextValue = useMemo(
     () => ({

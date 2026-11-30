@@ -20,7 +20,8 @@ import { sortCollator } from "../sort-filter/sort-collator";
 
 type Choice = { value: string; label: string; color?: string | undefined };
 type ChoiceInput = GridCellTypes["select"]["options"]["choices"];
-type ChoiceIndex = { byValue: Map<string, Choice>; byLowerLabel: Map<string, Choice> };
+/** `readsBack`: the choices whose trimmed label finds the same choice again, so copy can write the label. `textByValue`: the copy text of each value. */
+type ChoiceIndex = { byValue: Map<string, Choice>; byLowerLabel: Map<string, Choice>; readsBack: Set<Choice>; textByValue: Map<string, string> };
 
 const resolvedChoices = new WeakMap<ChoiceInput, readonly Choice[]>();
 
@@ -42,15 +43,22 @@ const choiceIndexes = new WeakMap<readonly Choice[], ChoiceIndex>();
 function choiceIndex(choices: readonly Choice[]): ChoiceIndex {
   let index = choiceIndexes.get(choices);
   if (index) return index;
-  index = { byValue: new Map(), byLowerLabel: new Map() };
+  index = { byValue: new Map(), byLowerLabel: new Map(), readsBack: new Set(), textByValue: new Map() };
   for (const choice of choices) {
     if (!index.byValue.has(choice.value)) index.byValue.set(choice.value, choice);
     const lower = choice.label.toLowerCase();
     if (!index.byLowerLabel.has(lower)) index.byLowerLabel.set(lower, choice);
   }
+  for (const choice of choices) {
+    const trimmed = choice.label.trim();
+    if (trimmed !== "" && choiceIn(index, trimmed) === choice) index.readsBack.add(choice);
+  }
+  for (const [value, choice] of index.byValue) index.textByValue.set(value, index.readsBack.has(choice) ? choice.label : value);
   choiceIndexes.set(choices, index);
   return index;
 }
+
+const choiceIn = (index: ChoiceIndex, raw: string): Choice | undefined => index.byValue.get(raw) ?? index.byLowerLabel.get(toSafeText(raw).toLowerCase());
 
 // Sort ranks by label per `choices` array; equal labels share a rank, so a sort compares integers.
 const choiceRanks = new WeakMap<readonly Choice[], WeakMap<Intl.Collator, Map<string, number>>>();
@@ -76,9 +84,7 @@ function choiceRank(choices: readonly Choice[]): Map<string, number> {
 
 /** The choice whose value is `raw`, else the first whose label matches `raw` case-insensitively. */
 function findChoice(choices: ChoiceInput | undefined, raw: string): Choice | undefined {
-  if (!choices) return undefined;
-  const index = choiceIndex(resolveSelectChoices(choices));
-  return index.byValue.get(raw) ?? index.byLowerLabel.get(toSafeText(raw).toLowerCase());
+  return choices && choiceIn(choiceIndex(resolveSelectChoices(choices)), raw);
 }
 
 /** The built-in `select` cell type's `compare`; the keyed sort recognizes a column that uses it by identity. */
@@ -93,8 +99,12 @@ export function compareSelect(a: string | null, b: string | null, options?: Grid
     const rankB = ranks.get(b);
     if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
   }
-  if (typeof a !== "string" || typeof b !== "string") return NaN;
-  return defaultCompareText(findChoice(choices, a)?.label ?? a, findChoice(choices, b)?.label ?? b);
+  // NaN for a value whose text conversion throws: the caller orders the pair by text
+  try {
+    return defaultCompareText(findChoice(choices, a)?.label ?? a, findChoice(choices, b)?.label ?? b);
+  } catch {
+    return NaN;
+  }
 }
 
 function SelectCell({ value, options }: CellRenderProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
@@ -201,10 +211,12 @@ export const selectCellType: CellType<unknown, string | null, GridCellTypes["sel
   toText: (value, options) => {
     if (value == null) return "";
     const key = toSafeText(value);
-    const choice = findChoice(options?.choices, key);
-    if (!choice) return key;
-    const trimmed = choice.label.trim();
-    return trimmed !== "" && findChoice(options?.choices, trimmed) === choice ? choice.label : key;
+    if (!options?.choices) return key;
+    const index = choiceIndex(resolveSelectChoices(options.choices));
+    const text = index.textByValue.get(key);
+    if (text !== undefined) return text;
+    const choice = index.byLowerLabel.get(key.toLowerCase());
+    return choice && index.readsBack.has(choice) ? choice.label : key;
   },
   toDisplayText: labelText,
   // search the label, like the display — the stored value is an opaque choice id

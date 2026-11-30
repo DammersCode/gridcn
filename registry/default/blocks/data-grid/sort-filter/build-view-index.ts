@@ -1,9 +1,9 @@
 import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../types";
-import { groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
+import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
-import { callOnce } from "../store/write-ack";
+import { reportOnce } from "../store/write-ack";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -42,7 +42,22 @@ export type CellAccessor = {
   filterMatchCase?(columnId: string): boolean;
   /** The `match` of the custom operator `operator` registered on the column, if any. */
   customFilterMatch?(columnId: string, operator: string): ((text: string, filter: FilterSpec) => boolean) | undefined;
+  /** The rows whose value in `columnId` could not be read so far, such as a throwing `accessorFn`; a filter on the column fails them. */
+  readFailures?(columnId: string): ReadonlySet<number> | undefined;
 };
+
+/** The column ids that `filters` read. */
+export function filterColumnIds(filters: readonly FilterNode[]): string[] {
+  const ids = new Set<string>();
+  forEachFilterSpec(filters, (spec) => ids.add(spec.columnId));
+  return [...ids];
+}
+
+/** Whether a filter column of `row` failed to read; such a row fails the filters, also under `not`, so it never widens a filtered scope. */
+export function readFailed(accessor: CellAccessor, columnIds: readonly string[], row: number): boolean {
+  for (const columnId of columnIds) if (accessor.readFailures?.(columnId)?.has(row)) return true;
+  return false;
+}
 
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
@@ -57,8 +72,15 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
   const custom = accessor.filterMatch?.(filter.columnId, filter.operator);
   const getValue = accessor.getValue;
   if (custom && getValue && isBuiltInOperator(filter.operator)) {
-    // a thrown predicate keeps the row, so a broken match hides no data and the view still builds
-    return (row: number) => callOnce(custom, "filter.match", () => custom(getValue(row, filter.columnId), filter), () => true);
+    // a thrown predicate fails the row rather than the view build
+    return (row: number) => {
+      try {
+        return custom(getValue(row, filter.columnId), filter);
+      } catch (error) {
+        reportOnce(custom, "filter.match", error);
+        return false;
+      }
+    };
   }
   const compare = accessor.filterCompare?.(filter.columnId);
   const customMatch = accessor.customFilterMatch?.(filter.columnId, filter.operator);
@@ -141,6 +163,8 @@ export function buildViewIndex(
       const test = makeFilterNodeTest(accessor, node);
       indices = indices.filter((row) => test(row));
     }
+    const columnIds = filterColumnIds(filters);
+    if (columnIds.some((columnId) => accessor.readFailures?.(columnId)?.size)) indices = indices.filter((row) => !readFailed(accessor, columnIds, row));
   }
 
   const search = opts.search?.trim();

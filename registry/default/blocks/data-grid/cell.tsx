@@ -23,7 +23,7 @@ import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./
 import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
-import { CellRenderError, RenderBoundary } from "./rows/render-boundary";
+import { CellRenderError, RenderBoundary, RenderFunction } from "./rows/render-boundary";
 import { useDataGridRootContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
@@ -377,7 +377,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       </EditingCellTypeContext>
     );
   } else if (column.renderCell) {
-    content = callOnce(cellErrorScope, "renderCell", () => column.renderCell!({ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }), () => <CellRenderError />);
+    content = <RenderFunction render={column.renderCell} ctx={{ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }} />;
   } else {
     const Cell = cellType.Cell as unknown as (p: {
       value: unknown;

@@ -17,7 +17,6 @@ import {
   useDataGridIsRowSelected,
   useDataGridLabels,
 } from "../store";
-import { callOnce } from "../store/write-ack";
 import { RenderBoundary } from "./render-boundary";
 
 /** Props for {@link DataGridMarkerCell}. */
@@ -43,6 +42,28 @@ export type DataGridMarkerCellProps = {
   /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group. */
   rowNumber?: number | undefined;
 };
+
+type CustomMarkerProps = { renderMarker: MarkerCellRenderer; ctx: Omit<MarkerCellRenderCtx, "reorderHandleProps">; ownHandle: ReactNode };
+
+/** The `renderMarker` content as its own component, after the built-in drag handle unless the renderer reads `reorderHandleProps`. */
+function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): ReactNode {
+  const handleRead = { current: false };
+  const markerCtx = { ...ctx } as MarkerCellRenderCtx;
+  Object.defineProperty(markerCtx, "reorderHandleProps", {
+    enumerable: true,
+    get() {
+      handleRead.current = true;
+      return ownHandle ? REORDER_HANDLE_PROPS : undefined;
+    },
+  });
+  const content = renderMarker(markerCtx);
+  return (
+    <>
+      {!handleRead.current && ownHandle}
+      {content}
+    </>
+  );
+}
 
 /**
  * The marker column's per-row cell: row number (modes whose content includes number), a row-select
@@ -86,15 +107,6 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   const showGrip = isReorderMarkerMode(mode);
   const swapOnHover = content === "both";
 
-  const handleRead = { current: false };
-  const markerCtx: MarkerCellRenderCtx = { rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isCellSelected };
-  Object.defineProperty(markerCtx, "reorderHandleProps", {
-    enumerable: true,
-    get() {
-      handleRead.current = true;
-      return showGrip ? REORDER_HANDLE_PROPS : undefined;
-    },
-  });
   const ownHandle = (
     <span
       data-grid-reorder-handle=""
@@ -148,14 +160,6 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       )}
     </span>
   );
-  // the fallback takes the handle back when the renderer claimed it
-  const markerFallback = () => (
-    <>
-      {showGrip && handleRead.current && ownHandle}
-      {builtIn}
-    </>
-  );
-  const customContent = renderMarker && callOnce(cellErrorScope, "renderMarker", () => renderMarker(markerCtx), markerFallback);
 
   return (
     <div
@@ -194,12 +198,21 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       }}
     >
       {renderMarker ? (
-        <>
-          {showGrip && !handleRead.current && ownHandle}
-          <RenderBoundary scope={cellErrorScope} slot="renderMarker" row={rowId} value={isRowChannelSelected} column={isCellSelected} fallback={markerFallback()}>
-            {customContent}
-          </RenderBoundary>
-        </>
+        <RenderBoundary
+          scope={cellErrorScope}
+          slot="renderMarker"
+          row={rowId}
+          value={isRowChannelSelected}
+          column={isCellSelected}
+          fallback={
+            <>
+              {showGrip && ownHandle}
+              {builtIn}
+            </>
+          }
+        >
+          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isCellSelected }} ownHandle={showGrip ? ownHandle : null} />
+        </RenderBoundary>
       ) : (
         <>
           {showGrip && ownHandle}

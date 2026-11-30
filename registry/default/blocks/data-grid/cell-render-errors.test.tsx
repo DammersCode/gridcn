@@ -1,5 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { Component, StrictMode, useState, type ReactNode } from "react";
+import { Component, lazy, StrictMode, Suspense, use, useState, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import type { StoreApi } from "zustand/vanilla";
@@ -111,7 +111,8 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r0", "n")?.textContent).toBe(FALLBACK);
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
-    expect(console.error).not.toHaveBeenCalled();
+    // React logs each throw that a boundary catches; the grid prints nothing of its own
+    expect(vi.mocked(console.error).mock.calls.every((call) => call.includes(boom))).toBe(true);
   });
 
   it("lets the throw reach the app's boundary with enableCellErrorBoundary={false}", async () => {
@@ -134,6 +135,18 @@ describe("a consumer render throw stays inside its cell", () => {
   it("runs a renderCell that calls a hook, as in 2.1", () => {
     const grid = mount(columnsWith({ renderCell: ({ value }) => `${useState("v")[0]}${String(value)}` }));
     expect(grid.cell("r0", "n")?.textContent).toBe("v1");
+  });
+
+  it("keeps the grid when renderCell throws after it calls fewer hooks than before", () => {
+    const grid = mount(columnsWith({ renderCell: ({ value }) => {
+      if (value === 99) throw boom;
+      return `${useState("v")[0]}${String(value)}`;
+    } }));
+    grid.write("r1", "n", 99);
+    expect(grid.grids()).toBe(1);
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
+    grid.write("r1", "n", 3);
+    expect(grid.cell("r1", "n")?.textContent).toBe("v3");
   });
 
   it("keeps a failed cell whose value is NaN", () => {
@@ -178,7 +191,7 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
     await flush();
     expect(reportError).toHaveBeenCalledTimes(1);
-    expect(console.error).not.toHaveBeenCalled();
+    expect(vi.mocked(console.error).mock.calls.every((call) => call.includes(boom))).toBe(true);
   });
 });
 
@@ -220,6 +233,44 @@ describe("row-level render slots inside a gridcell", () => {
     expect(labels[1]).toContain("N1");
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+});
+
+describe("a render function that suspends, as in 2.1", () => {
+  type Setup = { columns?: ColumnDef<Row, unknown>[]; provider?: Extra; root?: Extra };
+  it.each<[string, (text: Promise<string>) => Setup]>([
+    ["renderCell", (text) => ({ columns: columnsWith({ renderCell: () => use(text) }) })],
+    ["renderMarker", (text) => ({ provider: { rowMarkers: "number" }, root: { renderMarker: () => use(text) } })],
+    ["renderGroupLabel", (text) => ({ provider: { defaultGroupBy: ["name"] }, root: { renderGroupLabel: () => use(text) } })],
+    ["a React.lazy component of renderCell", (text) => {
+      const Lazy = lazy(() => text.then((value) => ({ default: () => value })));
+      return { columns: columnsWith({ renderCell: () => <Lazy /> }) };
+    }],
+  ])("suspends from %s without a report, and renders the value once it lands", async (_name, setupOf) => {
+    let resolve!: (value: string) => void;
+    const text = new Promise<string>((done) => (resolve = done));
+    const { columns = columnsWith({}), provider, root } = setupOf(text);
+    // an awaited act, so React retries the suspended render when the promise lands
+    let container!: HTMLElement;
+    await act(async () => {
+      ({ container } = render(
+        <AppBoundary>
+          <Suspense fallback="loading">
+            <Grid columns={columns} provider={provider} root={root} />
+          </Suspense>
+        </AppBoundary>,
+      ));
+    });
+    expect(container.textContent).not.toContain(FALLBACK);
+    expect(reportError).not.toHaveBeenCalled();
+    await act(async () => {
+      resolve("ready");
+      await text;
+    });
+    expect(container.querySelector('[role="grid"], [role="treegrid"]')).not.toBeNull();
+    expect(container.textContent).toContain("ready");
+    expect(container.textContent).not.toContain(FALLBACK);
+    expect(reportError).not.toHaveBeenCalled();
   });
 });
 
@@ -265,6 +316,14 @@ describe("a per-cell app function that throws during a render or a write", () =>
     expect(reportError).toHaveBeenCalledTimes(3);
   });
 
+  it.each(["getRowClassName", "getCellClassName"])("lets a %s throw reach the app's boundary with enableCellErrorBoundary={false}", async (hook) => {
+    const grid = mount(columnsWith({}), { root: { enableCellErrorBoundary: false, [hook]: () => { throw boom; } } });
+    expect(grid.grids()).toBe(0);
+    expect(grid.container.textContent).toBe("app fallback");
+    await flush();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("writes nothing to a cell whose accessorFn throws", () => {
     const setValue = vi.fn((row: Row, value: unknown) => ({ ...row, n: value as number }));
     const grid = mount([
@@ -285,6 +344,43 @@ describe("a per-cell app function that throws during a render or a write", () =>
     }
     expect(grid.api().data[1]).toBe(rows[1]);
     expect(grid.grids()).toBe(1);
+  });
+
+  // the view reports once per function and the cell once per grid, so a shown row reports twice
+  it.each<[string, Extra, number]>([
+    ["defaultSortState", { defaultSortState: [{ columnId: "calc", direction: "desc" }] }, 2],
+    ["defaultFilterState", { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }, 1],
+    ["defaultGroupBy", { defaultGroupBy: ["calc"] }, 1],
+  ])("keeps the grid when accessorFn throws under %s at the first render", async (_name, provider, reports) => {
+    const calc = (row: Row) => {
+      if (row.id === "r1") throw boom;
+      return row.n;
+    };
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>], { provider });
+    expect(grid.grids()).toBe(1);
+    await flush();
+    expect(reportError.mock.calls).toEqual(Array.from({ length: reports }, () => [boom]));
+  });
+
+  it("reports a throwing accessorFn of inline columns once per grid across renders", async () => {
+    const columnsOf = () => [{ id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } } as ColumnDef<Row, unknown>];
+    const { rerender } = render(<Grid columns={columnsOf()} />);
+    for (let i = 0; i < 3; i++) rerender(<Grid columns={columnsOf()} />);
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the grid when accessorFn throws during a search", async () => {
+    const calc = (row: Row) => {
+      if (row.id === "r1") throw boom;
+      return row.n;
+    };
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>]);
+    act(() => grid.api().actions.setSearch("1"));
+    expect(grid.grids()).toBe(1);
+    expect(grid.api().searchMatches.filter((match) => match.columnId === "calc").map((match) => match.rowId)).toEqual(["r0"]);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom], [boom]]);
   });
 
   it("shows an empty cell when accessorFn throws", async () => {
@@ -312,15 +408,33 @@ describe("a sort, filter, or write function that throws", () => {
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
-  it("keeps the row when a filter match throws, and reports once", async () => {
-    const match = (value: unknown) => {
-      if (value === "N1") throw boom;
-      return value === "N0";
-    };
-    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
-    expect(names(grid)).toEqual(["N0", "N1"]);
+  // a new function per test: a function reports once per module, and the tests share it
+  const throwsOnN1 = () => (value: unknown) => {
+    if (value === "N1") throw boom;
+    return value === "N0";
+  };
+
+  it("fails the row when a filter match throws, and reports once", async () => {
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match: throwsOnN1() } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
+    expect(names(grid)).toEqual(["N0"]);
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("fails the row when a custom operator's match throws, and reports once", async () => {
+    const filter = { operators: [{ id: "custom", label: "Custom", match: (text: string) => throwsOnN1()(text) || true }] };
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "custom", value: "" }] } });
+    expect(names(grid)).toEqual(["N0"]);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("reports a throwing filter match once per function across view builds", async () => {
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match: throwsOnN1() } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
+    await flush();
+    act(() => grid.api().actions.setFilters([{ columnId: "name", operator: "notEquals", value: "N0" }]));
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(1);
   });
 
   it("writes the value when a cell type's isEqual throws, and reports once", async () => {
@@ -378,23 +492,42 @@ describe("an Editor that throws ends the edit", () => {
   });
 });
 
-describe("a renderCell throw on the server", () => {
-  it("renders the label in the server markup and hydrates it without a mismatch", async () => {
-    const columns = columnsWith({ renderCell: ({ value }) => { if (value === 1) throw boom; return String(value); } });
-    const html = renderToString(<Grid columns={columns} />);
-    expect(html).toContain(FALLBACK);
-    await flush();
-    reportError.mockClear();
+describe("a render throw on the server, which runs no error boundary", () => {
+  const columns = columnsWith({ renderCell: ({ value }) => { if (value === 1) throw boom; return String(value); } });
+
+  it("fails a server render of renderCell outside a Suspense boundary, as in 2.1", () => {
+    expect(() => renderToString(<Grid columns={columns} />)).toThrow(boom);
+  });
+
+  it("sends the Suspense fallback of renderCell, and the client shows the label in the cell", async () => {
+    const app = (
+      <Suspense fallback="loading">
+        <Grid columns={columns} />
+      </Suspense>
+    );
+    const html = renderToString(app);
+    expect(html).toContain("loading");
+    expect(html).not.toContain(FALLBACK);
     const container = document.createElement("div");
     container.innerHTML = html;
     document.body.append(container);
     const onRecoverableError = vi.fn();
     let root!: ReturnType<typeof hydrateRoot>;
-    await act(async () => void (root = hydrateRoot(container, <Grid columns={columns} />, { onRecoverableError })));
-    expect(onRecoverableError).not.toHaveBeenCalled();
+    await act(async () => void (root = hydrateRoot(container, app, { onRecoverableError })));
+    await flush();
     expect(container.querySelector('[role="grid"]')).not.toBeNull();
+    expect(container.textContent).toContain(FALLBACK);
     expect(reportError.mock.calls).toEqual([[boom]]);
     act(() => root.unmount());
     container.remove();
+  });
+
+  it("renders an empty cell for a throwing accessorFn and no class for a throwing class hook", () => {
+    const calc = (row: Row) => {
+      if (row.id === "r1") throw boom;
+      return row.n;
+    };
+    const html = renderToString(<Grid columns={[{ id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>]} root={{ getRowClassName: () => { throw boom; } }} />);
+    expect(html).toContain('role="grid"');
   });
 });
