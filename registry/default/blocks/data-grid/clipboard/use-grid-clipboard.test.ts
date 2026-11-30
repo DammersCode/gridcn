@@ -18,6 +18,7 @@ import type { BulkWrite } from "../validation/validate-batch";
 import type { DataGridActions, DataGridStoreState } from "../store";
 import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/date-time-cell-type";
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
+import type { LookupOptions } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
 
 /** Asserts the sync contract while calling: a sync-only column set must never return a Promise. */
 function buildPasteWrites(s: DataGridStoreState, cells: string[][], target: ViewCoord): BulkWrite[] {
@@ -653,7 +654,7 @@ describe("a paste of the cell's own copy text", () => {
   };
 
   it("resolves a pasted lookup key or label onto the cell that copies that text", () => {
-    const options = { fetchOptions: () => [] };
+    const options: LookupOptions = { fetchOptions: () => Promise.resolve([]) };
     lookupCellType.toText({ value: "7", label: "Acme" }, options);
     const acme = { value: "7", label: "Acme" };
     expect(buildPasteWrites(lookupState(options, ["7", "acme"]), [["7"], ["acme"]], { col: 0, row: 0 })).toEqual([
