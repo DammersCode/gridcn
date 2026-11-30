@@ -1,7 +1,7 @@
 import { type DataGridReadState, type GridDirection } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
-import { MAX_CELL_TEXT, buildExportHeaders, buildExportRows, exportRowPlan, exportRows } from "./export-grid";
-import { abortReason, sourceStateOf, type ExportSource } from "./export-source";
+import { buildExportHeaders, buildExportRows, exportRowPlan, exportRows } from "./export-grid";
+import { abortReason, cutText, sourceStateOf, type ExportSource } from "./export-source";
 
 /** Default number of rows printed when `maxRows` is not given. */
 const DEFAULT_PRINT_MAX_ROWS = 10_000;
@@ -63,10 +63,6 @@ function removeOpenIframe(): void {
   }
   openIframe?.remove();
   openIframe = null;
-}
-
-function cutText(text: string): string {
-  return text.length > MAX_CELL_TEXT ? text.slice(0, MAX_CELL_TEXT) : text;
 }
 
 function printCss(paperSize: string, orientation: "portrait" | "landscape"): string {

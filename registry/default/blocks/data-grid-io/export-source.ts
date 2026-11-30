@@ -234,7 +234,8 @@ export function resolveExportColumns(state: DataGridReadState, ids: readonly str
   });
 }
 
-function cutText(text: string): string {
+/** Cuts a cell text at the cell limit of a spreadsheet. */
+export function cutText(text: string): string {
   return text.length > MAX_CELL_TEXT ? text.slice(0, MAX_CELL_TEXT) : text;
 }
 
