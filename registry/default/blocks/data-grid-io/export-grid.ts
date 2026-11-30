@@ -385,11 +385,16 @@ const cutRow = (row: readonly ExportCell[]): ExportCell[] => row.map((cell) => (
  * string cells, never formulas; `formatCell` overrides both. hucre loads lazily.
  */
 export async function buildXlsx<TData = unknown>(state: DataGridReadState, options: BuildXlsxOptions<TData> = {}): Promise<Blob> {
-  const { scope = "view", includeHeaders = true, sheetName = "Sheet1", maxRows, signal = NEVER_ABORTED } = options;
+  const { scope = "view", includeHeaders = true, sheetName = "Sheet1", signal = NEVER_ABORTED } = options;
   const sink = await createXlsxSink(sheetName, options.xlsxWriter);
   if (includeHeaders) sink.add([cutRow(buildExportHeaders(state, options.columns, options.headers))]);
-  await buildCappedExportRowsAsync(state, scope, maxRows, options, true, signal, (slice) => sink.add(slice.map(cutRow)));
+  await buildCappedExportRowsAsync(state, scope, xlsxMaxRows(options.maxRows, includeHeaders), options, true, signal, (slice) => sink.add(slice.map(cutRow)));
   return sink.finish();
+}
+
+/** `maxRows` cut to the data rows that fit one Excel worksheet. */
+function xlsxMaxRows(maxRows: number | undefined, includeHeaders: boolean): number {
+  return Math.min(maxRows === undefined ? Number.POSITIVE_INFINITY : normalizeLimit(maxRows, Number.POSITIVE_INFINITY), XLSX_MAX_ROWS - (includeHeaders ? 1 : 0));
 }
 
 /**
@@ -515,5 +520,5 @@ async function runExport<TData>(state: DataGridReadState, options: ExportGridOpt
   }
 
   await deliver(await buildXlsx(state, { ...options, maxRows, signal }), "xlsx", delivery);
-  return loadedResult(state, scope, maxRows);
+  return loadedResult(state, scope, xlsxMaxRows(maxRows, options.includeHeaders ?? true));
 }

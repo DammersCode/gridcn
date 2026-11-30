@@ -90,6 +90,12 @@ describe("xlsxWriter: stream", () => {
     }
   });
 
+  it("caps an export of the loaded rows at the rows of an Excel worksheet", async () => {
+    const many = Array.from({ length: 1_048_576 }, () => rows[0]!);
+    const result = await exportGrid(makeState(many), { format: "xlsx", xlsxWriter: "stream", columns: ["flag"], output: () => {} });
+    expect(result).toEqual({ rowCount: 1_048_575, truncated: true });
+  }, 60_000);
+
   it("writes an empty sheet with only the header, and with no header at all", async () => {
     for (const how of ["loaded", "source"] as const) {
       expect((await sheetOf("stream", how, [])).sheets).toEqual((await sheetOf("buffered", how, [])).sheets);
