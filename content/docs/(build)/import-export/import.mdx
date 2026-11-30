@@ -55,6 +55,8 @@ Clear the "first row is a header" toggle, which starts on, for a file without he
 
 A CSV or TSV file shows a delimiter menu with comma, semicolon, tab, and pipe. The dialog detects one of these four on load. A file with another separator reads as one column with a comma. If `importDefaults` sets one, the dialog uses it. A delimiter change drops the column mapping that the user set by hand. An Excel file has no delimiter menu.
 
+A CSV or TSV cell that starts with `'` before formula-like text loses that `'`. The formula guard of a CSV export adds it, so an exported file imports with its original text.
+
 ### Map columns [#map-columns]
 
 The dialog matches each header to a grid column by header text, then by column id. The match ignores case and the spaces around a header. A header without a match maps to "skip". Each grid column takes one source column at most. When two headers match one grid column, the first maps and the later one maps to "skip". The other menus disable a claimed column. A button next to each mapped menu skips it in one click.

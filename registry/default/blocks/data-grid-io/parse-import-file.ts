@@ -2,6 +2,10 @@ import type Papa from "papaparse";
 import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
 import { markFileTextCell, markFileTextRow, markStoredValue } from "./cell-origin";
+import { sanitizeFormulaCell } from "@/registry/default/blocks/data-grid/data-grid";
+
+/** Drops the quote that the formula guard of a CSV export put in front of formula-like text. */
+const unguardFormula = (text: string) => (text.startsWith("'") && sanitizeFormulaCell(text.slice(1)) === text ? text.slice(1) : text);
 
 /** CSV delimiter choices exposed in the import dialog; `undefined` means auto-detect. */
 export type CsvDelimiter = "," | ";" | "\t" | "|";
@@ -183,7 +187,7 @@ function parseCsvText(papa: typeof Papa, text: string, csvDelimiter: CsvDelimite
     newline,
     skipEmptyLines: true,
     step: (result, parser) => {
-      const row = result.data.map((cell) => cell ?? "");
+      const row = result.data.map((cell) => unguardFormula(cell ?? ""));
       markFileTextRow(row);
       rows.push(row);
       if (result.data.length > columns) columns = result.data.length;

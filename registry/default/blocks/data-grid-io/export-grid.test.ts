@@ -85,6 +85,29 @@ describe("rowsToCsv round-trip", () => {
     expect(rowsToCsv(rows, { sanitizeFormulas: false })).toBe("=1+1,+cmd,-5,plain");
     expect(rowsToCsv([["a", "b;c"]], { delimiter: ";" })).toBe('a;"b;c"');
   });
+
+  it("neutralizes a leading LF and the full-width formula leads", () => {
+    expect(rowsToCsv([["\n=1+1", "＝1+1", "＋cmd", "－cmd", "＠SUM(A1)"]])).toBe(`"'\n=1+1",'＝1+1,'＋cmd,'－cmd,'＠SUM(A1)`);
+  });
+
+  it("quotes a semicolon or a TAB under any delimiter, so a spreadsheet that guesses the delimiter keeps the field whole", () => {
+    expect(rowsToCsv([["a;b", "a\tb"]])).toBe('"a;b","a\tb"');
+  });
+
+  it("gives the original values back on an import of the exported file", async () => {
+    const { parseImportFile } = await import("./parse-import-file");
+    const values = ["=1+1", "'=1+1", "''=1+1", "'plain", "\n=x", "＠x", "-5", "-x", "a;b", "a\tb", "'", ""];
+    const csv = rowsToCsv([["head", ...values]]);
+    const parsed = await parseImportFile(new File([csv], "export.csv", { type: "text/csv" }), { csvDelimiter: "," });
+    expect(parsed.rows).toEqual([["head", ...values]]);
+  });
+
+  it("drops the first quote of text before a formula on an import of a raw export, which only the guarded export avoids", async () => {
+    const { parseImportFile } = await import("./parse-import-file");
+    const csv = rowsToCsv([["'=1+1", "'plain"]], { sanitizeFormulas: false });
+    const parsed = await parseImportFile(new File([csv], "raw.csv", { type: "text/csv" }), { csvDelimiter: "," });
+    expect(parsed.rows).toEqual([["=1+1", "'plain"]]);
+  });
 });
 
 describe("buildExportRows with a throwing cell type", () => {

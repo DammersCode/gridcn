@@ -68,7 +68,7 @@ A truncated copy or paste and a refused <kbd>Delete</kbd> or fill warn in the br
 
 ## Formula sanitizing [#formula-sanitizing]
 
-If a copied cell starts with `=`, `+`, `-`, `@`, TAB, or CR, a spreadsheet app that pastes it runs it as a formula. By default, the grid copies such cells as text. Set `sanitizeClipboardFormulas` to `false` to copy the raw text:
+If a copied cell starts with `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF, a spreadsheet app that pastes it runs it as a formula. By default, the grid copies such cells as text. Set `sanitizeClipboardFormulas` to `false` to copy the raw text:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";

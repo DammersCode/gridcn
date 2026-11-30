@@ -7,20 +7,25 @@ function quoteTsvField(cell: string): string {
 }
 
 /** A leading one of these makes a CSV/TSV cell a formula in Excel, LibreOffice, and Sheets. */
-const FORMULA_LEAD_CHARS = new Set(["=", "+", "-", "@", "\t", "\r"]);
+const FORMULA_LEAD_CHARS = new Set(["=", "+", "-", "@", "\t", "\r", "\n", "＝", "＋", "－", "＠"]);
 
 /** Values where a leading `+` or `-` is still a plain number, including the exponent and bare-decimal forms `String(number)` can produce. */
 const PLAIN_NUMBER_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 
+// text that already starts with quotes before a formula gets one more, so the import strips exactly one
+function needsFormulaGuard(value: string): boolean {
+  const text = value.replace(/^'+/, "");
+  return text !== "" && FORMULA_LEAD_CHARS.has(text[0]!) && !PLAIN_NUMBER_RE.test(text);
+}
+
 /**
- * Prefixes a formula-like cell (leading `=`, `+`, `-`, `@`, TAB, or CR; plain numbers exempt) with a
- * single quote. External spreadsheets treat that quote as a hidden text marker, so a CSV export or
- * clipboard paste cannot run `=HYPERLINK(...)`-style formulas in another sheet.
+ * Prefixes a formula-like cell (leading `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF; plain
+ * numbers exempt; also such text after leading `'`) with a single quote. External spreadsheets treat that
+ * quote as a hidden text marker, so a CSV export or clipboard paste cannot run `=HYPERLINK(...)`-style
+ * formulas in another sheet. A CSV import drops that quote again.
  */
 export function sanitizeFormulaCell(value: string): string {
-  const lead = value[0];
-  if (lead === undefined || !FORMULA_LEAD_CHARS.has(lead) || PLAIN_NUMBER_RE.test(value)) return value;
-  return `'${value}`;
+  return needsFormulaGuard(value) ? `'${value}` : value;
 }
 
 /** Options for {@link serializeCells}. */
