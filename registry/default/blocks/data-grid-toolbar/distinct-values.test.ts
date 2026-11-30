@@ -17,6 +17,24 @@ function input(data: readonly unknown[], filterState: FilterNode[] = []): Distin
 
 const summary = (r: ReturnType<typeof distinctColumnValues>) => r.values.map((v) => [v.key, v.label, v.count]);
 
+describe("distinctColumnValues with a throwing app function", () => {
+  it("counts a row whose setValues throws as a blank and reports once", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const setValues = (value: unknown) => {
+      if (value === "x") throw boom;
+      return [{ value: String(value), label: String(value) }];
+    };
+    const own = [{ id: "city", accessorKey: "city", header: "City", filter: { setValues } }] as unknown as AnyColumnDef[];
+    const result = distinctColumnValues({ data: [{ city: "x" }, { city: "a" }, { city: "x" }], columns: own, cellTypes: cellTypes as DistinctValuesInput["cellTypes"], filterState: [] }, "city");
+    expect(result.values.map((v) => [v.key, v.count])).toEqual([["", 2], ["a", 1]]);
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("distinctColumnValues", () => {
   it("merges values that differ only by case and sums the counts", () => {
     const data: Row[] = [{ city: "Berlin" }, { city: "berlin" }, { city: "Bonn" }, { city: "BERLIN" }];

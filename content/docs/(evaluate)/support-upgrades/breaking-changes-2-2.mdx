@@ -6,7 +6,8 @@ type: reference
 aliases: ["2.2 breaking changes", "renamed in 2.2", "removed in 2.2"]
 ---
 
-Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1) lists the changes from 2.0 to 2.1.
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1) lists the changes from 2.0 to 2.1. [2.2 breaking changes: data and errors](/docs/support-upgrades/breaking-changes-2-2-data) lists the changes to imports, async schemas, saves, and errors in your code.
+
 
 ## Plugin SDK [#plugin-sdk]
 
@@ -14,7 +15,6 @@ Each row is one **Breaking:** entry of the [changelog](https://github.com/Dammer
 |---|---|---|---|
 | <span id="interaction-layout-row-geometry" />`InteractionLayout` of `data-grid-sdk` | `rowHeight: number` | `rowGeometry: RowGeometry` | Pass the `rowGeometry` of the store, as in the next section. |
 | <span id="overlay-row-tracks" />Placing a plugin overlay on rows | `rect.y - windowStart + 1` | `ctx.rowTracks(rect)` | Spread each entry into one painted part, or paint with `OverlayRect`. A hand-built ctx passed to `OverlayRect` needs `rowTracks`. |
-
 
 ## Read the row geometry [#read-row-geometry]
 
@@ -62,38 +62,6 @@ An event belongs to the outer grid only in two cases. Its nearest grid root must
 | <span id="popover-tab-wrap" /><kbd>Tab</kbd> on the last control of the `date` popover, or of the lookup popover with Retry | The editor closes | The focus goes to the first control | Press <kbd>Escape</kbd> to close the editor. |
 | <span id="cell-control-keys" />Keys for a `renderCell` control | An input keeps Escape, and Escape on a button clears the selection. Tab follows the order of the browser and skips a `tabIndex={-1}` control. Enter and F2 do nothing on a cell that cannot be edited. | Enter or F2 on such a cell moves the focus to its first control. On the tree cell of a parent row and on the detail toggle cell, Enter opens or closes the row instead. Escape returns the focus to the cell and keeps the selection. Tab and Shift+Tab move among the controls of the cell, also `tabIndex={-1}` ones, and skip a control that cannot take the focus. | To keep Escape or Tab in the control, call `event.preventDefault()` in its `onKeyDown`. Escape on a button then clears the selection, as in 2.1. To leave Tab to the order of the browser, call `event.stopPropagation()` for Tab. To turn off Enter or F2, unbind the key from `edit` in `keymap`. The key then starts no edit, and Enter on the detail toggle cell does nothing. |
 
-## Import [#import]
-
-An import passes fewer options to `fromText` for some cells:
-
-| Change | 2.1 | 2.2 | What to change |
-|---|---|---|---|
-| <span id="import-format-options" />`fromText` on a column with a currency or percent `format`, for a cell that is not the file's own text | Gets all column options | Gets the options without `format` and `locale` | In a custom type, read the locale from your own option, such as `options.parseLocale`. Or keep the rows that your hook does not change. |
-
-## Async schemas and promises [#async-schemas]
-
-A direct write waits for an async Standard Schema. A promise where the grid needs a plain value throws, or gets a fallback:
-
-| Change | 2.1 | 2.2 | What to change |
-|---|---|---|---|
-| <span id="async-schema-direct-writes" />`commitCellValue` and a checkbox toggle on a column whose `validate` schema returns a promise | Write at once and ignore the answer | Write after the answer, and refuse the value on issues | Read the written value in `onDataChange`, which fires after the answer. A refused toggle fires `onValidationError` with `source: "edit"`. |
-| <span id="promise-values-refused" />A column `setValue`, a cell type `clearValue`, or an `executor.nativeValue` that returns a promise | The grid stores the promise as the row or the cell value, and the executor gets the promise as the value to write | `setValue` and `clearValue` throw a `TypeError` for a native promise. The edit, paste, fill, Delete, Cut, find and replace, or `updateCells` writes nothing. A write that waited for an async check hands the error to `reportError`, also for a plain throw. Its `updateCells(...).settled` resolves with nothing applied, where 2.1 rejected it. `buildImportedRows` rejects. `query.validateChange` and `query.save` refuse the change. Any other thenable stays a plain value. | Return the value synchronously. Send the change to the server in `onSave`, which can return a promise. |
-| <span id="fill-series-promise" />A `detectSeries` of the fill handle that returns a promise | The fill throws a `TypeError` and changes nothing | The fill copies the values, as for no series, and warns once in development | Return the series, or `null`, synchronously. |
-| <span id="lookup-plain-labels" />A `resolveLabels` of the `lookup` type that returns the options without a promise, or throws | The paste fails with `resolveLabels(...).then is not a function`, or the throw leaves the paste handler | A plain answer works like a resolved promise, and a throw cancels the paste like a rejection | Nothing. The type still asks for a promise. |
-
-## Data and saves [#controlled-data]
-
-| Change | 2.1 | 2.2 | What to change |
-|---|---|---|---|
-| <span id="conflict-round-limit" />A server that refuses each merged row of `resolveSaveConflict` again | The grid asks again without end | After round 3, the grid reverts the row as for a refusal without `current`, marks it failed, and sends `save-conflict-limit` to `onError`. With `onSaveRejected`, that callback receives the final refusal, with `conflictLimitRowIds`. `SaveConflictContext.attempt` counts the rounds from 1. | Show the failure through `onError` or `onSaveRejected`, or read `attempt` to stop earlier with `"theirs"`. A hand-built `SaveConflictContext` in a test needs `attempt`. |
-| <span id="callbacks-report-error" />A throw or a rejection in a callback of the app. Group 1: `onGateAborted`, `onRowActionSkipped`, and a plugin's `cellMenuItems`. Group 2: `onSkip` of `useDataGridHistory`, `onExcessRects` of `useDataGridPresence`, `onChange` of `DataGridServerAggregateReporter`, the callbacks of `useDataGridServerRows` and `useDataGridViews`, and a `refreshAfterSave` function. Group 3 is in the next column. Group 4: `onError` of `useDataGridServerAggregate`, `onSave` without `onSaveRejected` and `onError`, and the other functions whose error 2.1 dropped, which the changelog lists. Group 5: `onCellClick`, `onCellDoubleClick`, `onCellContextMenu`, the `onPageChange(1)` of a filter, `groupBy`, or `pivot` prop change, `onError` of `DataGridExportButton`, and `onRenderedRowsChange` | Group 1: a console error with the prefix `[data-grid]`. Group 2: a console error with the prefix of the add-on. Group 3: development builds only, for the callbacks and `defaultComments` of `useDataGridComments`, `onImportError`, `onProgress` of an export, and `mapColumn` and `processCellFromText` of an import. Also for the gates `processPaste`, `processCellFromClipboard`, `processFill`, `processReplace`, `onBeforeEditStart`, `onBeforeDeleteRows`, `createRow`, and `duplicateRow`. Also for `validateRow` in the grid, `getRowId` in `replaceRowId` and for `SaveRejection.current`, a column `aggregate` function, a cell type's `fromText`, and a function seed. Group 4: nothing. Group 5: the throw left the event handler or the promise, or crashed the grid. | Goes to `reportError` in every build. A callback that runs for each row, cell, or render reports only its first throw. Without `reportError`, the console text starts with `[data-grid]`. | Catch the error inside the callback to keep it to yourself. |
-| <span id="gate-throw-cancels" />A synchronous throw of `processPaste`, `processFill`, `onBeforeEditStart`, `createRow`, `duplicateRow`, or `mapColumn` | Leaves the event handler or the API call. `mapColumn` fails the file load. | Acts like a rejection and goes to `reportError`. Row actions return `"gate-threw"`. `mapColumn` falls back to the built-in match. | Catch it inside the function. |
-| <span id="command-run-isolated" />A throw or a rejection in the `run` of a command | Leaves `api.runShortcut(action)` and the key handler | Goes to `reportError`. `runShortcut` returns normally. | Catch the error inside `run`. |
-| <span id="controlled-data-late-echo" />An `onDataChange` that skips its setter for a write that lands before the previous write renders | The grid drops the skipped write at the next render | The grid keeps the skipped write, and the next write that the app takes carries it | To refuse a write, set a new array, such as a copy of your current rows. |
-| <span id="server-rows-replaced-row" />A user change in `useDataGridServerRows` on a row that a page or a block replaced after the change was made | The hook writes the whole row the change was made on | The hook writes only the cells of the change onto the newer row. A change whose cells do not rebuild its row from `prev` writes its whole row. | Nothing to change in the grid. A save that writes `op.row` writes the older row: write `op.cells` for an update that lists them. |
-| <span id="select-copy-value" />Copy, fill, and export text of a `select` cell whose label reads as another choice, such as a duplicate or empty label | The label, so a paste back writes the other choice | The value. Other cells and the display keep the label. | Copy or export such cells again. |
-| <span id="sqlite-set-values-zone" />`valueKey` of the SQL renderer of `data-grid-server-query-sdk` on SQLite, for a time column with a `timeZone` other than `"UTC"` | Lists UTC days | Throws `QueryError("unsupported")` | Pass `timeZone: "UTC"`, or build the day keys in your executor. |
-
 ## Column widths and builds [#column-widths]
 
 Flex widths round in another way, the bundler has one new requirement, and the drag code of two add-ons loads later:
@@ -106,6 +74,7 @@ Flex widths round in another way, the bundler has one new requirement, and the d
 
 ## Related
 
+- [2.2 breaking changes: data and errors](/docs/support-upgrades/breaking-changes-2-2-data): imports, async schemas, saves, and errors in your code
 - [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1)
 - [Variable row heights](/docs/theme-style-language/variable-row-heights)
 - [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn)

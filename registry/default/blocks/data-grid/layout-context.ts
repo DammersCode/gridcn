@@ -240,6 +240,8 @@ export type DataGridRootContextValue = {
   renderMarkerHeader?: MarkerHeaderRenderer | undefined;
   /** Optional group row label renderer; undefined renders the default label. */
   renderGroupLabel?: GroupLabelRenderer | undefined;
+  /** The report scope of a render throw in a cell; undefined when `enableCellErrorBoundary` is false, so the throw reaches the app. */
+  cellErrorScope?: object | undefined;
   /** Stable readers of the consumer's latest `getRowClassName` and `getCellClassName`; the context value stays unchanged when the consumer passes a new function. */
   getRowClassName?: RowClassNameReader | undefined;
   getCellClassName?: CellClassNameReader | undefined;

@@ -399,6 +399,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    */
   type?: string | undefined;
   options?: unknown;
+  /** Blocks edits; the function form decides per row. A function that throws makes the cell read-only. */
   readOnly?: boolean | ((row: TData) => boolean) | undefined;
   /**
    * Rejects a value: the function form returns an error message (`null` accepts) and gets `ctx` (the rows before the write, the cells this write sets, `valueOf`; `unique()` uses it), or any

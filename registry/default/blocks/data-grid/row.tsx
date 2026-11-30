@@ -32,6 +32,8 @@ export type DataGridRowProps = {
   onMarkerReorderPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Custom marker renderer; passed down so the memoized marker cell never reads the column-window-sensitive root context. */
   renderMarker?: MarkerCellRenderer | undefined;
+  /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
+  cellErrorScope?: object | undefined;
   /** True while this row is the reorder-drag source (dims the marker cell). Flips at most twice per gesture. */
   isRowReorderDragging: boolean;
   /** Forwarded to the row's own root div — body.tsx uses it to write `gridRowStart` imperatively (see below). */
@@ -72,6 +74,7 @@ export const DataGridRow = memo(function DataGridRow({
   onMarkerCheckboxPointerDown,
   onMarkerReorderPointerDown,
   renderMarker,
+  cellErrorScope,
   isRowReorderDragging,
   rowRef,
   getGridLine,
@@ -142,6 +145,7 @@ export const DataGridRow = memo(function DataGridRow({
           onCheckboxPointerDown={onMarkerCheckboxPointerDown}
           onReorderPointerDown={onMarkerReorderPointerDown}
           renderMarker={renderMarker}
+          cellErrorScope={cellErrorScope}
           isReorderDragging={isRowReorderDragging}
           rowNumber={groupPosInSet}
         />

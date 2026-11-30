@@ -7,7 +7,7 @@ import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCas
 import { toSafeText } from "../cell-types/safe-text";
 import { reportTextThrow } from "../cell-types/display-text";
 import type { AnyColumnDef } from "./types";
-import { reportCallbackErrorOnce } from "./write-ack";
+import { reportCallbackErrorOnce, reportOnce } from "./write-ack";
 
 /**
  * Raw cell value for the sort/search accessor. Mirrors `getCellValue`'s precedence but returns
@@ -136,8 +136,8 @@ export function textAccessorFor(
       try {
         const result = compare(valueA, valueB, column.options);
         if (Number.isFinite(result)) return result;
-      } catch {
-        // fall through to the text comparator below
+      } catch (error) {
+        reportOnce(compare, "compare", error);
       }
       return defaultCompareText(toSafeText(valueA), toSafeText(valueB));
     };

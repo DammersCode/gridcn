@@ -1,5 +1,6 @@
 import type { BuiltInFilterOperator, FilterSpec } from "../types";
 import { defaultCompareText } from "./default-compare-text";
+import { callOnce, reportOnce } from "../store/write-ack";
 
 function parseNumber(text: string): number | null {
   if (text.trim() === "") return null;
@@ -49,21 +50,16 @@ function customOrder(compare: FilterMatcherOptions["compare"], text: string, bou
   try {
     const order = compare(text, bound);
     return Number.isNaN(order) ? undefined : order;
-  } catch {
+  } catch (error) {
+    reportOnce(compare, "filter.compare", error);
     return undefined;
   }
 }
 
-/** A custom operator's test: a throw fails the row; without an evaluator every row passes. */
+/** A custom operator's test: a throw keeps the row, so a broken match hides no data; without an evaluator every row passes. */
 function customOperatorTest(filter: FilterSpec, custom: FilterMatcherOptions["custom"]): (text: string) => boolean {
   if (!custom) return () => true;
-  return (text) => {
-    try {
-      return custom(text, filter);
-    } catch {
-      return false;
-    }
-  };
+  return (text) => callOnce(custom, "filter.match", () => custom(text, filter), () => true);
 }
 
 /** Compares `text` against `bound` numerically when both parse as numbers, else via `defaultCompareText`. */

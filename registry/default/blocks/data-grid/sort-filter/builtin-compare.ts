@@ -5,7 +5,8 @@ export function compareNumbers(a: number | null, b: number | null): number {
   if (a == null && b == null) return 0;
   if (a == null) return -1;
   if (b == null) return 1;
-  return a - b;
+  // NaN for a value of another type: the caller falls back to the text order
+  return typeof a === "number" && typeof b === "number" ? a - b : NaN;
 }
 
 /** The built-in `text` cell type's `compare`; the keyed sort recognizes a column that uses it by identity. */
@@ -19,10 +20,11 @@ export function compareIsoDates(a: string | null, b: string | null): number {
   if (a == null && b == null) return 0;
   if (a == null) return -1;
   if (b == null) return 1;
+  if (typeof a !== "string" || typeof b !== "string") return NaN;
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** The built-in `checkbox` cell type's `compare`; `false` orders before `true`. */
 export function compareChecked(a: unknown, b: unknown): number {
-  return Number(a) - Number(b);
+  return +(a === true) - +(b === true);
 }

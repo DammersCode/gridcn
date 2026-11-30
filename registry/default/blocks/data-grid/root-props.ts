@@ -109,6 +109,11 @@ export type DataGridRootProps<TData = unknown> = {
   getRowClassName?: GetRowClassName<TData> | undefined;
   /** Cell class hook, merged via `cn()` after the built-in cell classes. An inline function is fine — see {@link GetCellClassName}. */
   getCellClassName?: GetCellClassName<TData> | undefined;
+  /**
+   * Keeps a render throw of `renderCell`, a cell type's `Cell` or `Editor`, `renderMarker`, `renderGroupLabel`, or an `accessorFn` inside its cell
+   * and reports it to `reportError`. `false` lets the throw reach your error boundary, which unmounts the grid. Default `true`.
+   */
+  enableCellErrorBoundary?: boolean | undefined;
   /** Composition parts: header + body, or your own. The `DataGrid` wrapper defaults to header + body when omitted. */
   children?: ReactNode | undefined;
 };
@@ -137,5 +142,6 @@ export const DATA_GRID_ROOT_PROP_KEYS = [
   "renderGroupLabel",
   "getRowClassName",
   "getCellClassName",
+  "enableCellErrorBoundary",
   "children",
 ] as const satisfies readonly (keyof DataGridRootProps)[];

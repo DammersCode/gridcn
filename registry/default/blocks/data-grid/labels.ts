@@ -305,6 +305,8 @@ export type DataGridGridLabels = {
   aggregateFailed: string;
   /** The `onError` message when a cell type's `resolveTexts` rejects and the paste stops (`paste-resolve-failed`), such as the `resolveLabels` of a lookup column. */
   pasteResolveFailed: string;
+  /** Text of a cell whose `renderCell`, or the `Cell` or `Editor` of its cell type, threw during a render. */
+  cellRenderError: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */

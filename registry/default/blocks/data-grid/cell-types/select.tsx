@@ -93,6 +93,7 @@ export function compareSelect(a: string | null, b: string | null, options?: Grid
     const rankB = ranks.get(b);
     if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
   }
+  if (typeof a !== "string" || typeof b !== "string") return NaN;
   return defaultCompareText(findChoice(choices, a)?.label ?? a, findChoice(choices, b)?.label ?? b);
 }
 

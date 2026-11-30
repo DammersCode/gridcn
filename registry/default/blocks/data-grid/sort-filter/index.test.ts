@@ -714,7 +714,7 @@ describe("custom filter.match (raw-value predicate)", () => {
     expect(surviving).toEqual([2]);
   });
 
-  it("a thrown filter.match fails the row for that filter", () => {
+  it("a thrown filter.match keeps the row, so a broken match hides no data", () => {
     const throwing: CellAccessor = {
       getText: (rowIndex) => String(values[rowIndex]!),
       getValue: (rowIndex) => values[rowIndex],
@@ -723,6 +723,6 @@ describe("custom filter.match (raw-value predicate)", () => {
       },
     };
     const filter: FilterSpec = { columnId: "n", operator: "contains", value: "1" };
-    expect(buildViewIndex(values.length, throwing, { sorts: [], filters: [filter] })).toEqual([]);
+    expect(buildViewIndex(values.length, throwing, { sorts: [], filters: [filter] })).toEqual(values.map((_, i) => i));
   });
 });

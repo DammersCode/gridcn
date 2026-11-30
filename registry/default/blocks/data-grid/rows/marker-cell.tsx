@@ -17,6 +17,8 @@ import {
   useDataGridIsRowSelected,
   useDataGridLabels,
 } from "../store";
+import { callOnce } from "../store/write-ack";
+import { RenderBoundary } from "./render-boundary";
 
 /** Props for {@link DataGridMarkerCell}. */
 const REORDER_HANDLE_PROPS = { "data-grid-reorder-handle": "", style: { touchAction: "none" } } as const;
@@ -36,6 +38,8 @@ export type DataGridMarkerCellProps = {
   renderMarker?: MarkerCellRenderer | undefined;
   /** True while this row is the reorder-drag source (dims the marker, like the column reorder does to its header cell). */
   isReorderDragging: boolean;
+  /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
+  cellErrorScope?: object | undefined;
   /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group. */
   rowNumber?: number | undefined;
 };
@@ -55,7 +59,7 @@ export type DataGridMarkerCellProps = {
  * the plain row-select surface.
  */
 export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGridMarkerCellProps): ReactNode {
-  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging } = props;
+  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope } = props;
   const rowNumber = props.rowNumber === undefined ? viewRowIndex + 1 : props.rowNumber;
   const actions = useDataGridActions();
   // chrome (wrapper tint/data-row-selected) keeps the rows-or-range union; the built-in checkbox shows the checked rows only
@@ -91,7 +95,6 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       return showGrip ? REORDER_HANDLE_PROPS : undefined;
     },
   });
-  const customContent = renderMarker?.(markerCtx);
   const ownHandle = (
     <span
       data-grid-reorder-handle=""
@@ -105,6 +108,54 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       <GripVertical className="size-3.5" />
     </span>
   );
+
+  const builtIn = (showNumber || showCheckbox) && (
+    <span className={cn("flex h-full items-center justify-center", showGrip ? "min-w-0 flex-1" : "flex-1")}>
+      {showCheckbox && (
+        <Checkbox
+          data-grid-marker-checkbox=""
+          className={cn(
+            // the default 12px-wide ::after hit extension would overlap the neighbouring drag handle zone
+            "after:inset-x-0",
+            showGrip && "cursor-pointer",
+            swapOnHover && "hidden group-hover:flex data-checked:flex",
+            isRowChannelSelected && "flex",
+          )}
+          checked={isRowChannelSelected}
+          tabIndex={-1}
+          onCheckedChange={(checked, details) => {
+            // a pointer Shift press already extended the range in onCheckboxPointerDown
+            if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
+            actions.setRowChecked(rowId, checked === true);
+          }}
+          // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed (see use-grid-interaction.ts).
+          onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
+          aria-label={labels.markers.selectRow(rowNumber)}
+        />
+      )}
+      {showNumber && (
+        <span
+          data-grid-marker-number=""
+          className={cn(
+            "select-none text-xs tabular-nums text-muted-foreground",
+            showGrip && "cursor-default",
+            swapOnHover && "group-hover:hidden",
+            swapOnHover && isRowChannelSelected && "hidden",
+          )}
+        >
+          {rowNumber}
+        </span>
+      )}
+    </span>
+  );
+  // the fallback takes the handle back when the renderer claimed it
+  const markerFallback = () => (
+    <>
+      {showGrip && handleRead.current && ownHandle}
+      {builtIn}
+    </>
+  );
+  const customContent = renderMarker && callOnce(cellErrorScope, "renderMarker", () => renderMarker(markerCtx), markerFallback);
 
   return (
     <div
@@ -145,50 +196,14 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       {renderMarker ? (
         <>
           {showGrip && !handleRead.current && ownHandle}
-          {customContent}
+          <RenderBoundary scope={cellErrorScope} slot="renderMarker" row={rowId} value={isRowChannelSelected} column={isCellSelected} fallback={markerFallback()}>
+            {customContent}
+          </RenderBoundary>
         </>
       ) : (
         <>
           {showGrip && ownHandle}
-          {(showNumber || showCheckbox) && (
-            <span className={cn("flex h-full items-center justify-center", showGrip ? "min-w-0 flex-1" : "flex-1")}>
-              {showCheckbox && (
-                <Checkbox
-                  data-grid-marker-checkbox=""
-                  className={cn(
-                    // the default 12px-wide ::after hit extension would overlap the neighbouring drag handle zone
-                    "after:inset-x-0",
-                    showGrip && "cursor-pointer",
-                    swapOnHover && "hidden group-hover:flex data-checked:flex",
-                    isRowChannelSelected && "flex",
-                  )}
-                  checked={isRowChannelSelected}
-                  tabIndex={-1}
-                  onCheckedChange={(checked, details) => {
-                    // a pointer Shift press already extended the range in onCheckboxPointerDown
-                    if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
-                    actions.setRowChecked(rowId, checked === true);
-                  }}
-                  // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed (see use-grid-interaction.ts).
-                  onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
-                  aria-label={labels.markers.selectRow(rowNumber)}
-                />
-              )}
-              {showNumber && (
-                <span
-                  data-grid-marker-number=""
-                  className={cn(
-                    "select-none text-xs tabular-nums text-muted-foreground",
-                    showGrip && "cursor-default",
-                    swapOnHover && "group-hover:hidden",
-                    swapOnHover && isRowChannelSelected && "hidden",
-                  )}
-                >
-                  {rowNumber}
-                </span>
-              )}
-            </span>
-          )}
+          {builtIn}
         </>
       )}
     </div>

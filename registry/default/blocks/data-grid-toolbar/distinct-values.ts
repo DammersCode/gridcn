@@ -55,7 +55,14 @@ function collectDistinctValues(state: DistinctValuesInput, columnId: string, exc
   const cellType = column.type ? state.cellTypes[column.type] : undefined;
   const setValues = columnSetValues(column, state.cellTypes);
   if (setValues) {
-    const entriesAt = (row: number) => setValues(accessor.getValue?.(row, columnId), column.options);
+    const entriesAt = (row: number): readonly FilterValue[] => {
+      try {
+        return setValues(accessor.getValue?.(row, columnId), column.options);
+      } catch (error) {
+        reportCallbackErrorOnce(setValues, "setValues", "setValues threw:", error);
+        return [];
+      }
+    };
     return collectSetEntries(data, passes, entriesAt, matchCase, column.filter?.compare ?? cellType?.filter?.compare);
   }
   const groups = new Map<string, { row: number; text: string; count: number }>();
@@ -135,7 +142,8 @@ function collectSetEntries(
     try {
       const order = compare(a.text, b.text);
       return Number.isNaN(order) ? byLabel(a, b) : order;
-    } catch {
+    } catch (error) {
+      reportCallbackErrorOnce(compare, "filter.compare", "filter.compare threw:", error);
       return byLabel(a, b);
     }
   } : byLabel);
