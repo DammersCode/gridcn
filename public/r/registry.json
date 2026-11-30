@@ -783,6 +783,11 @@
           "target": "components/data-grid/store/filter-match-case.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/follow-active-row.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/follow-active-row.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/create-store.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/create-store.ts"
