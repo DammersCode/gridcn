@@ -292,14 +292,14 @@ describe("dateTime import", () => {
     expect(await importInto((await parseImportFile(file)).rows, berlin)).toEqual({ values: ["2026-11-27T13:30:00.000Z", "2026-11-27T13:30:00.000Z"], rejected: 0 });
   });
 
-  it("reads an XLSX cell in a date-only format as the start of its day in the column zone", async () => {
+  it("reads the stored date and time of an XLSX cell in a date-only format as wall time in the column zone", async () => {
     const file = await workbookFile({ Sheet1: [[new Date(Date.UTC(2026, 2, 29))], [timed]] });
-    expect(await importInto((await parseImportFile(file)).rows, berlin)).toEqual({ values: ["2026-03-28T23:00:00.000Z", "2026-11-26T23:00:00.000Z"], rejected: 0 });
+    expect(await importInto((await parseImportFile(file)).rows, berlin)).toEqual({ values: ["2026-03-28T23:00:00.000Z", "2026-11-27T13:30:00.000Z"], rejected: 0 });
   });
 
-  it("rejects a locale-formatted XLSX date-time cell, which imports with valueMode raw", async () => {
+  it("reads a locale-formatted XLSX date-time cell by its stored value in both value modes", async () => {
     const file = await workbookFile({ Sheet1: [[{ value: timed, style: { numFmt: "m/d/yy h:mm" } }]] });
-    expect(await importInto((await parseImportFile(file)).rows, berlin)).toEqual({ values: [null], rejected: 1 });
+    expect(await importInto((await parseImportFile(file)).rows, berlin)).toEqual({ values: ["2026-11-27T13:30:00.000Z"], rejected: 0 });
     expect(await importInto((await parseImportFile(file, { valueMode: "raw" })).rows, berlin)).toEqual({ values: ["2026-11-27T13:30:00.000Z"], rejected: 0 });
   });
 

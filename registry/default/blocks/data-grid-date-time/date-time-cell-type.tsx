@@ -38,6 +38,8 @@ const finerDigits = (value: unknown): string => (typeof value === "string" ? (/:
 const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
 // the core keeps a cell on a paste of its own copy text, so digits past the millisecond survive; copy writes the stored text
 const KEEPS_OWN_PASTE: symbol = Symbol.for("gridcn.keeps-own-paste");
+// data-grid-io imports the stored date of a workbook cell as wall time text, never its formatted text
+const READS_STORED_DATE: symbol = Symbol.for("gridcn.reads-stored-date");
 
 /**
  * `dateTime`: an instant stored as the canonical `toISOString` text (`YYYY-MM-DDTHH:mm:ss.sssZ`) or
@@ -49,6 +51,7 @@ const KEEPS_OWN_PASTE: symbol = Symbol.for("gridcn.keeps-own-paste");
 export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions> = {
   [FOLLOWS_GRID_LOCALE]: true,
   [KEEPS_OWN_PASTE]: true,
+  [READS_STORED_DATE]: true,
   Cell: DateTimeCell,
   Editor: DateTimeEditor,
   numeric: true,
