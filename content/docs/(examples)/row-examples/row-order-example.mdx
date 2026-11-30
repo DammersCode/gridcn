@@ -103,7 +103,7 @@ function Playlist() {
 - For `moveRowsBy`, `delta` is 0.
 - For `moveRowsBy`, a row leaves the grid.
 
-Each no-op fires `onRowActionSkipped` with `action: "moveRows"` and a `reason`: `readOnly`, `disabled`, `view-ordered` (a sort or filter), `unloaded-rows`, or `nothing-to-do` (any other case above). On a paged grid, a move acts on the rows of the shown page.
+Each no-op fires `onRowActionSkipped` with `action: "moveRows"` and a `reason`: `readOnly`, `disabled`, `view-ordered` (a sort, filter, or `groupBy`), `unloaded-rows`, or `nothing-to-do` (any other case above). On a paged grid, a move acts on the rows of the shown page.
 
 ## Related
 

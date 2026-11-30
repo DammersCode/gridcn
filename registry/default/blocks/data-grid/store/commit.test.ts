@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
-import { checkDevGuardrails, computeInsertRowsBatch, computeRowEditsBatch } from "./commit";
+import { checkDevGuardrails, computeCellPatchBatch, computeDuplicateBatch, computeInsertRowsBatch, computeRowEditsBatch } from "./commit";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 
 type Row = { id: string; name: string; age: number; locked: string };
@@ -98,6 +98,62 @@ describe("computeRowEditsBatch", () => {
         { viewRowIndex: 1, columnId: "missing", value: "nowhere" },
       ]),
     ).toBeNull();
+  });
+
+  it("keeps a null pre-batch value as prev when a later write in the batch hits the same cell", () => {
+    const s = fakeState({ data: [{ id: "1", name: null as unknown as string, age: 30, locked: "" }] });
+    const batch = computeRowEditsBatch(s, [
+      { viewRowIndex: 0, columnId: "name", value: "first" },
+      { viewRowIndex: 0, columnId: "name", value: "second" },
+    ]);
+    expect(batch?.ops[0]).toMatchObject({ cells: [{ columnId: "name", value: "second", prev: null }] });
+  });
+});
+
+describe("computeDuplicateBatch", () => {
+  it("puts each insert op at its copy's index when an earlier source gets no copy", () => {
+    const s = fakeState({ duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+    const copy = { id: "3-copy", name: "Bob", age: 40, locked: "orig" };
+    const batch = computeDuplicateBatch(s, [0, 2], new Map<number, unknown>([[0, undefined], [2, copy]]));
+    expect(batch?.nextData.indexOf(copy)).toBe(3);
+    expect(batch?.ops).toEqual([{ type: "insert", rowId: "3-copy", row: copy, index: 3 }]);
+  });
+});
+
+describe("computeCellPatchBatch", () => {
+  it("keeps an undefined pre-batch value as prev when two patches hit the same cell", () => {
+    const s = fakeState({ data: [{ id: "1", name: undefined as unknown as string, age: 30, locked: "" }], saveStatus: new Map() });
+    const batch = computeCellPatchBatch(s, [
+      { rowId: "1", columnId: "name", value: "first" },
+      { rowId: "1", columnId: "name", value: "second" },
+    ], new Map([["1", 0]]), true);
+    expect(batch.ops[0]).toMatchObject({ cells: [{ columnId: "name", value: "second", prev: undefined }] });
+  });
+
+  const manyColumns = (many: NonNullable<ColumnDef<Row, unknown>["validateMany"]>): readonly ColumnDef<Row, unknown>[] => [
+    columns[0]!,
+    { id: "age", header: "Age", accessorKey: "age", type: "number", validateMany: many },
+  ];
+
+  it("runs validateMany for a cell after an earlier patch to the same row", () => {
+    const cols = manyColumns((cells) => cells.map((cell) => (cell.value === 99 ? "taken" : null)));
+    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() } as unknown as Partial<DataGridStoreState>);
+    const batch = computeCellPatchBatch(s, [
+      { rowId: "1", columnId: "name", value: "Dana" },
+      { rowId: "1", columnId: "age", value: 99 },
+    ], new Map([["1", 0]]), false, "app");
+    expect(batch.rejected).toEqual([{ patchIndex: 1, message: "taken" }]);
+  });
+
+  it("gives validateMany only loaded rows, so an unknown row id cannot reject the other cells", () => {
+    const cols = manyColumns((cells) => cells.map((cell) => (cell.row.id === "none" ? "no" : null)));
+    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() } as unknown as Partial<DataGridStoreState>);
+    const batch = computeCellPatchBatch(s, [
+      { rowId: "ghost", columnId: "age", value: 1 },
+      { rowId: "1", columnId: "age", value: 2 },
+    ], new Map([["1", 0]]), false, "app");
+    expect(batch.rejected).toEqual([]);
+    expect(batch.ops).toHaveLength(1);
   });
 });
 

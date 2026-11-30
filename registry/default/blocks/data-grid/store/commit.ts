@@ -314,7 +314,8 @@ export function computeRowEditsBatch(
     const row = setCellValue<unknown, typeof column>(baseRow, column, write.value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
     // last write to this row/column wins; `prev` stays the value before ANY write in this batch.
-    const existingPrev = cells.get(column.id)?.prev ?? prevValue;
+    const earlier = cells.get(column.id);
+    const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value: write.value, prev: existingPrev });
     rowEdits.set(dataRowIndex, { row, cells });
   }
@@ -376,7 +377,10 @@ export function computeCellPatchBatch(
   const warnings = new Map<string, CellErrorEntry>();
   let contexts: Map<string, CellValidateContext> | null = null;
   const contextOf = (columnId: string) =>
-    (contexts ??= validateContextsFor(s.data, s.columns, patches.map((p) => ({ columnId: p.columnId, row: s.data[rowIndex.get(p.rowId) ?? -1], value: p.value })))).get(columnId);
+    (contexts ??= validateContextsFor(s.data, s.columns, patches.flatMap((p) => {
+        const row = s.data[rowIndex.get(p.rowId) ?? -1];
+        return row === undefined ? [] : [{ columnId: p.columnId, row, value: p.value }];
+      }))).get(columnId);
 
   for (let patchIndex = 0; patchIndex < patches.length; patchIndex++) {
     const patch = patches[patchIndex]!;
@@ -410,7 +414,8 @@ export function computeCellPatchBatch(
     let warning: string | undefined;
     if (!skipValidation) {
       const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]);
-      const validated = runValidateSync(validate, value, baseRow, typeof validate === "function" ? contextOf(column.id) : undefined);
+      // The pre-write row, as in a paste: validateMany keys its answers by the rows of ctx.batch.
+      const validated = runValidateSync(validate, value, s.data[dataRowIndex], typeof validate === "function" ? contextOf(column.id) : undefined);
       if ("error" in validated) {
         if (column.validationMode !== "warn" || validated.thrown) {
           skipped.push({ patchIndex, reason: "invalid" });
@@ -432,7 +437,8 @@ export function computeCellPatchBatch(
 
     const row = setCellValue<unknown, typeof column>(baseRow, column, value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
-    const existingPrev = cells.get(column.id)?.prev ?? prevValue;
+    const earlier = cells.get(column.id);
+    const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value, prev: existingPrev });
     rowEdits.set(dataRowIndex, { row, cells });
   }
@@ -502,7 +508,7 @@ export function prevalidatePatches(
     };
   });
 
-  const contexts = validateContextsFor(s.data, s.columns, patches.map((patch, i) => ({ columnId: patch.columnId, row: items[i]!.row, value: patch.value })));
+  const contexts = validateContextsFor(s.data, s.columns, patches.flatMap((patch, i) => (items[i]!.row === undefined ? [] : [{ columnId: patch.columnId, row: items[i]!.row, value: patch.value }])));
   for (let i = 0; i < items.length; i++) items[i]!.ctx = contexts.get(patches[i]!.columnId);
   const results = runValidateBatch(items);
   if (results instanceof Promise) return results.then((resolved) => keepAccepted(patches, resolved, warnByPatch));
@@ -640,19 +646,14 @@ export function computeDuplicateBatch(
   const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
   if (uniqueAscending.length === 0) return null;
 
+  const landing = uniqueAscending.filter((index) => s.data[index] !== undefined && copies.get(index) !== undefined);
   const nextData = s.data.slice();
-  const opsByIndex = new Map<number, DataOp<unknown>>();
-  for (let i = uniqueAscending.length - 1; i >= 0; i--) {
-    const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
-    const sourceRow = s.data[sourceIndex];
-    if (sourceRow === undefined) continue;
-    const insertAt = sourceIndex + 1;
-    const finalIndex = insertAt + i;
+  for (let i = landing.length - 1; i >= 0; i--) nextData.splice(landing[i]! + 1, 0, copies.get(landing[i]!));
+  // Each copy lands after its source, shifted by the copies of the sources above it.
+  const ops = landing.map<DataOp<unknown>>((sourceIndex, i) => {
     const copy = copies.get(sourceIndex);
-    if (copy === undefined) continue;
-    nextData.splice(insertAt, 0, copy);
-    opsByIndex.set(sourceIndex, { type: "insert", rowId: s.getRowId(copy, finalIndex), row: copy, index: finalIndex });
-  }
-  const ops = uniqueAscending.map((index) => opsByIndex.get(index)).filter((op): op is DataOp<unknown> => op != null);
+    const index = sourceIndex + 1 + i;
+    return { type: "insert", rowId: s.getRowId(copy, index), row: copy, index };
+  });
   return { nextData, ops };
 }

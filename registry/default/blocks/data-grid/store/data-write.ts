@@ -1,4 +1,4 @@
-import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, remapRowChannel, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
+import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
 import type { ValidateResult } from "../validation/validate-cell";
 import { createVerdictHold } from "./verdict-hold";
 import {
@@ -40,16 +40,16 @@ import { parentIdOf } from "./feature-slots";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
-import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
-import { clearWriteReader, resolveClearWrites, resolveClearWritesThen, type ClearWrite } from "./clear-writes";
+import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
 import { markChangedRows } from "./changed-rows";
 import { nextAnnouncement } from "./announcements";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
-import { dataIndexAt, rowAtViewRow, viewEntryAt } from "./view-rows";
+import { dataIndexAt, viewEntryAt } from "./view-rows";
+import { followActiveRow, viewReordersRows } from "./follow-active-row";
 import type { CarryRowsInput } from "./view-follow";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -265,33 +265,6 @@ export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unkno
   };
 }
 
-/**
- * After a write that moves rows (an insert or duplicate under a sort, a filter, or paging, and every
- * row-moving `commitChange`), follow the active row by identity and collapse the range onto it; the
- * cursor clears when its row is gone. The row channel follows its records.
- */
-export function followActiveRow(s: DataGridStoreState, nextData: readonly unknown[], viewIndex: readonly number[]): Pick<DataGridStoreState, "selection" | "activeCell"> {
-  const checked = s.selection.rows;
-  let rows = emptySelection().rows;
-  if (checked.length > 0) {
-    const records = new Set<unknown>();
-    forEachMember(checked.runs(), (viewRow) => {
-      const record = rowAtViewRow(s, viewRow);
-      if (record !== undefined) records.add(record);
-    });
-    const nextIndexOf = new Map<unknown, number>();
-    nextData.forEach((record, index) => {
-      if (records.has(record)) nextIndexOf.set(record, index);
-    });
-    rows = remapRowChannel(checked, s.viewIndex, viewIndex, (prevDataRow) => nextIndexOf.get(s.data[prevDataRow]));
-  }
-  const activeRecord = s.activeCell ? rowAtViewRow(s, s.activeCell.row) : undefined;
-  const row = activeRecord === undefined ? -1 : viewIndex.indexOf(nextData.indexOf(activeRecord));
-  if (!s.activeCell || row === -1) return { selection: { ...emptySelection(), rows }, activeCell: null };
-  const cell = { col: s.activeCell.col, row };
-  return { selection: { ...emptySelection(), rows, current: { cell, range: rectFromCorners(cell, cell), rangeStack: [] } }, activeCell: cell };
-}
-
 /** `remap` with its selection's row channel replaced by `rows`; the remap holds the pre-write channel. */
 function keepRows(remap: Partial<DataGridStoreState>, rows: CompactSelectionLike): Partial<DataGridStoreState> {
   const selection = remap.selection;
@@ -392,7 +365,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (ctx.reshape) ctx.reshape("urgent");
       else stale = clearStaleRows(ctx);
     }
-    if (s.pageSize === null && s.groupLayout === null && !treeViewActive(s) && viewSorts(s.sortMode, s.sortState).length === 0 && viewFilters(s.filterMode, s.filterState, s.filterJoin).length === 0) {
+    if (!viewReordersRows(s)) {
       resetDeferredRows(ctx);
       set({ viewStale: stale.staleRowIds.size > 0, staleRowIds: stale.staleRowIds });
       return;
@@ -450,30 +423,33 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     emitAfterWrites(ctx, () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: [...rejected] }));
   };
 
-  let clearGeneration = 0;
-  const heldClear: { run: GateRun | null } = { run: null };
-  /** Commits clear-to-clearValue() `writes` as one `delete` batch once their validators settle; shared by both delete actions. */
-  const commitClearWrites = (s: DataGridStoreState, requested: ClearWrite[], source: "delete" | "cut"): void => {
-    const token = ++clearGeneration;
+  type HeldBulk = { run: GateRun | null; generation: number };
+  /** Validates `requested` and applies the accepted writes at once, or, for an async schema, to the rows they targeted once it settles; a newer batch of the same `slot` supersedes it. */
+  const holdBulkWrites = (slot: HeldBulk, s: DataGridStoreState, requested: readonly ClearWrite[], apply: (now: DataGridStoreState, resolved: BulkResolution) => void): void => {
+    const token = ++slot.generation;
     const resolution = resolveClearWrites(s, requested);
-    if (!(resolution instanceof Promise)) return writeClears(s, resolution, source);
+    if (!(resolution instanceof Promise)) return apply(s, resolution);
     const snapshot = snapshotBulkBatch(s, candidateRowIds(s, requested));
-    if (heldClear.run && !heldClear.run.aborted) ctx.gates.abortRun(heldClear.run, "superseded");
-    const run = (heldClear.run = ctx.gates.begin("validate", (now) => now.readOnly));
+    if (slot.run && !slot.run.aborted) ctx.gates.abortRun(slot.run, "superseded");
+    const run = (slot.run = ctx.gates.begin("validate", (now) => now.readOnly));
     ctx.gates.hold(run);
     const settle = () => {
       ctx.gates.settle(run);
-      if (heldClear.run === run) heldClear.run = null;
+      if (slot.run === run) slot.run = null;
       return !run.aborted;
     };
     void resolution.then(
       (resolved) => {
         const now = get();
-        if (settle() && token === clearGeneration && !now.readOnly && isBulkBatchCurrent(now, snapshot)) writeClears(now, { ...resolved, writes: reresolveBulkWrites(now, resolved.writes) }, source);
+        if (settle() && token === slot.generation && !now.readOnly && isBulkBatchCurrent(now, snapshot)) apply(now, { ...resolved, writes: reresolveBulkWrites(now, resolved.writes) });
       },
       settle,
     ).catch((error: unknown) => reportCallbackError("a callback threw during the write, so the write is cancelled:", error));
   };
+  const heldClear: HeldBulk = { run: null, generation: 0 };
+  /** Commits clear-to-clearValue() `writes` as one `delete` batch once their validators settle; shared by both delete actions. */
+  const commitClearWrites = (s: DataGridStoreState, requested: ClearWrite[], source: "delete" | "cut"): void =>
+    holdBulkWrites(heldClear, s, requested, (now, resolved) => writeClears(now, resolved, source));
 
   const writeClears = (s: DataGridStoreState, { writes, rejected, warnings }: BulkResolution, source: "delete" | "cut"): void => {
     const batch = computeRowEditsBatch(s, writes);
@@ -615,7 +591,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const view = rebuildRowOpView(s, batch.nextData);
     const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
     // In a tree a row below an open parent lands after its subtree, so the rows follow by id.
-    if (s.pageSize !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+    if (viewReordersRows(s)) {
       const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
       pruneRowValidationKeys(batch.nextData, s.getRowId);
       writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
@@ -649,7 +625,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     ctx.lastEmittedData = batch.nextData;
     const view = rebuildRowOpView(s, batch.nextData);
     const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    if (s.pageSize !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+    if (viewReordersRows(s)) {
       const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
       pruneRowValidationKeys(batch.nextData, s.getRowId);
       writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
@@ -658,7 +634,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return;
     }
     // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
-    const uniqueAscendingViewRows = Array.from(new Set(viewRowIndexes)).sort((a, b) => a - b);
+    const copied = viewRowIndexes.filter((viewRow) => copies.get(dataIndexAt(s, viewRow) ?? -1) !== undefined);
+    const uniqueAscendingViewRows = Array.from(new Set(copied)).sort((a, b) => a - b);
     let selection = s.selection;
     let activeCell = s.activeCell;
     uniqueAscendingViewRows.forEach((viewRow, i) => {
@@ -758,6 +735,10 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     // A server sort owns the order too: the next fetch would put the moved rows back.
     if (treeViewActive(s)) {
       if (process.env.NODE_ENV !== "production") warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field.");
+      return "view-ordered";
+    }
+    if (s.groupLayout !== null) {
+      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder groups", "reorderRows is a no-op while groupBy groups the rows (the groups own the view order)");
       return "view-ordered";
     }
     if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
@@ -1192,7 +1173,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     applyCellUpdates(updates, source, rejected, warnings) {
       const s = get();
       if (s.readOnly || (s.serverHeld && HELD_GESTURE_SOURCES.has(source))) return;
-      if (rejected === undefined && warnings === undefined && updates.length > 0) return resolveClearWritesThen(s, updates, (r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
+      if (rejected === undefined && warnings === undefined && updates.length > 0) return holdBulkWrites({ run: null, generation: 0 }, s, updates, (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
       // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
       if (updates.length === 0) return rejected ? emitBulkRejections(source, rejected) : undefined;
       const batch = computeRowEditsBatch(s, updates);

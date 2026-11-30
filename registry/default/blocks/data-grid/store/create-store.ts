@@ -124,7 +124,7 @@ import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
-import { allMatchingCheckedCount } from "./selected-rows";
+import { checkedTotal } from "./selected-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
@@ -136,13 +136,6 @@ import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
 declare const process: { env: { NODE_ENV?: string | undefined } };
-
-type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
-
-/** The checked total: the rows channel plus the hidden checked rows, or the "all matching" count (`null` for a result of unknown size). */
-function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<string, number>): number | null {
-  return s.allMatching ? allMatchingCheckedCount(s, resolveRowIds) : s.selection.rows.length + s.hiddenCheckedRowIds.size;
-}
 
 /** The announcement for a selection change, or nothing when the checked total stays equal or is unknown. */
 function checkedChange(
@@ -385,7 +378,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const viewIndex = s2.viewStale
       ? computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, s2.filterState, s2.filterJoin), s2.viewIndex, s2.cellTypes, window, s2.sortLocale, groupingOf(s2), s2.dataWrite)
       : windowView(fullViewOf(s2.viewIndex), window, s2.viewIndex);
-    resetDeferredRows(dataWrite);
+    // Only a full rebuild re-places the deferred rows; a re-window leaves them to the pending frame or reconcileView.
+    if (s2.viewStale) resetDeferredRows(dataWrite);
     return {
       page,
       pageSize,
@@ -1143,7 +1137,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       selectAll() {
         const s = get();
-        if (!s.enableRangeSelection) return;
+        if (!s.enableRangeSelection || s.viewIndex.length === 0 || s.visibleColumns.length === 0) return;
         const active = s.activeCell ?? { col: 0, row: 0 };
         // The stage carries over only while the last selectAll's selection and activeCell are still in the store.
         const priorStage =
@@ -1182,7 +1176,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       setRowCheckedAt(index, checked) {
         const s = get();
         const { selection, enableRowSelection, enableMultiRange } = s;
-        if (!enableRowSelection || (checked && s.pivot)) return;
+        if (!enableRowSelection || (checked && s.pivot) || !(index >= 0 && index < s.viewIndex.length)) return;
         const base = CompactSelection.adopt(selection.rows);
         const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
         set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });
@@ -1342,9 +1336,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const current = new Set(s.hiddenColumns);
         if (hidden) current.add(id);
         else current.delete(id);
-        const nextHidden = Array.from(current);
-        resetDeferredRows(dataWrite);
-        commitLayout({ hidden: nextHidden });
+        commitLayout({ hidden: Array.from(current) });
       },
       resetColumnLayout() {
         const defs = memory.lastPropsColumns;

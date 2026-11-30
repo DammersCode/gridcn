@@ -315,6 +315,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     onReorder: onRowReorder,
     getDragRows,
     getScrollElement: () => scrollRef.current,
+    viewVersion: () => storeApi.getState().viewIndex,
   });
 
   // The single row-reorder drop-indicator line, grid-placed on the boundary row's track in the

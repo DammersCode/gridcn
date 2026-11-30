@@ -336,13 +336,17 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
     syncProps(rawProps: InternalSyncProps): void {
       const props = rawProps.getRowId ? { ...rawProps, getRowId: holeSafeRowId(rawProps.getRowId) } : rawProps;
       set((s) => {
+        // Widens each typed CellType to the untyped registry shape.
+        const propsCellTypes = props.cellTypes as unknown as ProvidedCellTypes;
+        const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : resolveCellTypes(propsCellTypes);
+        memory.lastPropsCellTypes = propsCellTypes;
         // A defined controlled prop is the source of truth; otherwise the store keeps its own state.
         const nextSortState = props.sortState === undefined || sortSpecKey(props.sortState) === sortSpecKey(s.sortState) ? s.sortState : props.sortState;
         // A controlled filterState may omit filterId; the same prop reference reuses s.filterState.
         const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
         memory.lastPropsFilterState = props.filterState;
         const nextFilterState =
-          props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? s.filterState : withMatchCase(withFilterIds(props.filterState), props.columns, s.cellTypes);
+          props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? s.filterState : withMatchCase(withFilterIds(props.filterState), props.columns, nextCellTypes);
         const nextFilterJoin = props.filterJoin === undefined ? s.filterJoin : props.filterJoin === "or" ? "or" : "and";
         const nextSortMode = resolveSortMode(props);
         const nextSortLocale = resolveSortLocale(props);
@@ -403,10 +407,6 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const nextLocale = props.locale ?? DEFAULT_LOCALE;
         const localeChanged = nextLocale !== memory.lastColumnsLocale;
         memory.lastColumnsLocale = nextLocale;
-        // Widens each typed CellType to the untyped registry shape.
-        const propsCellTypes = props.cellTypes as unknown as ProvidedCellTypes;
-        const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : resolveCellTypes(propsCellTypes);
-        memory.lastPropsCellTypes = propsCellTypes;
         const nextColumns = knownColumns
           ? withGridLocale(carryRuntimePins(props.columns, knownColumns), nextLocale, nextCellTypes, warnStoreOnce)
           : localeChanged || nextCellTypes !== s.cellTypes

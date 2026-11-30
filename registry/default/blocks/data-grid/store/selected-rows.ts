@@ -2,7 +2,8 @@ import { serverSpecOf, type ServerSpec } from "../server-spec";
 import type { DataGridStoreState } from "./types";
 import { viewRowOfDataIndex } from "./row-index";
 import { matchingRowTotal } from "./matching-total";
-import { dataIndexAt, rowAtViewRow } from "./view-rows";
+import { dataIndexAt, dataIndexOf, rowAtViewRow } from "./view-rows";
+import { forEachMember } from "../selection/compact-selection";
 
 /** The selection as a value a bulk action sends to a server. */
 export type DataGridSelectedRows =
@@ -64,6 +65,20 @@ export function allMatchingCheckedCount(s: CountSource, resolveRowIds: () => Rea
   }
   countGap(cursor, viewLength);
   return Math.max(0, total - unchecked - excludedOutsideView(s, resolveRowIds));
+}
+
+type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
+
+/** The checked total: the data rows of the rows channel plus the hidden checked rows, or the "all matching" count (`null` for a result of unknown size). */
+export function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<string, number>): number | null {
+  if (s.allMatching) return allMatchingCheckedCount(s, resolveRowIds);
+  let rows = s.selection.rows.length;
+  if (s.groupLayout !== null) {
+    forEachMember(s.selection.rows.runs(), (viewRow) => {
+      if (dataIndexOf(s.viewIndex, viewRow) === undefined) rows -= 1;
+    });
+  }
+  return rows + s.hiddenCheckedRowIds.size;
 }
 
 /** Reads the checked rows as ids, or as "all matching except these ids". */

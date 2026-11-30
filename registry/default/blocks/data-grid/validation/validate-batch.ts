@@ -118,8 +118,6 @@ async function finishAsync(
   firstPending: Promise<StandardSchemaV1Result<unknown>>,
   concurrency: number,
 ): Promise<ValidateResult[]> {
-  results[firstIndex] = await settle(firstPending);
-
   let next = firstIndex + 1;
   const slot = async (): Promise<void> => {
     while (next < items.length) {
@@ -129,9 +127,14 @@ async function finishAsync(
       results[index] = pending instanceof Promise ? await settle(pending) : pending;
     }
   };
+  // The first validation already in flight holds one of the slots.
+  const firstSlot = async (): Promise<void> => {
+    results[firstIndex] = await settle(firstPending);
+    await slot();
+  };
 
-  const slots: Promise<void>[] = [];
-  for (let i = 0; i < concurrency; i++) slots.push(slot());
+  const slots: Promise<void>[] = [firstSlot()];
+  for (let i = 1; i < concurrency; i++) slots.push(slot());
   await Promise.all(slots);
   return results;
 }

@@ -118,6 +118,19 @@ describe("runValidateBatch — concurrency cap", () => {
     expect(state.peak).toBeGreaterThan(1);
   });
 
+  it("starts the other slots while the first async validation is still in flight", async () => {
+    const { state, resolvers, validate } = tracker();
+    const pending = runValidateBatch(Array.from({ length: 10 }, (_, i) => ({ validate, value: i, row: {} })), 4);
+    expect(state.inFlight).toBe(4);
+    while (resolvers.length > 0) {
+      resolvers.splice(0).forEach((release) => release());
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(await pending).toHaveLength(10);
+    expect(state.peak).toBe(4);
+  });
+
   it("honors an explicit lower cap", async () => {
     const { state, resolvers, validate } = tracker();
     const items = Array.from({ length: 50 }, (_, i) => ({ validate, value: i, row: {} }));
