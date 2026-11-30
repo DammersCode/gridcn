@@ -87,6 +87,46 @@ describe("dateTime editor", () => {
     expect(changes).toHaveLength(0);
   });
 
+  describe("a value that the app changes while the editor is open", () => {
+    async function editWhileValueChanges(before: string | null, after: string) {
+      const changes: (readonly Row[])[] = [];
+      const grid = (at: string | null) => <DataGrid data={[{ id: "r0", at }]} onDataChange={(rows) => changes.push(rows)} columns={columns} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} className="h-[420px] w-[520px]" />;
+      const screen = await render(grid(before));
+      await userEvent.click(cellOf());
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(inputOf).not.toBeNull();
+      await screen.rerender(grid(after));
+      await expect.poll(() => cellOf("plain").textContent).toBe("Dec 1, 2026, 8:00 AM");
+      expect(inputOf()).not.toBeNull();
+      return changes;
+    }
+    const after = "2026-12-01T08:00:00.000Z";
+
+    for (const before of ["2026-11-27T13:30:00.000Z", null]) {
+      it(`stays when an untouched draft of ${String(before)} closes with Enter`, async () => {
+        const changes = await editWhileValueChanges(before, after);
+        await userEvent.keyboard("{Enter}");
+        await expect.poll(editor).toBeNull();
+        expect(changes).toHaveLength(0);
+      });
+
+      it(`stays when an untouched draft of ${String(before)} closes with a click on another cell`, async () => {
+        const changes = await editWhileValueChanges(before, after);
+        await userEvent.click(cellOf("plain"));
+        await expect.poll(editor).toBeNull();
+        expect(changes).toHaveLength(0);
+      });
+    }
+
+    it("gives way to a typed draft, as in the text editor", async () => {
+      const changes = await editWhileValueChanges("2026-11-27T13:30:00.000Z", after);
+      inputOf()!.select();
+      await userEvent.keyboard("2026-01-01 10:00");
+      await userEvent.click(cellOf("plain"));
+      await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-01-01T09:00:00.000Z");
+    });
+  });
+
   it("a picked day replaces the day of the draft, keeps its time, and does not commit", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));

@@ -41,7 +41,8 @@ export type CellEditorCodec<TValue> = {
  * draft from its own key handling (number stepping).
  */
 export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValue>, codec: CellEditorCodec<TValue>) {
-  const [text, setText] = useState(() => props.initialText ?? codec.toDraft(props.value));
+  const [opening] = useState(() => codec.toDraft(props.value));
+  const [text, setText] = useState(props.initialText ?? opening);
   const ref = useRef<HTMLInputElement>(null);
   useSeedFocus(ref, props.initialText);
   const guard = useCommitGuard();
@@ -61,7 +62,8 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
     if (!guard.tryCommit()) return;
     let value: TValue;
     try {
-      value = parseDraft(text);
+      // an untouched draft hands back the live value, so a write of the app during the edit stays
+      value = text === opening ? props.value : parseDraft(text);
     } catch {
       guard.reset();
       return;
@@ -97,7 +99,8 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
 /**
  * Owns the text-input editor boilerplate so a custom type's `Editor` stays one component:
  * draft state seeded from `initialText` (type-to-replace) or `toDraft(value)`, end-caret focus
- * on mount, the one-shot commit guard, re-arming the guard after a rejected commit (keyed off
+ * on mount, the one-shot commit guard, a commit of an untouched draft that keeps the cell's current
+ * value (also a value the app wrote during the edit), re-arming the guard after a rejected commit (keyed off
  * `rejectionCount`, never off a plain `pending` clear), Enter (commit, move down) / Escape
  * (cancel) / blur (commit in place) handling that skips IME composition, and the column label,
  * pending state (`aria-busy`), and `dir="auto"` attributes. Spread the returned bindings onto

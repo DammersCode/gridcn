@@ -190,7 +190,7 @@ export function Orders({ rows }: { rows: Order[] }) {
 
 ## useCellEditor [#usecelleditorprops-codec]
 
-`useCellEditor(props, codec)` builds a text-input editor. It owns the draft state, the end-caret focus, and a one-shot commit guard. It binds Enter, Escape, and blur. Enter commits and moves down. Escape cancels. A blur commits in place. It skips keys during IME composition.
+`useCellEditor(props, codec)` builds a text-input editor. It owns the draft state, the end-caret focus, and a one-shot commit guard. It binds Enter, Escape, and blur. Enter commits and moves down. Escape cancels. A blur commits in place. A commit of an unchanged draft keeps the current value of the cell, also a value that the app wrote during the edit. It skips keys during IME composition.
 
 The `codec` is a `CellEditorCodec`. It holds `toDraft(value)` and an optional `toValue(draft)`. Without `toValue`, the hook parses the draft with the `fromText` of the column's cell type. If the parser throws, for example through `rejectText()`, the editor stays open with the draft unchanged, and the next commit runs again. The hook returns `ref`, `value`, `onChange`, `onKeyDown`, `onBlur`, `readOnly`, `aria-label`, `aria-busy`, and `dir`. Spread the result onto an input.
 

@@ -225,6 +225,18 @@ describe("multiSelect editor", () => {
     await expect.poll(() => document.activeElement).toBe(other);
   });
 
+  it("an untouched editor keeps a value that the app changed while it was open", async () => {
+    const onDataChange = vi.fn();
+    const grid = (tags: MultiSelectValue) => <div style={{ width: 420, height: 300 }}><DataGrid data={[{ id: "r1", name: "one", tags }]} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} /></div>;
+    const screen = await render(grid(["Bug"]));
+    await openEditor();
+    await screen.rerender(grid(["Perf"]));
+    expect(combobox()).not.toBeNull();
+    await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"][data-column-id="name"]')!);
+    await expect.poll(combobox).toBeNull();
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+
   it("axe finds no violation in the page while the editor is open on an empty cell", async () => {
     await setup();
     await openEditor(2);

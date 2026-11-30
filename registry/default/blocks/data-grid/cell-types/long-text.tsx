@@ -38,9 +38,12 @@ function LongTextEditor({
 }: CellEditorProps<unknown, string, GridCellTypes["longText"]["options"]>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { triggerRef, measure } = useCellTextInsets();
-  const [text, setText] = useState(longTextCellType.toText(value));
+  const [opening] = useState(() => longTextCellType.toText(value));
+  const [text, setText] = useState(opening);
   const [open, setOpen] = useState(true);
   const committed = useCommitGuard();
+  // an untouched draft hands back the live value, so a write of the app during the edit stays
+  const draftValue = () => (text === opening ? value : longTextCellType.fromText(text));
 
   // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
   const lastRejectionCount = useRef(rejectionCount ?? 0);
@@ -110,7 +113,7 @@ function LongTextEditor({
           // Escape cancels the edit; any other close (outside press) commits the draft.
           // commitValue owns the one-shot guard; cancel is idempotent.
           if (details.reason === "escape-key") cancel();
-          else commitValue(longTextCellType.fromText(text), { dx: 0, dy: 0 });
+          else commitValue(draftValue(), { dx: 0, dy: 0 });
         }
       }}
     >
@@ -146,7 +149,7 @@ function LongTextEditor({
             if (e.key !== "Enter") return;
             e.preventDefault();
             if (e.shiftKey || e.altKey) insertLineBreak();
-            else commitValue(longTextCellType.fromText(text), { dx: 0, dy: 1 });
+            else commitValue(draftValue(), { dx: 0, dy: 1 });
           }}
           className="block max-h-75 min-h-37.5 w-full resize-none overflow-y-auto border-none bg-transparent text-[length:inherit] shadow-none outline-none"
         />
