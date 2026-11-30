@@ -84,7 +84,8 @@ export function buildPivot(input: PivotBuildInput): PivotBuild | PivotTooLarge |
   const keyIdOf = new Int32Array(size);
   const byText = new Map<string, Key>();
   if (valueCount > 0) {
-    const read = accessor.getValue ? (row: number) => accessor.getValue!(row, pivotColumnId) : (row: number) => accessor.getText(row, pivotColumnId);
+    const { getValue } = accessor;
+    const read = getValue ? (row: number) => getValue(row, pivotColumnId) : (row: number) => accessor.getText(row, pivotColumnId);
     for (const row of leaves) {
       const key = groupKeyOf(read(row));
       const text = typeof key === "string" ? key : groupKeyText(key);
@@ -169,7 +170,10 @@ export function refreshPivotCells(tree: GroupTree, pivot: ServerPivotLayout, tou
   return replaced;
 }
 
-const readerOf = (accessor: CellAccessor, columnId: string) => (accessor.getValue ? (row: number) => accessor.getValue!(row, columnId) : (row: number) => accessor.getText(row, columnId));
+const readerOf = (accessor: CellAccessor, columnId: string) => {
+  const { getValue } = accessor;
+  return getValue ? (row: number) => getValue(row, columnId) : (row: number) => accessor.getText(row, columnId);
+};
 
 /** The reduction that {@link buildPivot} and {@link refreshPivotCells} share, so both sum in the same order. */
 function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[], width: number, rankOfRow: (row: number) => number) {
@@ -220,7 +224,7 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
         for (let a = 0; a < valueCount; a++) addValue(own, k * valueCount + a, reducers[a]!, readers[a]!(row));
       }
     } else {
-      for (const child of bucket.groups!) {
+      for (const child of bucket.groups ?? []) {
         if (stale && !stale.has(child) && !hasAvg) {
           merge(own, { cells: child.node.pivotCells!, counted: null });
           continue;

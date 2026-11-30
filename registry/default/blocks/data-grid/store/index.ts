@@ -28,6 +28,9 @@ export type {
   DataGridCellState,
   DataGridRowCellState,
   LiveAnnouncement,
+  RowActionName,
+  SelectionChangePhase,
+  SelectionPointer,
 } from "./types";
 export { DataGridProvider, createDataGridSelector, useDataGridInstanceId, useDataGridSelector, useDataGridStore, useDataGridStoreApi, useDataGridStoreProps } from "./provider";
 export { cellErrorKey } from "./compute";

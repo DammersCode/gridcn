@@ -89,9 +89,9 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
   }
   const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
-  if (numberTest) {
+  if (numberTest && getValue) {
     return (row: number) => {
-      const value = getValue!(row, filter.columnId);
+      const value = getValue(row, filter.columnId);
       return typeof value === "number" && value === value ? numberTest(value) : test(accessor.getText(row, filter.columnId));
     };
   }

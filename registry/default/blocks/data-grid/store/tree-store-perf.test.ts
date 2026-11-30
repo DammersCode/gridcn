@@ -5,7 +5,7 @@ import { COLLAPSED, EXPANDED } from "./group-state";
 import { createRowIndexCache } from "./row-index";
 import { reflattenTreeView } from "./tree-view-dispatch";
 import type { AnyColumnDef } from "./types";
-import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { treeOps } from "./tree-ops";
 
 const ROW_COUNT = 100_000;
 const PARENT_COUNT = 10_000;
@@ -17,7 +17,7 @@ const columns = [{ id: "name", header: "Name", accessorKey: "name" }] as AnyColu
 const sorts = [{ columnId: "name", direction: "asc" as const }];
 const getRowId = (row: unknown) => (row as Row).id;
 const tree = { getParentId: (row: unknown) => (row as Row).parent, getRowId, rowIndexCache: createRowIndexCache(), filterActive: false, warn: () => {} };
-const grouping = { groupBy: [], expanded: EXPANDED, warn: () => {}, tree, treeFeature: treeData };
+const grouping = { groupBy: [], expanded: EXPANDED, warn: () => {}, tree, treeFeature: treeOps };
 
 describe("the store's tree view at 100k rows, 10k parents", () => {
   // Measured inside each test, so a core switch between collection and the test does not skew the reference.

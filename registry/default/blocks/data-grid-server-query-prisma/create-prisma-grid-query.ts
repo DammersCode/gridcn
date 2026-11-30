@@ -27,6 +27,7 @@ type Method = (...args: never[]) => unknown;
 /** The model delegate of a generated Prisma client, such as `prisma.user`, typed by shape so the adapter imports no client. */
 export type PrismaModelDelegate = { findMany: Method; count: Method; groupBy: Method; aggregate: Method };
 
+/** The options of `createPrismaGridQuery`. */
 export type PrismaGridQueryOptions<TContext = never> = {
   /** The model delegate of the table, such as `prisma.user`. */
   model: PrismaModelDelegate;

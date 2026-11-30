@@ -168,18 +168,20 @@ export function computeAutosizeWidths(
     const ledTexts = new Map<number, Set<string>>();
     // Label texts keyed by the indent and toggle width in front of them.
     const labelTexts = new Map<number, Set<string>>();
+    const groupingLabels = state.groupingLabels;
     for (const row of sampled) {
       const dataRow = dataIndexOf(viewIndex, row);
       const rowValue = dataRow === undefined ? undefined : data[dataRow];
       const pivotText = rowValue === undefined && pivotState && isPivotColumn(column) ? pivotCellText(pivotState, row, column) : undefined;
       if (pivotText) cellTexts.add(pivotText.slice(0, MAX_SAMPLE_TEXT_LENGTH));
-      const groupIndex = rowValue === undefined && pivotState && state.groupingLabels ? groupIndexAt(viewIndex, row) : undefined;
-      const node = groupIndex === undefined ? undefined : pivotState!.groupLayout?.rows[groupIndex];
-      if (node && column.id === keyColumnId) {
+      const groupIndex = rowValue === undefined && pivotState && groupingLabels ? groupIndexAt(viewIndex, row) : undefined;
+      const node = groupIndex === undefined ? undefined : pivotState?.groupLayout?.rows[groupIndex];
+      if (node && pivotState && groupingLabels && column.id === keyColumnId) {
         const owner = columnById.get(node.columnId);
-        const lead = node.depth * groupIndent + (groupRowExpandable(pivotState!, node) ? groupToggleWidth : 0);
-        const texts = labelTexts.get(lead) ?? labelTexts.set(lead, new Set()).get(lead)!;
-        texts.add(state.groupingLabels!.rowLabel(owner ? columnLabelText(owner) : node.columnId, node.label || state.groupingLabels!.empty, node.count).slice(0, MAX_SAMPLE_TEXT_LENGTH));
+        const lead = node.depth * groupIndent + (groupRowExpandable(pivotState, node) ? groupToggleWidth : 0);
+        let texts = labelTexts.get(lead);
+        if (!texts) labelTexts.set(lead, (texts = new Set()));
+        texts.add(groupingLabels.rowLabel(owner ? columnLabelText(owner) : node.columnId, node.label || groupingLabels.empty, node.count).slice(0, MAX_SAMPLE_TEXT_LENGTH));
       }
       if (rowValue === undefined) continue; // lazy hole
       let value: unknown;
@@ -190,7 +192,7 @@ export function computeAutosizeWidths(
         continue;
       }
       const lead =
-        (column.id === treeColumnId ? treeIndentSteps(treeShape!.position(shapeState, row)?.level ?? 1) * groupIndent + treeToggleWidth : 0) +
+        (treeShape && column.id === treeColumnId ? treeIndentSteps(treeShape.position(shapeState, row)?.level ?? 1) * groupIndent + treeToggleWidth : 0) +
         (column.id === detailColumnId ? detailToggleWidth : 0);
       const chipRow = measureChipRow?.(value) ?? null;
       if (chipRow !== null) {
@@ -204,8 +206,11 @@ export function computeAutosizeWidths(
         reportTextThrow(cellType.toDisplayText ?? cellType.toText, error);
         text = toSafeText(value).slice(0, MAX_SAMPLE_TEXT_LENGTH);
       }
-      if (lead > 0) (ledTexts.get(lead) ?? ledTexts.set(lead, new Set()).get(lead)!).add(text);
-      else if (text) cellTexts.add(text);
+      if (lead > 0) {
+        let led = ledTexts.get(lead);
+        if (!led) ledTexts.set(lead, (led = new Set()));
+        led.add(text);
+      } else if (text) cellTexts.add(text);
     }
     const headerText = includeHeader
       ? columnHeaderText(column).slice(0, MAX_SAMPLE_TEXT_LENGTH)

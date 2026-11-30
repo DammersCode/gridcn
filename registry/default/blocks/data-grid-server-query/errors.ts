@@ -1,3 +1,4 @@
+/** The `code` of a {@link QueryError}. */
 export type QueryErrorCode =
   | "invalid-request"
   | "unknown-column"

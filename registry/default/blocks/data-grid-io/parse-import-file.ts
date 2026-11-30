@@ -610,13 +610,15 @@ function assertXlsWithinLimits(bytes: Uint8Array, limits: GridLimits): void {
   let total = 0;
   let scanBudget = stream.length;
   for (const start of sheetStarts) {
-    if (!boxes.has(start)) {
-      const { cells, end } = biffSheetBox(stream, view, start, limits.maxCells);
-      scanBudget -= end - start;
+    let cells = boxes.get(start);
+    if (cells === undefined) {
+      const box = biffSheetBox(stream, view, start, limits.maxCells);
+      cells = box.cells;
+      scanBudget -= box.end - start;
       if (scanBudget < 0) throw unreadableXls();
       boxes.set(start, cells);
     }
-    total += boxes.get(start)!;
+    total += cells;
     if (total > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
   }
 }

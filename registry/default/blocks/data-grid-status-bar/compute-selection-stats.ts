@@ -3,6 +3,7 @@ import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 /** Walk cap for one status-bar aggregation, in visited cells (same cap as the clipboard's `MAX_COPY_CELLS`). */
 export const MAX_STATUS_CELLS = 200_000;
 
+/** The figures of the selected cells that the status bar shows. */
 export type SelectionStats = {
   /** Selected cells whose value is not `undefined` (an unloaded row or a missing field), each counted once across overlapping rects. */
   cells: number;

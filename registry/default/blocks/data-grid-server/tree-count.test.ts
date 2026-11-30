@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createGroupStore, listFor, type GroupList, type GroupStore } from "./group-lists";
+import { createGroupStore, listFor, type GroupList, type TreeStore } from "./group-lists";
 import { countFromAnswers, landTreeAnswer, layoutTreeView, startRefresh, treeListFor } from "./tree-lists";
 
 type Row = { id: string };
@@ -15,10 +15,10 @@ function permutations<T>(items: readonly T[]): T[][] {
 }
 
 let stamp = 0;
-const answer = (store: GroupStore<Row>, list: GroupList<Row>, rows: readonly Row[], block: number) => landTreeAnswer(store, list, { block, rows: rows.slice(block * SIZE, (block + 1) * SIZE), total: undefined, stamp: ++stamp, keep: () => false, warn: vi.fn() });
+const answer = (store: TreeStore<Row>, list: GroupList<Row>, rows: readonly Row[], block: number) => landTreeAnswer(store, list, { block, rows: rows.slice(block * SIZE, (block + 1) * SIZE), total: undefined, stamp: ++stamp, keep: () => false, warn: vi.fn() });
 
 /** Answers every block in view that holds placeholder rows, as the hook asks for them, until none is left. */
-function fillPlaceholders(store: GroupStore<Row>, list: GroupList<Row>, rows: readonly Row[]) {
+function fillPlaceholders(store: TreeStore<Row>, list: GroupList<Row>, rows: readonly Row[]) {
   for (let round = 0; round < 10; round++) {
     const missing = Array.from({ length: Math.ceil((list.count ?? 0) / SIZE) }, (_, block) => block).filter((block) => !list.blocks.has(block));
     if (missing.length === 0) return;
@@ -30,7 +30,7 @@ function fillPlaceholders(store: GroupStore<Row>, list: GroupList<Row>, rows: re
 const blocksTo = (length: number) => Array.from({ length: Math.floor(length / SIZE) + 1 }, (_, block) => block);
 
 /** The rows a tree store shows for its root list, as ids; a placeholder is `undefined`. */
-const shown = (store: GroupStore<Row>) => layoutTreeView(store, { isOpen: () => false, statusOf: () => undefined, hasChildren: () => false, openAll: false, warn: vi.fn() }).data.map((row) => row?.id);
+const shown = (store: TreeStore<Row>) => layoutTreeView(store, { isOpen: () => false, statusOf: () => undefined, hasChildren: () => false, openAll: false, warn: vi.fn() }).data.map((row) => row?.id);
 
 const freshStore = () => createGroupStore<Row>([], SIZE, false, { idOf: (row) => row.id, isOpen: () => true });
 

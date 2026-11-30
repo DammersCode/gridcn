@@ -1,10 +1,18 @@
 /** The cell-type names the column map understands. A custom cell type declares `kind` instead. */
 export type ColumnType = "text" | "number" | "checkbox" | "select" | "date" | "url" | "longText";
+/** The behavior of a custom cell type: the built-in type that the query layer filters, sorts, and writes it as. */
 export type ColumnKind = "text" | "number" | "checkbox" | "select" | "date";
+/** The stored number type of a `number` column. */
 export type NumericType = "int2" | "int4" | "int8" | "float" | "decimal";
+/** How a `date` column stores its values: a native date type, ISO text, or epoch milliseconds or seconds. */
 export type DateStorage = "native" | "iso-text" | "epoch-ms" | "epoch-s";
-export type AggregateReducer = "sum" | "avg" | "min" | "max" | "count";
+/** The reducer of the flat totals of a column. The `AggregateReducer` of `data-grid` also takes a function. */
+export type ServerAggregateReducer = "sum" | "avg" | "min" | "max" | "count";
+/** @deprecated Use {@link ServerAggregateReducer}; this name clashes with the `AggregateReducer` of `data-grid`. */
+export type AggregateReducer = ServerAggregateReducer;
+/** The physical PostgreSQL type of a `text` or `select` column that is not text. */
 export type NativeStringType = "enum" | "uuid";
+/** The value shape that a custom operator takes: none, one value, a pair, or a list. */
 export type OperatorInput = "none" | "single" | "range" | "list";
 
 /** A custom operator a column accepts next to the 15 built-ins. */
@@ -43,7 +51,7 @@ export type ColumnSpec = {
   scale?: number | undefined;
   choices?: readonly string[] | undefined;
   maxLength?: number | undefined;
-  aggregate?: AggregateReducer | undefined;
+  aggregate?: ServerAggregateReducer | undefined;
   operators?: readonly ColumnOperator[] | undefined;
 };
 
@@ -67,7 +75,7 @@ export type PlanColumn = Readonly<{
   sortable: boolean;
   choices?: readonly string[] | undefined;
   maxLength?: number | undefined;
-  aggregate?: AggregateReducer | undefined;
+  aggregate?: ServerAggregateReducer | undefined;
   operators: ReadonlyMap<string, ColumnOperator>;
   type: string;
 }>;
@@ -75,6 +83,7 @@ export type PlanColumn = Readonly<{
 /** Whether the column holds text: a `text` or a `select` column. */
 export const isTextual = (column: PlanColumn): boolean => column.kind === "text" || column.kind === "select";
 
+/** The options of `defineColumnMap`. */
 export type ColumnMapOptions<Id extends string = string> = {
   /** Unique, non-null, non-`serverOnly` columns that order rows when the map has no `primaryKey`. */
   tieBreaker?: readonly Id[] | undefined;
@@ -106,13 +115,14 @@ const BUILT_IN_KINDS = new Map<string, ColumnKind>([
 ]);
 const NUMERIC_TYPES: ReadonlySet<string> = new Set<NumericType>(["int2", "int4", "int8", "float", "decimal"]);
 const STORAGES: ReadonlySet<string> = new Set<DateStorage>(["native", "iso-text", "epoch-ms", "epoch-s"]);
-const REDUCERS: ReadonlySet<string> = new Set<AggregateReducer>(["sum", "avg", "min", "max", "count"]);
+const REDUCERS: ReadonlySet<string> = new Set<ServerAggregateReducer>(["sum", "avg", "min", "max", "count"]);
 const INPUTS: ReadonlySet<string> = new Set<OperatorInput>(["none", "single", "range", "list"]);
 const BUILT_IN_OPERATOR_IDS: ReadonlySet<string> = new Set([
   "contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty",
   "gt", "gte", "lt", "lte", "isBetween", "isAnyOf", "isNoneOf",
 ]);
 
+/** Whether `id` names one of the 15 built-in filter operators. */
 export function isBuiltInOperatorId(id: string): boolean {
   return BUILT_IN_OPERATOR_IDS.has(id);
 }

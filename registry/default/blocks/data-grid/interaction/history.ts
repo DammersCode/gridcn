@@ -57,6 +57,7 @@ export function applyChange<TData>(data: readonly TData[], change: DataChange<TD
   return applyChangeWith(data, change, getRowId);
 }
 
+/** The options of `applyChange`. */
 export type ApplyChangeOptions<TData> = {
   /** Picks the row an `update` operation writes, given the row currently in `data`. Default: the operation's own `row`. */
   rowOfUpdate?: ((op: Extract<DataOp<TData>, { type: "update" }>, current: TData) => TData) | undefined;
@@ -331,12 +332,13 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       const at = from.findIndex((entry) => rootOf(entry) === rootOf(record.entry));
       if (at < 0) return false;
       const [entry] = from.splice(at, 1);
+      if (entry === undefined) return false;
       // a redo branch cannot sit under a newer undo entry
       if (record.direction === "redo" && at < from.length) return false;
       if (record.direction === "undo") {
-        undoStack.push(entry!);
+        undoStack.push(entry);
         if (undoStack.length > capacity) undoStack.shift();
-      } else redoStack.push(entry!);
+      } else redoStack.push(entry);
       return true;
     },
     replaceRowId(oldId, newId, oldRow, newRow) {

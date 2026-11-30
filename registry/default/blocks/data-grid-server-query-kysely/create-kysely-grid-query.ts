@@ -13,6 +13,7 @@ import {
 type Fragment = RawBuilder<unknown>;
 type Rows = Record<string, unknown>[];
 
+/** The options of `createKyselyGridQuery`. */
 export type KyselyGridQueryOptions<TContext = never> = {
   db: Kysely<any>;
   /** The table name; `schema.table` names a table in another schema. */

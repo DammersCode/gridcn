@@ -101,8 +101,9 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
   const uncheckedGap = (start: number, end: number): void => {
     for (let viewRow = start; viewRow < end; viewRow++) {
       const dataRow = dataIndexAt(s, viewRow);
-      const record = dataRow === undefined ? undefined : s.data[dataRow];
-      if (record !== undefined) excluded.add(s.getRowId(record, dataRow!));
+      if (dataRow === undefined) continue;
+      const record = s.data[dataRow];
+      if (record !== undefined) excluded.add(s.getRowId(record, dataRow));
     }
   };
   let cursor = 0;
@@ -110,8 +111,9 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
     uncheckedGap(cursor, Math.min(start, s.viewIndex.length));
     for (let viewRow = start; viewRow < Math.min(end, s.viewIndex.length); viewRow++) {
       const dataRow = dataIndexAt(s, viewRow);
-      const record = dataRow === undefined ? undefined : s.data[dataRow];
-      if (record !== undefined && excluded.size > 0) excluded.delete(s.getRowId(record, dataRow!));
+      if (dataRow === undefined) continue;
+      const record = s.data[dataRow];
+      if (record !== undefined && excluded.size > 0) excluded.delete(s.getRowId(record, dataRow));
     }
     cursor = Math.max(cursor, end);
   }

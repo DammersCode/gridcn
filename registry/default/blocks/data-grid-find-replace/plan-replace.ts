@@ -16,6 +16,7 @@ export function resolveReplaceLimit(replaceAllLimit: number | undefined): number
 /** What `planReplace` reads from the grid. */
 export type ReplaceState = Pick<DataGridReadState, "data" | "viewIndex" | "visibleColumns" | "cellTypes" | "getRowId" | "selection">;
 
+/** The options of one replace: the search options, the scope, and the cell limit. */
 export type ReplaceOptions = SearchOptions & {
   /** `"view"` (default) covers every visible column of the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
   scope?: "view" | "selection" | undefined;
@@ -28,6 +29,7 @@ export type ReplaceOptions = SearchOptions & {
 /** Why a cell is not replaced; `"hidden"` marks a `processReplace` patch on a hidden column, which the panel never writes. */
 export type ReplaceSkipReason = "readonly" | "unparseable" | "too-long" | "no-occurrence" | "hidden";
 
+/** The cell writes of one replace and the cells it skipped. */
 export type ReplacePlan = {
   patches: CellPatch[];
   skipped: { ref: CellRef; reason: ReplaceSkipReason }[];

@@ -55,6 +55,7 @@ export type UseDataGridPaginationServerOptions = {
   onPageSizeChange?: ((pageSize: number) => void) | undefined;
 };
 
+/** What `useDataGridPagination` returns. */
 export type UseDataGridPaginationResult<TData> = {
   /** The current page's slice of `data`. */
   pageData: readonly TData[];

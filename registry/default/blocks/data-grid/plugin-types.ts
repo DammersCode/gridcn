@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { CellRef, DataChange, GridAction, GridCommand, Keymap, Method, SelectionState } from "./types";
-import type { DataGridActions, DataGridStoreState } from "./store/types";
+import type { DataGridActions, DataGridInternalStateKey, DataGridStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
 import type { OverlayPluginCtx } from "./overlays";
@@ -41,9 +41,11 @@ export type DataGridApi<TData> = {
 
 /**
  * The store state as plugins and the `api.store` handle see it: every state field except most of
- * the consumer's `on*` event callbacks and the core's internal impl slots. Seven callbacks stay:
- * `onSave`, `onSaveRejected`, `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`,
- * `onPageChange`, and `onPageSizeChange`. State reads return the
+ * the consumer's `on*` event callbacks and the core's internal slots (the `*Controlled` flags, the gesture
+ * and pointer slots, the engine slots). Eleven `on*` callbacks stay: `onSave`, `onSaveRejected`,
+ * `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`, `onPageChange`, `onPageSizeChange`,
+ * `onGroupByChange`, `onPivotChange`, `onExpandedChange`, and `onDetailExpandedChange`. The callback
+ * props without the `on` prefix stay too, such as `createRow`, `validateRow`, and `processPaste`. State reads return the
  * store's live objects (`data`, `selection`, `columns`) — they must not be mutated (no copy is
  * made; a copy per read would cost O(n) on the hot path).
  */
@@ -66,14 +68,7 @@ export type DataGridReadState = Omit<
   | "onCellContextMenu"
   | "onCellClick"
   | "onRenderedRowsChange"
-  | "scrollToCellImpl"
-  | "focusImpl"
-  | "runShortcutImpl"
-  | "focusSearchImpl"
-  | "measureFonts"
-  | "dataWrite"
-  | "tree"
-  | "detail"
+  | DataGridInternalStateKey
 >;
 
 /**

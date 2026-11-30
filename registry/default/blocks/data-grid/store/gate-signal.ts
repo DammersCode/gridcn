@@ -17,35 +17,42 @@ export type GateWatch = (now: DataGridStoreState, prev: DataGridStoreState) => b
  * never reads it pays for no controller. The run itself is the `{ signal }` context of `validateRow`.
  */
 export class GateRun {
-  aborted = false;
+  private cancelled = false;
   private controller: AbortController | null = null;
   readonly name: GateName;
-  watch: GateWatch | undefined;
+  /** The watch that {@link GateTracker.hold} uses when it gets none. */
+  readonly watch: GateWatch | undefined;
 
   constructor(name: GateName, watch?: GateWatch) {
     this.name = name;
     this.watch = watch;
   }
 
+  /** True once the run was cancelled or aborted. */
+  get aborted(): boolean {
+    return this.cancelled;
+  }
+
   get signal(): AbortSignal {
     if (!this.controller) {
       this.controller = new AbortController();
-      if (this.aborted) this.controller.abort();
+      if (this.cancelled) this.controller.abort();
     }
     return this.controller.signal;
   }
 
   cancel(): void {
-    this.aborted = true;
+    this.cancelled = true;
     this.controller?.abort();
   }
 }
 
+/** The async gate runs of one grid: which gates are pending, their timeouts, and their aborts. */
 export type GateTracker = {
   /** Creates an untracked run: the gate is sync until {@link GateTracker.hold} is called. */
   begin(name: GateName, watch?: GateWatch): GateRun;
-  /** Marks the run pending: it returned a promise. */
-  hold(run: GateRun): void;
+  /** Marks the run pending: it returned a promise. `watch` aborts it on a store change that its result cannot survive; default `run.watch`. */
+  hold(run: GateRun, watch?: GateWatch): void;
   /** Marks the run done; a no-op when it was aborted or already settled. */
   settle(run: GateRun): void;
   /** Aborts a run and takes it out of the pending set. */
@@ -76,10 +83,9 @@ export type GateTrackerHost = {
 export function createGateTracker(host: GateTrackerHost): GateTracker {
   const live = new Set<GateRun>();
   const timers = new Map<GateRun, ReturnType<typeof setTimeout>>();
-  const watchedRuns = new Set<GateRun>();
+  const watchedRuns = new Map<GateRun, GateWatch>();
   const counts = new Map<GateName, number>();
   let unwatch: (() => void) | null = null;
-  let watched = 0;
 
   const publish = (): void => {
     if (counts.size === 0) {
@@ -90,7 +96,7 @@ export function createGateTracker(host: GateTrackerHost): GateTracker {
   };
 
   const stopWatching = (): void => {
-    if (watched > 0 || !unwatch) return;
+    if (watchedRuns.size > 0 || !unwatch) return;
     unwatch();
     unwatch = null;
   };
@@ -102,10 +108,7 @@ export function createGateTracker(host: GateTrackerHost): GateTracker {
       clearTimeout(timer);
       timers.delete(run);
     }
-    if (run.watch) {
-      watched--;
-      watchedRuns.delete(run);
-    }
+    watchedRuns.delete(run);
     const count = (counts.get(run.name) ?? 1) - 1;
     const changed = count <= 0;
     if (changed) counts.delete(run.name);
@@ -117,22 +120,21 @@ export function createGateTracker(host: GateTrackerHost): GateTracker {
   const watchStore = (): void => {
     if (unwatch) return;
     unwatch = host.subscribe((now, prev) => {
-      for (const run of Array.from(watchedRuns)) {
-        if (run.watch?.(now, prev)) tracker.abortRun(run, "changed");
+      for (const [run, watch] of Array.from(watchedRuns)) {
+        if (watch(now, prev)) tracker.abortRun(run, "changed");
       }
     });
   };
 
   const tracker: GateTracker = {
     begin: (name, watch) => new GateRun(name, watch),
-    hold(run) {
+    hold(run, watch = run.watch) {
       if (run.aborted || live.has(run)) return;
       live.add(run);
       const count = counts.get(run.name) ?? 0;
       counts.set(run.name, count + 1);
-      if (run.watch) {
-        watched++;
-        watchedRuns.add(run);
+      if (watch) {
+        watchedRuns.set(run, watch);
         watchStore();
       }
       if (count === 0) publish();

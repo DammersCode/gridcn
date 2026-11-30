@@ -3,9 +3,11 @@ import type { ExpandedState, GroupKey, GroupPathSegment } from "../group-types";
 import type { AnyColumnDef } from "./types";
 
 export const GROUP_ID_PREFIX = "__group:";
+/** The most `groupBy` levels that the grid applies. */
 export const MAX_GROUP_LEVELS = 4;
 export const MAX_EXPANDED_IDS = 10_000;
 
+/** An `ExpandedState` with every group, parent, or detail row closed. */
 export const COLLAPSED: ExpandedState = { mode: "collapsed", ids: [] };
 export const EXPANDED: ExpandedState = { mode: "expanded", ids: [] };
 export const NO_GROUPS: readonly string[] = [];

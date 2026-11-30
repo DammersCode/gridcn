@@ -324,7 +324,7 @@ function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target
       const columnValidate = resolveColumnValidate(column, cellType);
       const { processCellFromClipboard } = s;
       let parsed: ParsedCellText;
-      if (processCellFromClipboard) parsed = parseWithHook("processCellFromClipboard", () => processCellFromClipboard(text, { row, column, get signal() { return run.signal; }, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, warnOnce, () => run.aborted);
+      if (processCellFromClipboard) parsed = parseWithHook("processCellFromClipboard", () => processCellFromClipboard(text, { row, column, get signal() { return run.signal; }, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, { scope: warnOnce, aborted: () => run.aborted });
       else {
         parsed = safeFromText(cellType, text, column.options, columnValidate);
         if (isOwnLossyText(cellType, column, row, text, parsed)) continue;

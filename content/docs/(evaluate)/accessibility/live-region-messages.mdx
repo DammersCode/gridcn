@@ -102,7 +102,7 @@ Add-ons bring their own live regions:
 
 ## Read the message in code [#read-message]
 
-`useDataGridLiveAnnouncement()` returns the current announcement as `{ kind, count, seq, partial? }`, or `null` before the first one. Use it to mirror the message in your own UI.
+`useDataGridLiveAnnouncement()` returns the current announcement as a `LiveAnnouncement`, `{ kind, count, seq, partial?, label? }`, or `null` before the first one. Use it to mirror the message in your own UI.
 
 `kind` is a `LiveAnnouncementKind`: `"rowMove"`, `"rowsChecked"`, `"results"`, `"viewStale"`, `"saveRejected"`, `"historyBlocked"`, `"groupExpanded"`, `"groupCollapsed"`, `"groupFailed"`, `"groupTooManyOpen"`, `"detailOpened"`, or `"detailClosed"`.
 

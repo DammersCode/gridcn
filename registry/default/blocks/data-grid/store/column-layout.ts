@@ -86,7 +86,7 @@ export function computeVisibleColumns(
   const byId = new Map(columns.map((c) => [c.id, c] as const));
   const hidden = new Set(hiddenColumns);
   const ordered = completeColumnOrder(columns, columnOrder, groups)
-    .map((id) => byId.get(id)!)
+    .flatMap((id) => byId.get(id) ?? [])
     .filter((c) => !hidden.has(c.id));
   const left = ordered.filter((c) => c.pin === "start");
   const right = ordered.filter((c) => c.pin === "end");

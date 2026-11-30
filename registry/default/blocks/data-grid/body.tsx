@@ -93,7 +93,7 @@ function warnHeightLimit(rowCount: number, rowHeight: number): void {
 function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowIndex: number, ariaRowIndexOffset: number): void {
   const detail = geometry?.detailOf(viewRowIndex) ?? 0;
   // An explicit height, not a bottom margin: a parked row with a margin collapses to 0 px.
-  const height = detail > 0 ? `${geometry!.heightOf(viewRowIndex) - detail}px` : "";
+  const height = geometry && detail > 0 ? `${geometry.heightOf(viewRowIndex) - detail}px` : "";
   if (el.style.height !== height) {
     el.style.height = height;
     el.style.alignSelf = height && "start";
@@ -433,17 +433,17 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
             />
-            {detailHeight > 0 && DetailRow && (
+            {detailHeight > 0 && DetailRow && rowId !== undefined && variableGeometry && renderDetail && (
               <DetailRow
                 viewRowIndex={viewRowIndex}
-                rowId={rowId!}
+                rowId={rowId}
                 gridLine={gridLine(viewRowIndex)}
                 height={detailHeight}
-                belowDataHeight={viewRowIndex - gridOrigin + 1 > lastGridLine ? variableGeometry!.heightOf(viewRowIndex) - detailHeight : undefined}
+                belowDataHeight={viewRowIndex - gridOrigin + 1 > lastGridLine ? variableGeometry.heightOf(viewRowIndex) - detailHeight : undefined}
                 level={position?.level === undefined ? undefined : position.level + 1}
-                ariaRowIndex={variableGeometry!.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
+                ariaRowIndex={variableGeometry.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
                 colSpan={layout.pins.length}
-                renderDetail={renderDetail!}
+                renderDetail={renderDetail}
                 onFocusWithin={onDetailFocusWithin}
               />
             )}

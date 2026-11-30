@@ -47,7 +47,16 @@ export type GroupView<TData> = {
   tree?: ServerTreeLayout | undefined;
 };
 
-export const createGroupStore = <TData>(groupBy: readonly string[], blockSize: number, pivot = false, tree?: TreeHold<TData>): GroupStore<TData> => ({ groupBy, blockSize, lists: new Map(), leafCount: null, ...(pivot ? { pivot: { layout: null, ids: [], pending: true } } : null), ...(tree ? { tree } : null) });
+/** A store whose lists are tree lists. */
+export type TreeStore<TData> = GroupStore<TData> & { tree: TreeHold<TData> };
+
+export const isTreeStore = <TData>(store: GroupStore<TData>): store is TreeStore<TData> => store.tree !== undefined;
+
+export function createGroupStore<TData>(groupBy: readonly string[], blockSize: number, pivot: boolean, tree: TreeHold<TData>): TreeStore<TData>;
+export function createGroupStore<TData>(groupBy: readonly string[], blockSize: number, pivot?: boolean, tree?: TreeHold<TData>): GroupStore<TData>;
+export function createGroupStore<TData>(groupBy: readonly string[], blockSize: number, pivot = false, tree?: TreeHold<TData>): GroupStore<TData> {
+  return { groupBy, blockSize, lists: new Map(), leafCount: null, ...(pivot ? { pivot: { layout: null, ids: [], pending: true } } : null), ...(tree ? { tree } : null) };
+}
 
 /** The id of the tree list that holds the children of the row `parentId`. */
 export const treeListId = (parentId: string) => `tree:${parentId}`;

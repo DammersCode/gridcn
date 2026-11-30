@@ -41,6 +41,7 @@ export type ServerSpecLimits = {
   maxGroupAggregates?: number | undefined;
 };
 
+/** The options of `parseServerSpec`: the columns that a request may name, and the limits. */
 export type ParseServerSpecOptions = {
   /** The columns a request may name: a list of ids (no extra rules), or a map from id to its rules. */
   columns: readonly string[] | Readonly<Record<string, ServerSpecColumnRules>>;
@@ -163,8 +164,8 @@ function parseGroupBy(value: unknown, rules: ReadonlyMap<string, ServerSpecColum
   const seen = new Set<string>();
   return value.map((entry: unknown, index) => {
     const path = `groupBy[${index}]`;
-    const columnId = knownColumn(entry, rules, path);
-    if (rules.get(columnId)!.groupable === false) throw new ServerSpecError(path, `"${columnId}" cannot be grouped`);
+    const { columnId, column } = knownColumn(entry, rules, path);
+    if (column.groupable === false) throw new ServerSpecError(path, `"${columnId}" cannot be grouped`);
     if (seen.has(columnId)) throw new ServerSpecError(path, `repeats "${columnId}"`);
     seen.add(columnId);
     return columnId;
@@ -184,8 +185,8 @@ function parseAggregates(value: unknown, grouped: boolean, rules: ReadonlyMap<st
     const path = `aggregates[${index}]`;
     if (!isRecord(entry)) throw new ServerSpecError(path, "must be an object");
     const raw = entry as { columnId?: unknown; reducer?: unknown };
-    const columnId = knownColumn(raw.columnId, rules, `${path}.columnId`);
-    if (rules.get(columnId)!.aggregatable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be aggregated`);
+    const { columnId, column } = knownColumn(raw.columnId, rules, `${path}.columnId`);
+    if (column.aggregatable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be aggregated`);
     if (seen.has(columnId)) throw new ServerSpecError(`${path}.columnId`, `repeats "${columnId}"`);
     seen.add(columnId);
     if (typeof raw.reducer !== "string" || !REDUCERS.includes(raw.reducer)) throw new ServerSpecError(`${path}.reducer`, `must be one of ${REDUCERS.join(", ")}`);
@@ -200,8 +201,8 @@ function parsePivot(value: unknown, groupBy: readonly string[], aggregated: bool
   if (!isRecord(value)) throw new ServerSpecError("pivot", "must be an object");
   if (groupBy.length === 0 || !aggregated) throw new ServerSpecError("pivot", "needs groupBy and aggregates");
   if (!Array.isArray(columnIds) || columnIds.length !== 1) throw new ServerSpecError("pivot.columnIds", "must hold exactly 1 column id");
-  const columnId = knownColumn(columnIds[0], rules, "pivot.columnIds[0]");
-  if (rules.get(columnId)!.groupable === false) throw new ServerSpecError("pivot.columnIds[0]", `"${columnId}" cannot be pivoted`);
+  const { columnId, column } = knownColumn(columnIds[0], rules, "pivot.columnIds[0]");
+  if (column.groupable === false) throw new ServerSpecError("pivot.columnIds[0]", `"${columnId}" cannot be pivoted`);
   if (groupBy.includes(columnId)) throw new ServerSpecError("pivot.columnIds[0]", `"${columnId}" is in groupBy`);
   return { columnIds: [columnId] };
 }
@@ -225,16 +226,17 @@ function parseSorts(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnR
   return value.map((entry: unknown, index) => {
     const path = `sorts[${index}]`;
     if (!isRecord(entry)) throw new ServerSpecError(path, "must be an object");
-    const columnId = knownColumn(entry.columnId, rules, `${path}.columnId`);
-    if (rules.get(columnId)!.sortable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be sorted`);
+    const { columnId, column } = knownColumn(entry.columnId, rules, `${path}.columnId`);
+    if (column.sortable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be sorted`);
     if (entry.direction !== "asc" && entry.direction !== "desc") throw new ServerSpecError(`${path}.direction`, 'must be "asc" or "desc"');
     return { columnId, direction: entry.direction };
   });
 }
 
-function knownColumn(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, path: string): string {
-  if (typeof value !== "string" || !rules.has(value)) throw new ServerSpecError(path, "names an unknown column");
-  return value;
+function knownColumn(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, path: string): { columnId: string; column: ServerSpecColumnRules } {
+  const column = typeof value === "string" ? rules.get(value) : undefined;
+  if (typeof value !== "string" || column === undefined) throw new ServerSpecError(path, "names an unknown column");
+  return { columnId: value, column };
 }
 
 function parseFilters(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits): FilterNode[] {
@@ -266,8 +268,7 @@ function parseGroup(node: Raw, path: string, depth: number, rules: ReadonlyMap<s
 function parseRow(node: Raw, path: string, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits, budget: Budget): FilterSpec {
   budget.filters += 1;
   if (budget.filters > limits.maxFilters) throw new ServerSpecError(path, `holds more than ${limits.maxFilters} filters`);
-  const columnId = knownColumn(node.columnId, rules, `${path}.columnId`);
-  const column = rules.get(columnId)!;
+  const { columnId, column } = knownColumn(node.columnId, rules, `${path}.columnId`);
   if (column.filterable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be filtered`);
   if (typeof node.operator !== "string") throw new ServerSpecError(`${path}.operator`, "must be a string");
   const operator = node.operator;

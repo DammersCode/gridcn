@@ -135,7 +135,8 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
     if (plugin.Overlay) overlays.push({ name: plugin.name, Overlay: plugin.Overlay });
     if (plugin.Mount) mounts.push({ name: plugin.name, Mount: plugin.Mount });
     if (plugin.onDataChange) observers.push(plugin.onDataChange);
-    if (plugin.cellMenuItems) cellMenuItems.push((ctx) => plugin.cellMenuItems!(ctx));
+    const items = plugin.cellMenuItems;
+    if (items) cellMenuItems.push((ctx) => items(ctx));
     if (plugin.rowBands) {
       const { top, bottom, render } = plugin.rowBands;
       if (top && top.length > 0) bands.top.push({ name: plugin.name, rows: top, render });

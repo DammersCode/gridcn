@@ -1,4 +1,5 @@
 import type { ExpandedState, PivotSpec } from "../group-types";
+import { plainSeed } from "./function-seed";
 import { NO_GROUPS, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps } from "./types";
 
@@ -61,7 +62,7 @@ export function initialGroupBy(init: Pick<InternalSyncProps, "groupBy" | "defaul
 }
 
 export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded">, onCut: () => void): ExpandedState {
-  return normalizeExpanded(init.expanded ?? init.defaultExpanded, onCut);
+  return normalizeExpanded(init.expanded ?? plainSeed(init.defaultExpanded), onCut);
 }
 
 /**
