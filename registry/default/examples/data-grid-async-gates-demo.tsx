@@ -48,11 +48,11 @@ export default function DataGridAsyncGatesDemo(): ReactNode {
     <DataGridProvider
       defaultData={initialRows()}
       columns={columns}
-      processPaste={async ({ cells }) => {
+      processPaste={async ({ cells, target }) => {
         setStatus("Normalizing the paste on the server...");
         await serverDelay();
         setStatus("Paste normalized");
-        return cells.map((row) => row.map((text) => text.trim().toUpperCase()));
+        return cells.map((row) => row.map((text, offset) => (columns[target.col + offset]?.id === "sku" ? text.trim().toUpperCase() : text.trim())));
       }}
       validateRow={async (row) => {
         await serverDelay(400);

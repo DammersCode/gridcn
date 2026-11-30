@@ -22,7 +22,7 @@ const columns = defineColumns<DemoRow>()([
 ] as const);
 
 export default function DataGridDetailPanelDemo(): ReactNode {
-  const rows = useMemo(() => generateDemoRows(30), []);
+  const [rows, setRows] = useState<readonly DemoRow[]>(() => generateDemoRows(30));
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const [open, setOpen] = useState(false);
   const [rowId, setRowId] = useState<string | null>(null);
@@ -59,7 +59,8 @@ export default function DataGridDetailPanelDemo(): ReactNode {
       <div className="relative overflow-hidden">
         <DataGridProvider
           ref={gridRef}
-          defaultData={rows}
+          data={rows}
+          onDataChange={setRows}
           columns={columns}
           onCellClick={openFromClick}
           onActiveCellChange={(next) => setRowId(next?.rowId ?? null)}

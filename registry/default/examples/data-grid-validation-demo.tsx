@@ -242,6 +242,7 @@ export default function DataGridValidationDemo(): ReactNode {
           columns={columns}
           getRowId={grid.getRowId}
           onDataChange={grid.onDataChange}
+          plugins={grid.plugins}
           className="h-full rounded-none border-none"
         />
       </div>

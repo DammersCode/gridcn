@@ -91,6 +91,25 @@ describe("data-grid-io-hooks-demo", () => {
     await expect.element(page.getByText("onImportError: 409 Conflict: order B-1 already exists")).toBeInTheDocument();
   });
 
+  it("gives the rows of a second sample import ids of their own", async () => {
+    await render(<DataGridIOHooksDemo />);
+    await userEvent.click(page.getByRole("button", { name: "Import", exact: true, pressed: false }));
+    await userEvent.click(page.getByRole("switch", { name: /Clean the rows/ }));
+    for (let run = 0; run < 2; run++) {
+      await userEvent.click(page.getByRole("button", { name: "Load sample file" }));
+      await expect.element(page.getByText("Showing 4 of 4 rows")).toBeInTheDocument();
+      await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
+      await expect.element(page.getByText("onImport got 3 rows from orders.csv")).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    }
+    for (const el of document.querySelectorAll<HTMLElement>("*")) {
+      if (el.scrollHeight > el.clientHeight + 50 && getComputedStyle(el).overflowY !== "visible") el.scrollTop = el.scrollHeight;
+    }
+    await expect.element(page.getByRole("gridcell", { name: "B-1-2", exact: true })).toBeInTheDocument();
+    await expect.element(page.getByRole("gridcell", { name: "B-1", exact: true })).toBeInTheDocument();
+  });
+
   it("holds a replace until the plan is applied, and a cancel writes nothing", async () => {
     await render(<DataGridIOHooksDemo />);
     await userEvent.click(page.getByRole("button", { name: "Replace", exact: true }));

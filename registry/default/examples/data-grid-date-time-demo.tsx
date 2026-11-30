@@ -15,6 +15,8 @@ const INITIAL: Session[] = [
 ];
 
 // A pinned locale, zone, and 24-hour format render the same text on the server and in every browser.
+const CELL_TYPES = { dateTime: dateTimeCellType };
+
 const DISPLAY: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 
 export const dateTimeDemoColumns = defineColumns<Session>()([
@@ -31,7 +33,7 @@ export default function DataGridDateTimeDemo(): ReactNode {
   const [data, setData] = useState<readonly Session[]>(INITIAL);
   return (
     <div className="h-[240px] w-full overflow-hidden rounded-md border border-border">
-      <DataGrid data={data} onDataChange={setData} columns={dateTimeDemoColumns} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(row) => row.id} className="h-full rounded-none border-none" />
+      <DataGrid data={data} onDataChange={setData} columns={dateTimeDemoColumns} cellTypes={CELL_TYPES} getRowId={(row) => row.id} className="h-full rounded-none border-none" />
     </div>
   );
 }

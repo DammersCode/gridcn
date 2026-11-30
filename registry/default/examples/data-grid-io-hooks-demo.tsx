@@ -64,6 +64,18 @@ function parseEuro(text: string): number | null {
 /** Returns a row that needs no trim as it came, so its cells keep their file text. */
 const trimRow = (row: string[]): string[] => (row.every((cell) => cell === cell.trim()) ? row : row.map((cell) => cell.trim()));
 
+/** The file fills the Id column, which is also the row id, so a taken or empty id gets a number suffix. */
+function appendWithUniqueIds(current: readonly Order[], rows: readonly Order[]): Order[] {
+  const taken = new Set(current.map((row) => row.id));
+  const added = rows.map((row) => {
+    let id = row.id;
+    for (let n = 2; !id || taken.has(id); n++) id = `${row.id || "new"}-${n}`;
+    taken.add(id);
+    return id === row.id ? row : { ...row, id };
+  });
+  return [...current, ...added];
+}
+
 function Toggle(props: { id: string; label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }): ReactNode {
   const { id, label, hint, checked, onChange } = props;
   return (
@@ -343,7 +355,7 @@ export default function DataGridIOHooksDemo(): ReactNode {
         : undefined,
   });
 
-  const onRows = useCallback((rows: Order[]) => setData((current) => [...current, ...rows]), []);
+  const onRows = useCallback((rows: Order[]) => setData((current) => appendWithUniqueIds(current, rows)), []);
 
   return (
     <div className="flex w-full flex-col gap-3">

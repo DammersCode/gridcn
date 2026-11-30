@@ -22,6 +22,7 @@ function searchCompanies({ query, signal }: LookupFetchRequest): Promise<LookupO
 }
 
 const LOOKUP_OPTIONS: LookupOptions = { fetchOptions: searchCompanies };
+const CELL_TYPES = { lookup: lookupCellType };
 
 const INITIAL: Order[] = [
   { id: "o1", item: "Anvil", customer: { value: "acme-0", label: "Acme North" } },
@@ -44,7 +45,7 @@ export default function DataGridLookupDemo(): ReactNode {
   );
   return (
     <div className="w-full h-[200px] overflow-hidden rounded-md border border-border">
-      <DataGridProvider data={data} onDataChange={setData} columns={columns} cellTypes={{ lookup: lookupCellType }}>
+      <DataGridProvider data={data} onDataChange={setData} columns={columns} cellTypes={CELL_TYPES}>
         <DataGridRoot className="h-full rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />

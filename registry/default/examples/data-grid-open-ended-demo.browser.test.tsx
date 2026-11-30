@@ -28,6 +28,12 @@ describe("data-grid-open-ended-demo", () => {
     await expect.element(page.getByText(/50 rows so far, more available/)).toBeInTheDocument();
   });
 
+  it.each(["Infinite scroll", "Pages without a total"])("%s: the grid is busy while the first request runs", async (mode) => {
+    await render(<DataGridOpenEndedDemo />);
+    await page.getByRole("button", { name: mode }).click();
+    await expect.element(page.getByRole("grid")).toHaveAttribute("aria-busy", "true");
+  });
+
   it("the pages tab keeps Next enabled while the server has more and shows no total", async () => {
     await render(<DataGridOpenEndedDemo />);
     await page.getByRole("button", { name: "Pages without a total" }).click();

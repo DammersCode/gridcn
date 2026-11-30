@@ -37,21 +37,34 @@ export default function DataGridServerQueryDemo(): ReactNode {
   const [last, setLast] = useState<LoggedQuery[]>([]);
   const logRef = useRef<LoggedQuery[]>([]);
 
+  const [failure, setFailure] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
-    void loadDemo((entry) => {
+    const opening = loadDemo((entry) => {
       logRef.current = [...logRef.current.slice(-1), entry];
       setLast(logRef.current);
-    }).then((ready) => {
-      if (!cancelled) setDemo(ready);
     });
+    opening.then(
+      (ready) => {
+        if (!cancelled) setDemo(ready);
+      },
+      (error: unknown) => {
+        if (!cancelled) setFailure(error instanceof Error ? error.message : String(error));
+      },
+    );
     return () => {
       cancelled = true;
+      void opening.then((ready) => ready.close(), () => {});
     };
   }, []);
 
   if (!demo) {
-    return <div className="flex h-[420px] w-full items-center justify-center rounded-md border border-border text-sm text-muted-foreground">Starting the in-browser database…</div>;
+    return (
+      <div role={failure === null ? undefined : "alert"} className="flex h-[420px] w-full items-center justify-center rounded-md border border-border text-sm text-muted-foreground">
+        {failure === null ? "Starting the in-browser database…" : `The in-browser database did not start: ${failure}`}
+      </div>
+    );
   }
   return <QueryGrid demo={demo} last={last} />;
 }

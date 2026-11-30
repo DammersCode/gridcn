@@ -32,6 +32,8 @@ const columns = defineColumns<DemoRow>()([
  * The fetcher receives the key itself as its argument (SWR 2.x convention), hence the tuple
  * cast rather than destructured parameters.
  */
+const NO_ROWS: never[] = [];
+
 function PaginatedSwrGrid(): ReactNode {
   const server = useMemo(() => createRemoteServer(), []);
   const [page, setPage] = useState(1);
@@ -75,7 +77,7 @@ function PaginatedSwrGrid(): ReactNode {
         {isLoading ? "Loading page…" : `Page ${pager.page} of ${pager.pageCount} · ${data?.total ?? 0} rows on the server`}
       </div>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider data={data?.rows ?? []} columns={columns} onDataChange={onDataChange} onSave={onSave}>
+        <DataGridProvider data={data?.rows ?? NO_ROWS} columns={columns} onDataChange={onDataChange} onSave={onSave}>
           <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />

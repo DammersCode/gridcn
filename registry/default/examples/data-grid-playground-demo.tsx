@@ -287,7 +287,7 @@ function PlaygroundToolbar({ openKeybindings, importDisabled }: { openKeybinding
           </Button>
         ) : (
           <DataGridImportButton<DemoRow>
-            createRow={(index) => ({ id: `imported-${index}`, name: "", email: "", age: 18, active: false, role: "User", joined: "", score: 0 })}
+            createRow={() => ({ id: crypto.randomUUID(), name: "", email: "", age: 18, active: false, role: "User", joined: "", score: 0 })}
           />
         )}
         <DataGridExportButton />
