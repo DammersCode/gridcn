@@ -36,6 +36,8 @@ const finerDigits = (value: unknown): string => (typeof value === "string" ? (/:
 
 // the core gives a cell type with this key the grid locale as `options.locale` when the column sets none
 const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
+// the core keeps a cell on a paste of its own copy text, so digits past the millisecond survive; copy writes the stored text
+const KEEPS_OWN_PASTE: symbol = Symbol.for("gridcn.keeps-own-paste");
 
 /**
  * `dateTime`: an instant stored as the canonical `toISOString` text (`YYYY-MM-DDTHH:mm:ss.sssZ`) or
@@ -46,6 +48,7 @@ const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
  */
 export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions> = {
   [FOLLOWS_GRID_LOCALE]: true,
+  [KEEPS_OWN_PASTE]: true,
   Cell: DateTimeCell,
   Editor: DateTimeEditor,
   numeric: true,

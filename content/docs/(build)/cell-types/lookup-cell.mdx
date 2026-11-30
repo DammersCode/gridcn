@@ -92,7 +92,7 @@ A new request aborts the one before it through `signal`. The editor drops a late
 | `debounceMs` | Wait after the last keystroke before a request starts. | the `inputDebounceMs` of the grid |
 | `minQueryLength` | Fewest typed characters that start a request. | `0` |
 | `maxResults` | Most options shown. The limit is `200`. | `50` |
-| `unresolvedPaste` | A pasted text that matches no known option keeps the cell value and reaches `onValidationError`. With `"clear"`, it empties the cell, unless the text is the label of that cell. With `"keep"`, the grid stores `{ value: text, label: "" }` with the pasted text trimmed, and shows it as unresolved. | `"reject"` |
+| `unresolvedPaste` | A pasted text that matches no known option keeps the cell value and reaches `onValidationError`. With `"clear"`, it empties the cell. With `"keep"`, the grid stores `{ value: text, label: "" }` with the pasted text trimmed, and shows it as unresolved. | `"reject"` |
 | `resolveLabels` | Resolves the pasted labels that no option, cell, or copy has shown. A paste calls it once with the distinct unknown labels and holds the paste until it answers. | none |
 | `labelCacheKey` | The grid forgets the remembered labels of the column when this value changes. | none |
 | `labels` | Text for `searching`, `noResults`, `error`, `retry`, and `typeMore`. | English |

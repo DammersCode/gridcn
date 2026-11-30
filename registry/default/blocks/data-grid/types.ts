@@ -338,7 +338,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   isEmpty(value: TValue): boolean;
   /** Sort comparator for this type, given the column's `options`; when absent, sorting falls back to a numeric-aware locale collation of the raw `String(value)` — not of `toText` output. */
   compare?: Method<(a: TValue, b: TValue, options?: TOptions) => number> | undefined;
-  /** Whether two values of this type are the same cell content; a write of an equal value is a no-op (no change, no history entry, no `onDataChange`). Default `Object.is`. A throw counts as unequal. A type that declares it also keeps a cell on a paste of its own copy text that `fromText` reads back to another text. */
+  /** Whether two values of this type are the same cell content; a write of an equal value is a no-op (no change, no history entry, no `onDataChange`). Default `Object.is`. A throw counts as unequal. */
   isEqual?: Method<(a: TValue, b: TValue, options?: TOptions) => boolean> | undefined;
   /** Text alignment of the default `Cell` rendering, in reading direction: `"end"` is the right in a left-to-right grid. Default `"start"`. */
   align?: "start" | "center" | "end" | undefined;

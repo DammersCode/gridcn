@@ -7,7 +7,8 @@ import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, Filte
  * Editor contract: the editor holds its own draft. `commitValue(value, movement?)` validates and applies a value, closes the
  * editor, and moves the active cell. `onChange(value)` stashes a draft that a later `commit(movement?)` applies; a `commit()`
  * with no `onChange` or `commitValue` since the editor opened closes the editor and moves without validating or writing, so
- * call `onChange` only after a change by the user. `cancel()` discards everything.
+ * call `onChange` only after a change by the user. A rejected value stays stashed, so stash the shown draft again before the next
+ * `commit()`. `cancel()` discards everything.
  */
 export type CellEditorProps<TData, TValue, TOptions = unknown> = {
   /** The cell's committed value, also one the app writes while the editor is open (seed your initial draft from its first render). NOT your in-progress draft — that lives in your editor's local state. */

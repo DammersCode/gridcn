@@ -223,10 +223,12 @@ export const selectCellType: CellType<unknown, string | null, GridCellTypes["sel
   toSearchText: labelText,
   filter: { operators: [...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS], valueInput: "choices" },
   fromText: (text, options) => {
+    // copy writes a value with outer spaces, or of spaces only, as it is when its label reads as another choice
+    const exact = text !== "" && options?.choices ? choiceIndex(resolveSelectChoices(options.choices)).byValue.get(text) : undefined;
+    if (exact) return exact.value;
     const trimmed = text.trim();
     if (trimmed === "") return null;
-    // copy writes a value with outer spaces as it is when its label reads as another choice
-    const choice = (options?.choices && choiceIndex(resolveSelectChoices(options.choices)).byValue.get(text)) ?? findChoice(options?.choices, trimmed);
+    const choice = findChoice(options?.choices, trimmed);
     if (!choice) throw new UnparseableTextError("not a choice");
     return choice.value;
   },

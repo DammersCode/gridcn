@@ -18,6 +18,7 @@ import type { BulkWrite } from "../validation/validate-batch";
 import type { DataGridActions, DataGridStoreState } from "../store";
 import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/date-time-cell-type";
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
+import type { LookupOptions } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
 
 /** Asserts the sync contract while calling: a sync-only column set must never return a Promise. */
 function buildPasteWrites(s: DataGridStoreState, cells: string[][], target: ViewCoord): BulkWrite[] {
@@ -647,13 +648,26 @@ describe("a paste of the cell's own copy text", () => {
     expect(pasteOnto(null, 5.4, [["5"]], 1)).toEqual([{ viewRowIndex: 0, columnId: "qty", value: 5 }]);
   });
 
-  it("keeps a lookup cell whose label the grid does not know, with unresolvedPaste clear", () => {
-    const cols = [{ id: "pick", header: "Pick", accessorKey: "pick", type: "lookup", options: { unresolvedPaste: "clear" } }] as unknown as DataGridStoreState["visibleColumns"];
-    const s = fakeState({ data: [{ id: "1", pick: { value: "7", label: "Acme" } }], columns: cols, visibleColumns: cols, cellTypes: { ...cellTypes, lookup: lookupCellType } as unknown as DataGridStoreState["cellTypes"] });
-    expect(buildPasteWrites(s, [["Acme"]], { col: 0, row: 0 })).toEqual([]);
+  const lookupState = (options: object, picks: unknown[]) => {
+    const cols = [{ id: "pick", header: "Pick", accessorKey: "pick", type: "lookup", options }] as unknown as DataGridStoreState["visibleColumns"];
+    return fakeState({ data: picks.map((pick, i) => ({ id: String(i), pick })), columns: cols, visibleColumns: cols, cellTypes: { ...cellTypes, lookup: lookupCellType } as unknown as DataGridStoreState["cellTypes"] });
+  };
+
+  it("resolves a pasted lookup key or label onto the cell that copies that text", () => {
+    const options: LookupOptions = { fetchOptions: () => Promise.resolve([]) };
+    lookupCellType.toText({ value: "7", label: "Acme" }, options);
+    const acme = { value: "7", label: "Acme" };
+    expect(buildPasteWrites(lookupState(options, ["7", "acme"]), [["7"], ["acme"]], { col: 0, row: 0 })).toEqual([
+      { viewRowIndex: 0, columnId: "pick", value: acme },
+      { viewRowIndex: 1, columnId: "pick", value: acme },
+    ]);
   });
 
-  it("still normalizes on a type without isEqual, so a url loses its outer spaces", () => {
+  it("clears a lookup cell with unresolvedPaste clear on a paste of its own unknown label, as in 2.1", () => {
+    expect(buildPasteWrites(lookupState({ unresolvedPaste: "clear" }, [{ value: "7", label: "Acme" }]), [["Acme"]], { col: 0, row: 0 })).toEqual([{ viewRowIndex: 0, columnId: "pick", value: null }]);
+  });
+
+  it("still normalizes on a type that does not opt in, so a url loses its outer spaces", () => {
     expect(pasteOnto(null, 1, [[" https://a.example "]], 2, " https://a.example ")).toEqual([{ viewRowIndex: 0, columnId: "link", value: "https://a.example" }]);
   });
 });

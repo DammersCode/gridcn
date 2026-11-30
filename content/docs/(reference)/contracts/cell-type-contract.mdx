@@ -69,14 +69,14 @@ const compare = (a: string, b: string) => sortCollator().compare(a, b);
 
 `Editor` receives `value`, `initialText`, `row`, `rowId`, `columnId`, `column`, `options`, `onChange`, `commit`, `cancel`, `pending`, and `rejectionCount`.
 
-- `value` is the last committed value. If the user starts the edit by typing, `initialText` holds the typed text.
-- `onChange(value)` stashes the draft. It writes nothing. `commit(movement)` validates and applies the last stashed value, closes the editor, and moves the active cell by `{ dx, dy }`. Enter is `{ dx: 0, dy: 1 }`. A blur is `{ dx: 0, dy: 0 }`.
-- `commitValue(value, movement)` is `onChange(value)` and `commit(movement)` in one call. `commit()` with no earlier `onChange` neither validates nor writes.
-- `cancel()` discards the draft and emits no change.
-- `pending` is true while an async Standard Schema validates the commit. Set the input to `readOnly`, never `disabled`, so that Escape and blur still work.
-- `rejectionCount` rises on each refused commit attempt. A new session resets it. If it rises, re-arm a commit guard.
+- `value` is the last committed value. If typing starts the edit, `initialText` holds the typed text.
+- `onChange(value)` stashes the draft and writes nothing. `commit(movement)` validates and applies it, closes the editor, and moves the active cell by `{ dx, dy }`. Enter is `{ dx: 0, dy: 1 }`. A blur is `{ dx: 0, dy: 0 }`.
+- `commitValue(value, movement)` is `onChange(value)` and `commit(movement)` in one call. `commit()` with no earlier `onChange` neither validates nor writes. After a refusal, stash the shown draft before the next `commit()`.
+- `cancel()` discards the draft.
+- `pending` is true while an async Standard Schema validates. Set the input to `readOnly`, never `disabled`, so Escape and blur still work.
+- `rejectionCount` rises on each refused commit and resets with a new session. If it rises, re-arm a commit guard.
 
-Portaled editor content, such as a popover, keeps the edit and the cell range on a press, a double click, and a focus. The `data-grid-cell-editor` marker is optional. An editor that commits on blur also commits when the focus moves into its portaled content.
+Portaled editor content, such as a popover, keeps the edit and the cell range on a press, double click, and focus. The `data-grid-cell-editor` marker is optional. An editor that commits on blur also commits when the focus moves into its portaled content.
 
 ### toText, fromText, clearValue, and isEmpty [#totext-fromtext-clearvalue-and-isempty]
 
