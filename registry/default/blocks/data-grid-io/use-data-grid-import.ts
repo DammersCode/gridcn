@@ -111,11 +111,12 @@ export type UseDataGridImportPreviewResult = {
 /** Result of {@link UseDataGridImportPreviewResult.build}: with `checkImport`, `check` holds the read answer. */
 export type ImportBuildResult<TData> = BuildImportedRowsResult<TData> & { check?: ImportCheck | undefined };
 
-/** Builds display headers: the file's header row when present, else `labels.io.columnFallback(N)`. */
+/** Builds one display header per column of the widest row: the file's header cell when present, else `labels.io.columnFallback(N)`. */
 function computeImportHeaders(rows: string[][], hasHeaderRow: boolean, columnFallback: (index: number) => string): string[] {
-  const columnCount = rows[0]?.length ?? 0;
-  if (hasHeaderRow && rows[0]) return rows[0];
-  return Array.from({ length: columnCount }, (_, i) => columnFallback(i + 1));
+  let columnCount = 0;
+  for (const row of rows) columnCount = Math.max(columnCount, row.length);
+  const headerRow = hasHeaderRow ? rows[0] : undefined;
+  return Array.from({ length: columnCount }, (_, i) => headerRow?.[i] ?? columnFallback(i + 1));
 }
 
 /** Options for {@link useDataGridImportPreview}. */

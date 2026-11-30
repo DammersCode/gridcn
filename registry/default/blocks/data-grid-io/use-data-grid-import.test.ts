@@ -240,6 +240,21 @@ describe("useDataGridImportPreview — stale sheet parse after the file changed"
   });
 });
 
+describe("useDataGridImportPreview — ragged rows", () => {
+  it("gives a header to a column that only a later row has", async () => {
+    mockedParse.mockResolvedValue({ rows: [["Name"], ["Alice", "extra"]], delimiter: "," });
+    const { result } = renderHook(() => useDataGridImportPreview({ columnFallback: (index) => `Column ${index}` }));
+    await act(async () => {
+      await result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(result.current.preview?.importHeaders).toEqual(["Name", "Column 2"]);
+    expect(result.current.preview?.mapping).toHaveLength(2);
+    act(() => result.current.setHasHeaderRow(false));
+    expect(result.current.preview?.importHeaders).toEqual(["Column 1", "Column 2"]);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("useDataGridImportPreview — limit errors map to their own keys", () => {
   it("surfaces errorFileTooLarge for a file-too-large parse", async () => {
     mockedParse.mockRejectedValue(new Error("file-too-large"));
