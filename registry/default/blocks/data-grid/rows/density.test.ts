@@ -14,6 +14,9 @@ describe("resolveRowHeight", () => {
 
   it("an explicit rowHeight always wins over density", () => {
     expect(resolveRowHeight("compact", 100)).toBe(100);
-    expect(resolveRowHeight(undefined, 0)).toBe(0);
+  });
+
+  it("takes the density height for a rowHeight that is not a finite number >= 1", () => {
+    for (const invalid of [Number.NaN, 0, -20, 0.5, Number.POSITIVE_INFINITY]) expect(resolveRowHeight("compact", invalid)).toBe(28);
   });
 });

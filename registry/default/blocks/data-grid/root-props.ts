@@ -28,7 +28,7 @@ export type DataGridRootProps<TData = unknown> = {
   "aria-label"?: string | undefined;
   /** Id of the element that names the grid. */
   "aria-labelledby"?: string | undefined;
-  /** Explicit row height (px); overrides `density` when set. */
+  /** Explicit row height (px); overrides `density` when it is a finite number >= 1. Any other value takes the `density` height and warns in development. */
   rowHeight?: number | undefined;
   /** Marker track width (px); overrides the width of the `rowMarkers` mode. Ignored with `rowMarkers="none"`. */
   markerWidth?: number | undefined;

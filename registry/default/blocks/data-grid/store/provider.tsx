@@ -118,6 +118,7 @@ const CONFIG_KEYS = [
   "announceResults",
   "onBeforeDeleteRows",
   "inputDebounceMs",
+  "maxWriteCells",
   "onPageSizeChange",
   "pageSizeOptions",
   "onPageChange",

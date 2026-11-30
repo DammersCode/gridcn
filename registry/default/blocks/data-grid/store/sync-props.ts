@@ -69,6 +69,7 @@ import type { DataWriteContext } from "./data-write";
 import type { RowValidation } from "./row-validation";
 import type { RowIndexCache } from "./row-index";
 import type { RowHeights } from "./row-heights";
+import { resolveMaxWriteCells } from "./write-cap";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -274,6 +275,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           ...(rememberedPatch ? announceChecked(s, { selection: s.selection, ...rememberedPatch }) : {}),
           onBeforeDeleteRows: props.onBeforeDeleteRows,
           inputDebounceMs: props.inputDebounceMs,
+          maxWriteCells: resolveMaxWriteCells(props.maxWriteCells),
           onPageChange: props.onPageChange,
           onPageSizeChange: props.onPageSizeChange,
           pageSizeOptions: props.pageSizeOptions,

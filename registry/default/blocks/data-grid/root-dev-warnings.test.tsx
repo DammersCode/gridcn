@@ -60,3 +60,19 @@ describe("toggle column warnings", () => {
     expect(mount({ detail: detailRows, renderDetail, detailToggleColumn: "n", groupBy: ["name"], pivot: { columnIds: ["n"] } }).columnWarnings()).toEqual([]);
   });
 });
+
+describe("rowHeight warning", () => {
+  const rowHeightWarnings = () => vi.mocked(console.warn).mock.calls.map(([message]) => String(message)).filter((message) => message.includes("rowHeight"));
+
+  it("warns once per grid and lays the rows out at the density height for a rowHeight that is not a finite number >= 1", () => {
+    const grid = mount({ rowHeight: Number.NaN, density: "compact" });
+    grid.rerender({ rowHeight: 0, density: "compact" });
+    expect(rowHeightWarnings()).toEqual(["[data-grid] rowHeight NaN is not a finite number >= 1, so the rows take the density height of 28px. Pass a finite number >= 1."]);
+    expect(document.querySelector<HTMLElement>("[style*='--grid-row-height']")?.style.getPropertyValue("--grid-row-height")).toBe("28px");
+  });
+
+  it("does not warn for a usable rowHeight", () => {
+    mount({ rowHeight: 40 });
+    expect(rowHeightWarnings()).toEqual([]);
+  });
+});

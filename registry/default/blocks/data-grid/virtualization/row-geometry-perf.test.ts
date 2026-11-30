@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget, pairedMedian, plainPrefix } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { uniformGeometry, variableGeometry } from "./row-geometry";
 
 const ROW_COUNT = 100_000;
@@ -8,23 +8,20 @@ const SAMPLES = 1000;
 const heights = Float32Array.from({ length: ROW_COUNT }, (_, i) => 36 + (i % 3) * 36);
 const heightOf = (i: number) => heights[i];
 
-/** Same-run reference with the build's mix: one read and one add per row. */
-function plainPrefixMs(): number {
-  return bestMs(() => {
-    const prefix = new Float64Array(ROW_COUNT + 1);
-    for (let i = 0; i < ROW_COUNT; i++) prefix[i + 1] = prefix[i]! + heights[i]!;
-    return prefix;
-  }, 10);
-}
+/** Same-run reference with the build's mix. */
+const plainPrefixOfRows = () => plainPrefix(ROW_COUNT, heightOf);
 
 describe("row geometry at 100k rows", () => {
-  const referenceMs = plainPrefixMs();
+  const referenceMs = bestMs(plainPrefixOfRows, 10);
 
-  it("builds the prefix within the budget (floor 3 ms, same-run reference)", ({ annotate }) => {
-    const ms = bestMs(() => variableGeometry(ROW_COUNT, heightOf, ROW_HEIGHT), 10);
-    const limit = budget({ floor: 3, cap: 30, k: 4, reference: referenceMs });
-    annotate(`build ${ms.toFixed(2)} ms, plain prefix ${referenceMs.toFixed(2)} ms, budget ${limit.toFixed(1)} ms`);
-    expect(ms).toBeLessThan(limit);
+  // Paired rounds time the build next to the reference, so machine load slows both alike; the build costs about 1x.
+  it("builds the prefix within 4x a plain prefix loop timed next to it", ({ annotate }) => {
+    const build = () => variableGeometry(ROW_COUNT, heightOf, ROW_HEIGHT);
+    plainPrefixOfRows();
+    build();
+    const ratio = pairedMedian(plainPrefixOfRows, build, (plainMs, buildMs) => buildMs / plainMs, 11);
+    annotate(`build / plain prefix ${ratio.toFixed(2)}, budget 4`);
+    expect(ratio).toBeLessThan(4);
   });
 
   it("answers 1000 sampled indexAt calls within the budget", () => {
@@ -48,11 +45,9 @@ describe("row geometry at 100k rows", () => {
     const uniform = run(g.indexAt);
     arithmetic();
     uniform();
-    const arithmeticMs = bestMs(arithmetic, 5);
-    const uniformMs = bestMs(uniform, 5);
-    const limit = budget({ floor: 1, cap: 200, k: 1.5, reference: arithmeticMs });
-    annotate(`uniform ${uniformMs.toFixed(2)} ms, arithmetic ${arithmeticMs.toFixed(2)} ms, budget ${limit.toFixed(1)} ms`);
+    const ratio = pairedMedian(arithmetic, uniform, (arithmeticMs, uniformMs) => uniformMs / arithmeticMs, 5);
+    annotate(`uniform / arithmetic ${ratio.toFixed(2)}, budget 1.5`);
     expect(sink).toBeGreaterThan(0);
-    expect(uniformMs).toBeLessThan(limit);
+    expect(ratio).toBeLessThan(1.5);
   });
 });

@@ -30,6 +30,16 @@ export function pairedMedian(a: () => unknown, b: () => unknown, measure: (aMs: 
   return results.sort((x, y) => x - y)[Math.floor(rounds / 2)]!;
 }
 
+/** Same-run reference for a prefix build: one call, one finite check, one clamp, and one add per row. Coverage instruments this file like the source it is compared with. */
+export function plainPrefix(count: number, valueOf: (index: number) => number | undefined): Float64Array {
+  const prefix = new Float64Array(count + 1);
+  for (let i = 0; i < count; i++) {
+    const raw = valueOf(i);
+    prefix[i + 1] = prefix[i]! + (typeof raw === "number" && Number.isFinite(raw) && raw >= 1 ? Math.min(10_000, Math.max(1, Math.round(raw))) : 1);
+  }
+  return prefix;
+}
+
 /** Same-run CPU speed probe for wall-clock tests that have no work mix to mirror, such as browser long-task totals. */
 export function plainLoopMs(): number {
   return bestMs(() => {

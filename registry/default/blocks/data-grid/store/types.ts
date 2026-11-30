@@ -193,6 +193,11 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   inputDebounceMs?: number | undefined;
   /**
+   * Most cells that one Delete or one fill covers. A larger one changes nothing: it warns in development, and the live region
+   * reads `labels.grid.tooManyCells`. Default 200,000, the paste cap, also for a value that is not a number >= 0. `Infinity` lifts the cap.
+   */
+  maxWriteCells?: number | undefined;
+  /**
    * Shows `pageSize` rows of the sorted and filtered view at a time. The grid keeps the whole `data`, so sort, filter, aggregates, and streamed patches work across every page. Set it to turn paging on (`defaultPageSize` seeds it, `pageSize` controls it with `onPageSizeChange`). `null` or unset shows every row. A filter change goes back to page 1.
    * `pageSizeOptions` lists the sizes the footer offers (default 10, 25, 50, 100); the bar's own `pageSizeOptions` wins.
    */
@@ -889,7 +894,7 @@ type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRe
 export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions, RowActionSkipReason } from "./action-types";
 
-export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed";
+export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells";
 
 /** `count` is the moved rows, the checked rows, the view's loaded rows, or the rows a save refused, the rows a blocked history step names, by `kind`; `partial` marks a result count that leaves out unloaded rows, a `rowsChecked` announcement of "all matching" for a result of unknown size (`count` is unused), or a `historyBlocked` step whose rows are not loaded yet (absent: the rows are gone). */
 export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq: number; partial?: true | undefined; /** The group a `groupExpanded`, `groupCollapsed`, or `groupFailed` announcement names, or the row of a `detailOpened` or `detailClosed` announcement. */ label?: string | undefined };

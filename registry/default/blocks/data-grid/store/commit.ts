@@ -541,7 +541,7 @@ function keepAccepted(patches: readonly CellPatch[], results: readonly ValidateR
     out.accepted.push({ ...patches[i]!, value: result.value }); // i < patches.length by loop condition
     out.acceptedIndexes.push(i);
   }
-  out.warnings.push(...warned.values());
+  out.warnings = Array.from(warned.values());
   return out;
 }
 
@@ -551,8 +551,7 @@ export function computeInsertRowsBatch(
   dataRowIndex: number,
   rows: readonly unknown[],
 ): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } {
-  const nextData = s.data.slice();
-  nextData.splice(dataRowIndex, 0, ...rows);
+  const nextData = s.data.slice(0, dataRowIndex).concat(rows, s.data.slice(dataRowIndex));
   const ops: DataOp<unknown>[] = [];
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
@@ -561,17 +560,20 @@ export function computeInsertRowsBatch(
   return { nextData, ops };
 }
 
-/**
- * Builds a multi-row delete batch: `dataRowIndexes` (deduped, descending so earlier splices don't
- * shift later indexes) removed from `s.data`, plus their row-id-based delete operations in the original
- * (ascending) row order.
- */
+/** Appends `source[index]`; a hole of a sparse (lazy) array stays a hole. */
+function appendSlot(target: unknown[], source: readonly unknown[], index: number): void {
+  if (source[index] !== undefined || index in source) target.push(source[index]);
+  else target.length++;
+}
+
+/** Builds a multi-row delete batch: `dataRowIndexes` (deduped) removed from `s.data` in one pass, plus their row-id-based delete operations in ascending row order. */
 export function computeDeleteBatch(
   s: DataGridStoreState,
   dataRowIndexes: readonly number[],
 ): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } | null {
-  const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
-  if (uniqueAscending.length === 0) return null;
+  const removed = new Set(dataRowIndexes);
+  if (removed.size === 0) return null;
+  const uniqueAscending = Array.from(removed).sort((a, b) => a - b);
 
   const ops: DataOp<unknown>[] = [];
   for (const index of uniqueAscending) {
@@ -580,8 +582,8 @@ export function computeDeleteBatch(
     ops.push({ type: "delete", rowId: s.getRowId(row, index), row, index });
   }
 
-  const nextData = s.data.slice();
-  for (let i = uniqueAscending.length - 1; i >= 0; i--) nextData.splice(uniqueAscending[i]!, 1); // i in-bounds by loop condition
+  const nextData: unknown[] = [];
+  for (let index = 0; index < s.data.length; index++) if (!removed.has(index)) appendSlot(nextData, s.data, index);
   return { nextData, ops };
 }
 
@@ -629,10 +631,9 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
 }
 
 /**
- * Builds a multi-row duplicate batch: each of `dataRowIndexes` (deduped, ascending) is copied via
- * the required `s.duplicateRow` and spliced immediately after its source row. Processed descending
- * so earlier splices don't shift the still-pending source indexes; operations are returned in ascending
- * source order for a stable, predictable row-id-based batch. Caller (`duplicateRows`) guarantees
+ * Builds a multi-row duplicate batch in one pass: each of `dataRowIndexes` (deduped) gets its copy from
+ * `copies` right after its source row; operations are in ascending source order for a stable,
+ * predictable row-id-based batch. Caller (`duplicateRows`) guarantees
   * `duplicateRow` is present — a shallow-spread fallback would keep the source's `getRowId()`,
   * colliding two sibling rows' React key.
  */
@@ -647,8 +648,11 @@ export function computeDuplicateBatch(
   if (uniqueAscending.length === 0) return null;
 
   const landing = uniqueAscending.filter((index) => s.data[index] !== undefined && copies.get(index) !== undefined);
-  const nextData = s.data.slice();
-  for (let i = landing.length - 1; i >= 0; i--) nextData.splice(landing[i]! + 1, 0, copies.get(landing[i]!));
+  const nextData: unknown[] = [];
+  for (let index = 0, next = 0; index < s.data.length; index++) {
+    appendSlot(nextData, s.data, index);
+    if (landing[next] === index) nextData.push(copies.get(landing[next++]!));
+  }
   // Each copy lands after its source, shifted by the copies of the sources above it.
   const ops = landing.map<DataOp<unknown>>((sourceIndex, i) => {
     const copy = copies.get(sourceIndex);

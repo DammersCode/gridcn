@@ -24,6 +24,7 @@ import {
   type ParsedCellText,
   snapshotBulkBatch,
   useBulkGeneration,
+  useDataGridAnnounce,
   useDataGridStoreApi,
   useDataGridGateTracker,
   type BulkCandidate,
@@ -281,6 +282,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
   const disabled = options.disabled === true;
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
+  const announce = useDataGridAnnounce();
   // One counter for this add-on's fill surface: a newer fill supersedes a still-validating one.
   const guard = useBulkGeneration();
   const gates = useDataGridGateTracker();
@@ -386,6 +388,14 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
   const runFill = useCallback(
     (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
       const s = storeApi.getState();
+      // Checked before any text is built: the source is read whole, and the strip is generated whole. The store resolves the default.
+      const cells = source.width * source.height + strip.width * strip.height;
+      const max = s.maxWriteCells ?? Infinity;
+      if (cells > max) {
+        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-fill] fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
+        announce("tooManyCells", cells);
+        return;
+      }
       const { processFill, detectSeries } = callbacksRef.current;
       const filled = generateFillText(s, source, strip, { ...opts, detect: detectSeries });
       if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
@@ -423,7 +433,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
         },
       ).catch(fillThrew);
     },
-    [finishFill, gates, guard, storeApi],
+    [announce, finishFill, gates, guard, storeApi],
   );
 
   /** Releases pointer capture and clears all drag refs/listeners/rAF loop; returns the drag that was active, if any. */

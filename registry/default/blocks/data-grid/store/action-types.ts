@@ -231,7 +231,7 @@ export type DataGridActions = {
    * NOT a data change — no `DataChange`, no history, no selection movement.
    */
   flashCells(cells: readonly CellRef[], durationMs?: number): void;
-  /** Clears every non-readOnly cell in the current selection to its type's clearValue(), as one batch DataChange. */
+  /** Clears every non-readOnly cell in the current selection to its type's clearValue(), as one batch DataChange. A selection over `maxWriteCells` cells changes nothing. */
   deleteSelection(): void;
   /**
    * The one generic multi-cell write path: applies `updates` (view-index coords via `viewRow`) as

@@ -7,10 +7,14 @@ const DENSITY_ROW_HEIGHT: Record<DensityMode, number> = {
   comfortable: 44,
 };
 
-/** Resolves the effective row height: an explicit `rowHeight` prop always wins over `density`. */
+/** True for a `rowHeight` the grid can use: a finite number >= 1. */
+export function isUsableRowHeight(rowHeight: number | undefined): rowHeight is number {
+  return typeof rowHeight === "number" && Number.isFinite(rowHeight) && rowHeight >= 1;
+}
+
+/** Resolves the effective row height: a usable `rowHeight` prop wins over `density`; any other value takes the density height. */
 export function resolveRowHeight(density: DensityMode | undefined, rowHeight: number | undefined): number {
-  if (rowHeight !== undefined) return rowHeight;
-  return DENSITY_ROW_HEIGHT[density ?? "default"];
+  return isUsableRowHeight(rowHeight) ? rowHeight : DENSITY_ROW_HEIGHT[density ?? "default"];
 }
 
 const DENSITY_HEADER_HEIGHT: Record<DensityMode, number> = {
