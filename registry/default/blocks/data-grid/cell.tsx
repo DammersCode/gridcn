@@ -307,29 +307,34 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         : safeClass(cellErrorScope, "cellClassName", () => cellClassName.call(column, classNameCtx));
 
   // An editor calls onChange then commit synchronously; commit reads the ref onChange last wrote.
-  // The seed runs in a layout effect (a render-time ref write bails the compiler), before a checkbox editor's
-  // on-mount commit, and never mid-edit, so a typed draft is never reset.
+  // The seed runs in a layout effect (a render-time ref write bails the compiler) and never mid-edit, so a typed draft is never reset.
   const pendingValueRef = useRef<unknown>(value);
+  // no onChange or commitValue since the edit opened: commit closes without validating or writing, so an app write during the edit stays
+  const untouchedRef = useRef(true);
   const pendingSessionRef = useRef(editSession);
   useLayoutEffect(() => {
     if (!isEditing || pendingSessionRef.current !== editSession) {
       pendingValueRef.current = value;
+      untouchedRef.current = true;
       pendingSessionRef.current = editSession;
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditing, editSession]);
   const onChange = useCallback((nextValue: unknown) => {
     pendingValueRef.current = nextValue;
+    untouchedRef.current = false;
   }, []);
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
-  const asyncValidate = useAsyncValidate(getInternalActions(storeApi), column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined), editSession);
+  const internalActions = getInternalActions(storeApi);
+  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined), editSession);
   const commit = useCallback(
-    (movement?: { dx: number; dy: number }) => asyncValidate.commit(pendingValueRef.current, movement),
-    [asyncValidate],
+    (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
+    [asyncValidate, internalActions],
   );
   const commitValue = useCallback(
     (nextValue: unknown, movement?: { dx: number; dy: number }) => {
       pendingValueRef.current = nextValue;
+      untouchedRef.current = false;
       asyncValidate.commit(nextValue, movement);
     },
     [asyncValidate],

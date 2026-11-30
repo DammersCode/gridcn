@@ -158,8 +158,8 @@ function DateEditor({
   const labels = useStore(use(DataGridStoreContext)!, (state) => state.labels);
   const inputRef = useRef<HTMLInputElement>(null);
   const { triggerRef, measure } = useCellTextInsets();
-  const [opening] = useState(() => dateCellType.toText(value));
-  const [text, setText] = useState(opening);
+  const [text, setText] = useState(() => dateCellType.toText(value));
+  const touched = useRef(false);
   const [open, setOpen] = useState(true);
   const calendarTrigger = options?.calendarTrigger === true;
   const [calendarOpen, setCalendarOpen] = useState(!calendarTrigger);
@@ -213,12 +213,16 @@ function DateEditor({
     dir: "auto" as const,
     placeholder: labels.grid.datePlaceholder,
     onChange: (e: ChangeEvent<HTMLInputElement>) => setText(e.target.value),
+    // React fires no onChange when typed text replaces equal text, but the user still typed it
+    onInput: () => {
+      touched.current = true;
+    },
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
       // Enter or Escape during IME composition confirms or cancels the composition, not the edit.
       if (isComposingKey(e)) return;
       if (e.key === "Enter") {
-        // an untouched draft hands back the live value, so a write of the app during the edit stays
-        commitValue(text === opening ? value : dateCellType.fromText(text, options), { dx: 0, dy: 1 });
+        if (touched.current) commitValue(dateCellType.fromText(text, options), { dx: 0, dy: 1 });
+        else if (committed.tryCommit()) commit({ dx: 0, dy: 1 });
       } else if (e.key === "Escape") {
         escape();
       }

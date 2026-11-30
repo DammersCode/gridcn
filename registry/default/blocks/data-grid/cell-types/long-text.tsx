@@ -38,12 +38,14 @@ function LongTextEditor({
 }: CellEditorProps<unknown, string, GridCellTypes["longText"]["options"]>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { triggerRef, measure } = useCellTextInsets();
-  const [opening] = useState(() => longTextCellType.toText(value));
-  const [text, setText] = useState(opening);
+  const [text, setText] = useState(() => longTextCellType.toText(value));
+  const touched = useRef(false);
+  const setDraft = (draft: string) => {
+    touched.current = true;
+    setText(draft);
+  };
   const [open, setOpen] = useState(true);
   const committed = useCommitGuard();
-  // an untouched draft hands back the live value, so a write of the app during the edit stays
-  const draftValue = () => (text === opening ? value : longTextCellType.fromText(text));
 
   // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
   const lastRejectionCount = useRef(rejectionCount ?? 0);
@@ -84,9 +86,9 @@ function LongTextEditor({
     el.setSelectionRange(end, end);
   }, [measure]);
 
-  const commitValue = (nextValue: string, movement?: { dx: number; dy: number }) => {
+  const commitDraft = (movement: { dx: number; dy: number }) => {
     if (!committed.tryCommit()) return;
-    onChange(nextValue);
+    if (touched.current) onChange(longTextCellType.fromText(text));
     commit(movement);
   };
 
@@ -94,7 +96,7 @@ function LongTextEditor({
     const el = textareaRef.current;
     const start = el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? text.length;
-    setText(text.slice(0, start) + "\n" + text.slice(end));
+    setDraft(text.slice(0, start) + "\n" + text.slice(end));
     // restore the caret after React re-renders the controlled value
     requestAnimationFrame(() => el?.setSelectionRange(start + 1, start + 1));
   };
@@ -111,9 +113,9 @@ function LongTextEditor({
         if (!next) {
           reopenFocus.current = null;
           // Escape cancels the edit; any other close (outside press) commits the draft.
-          // commitValue owns the one-shot guard; cancel is idempotent.
+          // commitDraft owns the one-shot guard; cancel is idempotent.
           if (details.reason === "escape-key") cancel();
-          else commitValue(draftValue(), { dx: 0, dy: 0 });
+          else commitDraft({ dx: 0, dy: 0 });
         }
       }}
     >
@@ -143,13 +145,15 @@ function LongTextEditor({
           aria-label={columnLabelText(column)}
           maxLength={options?.maxLength ?? LONG_TEXT_DEFAULT_MAX_LENGTH}
           placeholder={options?.placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setDraft(e.target.value)}
+          // React fires no onChange when typed text replaces equal text, but the user still typed it
+          onInput={() => (touched.current = true)}
           onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
             if (isComposingKey(e)) return;
             if (e.key !== "Enter") return;
             e.preventDefault();
             if (e.shiftKey || e.altKey) insertLineBreak();
-            else commitValue(draftValue(), { dx: 0, dy: 1 });
+            else commitDraft({ dx: 0, dy: 1 });
           }}
           className="block max-h-75 min-h-37.5 w-full resize-none overflow-y-auto border-none bg-transparent text-[length:inherit] shadow-none outline-none"
         />

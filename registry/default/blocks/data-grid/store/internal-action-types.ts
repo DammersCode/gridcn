@@ -22,6 +22,8 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
    * schema answer for `value`, so the commit applies it instead of running the schema again.
    */
   _commitCellEdit(value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void;
+  /** @internal Ends an edit whose editor never received a value: moves like a commit and reports `commit`, but validates and writes nothing. */
+  _closeCellEdit(movement?: { dx: number; dy: number }): void;
   /** @internal {@link DataGridActions.commitChange} plus `flags`, which merge into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. */
   _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void;
   /**

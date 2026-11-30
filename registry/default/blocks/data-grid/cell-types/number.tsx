@@ -325,12 +325,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptio
   const toDraft = (draftValue: number | null) => (percent ? percentDraftOf(numberCellType.toText(draftValue, options)) : numberCellType.toText(draftValue, options));
   const { bindings, setDraft } = useCellEditorDraft(props, {
     toDraft,
-    toValue: (draft) => {
-      if (!percent) return numberCellType.fromText(draft, options);
-      // an untouched percent draft keeps the value, so the trip through percentage points never rewrites it
-      if (draft === toDraft(value)) return value;
-      return fromPercentDraft(draft, options);
-    },
+    toValue: (draft) => (percent ? fromPercentDraft(draft, options) : numberCellType.fromText(draft, options)),
   });
   const { ref, onKeyDown, ...rest } = bindings;
   const stepOptions = percent && options ? percentStepOptions(options) : options;

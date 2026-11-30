@@ -14,7 +14,7 @@ type Entry = { value: string; label: string; color?: string | undefined };
 
 /** Opens on edit start. Typing filters the choices; Enter toggles the highlighted one or, with none highlighted, commits; Escape discards; a click outside or Tab commits. */
 export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectValue, MultiSelectOptions>) {
-  const { value, options, commitValue, cancel, column, pending, rejectionCount, initialText } = props;
+  const { value, options, commit, commitValue, cancel, column, pending, rejectionCount, initialText } = props;
   const labels = deepMergeLabels(DEFAULT_LABELS, options?.labels);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,8 +58,10 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   };
 
   const finish = (movement: { dx: number; dy: number }) => {
-    // an untouched draft hands back the live value, so a write of the app during the edit stays
-    if (committed.tryCommit()) commitValue(draft === opening ? value : draft, movement);
+    if (!committed.tryCommit()) return;
+    // the opening list again, also after a check and an uncheck, writes nothing, so a write of the app during the edit stays
+    if (draft.length === opening.length && draft.every((entry) => opening.includes(entry))) commit(movement);
+    else commitValue(draft, movement);
   };
 
   // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel

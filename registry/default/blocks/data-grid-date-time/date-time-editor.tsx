@@ -58,9 +58,12 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   const inputRef = useRef<HTMLInputElement | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const invalidId = useId();
-  // fixed at mount: a value the app changes during the edit never turns the untouched draft into a change
-  const [opening] = useState(() => (value == null ? "" : wallText(value, options)));
-  const [text, setText] = useState(initialText ?? opening);
+  const [text, setText] = useState(() => initialText ?? (value == null ? "" : wallText(value, options)));
+  const touched = useRef(initialText !== undefined);
+  const setDraft = (draft: string | ((current: string) => string)) => {
+    touched.current = true;
+    setText(draft);
+  };
   const [invalid, setInvalid] = useState(false);
   const [open, setOpen] = useState(true);
   const committed = useCommitGuard();
@@ -100,9 +103,8 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
     el.setSelectionRange(end, end);
   }, []);
 
-  // an untouched draft keeps the value, so seconds and the side of a repeated hour survive; `undefined` when it does not parse
+  // `undefined` when the draft does not parse
   const draftValue = (): string | null | undefined => {
-    if (text === opening) return value;
     try {
       return parseDateTime(text, options);
     } catch {
@@ -110,14 +112,15 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
     }
   };
 
+  // an untouched draft writes nothing, so seconds, the side of a repeated hour, and an app write during the edit survive
   const commitDraft = () => {
-    const next = draftValue();
+    const next = touched.current ? draftValue() : null;
     if (next === undefined) {
       setInvalid(true);
       return;
     }
     if (!committed.tryCommit()) return;
-    onChange(next);
+    if (touched.current) onChange(next);
     commit({ dx: 0, dy: 1 });
   };
 
@@ -126,8 +129,8 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   };
   // an outside press or touch tap commits a changed draft in place, as the longText editor does
   const closeDraft = () => {
-    const next = draftValue();
-    if (next === undefined || text === opening) discard();
+    const next = touched.current ? draftValue() : undefined;
+    if (next === undefined) discard();
     else if (committed.tryCommit()) {
       onChange(next);
       commit({ dx: 0, dy: 0 });
@@ -186,9 +189,11 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
             ref={setInputRef}
             value={text}
             onChange={(event) => {
-              setText(event.target.value);
+              setDraft(event.target.value);
               setInvalid(false);
             }}
+            // React fires no onChange when typed text replaces equal text, but the user still typed it
+            onInput={() => (touched.current = true)}
             onKeyDown={onKeyDown}
             // readOnly, not disabled: a disabled input swallows Escape while an async validation is pending.
             readOnly={pending}
@@ -213,7 +218,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
             {...(selected ? { defaultMonth: selected } : {})}
             onSelect={(date) => {
               if (!date || pending) return;
-              setText((draft) => withPickedDay(draft, date));
+              setDraft((draft) => withPickedDay(draft, date));
               setInvalid(false);
               inputRef.current?.focus({ preventScroll: true });
             }}
