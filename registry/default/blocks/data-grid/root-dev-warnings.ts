@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { warnDev } from "./is-dev";
+import { isUsableRowHeight } from "./rows/density";
 import { useDataGridStore } from "./store";
 import type { DataGridStoreState } from "./store/types";
 import { viewShapeOf } from "./store/view-shape";
@@ -27,6 +28,15 @@ export function useToggleColumnWarning(): void {
       warnDev(line);
     }
   }, [missing]);
+}
+
+export function useRowHeightWarning(rowHeight: number | undefined, densityHeight: number): void {
+  const warned = useRef(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || warned.current || rowHeight === undefined || isUsableRowHeight(rowHeight)) return;
+    warned.current = true;
+    warnDev(`rowHeight ${rowHeight} is not a finite number >= 1, so the rows take the density height of ${densityHeight}px. Pass a finite number >= 1.`);
+  }, [rowHeight, densityHeight]);
 }
 
 export function useUnnamedGridWarning(ariaLabel: string | undefined, ariaLabelledBy: string | undefined): void {
