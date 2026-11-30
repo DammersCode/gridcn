@@ -24,6 +24,8 @@ Blank text empties the cell. Some text names no real calendar day or falls outsi
 
 `calendarTrigger` shows the editor as a typed input with a calendar button. The calendar stays closed until the button opens it, and the button toggles it. The button label comes from `labels.grid.dateCalendarAriaLabel`. A column without `calendarTrigger` opens the calendar at the start of the edit.
 
+The calendar names the month, the weekdays, and the days in the column `locale`, else in the `locale` of the grid. The week starts on the first day of that locale. `labels.grid.calendarPreviousMonth`, `labels.grid.calendarNextMonth`, and `labels.grid.calendarDay` name its buttons.
+
 This column formats the display and uses the calendar button:
 
 ```tsx

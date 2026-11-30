@@ -187,7 +187,9 @@ function DateEditor({
   rejectionCount,
   initialText,
 }: CellEditorProps<unknown, string | null, GridCellTypes["date"]["options"]>) {
-  const labels = useStore(use(DataGridStoreContext)!, (state) => state.labels);
+  const store = use(DataGridStoreContext)!;
+  const labels = useStore(store, (state) => state.labels);
+  const gridLocale = useStore(store, (state) => state.locale);
   const rejectDraft = useRejectDraft();
   const inputRef = useRef<HTMLInputElement>(null);
   const { triggerRef, measure } = useCellTextInsets();
@@ -342,6 +344,8 @@ function DateEditor({
         </div>
         {calendarOpen && (
           <LazyCalendar
+            localeTag={options?.locale ?? gridLocale}
+            labels={labels.grid}
             mode="single"
             selected={selectedDay}
             {...(selectedDay ? { defaultMonth: selectedDay } : {})}

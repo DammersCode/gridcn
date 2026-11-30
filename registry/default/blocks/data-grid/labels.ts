@@ -315,6 +315,12 @@ export type DataGridGridLabels = {
   datePlaceholder: string;
   /** aria-label for the date editor's calendar toggle button (`calendarTrigger`). */
   dateCalendarAriaLabel: string;
+  /** Name of the previous-month button of the `date` and `dateTime` calendars. Month, weekday, and day names follow the grid `locale`, or the column `locale`. */
+  calendarPreviousMonth: string;
+  /** Name of the next-month button of the `date` and `dateTime` calendars. */
+  calendarNextMonth: string;
+  /** Name of a day button of the `date` and `dateTime` calendars; `day` is the full date in the calendar's locale. */
+  calendarDay: (day: string, state: { today: boolean; selected: boolean }) => string;
   /** Polite live-region announcement after the checked rows change; `count` is the new number of checked rows. */
   rowsChecked: (count: number) => string;
   /** Live-region text after "select all matching" when the size of the result is unknown. */
