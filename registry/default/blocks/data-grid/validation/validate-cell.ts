@@ -1,5 +1,6 @@
 import type { StandardSchemaV1, StandardSchemaV1Issue, StandardSchemaV1Result } from "../types";
 import { toSafeText } from "../cell-types/safe-text";
+import { isThenable } from "../store/async-gate";
 import type { CellValidateContext } from "./validate-context";
 
 /** A column's resolved `validate` field: the sync function form or any Standard Schema for the value. */
@@ -89,7 +90,7 @@ export function runValidatePending(
     return error ? { error } : { value };
   }
 
-  const result = validate["~standard"].validate(value) as StandardSchemaV1Result<unknown> | Promise<StandardSchemaV1Result<unknown>>;
-  if (result instanceof Promise) return result;
+  const result = validate["~standard"].validate(value) as StandardSchemaV1Result<unknown> | PromiseLike<StandardSchemaV1Result<unknown>>;
+  if (isThenable<StandardSchemaV1Result<unknown>>(result)) return Promise.resolve(result);
   return resolveSchemaResult(result);
 }
