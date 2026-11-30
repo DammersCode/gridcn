@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { getCellValue, useDataGridActions, type CellRef, type GridRect } from "@/registry/default/blocks/data-grid/data-grid";
+import { getCellValue, numberCellType, useDataGridActions, type CellRef, type GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   applyInlineScrollDelta,
   combineRects,
@@ -94,7 +94,8 @@ function cellText(s: DataGridReadState, viewRow: number, colIndex: number): stri
   if (!cellType) return "";
   // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
   const value = getCellValue<unknown, typeof column>(row, column);
-  return cellType.toText(value, column.options);
+  // a series continues the stored numbers, as in Excel; `fromText` still rounds each result to `decimals`
+  return cellType.toText(value, cellType.toText === numberCellType.toText ? undefined : column.options);
 }
 
 /** The source cell the plain copy puts at strip cell (`row`, `col`): its column and stored value. */

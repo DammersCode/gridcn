@@ -109,6 +109,17 @@ describe("buildFillWrites", () => {
     expect(filled).toEqual([["6"], ["8"]]);
   });
 
+  it("extends a number series from the stored values, not the text rounded to decimals", () => {
+    const roundedColumns = [columns[0]!, { ...columns[1]!, options: { decimals: 0 } }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 1.4 }, { id: "2", name: "b", qty: 2.8 }, ...rows().slice(2)];
+    const s = fakeState({ data, columns: roundedColumns, visibleColumns: roundedColumns });
+    const { resolution } = buildFillWrites(s, { x: 1, y: 0, width: 1, height: 2 }, { x: 1, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([
+      { viewRowIndex: 2, columnId: "qty", value: 4 },
+      { viewRowIndex: 3, columnId: "qty", value: 6 },
+    ]);
+  });
+
   it("forceCopy (Alt-drag) tiles the source instead of extrapolating a series", () => {
     const s = fakeState();
     const source: GridRect = { x: 1, y: 0, width: 1, height: 2 };
