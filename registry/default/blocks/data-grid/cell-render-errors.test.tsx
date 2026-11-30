@@ -346,11 +346,12 @@ describe("a per-cell app function that throws during a render or a write", () =>
     expect(grid.grids()).toBe(1);
   });
 
-  it.each<[string, Extra]>([
-    ["defaultSortState", { defaultSortState: [{ columnId: "calc", direction: "desc" }] }],
-    ["defaultFilterState", { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }],
-    ["defaultGroupBy", { defaultGroupBy: ["calc"] }],
-  ])("keeps the grid when accessorFn throws under %s at the first render, and reports once", async (_name, provider) => {
+  // the view reports once per function and the cell once per grid, so a shown row reports twice
+  it.each<[string, Extra, number]>([
+    ["defaultSortState", { defaultSortState: [{ columnId: "calc", direction: "desc" }] }, 2],
+    ["defaultFilterState", { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }, 1],
+    ["defaultGroupBy", { defaultGroupBy: ["calc"] }, 1],
+  ])("keeps the grid when accessorFn throws under %s at the first render", async (_name, provider, reports) => {
     const calc = (row: Row) => {
       if (row.id === "r1") throw boom;
       return row.n;
@@ -358,7 +359,28 @@ describe("a per-cell app function that throws during a render or a write", () =>
     const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>], { provider });
     expect(grid.grids()).toBe(1);
     await flush();
-    expect(reportError.mock.calls).toEqual([[boom]]);
+    expect(reportError.mock.calls).toEqual(Array.from({ length: reports }, () => [boom]));
+  });
+
+  it("reports a throwing accessorFn of inline columns once per grid across renders", async () => {
+    const columnsOf = () => [{ id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } } as ColumnDef<Row, unknown>];
+    const { rerender } = render(<Grid columns={columnsOf()} />);
+    for (let i = 0; i < 3; i++) rerender(<Grid columns={columnsOf()} />);
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the grid when accessorFn throws during a search", async () => {
+    const calc = (row: Row) => {
+      if (row.id === "r1") throw boom;
+      return row.n;
+    };
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>]);
+    act(() => grid.api().actions.setSearch("1"));
+    expect(grid.grids()).toBe(1);
+    expect(grid.api().searchMatches.filter((match) => match.columnId === "calc").map((match) => match.rowId)).toEqual(["r0"]);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom], [boom]]);
   });
 
   it("shows an empty cell when accessorFn throws", async () => {
