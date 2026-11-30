@@ -115,6 +115,18 @@ describe("printGrid direction", () => {
 });
 
 describe("printGrid", () => {
+  it("rejects with the reason of an aborted signal and opens no dialog, also without a source", async () => {
+    const { spy, restore } = stubIframePrint();
+    try {
+      const reason = new Error("stop");
+      await expect(printGrid(makeState(), { signal: AbortSignal.abort(reason) })).rejects.toBe(reason);
+      expect(spy).not.toHaveBeenCalled();
+      expect(document.querySelector("iframe")).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
   it("opens a hidden sandboxed iframe with a CSP meta and calls print once", () => {
     const { spy, restore } = stubIframePrint();
     try {

@@ -153,6 +153,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   /** Aborts the in-flight chunked build (large sync imports and async-schema imports alike) when Cancel is clicked or the dialog closes. */
   const abortControllerRef = useRef<AbortController | null>(null);
   const headerRowId = useId();
+  const mappingId = useId();
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
   const returnFocusRef = useRef(false);
   const [checkStep, setCheckStep] = useState<CheckStep<TData> | null>(null);
@@ -496,7 +497,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                           );
                           return (
                             <TableHead key={importColumnIndex} className="h-auto bg-muted/50 p-1.5 align-top whitespace-normal">
-                              <div className="mb-1 truncate" title={header}>
+                              <div id={`${mappingId}-header-${importColumnIndex}`} className="mb-1 truncate" title={header}>
                                 {header}
                               </div>
                               <div className="flex items-center gap-1">
@@ -524,7 +525,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                                     variant="ghost"
                                     size="icon"
                                     className="size-7 shrink-0"
+                                    id={`${mappingId}-skip-${importColumnIndex}`}
                                     aria-label={labels.io.skipColumnQuick}
+                                    aria-labelledby={`${mappingId}-skip-${importColumnIndex} ${mappingId}-header-${importColumnIndex}`}
                                     onClick={() => setMapping(importColumnIndex, null)}
                                   >
                                     <X className="size-3.5" />

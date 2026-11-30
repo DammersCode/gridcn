@@ -109,6 +109,39 @@ describe("buildFillWrites", () => {
     expect(filled).toEqual([["6"], ["8"]]);
   });
 
+  it("extends a number series from the stored values, not the text rounded to decimals", () => {
+    const roundedColumns = [columns[0]!, { ...columns[1]!, options: { decimals: 0 } }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 1.4 }, { id: "2", name: "b", qty: 2.8 }, ...rows().slice(2)];
+    const s = fakeState({ data, columns: roundedColumns, visibleColumns: roundedColumns });
+    const { resolution } = buildFillWrites(s, { x: 1, y: 0, width: 1, height: 2 }, { x: 1, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([
+      { viewRowIndex: 2, columnId: "qty", value: 4 },
+      { viewRowIndex: 3, columnId: "qty", value: 6 },
+    ]);
+  });
+
+  it("extends a number series whose stored values carry float noise", () => {
+    const roundedColumns = [columns[0]!, { ...columns[1]!, options: { decimals: 1 } }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 0.1 + 0.2 }, { id: "2", name: "b", qty: 0.4 }, ...rows().slice(2)];
+    const s = fakeState({ data, columns: roundedColumns, visibleColumns: roundedColumns });
+    const { resolution } = buildFillWrites(s, { x: 1, y: 0, width: 1, height: 2 }, { x: 1, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([
+      { viewRowIndex: 2, columnId: "qty", value: 0.5 },
+      { viewRowIndex: 3, columnId: "qty", value: 0.6 },
+    ]);
+  });
+
+  it.each([{ decimals: 0 }, undefined])("fills a large integer rightward into another number column exactly (options %o)", (options) => {
+    type Wide = { id: string; a: number | null; b: number | null };
+    const wideColumns: readonly ColumnDef<Wide, unknown>[] = [
+      { id: "a", header: "A", accessorKey: "a", type: "number", options },
+      { id: "b", header: "B", accessorKey: "b", type: "number", options },
+    ];
+    const s = fakeState({ data: [{ id: "1", a: 9007199254740991, b: null }], columns: wideColumns, visibleColumns: wideColumns });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 1, height: 1 }, { x: 1, y: 0, width: 1, height: 1 });
+    expect(syncResolution(resolution).writes).toEqual([{ viewRowIndex: 0, columnId: "b", value: 9007199254740991 }]);
+  });
+
   it("forceCopy (Alt-drag) tiles the source instead of extrapolating a series", () => {
     const s = fakeState();
     const source: GridRect = { x: 1, y: 0, width: 1, height: 2 };
@@ -354,6 +387,29 @@ describe("buildFillWrites over a lazy (sparse) grid", () => {
     // one warn per fill gesture, not one per skipped cell
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+
+  it("leaves loaded targets alone when the source row is unloaded", () => {
+    const sparse: Row[] = new Array(3);
+    sparse[1] = { id: "2", name: "b", qty: 4 };
+    sparse[2] = { id: "3", name: "c", qty: 6 };
+    const s = fakeState({ data: sparse, viewIndex: [0, 1, 2] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 2, height: 1 }, { x: 0, y: 1, width: 2, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([]);
+  });
+});
+
+describe("buildFillWrites over a grouped grid", () => {
+  it("leaves data targets alone when the source row is a group row", () => {
+    const s = fakeState({ viewIndex: [-1, 0, 1] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 2, height: 1 }, { x: 0, y: 1, width: 2, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([]);
+  });
+
+  it("tiles only the data rows of a source that spans a group row", () => {
+    const s = fakeState({ viewIndex: [0, -1, 2, 3] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 1, height: 2 }, { x: 0, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([{ viewRowIndex: 2, columnId: "name", value: "a" }]);
   });
 });
 

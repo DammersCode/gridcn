@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { getCellValue, useDataGridActions, type CellRef, type GridRect } from "@/registry/default/blocks/data-grid/data-grid";
+import { getCellValue, numberCellType, useDataGridActions, type CellRef, type GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   applyInlineScrollDelta,
   combineRects,
@@ -94,7 +94,10 @@ function cellText(s: DataGridReadState, viewRow: number, colIndex: number): stri
   if (!cellType) return "";
   // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
   const value = getCellValue<unknown, typeof column>(row, column);
-  return cellType.toText(value, column.options);
+  const decimals = (column.options as { decimals?: unknown } | undefined)?.decimals;
+  if (cellType.toText !== numberCellType.toText || decimals === undefined || typeof value !== "number" || !Number.isFinite(value)) return cellType.toText(value, column.options);
+  // the stored number, not the text rounded to `decimals`; 15 digits drop float noise such as 0.1 + 0.2, and `fromText` rounds each result again
+  return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(15)));
 }
 
 /** The source cell the plain copy puts at strip cell (`row`, `col`): its column and stored value. */
@@ -201,14 +204,16 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
     }
   }
 
-  const candidates: BulkCandidate[] = entries.map((entry) => {
+  const candidates: BulkCandidate[] = entries.flatMap((entry) => {
     let { value, validate } = entry.parsed;
     if (plain) {
       const run = runOf(entry.row, entry.col);
       const rejected = rejectedRuns.has(run);
       if (rejected || !seriesRuns.has(run)) {
         const sourceCell = tiledSourceCell(s, plain.source, plain.relativeStrip, plain.direction, entry.row, entry.col);
-        if (sourceCell?.columnId === entry.column.id) {
+        // a group row or an unloaded row has no value to copy, so its empty text must not clear the target
+        if (!sourceCell) return [];
+        if (sourceCell.columnId === entry.column.id) {
           value = sourceCell.value;
           validate = resolveColumnValidate(entry.column, entry.cellType);
         } else if (rejected) {
@@ -216,7 +221,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
         }
       }
     }
-    return { viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" };
+    return [{ viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" }];
   });
   if (skippedHoleRows > 0 && process.env.NODE_ENV !== "production") {
     console.warn(

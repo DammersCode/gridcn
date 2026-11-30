@@ -694,6 +694,36 @@ describe("review fixes", () => {
     expect(calls).toBeGreaterThan(0);
   });
 
+  it("refetches a returned row once the fetch that scrolling away aborted settles late", async () => {
+    vi.useFakeTimers();
+    const pending: ((answer: CellComment[]) => void)[] = [];
+    const h = make({ fetchComments: () => new Promise<CellComment[]>((resolve) => pending.push(resolve)) });
+    h.engine.noteRowsRendered(["r1"]);
+    await vi.advanceTimersByTimeAsync(200);
+    h.engine.noteRowsRendered(["r2"]);
+    await vi.advanceTimersByTimeAsync(200);
+    h.engine.noteRowsRendered(["r1"]);
+    await vi.advanceTimersByTimeAsync(200);
+    const callsBeforeSettle = pending.length;
+    pending[0]!([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(pending.length).toBe(callsBeforeSettle + 1);
+    pending.at(-1)!([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.engine.fetchState("r1")).toBe("ready");
+  });
+
+  it("reports no timeout for a fetch that scrolling away aborted", async () => {
+    vi.useFakeTimers();
+    const onFetchError = vi.fn();
+    const h = make({ fetchComments: () => new Promise<CellComment[]>(() => {}), onFetchError });
+    h.engine.noteRowsRendered(["r1"]);
+    await vi.advanceTimersByTimeAsync(200);
+    h.engine.noteRowsRendered(["r2"]);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(onFetchError.mock.calls.filter(([ctx]) => (ctx as { rowIds: string[] }).rowIds.includes("r1"))).toEqual([]);
+  });
+
   it("an edited retry keeps the conflict's base version, so a newer remote edit is not overwritten silently", async () => {
     let fail = true;
     const h = make({ canEdit: () => true, onCommentSave: () => { if (fail) throw new Error("x"); } }, { initial: [record()] });

@@ -435,7 +435,8 @@ describe("DataGridImportButton (browser)", () => {
     const quickSkipButtons = document.querySelectorAll<HTMLElement>('[aria-label="Skip column"]');
     expect(quickSkipButtons.length).toBe(2);
 
-    await userEvent.click(page.getByRole("button", { name: "Skip column" }).first());
+    await expect.element(page.getByRole("button", { name: "Skip column Age", exact: true })).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Skip column Name", exact: true }));
 
     // the Select for the first column now shows the skip label.
     const firstTrigger = document.querySelectorAll<HTMLElement>('th button')[0]!;

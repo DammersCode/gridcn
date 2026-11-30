@@ -256,11 +256,25 @@ function toTypedCell(value: ExportCellValue): ExportCell {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** Excel's precision: a number cell keeps 15 significant digits. */
+const EXCEL_DIGITS = 15;
+
+function significantDigits(numberText: string): number {
+  const digits = numberText.replace(/[eE].*$/, "").replace(/\D/g, "");
+  let start = 0;
+  let end = digits.length;
+  while (start < end && digits[start] === "0") start++;
+  while (end > start && digits[end - 1] === "0") end--;
+  return end - start;
+}
+
 /** The typed XLSX cell of a built-in `number`, `date`, or `checkbox` column; any other column keeps its text. */
 function builtInTypedCell(type: string | undefined, value: unknown, text: string): ExportCell {
   if (type === "number") {
     const number = text === "" ? Number.NaN : Number(text);
-    return Number.isFinite(number) ? number : text;
+    // a decimal string keeps its digits only as text
+    const tooPrecise = typeof value === "string" && significantDigits(text) > EXCEL_DIGITS;
+    return Number.isFinite(number) && !tooPrecise ? number : text;
   }
   if (type === "checkbox") return typeof value === "boolean" ? value : text;
   if (type === "date") {

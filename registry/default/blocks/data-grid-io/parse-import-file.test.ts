@@ -18,6 +18,14 @@ describe("parseImportFile — csv", () => {
     ]);
   });
 
+  it("guesses the newline outside quoted fields", async () => {
+    const result = await parseImportFile(makeCsvFile('"line\nbreak",age\r\nAlice,30\r\n'));
+    expect(result.rows).toEqual([
+      ["line\nbreak", "age"],
+      ["Alice", "30"],
+    ]);
+  });
+
   it("auto-detects a semicolon delimiter", async () => {
     const result = await parseImportFile(makeCsvFile("name;age\nAlice;30"));
     expect(result.delimiter).toBe(";");

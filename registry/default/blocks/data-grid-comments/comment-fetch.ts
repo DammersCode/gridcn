@@ -168,9 +168,14 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       }
     };
     const settleAborted = (): void => {
-      if (finish()) dispatch({ type: "fetchFail", requestId });
+      if (!finish()) return;
+      dispatch({ type: "fetchFail", requestId });
+      store.bumpContent();
+      // a row that came back while this request was in flight still needs its fetch
+      schedule();
     };
     const timer = setTimeout(() => {
+      if (controller.signal.aborted) return settleAborted();
       controller.abort();
       fail(new Error("comments fetch timed out"), "error");
     }, FETCH_TIMEOUT_MS);

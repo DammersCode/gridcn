@@ -82,6 +82,22 @@ describe("DataGridFilterValueInput", () => {
     expect(onValueChange).toHaveBeenCalledWith(["gone"]);
   });
 
+  it("keeps choices that differ only in case apart under filter.matchCase", async () => {
+    const columns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "amount", header: "Amount", accessorKey: "amount", type: "select", filter: { matchCase: true }, options: { choices: [{ value: "A", label: "Upper" }, { value: "a", label: "Lower" }] } } as never,
+    ];
+    const onValueChange = vi.fn();
+    render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id}>
+        <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isAnyOf" value={["A"]} onValueChange={onValueChange} />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    expect((await screen.findByRole("menuitemcheckbox", { name: "Lower" })).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Lower" }));
+    expect(onValueChange).toHaveBeenCalledWith(["A", "a"]);
+  });
+
   it("lists the distinct column values for isAnyOf on a column without choices and keeps outside values", async () => {
     const columns: readonly ColumnDef<{ id: string; city: string }, unknown>[] = [{ id: "city", header: "City", accessorKey: "city", type: "text" }];
     const data = [

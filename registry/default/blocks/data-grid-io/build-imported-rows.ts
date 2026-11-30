@@ -1,6 +1,6 @@
 import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
+import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { cellOriginOf } from "./cell-origin";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -96,7 +96,7 @@ export const IMPORT_CANCELLED_MESSAGE = "import-cancelled";
  * whole row, and every rejected cell is listed in the result's `rejected`.
  *
  * Only a cell that is still the parser's own text reads a currency or percent `format` in its locale;
- * any other cell parses without `format` and `locale`, and a formatted xlsx number whose text is not a plain number imports its stored number.
+ * any other cell parses without `format` and `locale`, a formatted xlsx number whose text is not a plain number imports its stored number, and a `date` column imports the stored date of an xlsx cell in a date format.
  *
  * Always returns a Promise, and a throw rejects it. Imports above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows
  * (or with `processCellFromText`) are built in chunks that yield to the event loop, so the dialog repaints
@@ -257,7 +257,6 @@ function finishSmallImport<TData>(
 /** One resolved mapping entry: the source column index paired with its target column definition. */
 type ResolvedMapping = { importColumnIndex: number; gridColumnId: string };
 
-// shortcut: a chunked import (past one chunk) checks each chunk's cells as one batch; a duplicate across chunks passes. Upgrade: settle every chunk's values before validating.
 /** Gives each function `validate` the imported cells of its column as the batch, over the rows the import joins. */
 function attachValidateContexts(items: ValidateBatchItem[], cells: readonly ImportCell[], existingRows: readonly unknown[]): void {
   const contexts = validateContextsFor(existingRows, cells.map((cell) => cell.column as AnyColumnDef), cells.map((cell, i) => ({ columnId: cell.column.id, row: items[i]!.row, value: items[i]!.value })));
@@ -290,7 +289,12 @@ function buildCellsForRange<TData>(
       const origin = cellOriginOf(sourceRow, importColumnIndex, text);
       const plainOptions = withoutLocaleReading(column.options);
       const options = origin === "file-text" ? column.options : plainOptions;
-      const parseText = typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text) ? String(origin) : text;
+      const parseText =
+        typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text)
+          ? String(origin)
+          : origin instanceof Date && cellType.fromText === dateCellType.fromText
+            ? origin.toISOString().slice(0, 10)
+            : text;
       // as never: validate is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText
@@ -340,10 +344,10 @@ function yieldToEventLoop(): Promise<void> {
 }
 
 /**
- * Large-import path: builds and writes rows {@link CHUNK_SIZE} at a time, yielding between chunks so
- * the dialog's pending state actually repaints and `signal` gets a chance to cancel. Validation still
- * runs once per chunk (not once for the whole import) so a huge async-schema import doesn't hold
- * `CHUNK_SIZE`-multiples of items in flight at once.
+ * Large-import path: parses, validates, and writes {@link CHUNK_SIZE} rows at a time, yielding between
+ * chunks so the dialog repaints and `signal` can cancel. A column whose function `validate` or
+ * `validateMany` can read the batch, such as `unique()`, makes it parse every chunk first, so the batch
+ * is the whole import; validation still runs one chunk at a time.
  */
 async function buildImportedRowsChunked<TData>(
   dataRows: readonly string[][],
@@ -360,18 +364,42 @@ async function buildImportedRowsChunked<TData>(
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];
 
+  // holding every chunk costs memory per cell, so only a column that can read the batch pays it
+  const wholeImportBatch = activeMappings.some(({ gridColumnId }) => {
+    const column = columnsById.get(gridColumnId);
+    return typeof column?.validate === "function" || column?.validateMany !== undefined;
+  });
+  const held: { items: ValidateBatchItem[]; cells: ImportCell[] }[] = [];
   for (let start = 0; start < dataRows.length; start += CHUNK_SIZE) {
-    if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-    const end = Math.min(start + CHUNK_SIZE, dataRows.length);
-    const { items, cells } = buildCellsForRange(dataRows, start, end, activeMappings, columnsById, cellTypes, rows, processCellFromText, signal);
-    await settleItemValues(items);
-    if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-    attachValidateContexts(items, cells, existingRows);
-    const results = await runValidateBatch(items);
-    writeCells(rows, cells, items, results, rejected, flagged);
+    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+    const chunk = buildCellsForRange(dataRows, start, Math.min(start + CHUNK_SIZE, dataRows.length), activeMappings, columnsById, cellTypes, rows, processCellFromText, signal);
+    await settleItemValues(chunk.items);
+    if (wholeImportBatch) held.push(chunk);
+    else {
+      if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+      attachValidateContexts(chunk.items, chunk.cells, existingRows);
+      writeCells(rows, chunk.cells, chunk.items, await runValidateBatch(chunk.items), rejected, flagged);
+    }
     await yieldToEventLoop();
   }
-  if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+  if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+  if (held.length > 0) {
+    attachValidateContexts(
+      held.flatMap((chunk) => chunk.items),
+      held.flatMap((chunk) => chunk.cells),
+      existingRows,
+    );
+    let lastYield = performance.now();
+    for (const { items, cells } of held) {
+      if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+      writeCells(rows, cells, items, await runValidateBatch(items), rejected, flagged);
+      if (performance.now() - lastYield > VALIDATE_YIELD_AFTER_MS) {
+        await yieldToEventLoop();
+        lastYield = performance.now();
+      }
+    }
+    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+  }
 
   return { rows, rejected, flagged };
 }

@@ -102,16 +102,18 @@ function AnyOfValueInput(props: {
   onValueChange: (value: string[]) => void;
   ariaLabel: string;
   summary: string;
+  matchCase: boolean;
 }) {
-  const { choices, selected, onValueChange, ariaLabel, summary } = props;
-  const selectedLower = new Set(selected.map((value) => value.toLowerCase()));
+  const { choices, selected, onValueChange, ariaLabel, summary, matchCase } = props;
+  const keyOf = (value: string) => setFilterKey(value, matchCase);
+  const selectedKeys = new Set(selected.map(keyOf));
   const toggle = (choice: string, checked: boolean) => {
-    const next = new Set(selectedLower);
-    if (checked) next.add(choice.toLowerCase());
-    else next.delete(choice.toLowerCase());
-    const choiceValues = new Set(choices.map((c) => c.value.toLowerCase()));
+    const next = new Set(selectedKeys);
+    if (checked) next.add(keyOf(choice));
+    else next.delete(keyOf(choice));
+    const choiceKeys = new Set(choices.map((c) => keyOf(c.value)));
     // committed order is the column's own, not click order; values outside `choices` stay last
-    onValueChange([...choices.map((c) => c.value).filter((v) => next.has(v.toLowerCase())), ...selected.filter((v) => !choiceValues.has(v.toLowerCase()))]);
+    onValueChange([...choices.map((c) => c.value).filter((v) => next.has(keyOf(v))), ...selected.filter((v) => !choiceKeys.has(keyOf(v)))]);
   };
 
   return (
@@ -127,7 +129,7 @@ function AnyOfValueInput(props: {
         {choices.map((choice) => (
           <DropdownMenuCheckboxItem
             key={choice.value}
-            checked={selectedLower.has(choice.value.toLowerCase())}
+            checked={selectedKeys.has(keyOf(choice.value))}
             onCheckedChange={(checked) => toggle(choice.value, checked)}
           >
             {choice.label}
@@ -241,6 +243,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
         onValueChange={onValueChange}
         ariaLabel={labels.toolbar.filterValueAriaLabel}
         summary={labels.toolbar.filterValueAnyOfSummary(selected.length)}
+        matchCase={column ? columnMatchCase(column, cellTypes) : false}
       />
     );
   }

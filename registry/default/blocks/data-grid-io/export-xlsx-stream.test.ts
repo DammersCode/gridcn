@@ -81,6 +81,21 @@ describe("xlsxWriter: stream", () => {
     expect(body[5]![0]).toBe("שלום עולם مرحبا");
   });
 
+  it("keeps a decimal string past 15 significant digits as text, and a shorter one as a number", async () => {
+    const decimals = [{ ...rows[0]!, num: "123456789012345.67" as never }, { ...rows[0]!, num: "1.50" as never }];
+    for (const mode of ["stream", "buffered"] as const) {
+      const body = (await sheetOf(mode, "loaded", decimals)).sheets[0]!.rows;
+      expect(body[1]![1]).toBe("123456789012345.67");
+      expect(body[2]![1]).toBe(1.5);
+    }
+  });
+
+  it("caps an export of the loaded rows at the rows of an Excel worksheet", async () => {
+    const many = Array.from({ length: 1_048_576 }, () => rows[0]!);
+    const result = await exportGrid(makeState(many), { format: "xlsx", xlsxWriter: "stream", columns: ["flag"], output: () => {} });
+    expect(result).toEqual({ rowCount: 1_048_575, truncated: true });
+  }, 60_000);
+
   it("writes an empty sheet with only the header, and with no header at all", async () => {
     for (const how of ["loaded", "source"] as const) {
       expect((await sheetOf("stream", how, [])).sheets).toEqual((await sheetOf("buffered", how, [])).sheets);
