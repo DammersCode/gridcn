@@ -163,6 +163,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the async validation of a paste, fill, clear, or `updateCells` batch: the first async cell ran alone, and the other 31 validations started only after its answer. They start at once.
 - Fixed a render that passes a new `cellTypes` and a new `filterState` together: the grid set `matchCase` on the filters from the old cell types. It reads the new ones.
 - Fixed a `lookup` column with `labelCacheKey`: opening the editor dropped the remembered labels, so a later paste of a shown or listed label was refused or stored as a key. The editor keeps them, as the cells do.
+- Fixed a `lookup` key whose label changed: a paste of the old label stored the key with the old label. The old label is forgotten, so it follows `unresolvedPaste` or `resolveLabels`.
 
 ## 2.1.0 - 2026-11-23
 

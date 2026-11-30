@@ -78,6 +78,14 @@ describe("known options", () => {
     expect(recallOption(owner, "b")).toEqual({ value: "b", label: "John Smith" });
   });
 
+  it("forgets the old label of a renamed key", () => {
+    const owner = {};
+    rememberOption(owner, { value: "c1", label: "Acme" });
+    rememberOption(owner, { value: "c1", label: "Acme Corp" });
+    expect(recallOption(owner, "Acme")).toBeUndefined();
+    expect(recallOption(owner, "acme corp")).toEqual({ value: "c1", label: "Acme Corp" });
+  });
+
   it("forgets the oldest entry past the bound", () => {
     const owner = {};
     for (let i = 0; i < 5100; i++) rememberOption(owner, { value: `v${i}`, label: `L${i}` });
