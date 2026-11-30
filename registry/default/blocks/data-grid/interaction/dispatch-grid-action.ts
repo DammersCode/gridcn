@@ -8,7 +8,7 @@ import { getFocusCell, type DataGridActions, type DataGridStoreState } from "../
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isRowRangeLive, selectionIsCursorOnly } from "../selection/row-range-gesture";
 import { offersSetFilter } from "../cell-types/capabilities";
-import { callIsolated } from "../store/write-ack";
+import { callIsolated, callOnce } from "../store/write-ack";
 import { warnDev } from "../is-dev";
 import { allRowsSelectedState } from "../store/hooks";
 import { apiHandleOf } from "../store/api";
@@ -461,7 +461,7 @@ export function dispatchGridAction(args: {
       const dataRowIndex = dataIndexAt(state, active.row);
       const row = dataRowIndex === undefined ? undefined : state.data[dataRowIndex];
       if (row === undefined) break; // lazy hole: nothing to link
-      const link = href(getCellValue<unknown, typeof column>(row, column), column.options);
+      const link = callOnce(href, "href", () => href(getCellValue<unknown, typeof column>(row, column), column.options), () => null);
       const safe = link ? safeHref(link) : null;
       if (safe) window.open(safe, "_blank", "noopener,noreferrer");
       break;
@@ -505,8 +505,7 @@ export function jumpToDataBoundary(state: DataGridStoreState, active: ViewCoord,
     const cellType = state.cellTypes[column.type ?? "text"];
     if (!cellType) return true;
     // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
-    const value = getCellValue<unknown, typeof column>(row, column);
-    return cellType.isEmpty(value);
+    return callOnce(column.accessorFn ?? column, "accessorFn", () => cellType.isEmpty(getCellValue<unknown, typeof column>(row, column)), () => true);
   };
 
   const inBounds = (coord: ViewCoord): boolean =>

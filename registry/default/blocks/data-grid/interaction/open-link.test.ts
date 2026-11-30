@@ -63,6 +63,15 @@ describe("openLink", () => {
     expect(openSpy).toHaveBeenCalledWith("mailto:user@example.com", "_blank", "noopener,noreferrer");
   });
 
+  it("opens nothing and does not throw when the href of the cell type throws", async () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    const throwingUrl = { ...cellTypes.url, href: () => { throw new Error("href"); } };
+    const state = fakeStore({ cellTypes: { ...cellTypes, url: throwingUrl } as never }).getState();
+    expect(() => dispatchGridAction({ action: "openLink", actions: {} as never, storeApi: { getState: () => state } as never, scrollRef: { current: null }, scrollCellIntoView: vi.fn(), preventDefault: vi.fn() })).not.toThrow();
+    expect(openSpy).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
   it("does not open unsafe values", () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     dispatch({ action: "openLink", activeCell: { col: 0, row: 1 } });

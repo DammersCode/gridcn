@@ -35,6 +35,13 @@ function fakeState(data: Row[], visibleColumns = columns): DataGridStoreState {
 }
 
 describe("jumpToDataBoundary", () => {
+  it("reads a cell whose accessorFn throws as empty", async () => {
+    const reading: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorFn: (row) => { if ((row as Row).id === "2") throw new Error("read"); return (row as Row).name; } }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 1 }, { id: "2", name: "b", qty: 2 }, { id: "3", name: "c", qty: 3 }];
+    expect(jumpToDataBoundary(fakeState(data, reading), { col: 0, row: 0 }, "down")).toEqual({ col: 0, row: 2 });
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
   it("jumps to the first non-empty cell when the next cell is empty", () => {
     const data: Row[] = [
       { id: "1", name: "a", qty: 1 },
