@@ -18,6 +18,8 @@ export default function Layout({ children }: LayoutProps<'/docs'>) {
       links={[]}
       themeSwitch={{ enabled: false }}
       sidebar={{
+        // each prefetched link reads one prerendered page, and the sidebar shows dozens of links
+        prefetch: false,
         components: { Item: DocsSidebarItem, Folder: DocsSidebarFolder },
         // githubUrl/themeSwitch are suppressed above so fumadocs' toolbar pill stays empty and
         // hidden; everything lives in this single footer row instead.
