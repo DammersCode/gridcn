@@ -4,11 +4,13 @@ import { useMemo, useState, useSyncExternalStore, type ComponentType } from "rea
 import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridKeybindingsDialog } from "./keybindings-dialog";
 
+/** The options of `useDataGridKeybindings`. */
 export type UseDataGridKeybindingsOptions = {
   /** Merged into the root of the dialog. */
   className?: string | undefined;
 };
 
+/** What `useDataGridKeybindings` returns. */
 export type UseDataGridKeybindingsResult = {
   /** One entry of the grid's `plugins`: the dialog, the `openKeybindings` command, and its `?` binding. */
   plugin: DataGridPlugin<unknown>;

@@ -6,6 +6,7 @@ import { usePagerStashPlugin } from "./pager-stash";
 import { clampPage, DEFAULT_PAGE_SIZES, pageCount } from "./pagination-math";
 import type { DataGridPaginationControls, UseDataGridPaginationServerOptions } from "./use-data-grid-pagination";
 
+/** The options of `useDataGridServerPager`. */
 export type UseDataGridServerPagerOptions = UseDataGridPaginationServerOptions & {
   /** What a page counts. Default `"rows"`. */
   unit?: "rows" | "groups" | "roots" | undefined;

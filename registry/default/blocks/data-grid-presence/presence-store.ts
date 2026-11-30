@@ -113,6 +113,7 @@ export type PresenceStoreState = {
   clearPresenceHighlights(): void;
 };
 
+/** The store that holds the presence state of one grid. */
 export type PresenceStoreApi = StoreApi<PresenceStoreState>;
 
 /** Upper bounds on peer-supplied data; entries past a bound are dropped or truncated. */

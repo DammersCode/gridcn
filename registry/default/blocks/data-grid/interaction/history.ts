@@ -57,6 +57,7 @@ export function applyChange<TData>(data: readonly TData[], change: DataChange<TD
   return applyChangeWith(data, change, getRowId);
 }
 
+/** The options of `applyChange`. */
 export type ApplyChangeOptions<TData> = {
   /** Picks the row an `update` operation writes, given the row currently in `data`. Default: the operation's own `row`. */
   rowOfUpdate?: ((op: Extract<DataOp<TData>, { type: "update" }>, current: TData) => TData) | undefined;

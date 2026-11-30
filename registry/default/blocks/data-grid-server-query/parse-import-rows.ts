@@ -18,6 +18,7 @@ export const IMPORT_REFUSAL_MESSAGES = {
   required: "Required",
 } as const;
 
+/** Why `parseImportRows` refused a row or a cell. */
 export type ImportRefusalCode = keyof typeof IMPORT_REFUSAL_MESSAGES;
 
 /** One refusal of {@link parseImportRows}; `rowIndex` is the 0-based index into the request's `rows`, `code` names the reason. */

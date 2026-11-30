@@ -41,6 +41,7 @@ export type ServerSpecLimits = {
   maxGroupAggregates?: number | undefined;
 };
 
+/** The options of `parseServerSpec`: the columns that a request may name, and the limits. */
 export type ParseServerSpecOptions = {
   /** The columns a request may name: a list of ids (no extra rules), or a map from id to its rules. */
   columns: readonly string[] | Readonly<Record<string, ServerSpecColumnRules>>;

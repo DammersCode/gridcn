@@ -83,6 +83,7 @@ export type PlanColumn = Readonly<{
 /** Whether the column holds text: a `text` or a `select` column. */
 export const isTextual = (column: PlanColumn): boolean => column.kind === "text" || column.kind === "select";
 
+/** The options of `defineColumnMap`. */
 export type ColumnMapOptions<Id extends string = string> = {
   /** Unique, non-null, non-`serverOnly` columns that order rows when the map has no `primaryKey`. */
   tieBreaker?: readonly Id[] | undefined;
@@ -121,6 +122,7 @@ const BUILT_IN_OPERATOR_IDS: ReadonlySet<string> = new Set([
   "gt", "gte", "lt", "lte", "isBetween", "isAnyOf", "isNoneOf",
 ]);
 
+/** Whether `id` names one of the 15 built-in filter operators. */
 export function isBuiltInOperatorId(id: string): boolean {
   return BUILT_IN_OPERATOR_IDS.has(id);
 }

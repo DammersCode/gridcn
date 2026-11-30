@@ -126,6 +126,7 @@ type FilterMenuContext = {
 /** Focus target that no filter row owns: the pending-focus effect falls back to the Add button. */
 const ADD_BUTTON_FOCUS = "add-button";
 
+/** The filter menu of the toolbar: it adds, edits, and removes the filters of the grid. */
 export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
   const { className, allColumns = false } = props;
   const actions = useDataGridActions();

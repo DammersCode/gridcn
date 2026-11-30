@@ -894,6 +894,7 @@ export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "ed
 export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions, RowActionSkipReason } from "./action-types";
 
+/** What a live region announcement reports: the `kind` of a {@link LiveAnnouncement}. */
 export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells";
 
 /** `count` is the moved rows, the checked rows, the view's loaded rows, or the rows a save refused, the rows a blocked history step names, by `kind`; `partial` marks a result count that leaves out unloaded rows, a `rowsChecked` announcement of "all matching" for a result of unknown size (`count` is unused), or a `historyBlocked` step whose rows are not loaded yet (absent: the rows are gone). */

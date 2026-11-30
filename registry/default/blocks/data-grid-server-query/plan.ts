@@ -18,6 +18,7 @@ export type Test =
   /** A raw comparison in the database's sort order, with no blank guard: `gt`, `lt`, and `eq` carry `value`; `null` is `IS NULL`. */
   | { k: "key"; op: "gt" | "lt" | "eq" | "null"; value?: Operand | undefined };
 
+/** The filter of a query plan: a tree of and, or, and not over column tests. */
 export type Predicate =
   | { t: "true" }
   | { t: "false" }
@@ -25,8 +26,10 @@ export type Predicate =
   | { t: "not"; item: Predicate }
   | { t: "leaf"; column: PlanColumn; test: Test };
 
+/** One sort key of a query plan. */
 export type OrderTerm = { column: PlanColumn; direction: "asc" | "desc" };
 
+/** The plan of a rows request: the filter, the total order, and the page. */
 export type RowsPlan = {
   kind: "rows";
   where: Predicate;
@@ -38,7 +41,9 @@ export type RowsPlan = {
   /** Cursor pages: `selectRows` also reads each `time` key as exact text under `as`, an alias no column id takes. */
   keyText?: readonly { column: PlanColumn; as: string }[] | undefined;
 };
+/** The plan of a set-values request for one column. */
 export type ValuesPlan = { kind: "values"; where: Predicate; column: PlanColumn; query: string };
+/** The plan of an aggregates request: one reducer per column. */
 export type AggregatesPlan = { kind: "aggregates"; where: Predicate; columns: readonly { column: PlanColumn; reducer: ServerAggregateReducer }[] };
 /** One page of the child groups of one level; `where` holds the filters, the search, and the path equalities. */
 export type GroupsPlan = {
@@ -59,9 +64,11 @@ export type GroupsPlan = {
 };
 /** One pivot key as the answer carries it, with the test that keeps its rows; `null` is the empty key. */
 export type PivotKey = { key: string | number | boolean | null; test: Predicate };
+/** A parsed request that an executor runs: a rows, values, aggregates, or groups plan. */
 export type QueryPlan = RowsPlan | ValuesPlan | AggregatesPlan | GroupsPlan;
 /** `"rows"` reads a rows request and refuses a grouped one; `"page"` reads either and yields a `GroupsPlan` or a `RowsPlan`. */
 export type QueryRequestKind = "rows" | "page" | "values" | "aggregates";
+/** The plan that `parseQuery` yields for a request kind. */
 export type PlanOf<R extends QueryRequestKind> = R extends "page" ? RowsPlan | GroupsPlan : Extract<QueryPlan, { kind: R }>;
 
 export const TRUE: Predicate = Object.freeze({ t: "true" });

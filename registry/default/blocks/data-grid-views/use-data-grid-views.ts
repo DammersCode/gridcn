@@ -55,6 +55,7 @@ export type UseDataGridViewsOptions = {
   onError?: ((error: unknown) => void) | undefined;
 };
 
+/** What `importView` returns: the added view, or why the import failed. */
 export type ImportViewResult =
   | { ok: true; view: DataGridView; dropped: number }
   | { ok: false; reason: "too-large" | "invalid" | "limit" | "loading" };

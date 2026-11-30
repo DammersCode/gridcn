@@ -82,6 +82,7 @@ function suppressNativeTouchContextMenu(event: ReactMouseEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
+/** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
 export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
   const {
     className,

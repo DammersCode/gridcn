@@ -95,17 +95,20 @@ export type QueryExecutor<TWhere, TOrder> = {
   nativeValue?(column: PlanColumn, value: unknown): unknown;
 };
 
+/** The options of one {@link GridQuery} call: `signal`, and `context` when the factory takes one. */
 export type QueryCallOptions<TContext = never> = { signal?: AbortSignal | undefined } & ([TContext] extends [never] ? { context?: undefined } : { context: TContext });
 export type CallArgs<TContext> = [TContext] extends [never] ? [opts?: QueryCallOptions] : [opts: QueryCallOptions<TContext>];
 
 /** The answer `useDataGridServerRows` reads. A cursor factory answers `nextCursor` and no `totalRowCount`. */
 export type RowsAnswer<TRow, TCursor = never> = { rows: TRow[]; totalRowCount?: number | null | undefined; hasMore?: boolean | undefined } & ([TCursor] extends [never] ? unknown : { nextCursor?: TCursor | null | undefined });
+/** The answer to a set-values request: the values of one column. */
 export type ValuesAnswer = { values: { value: string; label?: string | undefined; count?: number | undefined }[] };
 /**
  * One value per column id. A number column answers a JavaScript number, or a decimal string for a value that is not a safe integer and has more than 15 significant digits.
  * `min` and `max` of a text or date column answer text; `count` answers an integer.
  */
 export type AggregatesAnswer = Record<string, number | string | null>;
+/** The answer to a groups request: one page of the child groups of one level. */
 export type GroupsAnswer = {
   /** Under `spec.pivot`, `pivotCells` holds one number or `null` per entry of `pivotColumns`; a decimal beyond 15 significant digits loses precision. */
   groups: { key: string | number | boolean | null; childCount: number; totalRowCount: number; aggregates?: AggregatesAnswer | undefined; pivotCells?: (number | null)[] | undefined }[];
@@ -145,6 +148,7 @@ const own = (target: object, key: string, value: unknown): void => {
  */
 export type ApplyChange<TWhere, TContext = never> = (change: ValidatedChange<TWhere>, opts: QueryCallOptions<TContext>) => Promise<WriteCounts>;
 
+/** The query of one table that `createGridQuery` and the adapter factories return. */
 export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = unknown, TCursor = never> {
   /**
    * A request with `childKind: "groups"` answers a {@link GroupsAnswer}, every other request a {@link RowsAnswer}. A cursor
@@ -188,6 +192,7 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
   capabilities: AdapterCapabilities;
 }
 
+/** The options of `createGridQuery`. */
 export type CreateGridQueryOptions<TContext, TWhere, TOrder> = {
   columns: ColumnMap;
   executor: QueryExecutor<TWhere, TOrder>;

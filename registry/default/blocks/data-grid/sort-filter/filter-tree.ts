@@ -19,6 +19,7 @@ export function withRootJoin(filters: readonly FilterNode[], join: FilterJoinOpe
   return wrapped;
 }
 
+/** Whether a filter node is a group of filters. */
 export function isFilterGroup(node: FilterNode): node is FilterGroup {
   return "filters" in node;
 }
@@ -40,6 +41,7 @@ export function hasFilterOnColumn(nodes: readonly FilterNode[], columnId: string
   return nodes.some((node) => (isFilterGroup(node) ? hasFilterOnColumn(groupChildren(node), columnId) : node.columnId === columnId));
 }
 
+/** The number of single filters in a filter tree; groups do not count. */
 export function countFilterSpecs(nodes: readonly FilterNode[]): number {
   let count = 0;
   forEachFilterSpec(nodes, () => (count += 1));

@@ -21,6 +21,7 @@ export type ServerSpec = {
 /** One reducer the server computes for a column of every group row. */
 export type ServerAggregate = { columnId: string; reducer: "sum" | "avg" | "min" | "max" | "count" };
 
+/** A server spec with no sort, no filter, and no search. */
 export const EMPTY_SERVER_SPEC: ServerSpec = { sorts: [], filters: [], searchText: "" };
 
 /** The spec of a grid state: `filterJoin` is set only for `"or"`. */

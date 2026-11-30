@@ -19,6 +19,7 @@ export type SupabaseClientLike = { from: Method; rpc: Method };
 /** The order of a plan as `.order(column, { ascending, nullsFirst })` calls take it. */
 export type SupabaseOrder = { column: string; ascending: boolean; nullsFirst: false }[];
 
+/** The options of `createSupabaseGridQuery`. */
 export type SupabaseGridQueryOptions<TContext = never> = {
   client: SupabaseClientLike;
   /** The table or view PostgREST exposes. */

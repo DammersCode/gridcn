@@ -28,6 +28,7 @@ import { type AggregatesPlan, FALSE, type GroupsPlan, type Operand, type OrderTe
 /** How often a rows request also counts the result: the first scroll block (default), every request, or never. */
 export type RowCountMode = "firstBlock" | "always" | "none";
 
+/** The options of `parseQuery`. */
 export type ParseQueryOptions<R extends QueryRequestKind> = {
   columns: ColumnMap;
   request: R;

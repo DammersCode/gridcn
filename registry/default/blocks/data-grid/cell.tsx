@@ -47,6 +47,7 @@ export const FLASH_KEYFRAMES =
 // Generic-erased (row: unknown, column: AnyColumnDef): one runtime renders every consumer row shape.
 // The two `as unknown as` casts below widen a cell type's generic renderer and editor to this erased prop shape.
 
+/** The props of {@link DataGridCell}. */
 export type DataGridCellProps = {
   row: unknown;
   viewRowIndex: number;
@@ -505,6 +506,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   return cell;
 }
 
+/** One body cell. `DataGridPinnedRow` of `data-grid-pinned-rows` reuses it in `pinned` mode. */
 // Default shallow compare suffices: `row` and `column` keep stable identity, and the state flags
 // are primitives the row derives from its own per-row subscription — so only a cell whose own
 // flags changed re-renders, even though the whole row re-rendered to recompute them.

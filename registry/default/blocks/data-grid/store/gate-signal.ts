@@ -47,6 +47,7 @@ export class GateRun {
   }
 }
 
+/** The async gate runs of one grid: which gates are pending, their timeouts, and their aborts. */
 export type GateTracker = {
   /** Creates an untracked run: the gate is sync until {@link GateTracker.hold} is called. */
   begin(name: GateName, watch?: GateWatch): GateRun;

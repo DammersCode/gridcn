@@ -24,6 +24,7 @@ export type HeaderSegment = { groupId: string; start: number; end: number; pin?:
 const NO_PATH: readonly string[] = [];
 const EMPTY_ROWS: readonly (readonly HeaderSegment[])[] = [];
 
+/** The ids of the column groups above `columnId`, outermost first; empty for a column outside every group. */
 export function groupPathOf(model: ColumnGroupModel | null, columnId: string): readonly string[] {
   return model?.paths.get(columnId) ?? NO_PATH;
 }

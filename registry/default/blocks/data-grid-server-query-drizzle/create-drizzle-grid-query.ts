@@ -24,6 +24,7 @@ type Builder = PromiseLike<Rows> & {
 /** A Drizzle database of any driver. */
 export type DrizzleDatabase = { select: (...args: never[]) => unknown };
 
+/** The options of `createDrizzleGridQuery`. */
 export type DrizzleGridQueryOptions<TContext = never> = {
   db: DrizzleDatabase;
   table: Table;
