@@ -373,8 +373,8 @@ export function useDataGridSearchText(): string {
 
 /**
  * Every cell matching the current `searchText`, in view-index row-major order, capped at 1000 hits.
- * Reads the store's precomputed slice — `setSearch`/`setSorts`/`setFilters`/`_syncProps` are the
- * only places that (re)run `findSearchMatches`, exactly once each, never per-subscriber.
+ * Reads a slice the store recomputes once per change of the search text, the view rows (a sort,
+ * filter, page, or regroup), the visible columns, or the written cell values, never per subscriber.
  */
 export function useDataGridSearchMatches(): SearchMatch[] {
   return useDataGridStore(useShallow((s) => s.searchMatches));
