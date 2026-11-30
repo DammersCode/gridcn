@@ -314,7 +314,8 @@ export function computeRowEditsBatch(
     const row = setCellValue<unknown, typeof column>(baseRow, column, write.value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
     // last write to this row/column wins; `prev` stays the value before ANY write in this batch.
-    const existingPrev = cells.get(column.id)?.prev ?? prevValue;
+    const earlier = cells.get(column.id);
+    const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value: write.value, prev: existingPrev });
     rowEdits.set(dataRowIndex, { row, cells });
   }
@@ -432,7 +433,8 @@ export function computeCellPatchBatch(
 
     const row = setCellValue<unknown, typeof column>(baseRow, column, value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
-    const existingPrev = cells.get(column.id)?.prev ?? prevValue;
+    const earlier = cells.get(column.id);
+    const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value, prev: existingPrev });
     rowEdits.set(dataRowIndex, { row, cells });
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
-import { checkDevGuardrails, computeInsertRowsBatch, computeRowEditsBatch } from "./commit";
+import { checkDevGuardrails, computeCellPatchBatch, computeInsertRowsBatch, computeRowEditsBatch } from "./commit";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 
 type Row = { id: string; name: string; age: number; locked: string };
@@ -98,6 +98,26 @@ describe("computeRowEditsBatch", () => {
         { viewRowIndex: 1, columnId: "missing", value: "nowhere" },
       ]),
     ).toBeNull();
+  });
+
+  it("keeps a null pre-batch value as prev when a later write in the batch hits the same cell", () => {
+    const s = fakeState({ data: [{ id: "1", name: null as unknown as string, age: 30, locked: "" }] });
+    const batch = computeRowEditsBatch(s, [
+      { viewRowIndex: 0, columnId: "name", value: "first" },
+      { viewRowIndex: 0, columnId: "name", value: "second" },
+    ]);
+    expect(batch?.ops[0]).toMatchObject({ cells: [{ columnId: "name", value: "second", prev: null }] });
+  });
+});
+
+describe("computeCellPatchBatch", () => {
+  it("keeps an undefined pre-batch value as prev when two patches hit the same cell", () => {
+    const s = fakeState({ data: [{ id: "1", name: undefined as unknown as string, age: 30, locked: "" }], saveStatus: new Map() });
+    const batch = computeCellPatchBatch(s, [
+      { rowId: "1", columnId: "name", value: "first" },
+      { rowId: "1", columnId: "name", value: "second" },
+    ], new Map([["1", 0]]), true);
+    expect(batch.ops[0]).toMatchObject({ cells: [{ columnId: "name", value: "second", prev: undefined }] });
   });
 });
 
