@@ -325,12 +325,12 @@ export type DataGridActions = {
    * rebuild, `rowIdentityVersion` bump, and the row channel and the active cell follow their
    * records. An update-only batch rebuilds the view only to re-order rows under an active sort, and the
    * active cell and the checked rows then follow their records. Cell errors clear for the written cells, and errors of
-   * removed rows are pruned. No-op on a `readOnly` grid, except for a `source: "stream"` change. A `source: "history"` or `"rollback"` change is a
+   * removed rows are pruned. No-op on a `readOnly` grid, except for a `source: "stream"` or `"rollback"` change. A `source: "history"` or `"rollback"` change is a
    * pass-through: the history stack ignores it, so an undo, redo, or rollback applied through this action
-   * records no second entry. Column `validate` does NOT run - that is `updateCells`' job; build import
+   * records no second entry. Column `validate` rejects nothing - that is `updateCells`' job; build import
    * rows validated (the io add-on does it) and undo/redo reverts to previously applied states.
    * `validateRow` runs for every inserted and updated row, except in a `source: "stream"` change.
-   * Updated cells of `validationMode: "warn"` columns that fail their sync `validate` land in `cellErrors` in the same write.
+   * Except in a `source: "stream"` change, inserted and updated cells of `validationMode: "warn"` columns that fail their sync `validate` land in `cellErrors`.
    */
   commitChange(change: DataChange<unknown>): void;
   /** Reads every row height from `getRowHeight` and every detail height from `detailHeight` again; call it after a height changes without a new row object or a sampled row. */

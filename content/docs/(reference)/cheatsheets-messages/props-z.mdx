@@ -68,7 +68,7 @@ Props of DataGrid, DataGridProvider.
 | `groupLayout` | The group rows of a server grid, laid out by the server hook. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `groupMode` | `"server"` shows the group rows of `groupLayout` and never buckets rows. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `hasDetail` | Whether a data row can open a detail row. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `headerClickBehavior` | Sets what a plain header click does. Default `"select"`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
+| `headerClickBehavior` | Sets what a plain header click does. Default `"sort"` with `totalRowCount`, else `"select"`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `inputDebounceMs` | Sets the wait in ms before a text input commits. It covers the toolbar search, the filter value inputs, the set-filter search, find and replace, and the lookup editor. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `keymap` | Merges over `DEFAULT_KEYMAP` per action. An action mapped to `[]` has no binding. | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
 | `labels` | Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`. | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
@@ -81,7 +81,7 @@ Props of DataGrid, DataGridProvider.
 | `processCellForClipboard` | Overrides a cell's clipboard-copy text. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `processCellFromClipboard` | Overrides parsing pasted text into a cell value. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `processPaste` | Runs on the parsed paste grid before it is applied. Returning `false` (or a promise of `false`) vetoes the paste entirely. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
-| `readOnly` | Blocks edits, paste, fill, cut, clear, row operations, id swaps, undo, and redo in the whole grid. A `source: "stream"` push still writes. Default `false`. | [Editable columns](/docs/editing-cells/editable-columns) |
+| `readOnly` | Blocks edits, paste, fill, cut, clear, row operations, id swaps, undo, and redo in the whole grid. A `source: "stream"` push still writes. So does the revert of a refused save. Default `false`. | [Editable columns](/docs/editing-cells/editable-columns) |
 | `renderDetail` | Renders the content of an open detail row. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `resolveSaveConflict` | Decides what a refused row becomes when the server sent its current row (`SaveRejection.current`). | [Handle refused saves](/docs/save-server/handle-refused-saves#resolve-a-conflict) |
 | `rowMarkers` | Sets the mode of the marker column. Default `"none"`. | [Row markers](/docs/rows-pages-menus/row-markers) |
@@ -122,7 +122,7 @@ Props of DataGrid, DataGridRoot.
 | `loading` | Shows the loading skeleton or the loading bar. | [DataGrid props](/docs/components-props/data-grid-props#prop-loading) |
 | `loadingState` | Replaces the built-in loading display. | [DataGrid props](/docs/components-props/data-grid-props#prop-loadingstate) |
 | `markerWidth` | Marker track width in px. It overrides the width of the `rowMarkers` mode. `rowMarkers="none"` ignores it. | [DataGrid props](/docs/components-props/data-grid-props#prop-markerwidth) |
-| `renderGroupLabel` | Renders the content of a group row label. The default is "column: key". | [DataGrid props](/docs/components-props/data-grid-props#root-props) |
+| `renderGroupLabel` | Renders the content of a group row label. The default is `column: key (count)`. | [DataGrid props](/docs/components-props/data-grid-props#root-props) |
 | `renderHeaderFilter` | Renders the header filter in each column that offers a set filter (`isAnyOf` or `isNoneOf`) and is not `filterable: false`. | [DataGrid props](/docs/components-props/data-grid-props#prop-renderheaderfilter) |
 | `renderHeaderMenu` | Renders a menu trigger in each header cell. | [DataGrid props](/docs/components-props/data-grid-props#prop-renderheadermenu) |
 | `renderMarker` | Replaces the content of a row marker cell. | [DataGrid props](/docs/components-props/data-grid-props#prop-rendermarker) |
@@ -139,12 +139,12 @@ Props of ColumnDef.
 | --- | --- | --- |
 | `accessorFn` | Computes the value from the row. | [ColumnDef](/docs/components-props/column-def#prop-accessorfn) |
 | `accessorKey` | Row field that holds the value. | [ColumnDef](/docs/components-props/column-def#prop-accessorkey) |
-| `aggregate` | Reduces this column over each row group. The group row shows the result. | [ColumnDef](/docs/components-props/column-def#fields) |
+| `aggregate` | Reduces the column over each row group, and the group row shows the result. | [ColumnDef](/docs/components-props/column-def#prop-aggregate) |
 | `cellClassName` | Adds classes to every cell of the column. | [ColumnDef](/docs/components-props/column-def#prop-cellclassname) |
 | `filter` | Sets the filter capabilities of this column. | [ColumnDef](/docs/components-props/column-def#prop-filter) |
 | `filterable` | `false` removes the column from the filter column picker and the header filter. | [ColumnDef](/docs/components-props/column-def#prop-filterable) |
 | `flex` | Share of the free width of the grid. | [ColumnDef](/docs/components-props/column-def#prop-flex) |
-| `groupable` | Lets the grid group by this column. | [ColumnDef](/docs/components-props/column-def#fields) |
+| `groupable` | `false` stops the grid from grouping by this column. | [ColumnDef](/docs/components-props/column-def#prop-groupable) |
 | `header` | A string or node header shows a sort arrow while the column is sorted, also on a `sortable: false` column. | [ColumnDef](/docs/components-props/column-def#prop-header) |
 | `headerClassName` | Adds classes to the header cell. | [ColumnDef](/docs/components-props/column-def#prop-headerclassname) |
 | `headerText` | Plain-text name for a node header. | [ColumnDef](/docs/components-props/column-def#prop-headertext) |
@@ -163,10 +163,10 @@ Props of ColumnDef.
 | `setValue` | Returns a new row with the value written. | [ColumnDef](/docs/components-props/column-def#prop-setvalue) |
 | `sortable` | `false` removes the column from header-click sorting, the sort list, and the sort items of the header menu. | [ColumnDef](/docs/components-props/column-def#prop-sortable) |
 | `sortCompare` | Compares two rows for sorting. | [ColumnDef](/docs/components-props/column-def#prop-sortcompare) |
-| `sortIndicator` | Draws the built-in sort arrow in the header, for string and node headers alike. | [ColumnDef](/docs/components-props/column-def#fields) |
+| `sortIndicator` | `false` hides the built-in sort arrow of the header. | [ColumnDef](/docs/components-props/column-def#prop-sortindicator) |
 | `type` | Key of the cell type. | [ColumnDef](/docs/components-props/column-def#prop-type) |
 | `validate` | Rejects a value. | [ColumnDef](/docs/components-props/column-def#prop-validate) |
-| `validateMany` | Validates every cell of this column that one write sets in one call (`null` accepts), after `validate`. One answer per cell, in order. | [ColumnDef](/docs/components-props/column-def#fields) |
+| `validateMany` | Validates the cells of the column that one write sets, in one call, after `validate`. | [ColumnDef](/docs/components-props/column-def#prop-validatemany) |
 | `validationMode` | What a rejection does to a commit: a single-cell edit, a paste, a fill, `updateCells`, an import, Delete, and Cut. | [ColumnDef](/docs/components-props/column-def#prop-validationmode) |
 | `width` | Width in px. | [ColumnDef](/docs/components-props/column-def#prop-width) |
 

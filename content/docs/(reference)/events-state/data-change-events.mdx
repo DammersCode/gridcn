@@ -134,7 +134,7 @@ async function save(change: DataChange<Row>) {
 
 ### onSaveRejected [#onsaverejected]
 
-The callback fires once per refused change, after the revert. It receives a `SaveRejectedContext`: `{ change, rejected, error }`. When the promise resolved with `{ rejected }`, `error` is `null`. A throw inside the callback goes to `reportError` and stops nothing else.
+The callback fires once per refused change, after the revert. It receives a `SaveRejectedContext`: `{ change, rejected, error, reverted, conflictLimitRowIds }`. `reverted` is `true` when the grid wrote a revert. `conflictLimitRowIds` lists the rows that reached the merge round limit, and is absent without such a row. When the promise resolved with `{ rejected }`, `error` is `null`. A throw inside the callback goes to `reportError` and stops nothing else.
 
 ## onBeforeDeleteRows [#onbeforedeleterows]
 

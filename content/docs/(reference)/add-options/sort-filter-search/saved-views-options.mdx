@@ -131,7 +131,13 @@ On a server grid, `providerProps` carry `pivot` and `onPivotChange`, and the hoo
 ```tsx
 "use client";
 
-import { DataGridProvider, defineColumns } from "@/components/data-grid/data-grid";
+import {
+  DataGridBody,
+  DataGridHeader,
+  DataGridProvider,
+  DataGridRoot,
+  defineColumns,
+} from "@/components/data-grid/data-grid";
 import {
   useDataGridServerRows,
 } from "@/components/data-grid-server/data-grid-server";
@@ -168,6 +174,10 @@ export function SalesGrid() {
   return (
     <DataGridProvider {...server.providerProps} columns={columns}>
       <DataGridViews />
+      <DataGridRoot {...server.rootProps} className="h-96">
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
     </DataGridProvider>
   );
 }

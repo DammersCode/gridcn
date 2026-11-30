@@ -98,6 +98,7 @@ Use these in CSS or with the Tailwind `data-[attr]:` variant.
 | `data-hovered` | Row | The row under the pointer. The mark stays on its row during a scroll. When the scroll stops, it moves |
 | `data-save-status` | Row | `saving` while a save is pending, `failed` after a refusal |
 | `data-grid-row-index` | Row | The view index of the row |
+| `data-row-changed` | Row | The user changed the row. An undo, a push, or new `data` for the row removes the mark |
 | `data-row-stale` | Row | A push changed the row in a column that the server sort or filter reads. The mark goes when the server sends the row again |
 | `data-gate-pending` | Root | The names of the async gates whose promise is pending, separated by spaces |
 
