@@ -285,6 +285,25 @@ describe("DataGridAggregateReporter — effect stability", () => {
     expect(getByTestId("totals").textContent).toBe("6");
     expect(onTotalsChange).toHaveBeenCalledTimes(1);
   });
+
+  it("sends a throw of onChange to reportError and keeps the grid mounted", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("totals failed");
+    const { getByRole } = render(
+      <DataGrid aria-label="Test" data={makeRows([1, 2])} columns={columns} getRowId={(r) => r.id}>
+        <DataGridAggregateReporter
+          specs={{ qty: "sum" }}
+          onChange={() => {
+            throw failure;
+          }}
+        />
+      </DataGrid>,
+    );
+    expect(getByRole("grid")).toBeTruthy();
+    expect(reportError).toHaveBeenCalledWith(failure);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("useDataGridAggregate — sparse (lazy) data", () => {
