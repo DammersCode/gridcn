@@ -203,7 +203,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
 
         edit: "Edit cell",
         typeToReplace: "Type to replace",
-        cancel: "Cancel edit",
+        cancel: "Clear selection",
         clearContents: "Delete contents",
         insertRowBelow: "Insert row below",
         insertRowAbove: "Insert row above",
