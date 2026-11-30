@@ -91,6 +91,18 @@ describe("dateTime microsecond text", () => {
     expect(predicate("2024-01-01T10:00:00.123456Z")).toBe(false);
   });
 
+  it("counts two values of one instant as equal, so a paste of a cell onto itself writes nothing", () => {
+    const isEqual = (a: unknown, b: unknown) => dateTimeCellType.isEqual?.(a as string, b as string, utc) ?? Object.is(a, b);
+    const stored = "2024-01-01T10:00:00.123456Z";
+    expect(isEqual(stored, fromText(dateTimeCellType.toText(stored, utc), utc))).toBe(true);
+    expect(isEqual("2024-01-01T10:00:00.000+05:00", "2024-01-01T05:00:00.000Z")).toBe(true);
+    expect(isEqual(stored, "2024-01-01T10:00:00.124Z")).toBe(false);
+    expect(isEqual(null, null)).toBe(true);
+    expect(isEqual(null, stored)).toBe(false);
+    expect(isEqual("not a time", "not a time")).toBe(true);
+    expect(isEqual("not a time", "not a time either")).toBe(false);
+  });
+
   it("orders readable values by instant, then text, and puts text without an instant last", () => {
     const values = ["not a time", "2024-01-01T10:00:00.000+05:00", null, "2024-01-01T06:00:00.000Z", "2024-01-01T05:00:00.000000Z", "2024-01-01T05:00:00.000Z"];
     expect([...values].sort(dateTimeCellType.compare!)).toEqual([null, "2024-01-01T05:00:00.000000Z", "2024-01-01T05:00:00.000Z", "2024-01-01T10:00:00.000+05:00", "2024-01-01T06:00:00.000Z", "not a time"]);

@@ -41,7 +41,7 @@ function compareValues(a: unknown, b: unknown, options: MultiSelectOptions | und
 /**
  * `multiSelect`: the cell stores the checked choice values in choice order. `toText` writes the labels joined by `", "`, the value
  * in place of an empty label or one that reads back as another choice, and an empty entry, a comma, a quote, or an outer space in
- * quotes; `fromText` reads that text back and rejects a cell with an unknown entry.
+ * quotes; `fromText` reads that text back and rejects a cell with an unknown entry. The display text, such as a group row or a print, shows every label.
  * Sort compares the lists entry by entry with the `select` sort. The filter operators are `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`.
  */
 export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelectOptions> = {
@@ -49,6 +49,7 @@ export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelec
   chips: chipsOfValue,
   Editor: MultiSelectEditor,
   toText: valuesToText,
+  toDisplayText: (value, options) => readValues(value).map((entry) => labelOf(entry, options)).join(", "),
   toSearchText: valuesToText,
   fromText: textToValues,
   clearValue: () => EMPTY_VALUE,
