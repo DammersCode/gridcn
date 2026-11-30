@@ -1,5 +1,5 @@
 import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../types";
-import { groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
+import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
@@ -42,7 +42,22 @@ export type CellAccessor = {
   filterMatchCase?(columnId: string): boolean;
   /** The `match` of the custom operator `operator` registered on the column, if any. */
   customFilterMatch?(columnId: string, operator: string): ((text: string, filter: FilterSpec) => boolean) | undefined;
+  /** The rows whose value in `columnId` could not be read so far, such as a throwing `accessorFn`; a filter on the column fails them. */
+  readFailures?(columnId: string): ReadonlySet<number> | undefined;
 };
+
+/** The column ids that `filters` read. */
+export function filterColumnIds(filters: readonly FilterNode[]): string[] {
+  const ids = new Set<string>();
+  forEachFilterSpec(filters, (spec) => ids.add(spec.columnId));
+  return [...ids];
+}
+
+/** Whether a filter column of `row` failed to read; such a row fails the filters, also under `not`, so it never widens a filtered scope. */
+export function readFailed(accessor: CellAccessor, columnIds: readonly string[], row: number): boolean {
+  for (const columnId of columnIds) if (accessor.readFailures?.(columnId)?.has(row)) return true;
+  return false;
+}
 
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
@@ -148,6 +163,8 @@ export function buildViewIndex(
       const test = makeFilterNodeTest(accessor, node);
       indices = indices.filter((row) => test(row));
     }
+    const columnIds = filterColumnIds(filters);
+    if (columnIds.some((columnId) => accessor.readFailures?.(columnId)?.size)) indices = indices.filter((row) => !readFailed(accessor, columnIds, row));
   }
 
   const search = opts.search?.trim();

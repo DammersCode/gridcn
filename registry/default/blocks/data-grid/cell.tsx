@@ -251,7 +251,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   // Pinned rows get no handlers. Skeleton cells keep pointerdown (the store's edit paths skip a missing row)
   // but not click and double-click, which could open an editor with nothing to edit.
   // Explicit TData=unknown: the narrowed row type ({} | null) would otherwise drive inference.
-  const value = row === undefined ? undefined : callOnce(cellErrorScope, "accessorFn", () => getCellValue<unknown, typeof column>(row, column), () => undefined);
+  // reports on the accessorFn itself, like the view, so one function reports once
+  const value = row === undefined ? undefined : callOnce(cellErrorScope && (column.accessorFn ?? cellErrorScope), "accessorFn", () => getCellValue<unknown, typeof column>(row, column), () => undefined);
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => interaction.onCellPointerDown(coord, event),

@@ -13,7 +13,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 
 ## Cell functions [#cell-functions]
 
-The cell functions `renderCell`, `Cell`, `Editor`, `accessorFn`, `cellClassName`, `getRowClassName`, `getCellClassName`, `renderMarker`, and `renderGroupLabel` report their first throw per grid too. A render throw stays in its cell, which shows `labels.grid.cellRenderError` or its built-in content until its value, row, or column changes. An `Editor` throw ends the edit and keeps the old value. A `readOnly` throw makes the cell read-only. It reports once per column. `enableCellErrorBoundary={false}` sends render throws to your error boundary. The server catches a function throw, not a component throw.
+The cell functions `renderCell`, `Cell`, `Editor`, `cellClassName`, `getRowClassName`, `getCellClassName`, `renderMarker`, and `renderGroupLabel` report their first throw per grid too. A render throw stays in its cell, which shows `labels.grid.cellRenderError` or its built-in content until its value, row, or column changes. An `Editor` throw ends the edit and keeps the old value. A `readOnly` throw makes the cell read-only. It reports once per column. An `accessorFn` reports once per function, and its cell stays empty. In a sort, filter, search, or group, its value reads as empty, and a filter on its column fails the row, also inside a `not` group. `enableCellErrorBoundary={false}` sends render throws to your error boundary. The server catches a function throw, not a component throw.
 
 ## Sort, filter, and write functions [#sort-filter-write]
 
