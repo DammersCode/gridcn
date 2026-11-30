@@ -1,4 +1,4 @@
-import type { AggregateReducer, PlanColumn } from "./column-map";
+import type { PlanColumn, ServerAggregateReducer } from "./column-map";
 import type { Operand } from "./operands";
 
 export type { Operand } from "./operands";
@@ -39,7 +39,7 @@ export type RowsPlan = {
   keyText?: readonly { column: PlanColumn; as: string }[] | undefined;
 };
 export type ValuesPlan = { kind: "values"; where: Predicate; column: PlanColumn; query: string };
-export type AggregatesPlan = { kind: "aggregates"; where: Predicate; columns: readonly { column: PlanColumn; reducer: AggregateReducer }[] };
+export type AggregatesPlan = { kind: "aggregates"; where: Predicate; columns: readonly { column: PlanColumn; reducer: ServerAggregateReducer }[] };
 /** One page of the child groups of one level; `where` holds the filters, the search, and the path equalities. */
 export type GroupsPlan = {
   kind: "groups";
@@ -50,7 +50,7 @@ export type GroupsPlan = {
   rowRange: { start: number; end: number };
   /** The top level also answers the row count of the whole result. */
   countRows: boolean;
-  aggregates: readonly { column: PlanColumn; reducer: AggregateReducer }[];
+  aggregates: readonly { column: PlanColumn; reducer: ServerAggregateReducer }[];
   /**
    * The keys of `column` become generated columns, each with one cell per aggregate. The parsed plan holds no `keys`;
    * `selectGroups` gets them in key order, each with the `test` that keeps its rows. `omitted` counts the generated columns cut past the cap.

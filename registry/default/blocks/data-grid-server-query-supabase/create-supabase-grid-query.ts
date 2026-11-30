@@ -1,6 +1,6 @@
 import {
   type AdapterCapabilities,
-  type AggregateReducer,
+  type ServerAggregateReducer,
   type ColumnMap,
   type GridQuery,
   QueryError,
@@ -60,7 +60,7 @@ export type GridFunctionPlan =
   /** The first `limit` keys of `level` in key order, each with the count of all keys as `total`; `values` generated columns per key. */
   | { kind: "pivotKeys"; where: Filter; level: GridFunctionKey; desc: boolean; limit: number; values: number }
   | { kind: "groupCount"; where: Filter; level: GridFunctionKey };
-type GridFunctionAggregate = { c: string; reducer: AggregateReducer; blank: boolean };
+type GridFunctionAggregate = { c: string; reducer: ServerAggregateReducer; blank: boolean };
 type GridFunctionKey = { c: string; blank: boolean };
 
 type Result = { data: unknown; error: { message?: unknown } | null; count?: number | null | undefined; status?: number | undefined };
@@ -169,7 +169,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
     return { data: await callFunction(plan(), signal, []) };
   };
   const key = (column: PlanColumn): GridFunctionKey => ({ c: column.field, blank: isTextual(column) });
-  const aggregatesOf = (list: readonly { column: PlanColumn; reducer: AggregateReducer }[]): GridFunctionAggregate[] =>
+  const aggregatesOf = (list: readonly { column: PlanColumn; reducer: ServerAggregateReducer }[]): GridFunctionAggregate[] =>
     list.map(({ column, reducer }) => ({ c: column.field, reducer, blank: blankText(column) }));
   const byIndex = (list: readonly { column: PlanColumn }[], values: unknown): Row => Object.fromEntries(list.map(({ column }, index) => [column.id, rowsOf(values)[index] ?? null]));
 
