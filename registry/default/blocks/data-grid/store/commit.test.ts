@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
-import { checkDevGuardrails, computeCellPatchBatch, computeDuplicateBatch, computeInsertRowsBatch, computeRowEditsBatch } from "./commit";
+import { checkDevGuardrails, computeCellPatchBatch, computeDeleteBatch, computeDuplicateBatch, computeInsertRowsBatch, computeRowEditsBatch, prevalidatePatches } from "./commit";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; age: number; locked: string };
 
@@ -117,6 +118,74 @@ describe("computeDuplicateBatch", () => {
     const batch = computeDuplicateBatch(s, [0, 2], new Map<number, unknown>([[0, undefined], [2, copy]]));
     expect(batch?.nextData.indexOf(copy)).toBe(3);
     expect(batch?.ops).toEqual([{ type: "insert", rowId: "3-copy", row: copy, index: 3 }]);
+  });
+});
+
+/** The splice builders these replaced: the batches must match them slot for slot, holes included. */
+function spliceDelete(data: readonly unknown[], indexes: readonly number[]): unknown[] {
+  const ascending = Array.from(new Set(indexes)).sort((a, b) => a - b);
+  const next = data.slice();
+  for (let i = ascending.length - 1; i >= 0; i--) next.splice(ascending[i]!, 1);
+  return next;
+}
+function spliceDuplicate(data: readonly unknown[], landing: readonly number[], copies: ReadonlyMap<number, unknown>): unknown[] {
+  const next = data.slice();
+  for (let i = landing.length - 1; i >= 0; i--) next.splice(landing[i]! + 1, 0, copies.get(landing[i]!));
+  return next;
+}
+
+describe("row batches in one pass", () => {
+  const seeded = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+
+  it("matches the splice result and the operations on random indexes with duplicates, holes, and out-of-range indexes", () => {
+    const random = seeded(7);
+    for (let round = 0; round < 50; round++) {
+      const length = Math.floor(random() * 40);
+      const data: (Row | undefined)[] = new Array(length);
+      for (let i = 0; i < length; i++) if (random() > 0.2) data[i] = { id: `r${i}`, name: "", age: i, locked: "" };
+      const indexes = Array.from({ length: Math.floor(random() * 20) }, () => Math.floor(random() * (length + 5)));
+      const s = fakeState({ data: data as Row[], duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+      const deleted = computeDeleteBatch(s, indexes);
+      if (indexes.length > 0) expect(deleted!.nextData).toStrictEqual(spliceDelete(data, indexes));
+      const copies = new Map<number, unknown>(indexes.filter(() => random() > 0.3).map((i) => [i, { id: `r${i}-copy` }]));
+      const landing = Array.from(new Set(indexes)).sort((a, b) => a - b).filter((i) => data[i] !== undefined && copies.get(i) !== undefined);
+      const duplicated = computeDuplicateBatch(s, indexes, copies);
+      if (indexes.length > 0) {
+        expect(duplicated!.nextData).toStrictEqual(spliceDuplicate(data, landing, copies));
+        expect(duplicated!.ops.map((op) => (op.type === "insert" ? duplicated!.nextData[op.index] : null))).toEqual(duplicated!.ops.map((op) => (op.type === "insert" ? op.row : null)));
+      }
+    }
+  });
+
+  it("deletes and duplicates every second row of 100k rows in linear time", () => {
+    const data = Array.from({ length: 100_000 }, (_, i) => ({ id: `r${i}`, name: "", age: i, locked: "" }));
+    const every2nd = Array.from({ length: 50_000 }, (_, i) => i * 2);
+    const s = fakeState({ data, duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+    const copies = new Map<number, unknown>(every2nd.map((i) => [i, { id: `r${i}-copy` }]));
+    const linearMs = bestMs(() => data.filter((_, i) => i % 2 === 1), 3);
+    const deleteMs = bestMs(() => computeDeleteBatch(s, every2nd), 3);
+    const duplicateMs = bestMs(() => computeDuplicateBatch(s, every2nd, copies), 3);
+    // The splice builders took 300 to 500 ms here, about 100 times a linear pass.
+    expect(deleteMs).toBeLessThan(budget({ floor: 60, cap: 250, k: 40, reference: linearMs }));
+    expect(duplicateMs).toBeLessThan(budget({ floor: 60, cap: 250, k: 40, reference: linearMs }));
+  });
+});
+
+describe("app-sized lists stay out of call arguments", () => {
+  it("inserts 500k rows, past the engine's argument limit", () => {
+    const added = Array.from({ length: 500_000 }, (_, i) => ({ id: `n${i}`, name: "", age: 0, locked: "" }));
+    const batch = computeInsertRowsBatch(fakeState(), 1, added);
+    expect(batch.nextData).toHaveLength(500_003);
+    expect((batch.nextData[500_001] as Row).id).toBe("2");
+  });
+
+  it("keeps 500k warn-mode failures of one batch", () => {
+    const data = Array.from({ length: 500_000 }, (_, i) => ({ id: `r${i}`, name: "", age: i, locked: "" }));
+    const warned = [{ id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: () => "bad" }] as unknown as typeof columns;
+    const s = fakeState({ data, columns: warned });
+    const patches = data.map((row) => ({ rowId: row.id, columnId: "name", value: "x" }));
+    const result = prevalidatePatches(s, patches, new Map(data.map((row, i) => [row.id, i])));
+    expect("then" in result ? null : result.warnings).toHaveLength(500_000);
   });
 });
 
