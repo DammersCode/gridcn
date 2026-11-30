@@ -481,7 +481,7 @@ export const OMITTED = [
   { file: `${B}/data-grid/store/data-write.ts`, line: 'callIsolated("a callback threw:", emit)', reason: "the text of a change callback that ran after the write; Callback timing and errors covers these callbacks" },
   { file: `${B}/data-grid/store/async-gate.ts`, line: "throw new TypeError(`[data-grid] ${message}`);", reason: "forwards the setValue and clearValue messages" },
   { file: `${B}/data-grid-server-query/row-scope.ts`, line: "throw new Error(\"rowScope: returned a promise; return the sc", reason: QUERY_LAYER },
-  { file: `${B}/data-grid-server-query/validate-change.ts`, line: "throw new Error(`nativeValue: returned a promise for \"${col", reason: QUERY_LAYER },
+  { file: `${B}/data-grid-server-query/parse-import-rows.ts`, line: "throw new Error(`nativeValue: returned a promise for \"${col", reason: QUERY_LAYER },
   { file: `${B}/data-grid/cell-types/safe-from-text.ts`, line: "throw new Error(message);", reason: "forwards the message that a cell type passes to rejectText" },
   { file: `${B}/data-grid-comments/comment-engine.ts`, line: "console.warn(`[data-grid-comments] ${message}`)", reason: "the prefix of every comments warning" },
   { file: `${B}/data-grid-comments/comment-engine.ts`, line: "warnOnce(emit.message, emit.message)", reason: FORWARD },

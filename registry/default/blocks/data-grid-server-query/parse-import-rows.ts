@@ -120,6 +120,18 @@ export function readCell(column: PlanColumn, value: unknown, limits: Limits, pat
   }
 }
 
+export type NativeValue = (column: PlanColumn, value: unknown) => unknown;
+
+/** `nativeValue` of an executor, refusing a promise: a driver's lazy thenable, such as a raw SQL fragment, is a valid value, and its `then` must not run. */
+export function syncNativeValue(nativeValue: NativeValue): NativeValue {
+  return (column, value) => {
+    const converted = nativeValue(column, value);
+    if (Object.prototype.toString.call(converted) !== "[object Promise]") return converted;
+    void Promise.prototype.then.call(converted, undefined, () => {});
+    throw new Error(`nativeValue: returned a promise for "${column.id}", so the change is refused; convert the value synchronously`);
+  };
+}
+
 /**
  * Reads the body of an import request, `{ rows: Record<string, unknown>[] }`, against the column map.
  * The bounds apply before any value is read: `maxImportRows` rows, only mapped columns that are not `serverOnly`,
@@ -127,6 +139,12 @@ export function readCell(column: PlanColumn, value: unknown, limits: Limits, pat
  * A value that does not fit its column kind is a refusal, not an error: the row stays out of `rows` and `rejected` names the cell.
  */
 export function parseImportRows(input: unknown, options: ParseImportRowsOptions): ParsedImportRows {
+  return readImportRows(input, options);
+}
+
+/** {@link parseImportRows} with the values of `rows` in the driver's form of the executor's `nativeValue`. */
+export function readImportRows(input: unknown, options: ParseImportRowsOptions, nativeValue?: NativeValue): ParsedImportRows {
+  const native = nativeValue && syncNativeValue(nativeValue);
   const limits = resolveLimits(options.limits);
   const { byId } = mapOf(options.columns);
   if (!isRecord(input) || !Array.isArray(input["rows"])) throw new QueryError("invalid-request", ["rows"]);
@@ -144,7 +162,7 @@ export function parseImportRows(input: unknown, options: ParseImportRowsOptions)
       if (!column || column.serverOnly) throw new QueryError("unknown-column", ["rows", rowIndex, key]);
       const cell = readCell(column, row[key], limits, ["rows", rowIndex, key]);
       // A plain assignment to `__proto__` sets the prototype instead of the mapped column's key.
-      if (cell.ok) Object.defineProperty(parsed, key, { value: cell.value, enumerable: true, writable: true, configurable: true });
+      if (cell.ok) Object.defineProperty(parsed, key, { value: native ? native(column, cell.value) : cell.value, enumerable: true, writable: true, configurable: true });
       else {
         refused = true;
         rejected.push({ rowIndex, columnId: key, code: cell.code, message: cell.message });

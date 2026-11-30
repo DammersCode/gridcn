@@ -2,7 +2,7 @@ import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
 import { QueryError } from "./errors";
 import { type QueryLimits, resolveLimits } from "./limits";
 import { decimalToString, holdsInstant, isIntType, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
-import { type CellRead, IMPORT_REFUSAL_MESSAGES, type ImportRefusalCode, readCell } from "./parse-import-rows";
+import { type CellRead, IMPORT_REFUSAL_MESSAGES, type ImportRefusalCode, readCell, syncNativeValue } from "./parse-import-rows";
 import { type Operand, type Predicate, combine, leaf } from "./plan";
 import { toSafeText } from "./safe-text";
 
@@ -162,15 +162,8 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
   const ops: unknown[] = input["ops"];
   if (ops.length > limits.maxChangeOps) throw new QueryError("limit-exceeded", ["ops"]);
   const scope = scopeEqualities(options.scope);
-  const { nativeValue } = options;
-  const native = (column: PlanColumn, value: unknown): unknown => {
-    const converted = nativeValue!(column, value);
-    // a native promise only: a driver's lazy thenable, such as a raw SQL fragment, is a valid value, and its then must not run
-    if (Object.prototype.toString.call(converted) !== "[object Promise]") return converted;
-    void Promise.prototype.then.call(converted, undefined, () => {});
-    throw new Error(`nativeValue: returned a promise for "${column.id}", so the change is refused; convert the value synchronously`);
-  };
-  const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, nativeValue ? native(column, value) : value);
+  const native = options.nativeValue && syncNativeValue(options.nativeValue);
+  const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, native ? native(column, value) : value);
   // By field: two ids may share one physical column, and an alias must not write the key or the scope.
   const fixedFields = new Set([key.field, ...scope.map((entry) => entry.column.field)]);
   const fixed = (column: PlanColumn) => fixedFields.has(column.field);
