@@ -65,8 +65,7 @@ An XLSX part has a cap of `maxDecompressedBytes` bytes after unpacking. Without 
 
 A file with an `.xlsx` or `.xls` name goes to the Excel parser. The parser then reads the bytes: a zip file reads as XLSX, and an OLE2 file (the container of Excel 97-2003 files) reads as XLS.
 
-- An XLSX cell comes in as the text that Excel shows, so a currency or a percentage follows its number format. A number without a format keeps 15 significant digits, so `0.1 + 0.2` comes in as `0.3`. A `date` column reads the stored date: `15/01/2024` becomes `2024-01-15`. A `dateTime` column reads the stored date and time.
-- A boolean comes in as `TRUE` or `FALSE`. An error cell comes in as its code, such as `#DIV/0!`.
+- An XLSX cell comes in as the text that Excel shows, so a currency or a percentage follows its number format. A number without a format keeps 15 significant digits, so `0.1 + 0.2` comes in as `0.3`. A `date` column reads the stored date: `15/01/2024` becomes `2024-01-15`.- A boolean comes in as `TRUE` or `FALSE`. An error cell comes in as its code, such as `#DIV/0!`.
 - An XLS cell has no number format. A date comes in as an ISO date such as `2024-01-15`, and a date with a time comes in as `2024-01-15 13:45:00`.
 
 `valueMode: "raw"` in `importDefaults` or `parseImportFile` reads the stored value of each cell. A number comes in as `String(n)`, a date as ISO 8601 (`2024-01-15`, or `2024-01-15T13:45:00.250` with a time), and a boolean as `true` or `false`. An XLSX error cell comes in empty. CSV files ignore `valueMode`. The default is `"formatted"`.
