@@ -1,5 +1,6 @@
 import { mapOf, type ColumnMap, type PlanColumn } from "./column-map";
 import { QueryError } from "./errors";
+import { isRecord } from "./safe-text";
 import { resolveLimits, type QueryLimits } from "./limits";
 import { decimalToString, exceedsDigits, holdsInstant, INT_RANGE, isIntType, isSubMillisecond, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
 
@@ -38,7 +39,6 @@ type Raw = Record<string, unknown>;
 type Limits = ReturnType<typeof resolveLimits>;
 export type CellRead = { ok: true; value: unknown } | { ok: false; code: ImportRefusalCode; message: string };
 
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
 const ok = (value: unknown): CellRead => ({ ok: true, value });
 const refuse = (code: ImportRefusalCode): CellRead => ({ ok: false, code, message: IMPORT_REFUSAL_MESSAGES[code] });
 const isBlank = (value: unknown): boolean => value === null || value === undefined;

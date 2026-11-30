@@ -4,7 +4,7 @@ import { type QueryLimits, resolveLimits } from "./limits";
 import { decimalToString, holdsInstant, isIntType, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
 import { type CellRead, IMPORT_REFUSAL_MESSAGES, type ImportRefusalCode, readCell, syncNativeValue } from "./parse-import-rows";
 import { type Operand, type Predicate, combine, leaf } from "./plan";
-import { toSafeText } from "./safe-text";
+import { isRecord, toSafeText } from "./safe-text";
 
 const WRITE_REFUSAL_MESSAGES = { ...IMPORT_REFUSAL_MESSAGES, "not-writable": "Not writable", "not-found": "Not found" } as const;
 // The grid refuses every row of a save answer that lists more rejections than this.
@@ -76,7 +76,6 @@ export type ValidateChangeOptions = {
 type Raw = Record<string, unknown>;
 type Limits = ReturnType<typeof resolveLimits>;
 
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
 const refusal = (rowId: string, code: WriteRefusalCode, columnId?: string): WriteRefusal =>
   columnId === undefined ? { rowId, code, message: WRITE_REFUSAL_MESSAGES[code] } : { rowId, columnId, code, message: WRITE_REFUSAL_MESSAGES[code] };
 // A plain assignment of `__proto__` sets the prototype instead of a key.

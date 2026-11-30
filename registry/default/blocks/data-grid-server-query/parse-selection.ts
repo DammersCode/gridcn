@@ -1,6 +1,7 @@
 import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
 import type { AdapterCapabilities } from "./create-grid-query";
 import { QueryError } from "./errors";
+import { isRecord } from "./safe-text";
 import { type QueryLimits, type ResolvedLimits, resolveLimits } from "./limits";
 import { parseQuery } from "./parse-query";
 import { FALSE, type Operand, type RowsPlan, combine, leaf } from "./plan";
@@ -24,7 +25,6 @@ export type ParseSelectionOptions = {
 
 type Raw = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
 // Grouping keys never change which rows match, so only these spec fields reach the parser.
 const SPEC_FIELDS = ["sorts", "filters", "filterJoin", "searchText"] as const;
 /**
