@@ -9,6 +9,7 @@ import { useDataGridStoreApi, type DataGridStoreState } from "./store";
 import { textCellType } from "./cell-types/cell-types";
 import type { CellType } from "./types";
 import { isColumnReadOnly } from "./store/compute";
+import { detailRows } from "./detail-rows";
 
 type Row = { id: string; name: string; n: number };
 const FALLBACK = "Could not show this value.";
@@ -137,6 +138,33 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r0", "n")?.textContent).toBe("v1");
   });
 
+  describe("a render function with its own state", () => {
+    let setText = (_text: string): void => {};
+    const withState = (ctx: { rowId: string }) => {
+      const [text, set] = useState("v");
+      if (ctx.rowId === "r0") setText = set;
+      return `${text}${ctx.rowId}`;
+    };
+
+    it("renders a renderCell again when its state changes", () => {
+      const grid = mount(columnsWith({ renderCell: withState }));
+      act(() => setText("w"));
+      expect(grid.cell("r0", "n")?.textContent).toBe("wr0");
+    });
+
+    it("renders a renderMarker again when its state changes", () => {
+      const grid = mount(columnsWith({}), { provider: { rowMarkers: "number" }, root: { renderMarker: withState } });
+      act(() => setText("w"));
+      expect(grid.container.querySelector("[data-grid-marker-cell]")?.textContent).toBe("wr0");
+    });
+
+    it("renders a renderDetail again when its state changes", () => {
+      const grid = mount(columnsWith({}), { provider: { detail: detailRows, renderDetail: (ctx: { rowId: string }) => <b data-testid="detail">{withState(ctx)}</b>, defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] } } });
+      act(() => setText("w"));
+      expect(grid.container.querySelector('[data-testid="detail"]')?.textContent).toBe("wr0");
+    });
+  });
+
   it("keeps the grid when renderCell throws after it calls fewer hooks than before", () => {
     const grid = mount(columnsWith({ renderCell: ({ value }) => {
       if (value === 99) throw boom;
@@ -182,6 +210,20 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r0", "name")?.textContent).toBe("N0");
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it.each<[string, () => ReturnType<typeof mount>]>([
+    ["renderCell", () => mount(columnsWith({ renderCell: throwOn99 }))],
+    ["a cell type's Cell", () => mount(columnsWith({ type: "boom" }), { cellTypes: { boom: { ...textCellType, Cell: ({ value }: { value: unknown }) => (value === 99 ? <Throws /> : String(value)) } as unknown as CellType } })],
+  ])("mounts the Editor of a cell whose %s threw, and shows the label again after a cancel", (_name, mountGrid) => {
+    const grid = mountGrid();
+    grid.write("r1", "n", 99);
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
+    act(() => grid.api().actions.startEditing({ rowId: "r1", columnId: "n" }));
+    expect(grid.cell("r1", "n")?.querySelector("input")).not.toBeNull();
+    act(() => grid.api().actions.cancelEditing());
+    expect(grid.cell("r1", "n")?.querySelector("input")).toBeNull();
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
   });
 
   it("stays clean under StrictMode", async () => {

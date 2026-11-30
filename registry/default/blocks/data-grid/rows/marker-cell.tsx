@@ -47,6 +47,8 @@ type CustomMarkerProps = { renderMarker: MarkerCellRenderer; ctx: Omit<MarkerCel
 
 /** The `renderMarker` content as its own component, after the built-in drag handle unless the renderer reads `reorderHandleProps`. */
 function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): ReactNode {
+  // the compiler would cache the renderMarker call on its inputs and skip the hooks inside it on a state change
+  "use no memo";
   const handleRead = { current: false };
   const markerCtx = { ...ctx } as MarkerCellRenderCtx;
   Object.defineProperty(markerCtx, "reorderHandleProps", {
