@@ -77,7 +77,7 @@ export function RedoHint() {
 }
 ```
 
-The labels are `["⌘", "⇧", "Z"]` on macOS and `["Ctrl", "Shift", "Z"]` elsewhere. `ctrl` always renders as `Ctrl`. `BindingChips` follows the same rule. `formatShortcut(binding, isMac)` returns the labels for a platform that you choose, and `isMacPlatform()` reports the platform check.
+The labels are `["⌘", "⇧", "Z"]` on macOS and `["Ctrl", "Shift", "Z"]` elsewhere. `ctrl` always renders as `Ctrl`. `BindingChips` follows the same rule. Inside a grid, `labels.keybindings.keys` names the keys, such as `Strg` for `Ctrl`. `formatShortcut(binding, isMac, keys)` returns the labels for a platform and key names that you choose, and `isMacPlatform()` reports the platform check.
 
 ## Remapping [#remapping]
 

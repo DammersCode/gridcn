@@ -33,8 +33,8 @@ export function newlyFailedTreeLabel(state: DataGridStoreState, prev: DataGridSt
     return seen !== undefined && seen !== failureAt(tree, row);
   });
   if (labels.length === 0) return undefined;
-  const names = labels.slice(0, MAX_ANNOUNCED_NAMES).map((row) => treeRowLabel(state, state.data[row])).join(", ");
-  return labels.length > MAX_ANNOUNCED_NAMES ? `${names} ${state.labels.io.checkAndMore(labels.length - MAX_ANNOUNCED_NAMES)}` : names;
+  const names = new Intl.ListFormat(state.locale, { type: "unit", style: "short" }).format(labels.slice(0, MAX_ANNOUNCED_NAMES).map((row) => treeRowLabel(state, state.data[row])));
+  return labels.length > MAX_ANNOUNCED_NAMES ? state.labels.grouping.loadFailedMore(names, labels.length - MAX_ANNOUNCED_NAMES) : names;
 }
 
 const MAX_ANNOUNCED_NAMES = 3;

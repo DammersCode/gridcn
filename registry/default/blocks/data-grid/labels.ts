@@ -201,6 +201,8 @@ export type DataGridKeybindingsLabels = {
   nativePaste: string;
   /** Per-`GridAction` row label shown in the dialog; consumer-added actions absent here fall back to a humanized action name. */
   actions: Partial<Record<GridAction | (string & {}), string>>;
+  /** Shown key names by their English name, for the shortcut dialog, the context menu, and the clipboard hints: `Ctrl`, `Shift`, `Alt`, `Space`, `Enter`, `Escape`, `Backspace`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, or any other key of a binding. A missing key shows its English name; the macOS glyphs and the arrows stay. */
+  keys: Partial<Record<string, string>>;
 };
 
 /** Row-grouping strings: the group row and tree parent toggle, the menu items, and the announcements. */
@@ -217,6 +219,8 @@ export type DataGridGroupingLabels = {
   collapseAll: string;
   /** Announcement when the rows of a server group or the children of a server tree parent fail to load; `label` names the group or the parent. */
   loadFailed: (label: string) => string;
+  /** The `label` of `loadFailed` when more than three parents failed at once: `names` lists the first three in the grid `locale`, `count` is the rest. */
+  loadFailedMore: (names: string, count: number) => string;
   /** Accessible name of the toggle on a server tree parent whose children failed to load; pressing it asks again. */
   retryLoad: (label: string) => string;
   /** Description of the disabled toggle of a tree parent that a filter or search holds open. */

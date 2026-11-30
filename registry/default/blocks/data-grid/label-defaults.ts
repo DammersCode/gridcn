@@ -152,6 +152,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       nativeCopy: "Copy",
       nativeCut: "Cut",
       nativePaste: "Paste",
+      keys: {},
       actions: {
         moveUp: "Move up",
         moveDown: "Move down",
@@ -243,6 +244,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       expandedUncounted: (label) => `${label} expanded`,
       collapsed: (label) => `${label} collapsed`,
       loadFailed: (label) => `${label} failed to load`,
+      loadFailedMore: (names, count) => `${names} and ${fmt(count)} more`,
       retryLoad: (label) => `Retry loading ${label}`,
       heldOpen: "A filter or search holds this row open. Clear it to close the row.",
       tooManyOpen: "Too many rows to open.",
