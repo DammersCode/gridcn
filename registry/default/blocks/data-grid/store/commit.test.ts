@@ -181,7 +181,7 @@ describe("app-sized lists stay out of call arguments", () => {
 
   it("keeps 500k warn-mode failures of one batch", () => {
     const data = Array.from({ length: 500_000 }, (_, i) => ({ id: `r${i}`, name: "", age: i, locked: "" }));
-    const warned = [{ id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: () => "bad" }] as unknown as typeof columns;
+    const warned = [{ id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: () => "bad" }] as unknown as DataGridStoreState["columns"];
     const s = fakeState({ data, columns: warned });
     const patches = data.map((row) => ({ rowId: row.id, columnId: "name", value: "x" }));
     const result = prevalidatePatches(s, patches, new Map(data.map((row, i) => [row.id, i])));
