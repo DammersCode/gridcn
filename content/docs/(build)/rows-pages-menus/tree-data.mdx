@@ -33,7 +33,7 @@ const getRowId = (row: Employee) => row.id;
 const getParentId = (row: Employee) => row.managerId;
 export function OrgChart() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Employees"
       defaultData={rows}
       columns={columns}
       getRowId={getRowId}
@@ -81,7 +81,7 @@ A filter keeps each matching row and its parents. While a filter is active, thes
 
 Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, the clipboard, and the fill handle work on the rows in view only.
 
-`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. With the parent `ctx.parentId`, a row from `createRow` lands next to its anchor row and its subtree. With `ctx.anchorRowId`, it lands as the first child.
+`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. A new row whose parent id is `ctx.parentId` lands after the anchor and its subtree. One whose parent id is `ctx.anchorRowId` lands as its first child.
 
 ### Search a tree [#search]
 

@@ -100,17 +100,14 @@ import { DataGrid, defineColumns, type CustomFilterOperator } from "@/components
 type Order = { id: string; city: string };
 
 const regionOf: Record<string, string> = { Berlin: "north", Hamburg: "north", Munich: "south" };
-
 const inRegion: CustomFilterOperator = {
   id: "inRegion", label: "is in region", input: "single",
   match: (text, filter) => regionOf[text] === filter.value,
 };
 
 const columns = defineColumns<Order>()([
-  {
-    id: "city", header: "City", accessorKey: "city",
-    filter: { operators: ["contains", inRegion] },
-  },
+  { id: "city", header: "City", accessorKey: "city",
+    filter: { operators: ["contains", inRegion] } },
 ]);
 
 export function Orders({ orders }: { orders: Order[] }) {

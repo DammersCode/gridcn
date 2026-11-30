@@ -42,6 +42,7 @@ function renderDetail({ row }: { row: Order }) {
 export function Orders({ orders }: { orders: Order[] }) {
   return (
     <DataGrid
+      aria-label="Orders"
       className="h-150"
       defaultData={orders}
       columns={columns}
