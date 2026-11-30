@@ -95,13 +95,16 @@ A column can list its own operators next to the built-in ones. List an object wi
 This column registers one operator:
 
 ```tsx
-import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { DataGrid, defineColumns, type CustomFilterOperator } from "@/components/data-grid/data-grid";
 
 type Order = { id: string; city: string };
 
-const inRegion = {
+const regionOf: Record<string, string> = { Berlin: "north", Hamburg: "north", Munich: "south" };
+
+const inRegion: CustomFilterOperator = {
   id: "inRegion", label: "is in region", input: "single",
-} as const;
+  match: (text, filter) => regionOf[text] === filter.value,
+};
 
 const columns = defineColumns<Order>()([
   {
@@ -111,7 +114,7 @@ const columns = defineColumns<Order>()([
 ]);
 
 export function Orders({ orders }: { orders: Order[] }) {
-  return <DataGrid data={orders} columns={columns} />;
+  return <DataGrid aria-label="Orders" defaultData={orders} columns={columns} />;
 }
 ```
 
