@@ -32,7 +32,7 @@ function make(props: Partial<InternalSyncProps> = {}) {
   return { state, actions: state().actions, ids };
 }
 
-const grouped = (props: Partial<InternalSyncProps> = {}) => make({ tree: treeData, getParentId: undefined, defaultGroupBy: ["region", "team"], ...props });
+const grouped = (props: Partial<InternalSyncProps> = {}) => make({ getParentId: undefined, defaultGroupBy: ["region", "team"], ...props });
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -126,7 +126,7 @@ describe("expandToDepth on groups", () => {
 
 describe("expandToDepth under a pivot", () => {
   it("opens and closes the group rows and keeps the pivot", () => {
-    const { state, actions } = make({ tree: treeData, getParentId: undefined, defaultGroupBy: ["region", "team"], defaultPivot: { columnIds: ["name"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
+    const { state, actions } = make({ getParentId: undefined, defaultGroupBy: ["region", "team"], defaultPivot: { columnIds: ["name"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
     expect(state().viewIndex).toHaveLength(2);
     actions.expandToDepth(1);
     expect(state().pivotColumnIds).toEqual(["name"]);

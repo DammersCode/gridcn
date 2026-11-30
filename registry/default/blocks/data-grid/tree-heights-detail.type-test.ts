@@ -103,6 +103,14 @@ export function featureTypesHaveNames(api: DataGridApi<Row>) {
   const tree: DataGridTreeFeature = treeData;
   const detail: DataGridDetailFeature = detailRows;
   DataGrid({ data: rows, columns, tree, detail });
+  // @ts-expect-error the feature types are opaque, so no engine member is public
+  void treeData.computeTreeView;
+  // @ts-expect-error the feature types are opaque, so no engine member is public
+  void detailRows.Row;
+  // @ts-expect-error a detail feature is no tree feature
+  DataGrid({ data: rows, columns, tree: detailRows });
+  // @ts-expect-error an object literal is no tree feature
+  DataGrid({ data: rows, columns, tree: {} });
   // @ts-expect-error the plugin read state hides the tree engine
   void api.store.getState().tree;
   // @ts-expect-error the plugin read state hides the detail engine

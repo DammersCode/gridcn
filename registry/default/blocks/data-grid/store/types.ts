@@ -10,7 +10,7 @@ import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
-import type { DataGridDetailFeature, DataGridTreeFeature } from "./feature-slots";
+import type { DataGridDetailFeature, DataGridTreeFeature, DetailFeature, TreeFeature } from "./feature-slots";
 import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
@@ -556,7 +556,7 @@ export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-c
 // useDataGridVisibleColumns/useDataGridAllColumns return, so a consumer building custom column UI can
 // call those same fields without a cast either.
 /** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. */
-export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId"> & { getRowId: (row: unknown, index: number) => string };
+export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail"> & { getRowId: (row: unknown, index: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined };
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**

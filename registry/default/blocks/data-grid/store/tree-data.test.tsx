@@ -398,11 +398,11 @@ describe("a getParentId that throws", () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const base = { defaultData: seed(), columns, getRowId: (row: Row) => row.id, defaultExpanded: EXPANDED } as unknown as InternalSyncProps;
-    const store = createDataGridStore({ ...base, tree: treeData, getParentId: throwsFor("a2") } as InternalSyncProps);
+    const store = createDataGridStore({ ...base, tree: treeData, getParentId: throwsFor("a2") } as unknown as InternalSyncProps);
     const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
     expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
     expect(viewPositionAt(store.getState(), 3)?.level).toBe(1);
-    act(() => getInternalActions(store)._syncProps({ ...base, tree: treeData, getParentId: throwsFor("b1") } as InternalSyncProps));
+    act(() => getInternalActions(store)._syncProps({ ...base, tree: treeData, getParentId: throwsFor("b1") } as unknown as InternalSyncProps));
     act(() => store.getState().actions.commitCellValue({ rowId: "b1", columnId: "name" }, "Blueberry"));
     expect(viewPositionAt(store.getState(), ids().indexOf("b1"))?.level).toBe(1);
     await Promise.resolve();

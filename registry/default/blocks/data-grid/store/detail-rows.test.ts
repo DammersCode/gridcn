@@ -81,8 +81,8 @@ describe("detail rows in the store", () => {
     const grid = makeStore({ detail: detailRows, renderDetail: undefined, detailHeight: 70, defaultDetailExpanded: open("r1") });
     expect(grid.state().rowGeometry.uniform).not.toBeNull();
     expect(grid.state().detailExpanded).toEqual(open("r1"));
-    const config = { columns, getRowId: (row: Row) => row.id, detailHeight: 70 } as unknown as InternalSyncProps;
-    grid.actions()._syncConfig({ ...config, detail: detailRows, renderDetail: () => null });
+    const config = { columns, getRowId: (row: Row) => row.id, detailHeight: 70, detail: detailRows } as unknown as InternalSyncProps;
+    grid.actions()._syncConfig({ ...config, renderDetail: () => null });
     expect(detailsOf(grid.state())).toEqual([0, 70, 0, 0, 0, 0]);
     grid.actions()._syncConfig(config);
     expect(grid.state().rowGeometry.uniform).not.toBeNull();
