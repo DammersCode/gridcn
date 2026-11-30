@@ -106,6 +106,27 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.querySelector('[data-column-id="email"]')).toBeNull());
   });
 
+  it("widens a flex column from its shown width", async () => {
+    const flexColumns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100, flex: 1 }] as const);
+    await render(
+      <div style={{ width: 400 }}>
+        <DataGridProvider data={makeRows()} columns={flexColumns} getRowId={(r) => r.id}>
+          <DataGridRoot className="h-75" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </div>,
+    );
+    const header = () => document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="name"]')!;
+    await vi.waitFor(() => expect(header().getBoundingClientRect().width).toBeGreaterThan(200));
+    const shown = header().getBoundingClientRect().width;
+    await userEvent.click(header().querySelector<HTMLElement>(gridAttrSelector("headerMenuTrigger"))!);
+    await vi.waitFor(() => expect(menuItem("Widen column")).toBeTruthy());
+    menuItem("Widen column")!.click();
+    await vi.waitFor(() => expect(header().getBoundingClientRect().width).toBeGreaterThan(shown));
+  });
+
   it("reuses the same items as the header context menu (Sort/Pin/Hide/Autosize)", async () => {
     await renderGrid();
     await vi.waitFor(() => expect(document.querySelector('[data-column-id="name"]')).toBeTruthy());
