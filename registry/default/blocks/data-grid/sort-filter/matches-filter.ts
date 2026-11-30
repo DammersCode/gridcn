@@ -1,6 +1,6 @@
 import type { BuiltInFilterOperator, FilterSpec } from "../types";
 import { defaultCompareText } from "./default-compare-text";
-import { reportOnce } from "../store/write-ack";
+import { reportColumnOnce } from "../store/write-ack";
 
 function parseNumber(text: string): number | null {
   if (text.trim() === "") return null;
@@ -16,6 +16,8 @@ export type FilterMatcherOptions = {
   custom?: ((text: string, filter: FilterSpec) => boolean) | undefined;
   /** Respects letter case in the text and set operators. Default `false`: `"bonn"` equals `"Bonn"`. */
   matchCase?: boolean | undefined;
+  /** The grid a throw of `compare` or `custom` reports once for, per column; without it, once per function. */
+  errorScope?: object | undefined;
 };
 
 const lowerCase = (text: string) => text.toLowerCase();
@@ -45,33 +47,33 @@ export function isBuiltInOperator(operator: string): boolean {
 }
 
 /** The column comparator's order, or `undefined` when it throws or returns NaN. */
-function customOrder(compare: FilterMatcherOptions["compare"], text: string, bound: string): number | undefined {
+function customOrder(text: string, bound: string, columnId: string, { compare, errorScope }: FilterMatcherOptions): number | undefined {
   if (!compare) return undefined;
   try {
     const order = compare(text, bound);
     return Number.isNaN(order) ? undefined : order;
   } catch (error) {
-    reportOnce(compare, "filter.compare", error);
+    reportColumnOnce(errorScope, compare, columnId, "filter.compare", error);
     return undefined;
   }
 }
 
 /** A custom operator's test: a throw fails the row; without an evaluator every row passes. */
-function customOperatorTest(filter: FilterSpec, custom: FilterMatcherOptions["custom"]): (text: string) => boolean {
+function customOperatorTest(filter: FilterSpec, { custom, errorScope }: FilterMatcherOptions): (text: string) => boolean {
   if (!custom) return () => true;
   return (text) => {
     try {
       return custom(text, filter);
     } catch (error) {
-      reportOnce(custom, "filter.match", error);
+      reportColumnOnce(errorScope, custom, filter.columnId, "filter.match", error);
       return false;
     }
   };
 }
 
 /** Compares `text` against `bound` numerically when both parse as numbers, else via `defaultCompareText`. */
-function compareTextTo(text: string, bound: string, compare?: FilterMatcherOptions["compare"]): number {
-  const custom = customOrder(compare, text, bound);
+function compareTextTo(text: string, bound: string, columnId: string, options: FilterMatcherOptions): number {
+  const custom = customOrder(text, bound, columnId, options);
   if (custom !== undefined) return custom;
   const a = parseNumber(text);
   const b = parseNumber(bound);
@@ -99,7 +101,7 @@ function stringChoices(filter: FilterSpec): string[] {
  */
 export function matchesFilter(text: string, filter: FilterSpec, options: FilterMatcherOptions = {}): boolean {
   const op = filter.operator;
-  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options.custom)(text);
+  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options)(text);
   const fold = options.matchCase ? sameCase : lowerCase;
   if (op === "empty") return text === "";
   if (op === "notEmpty") return text !== "";
@@ -119,8 +121,8 @@ export function matchesFilter(text: string, filter: FilterSpec, options: FilterM
     // Excel/AG Grid semantics: blank cells never satisfy a comparison filter.
     if (text === "") return false;
     const [min = "", max = ""] = Array.isArray(filter.value) ? filter.value : ["", ""];
-    if (min !== "" && compareTextTo(text, min, options.compare) < 0) return false;
-    if (max !== "" && compareTextTo(text, max, options.compare) > 0) return false;
+    if (min !== "" && compareTextTo(text, min, filter.columnId, options) < 0) return false;
+    if (max !== "" && compareTextTo(text, max, filter.columnId, options) > 0) return false;
     return true;
   }
 
@@ -147,7 +149,7 @@ export function matchesFilter(text: string, filter: FilterSpec, options: FilterM
     case "lte": {
       // Excel/AG Grid semantics: blank cells never satisfy a comparison filter.
       if (text === "") return false;
-      const cmp = compareTextTo(text, value, options.compare);
+      const cmp = compareTextTo(text, value, filter.columnId, options);
       if (op === "gt") return cmp > 0;
       if (op === "gte") return cmp >= 0;
       if (op === "lt") return cmp < 0;
@@ -166,8 +168,8 @@ function parseBound(raw: string): ParsedBound {
 }
 
 /** Compares `text` against a {@link ParsedBound}: numeric if `text` also parses, else falls back to `defaultCompareText`. */
-function compareTextToParsedBound(text: string, bound: ParsedBound, compare?: FilterMatcherOptions["compare"]): number {
-  const custom = customOrder(compare, text, bound.raw);
+function compareTextToParsedBound(text: string, bound: ParsedBound, columnId: string, options: FilterMatcherOptions): number {
+  const custom = customOrder(text, bound.raw, columnId, options);
   if (custom !== undefined) return custom;
   if (bound.num !== null) {
     const a = parseNumber(text);
@@ -186,8 +188,7 @@ function compareTextToParsedBound(text: string, bound: ParsedBound, compare?: Fi
  */
 export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOptions = {}): (text: string) => boolean {
   const op = filter.operator;
-  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options.custom);
-  const { compare } = options;
+  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options);
   const fold = options.matchCase ? sameCase : lowerCase;
   if (op === "empty") return (text) => text === "";
   if (op === "notEmpty") return (text) => text !== "";
@@ -208,8 +209,8 @@ export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOp
     const max = maxRaw !== "" ? parseBound(maxRaw) : null;
     return (text) => {
       if (text === "") return false;
-      if (min && compareTextToParsedBound(text, min, compare) < 0) return false;
-      if (max && compareTextToParsedBound(text, max, compare) > 0) return false;
+      if (min && compareTextToParsedBound(text, min, filter.columnId, options) < 0) return false;
+      if (max && compareTextToParsedBound(text, max, filter.columnId, options) > 0) return false;
       return true;
     };
   }
@@ -248,7 +249,7 @@ export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOp
       const bound = parseBound(value);
       return (text) => {
         if (text === "") return false;
-        const cmp = compareTextToParsedBound(text, bound, compare);
+        const cmp = compareTextToParsedBound(text, bound, filter.columnId, options);
         if (op === "gt") return cmp > 0;
         if (op === "gte") return cmp >= 0;
         if (op === "lt") return cmp < 0;

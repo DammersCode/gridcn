@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cellTypes } from "../cell-types/cell-types";
-import { buildViewIndex, makeFilterPredicate } from "../sort-filter";
+import { buildViewIndex, makeFilterPredicate, updateViewIndex } from "../sort-filter";
 import type { CellType, FilterNode } from "../types";
 import { textAccessorFor } from "./text-accessor";
 
@@ -48,5 +48,23 @@ describe("an accessorFn that throws in the view", () => {
 
   it("finds no search hit in the row", () => {
     expect(buildViewIndex(rows.length, accessorOf(), { sorts: [], filters: [], search: "v", searchColumnIds: ["calc"] })).toEqual([2]);
+  });
+
+  it("fails the row whatever else read it, so the rebuild and the incremental path agree", () => {
+    type Row = { id: string; name: string };
+    const columns = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return ""; } },
+    ];
+    const opts = {
+      sorts: [{ columnId: "calc", direction: "asc" as const }],
+      filters: [{ join: "or" as const, filters: [{ columnId: "name", operator: "contains" as const, value: "N1" }, { columnId: "calc", operator: "equals" as const, value: "9" }] }],
+    };
+    const before: Row[] = [{ id: "r1", name: "N1" }, { id: "r2", name: "N1" }];
+    const rebuilt = buildViewIndex(before.length, textAccessorFor(columns as never, before), opts);
+    expect(rebuilt).toEqual([1]);
+    const after: Row[] = [{ id: "r1", name: "N1b" }, before[1]!];
+    const incremental = updateViewIndex(rebuilt, [0], textAccessorFor(columns as never, after), opts).viewIndex;
+    expect(incremental).toEqual(buildViewIndex(after.length, textAccessorFor(columns as never, after), opts));
   });
 });

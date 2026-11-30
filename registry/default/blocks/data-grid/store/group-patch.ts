@@ -32,7 +32,7 @@ export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknow
   if (layout.pivot) {
     if (!layout.pivot.values.some((value) => writtenIds.has(value.columnId))) return {};
     const touched = touchedRows ?? rowsOf(s, nextData, written);
-    const replaced = refreshPivotCells(layout.tree as GroupTree, layout.pivot, touched, textAccessorFor(s.columns, nextData, s.cellTypes));
+    const replaced = refreshPivotCells(layout.tree as GroupTree, layout.pivot, touched, textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite));
     if (replaced.size === 0) return {};
     const next = { ...layout, rows: layout.rows.map((node) => replaced.get(node.id) ?? node) };
     registerGroupLayout(s.viewIndex, next);
@@ -40,7 +40,7 @@ export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknow
     return { groupLayout: next };
   }
   if (!aggregateSpecs(s.columns).some((spec) => writtenIds.has(spec.columnId))) return {};
-  const accessor = textAccessorFor(s.columns, nextData, s.cellTypes);
+  const accessor = textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite);
   const replaced = refreshGroupAggregates(layout.tree as GroupTree, touchedRows, { accessor, aggregates: aggregateSpecs(s.columns), rowAt: (row) => nextData[row], onReducerError: reducerErrorReporter(warnerOf(s.dataWrite)) });
   const next = { ...layout, rows: layout.rows.map((node) => replaced.get(node.id) ?? node) };
   registerGroupLayout(s.viewIndex, next);
@@ -72,7 +72,7 @@ export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly un
   // A pending rebuild may move rows that the buckets still hold.
   if (!layout || !pivot || !tree || nextData.length <= s.data.length || s.viewStale || (s.dataWrite.deferredRows?.size ?? 0) > 0) return null;
   for (let row = 0; row < s.data.length; row++) if (nextData[row] !== s.data[row]) return null;
-  const accessor = textAccessorFor(s.columns, nextData, s.cellTypes);
+  const accessor = textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite);
   const keep = filters.length === 0 ? null : makeFilterPredicate(accessor, filters);
   const valueCount = pivot.values.length;
   const held = new Set<string>();

@@ -3,7 +3,6 @@ import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from ".
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
-import { reportOnce } from "../store/write-ack";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -34,7 +33,7 @@ export type CellAccessor = {
    * without it sorts through `compare`.
    */
   sortKeys?(columnId: string): SortKeyReader | undefined;
-  /** The column's `filter.match` predicate for `operator`, if one evaluates it. */
+  /** The column's `filter.match` predicate for `operator`, if one evaluates it; a throw of `filter.match` must fail the row inside it. */
   filterMatch?(columnId: string, operator: FilterSpec["operator"]): ((value: unknown, filter: FilterSpec) => boolean) | undefined;
   /** The column's `filter.compare`, ordering text against a filter bound. */
   filterCompare?(columnId: string): ((text: string, bound: string) => number) | undefined;
@@ -42,21 +41,26 @@ export type CellAccessor = {
   filterMatchCase?(columnId: string): boolean;
   /** The `match` of the custom operator `operator` registered on the column, if any. */
   customFilterMatch?(columnId: string, operator: string): ((text: string, filter: FilterSpec) => boolean) | undefined;
-  /** The rows whose value in `columnId` could not be read so far, such as a throwing `accessorFn`; a filter on the column fails them. */
-  readFailures?(columnId: string): ReadonlySet<number> | undefined;
+  /** Reads a row's value in `columnId` and tells whether the read threw, such as a throwing `accessorFn`; `undefined` for a column whose read cannot throw. */
+  readThrows?(columnId: string): ((rowIndex: number) => boolean) | undefined;
+  /** The grid a throwing column function reports once for, per column; without it, once per function. */
+  errorScope?: object | undefined;
 };
 
-/** The column ids that `filters` read. */
-export function filterColumnIds(filters: readonly FilterNode[]): string[] {
-  const ids = new Set<string>();
-  forEachFilterSpec(filters, (spec) => ids.add(spec.columnId));
-  return [...ids];
-}
-
-/** Whether a filter column of `row` failed to read; such a row fails the filters, also under `not`, so it never widens a filtered scope. */
-export function readFailed(accessor: CellAccessor, columnIds: readonly string[], row: number): boolean {
-  for (const columnId of columnIds) if (accessor.readFailures?.(columnId)?.has(row)) return true;
-  return false;
+/**
+ * The read checks of the filter columns whose read can throw. A row whose read throws in a filter column
+ * fails the filters, also under `not` and whatever the filter tests read, so it never widens a filtered scope.
+ */
+export function readThrowChecks(accessor: CellAccessor, filters: readonly FilterNode[]): ((row: number) => boolean)[] {
+  if (!accessor.readThrows) return [];
+  const columnIds = new Set<string>();
+  forEachFilterSpec(filters, (spec) => columnIds.add(spec.columnId));
+  const checks: ((row: number) => boolean)[] = [];
+  for (const columnId of columnIds) {
+    const check = accessor.readThrows(columnId);
+    if (check) checks.push(check);
+  }
+  return checks;
 }
 
 const MAX_WARNED_OPERATORS = 100;
@@ -71,17 +75,7 @@ const warnedUnwiredOperators = new Set<string>();
 export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row: number) => boolean {
   const custom = accessor.filterMatch?.(filter.columnId, filter.operator);
   const getValue = accessor.getValue;
-  if (custom && getValue && isBuiltInOperator(filter.operator)) {
-    // a thrown predicate fails the row rather than the view build
-    return (row: number) => {
-      try {
-        return custom(getValue(row, filter.columnId), filter);
-      } catch (error) {
-        reportOnce(custom, "filter.match", error);
-        return false;
-      }
-    };
-  }
+  if (custom && getValue && isBuiltInOperator(filter.operator)) return (row: number) => custom(getValue(row, filter.columnId), filter);
   const compare = accessor.filterCompare?.(filter.columnId);
   const customMatch = accessor.customFilterMatch?.(filter.columnId, filter.operator);
   if (!customMatch && !isBuiltInOperator(filter.operator) && process.env.NODE_ENV !== "production") {
@@ -93,7 +87,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
       );
     }
   }
-  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId) });
+  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope });
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
   if (numberTest) {
     return (row: number) => {
@@ -163,8 +157,8 @@ export function buildViewIndex(
       const test = makeFilterNodeTest(accessor, node);
       indices = indices.filter((row) => test(row));
     }
-    const columnIds = filterColumnIds(filters);
-    if (columnIds.some((columnId) => accessor.readFailures?.(columnId)?.size)) indices = indices.filter((row) => !readFailed(accessor, columnIds, row));
+    const readThrows = readThrowChecks(accessor, filters);
+    if (readThrows.length > 0) indices = indices.filter((row) => !readThrows.some((check) => check(row)));
   }
 
   const search = opts.search?.trim();

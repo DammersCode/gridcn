@@ -5,8 +5,6 @@ import type { DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 function hasHole(data: readonly unknown[]): boolean {
-  // drops the loop from a production build, where no call remains but the function stays
-  if (process.env.NODE_ENV === "production") return false;
   for (let i = 0; i < data.length; i++) if (data[i] === undefined) return true;
   return false;
 }

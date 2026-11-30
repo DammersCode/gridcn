@@ -71,7 +71,7 @@ const BROWSER_HEIGHT_LIMIT_WARN_PX = 17_800_000;
 const CHROMIUM_HEIGHT_LIMIT_PX = 33_554_400;
 
 function warnHeightLimit(rowCount: number, rowHeight: number): void {
-  // drops the message from a production build, where no call remains but the function stays
+  // keeps the message text out of a production build
   if (process.env.NODE_ENV === "production") return;
   // Two significant digits, so a large row height still names a nonzero row count.
   const roundDown = (px: number) => {
@@ -177,7 +177,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   // Variable heights warn from the store at a lower cap.
   const warnedHeightLimitRef = useRef(false);
   useEffect(() => {
-    if (warnedHeightLimitRef.current || process.env.NODE_ENV === "production" || variableGeometry !== null || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
+    if (warnedHeightLimitRef.current || variableGeometry !== null || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
     warnedHeightLimitRef.current = true;
     warnHeightLimit(rowCount, rowHeight);
   }, [rowCount, rowHeight, variableGeometry]);

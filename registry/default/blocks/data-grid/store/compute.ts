@@ -426,8 +426,9 @@ export function computeViewIndex(
   window: ViewWindow = null,
   sortLocale?: string,
   grouping?: GroupingInput | null,
+  errorScope?: object,
 ): number[] {
-  const accessor = textAccessorFor(allColumns, data, cellTypes);
+  const accessor = textAccessorFor(allColumns, data, cellTypes, errorScope);
   const grouped = grouping && withSortLocale(sortLocale, () => computeGroupedView({ data, columns: allColumns, accessor, sortState, filterState, cellTypes, grouping }));
   if (grouped) return windowView(grouped, window, prevViewIndex);
   // Quick-search never narrows viewIndex — it only highlights/navigates.
@@ -504,10 +505,11 @@ export function incrementalViewIndex(
   touchedRows: readonly number[],
   cellTypes?: Record<string, CellType>,
   sortLocale?: string,
+  errorScope?: object,
 ): number[] | null {
   // A view longer than the data can only come from a row removal the caller failed to declare.
   if (prevViewIndex.length > data.length) return null;
-  const accessor = textAccessorFor(allColumns, data, cellTypes);
+  const accessor = textAccessorFor(allColumns, data, cellTypes, errorScope);
   const opts = { sorts: sortState, filters: filterState };
   const result = withSortLocale(sortLocale, () => updateViewIndex(prevViewIndex, touchedRows, accessor, opts));
   if (result.viewIndex === null) return null;
@@ -555,11 +557,12 @@ export function computeSearchMatches(
   searchOptions: Resolved<SearchOptions>,
   locale: string,
   getRowId: (row: unknown, index: number) => string,
+  errorScope?: object,
 ): Pick<DataGridStoreState, "searchMatches" | "searchMatchSet" | "searchMatchRows" | "searchMatchesCapped"> {
   if (searchText.trim() === "") {
     return { searchMatches: [], searchMatchSet: EMPTY_SEARCH_MATCH_SET, searchMatchRows: EMPTY_SEARCH_MATCH_ROWS, searchMatchesCapped: false };
   }
-  const dataAccessor = textAccessorFor(columns, data, cellTypes);
+  const dataAccessor = textAccessorFor(columns, data, cellTypes, errorScope);
   // A paged grid searches its whole view: `searchMatches` rows are full-view rows, and the highlight lookups below are page rows.
   const searched = fullViewOf(viewIndex);
   const pageStart = pageStartOf(viewIndex);

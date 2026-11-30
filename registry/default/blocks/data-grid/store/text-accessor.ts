@@ -7,8 +7,9 @@ import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCas
 import { toSafeText } from "../cell-types/safe-text";
 import { reportTextThrow } from "../cell-types/display-text";
 import type { AnyColumnDef } from "./types";
-import { reportCallbackErrorOnce, reportOnce } from "./write-ack";
+import { reportColumnOnce, reportOnce } from "./write-ack";
 
+const READ_THREW = Symbol("read threw");
 
 /**
  * The column's quick-search text function: its declared type's `toSearchText`, else its `toText`.
@@ -37,48 +38,48 @@ function searchTextFor(column: AnyColumnDef, cellTypes: Record<string, CellType>
  * `cellTypes` is wired) its cell type's `compare` supply the sort comparators, so a
  * `number`/`date`/`select` column sorts by its own semantics instead of collating `String(value)` —
  * the collator segments digit runs, so it orders 1.5 before 1.25 and all negatives backwards.
- * Omitting `cellTypes` keeps the pure-text behaviour (search has no comparator).
+ * Omitting `cellTypes` keeps the pure-text behaviour (search has no comparator). With `errorScope` (the grid's
+ * `dataWrite`), a throwing column function reports once per grid and column, else once per function.
  */
 export function textAccessorFor(
   columns: readonly AnyColumnDef[],
   data: readonly unknown[],
   cellTypes?: Record<string, CellType>,
+  errorScope?: object,
 ): CellAccessor {
   const byId = new Map(columns.map((c) => [c.id, c] as const));
   const searchById = new Map(columns.map((c) => [c.id, { column: c, toSearchText: searchTextFor(c, cellTypes) }] as const));
-  const failedReads = new Map<string, Set<number>>();
   /**
    * Raw cell value for the view. Mirrors `getCellValue`'s precedence but returns `undefined` for a column with
-   * neither accessor, since the view runs over display-only columns too. A throwing `accessorFn` reads as
-   * `undefined` and marks the row (`rowIndex` -1 marks nothing), so a filter fails it.
+   * neither accessor, since the view runs over display-only columns too; a throwing `accessorFn` gives {@link READ_THREW}.
    */
-  const rawCellValue = (column: AnyColumnDef, row: unknown, rowIndex: number): unknown => {
+  const readCell = (column: AnyColumnDef, row: unknown): unknown => {
     const { accessorFn } = column;
     if (!accessorFn) return column.accessorKey ? (row as Record<string, unknown>)[column.accessorKey] : undefined;
     try {
       return accessorFn.call(column, row);
     } catch (error) {
-      reportOnce(accessorFn, "accessorFn", error);
-      if (rowIndex < 0) return undefined;
-      let failed = failedReads.get(column.id);
-      if (!failed) failedReads.set(column.id, (failed = new Set()));
-      failed.add(rowIndex);
-      return undefined;
+      reportColumnOnce(errorScope, accessorFn, column.id, "accessorFn", error);
+      return READ_THREW;
     }
+  };
+  const rawCellValue = (column: AnyColumnDef, row: unknown): unknown => {
+    const value = readCell(column, row);
+    return value === READ_THREW ? undefined : value;
   };
   const accessor: CellAccessor = {
     getText(rowIndex, columnId) {
       const column = byId.get(columnId);
       const row = data[rowIndex];
       if (!column || row === undefined) return "";
-      const value = rawCellValue(column, row, rowIndex);
+      const value = rawCellValue(column, row);
       return toSafeText(value);
     },
     getSearchText(rowIndex, columnId) {
       const entry = searchById.get(columnId);
       const row = data[rowIndex];
       if (!entry || row === undefined) return "";
-      const value = rawCellValue(entry.column, row, rowIndex);
+      const value = rawCellValue(entry.column, row);
       if (value == null) return "";
       return entry.toSearchText ? entry.toSearchText(value) : toSafeText(value);
     },
@@ -86,11 +87,19 @@ export function textAccessorFor(
       const column = byId.get(columnId);
       const row = data[rowIndex];
       if (!column || row === undefined) return undefined;
-      return rawCellValue(column, row, rowIndex);
+      return rawCellValue(column, row);
     },
-    readFailures: (columnId) => failedReads.get(columnId),
+    readThrows(columnId) {
+      const column = byId.get(columnId);
+      if (!column?.accessorFn) return undefined;
+      return (rowIndex) => {
+        const row = data[rowIndex];
+        return row !== undefined && readCell(column, row) === READ_THREW;
+      };
+    },
     filterMatchCase: (columnId) => resolveFilterMatchCase(byId.get(columnId), cellTypes),
-    filterMatch: (columnId, operator) => resolveFilterMatch(byId.get(columnId), cellTypes, operator),
+    filterMatch: (columnId, operator) => resolveFilterMatch(byId.get(columnId), cellTypes, operator, errorScope),
+    errorScope,
     filterCompare(columnId) {
       const column = byId.get(columnId);
       if (!column) return undefined;
@@ -127,20 +136,20 @@ export function textAccessorFor(
           const result = columnCompare(rowA, rowB);
           if (Number.isFinite(result) && result !== 0) return result;
         } catch (error) {
-          reportCallbackErrorOnce(columnCompare, "sortCompare", "sortCompare threw, so the pair sorts by text:", error);
+          reportColumnOnce(errorScope, columnCompare, column.id, "sortCompare", error, "sortCompare threw, so the pair sorts by text:");
         }
         return defaultCompareText(accessor.getText(a, columnId), accessor.getText(b, columnId));
       };
     }
-    if (column.type === undefined) return untypedSort(column.id, data, (row) => rawCellValue(column, row, -1)).compare;
+    if (column.type === undefined) return untypedSort(column.id, data, (row) => rawCellValue(column, row)).compare;
     const compare = declaredType(column)?.compare;
     if (!compare) return undefined;
     return (a, b) => {
       const rowA = data[a];
       const rowB = data[b];
       if (rowA === undefined || rowB === undefined) return 0;
-      const valueA = rawCellValue(column, rowA, a);
-      const valueB = rawCellValue(column, rowB, b);
+      const valueA = rawCellValue(column, rowA);
+      const valueB = rawCellValue(column, rowB);
       // A value that does not match the column's declared type (a number in a `text` column, a
       // string in a `number` one) makes a comparator throw or return NaN. Neither may take the grid
       // down or make the order non-transitive, so fall back to the text ordering for that pair.
@@ -157,7 +166,7 @@ export function textAccessorFor(
   accessor.sortKeys = (columnId) => {
     const column = byId.get(columnId);
     if (!column || column.sortCompare) return undefined;
-    if (column.type === undefined) return untypedSort(column.id, data, (row) => rawCellValue(column, row, -1)).sortKeys;
+    if (column.type === undefined) return untypedSort(column.id, data, (row) => rawCellValue(column, row)).sortKeys;
     const cellType = declaredType(column);
     const plan = cellType && builtinKeyPlan(cellType, column.options);
     if (!cellType || !plan) return undefined;
@@ -165,7 +174,7 @@ export function textAccessorFor(
     const read = (rowIndex: number) => {
       const row = data[rowIndex];
       if (row === undefined) return EMPTY_SORT_VALUE;
-      const value = rawCellValue(column, row, rowIndex);
+      const value = rawCellValue(column, row);
       return cellType.isEmpty(value) ? EMPTY_SORT_VALUE : mapValue ? mapValue(value) : value;
     };
     return { ...rest, read } as SortKeyReader;
@@ -175,7 +184,7 @@ export function textAccessorFor(
     const column = byId.get(columnId);
     const row = data[rowIndex];
     if (!column || row === undefined) return true;
-    const value = rawCellValue(column, row, rowIndex);
+    const value = rawCellValue(column, row);
     // `isEmpty` is per-type semantics (number treats 0 as non-empty); fall back to the text rule.
     const cellType = declaredType(column);
     return cellType ? cellType.isEmpty(value) : value == null || toSafeText(value) === "";

@@ -9,6 +9,7 @@ import { useDataGridStoreApi, type DataGridStoreState } from "./store";
 import { textCellType } from "./cell-types/cell-types";
 import type { CellType } from "./types";
 import { isColumnReadOnly } from "./store/compute";
+import { detailRows } from "./detail-rows";
 
 type Row = { id: string; name: string; n: number };
 const FALLBACK = "Could not show this value.";
@@ -137,6 +138,33 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r0", "n")?.textContent).toBe("v1");
   });
 
+  describe("a render function with its own state", () => {
+    let setText = (_text: string): void => {};
+    const withState = (ctx: { rowId: string }) => {
+      const [text, set] = useState("v");
+      if (ctx.rowId === "r0") setText = set;
+      return `${text}${ctx.rowId}`;
+    };
+
+    it("renders a renderCell again when its state changes", () => {
+      const grid = mount(columnsWith({ renderCell: withState }));
+      act(() => setText("w"));
+      expect(grid.cell("r0", "n")?.textContent).toBe("wr0");
+    });
+
+    it("renders a renderMarker again when its state changes", () => {
+      const grid = mount(columnsWith({}), { provider: { rowMarkers: "number" }, root: { renderMarker: withState } });
+      act(() => setText("w"));
+      expect(grid.container.querySelector("[data-grid-marker-cell]")?.textContent).toBe("wr0");
+    });
+
+    it("renders a renderDetail again when its state changes", () => {
+      const grid = mount(columnsWith({}), { provider: { detail: detailRows, renderDetail: (ctx: { rowId: string }) => <b data-testid="detail">{withState(ctx)}</b>, defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] } } });
+      act(() => setText("w"));
+      expect(grid.container.querySelector('[data-testid="detail"]')?.textContent).toBe("wr0");
+    });
+  });
+
   it("keeps the grid when renderCell throws after it calls fewer hooks than before", () => {
     const grid = mount(columnsWith({ renderCell: ({ value }) => {
       if (value === 99) throw boom;
@@ -182,6 +210,20 @@ describe("a consumer render throw stays inside its cell", () => {
     expect(grid.cell("r0", "name")?.textContent).toBe("N0");
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it.each<[string, () => ReturnType<typeof mount>]>([
+    ["renderCell", () => mount(columnsWith({ renderCell: throwOn99 }))],
+    ["a cell type's Cell", () => mount(columnsWith({ type: "boom" }), { cellTypes: { boom: { ...textCellType, Cell: ({ value }: { value: unknown }) => (value === 99 ? <Throws /> : String(value)) } as unknown as CellType } })],
+  ])("mounts the Editor of a cell whose %s threw, and shows the label again after a cancel", (_name, mountGrid) => {
+    const grid = mountGrid();
+    grid.write("r1", "n", 99);
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
+    act(() => grid.api().actions.startEditing({ rowId: "r1", columnId: "n" }));
+    expect(grid.cell("r1", "n")?.querySelector("input")).not.toBeNull();
+    act(() => grid.api().actions.cancelEditing());
+    expect(grid.cell("r1", "n")?.querySelector("input")).toBeNull();
+    expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
   });
 
   it("stays clean under StrictMode", async () => {
@@ -346,7 +388,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
     expect(grid.grids()).toBe(1);
   });
 
-  // the view reports once per function and the cell once per grid, so a shown row reports twice
+  // the view reports once per grid and column and the cell once per grid, so a shown row reports twice
   it.each<[string, Extra, number]>([
     ["defaultSortState", { defaultSortState: [{ columnId: "calc", direction: "desc" }] }, 2],
     ["defaultFilterState", { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }, 1],
@@ -429,12 +471,40 @@ describe("a sort, filter, or write function that throws", () => {
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
-  it("reports a throwing filter match once per function across view builds", async () => {
+  it("reports a throwing filter match once per grid across view builds", async () => {
     const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match: throwsOnN1() } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
     await flush();
     act(() => grid.api().actions.setFilters([{ columnId: "name", operator: "notEquals", value: "N0" }]));
     await flush();
     expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  const calcThrowsOnR1 = (): ColumnDef<Row, unknown>[] => [{ id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } } as ColumnDef<Row, unknown>];
+  const nameWith = (extra: Record<string, unknown>) => (): ColumnDef<Row, unknown>[] => [{ id: "name", header: "Name", accessorKey: "name", ...extra } as ColumnDef<Row, unknown>];
+  const throwOnN1 = (value: unknown) => {
+    if (value === "N1") throw boom;
+    return true;
+  };
+  // the view reports once per grid and column, and a shown cell once per grid
+  it.each<[string, () => ColumnDef<Row, unknown>[], Extra, number]>([
+    ["accessorFn under a sort", calcThrowsOnR1, { defaultSortState: [{ columnId: "calc", direction: "desc" }] }, 2],
+    ["accessorFn under a filter", calcThrowsOnR1, { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }, 1],
+    ["accessorFn under a group", calcThrowsOnR1, { defaultGroupBy: ["calc"] }, 1],
+    ["filter.match", () => nameWith({ filter: { match: (value: unknown) => throwOnN1(value) } })(), { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] }, 1],
+    ["custom operator match", () => nameWith({ filter: { operators: [{ id: "custom", label: "Custom", match: (text: string) => throwOnN1(text) }] } })(), { defaultFilterState: [{ columnId: "name", operator: "custom", value: "" }] }, 1],
+    ["filter.compare", () => nameWith({ filter: { compare: () => throwOnN1("N1") } })(), { defaultFilterState: [{ columnId: "name", operator: "gt", value: "A" }] }, 1],
+    ["sortCompare", () => nameWith({ sortCompare: () => throwOnN1("N1") })(), { defaultSortState: [{ columnId: "name", direction: "desc" }] }, 1],
+  ])("reports a throwing %s of inline columns once per grid across renders", async (_name, columnsOf, provider, reports) => {
+    const grids = () => (
+      <>
+        <Grid columns={columnsOf()} provider={provider} />
+        <Grid columns={columnsOf()} provider={provider} />
+      </>
+    );
+    const { rerender } = render(grids());
+    for (let i = 0; i < 3; i++) rerender(grids());
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(2 * reports);
   });
 
   it("writes the value when a cell type's isEqual throws, and reports once", async () => {

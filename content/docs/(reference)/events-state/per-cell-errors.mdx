@@ -15,7 +15,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 
 The cell functions `renderCell`, `Cell`, `Editor`, `cellClassName`, `getRowClassName`, `getCellClassName`, `renderMarker`, and `renderGroupLabel` report their first throw per grid too. A render throw stays in its cell, which shows `labels.grid.cellRenderError` or its built-in content until its value, row, or column changes. An `Editor` throw ends the edit and keeps the old value. A `readOnly` throw makes the cell read-only. It reports once per column. `enableCellErrorBoundary={false}` sends render throws to your error boundary. React logs each throw that the grid catches in a cell to `console.error`.
 
-An `accessorFn` that throws leaves its cell empty and reports once per grid there. A sort, filter, search, or group reads its value as empty and reports once per function. A filter on its column fails the row, also inside a `not` group.
+An `accessorFn` that throws leaves its cell empty and reports once per grid there. A sort, filter, search, or group reads its value as empty and reports once per grid and column. A filter on its column fails the row, also inside a `not` group.
 
 ## Suspense and server renders [#suspense-server]
 
@@ -23,7 +23,7 @@ A render function that calls `use` or renders a lazy component suspends to your 
 
 ## Sort, filter, and write functions [#sort-filter-write]
 
-A cell type's or a column's `compare`, `filter.match`, `filter.compare`, `isEqual`, and `filter.setValues` report their first throw per function. The grid goes on as follows:
+`sortCompare`, `filter.match`, `filter.compare`, and the `match` of a custom operator report their first throw once per grid and column. A cell type's `compare` and `isEqual`, and a `filter.setValues`, report theirs once per function. The grid goes on as follows:
 
 - A `compare` that throws orders the pair by its text, so the sort stays stable.
 - A `filter.match`, or the `match` of a custom operator, that throws fails the row for that filter. Inside a `not` group, the failed test makes the group pass the row.

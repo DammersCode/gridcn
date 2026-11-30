@@ -10,6 +10,7 @@ import {
   matchesFilter,
   type CellAccessor,
 } from ".";
+import { textAccessorFor } from "../store/text-accessor";
 import type { FilterGroup, FilterNode, FilterSpec, SortSpec } from "../types";
 
 /** Builds a CellAccessor over a row-major table of column-id -> text. */
@@ -714,13 +715,10 @@ describe("custom filter.match (raw-value predicate)", () => {
     expect(surviving).toEqual([2]);
   });
 
-  const throwing: CellAccessor = {
-    getText: (rowIndex) => String(values[rowIndex]!),
-    getValue: (rowIndex) => values[rowIndex],
-    filterMatch: () => () => {
-      throw new Error("boom");
-    },
+  const throwingMatch = () => {
+    throw new Error("boom");
   };
+  const throwing = textAccessorFor([{ id: "n", header: "N", accessorFn: (row: unknown) => row, filter: { match: throwingMatch } }] as never, values);
 
   it("a thrown filter.match fails the row for that filter", () => {
     const filter: FilterSpec = { columnId: "n", operator: "contains", value: "1" };
