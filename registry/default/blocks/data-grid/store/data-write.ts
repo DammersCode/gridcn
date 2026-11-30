@@ -44,7 +44,7 @@ import { forEachMember } from "../selection/compact-selection";
 import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
-import { clearWriteReader, resolveClearWrites, resolveClearWritesThen, type ClearWrite } from "./clear-writes";
+import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
 import { markChangedRows } from "./changed-rows";
 import { nextAnnouncement } from "./announcements";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
@@ -457,30 +457,33 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     emitAfterWrites(ctx, () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: [...rejected] }));
   };
 
-  let clearGeneration = 0;
-  const heldClear: { run: GateRun | null } = { run: null };
-  /** Commits clear-to-clearValue() `writes` as one `delete` batch once their validators settle; shared by both delete actions. */
-  const commitClearWrites = (s: DataGridStoreState, requested: ClearWrite[], source: "delete" | "cut"): void => {
-    const token = ++clearGeneration;
+  type HeldBulk = { run: GateRun | null; generation: number };
+  /** Validates `requested` and applies the accepted writes at once, or, for an async schema, to the rows they targeted once it settles; a newer batch of the same `slot` supersedes it. */
+  const holdBulkWrites = (slot: HeldBulk, s: DataGridStoreState, requested: readonly ClearWrite[], apply: (now: DataGridStoreState, resolved: BulkResolution) => void): void => {
+    const token = ++slot.generation;
     const resolution = resolveClearWrites(s, requested);
-    if (!(resolution instanceof Promise)) return writeClears(s, resolution, source);
+    if (!(resolution instanceof Promise)) return apply(s, resolution);
     const snapshot = snapshotBulkBatch(s, candidateRowIds(s, requested));
-    if (heldClear.run && !heldClear.run.aborted) ctx.gates.abortRun(heldClear.run, "superseded");
-    const run = (heldClear.run = ctx.gates.begin("validate", (now) => now.readOnly));
+    if (slot.run && !slot.run.aborted) ctx.gates.abortRun(slot.run, "superseded");
+    const run = (slot.run = ctx.gates.begin("validate", (now) => now.readOnly));
     ctx.gates.hold(run);
     const settle = () => {
       ctx.gates.settle(run);
-      if (heldClear.run === run) heldClear.run = null;
+      if (slot.run === run) slot.run = null;
       return !run.aborted;
     };
     void resolution.then(
       (resolved) => {
         const now = get();
-        if (settle() && token === clearGeneration && !now.readOnly && isBulkBatchCurrent(now, snapshot)) writeClears(now, { ...resolved, writes: reresolveBulkWrites(now, resolved.writes) }, source);
+        if (settle() && token === slot.generation && !now.readOnly && isBulkBatchCurrent(now, snapshot)) apply(now, { ...resolved, writes: reresolveBulkWrites(now, resolved.writes) });
       },
       settle,
     ).catch((error: unknown) => reportCallbackError("a callback threw during the write, so the write is cancelled:", error));
   };
+  const heldClear: HeldBulk = { run: null, generation: 0 };
+  /** Commits clear-to-clearValue() `writes` as one `delete` batch once their validators settle; shared by both delete actions. */
+  const commitClearWrites = (s: DataGridStoreState, requested: ClearWrite[], source: "delete" | "cut"): void =>
+    holdBulkWrites(heldClear, s, requested, (now, resolved) => writeClears(now, resolved, source));
 
   const writeClears = (s: DataGridStoreState, { writes, rejected, warnings }: BulkResolution, source: "delete" | "cut"): void => {
     const batch = computeRowEditsBatch(s, writes);
@@ -1199,7 +1202,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     applyCellUpdates(updates, source, rejected, warnings) {
       const s = get();
       if (s.readOnly || (s.serverHeld && HELD_GESTURE_SOURCES.has(source))) return;
-      if (rejected === undefined && warnings === undefined && updates.length > 0) return resolveClearWritesThen(s, updates, (r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
+      if (rejected === undefined && warnings === undefined && updates.length > 0) return holdBulkWrites({ run: null, generation: 0 }, s, updates, (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
       // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
       if (updates.length === 0) return rejected ? emitBulkRejections(source, rejected) : undefined;
       const batch = computeRowEditsBatch(s, updates);

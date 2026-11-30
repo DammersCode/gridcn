@@ -4,7 +4,6 @@ import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { dataIndexAt } from "./view-rows";
 import { isPromise, refusePromise } from "./async-gate";
 import { isColumnReadOnly } from "./compute";
-import { reportCallbackError } from "./write-ack";
 
 export type ClearWrite = { viewRowIndex: number; columnId: string; value: unknown };
 
@@ -41,11 +40,4 @@ export function resolveClearWrites(s: DataGridStoreState, writes: readonly Clear
     candidates.push({ ...write, validate, row, rowId: s.getRowId(row, dataRowIndex!), warn: column.validationMode === "warn" });
   }
   return resolveBulkWrites(candidates, s);
-}
-
-/** Runs `apply` on the resolution at once, or after an async schema settles. */
-export function resolveClearWritesThen(s: DataGridStoreState, writes: readonly ClearWrite[], apply: (resolved: BulkResolution) => void): void {
-  const resolution = resolveClearWrites(s, writes);
-  if (resolution instanceof Promise) void resolution.then(apply).catch((error: unknown) => reportCallbackError("a callback threw during the write, so the write is cancelled:", error));
-  else apply(resolution);
 }
