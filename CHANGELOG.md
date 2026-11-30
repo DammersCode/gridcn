@@ -207,6 +207,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the development warning of `data-grid-io` when an xlsx export of the loaded rows stops at the Excel sheet limit of 1,048,576 rows: it named `maxRows` as the cause. It names the Excel sheet limit.
 - Fixed an import route on a Drizzle or Prisma factory of `data-grid-server-query`: the rows of `parseImportRows` hold dates as text, so an insert into a Drizzle `timestamp` or `date({ mode: "date" })` column threw. `query.parseImportRows(input, { context })` reads with the columns, `limits`, and `rowScope` of the factory: it gives each value in the form the ORM writes, keyed by field, and writes the `rowScope` values onto every row over any client value, as the inserts of `save` do. The standalone `parseImportRows` applies no `rowScope`.
 - Fixed the header row of a grid without column groups: it had no `aria-rowindex`, while the body rows count from 2. It carries `aria-rowindex="1"`.
+- Fixed the `date` editor when its calendar code failed to load: the editor broke on that open and on every later open. The editor keeps its input, the failure goes to `reportError`, and the next open of the calendar loads it again.
 
 ## 2.1.0 - 2026-11-23
 

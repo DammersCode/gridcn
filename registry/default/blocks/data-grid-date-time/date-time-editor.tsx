@@ -23,13 +23,14 @@ function loadCalendar(): Promise<unknown> {
   ));
 }
 
-function useCalendar(): CalendarComponent | null {
-  const [calendar, setCalendar] = useState(() => loadedCalendar);
+/** The calendar once loaded: `null` while it loads, `false` after a failed load. */
+function useCalendar(): CalendarComponent | null | false {
+  const [calendar, setCalendar] = useState<CalendarComponent | null | false>(() => loadedCalendar);
   useEffect(() => {
-    if (calendar) return;
+    if (calendar !== null) return;
     let alive = true;
     void loadCalendar().then(() => {
-      if (alive && loadedCalendar) setCalendar(() => loadedCalendar);
+      if (alive) setCalendar(() => loadedCalendar ?? false);
     });
     return () => {
       alive = false;
@@ -252,7 +253,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
             }}
           />
         ) : (
-          <div aria-busy="true" className="h-72 w-64" />
+          Calendar === null && <div aria-busy="true" className="h-72 w-64" />
         )}
       </PopoverContent>
     </Popover>
