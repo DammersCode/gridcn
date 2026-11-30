@@ -640,13 +640,9 @@ describe("buildImportedRows unique() against existing rows", () => {
   describe("a createRow that throws on a later row", () => {
     for (const path of ["small", "chunked"] as const) {
       it(`on the ${path} path drops the rejection of an earlier row and rejects with the throw`, async () => {
-        let handled = false;
+        const unhandled = vi.fn();
+        process.on("unhandledRejection", unhandled);
         const earlier = Promise.reject(new Error("earlier"));
-        const then = earlier.then.bind(earlier);
-        earlier.then = ((onFulfilled, onRejected) => {
-          handled ||= onRejected !== undefined;
-          return then(onFulfilled, onRejected);
-        }) as typeof earlier.then;
         const build = buildImportedRowsRaw<Row>({
           dataRows: [["Alice"], ["Bob"]],
           mapping: [{ importColumnIndex: 0, gridColumnId: "name" }],
@@ -659,7 +655,9 @@ describe("buildImportedRows unique() against existing rows", () => {
           ...(path === "chunked" ? { processCellFromText: (text: string) => text } : {}),
         });
         await expect(build).rejects.toThrow("later");
-        expect(handled).toBe(true);
+        await new Promise((resolve) => setTimeout(resolve));
+        process.off("unhandledRejection", unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
       });
     }
   });

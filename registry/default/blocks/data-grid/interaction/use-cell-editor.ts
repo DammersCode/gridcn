@@ -60,13 +60,15 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
 
   const commitText = (movement?: { dx: number; dy: number }) => {
     if (!guard.tryCommit()) return;
-    let value: TValue;
-    try {
-      // an untouched draft hands back the live value, so a write of the app during the edit stays
-      value = text === opening ? props.value : parseDraft(text);
-    } catch {
-      guard.reset();
-      return;
+    // an untouched draft hands back the live value, so a write of the app during the edit stays
+    let value = props.value;
+    if (text !== opening) {
+      try {
+        value = parseDraft(text);
+      } catch {
+        guard.reset();
+        return;
+      }
     }
     props.onChange(value);
     props.commit(movement);
