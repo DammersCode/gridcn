@@ -46,8 +46,18 @@ function numberValue(value: unknown, column: PlanColumn): number | string | null
   if (text === "") return null;
   if (column.scale !== undefined) return text;
   const n = Number(text);
-  const exact = Number.isFinite(n) && (Number.isSafeInteger(n) || column.numeric === "float" || column.numeric === "decimal");
+  const exact = Number.isFinite(n) && (Number.isSafeInteger(n) || column.numeric === "float" || (column.numeric === "decimal" && significantDigits(text) <= 15));
   return exact ? n : text;
+}
+
+// Every decimal of at most 15 significant digits survives Number and back; a longer one stays a string.
+export function significantDigits(text: string): number {
+  const digits = text.replace("-", "").replace(".", "");
+  let start = 0;
+  let end = digits.length;
+  while (start < end && digits[start] === "0") start++;
+  while (end > start && digits[end - 1] === "0") end--;
+  return end - start;
 }
 
 /** One cell value in the wire form: JSON-safe, with numbers, dates, and booleans in the shapes the grid cells hold. */

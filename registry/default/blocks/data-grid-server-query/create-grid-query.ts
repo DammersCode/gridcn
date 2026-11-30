@@ -8,7 +8,7 @@ import { parseSelection, selectionBodyBytes } from "./parse-selection";
 import type { AggregatesPlan, GroupsPlan, Operand, Predicate, RowsPlan, Test, ValuesPlan } from "./plan";
 import { combine } from "./plan";
 import { type RowScope, rowScopePredicate } from "./row-scope";
-import { serializeRow, serializeValue } from "./serialize-row";
+import { serializeRow, serializeValue, significantDigits } from "./serialize-row";
 import { toSafeText } from "./safe-text";
 import { type SaveAnswer, type ValidatedChange, type WriteCounts, saveAnswer, validateChange } from "./validate-change";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -484,16 +484,6 @@ function groupKeyValue(raw: unknown, column: PlanColumn): string | number | bool
 
 const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/;
 const MAX_AGGREGATE_TEXT = 1024;
-
-// Every decimal of at most 15 significant digits survives Number and back; a longer one stays a string.
-function significantDigits(text: string): number {
-  const digits = text.replace("-", "").replace(".", "");
-  let start = 0;
-  let end = digits.length;
-  while (start < end && digits[start] === "0") start++;
-  while (end > start && digits[end - 1] === "0") end--;
-  return end - start;
-}
 
 function numberAggregate(raw: unknown): number | string | null {
   const text = typeof raw === "number" ? "" : toSafeText(raw).trim();
