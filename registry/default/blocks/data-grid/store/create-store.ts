@@ -14,7 +14,7 @@ import {
 } from "../types";
 import { validateKeymap, validateSharedBindings } from "../keyboard";
 import { readColumnPin } from "../columns/column-pin";
-import { CompactSelection } from "../selection/compact-selection";
+import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
 import { getCellValue } from "../columns/column-helpers";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
@@ -139,9 +139,16 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
 
-/** The checked total: the rows channel plus the hidden checked rows, or the "all matching" count (`null` for a result of unknown size). */
+/** The checked total: the data rows of the rows channel plus the hidden checked rows, or the "all matching" count (`null` for a result of unknown size). */
 function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<string, number>): number | null {
-  return s.allMatching ? allMatchingCheckedCount(s, resolveRowIds) : s.selection.rows.length + s.hiddenCheckedRowIds.size;
+  if (s.allMatching) return allMatchingCheckedCount(s, resolveRowIds);
+  let rows = s.selection.rows.length;
+  if (s.groupLayout !== null) {
+    forEachMember(s.selection.rows.runs(), (viewRow) => {
+      if ((s.viewIndex[viewRow] ?? 0) < 0) rows -= 1;
+    });
+  }
+  return rows + s.hiddenCheckedRowIds.size;
 }
 
 /** The announcement for a selection change, or nothing when the checked total stays equal or is unknown. */

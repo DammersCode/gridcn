@@ -67,6 +67,12 @@ describe("row operations under a client groupBy", () => {
     expect(m.checkedIds()).toEqual(["c"]);
   });
 
+  it("announces the checked data rows, not the group rows", () => {
+    const m = mount();
+    m.s().actions.setAllRowsChecked(true);
+    expect(m.s().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 4 });
+  });
+
   it("keeps an active cell on a group row on that group after an insert", () => {
     const m = mount();
     const romeGroup = recordKeyAt(m.s().viewIndex, m.viewRowOf("b") - 1);
