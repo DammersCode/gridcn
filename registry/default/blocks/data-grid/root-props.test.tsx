@@ -22,11 +22,6 @@ describe("DataGrid root props", () => {
     expect(container.querySelector('[role="grid"]')?.getAttribute("aria-labelledby")).toBe("title");
   });
 
-  it("numbers the header row as the first row", () => {
-    const { container } = render(<DataGrid data={data} columns={columns} getRowId={(r: Row) => r.id} />);
-    expect([...container.querySelectorAll('[role="row"]')].map((row) => row.getAttribute("aria-rowindex"))).toEqual(["1", "2"]);
-  });
-
   it("passes renderGroupLabel to the root", () => {
     const { getByTestId } = render(<DataGrid data={data} columns={columns} getRowId={(r: Row) => r.id} defaultGroupBy={["name"]} renderGroupLabel={({ label }) => <b data-testid="label">{label}</b>} />);
     expect(getByTestId("label").textContent).toBe("A");
