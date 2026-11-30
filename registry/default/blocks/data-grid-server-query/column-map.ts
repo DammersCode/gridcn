@@ -136,6 +136,7 @@ function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
   }
   if (spec.storage !== undefined && !STORAGES.has(spec.storage)) fail(id, `has unknown storage "${spec.storage}"`);
   if (spec.time && kind !== "date") fail(id, "sets `time` on a column that is not a date");
+  if ((spec.storage === "epoch-s" || spec.storage === "epoch-ms") && !spec.time) fail(id, `has storage "${spec.storage}" without \`time: true\`; an epoch holds an instant`);
   if (spec.aggregate !== undefined) {
     if (!REDUCERS.has(spec.aggregate)) fail(id, `has unknown aggregate "${spec.aggregate}"`);
     if ((spec.aggregate === "sum" || spec.aggregate === "avg") && kind !== "number") fail(id, `cannot ${spec.aggregate} a column that is not a number`);

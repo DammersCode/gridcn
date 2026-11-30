@@ -80,3 +80,22 @@ describe.each(sqliteAdapters)("SQLite %s: number aggregates", (_name, make) => {
     expect(groupOf("b")).toEqual({ n: 5, d: 10.5, dAvg: 10.5, f: 1.5 });
   });
 });
+
+const keyColumns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, d: { type: "number", numeric: "decimal" } });
+const pgKeyAdapters: [string, () => FetchRows][] = [
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns: keyColumns }).fetchRows as FetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "big", dialect: "pg", columns: keyColumns }).fetchRows as FetchRows],
+];
+
+describe.each(pgKeyAdapters)("PGlite %s: a decimal group key beyond 15 digits", (_name, make) => {
+  beforeAll(() => pg.exec("insert into big (id, d) values (4, 12345678901234567.25)"));
+  afterAll(() => pg.exec("delete from big where id = 4"));
+
+  it("answers the key digit for digit, so its group opens to its rows", async () => {
+    const spec = { sorts: [], filters: [], searchText: "", groupBy: ["d"] };
+    const answer = (await make()({ spec, groupPath: [], childKind: "groups", start: 0, end: 10 })) as GroupsAnswer;
+    expect(answer.groups.map((group) => group.key)).toContain("12345678901234567.25");
+    const opened = (await make()({ spec, groupPath: [{ columnId: "d", key: "12345678901234567.25" }], childKind: "rows", start: 0, end: 10 })) as { rows: unknown[] };
+    expect(opened.rows).toEqual([{ id: 4, d: "12345678901234567.25" }]);
+  });
+});

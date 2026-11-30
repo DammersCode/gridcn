@@ -366,7 +366,7 @@ begin
     when 'plain' then key := col; value_sql := col; match_sql := format('(%s)::pg_catalog.text', col);
     when 'text' then key := format('COALESCE((%s)::pg_catalog.text, '''')', col); value_sql := key; match_sql := format('(%s)::pg_catalog.text', col);
     when 'folded' then key := format('pg_catalog.lower(COALESCE((%s)::pg_catalog.text, ''''))', col); value_sql := format('pg_catalog.min(COALESCE((%s)::pg_catalog.text, ''''))', col); match_sql := format('(%s)::pg_catalog.text', col);
-    when 'day' then key := format('(pg_catalog.timezone($1 OPERATOR(pg_catalog.->>) ''zone'', %s))::pg_catalog.date', col); value_sql := key; match_sql := format('(%s)::pg_catalog.text', key);
+    when 'day' then key := format('(pg_catalog.timezone($1 OPERATOR(pg_catalog.->>) ''zone'', (%s)::pg_catalog.timestamptz))::pg_catalog.date', col); value_sql := key; match_sql := format('(%s)::pg_catalog.text', key);
     else perform gridcn.refuse('gridcn: unknown values form');
     end case;
     if jsonb_typeof(plan -> 'pattern') = 'string' then

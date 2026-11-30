@@ -550,6 +550,7 @@ export const OMITTED = [
   { file: `${B}/data-grid-server-query-drizzle/columns.ts`, line: "console.warn(`gridcn query layer: column \"${id}\" has the typ", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-drizzle/columns.ts`, line: "throw new Error(`columnsFromDrizzleTable: the table has no c", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-drizzle/create-drizzle-grid-query.ts`, line: "throw new Error(`createDrizzleGridQuery: the table has no co", reason: QUERY_LAYER },
+  { file: `${B}/data-grid-server-query-drizzle/create-drizzle-grid-query.ts`, line: "throw new Error(\"createDrizzleGridQuery: the table must be a", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-drizzle/create-drizzle-grid-query.ts`, line: "throw new Error(\"customOperators: a handler must return a Dr", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-kysely/create-kysely-grid-query.ts`, line: "throw new Error(\"customOperators: a handler must return a Ky", reason: QUERY_LAYER },
   { file: `${B}/data-grid-server-query-supabase/create-supabase-grid-query.ts`, line: "createSupabaseGridQuery: the client's query builder has no `url`", reason: QUERY_LAYER },

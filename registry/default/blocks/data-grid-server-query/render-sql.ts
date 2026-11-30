@@ -207,7 +207,8 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
       if (column.storage !== "native") throw new QueryError("unsupported", ["columnId"], 'map the column with storage: "native" to list its set values on PostgreSQL');
       if (/^[+-]/.test(timeZone)) throw new QueryError("unsupported", ["columnId"], "pass an IANA zone, not a fixed offset, as timeZone to list set values of a time column on PostgreSQL");
       if (!/^[A-Za-z0-9_+\-/:]+$/.test(timeZone)) throw new Error("timeZone holds characters a zone name never has");
-      return cat(raw("("), col, raw(` AT TIME ZONE '${timeZone}')::date::text`));
+      // The cast reads a `timestamp` column as the day filter does; on `timestamptz` it does nothing.
+      return cat(raw("("), col, raw(`::timestamptz AT TIME ZONE '${timeZone}')::date::text`));
     }
     if (timeZone !== "UTC") throw new QueryError("unsupported", ["columnId"], 'pass timeZone: "UTC" to list set values of a time column on SQLite');
     if (column.storage === "epoch-ms") return cat(raw("date("), col, raw(" / 1000, 'unixepoch')"));

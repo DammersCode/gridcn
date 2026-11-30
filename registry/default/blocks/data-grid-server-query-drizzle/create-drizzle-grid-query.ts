@@ -49,8 +49,9 @@ export function createDrizzleGridQuery<TRow = Record<string, unknown>, TContext 
 export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQueryOptions<TContext>): GridQuery<TRow, TContext, SQL, SQL, string> {
   const { db, table, columns } = options;
   const tableColumns = getTableColumns(table) as Record<string, Column>;
-  const first = Object.values(tableColumns)[0];
-  const dialect = first?.columnType.startsWith("SQLite") ? "sqlite" : "pg";
+  const columnType = Object.values(tableColumns)[0]?.columnType ?? "";
+  if (!/^(?:Pg|SQLite)/.test(columnType)) throw new Error("createDrizzleGridQuery: the table must be a PostgreSQL or SQLite table");
+  const dialect = columnType.startsWith("SQLite") ? "sqlite" : "pg";
   const physical = new Map<string, Column>();
   for (const column of mapOf(columns).byId.values()) {
     const found = Object.hasOwn(tableColumns, column.field) ? tableColumns[column.field] : undefined;
@@ -83,6 +84,8 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
     paging: options.paging,
     executor: {
       capabilities,
+      // A Drizzle column of data type "date" encodes a `Date` only: `timestamp()`, `date({ mode: "date" })`, and integer timestamps.
+      nativeValue: (column, value) => (typeof value === "string" && physical.get(column.id)?.dataType === "date" ? new Date(value) : value),
       where: (plan) => renderer.predicate(plan.where),
       orderBy: (plan) => renderer.orderBy(plan.orderBy),
       selectRows: (plan, page) => {

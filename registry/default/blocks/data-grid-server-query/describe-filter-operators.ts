@@ -41,7 +41,9 @@ export function describeFilterOperators(columns: ColumnMap): ColumnMapDescriptor
       if ((column.kind === "checkbox" || column.kind === "select" || column.native !== undefined) && ORDERING.has(operator)) return false;
       return true;
     });
-    out[column.id] = { operators: [...operators, ...column.operators.values()], filterable: column.filterable, sortable: column.sortable };
+    const value: ColumnDescriptor = { operators: [...operators, ...column.operators.values()], filterable: column.filterable, sortable: column.sortable };
+    // A plain assignment to `__proto__` sets the prototype instead of the column's key.
+    Object.defineProperty(out, column.id, { value, enumerable: true, writable: true, configurable: true });
   }
   return out;
 }

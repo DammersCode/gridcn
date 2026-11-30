@@ -15,7 +15,7 @@ type Rows = Record<string, unknown>[];
 
 export type KyselyGridQueryOptions<TContext = never> = {
   db: Kysely<any>;
-  /** The table name. */
+  /** The table name; `schema.table` names a table in another schema. */
   table: string;
   dialect: "pg" | "sqlite";
   columns: ColumnMap;
@@ -40,13 +40,14 @@ export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext =
 /** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
 export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string>;
 export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string> {
-  const { db, table, dialect, columns } = options;
+  const { db, dialect, columns } = options;
+  const table = options.table.split(".");
   assertCustomOperatorHandlers(columns, options.customOperators);
   const algebra: SqlAlgebra<Fragment> = {
     dialect,
     raw: (text) => sql.raw(text),
     param: (value) => sql`${sql.val(value)}`,
-    column: (column) => sql.id(table, column.field),
+    column: (column) => sql.id(...table, column.field),
     cat: (...parts) => sql.join(parts, sql.raw("")),
     native: (value) => {
       if (!isExpression(value)) throw new Error("customOperators: a handler must return a Kysely expression");
@@ -56,7 +57,7 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
   const renderer = createSqlRenderer(algebra, new Map(Object.entries(options.customOperators ?? {})) as ReadonlyMap<string, CustomHandler>);
   const run = async (query: Fragment): Promise<Rows> => (await query.execute(db)).rows as Rows;
   const capabilities = sqlCapabilities(dialect);
-  const from = sql`from ${sql.id(table)}`;
+  const from = sql`from ${sql.id(...table)}`;
   const aliasList = (items: { alias: string; expr: Fragment }[]): Fragment => sql.join(items.map(({ alias, expr }) => sql`${expr} as ${sql.id(alias)}`));
 
   return createGridQuery<TRow, TContext, Fragment, Fragment, string>({
@@ -72,7 +73,7 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
       orderBy: (plan) => renderer.orderBy(plan.orderBy),
       selectRows: (plan, page) => {
         const list = aliasList([
-          ...plan.projection.map((column) => ({ alias: column.id, expr: sql.id(table, column.field) as Fragment })),
+          ...plan.projection.map((column) => ({ alias: column.id, expr: sql.id(...table, column.field) as Fragment })),
           ...(plan.keyText ?? []).map(({ column, as }) => ({ alias: as, expr: renderer.keyText(column) })),
         ]);
         return run(sql`select ${list} ${from} where ${renderer.predicate(plan.where)} order by ${renderer.orderBy(plan.orderBy)} limit ${sql.val(page.limit)} offset ${sql.val(page.offset)}`);

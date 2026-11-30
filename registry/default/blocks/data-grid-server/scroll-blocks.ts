@@ -65,11 +65,11 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
   /** Most block requests in flight at once on a random access source. Default 3, at most 16. */
   maxConcurrentFetches?: number | undefined;
   /**
-   * Most rows kept loaded on a random access source. When more are loaded, the least recently viewed blocks outside the rendered rows
-   * plus overscan plus one block unload. Rows with an open edit, a pending save, or an unsaved change, and the row under the active cell, stay in `data`
-   * but stop counting as loaded, so the next window fetches their block whole.
-   * `Infinity` keeps every row. Default 10,000; a value below `blockSize` counts as `blockSize`. A sequential source cannot fetch a block again,
-   * so it keeps every loaded row by default; a finite `maxLoadedRows` ends its chain once that many rows loaded (dev-warned once).
+   * Most rows kept loaded. When more are loaded, a random access source unloads the least recently viewed blocks outside the rendered
+   * rows plus overscan plus one block, and a sequential source unloads the blocks furthest from the rendered rows and reloads them from
+   * their stored cursor. Rows with an open edit, a pending save, or an unsaved change, and the row under the active cell, stay in `data`.
+   * A random access source stops counting them as loaded, so the next window fetches their block whole; a sequential source keeps their block.
+   * `Infinity` keeps every row. Default 10,000 on both sources; a value below `blockSize` counts as `blockSize`.
    */
   maxLoadedRows?: number | undefined;
   /**
