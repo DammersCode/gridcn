@@ -67,12 +67,12 @@ const isPlainObject = (value: object): boolean => {
 
 /** The bound values of an input; throws on `undefined`, which Prisma drops silently, and on `{}` inside `OR`, which matches nothing. */
 export function boundValues(node: unknown, inOr = false): number {
-  if (node === undefined) throw new Error("gridcn Prisma adapter: an undefined value would drop a filter");
+  if (node === undefined) throw new Error("gridcn Prisma adapter: an undefined value would drop a filter; report this as a gridcn bug");
   if (node === null) return 0;
   if (typeof node !== "object" || !(Array.isArray(node) || isPlainObject(node))) return 1;
   if (Array.isArray(node)) return node.reduce((sum: number, item: unknown) => sum + boundValues(item, inOr), 0);
   const keys = Object.keys(node);
-  if (inOr && keys.length === 0) throw new Error("gridcn Prisma adapter: an empty filter inside OR would match nothing");
+  if (inOr && keys.length === 0) throw new Error("gridcn Prisma adapter: an empty filter inside OR would match nothing; report this as a gridcn bug");
   let count = 0;
   for (const key of keys) {
     const value = (node as Record<string, unknown>)[key];

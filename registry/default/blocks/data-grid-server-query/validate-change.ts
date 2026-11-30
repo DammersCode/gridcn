@@ -53,7 +53,7 @@ export function saveAnswer(change: ValidatedChange<unknown>, counts: WriteCounts
     const writes = change[list];
     const matched: readonly unknown[] | undefined = counts?.[list];
     // Index each entry, since `every` skips the holes of a sparse array.
-    if (!Array.isArray(matched) || matched.length !== writes.length || writes.some((_, index) => !isCount(matched[index]))) throw new Error(`apply answered no row count for each of the ${list}`);
+    if (!Array.isArray(matched) || matched.length !== writes.length || writes.some((_, index) => !isCount(matched[index]))) throw new Error(`gridcn query layer: apply answered no row count for each of the ${list}; resolve \`{ updates, deletes, moves }\` with one count per write`);
     writes.forEach((write, index) => {
       if (Number(matched[index]) === 0) unmatched.add(write.rowId);
     });

@@ -264,7 +264,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
 
   const scoped = (callOptions: { context?: unknown } | undefined): Predicate | undefined => {
     if (!rowScope) return undefined;
-    if (callOptions?.context === undefined) throw new Error("rowScope is set and the call has no `context`");
+    if (callOptions?.context === undefined) throw new Error("rowScope: the call has no `context`; pass `{ context }` to every call of a query that sets rowScope");
     return rowScopePredicate(columns, rowScope(callOptions.context as TContext), resolveLimits(limits).maxNumberLength);
   };
   const withScope = <P extends { where: Predicate }>(plan: P, callOptions: { context?: unknown } | undefined): P => {
@@ -283,7 +283,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   };
   const trusted = (plan: RowsPlan): RowsPlan => {
     const known = internal.get(plan);
-    if (!known) throw new Error("This plan was not made by this query's `parse`");
+    if (!known) throw new Error("gridcn query layer: this plan was not made by this query's `parse`; pass `where` and `orderBy` the plan that `parse` of the same query returned");
     return known;
   };
   const alive = (signal: AbortSignal | undefined): void => signal?.throwIfAborted();
