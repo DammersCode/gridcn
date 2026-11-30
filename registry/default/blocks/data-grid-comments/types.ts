@@ -146,7 +146,7 @@ export type UseDataGridCommentsOptions = {
   onCommentsChange?: ((next: readonly CellComment[], ctx: CommentsChangeCtx) => void) | undefined;
   /** Saves one write. Return nothing to accept it as sent, `{ comment }` for the authoritative record, `{ rejected }` or throw to revert. */
   onCommentSave?: ((ctx: CommentSaveCtx) => CommentSaveResult) | undefined;
-  /** Called once per refused or reverted write. */
+  /** Called once per refused or reverted write. Without it, the grid's `onError` receives a reverted save as `comments-save-failed`. */
   onCommentRejected?: ((ctx: CommentRejectedCtx) => void) | undefined;
   /** Broadcast seam: fires once per confirmed local write. It cannot refuse. */
   onLocalChange?: ((change: CommentChange) => void) | undefined;

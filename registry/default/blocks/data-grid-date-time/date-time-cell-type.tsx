@@ -53,6 +53,12 @@ export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions>
   fromText: (text, options) => parseDateTime(text, options),
   clearValue: () => null,
   isEmpty: isBlank,
+  // by instant: digits past the millisecond or an offset form are no change
+  isEqual: (a, b) => {
+    const aMs = instantMsOf(a);
+    const bMs = instantMsOf(b);
+    return Number.isNaN(aMs) || Number.isNaN(bMs) ? Object.is(a, b) : aMs === bMs;
+  },
   compare: (a, b) => {
     if (a == null) return b == null ? 0 : -1;
     if (b == null) return 1;

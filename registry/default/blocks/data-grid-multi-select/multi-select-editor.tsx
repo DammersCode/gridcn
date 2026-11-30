@@ -58,7 +58,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   };
 
   const finish = (movement: { dx: number; dy: number }) => {
-    if (committed.tryCommit()) commitValue(draft, movement);
+    // an untouched draft hands back the live value, so a write of the app during the edit stays
+    if (committed.tryCommit()) commitValue(draft === opening ? value : draft, movement);
   };
 
   // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel

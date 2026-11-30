@@ -67,7 +67,7 @@ The editor opens over the cell with a typed input above a calendar. The calendar
 
 A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input.
 
-A click or a tap outside the editor commits a changed draft in place. A draft that the type cannot read keeps the old value. If an async check is pending, such a close hides the popup, and a rejection shows it again with the draft. <kbd>Escape</kbd> cancels the edit. An unchanged draft keeps the value, so the seconds and the later 02:30 of a fall-back night stay. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
+A click or a tap outside the editor commits a changed draft in place. A draft that the type cannot read keeps the old value. If an async check is pending, such a close hides the popup, and a rejection shows it again with the draft. <kbd>Escape</kbd> cancels the edit. An unchanged draft keeps the current value, so the seconds and the later 02:30 of a fall-back night stay. A value that the app wrote during the edit stays too. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
 
 ## Clipboard, fill, import, and export [#text-forms]
 
@@ -77,6 +77,7 @@ A click or a tap outside the editor commits a changed draft in place. A draft th
 - Paste, fill, import, replace, and the editor read ISO text with `Z` or an offset. A `T` or a space separates the date and the time, and the seconds and the fraction are optional.
 - Text without a zone, `yyyy-mm-dd hh:mm[:ss[.fff]]`, is wall time in the column zone. A date alone, `yyyy-mm-dd`, is the start of that day in the zone. Blank text stores `null`.
 - The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects text over 40 characters. Digits past the millisecond, as in PostgreSQL text, are cut off. A rejected paste keeps the cell value.
+- Two values of the same instant are equal, so a write of one over the other changes nothing. A paste of a cell with digits past the millisecond onto itself writes nothing.
 - An XLSX cell with no number format, or with a format such as `yyyy-mm-dd hh:mm`, imports as wall time in the zone. A cell in a date-only format imports as the start of its day.
 - XLSX export writes the ISO text, not an Excel date.
 
@@ -88,7 +89,7 @@ A click or a tap outside the editor commits a changed draft in place. A draft th
 
 The sort orders by instant, then text without an instant, with empty cells last. The filter operators are `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`. The value input is a date picker.
 
-- A bound is a day `yyyy-mm-dd` in the column zone, or an instant with `Z` or an offset. An instant bound compares exactly.
+- A bound is a day `yyyy-mm-dd` in the column zone, or an instant with `Z` or an offset. An instant bound compares to the millisecond, so a cell with digits past the millisecond equals the bound of its millisecond. The type cannot read a bound with a nonzero digit past the millisecond.
 - A day bound covers the whole day. `equals` keeps its instants, `gt` keeps the later instants, and `lte` keeps the instants up to its end.
 - `isBetween` with a day bound runs to the end of the high day. Two instant bounds include both ends.
 - `isAnyOf` and `isNoneOf` take days, instants, and `""` for empty cells. `""` also matches a cell without a readable day in the column zone, which the header filter lists under the blanks. `isNoneOf` without `""` keeps these cells.

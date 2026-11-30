@@ -1,4 +1,4 @@
-import { callIsolated, isThenable, reportCallbackError, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitGridError, isThenable, reportCallbackError, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   cellComments,
@@ -46,8 +46,8 @@ export type GridAdapter = {
   open(ref: { rowId: string; columnId: string }, by: "keyboard" | "pointer" | "menu"): boolean;
   /** The grid's locale and its `labels.comments` overrides. */
   gridLabels(): GridCommentsLabelLayer;
-  /** Sends an operational failure to the grid's `onError`. */
-  reportError?(input: GridErrorInput): void;
+  /** Sends an operational failure to the grid's `onError`; without one, runs `fallback` or writes the development warning. */
+  reportError?(input: GridErrorInput, fallback?: () => void): void;
 };
 
 /** The writer: none (anonymous), a valid user, or a present but invalid `currentUser`. */
@@ -175,7 +175,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
         if (o.onCommentRejected) {
           const handler = o.onCommentRejected;
           callSafely(() => handler(emit.ctx));
-        } else if (emit.ctx.error !== undefined) reportCallbackError("onCommentSave failed, so the comment rolls back:", emit.ctx.error);
+        } else reportSaveFailure(emit.ctx);
         return;
       case "refetch":
         fetcher.clearFailed(emit.rowIds);
@@ -186,7 +186,20 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     }
   };
 
+  function reportSaveFailure(ctx: CommentRejectedCtx): void {
+    const failed = ctx.error !== undefined;
+    const change = ctx.change!;
+    const { rowId, columnId } = change.kind === "delete" ? change : change.comment;
+    const input: GridErrorInput = { code: "comments-save-failed", message: engine.labels().failed, rowIds: [rowId], columnId, error: failed ? ctx.error : null };
+    // a throw or a rejection of onCommentSave is a fault of the app, so it outlives production builds
+    const fallback = failed ? () => reportCallbackError("onCommentSave failed, so the comment rolls back:", ctx.error) : undefined;
+    if (grid?.reportError) grid.reportError(input, fallback);
+    else emitGridError(null, input, fallback);
+  }
+
+  // after dispose() the store still settles a write, but nothing reaches the app
   const fire = (emits: readonly Emit[]): void => {
+    if (disposed) return;
     queue.push(...emits);
     if (firing) return;
     firing = true;

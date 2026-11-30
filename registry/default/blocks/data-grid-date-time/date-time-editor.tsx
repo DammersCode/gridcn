@@ -58,7 +58,8 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   const inputRef = useRef<HTMLInputElement | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const invalidId = useId();
-  const opening = value == null ? "" : wallText(value, options);
+  // fixed at mount: a value the app changes during the edit never turns the untouched draft into a change
+  const [opening] = useState(() => (value == null ? "" : wallText(value, options)));
   const [text, setText] = useState(initialText ?? opening);
   const [invalid, setInvalid] = useState(false);
   const [open, setOpen] = useState(true);

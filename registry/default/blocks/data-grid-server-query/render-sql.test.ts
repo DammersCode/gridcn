@@ -37,6 +37,12 @@ describe("set value keys of a time column", () => {
     expect(sqlite.valueKey(at, "UTC").key.sql).toBe(`date("at")`);
     expect(() => sqlite.valueKey(at, "Europe/Berlin")).toThrow(expect.objectContaining({ name: "QueryError", code: "unsupported" }));
   });
+
+  it("refuses the query filter of a set values request in another zone on SQLite, and keeps it without a query", () => {
+    const plan = (query: string) => ({ kind: "values" as const, where: { t: "true" as const }, column: at, query });
+    expect(() => sqlite.valuesFilter(plan("2026"), "Europe/Berlin")).toThrow(expect.objectContaining({ name: "QueryError", code: "unsupported" }));
+    expect(() => sqlite.valuesFilter(plan(""), "Europe/Berlin")).not.toThrow();
+  });
 });
 
 describe("ids test SQL", () => {

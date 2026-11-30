@@ -152,7 +152,7 @@ export function createCommentsMount(engine: CommentEngine, getOptions: () => Use
         readOnly: () => gridState.readOnly,
         saveStatus: (rowId) => api.store.getState().saveStatus.get(rowId),
         open: (ref, by) => openCell(engine, api, scrollRef.current, ref, by),
-        reportError: (input) => emitGridError(api.store, input),
+        reportError: (input, fallback) => emitGridError(api.store, input, fallback),
         gridLabels: () => {
           const { locale, labels } = api.store.getState();
           return { locale, comments: labels.comments };

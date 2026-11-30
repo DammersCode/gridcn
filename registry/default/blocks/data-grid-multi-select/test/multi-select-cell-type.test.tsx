@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cellTypes, DataGridProvider, DataGridRoot, type AnyColumnDef, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { setFilterValuesOf, UnparseableTextError, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { displayText, setFilterValuesOf, UnparseableTextError, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/store";
 import { groupKeyOf } from "@/registry/default/blocks/data-grid/store/group-state";
 import { isCounted } from "@/registry/default/blocks/data-grid/aggregate";
@@ -103,6 +103,12 @@ describe("multiSelect text form with colliding labels", () => {
   it("writes the raw value where the label reads back to another choice or is empty", () => {
     expect(type.toText(["a", "x2", "e", "Docs"], colliding)).toBe("a, x2, e, Docs");
     expect(type.toText(["x1", "Bug", "bug"], colliding)).toBe("Open, Bug, bug");
+  });
+
+  it("shows the labels in the display text of group rows and print, also where toText writes a value", () => {
+    expect(displayText(type, ["a", "x2", "q", "ui"], colliding)).toBe('b, Open, Say "hi", now, UI');
+    expect(displayText(type, ["legacy"], colliding)).toBe("legacy");
+    expect(displayText(type, [], colliding)).toBe("");
   });
 
   it("keeps an empty-string value that has an empty label", () => {

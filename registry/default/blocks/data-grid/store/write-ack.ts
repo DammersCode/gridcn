@@ -70,7 +70,7 @@ export function callOnce<T>(scope: object | undefined, key: string, call: () => 
 }
 
 /** What {@link callIsolated} returns for a callback that returns `T`. */
-export type Isolated<T> = T extends PromiseLike<infer U> ? Promise<U | undefined> : T | undefined;
+export type Isolated<T> = [T] extends [never] ? undefined : T extends PromiseLike<unknown> ? Promise<Awaited<T> | undefined> : T | undefined;
 
 /**
  * Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}.

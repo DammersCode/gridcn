@@ -146,8 +146,15 @@ async function validateBuiltRows<TData>(
     const settling: Promise<void>[] = [];
     for (let offset = 0; offset < end - start; offset++) {
       const row = rows[start + offset]!;
+      let rowId: string;
       try {
-        const verdict = validateRow(row, getRowId(row, start + offset), gateCtx);
+        rowId = getRowId(row, start + offset);
+      } catch (error) {
+        reportCallbackErrorOnce(getRowId, "import getRowId threw", "getRowId threw during an import, so the row gets no verdict:", error);
+        continue;
+      }
+      try {
+        const verdict = validateRow(row, rowId, gateCtx);
         if (isThenable(verdict)) {
           const onRejected = (error: unknown) => {
             if (!signal.aborted) reportCallbackErrorOnce(validateRow, "import validateRow rejected", "validateRow rejected during an import, so the row gets no verdict:", error);
@@ -185,6 +192,19 @@ async function validateBuiltRows<TData>(
   return built;
 }
 
+/** Calls `createRow` once per row; a throw drops the rejections of the rows it already started and leaves, so the build reports once. */
+function startRows<TData>(count: number, createRow: BuildImportedRowsOptions<TData>["createRow"], signal: AbortSignal): (TData | Promise<TData>)[] {
+  const gateCtx: GateContext = { signal };
+  const created: (TData | Promise<TData>)[] = [];
+  try {
+    for (let index = 0; index < count; index++) created.push(createRow(index, gateCtx));
+    return created;
+  } catch (error) {
+    for (const row of created) if (isThenable(row)) void Promise.resolve(row).then(undefined, () => {});
+    throw error;
+  }
+}
+
 function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImportedRowsResult<TData> | Promise<BuildImportedRowsResult<TData>> {
   const { dataRows, mapping, columns, cellTypes, createRow, signal, processCellFromText, existingRows = [] } = options;
   const columnsById = new Map(columns.map((column) => [column.id, column] as const));
@@ -207,8 +227,7 @@ function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImporte
     return buildImportedRowsChunked(dataRows, activeMappings, columnsById, cellTypes, createRow, signal ?? new AbortController().signal, existingRows, processCellFromText);
   }
 
-  const gateCtx: GateContext = { signal: signal ?? new AbortController().signal };
-  const created = dataRows.map((_, index) => createRow(index, gateCtx));
+  const created = startRows(dataRows.length, createRow, signal ?? NEVER_ABORTED);
   if (created.some((row) => isThenable(row))) {
     return Promise.all(created).then((rows) => {
       if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
@@ -336,8 +355,7 @@ async function buildImportedRowsChunked<TData>(
   existingRows: readonly TData[],
   processCellFromText?: ProcessCellFromText<TData>,
 ): Promise<BuildImportedRowsResult<TData>> {
-  const gateCtx: GateContext = { signal };
-  const created = dataRows.map((_, index) => createRow(index, gateCtx));
+  const created = startRows(dataRows.length, createRow, signal);
   const rows = created.some((row) => isThenable(row)) ? await Promise.all(created) : (created as TData[]);
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];

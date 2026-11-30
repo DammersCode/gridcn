@@ -158,7 +158,8 @@ function DateEditor({
   const labels = useStore(use(DataGridStoreContext)!, (state) => state.labels);
   const inputRef = useRef<HTMLInputElement>(null);
   const { triggerRef, measure } = useCellTextInsets();
-  const [text, setText] = useState(dateCellType.toText(value));
+  const [opening] = useState(() => dateCellType.toText(value));
+  const [text, setText] = useState(opening);
   const [open, setOpen] = useState(true);
   const calendarTrigger = options?.calendarTrigger === true;
   const [calendarOpen, setCalendarOpen] = useState(!calendarTrigger);
@@ -216,7 +217,8 @@ function DateEditor({
       // Enter or Escape during IME composition confirms or cancels the composition, not the edit.
       if (isComposingKey(e)) return;
       if (e.key === "Enter") {
-        commitValue(dateCellType.fromText(text, options), { dx: 0, dy: 1 });
+        // an untouched draft hands back the live value, so a write of the app during the edit stays
+        commitValue(text === opening ? value : dateCellType.fromText(text, options), { dx: 0, dy: 1 });
       } else if (e.key === "Escape") {
         escape();
       }
