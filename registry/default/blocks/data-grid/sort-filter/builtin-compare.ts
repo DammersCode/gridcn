@@ -1,7 +1,6 @@
 import { sortCollator } from "./sort-collator";
 
-// The comparators keep their 2.1 results. A value of another type that throws (a symbol, a null-prototype
-// object, a bigint beside a number) gives NaN instead, which hands the pair to the text order.
+// A value of another type that would throw (a symbol, a null-prototype object, a bigint beside a number) gives NaN, which hands the pair to the text order.
 
 /** The built-in `number` cell type's `compare`; the keyed sort recognizes a column that uses it by identity. */
 export function compareNumbers(a: number | null, b: number | null): number {

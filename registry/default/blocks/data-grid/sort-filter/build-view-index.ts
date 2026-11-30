@@ -3,7 +3,6 @@ import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from ".
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
-import { reportOnce } from "../store/write-ack";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -34,7 +33,7 @@ export type CellAccessor = {
    * without it sorts through `compare`.
    */
   sortKeys?(columnId: string): SortKeyReader | undefined;
-  /** The column's `filter.match` predicate for `operator`, if one evaluates it. */
+  /** The column's `filter.match` predicate for `operator`, if one evaluates it; a throw of `filter.match` must fail the row inside it. */
   filterMatch?(columnId: string, operator: FilterSpec["operator"]): ((value: unknown, filter: FilterSpec) => boolean) | undefined;
   /** The column's `filter.compare`, ordering text against a filter bound. */
   filterCompare?(columnId: string): ((text: string, bound: string) => number) | undefined;
@@ -76,17 +75,7 @@ const warnedUnwiredOperators = new Set<string>();
 export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row: number) => boolean {
   const custom = accessor.filterMatch?.(filter.columnId, filter.operator);
   const getValue = accessor.getValue;
-  if (custom && getValue && isBuiltInOperator(filter.operator)) {
-    // a thrown predicate fails the row rather than the view build
-    return (row: number) => {
-      try {
-        return custom(getValue(row, filter.columnId), filter);
-      } catch (error) {
-        reportOnce(custom, "filter.match", error);
-        return false;
-      }
-    };
-  }
+  if (custom && getValue && isBuiltInOperator(filter.operator)) return (row: number) => custom(getValue(row, filter.columnId), filter);
   const compare = accessor.filterCompare?.(filter.columnId);
   const customMatch = accessor.customFilterMatch?.(filter.columnId, filter.operator);
   if (!customMatch && !isBuiltInOperator(filter.operator) && process.env.NODE_ENV !== "production") {
