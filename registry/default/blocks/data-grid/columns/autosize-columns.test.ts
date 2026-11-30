@@ -62,7 +62,7 @@ describe("computeAutosizeWidths", () => {
   it("keeps measuring the other cells when an accessorFn or toDisplayText throws", async () => {
     const throwing = makeCellType({ toDisplayText: (v: unknown) => { if (v === "3") throw new Error("display"); return String(v); } });
     const columns: AnyColumnDef[] = [
-      { id: "a", header: "A", accessorFn: (row: Row) => { if (row.a === "5") throw new Error("read"); return row.a; } },
+      { id: "a", header: "A", accessorFn: (row) => { if ((row as Row).a === "5") throw new Error("read"); return (row as Row).a; } },
       { id: "b", header: "B", accessorKey: "a", type: "throwing" },
     ];
     const data: Row[] = [{ a: "1" }, { a: "3" }, { a: "5" }, { a: "LLLL" }];
