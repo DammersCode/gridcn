@@ -88,7 +88,7 @@ If a validator throws or its promise rejects, the grid rejects the value and sho
 
 By default a rejection blocks the commit. Set `validationMode: "warn"` to commit the value and flag the cell instead. The flag uses the same ring, tint, and hover tooltip as a server error. The next valid commit of that cell clears it. The editor closes, because the commit succeeded.
 
-A soft rule follows these rules:
+These rules apply:
 
 - A rejection carries no transformed value, so a soft commit stores the raw input.
 - The flag works with the function form and with sync and async schemas.
@@ -173,10 +173,10 @@ Delete and Cut validate the empty value of the cell type. A column that rejects 
 
 These sources apply:
 
-- `"stream"` marks an `updateCells` or `updateRows` call, unless its `source` is `"edit"` or `"replace"`.
-- `"replace"` marks a find-and-replace batch, or such a call with `source: "replace"`.
+- `"stream"` marks an `updateCells` or `updateRows` call. A call with the `source` `"edit"` or `"replace"` reports that value.
+- `"replace"` also marks a find-and-replace batch.
 - `"delete"` and `"cut"` mark a Delete or Cut clear.
-- `"edit"` marks a rejected checkbox toggle, an `editRows` call, or an `updateCells` or `updateRows` call with `source: "edit"`.
+- `"edit"` also marks a rejected checkbox toggle and an `editRows` call.
 
 Each entry has `rowId`, `columnId`, `viewRowIndex`, `value`, and `message`. A row outside the view reports `viewRowIndex: -1`.
 
@@ -202,7 +202,7 @@ Each entry has `rowId`, `columnId`, `viewRowIndex`, `value`, and `message`. A ro
 
 ## Server mode
 
-Validation runs in the browser in every data mode: local data, client and server pagination, scroll mode, controlled state, server sort, and server filter. `validate` runs before the grid emits `onDataChange` and `onSave`, so a blocking rule keeps a refused value from your server. A soft rule, a `validateRow` flag, `skipValidation`, undo or redo, and `actions.commitChange` let the value through. Check the same rules on your server.
+Validation runs in the browser in every data mode. `validate` runs before the grid emits `onDataChange` and `onSave`, so a blocking rule keeps a refused value from your server. A soft rule, a `validateRow` flag, `skipValidation`, undo or redo, and `actions.commitChange` let the value through. Check the same rules on your server.
 
 A server can still refuse a value after it commits. Paint that refusal with `actions.setCellErrors`. It marks the cell without a data change. See [Show errors on cells](/docs/save-server/show-errors-cells).
 

@@ -22,7 +22,7 @@ The type takes three parameters: the row type, the value type, and the options t
 | `clearValue` | Yes | The empty value of the type |
 | `isEmpty` | Yes | Says whether a value counts as empty |
 | `toDisplayText` | No | A formatted text for display only |
-| `resolveTexts` | No | Looks up the distinct pasted texts of a column before `fromText` runs. A promise holds the paste as the `resolveTexts` gate |
+| `resolveTexts` | No | Runs on the pasted texts of a column before `fromText` |
 | `chips` | No | Chip labels and `+N` of a one-line chip cell, for autosize. `null` means text |
 | `compare` | No | The sort comparator |
 | `isEqual` | No | Says whether two values are the same cell content. A write of an equal value is a no-op: no change, no history entry, no `onDataChange`. Default `Object.is`. A throw counts as unequal |
@@ -95,11 +95,11 @@ The built-in types differ: `""` is empty for `text`. For `number` and `checkbox`
 
 ### validate [#validate]
 
-`validate` takes a function `(value, row, options) => string | null` or a Standard Schema. `options` holds the `options` of the column, so the `longText` type reads `maxLength` from it. A function `validate` of the type runs first, then the `validate` of the column. A Standard Schema `validate` of the type applies only to a column without its own `validate`. Every validation path does this: a cell commit, a paste, a fill, `updateCells`, `updateRows`, find and replace, an import, Delete, and Cut.
+`validate` takes a function `(value, row, options) => string | null` or a Standard Schema. `options` holds the `options` of the column, so the `longText` type reads `maxLength` from it. A function `validate` of the type runs first, then the `validate` of the column. A Standard Schema `validate` of the type applies only to a column without its own `validate`. Every [validation path](/docs/editing-cells/validation) does this.
 
 ### activate [#activate]
 
-A type with `activate` has no editor session. Enter, F2, Space, a stationary click, and a double-click commit `activate(value, options)` directly. `onBeforeEditStart` runs first, and a `false` result or a pending promise holds the commit. After the commit, `onEditEnd` reports `commit` or `rejected`, and never `cancel`. The `checkbox` type declares `(value) => !value`.
+A type with `activate` has no editor session. Enter, F2, Space, a stationary click, and a double-click commit `activate(value, options)` directly. `onBeforeEditStart` runs first, and a `false` result or a pending promise holds the commit. `onEditEnd` then reports `commit` or `rejected`. The `checkbox` type declares `(value) => !value`.
 
 ### href [#href]
 
