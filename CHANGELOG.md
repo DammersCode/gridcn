@@ -148,6 +148,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the `onGateAborted` reason of a pending `validateRow` whose row left the data: it was `"superseded"`. It is `"changed"`, as the gate docs state.
 - Fixed a Standard Schema whose `validate` returns a thenable that is not a native `Promise`: the grid read it as a sync answer and wrote `undefined`. It waits for the thenable like for a promise.
 - Fixed the async validation of a paste, fill, clear, or `updateCells` batch: the first async cell ran alone, and the other 31 validations started only after its answer. They start at once.
+- Fixed a render that passes a new `cellTypes` and a new `filterState` together: the grid set `matchCase` on the filters from the old cell types. It reads the new ones.
 
 ## 2.1.0 - 2026-11-23
 
