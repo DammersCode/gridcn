@@ -127,7 +127,7 @@ The grid remembers at most 100,000 ids.
 
 ## Row operations in "all matching" [#row-operations]
 
-While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortcuts do nothing, and `onBeforeDeleteRows` does not run. The Duplicate and Delete context menu items turn off. `actions.deleteRows` and `actions.duplicateRows` skip any call whose rows include an unloaded row. Send `selected.spec` and `selected.excludedIds` to your own endpoint, then call `clearSelection()` and `refresh()`.
+While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortcuts do nothing, and `onBeforeDeleteRows` does not run. The Duplicate and Delete context menu items turn off. `actions.duplicateRows` skips any call whose rows include an unloaded row, and `actions.deleteRows` deletes only the loaded rows. Send `selected.spec` and `selected.excludedIds` to your own endpoint, then call `clearSelection()` and `refresh()`.
 
 ## Copy and export loaded rows [#selecting-copying-and-exporting]
 

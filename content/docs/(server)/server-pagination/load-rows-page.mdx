@@ -135,7 +135,7 @@ export function OrdersGrid() {
     setPage(1);
   }
 
-  const { gridProps } = useDataGridServerPager({
+  const { pager, gridProps } = useDataGridServerPager({
     page,
     pageSize: PAGE_SIZE,
     totalRowCount: total,
@@ -157,7 +157,7 @@ export function OrdersGrid() {
         {...gridProps}
         className="h-96"
       />
-      <DataGridPaginationBar />
+      <DataGridPaginationBar {...pager} />
     </>
   );
 }

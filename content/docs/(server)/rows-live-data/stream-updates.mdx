@@ -52,7 +52,7 @@ A hidden column takes patches like a visible one. In controlled mode, pass the a
 
 A call with `source: "stream"` writes into a `readOnly` grid and into read-only columns and rows. Another `source`, such as `"edit"`, keeps every read-only check.
 
-To patch several columns of one row at once, call `actions.updateRows([{ rowId: "AAPL", changes: { price: 214.5 } }])`. Each entry in `changes` becomes one patch. The options are the same as for `updateCells`.
+To patch several columns of one row, call `actions.updateRows([{ rowId: "AAPL", changes: { price: 214.5 } }], { source: "stream" })`. Each entry in `changes` becomes one patch, with the options of `updateCells`.
 
 ## Sorted and filtered views [#sorted-and-filtered-views]
 
