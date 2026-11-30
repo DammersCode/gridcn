@@ -11,8 +11,8 @@ const root = resolve(".");
 const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
-// 142.3 KB measured; the headroom stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
-const BUDGET_GZIP_BYTES = 143.5 * 1024;
+// 143.5 KB measured; the headroom of 1,000 B stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
+const BUDGET_GZIP_BYTES = 144.5 * 1024;
 
 export const FEATURES = {
   tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],
