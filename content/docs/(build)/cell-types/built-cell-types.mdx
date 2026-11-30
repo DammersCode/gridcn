@@ -88,7 +88,7 @@ export function People({ people }: { people: Person[] }) {
 }
 ```
 
-A `date` cell rejects text that names no real day, a `checkbox` cell rejects text outside its true and false words, and a `number` cell rejects text that is not a number: see [Number, currency, and percent](/docs/cell-types/number-currency-percent#paste). A rejected cell keeps its value, and the grid reports the text to `onValidationError`. Blank text gives the empty value of the type. A column `validate` can refuse the empty value. See [Validation](/docs/editing-cells/validation).
+A `date` cell rejects text that names no real day, a `checkbox` cell rejects text outside its true and false words, and a `number` cell rejects text that is not a number: see [Number, currency, and percent](/docs/cell-types/number-currency-percent#paste). A paste of rejected text keeps the cell value, and the grid reports the text to `onValidationError`. An import counts the cell as rejected. Blank text gives the empty value of the type. A column `validate` can refuse the empty value. See [Validation](/docs/editing-cells/validation).
 
 ## Type details [#type-details]
 

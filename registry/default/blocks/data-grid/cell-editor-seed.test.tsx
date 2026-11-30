@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react";
-import { useEffect, useLayoutEffect } from "react";
+import { StrictMode, useEffect, useLayoutEffect } from "react";
 import { expect, it, vi } from "vitest";
 import { DataGrid, type ColumnDef } from "./data-grid";
 import { useDataGridStoreApi } from "./store";
@@ -14,7 +14,7 @@ function SeedingEditor({ onChange, commit }: CellEditorProps<unknown, string>) {
   return null;
 }
 
-it("keeps an onChange that the editor calls in its mount layout effect", () => {
+it.each([false, true])("keeps an onChange that the editor calls in its mount layout effect (StrictMode %s)", (strict) => {
   const seeding = { ...textCellType, Editor: SeedingEditor } as CellType;
   const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "seeding" }];
   const onDataChange = vi.fn();
@@ -23,7 +23,8 @@ it("keeps an onChange that the editor calls in its mount layout effect", () => {
     store = useDataGridStoreApi();
     return null;
   }
-  render(<DataGrid defaultData={[{ id: "a", name: "old" }]} columns={columns} getRowId={(r: Row) => r.id} cellTypes={{ seeding }} onDataChange={onDataChange} toolbar={<Probe />} />);
+  const grid = <DataGrid defaultData={[{ id: "a", name: "old" }]} columns={columns} getRowId={(r: Row) => r.id} cellTypes={{ seeding }} onDataChange={onDataChange} toolbar={<Probe />} />;
+  render(strict ? <StrictMode>{grid}</StrictMode> : grid);
   act(() => store!.getState().actions.startEditing({ rowId: "a", columnId: "name" }));
   expect(onDataChange.mock.calls.at(-1)?.[0]).toEqual([{ id: "a", name: "seeded" }]);
 });
