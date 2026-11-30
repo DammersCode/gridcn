@@ -43,7 +43,7 @@ These actions have no feature page:
 - `clearCellSelection` clears the cell range and the selected columns and keeps the checked rows.
 - `commitCellEdit` validates and commits the value of the open edit, then moves the active cell by an optional `{ dx, dy }`. A rejected value keeps the edit open and sets the editing error.
 - `commitCellValueAt` validates and writes a value at a `ViewCoord` without an edit session, like a checkbox click.
-- `deleteSelection` clears every writable cell of the selection to the empty value of its cell type, as one change.
+- `deleteSelection` clears every writable cell of the selection to the empty value of its cell type, as one change. A selection over `maxWriteCells` cells changes nothing.
 - `applyCellUpdates` writes a list of `{ viewRowIndex, columnId, value }` updates as one change with a `source`. It skips read-only cells and unchanged values. Without `rejected` and `warnings`, it runs the column `validate` like a paste. Pass them to report your own results instead.
 
 ## Rows and addresses [#rows]

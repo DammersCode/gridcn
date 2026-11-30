@@ -1170,7 +1170,7 @@
       "options": [
         "maxWriteCells"
       ],
-      "note": "Fill skips rows not loaded yet and warns. A fill or a Delete over maxWriteCells cells changes nothing in every mode.",
+      "note": "Fill skips rows not loaded yet and warns. A fill or a Delete over maxWriteCells cells changes nothing; rows not loaded yet count.",
       "cells": {
         "L": {
           "status": "supported",

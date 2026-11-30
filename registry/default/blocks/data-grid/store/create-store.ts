@@ -135,7 +135,7 @@ import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
 import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
-import { DEFAULT_MAX_WRITE_CELLS } from "./write-cap";
+import { resolveMaxWriteCells } from "./write-cap";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The announcement for a selection change, or nothing when the checked total stays equal or is unknown. */
@@ -926,7 +926,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     return {
     ...init,
     ...resolveSelectionConfig(init),
-    maxWriteCells: init.maxWriteCells ?? DEFAULT_MAX_WRITE_CELLS,
+    maxWriteCells: resolveMaxWriteCells(init.maxWriteCells),
     // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup (cell.tsx/store's column-op helpers).
     cellTypes: initCellTypes,
     columns: effectiveLayout.columns,

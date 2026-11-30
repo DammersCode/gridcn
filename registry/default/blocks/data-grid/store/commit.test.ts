@@ -3,7 +3,7 @@ import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { checkDevGuardrails, computeCellPatchBatch, computeDeleteBatch, computeDuplicateBatch, computeInsertRowsBatch, computeRowEditsBatch, prevalidatePatches } from "./commit";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; age: number; locked: string };
 
@@ -157,17 +157,19 @@ describe("row batches in one pass", () => {
     }
   });
 
-  it("deletes and duplicates every second row of 100k rows in linear time", () => {
-    const data = Array.from({ length: 100_000 }, (_, i) => ({ id: `r${i}`, name: "", age: i, locked: "" }));
-    const every2nd = Array.from({ length: 50_000 }, (_, i) => i * 2);
-    const s = fakeState({ data, duplicateRow: () => undefined } as Partial<DataGridStoreState>);
-    const copies = new Map<number, unknown>(every2nd.map((i) => [i, { id: `r${i}-copy` }]));
-    const linearMs = bestMs(() => data.filter((_, i) => i % 2 === 1), 3);
-    const deleteMs = bestMs(() => computeDeleteBatch(s, every2nd), 3);
-    const duplicateMs = bestMs(() => computeDuplicateBatch(s, every2nd, copies), 3);
-    // The splice builders took 300 to 500 ms here, about 100 times a linear pass.
-    expect(deleteMs).toBeLessThan(budget({ floor: 60, cap: 250, k: 40, reference: linearMs }));
-    expect(duplicateMs).toBeLessThan(budget({ floor: 60, cap: 250, k: 40, reference: linearMs }));
+  it("deletes and duplicates every second row in linear time: 4 times the rows take less than 8 times as long", () => {
+    const batchesOf = (count: number) => {
+      const data = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: "", age: i, locked: "" }));
+      const every2nd = Array.from({ length: count / 2 }, (_, i) => i * 2);
+      const s = fakeState({ data, duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+      const copies = new Map<number, unknown>(every2nd.map((i) => [i, { id: `r${i}-copy` }]));
+      return { remove: () => computeDeleteBatch(s, every2nd), duplicate: () => computeDuplicateBatch(s, every2nd, copies) };
+    };
+    const small = batchesOf(25_000);
+    const large = batchesOf(100_000);
+    // Linear work grows 4 times; a splice per row grows 16 times.
+    expect(pairedMedian(small.remove, large.remove, (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(8);
+    expect(pairedMedian(small.duplicate, large.duplicate, (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(8);
   });
 });
 
