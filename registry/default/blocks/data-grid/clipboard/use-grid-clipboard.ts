@@ -224,17 +224,19 @@ function warnPasteTruncated(kept: number, rows: number): void {
 }
 
 /**
- * Repeats the pasted block along each axis where the target selection is a whole multiple of it; a
- * ragged block repeats only downward. The rows stop at {@link MAX_PASTE_CELLS}, before they are built.
- * Exported for direct unit testing; not part of the public hook surface.
+ * Repeats the pasted block down and across the target selection when the selection is a whole multiple
+ * of it on both axes; a single row also repeats down a selection of any width. The rows stop at
+ * {@link MAX_PASTE_CELLS}, before they are built. Exported for direct unit testing; not part of the public hook surface.
  */
 export function tileToSelection(cells: string[][], height: number, width: number): string[][] {
   const blockWidth = cells[0]?.length ?? 0;
-  const across = blockWidth > 0 && width > blockWidth && width % blockWidth === 0 && cells.every((row) => row.length === blockWidth) ? width / blockWidth : 1;
-  const tiledHeight = height > cells.length && height % cells.length === 0 ? Math.min(height, Math.max(cells.length, Math.floor(MAX_PASTE_CELLS / (blockWidth * across || 1)))) : cells.length;
-  if (across === 1 && tiledHeight === cells.length) return cells;
-  const rows = across === 1 ? cells : cells.map((row) => Array.from({ length: width }, (_, c) => row[c % blockWidth]!));
-  return Array.from({ length: tiledHeight }, (_, r) => rows[r % rows.length]!);
+  const whole = blockWidth > 0 && height % cells.length === 0 && width % blockWidth === 0 && cells.every((row) => row.length === blockWidth);
+  const tiledWidth = whole ? width : blockWidth;
+  const tiledHeight = whole || cells.length === 1 ? Math.max(height, cells.length) : cells.length;
+  if (tiledWidth === blockWidth && tiledHeight === cells.length) return cells;
+  const rows = tiledWidth === blockWidth ? cells : cells.map((row) => Array.from({ length: tiledWidth }, (_, c) => row[c % blockWidth]!));
+  const cappedHeight = Math.min(tiledHeight, Math.max(cells.length, Math.floor(MAX_PASTE_CELLS / Math.max(1, tiledWidth))));
+  return Array.from({ length: cappedHeight }, (_, r) => rows[r % rows.length]!);
 }
 
 /**

@@ -322,28 +322,23 @@ describe("tileToSelection", () => {
     ]);
   });
 
-  it("repeats on one axis when only that size is a whole multiple of the block", () => {
-    expect(tileToSelection([["a", "b"], ["c", "d"]], 4, 3)).toEqual([
-      ["a", "b"],
-      ["c", "d"],
-      ["a", "b"],
-      ["c", "d"],
-    ]);
-    expect(tileToSelection([["a"], ["b"]], 3, 2)).toEqual([
-      ["a", "a"],
-      ["b", "b"],
-    ]);
-  });
-
-  it("leaves a block untouched when the selection is no whole multiple of it", () => {
-    const cells = [["a"], ["b"]];
-    expect(tileToSelection(cells, 5, 1)).toBe(cells);
+  it("leaves a block untouched when the selection is no whole multiple of it on one axis", () => {
+    const square = [["a", "b"], ["c", "d"]];
+    expect(tileToSelection(square, 4, 3)).toBe(square);
+    const column = [["a"], ["b"]];
+    expect(tileToSelection(column, 3, 2)).toBe(column);
+    expect(tileToSelection(column, 5, 1)).toBe(column);
     const wide = [["a", "b"]];
     expect(tileToSelection(wide, 1, 3)).toBe(wide);
   });
 
-  it("repeats a ragged block only downward", () => {
-    expect(tileToSelection([["a", "b"], ["c"]], 4, 4)).toEqual([["a", "b"], ["c"], ["a", "b"], ["c"]]);
+  it("repeats a single row down a selection of any width", () => {
+    expect(tileToSelection([["a", "b"]], 3, 3)).toEqual([["a", "b"], ["a", "b"], ["a", "b"]]);
+  });
+
+  it("leaves a ragged block untouched", () => {
+    const ragged = [["a", "b"], ["c"]];
+    expect(tileToSelection(ragged, 4, 4)).toBe(ragged);
   });
 
   it("leaves a single row untouched when the target is one cell", () => {
