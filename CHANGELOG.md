@@ -186,6 +186,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed small faults of the examples: `data-grid-async-gates-demo` upper-cases only pasted SKUs, not labels; the window count of `data-grid-lazy-react-query-demo` follows the query cache; the log lines of `data-grid-id-swap-demo`, `data-grid-row-action-results-demo`, `data-grid-save-conflict-demo`, and `data-grid-write-ack-demo` have stable keys; `data-grid-validation-demo` passes the history plugin; the cursor and pagination examples keep one empty array while a page loads; and `data-grid-custom-cell-demo` passes one `cellTypes` object.
 - Fixed the example `data-grid-open-ended-demo`: it passed five of the `providerProps` and none of the `rootProps`, so the grid showed no loading state, no load error, and no Retry. It passes both. Because it has no `onSave`, it is read-only, and its columns do not sort or filter, which the fake server does not support.
 - Fixed the examples `data-grid-server-query-demo`, `data-grid-server-grouping-demo`, and `data-grid-server-pivot-demo`: if the in-browser database did not start, they showed the start text without end. They show the error, and they close the database when they unmount. The seed of `data-grid-server-query-demo-db` binds its values as a parameter.
+- Fixed the example `data-grid-announcements-demo`: next to a second grid, its "Last announcement" line showed the text of the first live region on the page. It reads `useDataGridLiveAnnouncement()` of its own grid.
 
 ## 2.1.0 - 2026-11-23
 
