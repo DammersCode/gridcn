@@ -106,6 +106,15 @@ describe("detectSeries", () => {
     expect(detectSeries(["A-09", "A-10"])!.extrapolate(91)).toBe("A-100");
   });
 
+  it("finds no series in the day of a year-first date or the minutes of a time, which would pass their end", () => {
+    expect(detectSeries(["2024/01/30", "2024/01/31"])).toBeNull();
+    expect(detectSeries(["2024.1.30", "2024.1.31"])).toBeNull();
+    expect(detectSeries(["10:58", "10:59"])).toBeNull();
+    expect(detectSeries(["Shift 9:00:58", "Shift 9:00:59"])).toBeNull();
+    expect(detectSeries(["30.12.2024", "30.12.2025"])!.extrapolate(2)).toBe("30.12.2026");
+    expect(detectSeries(["v1.8", "v1.9"])!.extrapolate(2)).toBe("v1.10");
+  });
+
   it("composes with a custom detector that falls back to the built-in one", () => {
     const detectWeekdays = (values: readonly string[]): SeriesDescriptor | null => {
       const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
