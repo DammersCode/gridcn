@@ -96,7 +96,7 @@ export const IMPORT_CANCELLED_MESSAGE = "import-cancelled";
  * whole row, and every rejected cell is listed in the result's `rejected`.
  *
  * Only a cell that is still the parser's own text reads a currency or percent `format` in its locale;
- * any other cell parses without `format` and `locale`, and a formatted xlsx number whose text is not a plain number imports its stored number.
+ * any other cell parses without `format` and `locale`, a formatted xlsx number whose text is not a plain number imports its stored number, and a `date` column imports the stored date of an xlsx cell in a date format.
  *
  * Always returns a Promise, and a throw rejects it. Imports above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows
  * (or with `processCellFromText`) are built in chunks that yield to the event loop, so the dialog repaints
@@ -344,10 +344,10 @@ function yieldToEventLoop(): Promise<void> {
 }
 
 /**
- * Large-import path: parses every chunk of {@link CHUNK_SIZE} rows first, so a `validate` batch such as
- * `unique()` sees the whole import, then validates and writes one chunk at a time, so a huge
- * async-schema import never holds more than one chunk of validators in flight. It yields between
- * chunks so the dialog repaints and `signal` can cancel.
+ * Large-import path: parses, validates, and writes {@link CHUNK_SIZE} rows at a time, yielding between
+ * chunks so the dialog repaints and `signal` can cancel. A column whose function `validate` or
+ * `validateMany` can read the batch, such as `unique()`, makes it parse every chunk first, so the batch
+ * is the whole import; validation still runs one chunk at a time.
  */
 async function buildImportedRowsChunked<TData>(
   dataRows: readonly string[][],
@@ -364,31 +364,42 @@ async function buildImportedRowsChunked<TData>(
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];
 
-  const chunks: { items: ValidateBatchItem[]; cells: ImportCell[] }[] = [];
+  // holding every chunk costs memory per cell, so only a column that can read the batch pays it
+  const wholeImportBatch = activeMappings.some(({ gridColumnId }) => {
+    const column = columnsById.get(gridColumnId);
+    return typeof column?.validate === "function" || column?.validateMany !== undefined;
+  });
+  const held: { items: ValidateBatchItem[]; cells: ImportCell[] }[] = [];
   for (let start = 0; start < dataRows.length; start += CHUNK_SIZE) {
     if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
     const chunk = buildCellsForRange(dataRows, start, Math.min(start + CHUNK_SIZE, dataRows.length), activeMappings, columnsById, cellTypes, rows, processCellFromText, signal);
     await settleItemValues(chunk.items);
-    chunks.push(chunk);
+    if (wholeImportBatch) held.push(chunk);
+    else {
+      if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+      attachValidateContexts(chunk.items, chunk.cells, existingRows);
+      writeCells(rows, chunk.cells, chunk.items, await runValidateBatch(chunk.items), rejected, flagged);
+    }
     await yieldToEventLoop();
   }
   if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-  attachValidateContexts(
-    chunks.flatMap((chunk) => chunk.items),
-    chunks.flatMap((chunk) => chunk.cells),
-    existingRows,
-  );
-
-  let lastYield = performance.now();
-  for (const { items, cells } of chunks) {
-    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-    writeCells(rows, cells, items, await runValidateBatch(items), rejected, flagged);
-    if (performance.now() - lastYield > VALIDATE_YIELD_AFTER_MS) {
-      await yieldToEventLoop();
-      lastYield = performance.now();
+  if (held.length > 0) {
+    attachValidateContexts(
+      held.flatMap((chunk) => chunk.items),
+      held.flatMap((chunk) => chunk.cells),
+      existingRows,
+    );
+    let lastYield = performance.now();
+    for (const { items, cells } of held) {
+      if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+      writeCells(rows, cells, items, await runValidateBatch(items), rejected, flagged);
+      if (performance.now() - lastYield > VALIDATE_YIELD_AFTER_MS) {
+        await yieldToEventLoop();
+        lastYield = performance.now();
+      }
     }
+    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
   }
-  if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
 
   return { rows, rejected, flagged };
 }
