@@ -24,6 +24,17 @@ function makeStore(props: Record<string, unknown> = {}) {
   return { store, sync, state: () => store.getState(), actions: () => getInternalActions(store) };
 }
 
+describe("hasDetail", () => {
+  it("gets the data row index next to the row, as detailHeight does", () => {
+    const hasDetail = vi.fn((_row: Row, dataRowIndex: number) => dataRowIndex !== 3);
+    const grid = makeStore({ hasDetail, defaultDetailExpanded: EXPANDED, defaultSortState: [{ columnId: "n", direction: "desc" }] });
+    expect(hasDetail).toHaveBeenCalledWith(grid.state().data[3], 3);
+    expect(detailsOf(grid.state())).toEqual([240, 240, 0, 240, 240, 240]);
+    expect(grid.actions()._hasDetail(grid.state(), 2)).toBe(false);
+    expect(grid.actions()._hasDetail(grid.state(), 3)).toBe(true);
+  });
+});
+
 /** The detail px under each view row. */
 const detailsOf = (s: DataGridStoreState) => Array.from({ length: s.rowGeometry.count }, (_, i) => s.rowGeometry.detailOf(i));
 
@@ -130,7 +141,7 @@ describe("detail rows in the store", () => {
     grid.actions().toggleDetail("r1");
     grid.actions().setDetailExpanded(EXPANDED);
     expect(grid.actions()._detailAt(1)).toBeNull();
-    expect(grid.actions()._hasDetail(grid.state().data[1])).toBe(false);
+    expect(grid.actions()._hasDetail(grid.state(), 1)).toBe(false);
     await Promise.resolve();
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
@@ -364,7 +375,7 @@ describe("detail rows in the store", () => {
     expect(listener).not.toHaveBeenCalled();
     grid.sync({ hasDetail: () => true });
     expect(listener).toHaveBeenCalledOnce();
-    expect(grid.actions()._hasDetail(grid.state().data[2])).toBe(true);
+    expect(grid.actions()._hasDetail(grid.state(), 2)).toBe(true);
   });
 
   it("leaves the key alone when the active row has no detail row", () => {

@@ -3,7 +3,6 @@ import { visibleColumnIndex } from "../columns/visible-column-index";
 import { useDataGridInternalActions } from "../store";
 import { encodeIdText } from "../store/group-state";
 import { useDataGridStore } from "../store/provider";
-import { rowAtViewRow } from "../store/view-rows";
 
 /** What the detail toggle cell of one view row shows. */
 export type DetailCellMeta = {
@@ -20,7 +19,7 @@ export function useDataGridDetailCellMeta(viewRow: number): DetailCellMeta {
   return useDataGridStore(
     useShallow((s) => ({
       col: visibleColumnIndex(s.visibleColumns, s.detailToggleColumn),
-      has: _hasDetail(rowAtViewRow(s, viewRow)),
+      has: _hasDetail(s, viewRow),
       open: s.rowGeometry.detailOf(viewRow) > 0,
     })),
   );

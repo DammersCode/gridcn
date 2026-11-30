@@ -2,7 +2,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { isPromise, onPromiseRejection } from "./async-gate";
 import { reportCallbackError } from "./write-ack";
 import { warnDev } from "../is-dev";
-import type { PivotSpec } from "../group-types";
+import type { ExpandedState, PivotSpec } from "../group-types";
 import type { FilterNode, SortSpec } from "../types";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -39,6 +39,10 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   if (Array.isArray(groupBy)) actions.setGroupBy(groupBy as string[]);
   const pivot = init.pivot === undefined ? readSeed("defaultPivot", init.defaultPivot) : undefined;
   if (pivot !== null && typeof pivot === "object") actions.setPivot(pivot as PivotSpec);
+  const expanded = init.expanded === undefined ? readSeed("defaultExpanded", init.defaultExpanded) : undefined;
+  if (expanded !== null && typeof expanded === "object") actions.setExpanded(expanded as ExpandedState);
+  const detailExpanded = init.detailExpanded === undefined ? readSeed("defaultDetailExpanded", init.defaultDetailExpanded) : undefined;
+  if (detailExpanded !== null && typeof detailExpanded === "object") actions.setDetailExpanded(detailExpanded as ExpandedState);
   const filters = init.filterState === undefined ? readSeed("defaultFilterState", init.defaultFilterState) : undefined;
   if (Array.isArray(filters)) actions.setFilters(filters as FilterNode[]);
   const search = init.searchText === undefined ? readSeed("defaultSearchText", init.defaultSearchText) : undefined;

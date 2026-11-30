@@ -37,6 +37,7 @@ export function detailRowsRejectMisuse() {
   DataGrid({ data: rows, columns, detail: detailRows, renderDetail: (ctx: { row: { other: number } }) => ctx.row.other });
   // @ts-expect-error hasDetail reads a Row
   DataGrid({ data: rows, columns, hasDetail: (row: { other: number }) => row.other > 0, detail: detailRows, renderDetail: () => null });
+  DataGrid({ data: rows, columns, hasDetail: (row, dataRowIndex) => row.lines > dataRowIndex, defaultDetailExpanded: () => ({ mode: "collapsed", ids: [] }), defaultExpanded: () => null, detail: detailRows, renderDetail: () => null });
   // @ts-expect-error detailHeight returns a number
   DataGrid({ data: rows, columns, detailHeight: (row) => row.name, detail: detailRows, renderDetail: () => null });
 }

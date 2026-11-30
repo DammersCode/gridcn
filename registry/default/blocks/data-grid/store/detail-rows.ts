@@ -4,6 +4,7 @@ import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
 import { expandedTest, isGroupRowId, normalizeExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
+import { plainSeed } from "./function-seed";
 import { rememberEmitted } from "./group-sync";
 import { nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
 import { viewRowOfDataIndex } from "./row-index";
@@ -56,11 +57,11 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   const onCut = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE); };
   const onFull = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded full", () => DETAIL_EXPANDED_FULL_MESSAGE); };
 
-  const hasOf = (row: unknown): boolean => {
+  const hasOf = (row: unknown, index: number): boolean => {
     if (row === undefined) return false;
     if (!has) return true;
     try {
-      return has(row);
+      return has(row, index);
     } catch (error) {
       reportCallbackErrorOnce(warnOnce, "hasDetail", "hasDetail threw, so the row has no detail row:", error);
       return false;
@@ -68,7 +69,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   };
 
   const pxOf = (row: unknown, index: number): number => {
-    if (!hasOf(row)) return 0;
+    if (!hasOf(row, index)) return 0;
     let raw: unknown = height ?? DEFAULT_DETAIL_HEIGHT_PX;
     try {
       if (typeof height === "function") raw = height(row, index);
@@ -135,7 +136,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
 
   return {
     initialState(): DetailRowsState {
-      return { detailExpanded: normalizeExpanded(init.detailExpanded ?? init.defaultDetailExpanded, onCut), detailExpandedControlled: init.detailExpanded !== undefined };
+      return { detailExpanded: normalizeExpanded(init.detailExpanded ?? plainSeed(init.defaultDetailExpanded), onCut), detailExpandedControlled: init.detailExpanded !== undefined };
     },
     /**
      * The open detail rows for `input`: a data write re-reads only the rows it replaced; new open ids, a new `getRowId`, or
@@ -178,8 +179,11 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     rename(oldId: string, newId: string): void {
       renames.set(oldId, newId);
     },
-    /** Whether a loaded data row can open a detail row, by the latest `hasDetail`. */
-    hasDetail: hasOf,
+    /** Whether the loaded data row at `viewRow` can open a detail row, by the latest `hasDetail`. */
+    hasDetail(s: Pick<DataGridStoreState, "viewIndex" | "data">, viewRow: number): boolean {
+      const i = dataIndexAt(s, viewRow);
+      return i !== undefined && hasOf(s.data[i], i);
+    },
     /** The detail row that `viewRow` can open, or null for a hole, a group row, or a row whose `hasDetail` is false. */
     detailAt(s: DataGridStoreState, viewRow: number): DetailAt | null {
       const i = dataIndexAt(s, viewRow);

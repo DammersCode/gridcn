@@ -73,10 +73,10 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 | `detail` | `detailRows` | None |
 | `renderDetail` | `(ctx: { row, rowId, viewRowIndex, close }) => ReactNode` | None: no detail rows |
 | `detailHeight` | `number \| (row, dataRowIndex) => number` | `240` |
-| `hasDetail` | `(row) => boolean` | Every loaded data row |
+| `hasDetail` | `(row, dataRowIndex) => boolean` | Every loaded data row |
 | `detailToggleColumn` | `string` (a column id) | The first visible column |
 | `detailExpanded` | `{ mode, ids }` | Uncontrolled |
-| `defaultDetailExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: all closed |
+| `defaultDetailExpanded` | `{ mode, ids }` or a function | `{ mode: "collapsed", ids: [] }`: all closed |
 | `onDetailExpandedChange` | `(next) => void` | None |
 
 The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. Under `mode: "collapsed"`, `ids` lists the open rows. Under `mode: "expanded"`, `ids` lists the closed rows. `setDetailExpanded({ mode: "expanded", ids: [] })` opens every row. To keep one open, see [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#one-at-a-time).

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DataGridProvider, useDataGridStoreApi } from ".";
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState } from "./types";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; name: string; age: number };
 const rows: Row[] = [{ id: "a", name: "Ann", age: 3 }, { id: "b", name: "Bob", age: 1 }];
@@ -65,5 +66,22 @@ describe("function seeds for the default sort, filters, search, and layout", () 
     expect(grid.state().searchText).toBe("");
     expect(reportError.mock.calls).toEqual([[noStorage]]);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("function seeds for the open groups and the open detail rows", () => {
+  it("opens the groups and the detail rows that the functions return, after mount and never on the server", () => {
+    const readExpanded = vi.fn(() => ({ mode: "expanded" as const, ids: [] }));
+    const readDetail = vi.fn(() => ({ mode: "collapsed" as const, ids: ["b"] }));
+    const props = { defaultGroupBy: ["age"], defaultExpanded: readExpanded, detail: detailRows, renderDetail: () => null, defaultDetailExpanded: readDetail };
+    renderToString(mount(props).tree);
+    expect(readExpanded).not.toHaveBeenCalled();
+    expect(readDetail).not.toHaveBeenCalled();
+    const grid = mount(props);
+    render(grid.tree);
+    expect(grid.state().expanded).toEqual({ mode: "expanded", ids: [] });
+    expect(grid.state().detailExpanded).toEqual({ mode: "collapsed", ids: ["b"] });
+    expect(readExpanded).toHaveBeenCalledTimes(1);
+    expect(readDetail).toHaveBeenCalledTimes(1);
   });
 });

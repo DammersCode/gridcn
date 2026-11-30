@@ -335,8 +335,8 @@ export type DataGridSyncProps<TData = unknown> = {
   onPivotChange?: ((next: PivotSpec) => void) | undefined;
   /** Controlled open groups. A toggle applies at once and emits. Default: every group collapsed. */
   expanded?: ExpandedState | undefined;
-  /** Seeds the open groups once at store creation. */
-  defaultExpanded?: ExpandedState | undefined;
+  /** Seeds the open groups once at store creation. A function runs once on the client after mount. */
+  defaultExpanded?: ExpandedState | (() => ExpandedState | null | undefined) | undefined;
   /** `"server"` shows the group rows of `groupLayout` and never buckets rows. Default: `"server"` when `groupLayout` is set, else `"client"`. The server hook sets it. */
   groupMode?: "client" | "server" | undefined;
   /** The group rows of a server grid, laid out by the server hook. Without it `groupMode="server"` renders ungrouped. */
@@ -363,13 +363,13 @@ export type DataGridSyncProps<TData = unknown> = {
   /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
   detailHeight?: number | ((row: TData, dataRowIndex: number) => number) | undefined;
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
-  hasDetail?: ((row: TData) => boolean) | undefined;
+  hasDetail?: ((row: TData, dataRowIndex: number) => boolean) | undefined;
   /** The column whose cells show the detail toggle. Default: the first visible column. */
   detailToggleColumn?: string | undefined;
   /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. An id whose row is not loaded stays and opens with the row. A toggle applies at once and emits. */
   detailExpanded?: ExpandedState | undefined;
-  /** Seeds the open detail rows once at store creation. Default: every detail row closed. */
-  defaultDetailExpanded?: ExpandedState | undefined;
+  /** Seeds the open detail rows once at store creation. A function runs once on the client after mount. Default: every detail row closed. */
+  defaultDetailExpanded?: ExpandedState | (() => ExpandedState | null | undefined) | undefined;
   /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
   onDetailExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /** Renders the content of an open detail row. The detail toggle and the detail rows show only while it is set; without it an open row takes no detail height. A new function re-renders every open detail row. */

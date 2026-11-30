@@ -56,7 +56,7 @@ A grid takes at most four group levels. An unknown column, a `groupable: false` 
 | `defaultGroupBy` | `readonly string[]` or a function | `[]` |
 | `onGroupByChange` | `(next) => void` | None |
 | `expanded` | `{ mode, ids }` | Uncontrolled |
-| `defaultExpanded` | `{ mode, ids }` | Every group closed |
+| `defaultExpanded` | `{ mode, ids }` or a function | Every group closed |
 | `onExpandedChange` | `(next) => void` | None |
 | `renderGroupLabel` | `(ctx) => ReactNode` | `labels.grouping.rowLabel`: `column: key (count)` |
 
