@@ -57,16 +57,19 @@ export function wallPartsOf(instantMs: number, timeZone: string): WallTime {
 /**
  * The instant of a wall time in `timeZone`, with the "compatible" rule of Temporal: a wall time that
  * occurs twice (fall back) is the earlier instant; one that a gap skips (spring forward) takes the
- * offset before the gap, so it lands the gap length later.
+ * offset before the gap, so it lands the gap length later. With `prefer`, the instant it replaces, a
+ * wall time that occurs twice keeps the offset of `prefer` when one side has it.
  */
-export function instantOfWall(wall: WallTime, timeZone: string): number {
+export function instantOfWall(wall: WallTime, timeZone: string, prefer?: number): number {
   const local = wallMs(wall);
   const before = offsetAt(local - DAY_MS, timeZone);
   const after = offsetAt(local + DAY_MS, timeZone);
   const earlier = local - Math.max(before, after);
   const later = local - Math.min(before, after);
-  if (earlier + offsetAt(earlier, timeZone) === local) return earlier;
-  if (later + offsetAt(later, timeZone) === local) return later;
+  const fits = (instant: number) => instant + offsetAt(instant, timeZone) === local;
+  if (prefer !== undefined && Number.isFinite(prefer) && fits(later) && offsetAt(prefer, timeZone) === local - later) return later;
+  if (fits(earlier)) return earlier;
+  if (fits(later)) return later;
   return local - before;
 }
 

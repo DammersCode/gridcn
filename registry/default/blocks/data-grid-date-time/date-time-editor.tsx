@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DEFAULT_LABELS as GRID_LABELS, useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, deepMergeLabels, GRID_ROLE_SELECTOR, isComposingKey, reportCallbackError, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
+import { DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad } from "./zoned-time";
 
 type CalendarComponent = (typeof import("./date-time-calendar"))["default"];
@@ -135,7 +135,8 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   // `undefined` when the draft does not parse
   const draftValue = (): string | null | undefined => {
     try {
-      return parseDateTime(text, options);
+      // a touched draft in a repeated hour keeps the side of the value it replaces
+      return parseDateTime(text, options, instantMsOf(value));
     } catch {
       return undefined;
     }

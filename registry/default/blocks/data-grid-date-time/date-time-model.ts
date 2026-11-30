@@ -102,15 +102,15 @@ export function wallText(value: unknown, options: DateTimeOptions | undefined): 
   return `${dayOfWall(wall)} ${pad(wall.hour)}:${pad(wall.minute)}${seconds}${fraction}`;
 }
 
-/** Parses typed, pasted, filled, and imported text to the canonical instant: zone-less text is wall time in the column zone, a date alone is the start of that day there. */
-export function parseDateTime(text: string, options: DateTimeOptions | undefined): string | null {
+/** Parses typed, pasted, filled, and imported text to the canonical instant: zone-less text is wall time in the column zone, a date alone is the start of that day there. A wall time that occurs twice is the earlier instant, or the side with the offset of `prefer`. */
+export function parseDateTime(text: string, options: DateTimeOptions | undefined, prefer?: number): string | null {
   const trimmed = text.trim();
   if (trimmed === "") return null;
   const read = readDateTimeText(trimmed);
   if (!read) throw new UnparseableTextError("not a date and time");
   let ms: number;
   try {
-    ms = read.kind === "instant" ? read.ms : read.kind === "day" ? startOfDay(read.day, zoneOf(options)) : instantOfWall(read.wall, zoneOf(options));
+    ms = read.kind === "instant" ? read.ms : read.kind === "day" ? startOfDay(read.day, zoneOf(options)) : instantOfWall(read.wall, zoneOf(options), prefer);
   } catch {
     // a column without values never displays one, so the refusal raises the once-only warning
     cachedFormatter(options?.locale ?? "en-US", zoneOf(options), options?.displayFormat ?? DEFAULT_DISPLAY_FORMAT);
