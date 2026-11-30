@@ -19,7 +19,7 @@ The frame-rate suites mount `DataGrid` 600 px high and 1200 px wide with nine co
 | Suite | What it does | Pass when |
 |---|---|---|
 | Full swap against idle | Scrolls 8 px per frame, then 800 px per frame, which is more than one viewport. Takes the best of three samples. | The ratio of the two frame rates is at least 0.06. The full-swap rate is at least 15 fps, or 8 percent of the idle rate, whichever is lower. |
-| Long tasks in a fast scroll | Scrolls 240 px per frame for 240 frames, like a fast flick of the wheel, and counts main-thread tasks over 50 ms. | Total long-task time is under 200 ms. On CI the limit is 20,000 ms. |
+| Long tasks in a fast scroll | Scrolls 240 px per frame for 240 frames, like a fast flick of the wheel, and counts main-thread tasks over 50 ms. | Total long-task time is under a budget of 700 to 1,000 ms, which rises on a slower machine. CI multiplies the budget by 10. |
 | Jump sequence | Jumps to 0, 75, 50, 90, 10, and 100 percent of the scroll height, 250 ms apart. | The longest frame is under 1,000 ms. At most 20 frames pass 50 ms. Long-task time is under 2,000 ms. |
 | Blank rows after a drag |  Drags the scrollbar with random deltas of 200 to 1,500 px. | No row is missing once the scroll settles. |
 | One-row step | Scrolls exactly one row height. | The entering row renders, with one row of slack: at most two renders per column. |

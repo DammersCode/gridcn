@@ -80,7 +80,7 @@ function Grid({ rows }: { rows: Row[] }) {
     <DataGrid
       defaultData={rows}
       columns={columns}
-      defaultColumnLayout={readSavedLayout()}
+      defaultColumnLayout={readSavedLayout}
       onColumnLayoutChange={(layout) => {
         localStorage.setItem("layout", JSON.stringify(layout));
       }}

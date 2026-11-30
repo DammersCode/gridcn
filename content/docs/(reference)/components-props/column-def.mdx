@@ -71,6 +71,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `options` | `unknown` | none | Settings for the cell type, such as the choices of a select. |
 | `readOnly` | `boolean \| (row) => boolean` | none | Blocks edits. The function form decides per row. If it throws, the cell is read-only. |
 | `validate` | `(value, row, ctx) => string \| null` or a schema | none | Rejects a value. |
+| `validateMany` | `(cells) => (string \| null)[]` | none | Validates the cells of the column that one write sets, in one call, after `validate`. See [Validation](/docs/editing-cells/validation#validatemany). |
 | `validationMode` | `"block" \| "warn"` | `"block"` | What a rejection does to a commit: a single-cell edit, a paste, a fill, `updateCells`, an import, Delete, and Cut. |
 | `width` | `number` | `150` | Width in px. |
 | `minWidth` | `number` | none | Smallest width in px. |
@@ -78,6 +79,9 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `flex` | `number` | none | Share of the free width of the grid. |
 | `pin` | `"start" \| "end"` | none | Starting pin side, applied when the column id first appears. `"start"` and `"end"` follow the inline axis, so both flip in a right-to-left page. |
 | `sortable` | `boolean` | `true` | `false` removes the column from header-click sorting, the sort list, and the sort items of the header menu. |
+| `sortIndicator` | `boolean` | `true` | `false` hides the built-in sort arrow of the header. |
+| `groupable` | `boolean` | `true` | `false` stops the grid from grouping by this column. See [Row grouping](/docs/rows-pages-menus/row-grouping). |
+| `aggregate` | `AggregateReducer<TData>` | none | Reduces the column over each row group, and the group row shows the result. |
 | `filterable` | `boolean` | `true` | `false` removes the column from the filter column picker and the header filter. |
 | `filter` | `ColumnFilter` | from `type` | Sets the filter capabilities of this column. Each member beats the same member of the cell type. See [Sort and filter](#sort-and-filter). |
 | `sortCompare` | `(a, b) => number` | none | Compares two rows for sorting. |

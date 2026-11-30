@@ -52,9 +52,12 @@ function OpenAll() {
 
 function GroupedGrid() {
   return (
-    <DataGrid defaultData={rows} columns={columns} defaultGroupBy={["region"]}>
-      <OpenAll />
-    </DataGrid>
+    <DataGrid
+      defaultData={rows}
+      columns={columns}
+      defaultGroupBy={["region"]}
+      toolbar={<OpenAll />}
+    />
   );
 }
 ```

@@ -88,7 +88,7 @@ export function Players({ players }: { players: Player[] }) {
 }
 ```
 
-The button passes `{ source: "edit" }`. Without `source`, the write is a push: it has no undo and never reaches `onSave`. A custom cell type attaches through the `cellTypes` prop in the same way. A plugin object attaches to one grid, so create one object for each grid. [Plan a plugin](/docs/custom-code-path/plan-plugin) writes `createAuditPlugin` in its own file.
+The button passes `{ source: "edit" }`. Every call needs a `source`, and a call without it writes nothing. A `source: "stream"` call is a push: it has no undo and never reaches `onSave`. A custom cell type attaches through the `cellTypes` prop in the same way. A plugin object attaches to one grid, so create one object for each grid. [Plan a plugin](/docs/custom-code-path/plan-plugin) writes `createAuditPlugin` in its own file.
 
 ## Result
 

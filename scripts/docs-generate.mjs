@@ -325,7 +325,7 @@ function keyboardShortcuts() {
   const keyName = (part) => (part === " " ? "Space" : part === "mod" ? "Mod" : part.length === 1 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1));
   const chord = (binding) => (binding === " " ? "Space" : binding.endsWith("+ ") ? `${binding.slice(0, -2).split("+").map(keyName).join("+")}+Space` : binding.split("+").map(keyName).join("+"));
   // An editable tree cell takes Enter and Space for the edit, so the group toggle row names its scope.
-  const keyScope = { toggleGroupRow: " (group rows, and Enter on a tree parent that cannot be edited)" };
+  const keyScope = { toggleGroupRow: " (group rows, and Enter on a tree parent that cannot be edited)", openColumnMenu: " (sorts the column in a grid without header menus)" };
   const addOnOf = { openComments: "data-grid-comments", openFind: "data-grid-find-replace", openFindReplace: "data-grid-find-replace", focusSearch: "DataGridSearch", undo: "data-grid-history", redo: "data-grid-history", fillDown: "data-grid-fill", fillRight: "data-grid-fill" };
   const COMMON = ["moveDown", "extendDown", "selectAll", "edit", "cancel", "clearContents", "undo", "redo", "fillDown"];
   const commonRows = COMMON.map((action) => {
@@ -469,7 +469,8 @@ const PROP_SOURCES = [
 const isCallback = (name) => /^on[A-Z]/.test(name);
 
 const PURPOSE = {
-  "DataGridSyncProps.readOnly": "Blocks edits, paste, fill, cut, clear, row operations, id swaps, undo, and redo in the whole grid. A `source: \"stream\"` push still writes. Default `false`.",
+  "DataGridSyncProps.readOnly": "Blocks edits, paste, fill, cut, clear, row operations, id swaps, undo, and redo in the whole grid. A `source: \"stream\"` push still writes. So does the revert of a refused save. Default `false`.",
+  "DataGridRootProps.renderGroupLabel": "Renders the content of a group row label. The default is `column: key (count)`.",
   "DataGridSyncProps.columns": "The column definitions of the grid.",
   "DataGridRootProps.aria-label": "Accessible name of the grid.",
   "DataGridRootProps.markerWidth": "Marker track width in px. It overrides the width of the `rowMarkers` mode. `rowMarkers=\"none\"` ignores it.",
@@ -498,7 +499,7 @@ const PURPOSE = {
   "DataGridSyncProps.enableColumnReorder": "Enables drag-to-reorder columns grid-wide. Default `true`. `false` makes `setColumnOrder` do nothing.",
   "DataGridSyncProps.enableColumnPinning": "Turns on pinning grid-wide. Default `true`. `false` makes `setColumnPin` do nothing.",
   "DataGridSyncProps.createRow": "Builds the new row for `insertRow` and `insertRows`. Without it, both return the reason `\"no-factory\"`.",
-  "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"select\"`.",
+  "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"sort\"` with `totalRowCount`, else `\"select\"`.",
   "DataGridSyncProps.rowMarkers": "Sets the mode of the marker column. Default `\"none\"`.",
   "DataGridSyncProps.enableRowSelection": "Turns on whole-row selection by a row marker click and Shift+Space. Default `true`.",
   "DataGridSyncProps.labels": "Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`.",
@@ -629,7 +630,7 @@ const ACTION_PURPOSE = {
   flashCells: "Plays the fade pulse on the given cells. It is not a data change.",
   deleteSelection: "Clears every editable cell of the selection to its empty value, as one change.",
   applyCellUpdates: "Writes values at view coordinates as one change with the given `source`, and selects the touched cells.",
-  updateCells: "Writes cell patches by row id in one write, without a view rebuild. Default `source` is `\"stream\"`.",
+  updateCells: "Writes cell patches by row id in one write, without a view rebuild. Every call needs a `source`.",
   insertRow: "Inserts one row from `createRow` above or below a view index. Returns a `RowActionResult`.",
   editRows: "Writes whole-row patches as a user edit: `source: \"edit\"`, one undo entry, and one `onSave`. The `readOnly`, read-only column, and `validate` checks apply.",
   insertRows: "Inserts `count` rows from `createRow` above or below a view index, as one change. Returns a `RowActionResult`.",
@@ -762,7 +763,7 @@ function optionPurpose(row, name) {
   const own = declared.filter(({ file, type }) => optionTypeMatchesOwner(type, owner) && members(file, type).includes(name));
   for (const { file, type } of own.length ? own : declared) {
     const text = jsdocOf(file, type, name);
-    if (text) return cell(tidy(text));
+    if (text && !text.startsWith("@internal")) return cell(tidy(text));
   }
   problems.push(`options: no purpose for ${row.owners[0]}.${name}; add it to OPTION_PURPOSE`);
   return "";

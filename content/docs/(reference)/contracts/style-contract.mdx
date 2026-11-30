@@ -52,7 +52,7 @@ These are the classes that the grid renders and the place where you override the
 
 | Surface | Built-in classes | Override |
 |---|---|---|
-| Grid root, `[role="grid"]` | `relative touch-manipulation select-none overflow-auto rounded-md border border-border bg-background text-sm` | `className` on `DataGridRoot` or `DataGrid` |
+| Grid root, `[role="grid"]`, or `[role="treegrid"]` with a tree or row groups | `relative touch-manipulation select-none overflow-auto rounded-md border border-border bg-background text-sm` | `className` on `DataGridRoot` or `DataGrid` |
 | Header cell | `group relative flex items-center border-b border-border bg-muted px-2 font-medium select-none`, plus the column line | `headerClassName` on the column |
 | Data cell | `relative flex items-center border-b border-border px-2 outline-none`, plus the column line, and `overflow-hidden` except while the cell is in edit | `getCellClassName`, then `cellClassName` on the column. Every body cell carries an integer `z-index`, so a `z-*` class from `cellClassName` or `getCellClassName` does not change its stacking. A non-portalled `z-index` inside a custom cell stays inside that cell |
 | Row | `group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10` | `getRowClassName`. Pinned and marker cells stay opaque and do not show a row background |
@@ -98,16 +98,17 @@ Use these in CSS or with the Tailwind `data-[attr]:` variant.
 | `data-hovered` | Row | The row under the pointer. The mark stays on its row during a scroll. When the scroll stops, it moves |
 | `data-save-status` | Row | `saving` while a save is pending, `failed` after a refusal |
 | `data-grid-row-index` | Row | The view index of the row |
+| `data-row-changed` | Row | The user changed the row. An undo, a push, or new `data` for the row removes the mark |
 | `data-row-stale` | Row | A push changed the row in a column that the server sort or filter reads. The mark goes when the server sends the row again |
 | `data-gate-pending` | Root | The names of the async gates whose promise is pending, separated by spaces |
 
 Range, row, and column selection draw as overlay elements, not cell attributes. A selection change does not re-render a cell. These rules style a cell by its state:
 
 ```css
-[role="grid"] [data-readonly] {
+:is([role="grid"], [role="treegrid"]) [data-readonly] {
   color: var(--muted-foreground);
 }
-[role="grid"] [data-save-status="failed"] {
+:is([role="grid"], [role="treegrid"]) [data-save-status="failed"] {
   background-color: color-mix(in oklch, var(--destructive) 10%, transparent);
 }
 ```

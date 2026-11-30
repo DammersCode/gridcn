@@ -26,7 +26,7 @@ A string header shows the built-in sort arrow on a sorted column, whatever `sort
 | `sortState` | `readonly SortSpec[]` | the sort of the grid |
 | `className` | `string` | none |
 
-`headerClickBehavior` is a grid prop. A header click selects the column by default. `headerClickBehavior="sort"` makes the click cycle the sort of the column, and <kbd>Shift</kbd>+click adds the column to the sort. This sample builds its own three-state icon:
+`headerClickBehavior` is a grid prop. A header click selects the column by default, or sorts it with `totalRowCount`. `headerClickBehavior="sort"` makes the click cycle the sort of the column, and <kbd>Shift</kbd>+click adds the column to the sort. This sample builds its own three-state icon:
 
 ```tsx
 import type { ReactNode } from "react";

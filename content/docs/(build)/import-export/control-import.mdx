@@ -14,7 +14,8 @@ These props shape the import. Pass them to `DataGridImportButton` or `DataGridIm
 4. The dialog applies the column mapping.
 5. `processCellFromText` parses each cell.
 6. `validate` checks each value.
-7. `onImport` receives the rows.
+7. `checkImport` checks the built rows.
+8. `onImport` receives the rows.
 
 <ComponentPreview name="data-grid-io-hooks-demo" />
 
@@ -35,6 +36,7 @@ Install `data-grid-io`. See [Import](/docs/import-export/import). `parseFile` an
 | `importDefaults.mapColumn` | for each file header | Receives `(header, index, { signal })`. The `signal` aborts when a newer parse replaces the run or the dialog unmounts. The dialog ignores an aborted result. Inside a grid, `gateTimeoutMs.mapColumn` also aborts it, and the built-in match applies. |
 | `processImportRows` | on confirm, before the dialog applies the mapping | Returns the rows to import, or `false` to cancel. It gets `rows` (header excluded), `headers`, `mapping`, and `signal`. A row it builds with `map` reads only plain numbers in a currency or percent `number` column. Rows that `filter` keeps read as file text. |
 | `processCellFromText` | for each mapped cell | Returns the cell value instead of the column's `fromText`. The context holds `fromText`, the column's own parser. |
+| `checkImport` | after the build, before `onImport` | Checks the rows on your server. An answer with `rejected` entries opens a check step. See [checkImport](/docs/add-options/import-export/import-options#checkimport). |
 | `onImport` | after the build | Gets `rows` and `{ signal, rejected, flagged, fileName, sheetName, mapping }`. |
 | `onImportError` | when `onImport` rejects | Gets the rejection. The dialog stays open. |
 

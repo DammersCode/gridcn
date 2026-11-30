@@ -92,7 +92,7 @@ A click on a column header selects the whole column. It does not sort. To sort o
 
 ## DataGrid parts [#datagrid-is-shorthand]
 
-`<DataGrid>` renders `DataGridProvider`, `DataGridRoot`, `DataGridHeader`, and `DataGridBody`. To place a toolbar above the grid, compose the parts yourself: the toolbar goes inside `DataGridProvider`, before `DataGridRoot`.
+`<DataGrid>` renders `DataGridProvider`, `DataGridRoot`, `DataGridHeader`, and `DataGridBody`. To place a toolbar above the grid, pass it in the `toolbar` prop. To place other parts, compose the grid yourself. In that layout, a toolbar goes inside `DataGridProvider`, before `DataGridRoot`.
 
 Next: [Define columns](/docs/learning-path/define-columns).
 

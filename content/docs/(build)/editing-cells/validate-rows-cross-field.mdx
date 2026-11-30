@@ -164,7 +164,7 @@ Import validates each cell the same way. It writes an empty value for a rejected
   aborts a slow fill like any async `validate`. A large fill against a remote check runs one call for each cell.
 </Callout>
 
-`actions.updateCells(patches, { skipValidation: true })` skips `validate` for a trusted feed.
+`actions.updateCells(patches, { source: "stream", skipValidation: true })` skips `validate` for a trusted feed.
 
 ## Props [#props]
 

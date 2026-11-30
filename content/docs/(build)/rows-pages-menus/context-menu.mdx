@@ -6,7 +6,7 @@ type: feature
 aliases: ["cell menu", "column actions", "header menu", "column menu", "right click menu"]
 ---
 
-Users expect a right-click on a cell to offer copy, paste, and row actions. They expect a column header to offer sort and pin. `data-grid-context-menu` adds two surfaces. The first is a header dropdown, which a right-click on a header also opens. The second is a right-click menu on cells. Both menus are lists of items that you can filter, extend, or replace.
+`data-grid-context-menu` adds two surfaces. The first is a header dropdown, which a right-click on a header also opens. The second is a right-click menu on cells. Both menus are lists of items that you can filter, extend, or replace.
 
 <ComponentPreview name="data-grid-context-menu-demo" />
 
@@ -60,6 +60,7 @@ The header dropdown and the right-click header menu show the same items:
 - **Sort ascending** and **Sort descending**. A column with `sortable: false` shows neither, and no sort group.
 - **Pin to start** and **Pin to end**. If the column cannot pin, they stay but turn off.
 - **Clear sort**, only for a sorted column. **Unpin**, only for a pinned column.
+- **Group by** or **Ungroup**, on a grid that can group. **Group by** needs a groupable column and a free level.
 - **Pivot by** and **Turn off pivot**, only while `groupBy` is set. On a client grid, a lazy source, `totalRowCount`, and `sortMode="server"` hide both. Only a column that can group and is not a group column offers **Pivot by**. On a server grid it also needs `spec.aggregates` and a sortable column, and the query layer refuses a `time` pivot column. A generated column has no menu.
 - **Hide column**. A column with `hideable: false` does not show it.
 - **Move toward start** and **Move toward end**, only while column reorder is on and the column is reorderable. Each one turns off when no neighbor takes the move.
@@ -79,13 +80,14 @@ The cell menu holds these items, in order:
 
 1. **Cut**, **Copy**, and **Paste**. They use the [clipboard](/docs/clipboard-undo/clipboard) pipeline.
 2. **Clear contents**. It empties the selection to the `clearValue()` of each cell type.
-3. **Insert row above** and **Insert row below**, anchored at the clicked row. They need `createRow`.
-4. **Duplicate rows**. It needs `duplicateRow`.
+3. **Insert row above** and **Insert row below**, anchored at the clicked row.
+4. **Duplicate rows**.
 5. **Delete rows**, a destructive item. It runs `onBeforeDeleteRows` first.
 
 These rules gate the row items:
 
-- Without `createRow` or `duplicateRow`, the menu hides the matching items.
+- The insert items need `createRow`, and Duplicate needs `duplicateRow`. `enableRowDelete={false}` hides Delete.
+- A grouped server grid hides all of these items.
 - A `readOnly` grid turns off every item except Copy.
 - Duplicate and Delete turn off while [all matching](/docs/rows-live-data/select-server-rows) is on, and with `checkedRowsLifetime="across-filters"` when every checked row is hidden. The insert items stay on, because they insert next to the right-clicked row.
 - A turned-off row item shows the reason as its tooltip: `labels.contextMenu.rowActionReadOnly`, `rowActionHiddenChecked`, or `rowActionAllMatching`.

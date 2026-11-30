@@ -59,7 +59,7 @@ The payload is a `ViewCellRef` plus `result`. The committed value is not in the 
 | `cancel` | The grid discarded the draft |
 | `rejected` | Validation refused a commit and the session stays open |
 
-Each session ends with exactly one `commit` or `cancel`. `rejected` fires once per refused attempt, so a session can report it many times before it ends.
+Each session ends with exactly one `commit` or `cancel`. `rejected` fires once per refused attempt, so a session can report it many times before it ends. A toggle of an `activate` cell, such as a checkbox, opens no session. It reports `commit` or `rejected`.
 
 These causes end a session with `cancel`:
 
@@ -81,7 +81,7 @@ The callback runs after the grid writes the change. If it throws, the commit or 
 
 The callback fires after a paste, a fill, a delete, a cut, an `updateCells` call, or a toggle of an `activate` cell settles. If validation refused no cell, it does not fire. The grid applies the accepted cells first, so their `onDataChange` fires before this event.
 
-The payload is `{ source, rejected }`. `source` is `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. `updateCells` and `updateRows` report the `source` of the call. A find and replace batch reports `"replace"`. The Delete key reports `"delete"`, and Cut reports `"cut"`. A validator that refuses the toggle of an `activate` cell, such as a checkbox, reports `"edit"`. Each entry of `rejected` has these fields:
+The payload is `{ source, rejected }`. `source` is `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. `updateCells` and `updateRows` report `"edit"` or `"replace"` for a call with that `source`, and `"stream"` for every other `source`. A find and replace batch reports `"replace"`. The Delete key reports `"delete"`, and Cut reports `"cut"`. A validator that refuses the toggle of an `activate` cell, such as a checkbox, reports `"edit"`. Each entry of `rejected` has these fields:
 
 {/* props: GridBulkValidationError */}
 | Field | Meaning |
