@@ -93,8 +93,9 @@ export default function DataGridCellErrorsDemo(): ReactNode {
   async function handleSave(change: DataChange<Order>): Promise<void> {
     try {
       await saveOrders(change.ops);
-    } catch (tooMany) {
-      gridRef.current?.actions.setCellErrors((tooMany as RejectedCell[]).map((cell) => ({ ...cell, message: "Quantity cannot exceed 100" })));
+    } catch (error) {
+      if (!Array.isArray(error)) throw error;
+      gridRef.current?.actions.setCellErrors((error as RejectedCell[]).map((cell) => ({ ...cell, message: "Quantity cannot exceed 100" })));
     }
   }
 

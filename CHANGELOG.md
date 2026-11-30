@@ -182,6 +182,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed a render that passes a new `cellTypes` and a new `filterState` together: the grid set `matchCase` on the filters from the old cell types. It reads the new ones.
 - Fixed the example `data-grid-detail-panel-demo`: after an edit, the side panel showed the old values of the row. The panel reads the rows that the grid edits.
 - Fixed the example `data-grid-io-hooks-demo`: a second import of the sample file added rows with the ids of the first one, so an edit of such a row wrote to the first row. A taken or empty id gets a number suffix.
+- Fixed the examples `data-grid-actions-demo` (Edit opens the Name cell by row id and column id), `data-grid-cell-errors-demo` (an error that is no list of refused cells stays an error), `data-grid-lazy-demo` (the grid is read-only, because it has no `onSave` and an unloaded row dropped its edits), and `data-grid-io-demo` and `data-grid-export-all-demo` (imported rows get a random id, so a reload cannot repeat one).
 
 ## 2.1.0 - 2026-11-23
 

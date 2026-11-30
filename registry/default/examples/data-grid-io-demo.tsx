@@ -39,11 +39,9 @@ const columns = defineColumns<DemoRow>()([
   { id: "score", header: "Logins (30 days)", accessorKey: "score", type: "number", width: 70, flex: 1 },
 ] as const);
 
-let nextImportedRowId = 0;
-
 // Module-scope so the identity stays stable across renders (same rule as columns/data).
 function createImportedRow(index: number): DemoRow {
-  return { id: `imported-${nextImportedRowId++}`, name: "", email: "", age: 18, active: false, role: "User", joined: "", score: index };
+  return { id: crypto.randomUUID(), name: "", email: "", age: 18, active: false, role: "User", joined: "", score: index };
 }
 
 /** Import/export toolbar buttons: export downloads the current view as xlsx or csv; import parses a file and appends its rows as one undoable change. */

@@ -16,10 +16,8 @@ const columns = defineColumns<DemoRow>()([
 ] as const);
 
 const BATCH = 200;
-let importedCount = 0;
-
 function createImportedRow(): DemoRow {
-  return { id: `imported-${importedCount++}`, name: "", email: "", age: 18, active: false, role: "User", joined: "", score: 0 };
+  return { id: crypto.randomUUID(), name: "", email: "", age: 18, active: false, role: "User", joined: "", score: 0 };
 }
 
 type Remote = ReturnType<typeof createRemoteServer>;
