@@ -869,6 +869,21 @@ function scanMessageSites(rows) {
   }
 }
 
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge)\w*): *["'`(]/i;
+const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`];
+
+/** Fails for a default failure label with no row in Text the grid shows. */
+function scanFailureLabels(rows) {
+  for (const file of FAILURE_LABEL_FILES) {
+    const lines = read(file).split("\n");
+    lines.forEach((line, i) => {
+      const key = FAILURE_LABEL.exec(line)?.[1];
+      const window = lines.slice(i, i + 2).join("\n");
+      if (key && !rows.some((m) => m.file === file && window.includes(m.find))) problems.push(`messages: the failure label ${key} (${file}:${i + 1}) has no row in Text the grid shows`);
+    });
+  }
+}
+
 const normalizeMessage = (s) => s.replace(/[`\\]/g, "").replace(/\s+/g, " ");
 
 /** The literal runs of a row's text that the source must hold: placeholders, numbers, and the prefix are filled in at run time. */
@@ -943,6 +958,7 @@ function messagePages() {
     rendered.set(section.id, [`## ${section.title} [#${section.id}]`, "", section.intro, "", table(["Message", section.id === "shown-text" ? "When it shows" : "What to do", "Page"], rows)]);
   }
   scanMessageSites(all);
+  scanFailureLabels(MESSAGES.find((s) => s.id === "shown-text").rows);
   for (const o of OMITTED) if (!(sources.get(o.file) ?? read(o.file)).includes(o.line)) problems.push(`messages: OMITTED line "${o.line}" is gone from ${o.file}`);
   const used = new Set(MESSAGE_PAGES.flatMap((p) => p.sections));
   for (const id of rendered.keys()) if (!used.has(id)) problems.push(`messages: section ${id} is on no page of MESSAGE_PAGES`);
