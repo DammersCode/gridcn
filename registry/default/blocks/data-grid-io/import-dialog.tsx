@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, typ
 import { Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, columnLabelText, emitGridError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
   DialogContent,
@@ -322,11 +322,10 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       setIsValidating(false);
       if (reason instanceof Error && reason.message === IMPORT_CANCELLED_MESSAGE) return;
       const key = importErrorKey(reason);
-      if (key === null) {
-        if (!abortController.signal.aborted) setBuildError("importBuildFailed");
-        return;
-      }
-      setBuildError(key === "errorTooManyCells" || key === "errorNoRows" ? key : "importBuildFailed");
+      if (key === "errorTooManyCells" || key === "errorNoRows") return setBuildError(key);
+      if (key === null && abortController.signal.aborted) return;
+      setBuildError("importBuildFailed");
+      reportCallbackError("the import build failed, so the dialog shows importBuildFailed:", reason);
     };
     const built = build<TData>({
       columns: allColumns,

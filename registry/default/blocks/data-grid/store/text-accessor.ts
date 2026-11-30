@@ -5,7 +5,9 @@ import { EMPTY_SORT_VALUE, type SortKeyReader } from "../sort-filter/keyed-sort"
 import { untypedSort } from "../sort-filter/untyped-sort";
 import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCase } from "../cell-types/capabilities";
 import { toSafeText } from "../cell-types/safe-text";
+import { reportTextThrow } from "../cell-types/display-text";
 import type { AnyColumnDef } from "./types";
+import { reportCallbackErrorOnce } from "./write-ack";
 
 /**
  * Raw cell value for the sort/search accessor. Mirrors `getCellValue`'s precedence but returns
@@ -31,7 +33,8 @@ function searchTextFor(column: AnyColumnDef, cellTypes: Record<string, CellType>
     // a value that does not match the declared type may throw in its toText; search must not crash the view
     try {
       return toSafeText(toText(value, options));
-    } catch {
+    } catch (error) {
+      reportTextThrow(toText, error);
       return toSafeText(value);
     }
   };
@@ -112,8 +115,8 @@ export function textAccessorFor(
         try {
           const result = columnCompare(rowA, rowB);
           if (Number.isFinite(result) && result !== 0) return result;
-        } catch {
-          // fall through to the default text compare below
+        } catch (error) {
+          reportCallbackErrorOnce(columnCompare, "sortCompare", "sortCompare threw, so the pair sorts by text:", error);
         }
         return defaultCompareText(accessor.getText(a, columnId), accessor.getText(b, columnId));
       };

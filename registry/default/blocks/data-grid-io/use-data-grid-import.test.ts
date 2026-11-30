@@ -329,6 +329,29 @@ describe("useDataGridImportPreview — custom parseFile and defaults", () => {
     expect(result.current.preview?.delimiter).toBe("|");
   });
 
+  it("shows errorParseFailed for a throwing parseFile and reports the error, but not a bound or a built-in parse failure", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const broken = new Error("broken parser");
+    const { result } = renderHook(() => useDataGridImportPreview({ parseFile: async () => { throw broken; } }));
+    await act(async () => {
+      await result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(result.current.error).toBe("errorParseFailed");
+    const bounded = renderHook(() => useDataGridImportPreview({ parseFile: async () => ({ rows: [["a"], ["b"]] }), limits: { maxRows: 1 } }));
+    await act(async () => {
+      await bounded.result.current.loadFile(FILE_B, TARGETS);
+    });
+    mockedParse.mockRejectedValueOnce(new Error("corrupt file"));
+    const builtIn = renderHook(() => useDataGridImportPreview());
+    await act(async () => {
+      await builtIn.result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(builtIn.result.current.error).toBe("errorParseFailed");
+    expect(reportError.mock.calls).toEqual([[broken]]);
+    vi.unstubAllGlobals();
+  });
+
   it("names a headerless column with the built-in label when called with no argument", async () => {
     mockedParse.mockResolvedValue({ rows: [["A-row"]], delimiter: "," });
     const { result } = renderHook(() => useDataGridImportPreview());

@@ -105,7 +105,7 @@ Every callback except a gate and `onSave` runs isolated. If one throws, these ru
 
 This covers `onDataChange`, `onSaveRejected`, the plugin observers, and every callback of this page except the gates. A throw of `onSave` refuses the change instead: see [onSave](/docs/events-state/data-change-events#onsave). `onDataChange` and `onSave` follow the order of [Data change events](/docs/events-state/data-change-events#ondatachange).
 
-A function that the grid calls for each row, cell, or render reports only its first throw per grid. These are `getRowHeight`, `getParentId`, `hasDetail`, `detailHeight`, `renderDetail`, `validateRow`, a column `aggregate` function, `processCellFromClipboard`, and the `hasChildren` of `useDataGridServerRows`. A `fromText` reports once per cell type, and the `processCellFromText` of an import once per function. A plugin's `cellMenuItems` reports its first throw too. The grid treats the row or cell as described for each function and goes on. These reports wait for a microtask, so none of them reaches `reportError` inside a render. A server render prints a console error instead.
+A function that the grid calls for each row, cell, or render reports only its first throw per grid. These are `getRowHeight`, `getParentId`, `hasDetail`, `detailHeight`, `renderDetail`, `validateRow`, a column `aggregate` function, `processCellFromClipboard`, and the `hasChildren` of `useDataGridServerRows`. A `fromText` reports once per cell type, and the `processCellFromText` and `validateRow` of an import once per function. A plugin's `cellMenuItems` reports its first throw too. The grid treats the row or cell as described for each function and goes on. These reports wait for a microtask, so none of them reaches `reportError` inside a render. A server render prints a console error instead.
 
 ## Operational errors [#operational-errors]
 
@@ -113,7 +113,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 
 - Each failure has one receiver, and the callback of the operation wins. For example, with `onSaveRejected`, a refused save and the final refusal of a conflict do not reach `onError`.
 - A block of the grid setup, such as an import into a server grid without `onImport`, is no operational error. The dialog shows it, and `onError` does not get it.
-- `onError` replaces the log line that the grid writes for a failure without a handler. The grid still shows the failure: the error state, the failed mark of a row, and the message of a dialog.
+- `onError` replaces the development warning that the grid writes for a failure without a handler. Without `onSaveRejected` and `onError`, a throw or a rejection of `onSave` goes to `reportError` instead, also in a production build. The grid still shows the failure: the error state, the failed mark of a row, and the message of a dialog.
 - The grid calls `onError` in a microtask after the failure, never during a render and never on the server. A throw or a rejection of `onError` goes to `reportError`.
 
 | `code` | Sent when | Callback that wins | `retry` | `message` label |

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cellTypes } from "@/registry/default/blocks/data-grid/cell-types/cell-types";
 import { CompactSelection } from "@/registry/default/blocks/data-grid/selection/compact-selection";
 import { emptySelection as emptySelectionOps } from "@/registry/default/blocks/data-grid/selection/selection-ops";
@@ -51,6 +51,18 @@ describe("planReplace", () => {
     const plan = planReplace(state, "5", "6", {});
     expect(plan.patches).toEqual([]);
     expect(plan.skipped).toEqual([expect.objectContaining({ reason: "unparseable" })]);
+  });
+
+  it("reads the raw value of a cell whose toText throws, and reports the first throw", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const throwingText = { ...cellTypes["text"], toSearchText: undefined, toText: () => { throw boom; } };
+    const state = makeState(rows(), { cellTypes: { ...cellTypes, text: throwingText } as unknown as ReplaceState["cellTypes"] });
+    expect(planReplace(state, "foo", "x", {}).patches).toContainEqual({ rowId: "a", columnId: "name", value: "x bar" });
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
   });
 
   it("replaces every occurrence, case-insensitive by default", () => {

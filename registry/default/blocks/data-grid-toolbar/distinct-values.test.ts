@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cellTypes, type AnyColumnDef, type FilterNode, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DISTINCT_VALUES_CAP, distinctColumnValues, isOwnSetFilter, type DistinctValuesInput } from "./distinct-values";
 
@@ -192,6 +192,19 @@ describe("distinctColumnValues with filter.setValues", () => {
     ...input(data),
     columns: [{ id: "tags", accessorKey: "tags", header: "Tags", type: "tags" as never, ...column }] as AnyColumnDef[],
     cellTypes: { ...cellTypes, tags: tags(filter) } as DistinctValuesInput["cellTypes"],
+  });
+
+  it("labels a value whose toText throws with its raw text, and reports the first throw", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const throwing = { ...cellTypes.text, toText: () => { throw boom; } };
+    const columns = [{ id: "city", accessorKey: "city", header: "City", type: "text" }] as AnyColumnDef[];
+    const values = distinctColumnValues({ ...input([{ city: "Bonn" }, { city: "Rome" }]), columns, cellTypes: { ...cellTypes, text: throwing } as DistinctValuesInput["cellTypes"] }, "city");
+    expect(summary(values)).toEqual([["bonn", "Bonn", 1], ["rome", "Rome", 1]]);
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
   });
 
   it("counts each entry once per row, lowercases keys, and counts an empty list as a blank", () => {

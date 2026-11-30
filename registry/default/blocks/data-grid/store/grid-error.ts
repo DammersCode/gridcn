@@ -1,4 +1,6 @@
 import { callIsolated } from "./write-ack";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The codes the grid and its add-ons send. A plugin may send a code of its own. */
 export type GridErrorCode =
@@ -40,12 +42,14 @@ type ErrorSink = { getState(): object };
 
 /**
  * Sends `input` to the grid's `onError` on a microtask, or runs `fallback` when the grid has none. Without a store
- * (before mount or after unmount) `fallback` runs too. A throw or a rejection of `onError` goes to `reportError`.
+ * (before mount or after unmount) `fallback` runs too. The default `fallback` writes a development warning with the
+ * code. A throw or a rejection of `onError` goes to `reportError`.
  */
 export function emitGridError(store: ErrorSink | null | undefined, input: GridErrorInput, fallback?: () => void): void {
   const onError = (store?.getState() as { onError?: ((event: GridErrorEvent) => void) | undefined } | undefined)?.onError;
   if (!onError) {
-    fallback?.();
+    if (fallback) fallback();
+    else if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] ${input.code}: ${input.message}`, input.error);
     return;
   }
   queueMicrotask(() => callIsolated("onError threw:", () => onError(input)));

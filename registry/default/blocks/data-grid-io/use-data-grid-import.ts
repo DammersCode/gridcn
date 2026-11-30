@@ -307,7 +307,13 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       let parsed: ParsedImportFile;
       if (custom) {
         if (file.size > effectiveLimits.maxFileBytes) throw new Error(FILE_TOO_LARGE_MESSAGE);
-        const checked = await custom(file, { signal: signal ?? new AbortController().signal, limits: effectiveLimits, valueMode, ...extra });
+        let checked: ParsedImportFile;
+        try {
+          checked = await custom(file, { signal: signal ?? new AbortController().signal, limits: effectiveLimits, valueMode, ...extra });
+        } catch (error) {
+          if (!signal?.aborted && importErrorKey(error) === "errorParseFailed") reportCallbackError("parseFile failed, so the dialog shows errorParseFailed:", error);
+          throw error;
+        }
         if (typeof checked !== "object" || checked === null) throw new Error("invalid-import-rows");
         assertImportRows(checked.rows, effectiveLimits);
         parsed = sanitizeParsedFile(checked);
