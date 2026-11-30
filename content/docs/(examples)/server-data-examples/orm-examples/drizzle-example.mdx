@@ -76,7 +76,7 @@ Save edits from `onSave`. See [Handle refused saves](/docs/save-server/handle-re
 
 ## Shareable state [#shareable-state]
 
-To restore the sort, the filters, the search text, the page, and the page size from the URL, spread `useDataGridUrlPagination()` into the hook options. Mount `DataGridUrlState` in the provider and spread `server.providerProps` and `server.rootProps`. The first request carries the restored spec, so the route stays as it is:
+To restore the sort, the filters, the search text, the page, and the page size from the URL, spread `useDataGridUrlPagination()` into the hook options. Spread `server.providerProps` and `server.rootProps`. Mount `DataGridUrlState` in the provider with `spec={["sort", "filter", "search"]}`, because its default leaves out filters and search text. The first request carries the restored spec, so the route stays as it is:
 
 ```tsx fragment="inside a component under NuqsAdapter"
 import {
@@ -99,7 +99,7 @@ const server = useDataGridServerRows<User>({
 
 return (
   <DataGridProvider columns={columns} {...server.providerProps}>
-    <DataGridUrlState />
+    <DataGridUrlState spec={["sort", "filter", "search"]} />
     <DataGridRoot {...server.rootProps} className="h-96">
       <DataGridHeader />
       <DataGridBody />

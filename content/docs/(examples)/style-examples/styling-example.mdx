@@ -60,7 +60,7 @@ export function Deals({ rows }: { rows: Deal[] }) {
 
 ## Row height [#row-height]
 
-`density` is `"compact"`, `"default"`, or `"comfortable"`, which set the row height to 28, 36, or 44 pixels. If you also pass `rowHeight`, `rowHeight` wins. Neither changes the header height.
+`density` is `"compact"`, `"default"`, or `"comfortable"`, which set the row height to 28, 36, or 44 pixels. If you also pass `rowHeight`, `rowHeight` wins. `density` also sets the height of one header row to 32, 36, or 40 pixels, unless you pass `headerHeight`. `rowHeight` does not change the header height.
 
 `getRowClassName` can be an inline function. Rows re-render only when the function returns different classes for the rendered rows. The grid merges the class names after its built-in classes, so a conflicting utility wins.
 
