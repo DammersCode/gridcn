@@ -51,13 +51,13 @@ A cell holds the text of `Date.prototype.toISOString()`, such as `2026-11-27T13:
 
 On a daylight saving change, one wall time can name two instants or none. The type reads typed and pasted wall time with these rules:
 
-- A wall time that occurs twice is the earlier instant. In Berlin, `2026-10-25 02:30` stores `2026-10-25T00:30:00.000Z`. The editor keeps the offset of the value it replaces, so a value on the later side stays on it: an edit of `2026-10-25T01:30:00.000Z` to `02:45` stores `2026-10-25T01:45:00.000Z`.
+- A wall time that occurs twice is the earlier instant. In Berlin, `2026-10-25 02:30` stores `2026-10-25T00:30:00.000Z`. The editor keeps the offset of the value it replaces: `2026-10-25T01:30:00.000Z` edited to `02:45` stores `2026-10-25T01:45:00.000Z`.
 - A wall time that a gap skips moves forward by the length of the gap. In Berlin, `2026-03-29 02:30` stores 03:30, which is `2026-03-29T01:30:00.000Z`.
 - A day starts at its first instant. If the gap is at midnight, the day starts at the change.
 
 ## Editing [#editing]
 
-The editor opens over the cell with a typed input above a calendar. The calendar loads on the first open. It names the month, the weekdays, and the days in `locale`, and the week starts on the first day of that locale. `labels.grid.calendarPreviousMonth`, `labels.grid.calendarNextMonth`, and `labels.grid.calendarDay` of the grid name its buttons. The input shows the wall time as `yyyy-mm-dd hh:mm`, with seconds and milliseconds when they are not zero.
+The editor opens over the cell with a typed input above a calendar. The calendar loads on the first open. Its names and first weekday follow `locale`, and the grid labels `calendarPreviousMonth`, `calendarNextMonth`, and `calendarDay` name its buttons. The input shows the wall time as `yyyy-mm-dd hh:mm`, with seconds and milliseconds when they are not zero.
 
 | Key | Action |
 | --- | --- |

@@ -6,7 +6,7 @@ type: feature
 aliases: ["translation", "rtl", "right to left", "language", "translate", "translate the ui", "localize"]
 ---
 
-Every user-facing string lives in one typed `DataGridLabels` object with English defaults. Pass a partial `labels` object to translate it. Two texts stay English: the `true` and `false` text of a `checkbox` cell in group rows, filter value lists, and print, and the `, ` between the entries of a `multiSelect` cell. The lookup, multi-select, and date-time editors and the comments popover take [their own labels](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages.
+Every user-facing string lives in one typed `DataGridLabels` object with English defaults, except `checkbox` cell text. Pass a partial `labels` object to translate it. The lookup, multi-select, and date-time editors and the comments popover take [their own labels](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages.
 
 <ComponentPreview name="data-grid-i18n-demo" />
 
@@ -80,7 +80,7 @@ function ClearFiltersButton() {
 | `grouping` | group row text, toggle names, menu items, announcements | core |
 | `detail` | detail row toggle names, the detail cell name | core |
 | `pivot` | generated column headers, pivot menu items, the pivot column in the sort list | core |
-| `grid` | empty-state, progress, and error messages, date editor, the `date` and `dateTime` calendars, announcements | core |
+| `grid` | empty-state, progress, and error messages, date editor, announcements | core |
 | `io` | export, import dialog, print | `data-grid-io` |
 | `pagination` | page buttons, page size, range text | `data-grid-pagination` |
 | `statusBar` | count, sum, average, minimum, maximum, selection text | `data-grid-status-bar` |
@@ -94,8 +94,8 @@ function ClearFiltersButton() {
 `statusBar.allSelected` and `statusBar.selectAllMatching` receive `null` for an unknown result size.
 
 `keybindings.actions` maps an action to its name. The defaults name the built-in actions. A custom action from `commands` that the map leaves out gets a name made from its own id.
+>>>
 
-`keybindings.keys` maps the English name of a key to its shown name, such as `{ Ctrl: "Strg", Shift: "Umschalt", Delete: "Entf" }`. The shortcuts dialog, the context menu, and its clipboard hints read it. A key that the map leaves out shows its English name. The macOS glyphs and the arrows stay.
 
 ## Full German example
 
@@ -160,7 +160,7 @@ The grid compares `labels` by content, so a literal object of strings needs no `
 
 ## Locale [#locale]
 
-The `locale` prop of the provider is a BCP 47 tag such as `"de-DE"`. It sets the language of `dateTime` columns, `number` columns with `options.format`, `date` columns with `options.displayFormat`, the calendars of the `date` and `dateTime` editors, the status bar, and the default labels. The default labels format every number in it and join lists of names with `Intl.ListFormat`. It also sets the sort language unless you pass `sortLocale`. It defaults to `"en-US"`, so the server and the browser render the same text.
+The `locale` prop of the provider is a BCP 47 tag such as `"de-DE"`. It sets the language of `dateTime` columns, `number` columns with `options.format`, `date` columns with `options.displayFormat`, the status bar, and the default labels. It also sets the sort language unless you pass `sortLocale`. It defaults to `"en-US"`, so the server and the browser render the same text.
 
 `options.locale` of a column and `formatValue` of the status bar win over `locale`. A column `options.locale` without a format groups the digits of a `number` cell and shows the medium date style in a `date` cell. A `number` or `date` column with no format and no `options.locale` shows the plain number or the ISO text. See [Built-in cell types](/docs/cell-types/built-cell-types).
 
