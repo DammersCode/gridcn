@@ -265,6 +265,14 @@ describe("a per-cell app function that throws during a render or a write", () =>
     expect(reportError).toHaveBeenCalledTimes(3);
   });
 
+  it.each(["getRowClassName", "getCellClassName"])("lets a %s throw reach the app's boundary with enableCellErrorBoundary={false}", async (hook) => {
+    const grid = mount(columnsWith({}), { root: { enableCellErrorBoundary: false, [hook]: () => { throw boom; } } });
+    expect(grid.grids()).toBe(0);
+    expect(grid.container.textContent).toBe("app fallback");
+    await flush();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("writes nothing to a cell whose accessorFn throws", () => {
     const setValue = vi.fn((row: Row, value: unknown) => ({ ...row, n: value as number }));
     const grid = mount([
@@ -312,15 +320,33 @@ describe("a sort, filter, or write function that throws", () => {
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
-  it("keeps the row when a filter match throws, and reports once", async () => {
-    const match = (value: unknown) => {
-      if (value === "N1") throw boom;
-      return value === "N0";
-    };
-    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
-    expect(names(grid)).toEqual(["N0", "N1"]);
+  // a new function per test: a function reports once per module, and the tests share it
+  const throwsOnN1 = () => (value: unknown) => {
+    if (value === "N1") throw boom;
+    return value === "N0";
+  };
+
+  it("fails the row when a filter match throws, and reports once", async () => {
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match: throwsOnN1() } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
+    expect(names(grid)).toEqual(["N0"]);
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("fails the row when a custom operator's match throws, and reports once", async () => {
+    const filter = { operators: [{ id: "custom", label: "Custom", match: (text: string) => throwsOnN1()(text) || true }] };
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "custom", value: "" }] } });
+    expect(names(grid)).toEqual(["N0"]);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("reports a throwing filter match once per function across view builds", async () => {
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match: throwsOnN1() } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
+    await flush();
+    act(() => grid.api().actions.setFilters([{ columnId: "name", operator: "notEquals", value: "N0" }]));
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(1);
   });
 
   it("writes the value when a cell type's isEqual throws, and reports once", async () => {

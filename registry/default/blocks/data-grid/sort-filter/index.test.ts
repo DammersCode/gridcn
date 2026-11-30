@@ -714,15 +714,22 @@ describe("custom filter.match (raw-value predicate)", () => {
     expect(surviving).toEqual([2]);
   });
 
-  it("a thrown filter.match keeps the row, so a broken match hides no data", () => {
-    const throwing: CellAccessor = {
-      getText: (rowIndex) => String(values[rowIndex]!),
-      getValue: (rowIndex) => values[rowIndex],
-      filterMatch: () => () => {
-        throw new Error("boom");
-      },
-    };
+  const throwing: CellAccessor = {
+    getText: (rowIndex) => String(values[rowIndex]!),
+    getValue: (rowIndex) => values[rowIndex],
+    filterMatch: () => () => {
+      throw new Error("boom");
+    },
+  };
+
+  it("a thrown filter.match fails the row for that filter", () => {
     const filter: FilterSpec = { columnId: "n", operator: "contains", value: "1" };
-    expect(buildViewIndex(values.length, throwing, { sorts: [], filters: [filter] })).toEqual(values.map((_, i) => i));
+    expect(buildViewIndex(values.length, throwing, { sorts: [], filters: [filter] })).toEqual([]);
+  });
+
+  it("a thrown filter.match inside a not group fails its leaf, so the group passes the row", () => {
+    const negated: FilterGroup = { filterId: "g", join: "and", not: true, filters: [{ columnId: "n", operator: "contains", value: "1" }] };
+    expect(buildViewIndex(values.length, throwing, { sorts: [], filters: [negated] })).toEqual([0, 1, 2]);
+    expect(values.map((_, row) => row).filter(makeFilterPredicate(throwing, [negated]))).toEqual([0, 1, 2]);
   });
 });

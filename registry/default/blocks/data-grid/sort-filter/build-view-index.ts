@@ -3,7 +3,7 @@ import { groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
-import { callOnce } from "../store/write-ack";
+import { reportOnce } from "../store/write-ack";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -57,8 +57,15 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
   const custom = accessor.filterMatch?.(filter.columnId, filter.operator);
   const getValue = accessor.getValue;
   if (custom && getValue && isBuiltInOperator(filter.operator)) {
-    // a thrown predicate keeps the row, so a broken match hides no data and the view still builds
-    return (row: number) => callOnce(custom, "filter.match", () => custom(getValue(row, filter.columnId), filter), () => true);
+    // a thrown predicate fails the row rather than the view build
+    return (row: number) => {
+      try {
+        return custom(getValue(row, filter.columnId), filter);
+      } catch (error) {
+        reportOnce(custom, "filter.match", error);
+        return false;
+      }
+    };
   }
   const compare = accessor.filterCompare?.(filter.columnId);
   const customMatch = accessor.customFilterMatch?.(filter.columnId, filter.operator);

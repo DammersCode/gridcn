@@ -110,7 +110,7 @@ export type DataGridRootProps<TData = unknown> = {
   /** Cell class hook, merged via `cn()` after the built-in cell classes. An inline function is fine — see {@link GetCellClassName}. */
   getCellClassName?: GetCellClassName<TData> | undefined;
   /**
-   * Keeps a render throw of `renderCell`, a cell type's `Cell` or `Editor`, `renderMarker`, `renderGroupLabel`, or an `accessorFn` inside its cell
+   * Keeps a render throw of `renderCell`, a cell type's `Cell` or `Editor`, `renderMarker`, `renderGroupLabel`, an `accessorFn`, or a class hook inside its cell
    * and reports it to `reportError`. `false` lets the throw reach your error boundary, which unmounts the grid. Default `true`.
    */
   enableCellErrorBoundary?: boolean | undefined;
