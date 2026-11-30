@@ -15,6 +15,7 @@ Each row is one **Breaking:** entry of the [changelog](https://github.com/Dammer
 |---|---|---|---|
 | <span id="interaction-layout-row-geometry" />`InteractionLayout` of `data-grid-sdk` | `rowHeight: number` | `rowGeometry: RowGeometry` | Pass the `rowGeometry` of the store, as in the next section. |
 | <span id="overlay-row-tracks" />Placing a plugin overlay on rows | `rect.y - windowStart + 1` | `ctx.rowTracks(rect)` | Spread each entry into one painted part, or paint with `OverlayRect`. A hand-built ctx passed to `OverlayRect` needs `rowTracks`. |
+| <span id="read-state-internal-slots" />`DataGridReadState`, the type of `api.store.getState()` | Has the `*Controlled` flags, `selectionPointer`, `rowRangeGesture`, and the other internal slots | Leaves them out | Read `selectionPointer` from `OverlayPluginCtx`. Read the controlled props from your own state. |
 
 ## Read the row geometry [#read-row-geometry]
 
