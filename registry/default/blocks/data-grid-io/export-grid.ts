@@ -281,11 +281,11 @@ async function buildRowsAtAsync<TData>(
 type ExportColumn = DataGridReadState["visibleColumns"][number];
 
 /** The columns and the rows to build: at most `maxRows` rows, with a dev-only warning when the scope exceeds the cap. */
-function cappedExportPlan(state: DataGridReadState, scope: ExportScope, rawMaxRows: number | undefined, columnIds: readonly string[] | undefined) {
+function cappedExportPlan(state: DataGridReadState, scope: ExportScope, rawMaxRows: number | undefined, columnIds: readonly string[] | undefined, cap = "maxRows") {
   const maxRows = rawMaxRows === undefined ? undefined : normalizeLimit(rawMaxRows, Number.POSITIVE_INFINITY);
   const columns = resolveExportColumns(state, columnIds);
   const plan = exportRowPlan(state, scope);
-  if (maxRows !== undefined && plan.rows.length > maxRows && process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] export truncated to ${maxRows} of ${plan.rows.length} rows (maxRows)`);
+  if (maxRows !== undefined && plan.rows.length > maxRows && process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] export truncated to ${maxRows} of ${plan.rows.length} rows (${cap})`);
   return { columns, plan: maxRows === undefined ? plan : { ...plan, rows: plan.rows.slice(0, maxRows) } };
 }
 
@@ -294,8 +294,8 @@ function buildCappedExportRows<TData>(state: DataGridReadState, scope: ExportSco
   return buildPlanRows(state, plan, "export", columns, shape.formatCell, typed);
 }
 
-function buildCappedExportRowsAsync<TData>(state: DataGridReadState, scope: ExportScope, rawMaxRows: number | undefined, shape: ExportShapeOptions<TData>, typed: boolean, signal: AbortSignal, onSlice?: (rows: ExportCell[][]) => void): Promise<ExportCell[][]> {
-  const { columns, plan } = cappedExportPlan(state, scope, rawMaxRows, shape.columns);
+function buildCappedExportRowsAsync<TData>(state: DataGridReadState, scope: ExportScope, rawMaxRows: number | undefined, shape: ExportShapeOptions<TData>, typed: boolean, signal: AbortSignal, onSlice?: (rows: ExportCell[][]) => void, cap?: string): Promise<ExportCell[][]> {
+  const { columns, plan } = cappedExportPlan(state, scope, rawMaxRows, shape.columns, cap);
   return buildRowsAtAsync(state, plan, columns, shape.formatCell, typed, signal, onSlice);
 }
 
@@ -388,7 +388,9 @@ export async function buildXlsx<TData = unknown>(state: DataGridReadState, optio
   const { scope = "view", includeHeaders = true, sheetName = "Sheet1", signal = NEVER_ABORTED } = options;
   const sink = await createXlsxSink(sheetName, options.xlsxWriter);
   if (includeHeaders) sink.add([cutRow(buildExportHeaders(state, options.columns, options.headers))]);
-  await buildCappedExportRowsAsync(state, scope, xlsxMaxRows(options.maxRows, includeHeaders), options, true, signal, (slice) => sink.add(slice.map(cutRow)));
+  const maxRows = xlsxMaxRows(options.maxRows, includeHeaders);
+  const cap = maxRows < normalizeLimit(options.maxRows, Number.POSITIVE_INFINITY) ? "the Excel sheet limit" : undefined;
+  await buildCappedExportRowsAsync(state, scope, maxRows, options, true, signal, (slice) => sink.add(slice.map(cutRow)), cap);
   return sink.finish();
 }
 
