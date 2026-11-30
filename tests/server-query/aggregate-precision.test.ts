@@ -95,7 +95,7 @@ describe.each(pgKeyAdapters)("PGlite %s: a decimal group key beyond 15 digits", 
     const spec = { sorts: [], filters: [], searchText: "", groupBy: ["d"] };
     const answer = (await make()({ spec, groupPath: [], childKind: "groups", start: 0, end: 10 })) as GroupsAnswer;
     expect(answer.groups.map((group) => group.key)).toContain("12345678901234567.25");
-    const opened = (await make()({ spec, groupPath: [{ columnId: "d", key: "12345678901234567.25" }], childKind: "rows", start: 0, end: 10 })) as { rows: { id: number }[] };
-    expect(opened.rows.map((row) => row.id)).toEqual([4]);
+    const opened = (await make()({ spec, groupPath: [{ columnId: "d", key: "12345678901234567.25" }], childKind: "rows", start: 0, end: 10 })) as { rows: unknown[] };
+    expect(opened.rows).toEqual([{ id: 4, d: "12345678901234567.25" }]);
   });
 });

@@ -82,7 +82,7 @@ In this demo, a new row gets a client id, and the mock server answers with its o
 
 <ComponentPreview name="data-grid-id-swap-demo" />
 
-While a `createRow` or `duplicateRow` promise is pending, the next insert or duplicate aborts its `signal` and runs. The grid drops the rows of the aborted call. If the anchor row left the grid or the grid turned `readOnly` before the promise resolves, the grid drops the operation too.
+While a `createRow` promise is pending, the next insert aborts its `signal` and runs. A `duplicateRow` promise and the next duplicate work the same way. The grid drops the rows of the aborted call. If the anchor row left the grid or the grid turned `readOnly` before the promise resolves, the grid drops the operation too.
 
 If the promise creates the row on the server, skip the `insert` operation in `onSave`. If `signal.aborted` is true after the request, delete that server row.
 
