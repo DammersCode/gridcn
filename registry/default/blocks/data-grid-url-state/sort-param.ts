@@ -1,7 +1,6 @@
 import type { SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_SPEC_SORTS } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
-/** A hand-edited URL must not express an unbounded sort list; segments beyond the cap are dropped. */
 /** Raw segments read from the param, so a forged link of millions of commas allocates nothing past this. */
 const MAX_URL_SORT_SEGMENTS = 256;
 

@@ -30,6 +30,16 @@ describe("matchesAccept", () => {
     expect(matchesAccept(makeFile("a.png", "image/png"), { "text/csv": [".csv"] })).toBe(false);
   });
 
+  it("matches a MIME wildcard case-insensitively", () => {
+    expect(matchesAccept(makeFile("a.png", "image/png"), { "Image/*": [] })).toBe(true);
+  });
+
+  it("reads an extension without its dot as the whole extension", () => {
+    expect(matchesAccept(makeFile("a.csv", ""), { "text/csv": ["csv"] })).toBe(true);
+    expect(matchesAccept(makeFile("notcsv", ""), { "text/csv": ["csv"] })).toBe(false);
+    expect(matchesAccept(makeFile("a.png", ""), { "text/csv": [""] })).toBe(false);
+  });
+
   it("matches xlsx by its MIME type", () => {
     const accept: DropzoneAccept = { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] };
     expect(matchesAccept(makeFile("book.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), accept)).toBe(true);

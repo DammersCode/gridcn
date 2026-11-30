@@ -348,6 +348,21 @@ describe("dateTime editor", () => {
     expect(changes).toHaveLength(0);
   });
 
+  it("takes the focus from a treegrid element on a rejection, as from a grid", async () => {
+    const resolvers: (() => void)[] = [];
+    await startRejectable(resolvers);
+    await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"]')!);
+    await expect.poll(editor).toBeNull();
+    // a grouped or tree grid carries this role
+    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    grid.setAttribute("role", "treegrid");
+    grid.focus();
+    resolvers[0]!();
+    await expect.poll(inputOf).not.toBeNull();
+    await frames(5);
+    expect(document.activeElement).toBe(inputOf());
+  });
+
   it("shows the popup again on a rejection but leaves the focus on a control the user moved to", async () => {
     const resolvers: (() => void)[] = [];
     const outside = document.body.appendChild(document.createElement("button"));

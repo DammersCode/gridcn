@@ -1,15 +1,42 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, deepMergeLabels, GRID_ROLE_SELECTOR, isComposingKey, reportCallbackError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad } from "./zoned-time";
 
-// react-day-picker and date-fns load on the first editor open, not with every grid
-const Calendar = lazy(() => import("./date-time-calendar"));
+type CalendarComponent = (typeof import("./date-time-calendar"))["default"];
+let loadedCalendar: CalendarComponent | null = null;
+let calendarLoad: Promise<unknown> | null = null;
+
+// react-day-picker and date-fns load on the first editor open, not with every grid; a failed load reports and the next open loads again
+function loadCalendar(): Promise<unknown> {
+  return (calendarLoad ??= import("./date-time-calendar").then(
+    (module) => (loadedCalendar = module.default),
+    (error: unknown) => {
+      calendarLoad = null;
+      reportCallbackError("the calendar of the dateTime editor failed to load:", error);
+    },
+  ));
+}
+
+function useCalendar(): CalendarComponent | null {
+  const [calendar, setCalendar] = useState(() => loadedCalendar);
+  useEffect(() => {
+    if (calendar) return;
+    let alive = true;
+    void loadCalendar().then(() => {
+      if (alive && loadedCalendar) setCalendar(() => loadedCalendar);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [calendar]);
+  return calendar;
+}
 
 const LEADING_DAY = /^\s*(\d{4}-\d{2}-\d{2})([\s\S]*)$/;
 
@@ -49,7 +76,7 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
 function focusIsFree(anchor: Element | null): boolean {
   const holder = anchor?.ownerDocument.activeElement ?? document.activeElement;
   if (!holder || holder === holder.ownerDocument.body) return true;
-  return holder === anchor?.closest('[role="grid"]') || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
+  return holder === anchor?.closest(GRID_ROLE_SELECTOR) || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
 }
 
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
@@ -153,6 +180,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   };
 
   const selected = calendarDay(text);
+  const Calendar = useCalendar();
 
   return (
     <Popover
@@ -211,7 +239,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
             </p>
           )}
         </div>
-        <Suspense fallback={<div aria-busy="true" className="h-72 w-64" />}>
+        {Calendar ? (
           <Calendar
             mode="single"
             selected={selected}
@@ -223,7 +251,9 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
               inputRef.current?.focus({ preventScroll: true });
             }}
           />
-        </Suspense>
+        ) : (
+          <div aria-busy="true" className="h-72 w-64" />
+        )}
       </PopoverContent>
     </Popover>
   );

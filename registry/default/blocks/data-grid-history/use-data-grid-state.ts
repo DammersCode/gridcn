@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { type DataChange, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions } from "./use-data-grid-history";
 
 /** Options for {@link useDataGridState}: every `useDataGridHistory` option, plus `getRowId` and `plugins`. */
 export type UseDataGridStateOptions<TData> = UseDataGridHistoryOptions<TData> & {
-  /** Row identity; defaults to the row's `id` field, like `DataGrid`'s `getRowId`. */
+  /** Row identity; defaults to the row's `id` field, like `DataGrid`'s `getRowId`. An inline function is fine: the returned `getRowId` keeps one identity and calls the latest function. */
   getRowId?: ((row: TData, index: number) => string) | undefined;
   /** Other plugins of the grid. The returned `plugins` holds them, then the history plugin, so the spread stays complete. An inline array is fine: equal entries keep the identity. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. */
   plugins?: readonly DataGridPlugin<TData>[] | undefined;
@@ -94,8 +94,12 @@ export function useDataGridState<TData>(
   const { getRowId, plugins: extraPlugins = NO_PLUGINS, ...historyOptions } = opts;
   const [data, setData] = useState<readonly TData[]>(defaultRows);
   const history = useDataGridHistory<TData>(historyOptions);
-  // stable identity: useDataGridRowIdToViewRow keys its O(n) Map build on getRowId identity.
-  const wrappedGetRowId = useCallback((row: TData, index: number) => getRowId!(row, index), [getRowId]);
+  const latestGetRowId = useRef(getRowId);
+  useLayoutEffect(() => {
+    latestGetRowId.current = getRowId;
+  }, [getRowId]);
+  // stable identity: the grid rebuilds its row id map on each new getRowId, so an inline one stays fast
+  const wrappedGetRowId = useCallback((row: TData, index: number) => latestGetRowId.current!(row, index), []);
   const gridGetRowId = getRowId ? wrappedGetRowId : undefined;
 
   const onDataChange = useCallback((next: readonly TData[]) => {

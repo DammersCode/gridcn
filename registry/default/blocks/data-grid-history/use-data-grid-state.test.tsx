@@ -187,6 +187,16 @@ describe("useDataGridState", () => {
     expect(result.current.getRowId).toBe(first);
   });
 
+  it("keeps the getRowId identity for an inline getRowId and calls the latest one", () => {
+    let prefix = "x";
+    const { result, rerender } = renderHook(() => useDataGridState(defaultRows, { getRowId: (r) => `${prefix}${r.id}` }));
+    const first = result.current.getRowId;
+    prefix = "y";
+    rerender();
+    expect(result.current.getRowId).toBe(first);
+    expect(result.current.getRowId!(defaultRows[0]!, 0)).toBe("ya");
+  });
+
   it("history.historySize tracks the undo stack", () => {
     const h = setup();
     expect(h.grid().history.historySize).toBe(0);

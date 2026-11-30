@@ -63,6 +63,7 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
   selectAll: "selection",
   toggleRow: "selection",
   toggleAllRows: "selection",
+  cancel: "selection",
   openColumnMenu: "selection",
   openColumnFilter: "selection",
   openFind: "selection",
@@ -72,7 +73,6 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
 
   edit: "editing",
   typeToReplace: "editing",
-  cancel: "editing",
   clearContents: "editing",
   insertRowBelow: "editing",
   insertRowAbove: "editing",

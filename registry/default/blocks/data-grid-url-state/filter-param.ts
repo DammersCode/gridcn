@@ -206,7 +206,7 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
     stack[stack.length - 1]!.filters.push(frame.not ? { join: frame.join, not: true, filters: frame.filters } : { join: frame.join, filters: frame.filters });
   };
   let start = 0;
-  for (let read = 0; read < MAX_URL_FILTER_SEGMENTS && start <= raw.length && leaves < MAX_URL_FILTERS; read++) {
+  for (let read = 0; read < MAX_URL_FILTER_SEGMENTS && start <= raw.length; read++) {
     const comma = raw.indexOf(",", start);
     const end = comma === -1 ? raw.length : comma;
     const segment = raw.slice(start, end);
@@ -223,6 +223,8 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
       stack.push({ join: join ?? "and", not: segment.startsWith("[not"), filters: [], dropped, lostChild: false });
       continue;
     }
+    // past the cap, keep reading so the closing `]` of an open group still counts
+    if (leaves >= MAX_URL_FILTERS) { loseChild(); continue; }
     const parts = segment.split(":");
     if (parts.length !== 3) { loseChild(); continue; }
     const [columnId, operator, rawValue] = parts;

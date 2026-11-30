@@ -71,6 +71,19 @@ describe("lookup editor", () => {
     expect(identityWarnings).toHaveLength(0);
   });
 
+  it("keeps the labels the editor listed under a labelCacheKey", async () => {
+    const { onDataChange } = await setup(makeOptions({ labelCacheKey: "t1" }));
+    await openEditor();
+    await expect.element(page.getByRole("option", { name: "Globex" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("option", { name: "Globex" })).not.toBeInTheDocument();
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData("text/plain", "Globex");
+    document.querySelector('[role="grid"]')!.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dataTransfer }));
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalled());
+    expect(firstCustomer(onDataChange)).toEqual(globex);
+  });
+
   it("shows an id-only value as unresolved", async () => {
     await setup(makeOptions(), [{ id: "r2", customer: "c9" as never }]);
     await expect.element(page.getByText("c9")).toBeVisible();

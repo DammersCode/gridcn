@@ -330,6 +330,14 @@ describe("filter groups in the URL", () => {
     expect(((parseFilterState(`[or,${leaves},]`)[0] as { filters: unknown[] }).filters)).toHaveLength(64);
   });
 
+  it("keeps a negated group that closes right after the 64th leaf, and drops one that loses a leaf to the cap", () => {
+    const leaves = (count: number) => Array.from({ length: count }, (_, i) => `a:equals:${i}`).join(",");
+    const exact = parseFilterState(`${leaves(63)},[notand,b:equals:x,]`);
+    expect(exact).toHaveLength(64);
+    expect(exact[63]).toEqual({ join: "and", not: true, filters: [{ columnId: "b", operator: "equals", value: "x" }] });
+    expect(parseFilterState(`${leaves(63)},[notand,b:equals:x,b:equals:y,]`)).toHaveLength(63);
+  });
+
   it("stops reading after 256 raw segments", () => {
     const raw = `${"],".repeat(300)}a:equals:1`;
     expect(parseFilterState(raw)).toEqual([]);
