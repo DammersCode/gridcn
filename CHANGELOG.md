@@ -205,7 +205,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the example `data-grid-announcements-demo`: next to a second grid, its "Last announcement" line showed the text of the first live region on the page. It reads `useDataGridLiveAnnouncement()` of its own grid.
 - Fixed the examples that lost edits or repeated ids: `data-grid-cursor-react-query-demo` and `data-grid-cursor-swr-demo` are read-only, because they store no edit; `data-grid-export-all-demo` saves edits to its fake server; and `data-grid-playground-demo` gives imported rows a random id.
 - Fixed the development warning of `data-grid-io` when an xlsx export of the loaded rows stops at the Excel sheet limit of 1,048,576 rows: it named `maxRows` as the cause. It names the Excel sheet limit.
-- Fixed an import route on a Drizzle or Prisma factory of `data-grid-server-query`: the rows of `parseImportRows` hold dates as text, so an insert into a Drizzle `timestamp` or `date({ mode: "date" })` column threw. `query.parseImportRows(input)` reads with the columns and `limits` of the factory and gives each value in the form the ORM writes, as `save` does.
+- Fixed an import route on a Drizzle or Prisma factory of `data-grid-server-query`: the rows of `parseImportRows` hold dates as text, so an insert into a Drizzle `timestamp` or `date({ mode: "date" })` column threw. `query.parseImportRows(input, { context })` reads with the columns, `limits`, and `rowScope` of the factory: it gives each value in the form the ORM writes, keyed by field, and writes the `rowScope` values onto every row over any client value, as the inserts of `save` do. The standalone `parseImportRows` applies no `rowScope`.
 
 ## 2.1.0 - 2026-11-23
 

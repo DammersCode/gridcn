@@ -130,10 +130,11 @@ function operandValue(column: PlanColumn, operand: Operand): unknown {
   return operand.v;
 }
 
-function scopeEqualities(scope: Predicate | undefined): { column: PlanColumn; value: Operand }[] {
+/** The `exact` tests of a `rowScope` predicate, each with the value an insert writes. */
+export function scopeWrites(scope: Predicate | undefined): { column: PlanColumn; value: unknown }[] {
   if (!scope) return [];
   const items = scope.t === "and" ? scope.items : [scope];
-  return items.flatMap((item) => (item.t === "leaf" && item.test.k === "exact" ? [{ column: item.column, value: item.test.value }] : []));
+  return items.flatMap((item) => (item.t === "leaf" && item.test.k === "exact" ? [{ column: item.column, value: operandValue(item.column, item.test.value) }] : []));
 }
 
 const optionalId = (op: Raw, key: string, path: (string | number)[]): string | undefined => {
@@ -161,7 +162,7 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
   if (!isRecord(input) || !Array.isArray(input["ops"])) throw new QueryError("invalid-request", ["ops"]);
   const ops: unknown[] = input["ops"];
   if (ops.length > limits.maxChangeOps) throw new QueryError("limit-exceeded", ["ops"]);
-  const scope = scopeEqualities(options.scope);
+  const scope = scopeWrites(options.scope);
   const native = options.nativeValue && syncNativeValue(options.nativeValue);
   const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, native ? native(column, value) : value);
   // By field: two ids may share one physical column, and an alias must not write the key or the scope.
@@ -203,7 +204,7 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
       for (const column of byId.values()) {
         if (column.required && !column.serverOnly && !fixed(column) && !Object.hasOwn(row, column.id)) refused.push(refusal(rowId, "required", column.id));
       }
-      for (const { column, value } of scope) write(values, column, operandValue(column, value));
+      for (const { column, value } of scope) write(values, column, value);
       if (refused.length > 0) reject(refused);
       else result.inserts.push({ rowId, values });
       continue;

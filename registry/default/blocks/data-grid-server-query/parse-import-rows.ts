@@ -137,14 +137,23 @@ export function syncNativeValue(nativeValue: NativeValue): NativeValue {
  * The bounds apply before any value is read: `maxImportRows` rows, only mapped columns that are not `serverOnly`,
  * values within `maxValueLength` and `maxNumberLength`. A request outside the bounds throws a `QueryError`.
  * A value that does not fit its column kind is a refusal, not an error: the row stays out of `rows` and `rejected` names the cell.
+ * It applies no `rowScope`; an import route on a factory with `rowScope` calls the factory's `parseImportRows` with the call `context`.
  */
 export function parseImportRows(input: unknown, options: ParseImportRowsOptions): ParsedImportRows {
   return readImportRows(input, options);
 }
 
-/** {@link parseImportRows} with the values of `rows` in the driver's form of the executor's `nativeValue`. */
-export function readImportRows(input: unknown, options: ParseImportRowsOptions, nativeValue?: NativeValue): ParsedImportRows {
-  const native = nativeValue && syncNativeValue(nativeValue);
+/** What the factory's `parseImportRows` writes: each value through the executor's `nativeValue`, and the `rowScope` values. */
+export type ImportWrite = { nativeValue?: NativeValue | undefined; scope: readonly { column: PlanColumn; value: unknown }[] };
+
+/** {@link parseImportRows}; with `write`, `rows` are keyed by field like the inserts of `validateChange`, and a scoped field takes the scope value and skips the client value. */
+export function readImportRows(input: unknown, options: ParseImportRowsOptions, write?: ImportWrite): ParsedImportRows {
+  const native = write?.nativeValue && syncNativeValue(write.nativeValue);
+  // By field: an alias id of a scoped column must not decide the scoped value.
+  const fixedFields = new Set(write?.scope.map((entry) => entry.column.field));
+  // A plain assignment to `__proto__` sets the prototype instead of the mapped column's key.
+  const put = (target: Raw, column: PlanColumn, value: unknown) =>
+    Object.defineProperty(target, write ? column.field : column.id, { value: native ? native(column, value) : value, enumerable: true, writable: true, configurable: true });
   const limits = resolveLimits(options.limits);
   const { byId } = mapOf(options.columns);
   if (!isRecord(input) || !Array.isArray(input["rows"])) throw new QueryError("invalid-request", ["rows"]);
@@ -160,20 +169,22 @@ export function readImportRows(input: unknown, options: ParseImportRowsOptions, 
     for (const key of Object.keys(row)) {
       const column = byId.get(key);
       if (!column || column.serverOnly) throw new QueryError("unknown-column", ["rows", rowIndex, key]);
+      if (fixedFields.has(column.field)) continue;
       const cell = readCell(column, row[key], limits, ["rows", rowIndex, key]);
-      // A plain assignment to `__proto__` sets the prototype instead of the mapped column's key.
-      if (cell.ok) Object.defineProperty(parsed, key, { value: native ? native(column, cell.value) : cell.value, enumerable: true, writable: true, configurable: true });
+      if (cell.ok) put(parsed, column, cell.value);
       else {
         refused = true;
         rejected.push({ rowIndex, columnId: key, code: cell.code, message: cell.message });
       }
     }
     for (const column of byId.values()) {
-      if (!column.required || column.serverOnly || column.primaryKey || Object.hasOwn(row, column.id)) continue;
+      if (!column.required || column.serverOnly || column.primaryKey || fixedFields.has(column.field) || Object.hasOwn(row, column.id)) continue;
       refused = true;
       rejected.push({ rowIndex, columnId: column.id, code: "required", message: IMPORT_REFUSAL_MESSAGES.required });
     }
-    if (!refused) rows.push(parsed);
+    if (refused) continue;
+    for (const { column, value } of write?.scope ?? []) put(parsed, column, value);
+    rows.push(parsed);
   }
   return { rows, rejected };
 }
