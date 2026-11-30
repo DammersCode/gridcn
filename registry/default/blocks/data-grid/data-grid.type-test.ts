@@ -639,3 +639,10 @@ import { parseWithHook } from "./data-grid-sdk";
 // @ts-expect-error - the 4th argument is { scope, aborted? }; a 2.1 warnOnce no longer fits
 export const parsedWithWarnOnce = parseWithHook("processCellFromText", () => 1, undefined, (_key: string, _message: () => string) => {});
 export const parsedWithScope = parseWithHook("processCellFromText", () => 1, undefined, { scope: {}, aborted: () => false });
+import type { GateRun } from "./data-grid-sdk";
+export function gateRunIsReadOnly(run: GateRun) {
+  // @ts-expect-error - only the gate tracker aborts a run
+  run.aborted = true;
+  // @ts-expect-error - a watch goes to gates.hold(run, watch)
+  run.watch = () => true;
+}

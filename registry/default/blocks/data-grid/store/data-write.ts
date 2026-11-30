@@ -553,8 +553,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const asked = { rowIdentityVersion: s.rowIdentityVersion, checked: s.selection.rows, hidden: s.hiddenCheckedRowIds };
     const changed = (now: DataGridStoreState): boolean =>
       now.readOnly || now.rowIdentityVersion !== asked.rowIdentityVersion || now.selection.rows !== asked.checked || now.hiddenCheckedRowIds !== asked.hidden;
-    run.watch = changed;
-    ctx.gates.hold(run);
+    ctx.gates.hold(run, changed);
     const finish = (): boolean => {
       ctx.gates.settle(run);
       if (deleteRun === run) deleteRun = null;
@@ -663,9 +662,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     createRun = run;
     const anchorDataIndex = dataIndexAt(s, viewRowIndex);
     const anchorRowId = anchorDataIndex === undefined ? null : s.getRowId(s.data[anchorDataIndex], anchorDataIndex);
-    run.watch = (now, prev) =>
-      now.readOnly || (anchorRowId !== null && now.data !== prev.data && ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId) === undefined);
-    ctx.gates.hold(run);
+    ctx.gates.hold(run, (now, prev) =>
+      now.readOnly || (anchorRowId !== null && now.data !== prev.data && ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId) === undefined));
     const finish = (): boolean => {
       ctx.gates.settle(run);
       if (createRun === run) createRun = null;
@@ -694,13 +692,12 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   const holdDuplicateCopies = (s: DataGridStoreState, run: GateRun, copies: ReadonlyMap<number, unknown>): void => {
     duplicateRun = run;
     const sourceIds = Array.from(copies.keys(), (dataIndex) => s.getRowId(s.data[dataIndex], dataIndex));
-    run.watch = (now, prev) => {
+    ctx.gates.hold(run, (now, prev) => {
       if (now.readOnly) return true;
       if (now.data === prev.data) return false;
       const rowIndex = ctx.rowIndexCache.resolve(now.data, now.getRowId);
       return sourceIds.every((rowId) => !rowIndex.has(rowId));
-    };
-    ctx.gates.hold(run);
+    });
     const finish = (): boolean => {
       ctx.gates.settle(run);
       if (duplicateRun === run) duplicateRun = null;
