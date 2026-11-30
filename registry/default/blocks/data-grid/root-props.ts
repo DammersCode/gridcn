@@ -111,7 +111,8 @@ export type DataGridRootProps<TData = unknown> = {
   getCellClassName?: GetCellClassName<TData> | undefined;
   /**
    * Keeps a render throw of `renderCell`, a cell type's `Cell` or `Editor`, `renderMarker`, `renderGroupLabel`, an `accessorFn`, or a class hook inside its cell
-   * and reports it to `reportError`. `false` lets the throw reach your error boundary, which unmounts the grid. Default `true`.
+   * and reports it to `reportError`. `false` lets the throw reach your error boundary, which unmounts the grid. A server render runs no boundary, so a render throw
+   * there goes to React. Default `true`.
    */
   enableCellErrorBoundary?: boolean | undefined;
   /** Composition parts: header + body, or your own. The `DataGrid` wrapper defaults to header + body when omitted. */

@@ -43,6 +43,15 @@ export class RenderBoundary extends Component<RenderBoundaryProps, RenderBoundar
   }
 }
 
+/**
+ * Calls a render function of the app as its own component under a {@link RenderBoundary}. Its hooks, `use`, and
+ * throws then belong to this component, so a suspend reaches the app's Suspense boundary and a throw reaches the
+ * error boundary; a try/catch around the call would swallow React's suspend signal.
+ */
+export function RenderFunction<T>({ render, ctx }: { render: (ctx: T) => ReactNode; ctx: T }): ReactNode {
+  return render(ctx);
+}
+
 /** The content of a cell whose consumer render code threw. */
 export function CellRenderError(): ReactNode {
   return <span className="text-muted-foreground">{useDataGridLabels().grid.cellRenderError}</span>;
