@@ -129,7 +129,7 @@ The function resolves to a `ParsedImportFile`:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/build-imported-rows.ts" name="BuildImportedRowsOptions" />
 
-The result lists each cleared cell:
+The result lists cleared cells:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/build-imported-rows.ts" name="BuildImportedRowsResult" />
 
@@ -139,7 +139,7 @@ The function always returns a promise. An abort of `signal` rejects it with `"im
 - A smaller build checks `signal` once, after an async `createRow` settles.
 - A small build with synchronous hooks ignores `signal`, except in its `validateRow` checks.
 
-If two entries of `mapping` name one grid column, the first entry wins, and development mode warns once.
+If two entries of `mapping` name one grid column, the first wins, and development mode warns once for that column.
 
 `mapping` is a list of `ImportColumnMapping` entries: `{ importColumnIndex, gridColumnId }`, with `null` as `gridColumnId` for a skipped column. `rejected` lists `ImportRejectedCell` entries for cleared cells. `flagged` lists the cells of `validationMode: "warn"` columns that keep their value.
 

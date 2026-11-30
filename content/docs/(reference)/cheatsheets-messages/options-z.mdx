@@ -131,6 +131,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="index-datagridheaderdropdown" />`index` | The column's visible-column index. | `DataGridHeaderDropdown` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
 | <span id="index-datagridheaderfilter" />`index` | The column's visible-column index. | `DataGridHeaderFilter` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter) |
 | <span id="initialanswer-usedatagridserverrows" />`initialAnswer` | The answer for the first state (`defaultSpec`, `defaultPage`, the first page size), for example from a Server Component. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
+| <span id="labelcachekey-lookup-cell-type" />`labelCacheKey` | If its value changes, the grid drops the remembered labels of the column. | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
 | <span id="labels-datagridpaginationbar" />`labels` | i18n override for this footer's strings, merged key by key over the enclosing grid's `labels.pagination` (the built-in defaults outside a `DataGridProvider`). | `DataGridPaginationBar` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options) |
 | <span id="labels-datagridstatusbar" />`labels` | i18n overrides for this bar's strings, merged over `labels.statusBar`. | `DataGridStatusBar` | [Status bar options](/docs/add-options/selection-shortcuts/status-bar-options) |
 | <span id="labels-datagridviews" />`labels` | Overrides for the menu's strings, merged key by key over the grid's `labels.views`, which sit over the built-in English defaults. | `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
@@ -235,6 +236,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="replacealllimit-planreplace" />`replaceAllLimit` | Most cells one plan targets. Default 10,000, clamped to 1..100,000. | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | <span id="replacealllimit-usedatagridfindreplace" />`replaceAllLimit` | Most cells one plan targets. Default 10,000, clamped to 1..100,000. | `useDataGridFindReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace) |
 | <span id="reshapedelayms-usedatagridserverrows" />`reshapeDelayMs` | Milliseconds to wait after a push marked a row stale before the hook runs a `refresh()` so the server places the rows again. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
+| <span id="resolvelabels-lookup-cell-type" />`resolveLabels` | Resolves the pasted labels that no option, cell, or copy has shown. | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
 | <span id="revalidateintervalms-usedatagridserverrows" />`revalidateIntervalMs` | Milliseconds between `refresh()` calls the hook runs itself while the page is visible. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="sanitizeformulas-exportgrid" />`sanitizeFormulas` | Prefix formula-like CSV cells (leading `=`, `+`, `-`, `@`, TAB, or CR. Plain numbers exempt) with a single quote so Excel/LibreOffice/Sheets read them as text in place of executing them. Default `true`. | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
 | <span id="scope-aggregaterow" />`scope` | `"view"` reduces over every row the sort and filter leave, all pages of a paged grid. | `aggregateRow` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#aggregaterow) |
@@ -311,7 +313,7 @@ Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` colum
 
 | Options | Used by | Page |
 | --- | --- | --- |
-| `fetchOptions`, `debounceMs`, `minQueryLength`, `maxResults`, `unresolvedPaste`, `labels` | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
+| `fetchOptions`, `debounceMs`, `minQueryLength`, `maxResults`, `unresolvedPaste`, `labels`, `resolveLabels`, `labelCacheKey` | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
 | `choices`, `maxChips`, `labels` | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/cell-types/multi-select-options#multiselectoptions) |
 | `timeZone`, `displayFormat`, `locale`, `labels` | `dateTime` (cell type) | [Date-time options](/docs/add-options/cell-types/date-time-options#datetimeoptions) |
 

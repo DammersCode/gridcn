@@ -535,7 +535,7 @@ export const OPTION_GROUPS = [
     id: "editing-cells",
     intro: "Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` column takes them in its `options` field.",
     rows: [
-      { names: ["fetchOptions","debounceMs","minQueryLength","maxResults","unresolvedPaste","labels"], owners: ["lookup cell type"], page: "/docs/add-options/cell-types/lookup-options#lookupoptions" },
+      { names: ["fetchOptions","debounceMs","minQueryLength","maxResults","unresolvedPaste","labels","resolveLabels","labelCacheKey"], owners: ["lookup cell type"], page: "/docs/add-options/cell-types/lookup-options#lookupoptions" },
       { names: ["choices","maxChips","labels"], owners: ["multiSelect cell type"], page: "/docs/add-options/cell-types/multi-select-options#multiselectoptions" },
       { names: ["timeZone","displayFormat","locale","labels"], owners: ["dateTime cell type"], page: "/docs/add-options/cell-types/date-time-options#datetimeoptions" },
     ],
@@ -678,6 +678,8 @@ export const OPTION_PURPOSE = {
   "lookup cell type.debounceMs": "Sets the wait in ms after the last keystroke before a request starts. Default: the `inputDebounceMs` of the grid.",
   "lookup cell type.minQueryLength": "Sets the fewest typed characters that start a request. Default `0`.",
   "lookup cell type.maxResults": "Sets the most options that the editor shows. Default `50`.",
+  "lookup cell type.resolveLabels": "Resolves the pasted labels that no option, cell, or copy has shown.",
+  "lookup cell type.labelCacheKey": "If its value changes, the grid drops the remembered labels of the column.",
   "lookup cell type.unresolvedPaste": "Sets what happens to a pasted text that matches no known option: `\"reject\"`, `\"clear\"`, or `\"keep\"`. Default `\"reject\"`.",
   "lookup cell type.labels": "Overrides the text of the editor.",
   "multiSelect cell type.choices": "Sets the choices of the column, as strings or `{ value, label, color }` objects.",
