@@ -377,7 +377,10 @@ export function computeCellPatchBatch(
   const warnings = new Map<string, CellErrorEntry>();
   let contexts: Map<string, CellValidateContext> | null = null;
   const contextOf = (columnId: string) =>
-    (contexts ??= validateContextsFor(s.data, s.columns, patches.map((p) => ({ columnId: p.columnId, row: s.data[rowIndex.get(p.rowId) ?? -1], value: p.value })))).get(columnId);
+    (contexts ??= validateContextsFor(s.data, s.columns, patches.flatMap((p) => {
+        const row = s.data[rowIndex.get(p.rowId) ?? -1];
+        return row === undefined ? [] : [{ columnId: p.columnId, row, value: p.value }];
+      }))).get(columnId);
 
   for (let patchIndex = 0; patchIndex < patches.length; patchIndex++) {
     const patch = patches[patchIndex]!;
@@ -411,7 +414,8 @@ export function computeCellPatchBatch(
     let warning: string | undefined;
     if (!skipValidation) {
       const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]);
-      const validated = runValidateSync(validate, value, baseRow, typeof validate === "function" ? contextOf(column.id) : undefined);
+      // The pre-write row, as in a paste: validateMany keys its answers by the rows of ctx.batch.
+      const validated = runValidateSync(validate, value, s.data[dataRowIndex], typeof validate === "function" ? contextOf(column.id) : undefined);
       if ("error" in validated) {
         if (column.validationMode !== "warn" || validated.thrown) {
           skipped.push({ patchIndex, reason: "invalid" });
@@ -504,7 +508,7 @@ export function prevalidatePatches(
     };
   });
 
-  const contexts = validateContextsFor(s.data, s.columns, patches.map((patch, i) => ({ columnId: patch.columnId, row: items[i]!.row, value: patch.value })));
+  const contexts = validateContextsFor(s.data, s.columns, patches.flatMap((patch, i) => (items[i]!.row === undefined ? [] : [{ columnId: patch.columnId, row: items[i]!.row, value: patch.value }])));
   for (let i = 0; i < items.length; i++) items[i]!.ctx = contexts.get(patches[i]!.columnId);
   const results = runValidateBatch(items);
   if (results instanceof Promise) return results.then((resolved) => keepAccepted(patches, resolved, warnByPatch));

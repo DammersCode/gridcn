@@ -119,6 +119,32 @@ describe("computeCellPatchBatch", () => {
     ], new Map([["1", 0]]), true);
     expect(batch.ops[0]).toMatchObject({ cells: [{ columnId: "name", value: "second", prev: undefined }] });
   });
+
+  const manyColumns = (many: NonNullable<ColumnDef<Row, unknown>["validateMany"]>): readonly ColumnDef<Row, unknown>[] => [
+    columns[0]!,
+    { id: "age", header: "Age", accessorKey: "age", type: "number", validateMany: many },
+  ];
+
+  it("runs validateMany for a cell after an earlier patch to the same row", () => {
+    const cols = manyColumns((cells) => cells.map((cell) => (cell.value === 99 ? "taken" : null)));
+    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() });
+    const batch = computeCellPatchBatch(s, [
+      { rowId: "1", columnId: "name", value: "Dana" },
+      { rowId: "1", columnId: "age", value: 99 },
+    ], new Map([["1", 0]]), false, "app");
+    expect(batch.rejected).toEqual([{ patchIndex: 1, message: "taken" }]);
+  });
+
+  it("gives validateMany only loaded rows, so an unknown row id cannot reject the other cells", () => {
+    const cols = manyColumns((cells) => cells.map((cell) => (cell.row.id === "none" ? "no" : null)));
+    const s = fakeState({ columns: cols, visibleColumns: cols, saveStatus: new Map() });
+    const batch = computeCellPatchBatch(s, [
+      { rowId: "ghost", columnId: "age", value: 1 },
+      { rowId: "1", columnId: "age", value: 2 },
+    ], new Map([["1", 0]]), false, "app");
+    expect(batch.rejected).toEqual([]);
+    expect(batch.ops).toHaveLength(1);
+  });
 });
 
 describe("checkDevGuardrails defaultData seed", () => {
