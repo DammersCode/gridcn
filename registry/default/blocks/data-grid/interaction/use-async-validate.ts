@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toSafeText } from "../cell-types/safe-text";
+import { isThenable } from "../store/async-gate";
 import type { AnyColumnDef, DataGridInternalActions } from "../store";
 
 type AsyncValidateActions = Pick<DataGridInternalActions, "_commitCellEdit" | "_setEditingError">;
@@ -55,14 +56,14 @@ export function useAsyncValidate(actions: AsyncValidateActions, column: AnyColum
       actions._setEditingError(errorMessage(error));
       return;
     }
-    if (!(probe instanceof Promise)) {
+    if (!isThenable<StandardSchemaV1Result<unknown>>(probe)) {
       actions._commitCellEdit(value, movement);
       return;
     }
 
     const generation = ++generationRef.current;
     setPending(true);
-    probe.then(
+    Promise.resolve(probe).then(
       (result) => {
         if (generationRef.current !== generation) return; // stale: cancelled/superseded/unmounted
         setPending(false);
