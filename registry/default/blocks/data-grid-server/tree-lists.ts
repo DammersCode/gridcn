@@ -1,6 +1,6 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { reportCallbackErrorOnce, type ExpandedState, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
+import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type TreeStore } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -9,11 +9,6 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 export { MAX_PARENT_ID_LENGTH };
 /** Deepest level a tree lays out; a row at this level never opens. */
 export const MAX_TREE_DEPTH = 256;
-
-const treeOf = <TData>(store: GroupStore<TData>): NonNullable<GroupStore<TData>["tree"]> => {
-  if (!store.tree) throw new TypeError("[data-grid] a tree list needs a tree store");
-  return store.tree;
-};
 
 /** Tree options of `useDataGridServerRows`: pass both or neither. A tree also needs an empty `spec.groupBy`, and `tree={treeData}` on the grid. */
 export type UseDataGridServerRowsTreeOptions<TData> =
@@ -65,9 +60,9 @@ export type TreeLayoutOptions<TData> = {
 type Frame<TData> = { list: GroupList<TData>; offset: number; end: number; parentRow: number; id: string | null; first: number; size: number; refused: number };
 
 /** Lays the open tree lists out as view rows, depth first without recursion; a row already on its own path is left out. */
-export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLayoutOptions<TData>): GroupView<TData> & { tree: ServerTreeLayout } {
+export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayoutOptions<TData>): GroupView<TData> & { tree: ServerTreeLayout } {
   const { isOpen, statusOf, openAll, topWindow, cap = MAX_ROW_COUNT, onCapped, warn } = options;
-  const { idOf } = treeOf(store);
+  const { idOf } = store.tree;
   const view: GroupView<TData> = { data: [], slots: [], owners: [], offsets: [], leafCount: 0, holes: 0 };
   const level: number[] = [];
   const posInSet: number[] = [];
@@ -279,8 +274,8 @@ export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<
 }
 
 /** Clears an open parent kept from an evicted block of another list when it lands in `list`, so its subtree shows once. */
-export function clearKeptElsewhere<TData>(store: GroupStore<TData>, list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number): void {
-  const { idOf } = treeOf(store);
+export function clearKeptElsewhere<TData>(store: TreeStore<TData>, list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number): void {
+  const { idOf } = store.tree;
   const moved = new Set(rows.flatMap((row, index) => (row !== undefined && store.lists.has(treeListId(idOf(row, start + index))) ? [idOf(row, start + index)] : [])));
   if (moved.size === 0) return;
   for (const other of store.lists.values()) {
@@ -292,9 +287,9 @@ export function clearKeptElsewhere<TData>(store: GroupStore<TData>, list: GroupL
 }
 
 /** Drops the other blocks of `list` when a landed row sits at another offset there; `"failed"` on a second shift since the last reload. */
-export function checkTreeShift<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
+export function checkTreeShift<TData>(store: TreeStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
   const { blockSize: size } = store;
-  const { idOf } = treeOf(store);
+  const { idOf } = store.tree;
   const elsewhere = new Map<string, number>();
   for (const other of list.blocks.keys()) {
     if (other === block) continue;
