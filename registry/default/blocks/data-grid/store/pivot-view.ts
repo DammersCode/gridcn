@@ -1,4 +1,4 @@
-import { displayText, exportText } from "../cell-types/display-text";
+import { displayText, exportText, reportTextThrow } from "../cell-types/display-text";
 import { toSafeText } from "../cell-types/safe-text";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
 import type { CellType } from "../types";
@@ -115,7 +115,8 @@ export function aggregateText(column: AnyColumnDef, value: unknown, cellTypes: R
   try {
     const options = column.type === "number" && (typeof value === "number" || typeof value === "string") ? aggregateOptionsOf(column, locale) : column.options;
     return toSafeText(cellType ? displayText(cellType as Parameters<typeof displayText>[0], value, options) : value);
-  } catch {
+  } catch (error) {
+    if (cellType) reportTextThrow(cellType.toDisplayText ?? cellType.toText, error);
     return toSafeText(value);
   }
 }

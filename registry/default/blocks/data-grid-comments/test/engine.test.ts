@@ -100,6 +100,26 @@ describe("local writes without onCommentSave", () => {
     expect(gate.rejected[0]?.reason).toBe("error");
   });
 
+  it("hands a throw of createId, normalizeText, or a gate to reportError, and a failed save without onCommentRejected", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const fail = (message: string) => () => {
+      throw new Error(message);
+    };
+    await make({ createId: fail("id") }).engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    await make({ normalizeText: fail("normalize") }).engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    await make({ canCreate: () => Promise.reject(new Error("gate")) }).engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    const unhandled = make({ onCommentSave: fail("save"), onCommentRejected: undefined }, { initial: [record()] });
+    const edit = await unhandled.engine.edit("c1", "mine");
+    if (edit.ok) await edit.settled;
+    const handled = make({ onCommentSave: fail("handled save") }, { initial: [record()] });
+    const handledEdit = await handled.engine.edit("c1", "mine");
+    if (handledEdit.ok) await handledEdit.settled;
+    expect(reportError.mock.calls.map(([error]) => (error as Error).message)).toEqual(["id", "normalize", "gate", "save"]);
+    expect(handled.rejected[0]).toMatchObject({ reason: "error", error: new Error("handled save") });
+    vi.unstubAllGlobals();
+  });
+
   it("enforces maxCommentsPerCell and maxComments with reason limit", async () => {
     const cell = make({ maxCommentsPerCell: 1 });
     await cell.engine.create({ rowId: "r1", columnId: "name", text: "a" });

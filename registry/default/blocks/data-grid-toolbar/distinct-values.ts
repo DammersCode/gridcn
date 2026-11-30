@@ -1,5 +1,5 @@
 import type { AnyColumnDef, CellType, ColumnFilter, CustomFilterOperator, DataGridReadState, FilterNode, FilterValue } from "@/registry/default/blocks/data-grid/data-grid";
-import { displayText, filterOperatorInput, isFilterGroup, resolveCustomFilterOperators, makeFilterPredicate, rowAccessorFor, sortCollator, toSafeText, withSortLocale } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { displayText, filterOperatorInput, isFilterGroup, resolveCustomFilterOperators, makeFilterPredicate, reportCallbackErrorOnce, rowAccessorFor, sortCollator, toSafeText, withSortLocale } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 export const DISTINCT_VALUES_CAP = 100_000;
 
@@ -27,7 +27,8 @@ function labelFor(cellType: CellType | undefined, raw: unknown, options: unknown
   if (!cellType) return toSafeText(raw);
   try {
     return toSafeText(displayText(cellType, raw, options));
-  } catch {
+  } catch (error) {
+    reportCallbackErrorOnce(cellType.toDisplayText ?? cellType.toText, "toText", "a cell type's toText threw, so the raw value is shown:", error);
     return toSafeText(raw);
   }
 }

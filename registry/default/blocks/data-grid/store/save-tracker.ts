@@ -115,8 +115,9 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         let mergedId: string | undefined;
         try {
           mergedId = merged === undefined || merged === null ? undefined : s.getRowId(merged, index);
-        } catch {
-          mergedId = undefined;
+        } catch (error) {
+          reportCallbackErrorOnce(warnGateOnce, "merged getRowId", "getRowId threw for the row of resolveSaveConflict, so the server's row is taken:", error);
+          continue;
         }
         if (mergedId !== rowId) {
           if (process.env.NODE_ENV !== "production") warnGateOnce("merged row id", `resolveSaveConflict returned a row that does not have the id "${rowId}", so the server's row is taken`);

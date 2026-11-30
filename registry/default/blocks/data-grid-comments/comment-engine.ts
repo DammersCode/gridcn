@@ -1,4 +1,4 @@
-import { callIsolated, isThenable, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, isThenable, reportCallbackError, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   cellComments,
@@ -175,7 +175,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
         if (o.onCommentRejected) {
           const handler = o.onCommentRejected;
           callSafely(() => handler(emit.ctx));
-        }
+        } else if (emit.ctx.error !== undefined) reportCallbackError("onCommentSave failed, so the comment rolls back:", emit.ctx.error);
         return;
       case "refetch":
         fetcher.clearFailed(emit.rowIds);
@@ -321,7 +321,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       const result = isThenable(verdict) ? await verdict : verdict;
       if (controller.signal.aborted) return disposed ? false : "superseded";
       return result === true;
-    } catch {
+    } catch (error) {
+      if (!controller.signal.aborted) reportCallbackError("a comments gate failed, so the action is refused:", error);
       return "error";
     } finally {
       if (gateControllers.get(key) === controller) gateControllers.delete(key);
@@ -344,7 +345,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     if (spec.action === "create") {
       try {
         id = spec.reuse ? spec.reuse.id : (o.createId ?? defaultCreateId)();
-      } catch {
+      } catch (error) {
+        reportCallbackError("createId threw, so the comment is refused:", error);
         return rejectBeforeWrite("create", "error");
       }
       if (!isSafeId(id) || core.confirmed.has(id) || core.tombstones.has(id) || core.pending.has(id)) return rejectBeforeWrite("create", "invalid");
@@ -358,7 +360,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       if (o.normalizeText) {
         try {
           normalized = o.normalizeText(spec.text);
-        } catch {
+        } catch (error) {
+          reportCallbackError("normalizeText threw, so the comment is refused:", error);
           return rejectBeforeWrite(spec.action, "error");
         }
       }

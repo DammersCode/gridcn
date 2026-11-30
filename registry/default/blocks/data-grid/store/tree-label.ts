@@ -1,4 +1,5 @@
 import { toSafeText } from "../cell-types/safe-text";
+import { reportTextThrow } from "../cell-types/display-text";
 import { getCellValue } from "../columns/column-helpers";
 import { treeColumnIndex } from "../columns/visible-column-index";
 import type { CellType } from "../types";
@@ -12,7 +13,8 @@ export function treeRowText(value: unknown, column: AnyColumnDef, cellType: Cell
   let text: string;
   try {
     text = format ? toSafeText(format(value, column.options)) : toSafeText(value);
-  } catch {
+  } catch (error) {
+    if (format) reportTextThrow(format, error);
     text = toSafeText(value);
   }
   return text || empty;
