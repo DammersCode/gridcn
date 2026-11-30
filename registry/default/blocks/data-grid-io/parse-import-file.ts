@@ -344,7 +344,7 @@ function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits,
     cells[col] = text;
     if (typeof value === "string") markFileTextCell(cells, col, text);
     else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredValue(cells, col, text, value);
-    else if (valueMode === "formatted" && value instanceof Date && Number.isFinite(value.getTime()) && numFmt !== undefined && DATE_TOKEN.test(fractionView(numFmt))) markStoredValue(cells, col, text, value);
+    else if (valueMode === "formatted" && value instanceof Date && Number.isFinite(value.getTime()) && numFmt !== undefined && numFmt.length <= MAX_NUMBER_FORMAT_LENGTH && DATE_TOKEN.test(fractionView(numFmt))) markStoredValue(cells, col, text, value);
   });
   return grid;
 }
