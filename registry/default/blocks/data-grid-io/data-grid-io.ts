@@ -1,6 +1,6 @@
 /** Public entry point for the data-grid-io add-on — the only module consumers should import from. */
 
-export { exportGrid, exportRows, buildExportRows, rowsToCsv, type RowsToCsvOptions, type ExportGridOptions, type ExportOutput, type ExportCellValue, type ExportCellContext, type FormatExportCell, type ExportRowsOptions, type BuildExportRowsOptions, type ExportSource, type ExportSourceContext, type ExportProgress, type ExportResult } from "./export-grid";
+export { exportGrid, exportRows, buildExportRows, rowsToCsv, type RowsToCsvOptions, type ExportGridOptions, type ExportOutput, type ExportCellValue, type ExportCellContext, type FormatExportCell, type ExportRowsOptions, type BuildExportRowsOptions, type ExportSource, type ExportSourceContext, type ExportProgress, type ExportResult, type ExportScope, type XlsxWriterMode } from "./export-grid";
 export { useDataGridExport, type UseDataGridExportResult } from "./use-data-grid-export";
 
 export { printGrid, type PrintGridOptions, type PrintGridResult, type PrintPaperSize } from "./print-grid";
@@ -22,7 +22,7 @@ export {
   type UseDataGridImportPreviewResult,
 } from "./use-data-grid-import";
 export { DataGridImportDialog, type DataGridImportDialogProps, type ImportContext } from "./import-dialog";
-export type { CheckImport, ImportCheckAnswer } from "./import-check";
+export type { CheckImport, ImportCheck, ImportCheckAnswer, ImportCheckContext, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 
-export { DataGridExportButton, type DataGridExportButtonProps } from "./export-button";
+export { DataGridExportButton, type DataGridExportButtonProps, type ExportFormat } from "./export-button";
 export { DataGridImportButton, type DataGridImportButtonProps } from "./import-button";
