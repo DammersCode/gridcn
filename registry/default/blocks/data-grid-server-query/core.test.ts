@@ -48,6 +48,10 @@ describe("defineColumnMap", () => {
     expect(() => defineColumnMap({ id: { type: "text", primaryKey: true, aggregate: "sum" } })).toThrow(/sum/);
   });
 
+  it("rejects epoch storage on a column without time", () => {
+    for (const storage of ["epoch-s", "epoch-ms"] as const) expect(() => defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, d: { type: "date", storage } })).toThrow(/epoch/);
+  });
+
   it("refuses a multiSelect column without kind and keeps a declared kind", () => {
     expect(() => defineColumnMap({ id: { type: "text", primaryKey: true }, tags: { type: "multiSelect" } })).toThrow(
       'defineColumnMap: column "tags" has type "multiSelect", which holds a list; data-grid-server-query maps no list column. Leave it out of the map and load and save it in your own handler',
@@ -68,6 +72,12 @@ describe("describeFilterOperators", () => {
 
   it("copies the client operator lists", () => {
     for (const name of ["number", "date", "select", "text", "url", "longText", "checkbox", undefined]) expect(defaultOperatorsFor(name ?? "text")).toEqual(operatorsForColumnType(name));
+  });
+
+  it("describes a __proto__ column as a plain own key", () => {
+    const description = describeFilterOperators(defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, ["__proto__"]: { type: "text" } }));
+    expect(Object.getPrototypeOf(description)).toBe(Object.prototype);
+    expect(Object.keys(JSON.parse(JSON.stringify(description)))).toEqual(["id", "__proto__"]);
   });
 
   it("uses the client's group depth", () => {
