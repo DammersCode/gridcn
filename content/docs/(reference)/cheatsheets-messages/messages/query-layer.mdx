@@ -12,7 +12,7 @@ Most console warnings print only in a development build, and most print once. A 
 
 ## Query layer errors [#query-layer]
 
-The query layer throws these errors on your server, at setup or in a call. They reach your route handler, never the grid. Each starts with the name of the function or option that failed.
+The query layer throws these errors, or prints these warnings, on your server at setup or in a call. They reach your route handler, never the grid. Each starts with the name of the function or option that failed.
 
 | Message | What to do | Page |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ The query layer throws these errors on your server, at setup or in a call. They 
 | <span id="definecolumnmap-column-id-has-storage-storage-without-time" />`defineColumnMap: column "<id>" has storage "<storage>" without time: true; an epoch holds an instant` | Set `time: true` on a column with epoch storage. | [Query layer reference](/docs/contracts/query-layer-reference#column-map) |
 | <span id="definecolumnmap-column-id-has-unknown-aggregate-aggregate" />`defineColumnMap: column "<id>" has unknown aggregate "<aggregate>"` | Set `aggregate` to `"sum"`, `"avg"`, `"min"`, `"max"`, or `"count"`. | [Query layer reference](/docs/contracts/query-layer-reference#column-map) |
 | <span id="definecolumnmap-column-id-cannot-sum-avg-a-column" />`defineColumnMap: column "<id>" cannot <sum\|avg> a column that is not a number` | Use `"min"`, `"max"`, or `"count"` on a column that is not a number. | [Query layer reference](/docs/contracts/query-layer-reference#column-map) |
-| <span id="definecolumnmap-column-id-is-searchable-but-holds-a" />`defineColumnMap: column "<id>" is searchable but holds a date or checkbox` | Remove `searchable` from the column. Quick search matches text, select, and number columns. | [Query layer reference](/docs/contracts/query-layer-reference#column-map) |
+| <span id="definecolumnmap-column-id-is-searchable-but-holds-a" />`defineColumnMap: column "<id>" is searchable but holds a date or checkbox` | Remove `searchable` from the column. Quick search does not read date or checkbox columns. | [Query layer reference](/docs/contracts/query-layer-reference#column-map) |
 | <span id="definecolumnmap-column-id-is-a-primary-key-and" />`defineColumnMap: column "<id>" is a primary key and cannot be serverOnly: rows would carry no id` | Remove `serverOnly` from the primary key column. | [Query layer reference](/docs/contracts/query-layer-reference#column-map) |
 | <span id="definecolumnmap-column-id-declares-an-operator-with-a" />`defineColumnMap: column "<id>" declares an operator with a missing, built-in, or duplicate id` | Give each custom operator an `id` of its own that no built-in operator uses, such as `"inRegion"`. | [Query layer reference](/docs/contracts/query-layer-reference#operators) |
 | <span id="definecolumnmap-column-id-declares-operator-operator-without-a" />`defineColumnMap: column "<id>" declares operator "<operator>" without a label or a valid input` | Give the operator a `label` and an `input` of `"none"`, `"single"`, `"range"`, or `"list"`. | [Query layer reference](/docs/contracts/query-layer-reference#operators) |
