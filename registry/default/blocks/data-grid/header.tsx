@@ -110,10 +110,8 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     const { column, index } = over;
     const width = layout.widths[index];
     const pinStyle = pinnedInsetStyle(column.pin, index);
-    // unpinned: the div is grid-placed on the boundary column's own track (raw track coords, like
-    // any other header cell), so its local left edge is 0 — "after" just adds the column's width.
-    // pinned: pinnedInsetStyle's insetInlineStart already lands this div at the pinned cell's own
-    // rendered left edge (same track, same formula) — "after" shifts that by the column's width too.
+    // Unpinned, the div sits on the boundary column's own track, so its left edge is 0. Pinned,
+    // pinnedInsetStyle lands it on the left edge of the pinned cell. "after" adds the column width to both.
     const insetInlineStart =
       dragState.position === "before"
         ? (pinStyle.insetInlineStart ?? 0)

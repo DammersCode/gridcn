@@ -58,8 +58,7 @@ export type BuildImportedRowsOptions<TData> = {
   /** Data rows only (header row, if any, already excluded by the caller). */
   dataRows: readonly string[][];
   mapping: readonly ImportColumnMapping[];
-  // ColumnDef's 3rd param (TValidate) erases to `any`, not `unknown` — see data-grid/store.tsx's
-  // AnyColumnDef doc: validate's function-or-schema union can't stay bivariant as a plain property.
+  // `any`, not `unknown`: the function-or-schema union of `validate` stays bivariant only as `any`.
   columns: readonly ColumnDef<TData, unknown, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
   cellTypes: Record<string, CellType<TData, unknown, unknown>>;
   /** Builds a fresh row for import row `index`; required — the dialog never writes to the grid store directly. A promise makes the build a Promise; a rejection rejects it. `ctx.signal` is `options.signal`. */
