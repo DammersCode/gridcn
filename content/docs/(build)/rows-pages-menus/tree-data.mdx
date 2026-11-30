@@ -56,7 +56,7 @@ A row that names itself as its parent, rows that form a cycle, and a row whose `
 | `getParentId` | `(row, dataRowIndex) => string \| null \| undefined` | None: a flat grid |
 | `treeColumn` | `string` (a column id) | The first visible column |
 | `expanded` | `{ mode, ids }` | Uncontrolled |
-| `defaultExpanded` | `{ mode, ids }` or a function | `{ mode: "collapsed", ids: [] }`: every parent closed |
+| `defaultExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: every parent closed |
 | `onExpandedChange` | `(next) => void` | None |
 
 `ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. Under `"collapsed"`, `ids` lists the open parents. Under `"expanded"`, `ids` lists the closed parents.
