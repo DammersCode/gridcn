@@ -1173,6 +1173,11 @@
           "target": "components/data-grid/store/write-ack.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/write-cap.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/write-cap.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/grid-error.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/grid-error.ts"
