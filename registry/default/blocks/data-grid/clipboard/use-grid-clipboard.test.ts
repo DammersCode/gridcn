@@ -204,6 +204,20 @@ describe("serializeRect with a throwing cell type", () => {
   });
 });
 
+describe("serialize with a throwing processCellForClipboard or accessorFn", () => {
+  it("copies the cell's own text for a hook throw and empty text for a read throw", async () => {
+    const processCellForClipboard = (value: unknown, ctx: { text: string }) => {
+      if (value === "b") throw new Error("hook");
+      return ctx.text + "!";
+    };
+    const readColumns = [columns[0]!, { id: "qty", header: "Qty", accessorFn: (row: Row) => { if (row.id === "1") throw new Error("read"); return row.qty; }, type: "number" }];
+    const s = fakeState({ processCellForClipboard, columns: readColumns, visibleColumns: readColumns } as Partial<DataGridStoreState>);
+    expect(serializeRect(s, { x: 0, y: 0, width: 2, height: 2 })).toEqual([["a!", ""], ["b", "2!"]]);
+    expect(serializeCopyScope(s, { kind: "rows", rows: [[0, 2]] })).toEqual([["a!", ""], ["b", "2!"]]);
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+});
+
 describe("serializeCopyScope", () => {
   it("serializes a rect scope like serializeRect", () => {
     const s = fakeState();
