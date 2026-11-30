@@ -79,6 +79,14 @@ describe("label layers", () => {
     expect(merged.toolbar.searchPlaceholder).toBe(DEFAULT_LABELS.toolbar.searchPlaceholder);
   });
 
+  it("ignores a __proto__ key of parsed labels, so the merge keeps its prototype", () => {
+    const parsed = JSON.parse('{"__proto__": {"injected": "x"}, "grid": {"__proto__": {"injected": "y"}}}') as never;
+    const deep = deepMergeLabels(DEFAULT_LABELS, parsed) as unknown as Record<string, Record<string, unknown>>;
+    const flat = mergeLabelLayers<Record<string, unknown>>({ a: "1" }, parsed);
+    expect([Object.getPrototypeOf(deep), Object.getPrototypeOf(deep.grid), Object.getPrototypeOf(flat)]).toEqual([Object.prototype, Object.prototype, Object.prototype]);
+    expect([deep.injected, deep.grid!.injected, flat.injected]).toEqual([undefined, undefined, undefined]);
+  });
+
   it("mergeLabelLayers skips undefined values and lets later layers win", () => {
     const merged = mergeLabelLayers<{ a: string; b: string }>({ a: "1", b: "2" }, { a: "x", b: undefined }, undefined, { b: "" });
     expect(merged).toEqual({ a: "x", b: "" });

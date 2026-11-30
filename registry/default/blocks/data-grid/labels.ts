@@ -671,7 +671,7 @@ export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in 
   for (const layer of layers) {
     if (!layer) continue;
     for (const [key, value] of Object.entries(layer)) {
-      if (value !== undefined) result[key] = value;
+      if (value !== undefined && key !== "__proto__") result[key] = value;
     }
   }
   return result as T;
@@ -686,7 +686,8 @@ export function deepMergeLabels<T>(base: T, override: DeepPartialLabels<T> | und
   const result: Record<string, unknown> = { ...base };
   for (const key of Object.keys(overrideRecord)) {
     const overrideValue = overrideRecord[key];
-    if (overrideValue === undefined) continue;
+    // a `__proto__` key of parsed JSON would replace the prototype of the result
+    if (overrideValue === undefined || key === "__proto__") continue;
     const baseValue = (base as Record<string, unknown>)[key];
     result[key] = isPlainObject(baseValue) && isPlainObject(overrideValue) ? deepMergeLabels(baseValue, overrideValue) : overrideValue;
   }
