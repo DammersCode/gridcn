@@ -181,6 +181,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the async validation of a paste, fill, clear, or `updateCells` batch: the first async cell ran alone, and the other 31 validations started only after its answer. They start at once.
 - Fixed a render that passes a new `cellTypes` and a new `filterState` together: the grid set `matchCase` on the filters from the old cell types. It reads the new ones.
 - Fixed the example `data-grid-detail-panel-demo`: after an edit, the side panel showed the old values of the row. The panel reads the rows that the grid edits.
+- Fixed the example `data-grid-io-hooks-demo`: a second import of the sample file added rows with the ids of the first one, so an edit of such a row wrote to the first row. A taken or empty id gets a number suffix.
 
 ## 2.1.0 - 2026-11-23
 
