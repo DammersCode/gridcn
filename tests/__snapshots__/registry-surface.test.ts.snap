@@ -265,7 +265,6 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "visibleColumnsMoved",
   "visualArrowKey",
   "withSortLocale",
-  "writeCapRefusal",
 ]
 `;
 

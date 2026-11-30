@@ -27,7 +27,6 @@ import {
   useDataGridAnnounce,
   useDataGridStoreApi,
   useDataGridGateTracker,
-  writeCapRefusal,
   type BulkCandidate,
   type GateRun,
   type BulkResolution,
@@ -389,11 +388,11 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
   const runFill = useCallback(
     (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
       const s = storeApi.getState();
-      // Checked before any text is built: the source is read whole, and the strip is generated whole.
+      // Checked before any text is built: the source is read whole, and the strip is generated whole. The store resolves the default.
       const cells = source.width * source.height + strip.width * strip.height;
-      const refusal = writeCapRefusal(s, "fill", cells);
-      if (refusal) {
-        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-fill] ${refusal}`);
+      const max = s.maxWriteCells ?? Infinity;
+      if (cells > max) {
+        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-fill] fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
         announce("tooManyCells", cells);
         return;
       }

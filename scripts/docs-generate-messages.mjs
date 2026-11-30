@@ -201,7 +201,8 @@ export const MESSAGES = [
     title: "Layout warnings",
     intro: "These warnings come from the size of the grid.",
     rows: [
-      dev("<Delete|fill> changed nothing: it covers <n> cells, more than maxWriteCells (<max>). Select fewer cells, or raise maxWriteCells.", "store/write-cap.ts", "changed nothing: it covers", "Select fewer cells, or raise `maxWriteCells`. `Infinity` lifts the cap. A fill prints the text with `[data-grid-fill]`.", "/docs/clipboard-undo/clipboard#known-limitations"),
+      dev("Delete changed nothing: it covers <n> cells, more than maxWriteCells (<max>). Select fewer cells, or raise maxWriteCells.", "store/data-write.ts", "Delete changed nothing: it covers", "Select fewer cells, or raise `maxWriteCells`. `Infinity` lifts the cap.", "/docs/clipboard-undo/clipboard#known-limitations"),
+      { text: "[data-grid-fill] fill changed nothing: it covers <n> cells, more than maxWriteCells (<max>). Select fewer cells, or raise maxWriteCells.", file: "registry/default/blocks/data-grid-fill/use-fill-handle.ts", find: "fill changed nothing: it covers", fix: "Select fewer cells, or raise `maxWriteCells`. The source and the target of the fill count together.", page: "/docs/clipboard-undo/clipboard#known-limitations" },
       dev("rowHeight <value> is not a finite number >= 1, so the rows take the density height of <height>px. Pass a finite number >= 1.", "root-dev-warnings.ts", "is not a finite number >= 1, so the rows take the density height", "Pass a finite number of at least 1, or leave `rowHeight` out to use the `density` height.", "/docs/components-props/data-grid-props#prop-rowheight"),
       { text: "[data-grid] <rowCount> rows at <rowHeight>px need <height>px of scroll height, which is above the browser height limit ...", file: "registry/default/blocks/data-grid/body.tsx", find: "which is above the browser height limit", fix: "Show fewer rows at once. Page them with server pagination, or narrow the view with a filter.", page: "/docs/performance/row-limits" },
       { text: "[data-grid] rendered row count (<n>) does not match the expected window size (<expected>) — start=<start> end=<end> activeRowOffWindow=<flag>.", file: "registry/default/blocks/data-grid/body.tsx", find: "does not match the expected window size", fix: "Report this as a bug with the values in the text.", page: "/docs/performance/virtualization" },
@@ -480,8 +481,6 @@ const CODE = "throws an internal code that the import dialog maps to a label in 
 
 /** Call sites that print or throw a message without a row. `line` is a fragment of the call line. */
 export const OMITTED = [
-  { file: `${B}/data-grid/store/data-write.ts`, line: "warnDev(refusal);", reason: FORWARD },
-  { file: `${B}/data-grid-fill/use-fill-handle.ts`, line: "console.warn(`[data-grid-fill] ${refusal}`)", reason: FORWARD },
   { file: `${B}/data-grid/store/write-ack.ts`, line: "reportCallbackError(message, error)", reason: FORWARD },
   ...["store/data-write.ts"].map((file) => ({ file: `${B}/data-grid/${file}`, line: 'reportCallbackError("a callback threw during the write, so the write is cancelled:"', reason: "prints the message of the verdict-hold row above" })),
   { file: `${B}/data-grid/store/data-write.ts`, line: 'callIsolated("a callback threw:", emit)', reason: "the text of a change callback that ran after the write; Callback timing and errors covers these callbacks" },
