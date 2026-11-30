@@ -416,8 +416,7 @@ describe("row-level security", () => {
     const columns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, at: { type: "date", time: true }, atz: { type: "date", time: true } });
     const query = createSupabaseGridQuery({ client: pgClient(() => db, "events_grid").client, table: "events", columns, rpc: "events_grid", maxUrlLength: 1, timeZone: "America/New_York" });
     await expect(query.filterValues({ columnId, spec: {} })).resolves.toMatchObject({ values: [{ value: "2024-03-04", count: 1 }] });
-    const kept = await query.fetchRows({ spec: { filters: [{ columnId, operator: "equals", value: "2024-03-04" }] }, start: 0, end: 10 });
-    expect(kept.rows.map((row) => row["id"])).toEqual([1]);
+    await expect(query.fetchRows({ spec: { filters: [{ columnId, operator: "equals", value: "2024-03-04" }] }, start: 0, end: 10 })).resolves.toMatchObject({ rows: [{ id: 1 }] });
     await db.close();
   }, 60_000);
 

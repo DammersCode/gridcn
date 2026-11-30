@@ -109,8 +109,7 @@ describe.each(["UTC", "Asia/Tokyo"])("with the session time zone %s", (sessionZo
     it.each(["at", "atz"])("%s lists the day its day filter keeps", async (columnId) => {
       const query = make();
       await expect(query.filterValues({ columnId, spec: {} })).resolves.toMatchObject({ values: [{ value: "2024-03-04", count: 1 }] });
-      const kept = await query.fetchRows({ spec: { filters: [{ columnId, operator: "equals", value: "2024-03-04" }] }, start: 0, end: 10 });
-      expect(kept.rows.map((row) => row["id"])).toEqual([1]);
+      await expect(query.fetchRows({ spec: { filters: [{ columnId, operator: "equals", value: "2024-03-04" }] }, start: 0, end: 10 })).resolves.toMatchObject({ rows: [{ id: 1 }] });
     });
   });
 });
