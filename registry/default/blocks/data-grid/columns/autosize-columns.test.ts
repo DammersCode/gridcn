@@ -59,6 +59,18 @@ function makeState(overrides: Partial<AutosizeState> = {}): AutosizeState {
 const DEFAULT_WIDTH = 35 + 20;
 
 describe("computeAutosizeWidths", () => {
+  it("keeps measuring the other cells when an accessorFn or toDisplayText throws", async () => {
+    const throwing = makeCellType({ toDisplayText: (v: unknown) => { if (v === "3") throw new Error("display"); return String(v); } });
+    const columns: AnyColumnDef[] = [
+      { id: "a", header: "A", accessorFn: (row: Row) => { if (row.a === "5") throw new Error("read"); return row.a; } },
+      { id: "b", header: "B", accessorKey: "a", type: "throwing" },
+    ];
+    const data: Row[] = [{ a: "1" }, { a: "3" }, { a: "5" }, { a: "LLLL" }];
+    const widths = computeAutosizeWidths(makeState({ columns, visibleColumns: columns, data, viewIndex: [0, 1, 2, 3], cellTypes: { text: TEXT, throwing } }), { cellFont: "f", headerFont: "f" }, null);
+    expect(widths).toEqual({ a: 4 * PX + 20, b: 4 * PX + 20 });
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
   it("sizes to the widest sampled cell, including values far outside the mounted window", () => {
     const rows: Row[] = Array.from({ length: 100 }, () => ({ a: "1", b: "2" }));
     rows[90] = { a: "L".repeat(100), b: "2" };
