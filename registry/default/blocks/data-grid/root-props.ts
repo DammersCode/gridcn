@@ -34,7 +34,7 @@ export type DataGridRootProps<TData = unknown> = {
   markerWidth?: number | undefined;
   /** Row-height preset: compact 28 / default 36 / comfortable 44. Ignored when `rowHeight` is set. */
   density?: DensityMode | undefined;
-  /** Sticky header track height (px) of one header row. Default follows `density`: 32, 36, or 40. */
+  /** Sticky header track height (px) of one header row. Default follows `density`: 32, 36, or 40; a value that is not a finite number >= 1 takes it too. */
   headerHeight?: number | undefined;
   /** Extra unpinned columns rendered beyond the visible viewport on each side. Default 1. */
   columnOverscan?: number | undefined;
