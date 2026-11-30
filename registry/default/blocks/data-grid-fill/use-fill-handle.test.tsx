@@ -120,6 +120,14 @@ describe("buildFillWrites", () => {
     ]);
   });
 
+  it.each([{ locale: "de-DE" }, { locale: "de-DE", decimals: 3 }])("extends a series to a value a dot-grouping locale shows as 1.000 without reading it as 1000 (options %o)", (options) => {
+    const localeColumns = [columns[0]!, { ...columns[1]!, options }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 0.25 }, { id: "2", name: "b", qty: 0.625 }, { id: "3", name: "c", qty: null }, { id: "4", name: "d", qty: null }, { id: "5", name: "e", qty: null }];
+    const s = fakeState({ data, columns: localeColumns, visibleColumns: localeColumns });
+    const { resolution } = buildFillWrites(s, { x: 1, y: 0, width: 1, height: 2 }, { x: 1, y: 2, width: 1, height: 3 });
+    expect(syncResolution(resolution).writes.map((write) => write.value)).toEqual([1, 1.375, 1.75]);
+  });
+
   it("extends a number series whose stored values carry float noise", () => {
     const roundedColumns = [columns[0]!, { ...columns[1]!, options: { decimals: 1 } }];
     const data: Row[] = [{ id: "1", name: "a", qty: 0.1 + 0.2 }, { id: "2", name: "b", qty: 0.4 }, ...rows().slice(2)];

@@ -51,7 +51,7 @@ describe.each([
     const column = { id: "when", header: "When", accessorKey: "when", type, ...(type === "date" ? {} : { options: { timeZone: "UTC" } }) };
     const Editor = cellType.Editor!;
     render(
-      <DataGridProvider locale="de-DE" labels={{ grid: { calendarNextMonth: "Nächster Monat" } }} data={[{ id: "1", when: value }]} columns={[column] as never} cellTypes={{ dateTime: dateTimeCellType } as never} getRowId={(r: { id: string }) => r.id}>
+      <DataGridProvider locale="de-DE" labels={{ grid: { calendarNextMonth: "Nächster Monat" } }} data={[{ id: "1", when: value as string }]} columns={[column] as never} cellTypes={{ dateTime: dateTimeCellType } as never} getRowId={(r: { id: string; when: string }) => r.id}>
         <Editor value={value} row={{}} rowId="1" columnId="when" column={column as never} options={{ locale: type === "dateTime" ? "de-DE" : undefined, timeZone: "UTC" } as never} onChange={() => {}} commit={() => {}} commitValue={() => {}} cancel={() => {}} />
       </DataGridProvider>,
     );

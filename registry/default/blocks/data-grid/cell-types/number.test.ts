@@ -201,14 +201,36 @@ describe("number fromText of the column's own formatted text", () => {
   const legacyAccepted = ["42", "-3.5", "+7", " 1,5 ", ".5", "5.", "1e3", "-2.5E-2", "1,234.50", "1,234,567", "-1,234.5", "1.234,50", "1.234.567,5", "1.234", "25", "  ", "7".repeat(70)];
   const legacyRejected = ["1,234", "abc", "Infinity", "0x10", "1_000", "--1", ".", "\u22125", "1\u00a0234"];
 
-  it.each(Object.entries(formattedColumns))("text accepted without a format keeps its value on the %s column", (_, options) => {
-    for (const text of legacyAccepted) expect(fromText(text, options), JSON.stringify(text)).toBe(fromText(text, undefined));
-    for (const text of legacyRejected) expect(() => fromText(text, options), JSON.stringify(text)).toThrow();
+  // the column locale reads its own grouped text: these texts differ from the reading without a format
+  const localeReadings: Record<string, Record<string, number>> = {
+    usd: { "1,234": 1234 },
+    eurDe: { "1.234": 1234, "1,234": 1.234 },
+    eurFr: { "1,234": 1.234, "1\u00a0234": 1234 },
+    jpy: { "1,234": 1234 },
+    chf: {},
+    inr: { "1,234": 1234 },
+    percentUs: { "1,234": 1234 },
+    percentDe: { "1.234": 1234, "1,234": 1.234 },
+    percentTr: { "1.234": 1234, "1,234": 1.234 },
+    ilsHe: { "1,234": 1234 },
+    percentAr: { "1,234": 1234 },
+    localeOnly: { "1.234": 1234, "1,234": 1.234 },
+  };
+
+  it.each(Object.entries(formattedColumns))("text accepted without a format keeps its value on the %s column unless the locale reads it as its own grouped text", (name, options) => {
+    const own: Record<string, number> = { "\u22125": -5, ...localeReadings[name] };
+    for (const text of legacyAccepted) expect(fromText(text, options), JSON.stringify(text)).toBe(own[text] ?? fromText(text, undefined));
+    for (const text of legacyRejected) {
+      if (own[text] === undefined) expect(() => fromText(text, options), JSON.stringify(text)).toThrow();
+      else expect(fromText(text, options), JSON.stringify(text)).toBe(own[text]);
+    }
   });
 
   it("keeps the refusal message of the bare grammar, and the affix parse's own for affixed text", () => {
+    expect(() => fromText("1,234", undefined)).toThrow('"1,234" is ambiguous');
+    expect(fromText("1,234", usd)).toBe(1234);
+    expect(fromText("1,234", eurDe)).toBe(1.234);
     for (const options of [undefined, usd, eurDe]) {
-      expect(() => fromText("1,234", options)).toThrow('"1,234" is ambiguous');
       expect(() => fromText("abc", options)).toThrow('"abc" is not a number');
       expect(() => fromText("1e999", options)).toThrow('"1e999" is not a number');
     }
@@ -281,7 +303,7 @@ describe("number fromText of the column's own formatted text", () => {
     expect(fromText("\u200e-10\u200e%\u200e", percentAr)).toBe(-0.1);
     expect(() => fromText("1\u200e234 ₪", ilsHe)).toThrow();
     expect(() => fromText("1\u200e\u200f234 ₪", ilsHe)).toThrow();
-    expect(() => fromText("\u200e5", ilsHe)).toThrow();
+    expect(fromText("\u200e5", ilsHe)).toBe(5);
     expect(() => fromText("1\u200f,234 \u20aa", ilsHe)).toThrow();
     expect(() => fromText("1,234\u200e.50 \u20aa", ilsHe)).toThrow();
   });

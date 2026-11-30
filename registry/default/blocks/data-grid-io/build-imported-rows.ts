@@ -296,7 +296,7 @@ function buildCellsForRange<TData>(
 
       const text = sourceRow[importColumnIndex] ?? "";
       const origin = cellOriginOf(sourceRow, importColumnIndex, text);
-      const plainOptions = withoutLocaleReading(column.options);
+      const plainOptions = withoutLocaleReading(cellType, column.options);
       const options = origin === "file-text" ? column.options : plainOptions;
       const parseText =
         typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text)
@@ -325,10 +325,12 @@ function readsAsPlainNumber(text: string): boolean {
 
 const plainOptionsOf = new WeakMap<object, unknown>();
 
-/** The options without a currency or percent `format` and without `locale`, so text that is not the file's own reads in the plain number grammar. */
-function withoutLocaleReading(options: unknown): unknown {
-  const style = (options as { format?: { style?: unknown } | undefined } | undefined)?.format?.style;
-  if (style !== "currency" && style !== "percent") return options;
+/** The options without `format` and `locale` when the format is currency or percent, or the type is the built-in number, so text that is not the file's own reads in the plain number grammar. */
+function withoutLocaleReading(cellType: { fromText: unknown }, options: unknown): unknown {
+  const own = options as { format?: { style?: unknown } | undefined; locale?: unknown } | undefined;
+  const style = own?.format?.style;
+  const localeNumber = cellType.fromText === numberCellType.fromText && (own?.format !== undefined || own?.locale !== undefined);
+  if (style !== "currency" && style !== "percent" && !localeNumber) return options;
   let plain = plainOptionsOf.get(options as object);
   if (plain === undefined) plainOptionsOf.set(options as object, (plain = { ...(options as object), format: undefined, locale: undefined }));
   return plain;

@@ -60,14 +60,16 @@ The editor, copy, sort, and export keep the plain number, so a stored `0.25` und
 
 ## Paste and parse [#paste]
 
-Text without a currency or percent sign reads the same in every column:
+A column without `format` and `locale` reads text without a currency or percent sign by these rules:
 
 - `1,234.50`, `1,234,567`, and `1.234,50` read as grouped numbers.
 - A single comma that is not followed by three digits is the decimal point, so `1,5` stores `1.5`.
-- `1,234` can mean `1234` or `1.234`, so the type rejects it. `1.234` stores `1.234`, also on a `de-DE` column.
+- `1,234` can mean `1234` or `1.234`, so the type rejects it. `1.234` stores `1.234`.
 - A bare `25` on a percent column stores `25`. The copy of a percent cell writes `0.25`, so a copy and paste keeps the value.
 
-A column with `format` or `locale` also reads text with its own currency or percent sign. This applies to paste, fill, find and replace, the editor, and import. A replace that keeps part of the cell text reads only plain numbers. The signs and numbers follow these rules:
+A column with `format` or `locale` first reads text in the group and decimal symbols of its locale, as the cell shows it. On a `de-DE` column, `1.234` stores `1234` and `1,234` stores `1.234`. On an `en-US` column, `1,234` stores `1234`. Text in another shape falls back to the rules above. The copy text never reads as another number: where the locale groups with `.`, a value such as `1.234` copies and exports as `1.2340`. Fill, a replace that keeps part of the cell text, and import text that is not the file's own read the plain number only.
+
+Such a column also reads text with its own currency or percent sign. This applies to paste, find and replace, the editor, and import. The signs and numbers follow these rules:
 
 - The currency sign is the symbol of the format or its ISO code, such as `USD` or `eur`. The percent sign is the one of the locale. Each sign sits at the start or the end, and a minus sign can stand on either side of the currency sign.
 - The number uses the group and decimal symbols of the locale, with groups of three digits or no groups.
@@ -77,7 +79,7 @@ A column with `format` or `locale` also reads text with its own currency or perc
 | Column | Text | Stores |
 | --- | --- | --- |
 | `en-US` `USD` | `$1,234.56`, `-$5`, `USD 5` | `1234.56`, `-5`, `5` |
-| `de-DE` `EUR` | `1.234,56 €`, `1.234 €` | `1234.56`, `1234` |
+| `de-DE` `EUR` | `1.234,56 €`, `1.234 €`, `1.234` | `1234.56`, `1234`, `1234` |
 | `de-CH` `CHF` | `CHF 5`, `CHF-5.00` | `5`, `-5` |
 | `en-US` percent | `25%`, `12.5%` | `0.25`, `0.125` |
 | `de-DE` percent | `25 %` | `0.25` |

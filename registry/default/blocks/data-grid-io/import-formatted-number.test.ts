@@ -132,6 +132,14 @@ describe("import rows without known provenance", () => {
     expect((await importOne({ value: 1234.5, style: { numFmt: "#,##0.00" } }, numberColumn("n", eurDe), { transform: trimEveryCell })).value).toBe(1234.5);
   });
 
+  it("reads bare grouped csv text in the column's locale, and an exported value back to itself", async () => {
+    const localeOnly = numberColumn("n", { locale: "de-DE" });
+    const csv = (text: string) => new File([`${text}\n`], "n.csv", { type: "text/csv" });
+    expect((await importOne(null, localeOnly, { file: csv("1.234") })).value).toBe(1234);
+    expect((await importOne(null, localeOnly, { file: csv(builtinTypes["number"]!.toText(1.234, { locale: "de-DE" })) })).value).toBe(1.234);
+    expect((await importOne({ value: 1.234, style: { numFmt: "0.000" } }, localeOnly)).value).toBe(1.234);
+  });
+
   it("reads csv text in the column's locale, and refuses it after a hook rebuilt the rows", async () => {
     const file = new File(['"1.234,56 €"\n'], "prices.csv", { type: "text/csv" });
     expect((await importOne(null, numberColumn("n", eurDe), { file })).value).toBe(1234.56);

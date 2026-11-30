@@ -189,8 +189,8 @@ function columnAffixes(formatter: Intl.NumberFormat, format: Intl.NumberFormatOp
   return affixes;
 }
 
-/** Parses text that carries the column's own currency or percent affix with the locale's separators; `null` when no affix is present. */
-function parseAffixedNumber(text: string, options?: NumberOptions): number | null {
+/** Parses text in the separators of the column's locale format, bare or with the column's own currency or percent affix; `null` for bare text in another shape or a column without format. */
+function parseLocaleNumber(text: string, options?: NumberOptions): number | null {
   const format = columnFormat(options);
   if (!format || text.length > MAX_AFFIXED_TEXT) return null;
   const formatter = formatterOf(format, options);
@@ -230,12 +230,30 @@ function parseAffixedNumber(text: string, options?: NumberOptions): number | nul
   const leading = takeAffix(false, null);
   if (leading) takeSign();
   const trailing = takeAffix(true, leading);
-  if (!leading && !trailing) return null;
   const percent = leading === "percent" || trailing === "percent";
-  if (!affixes.number.test(rest)) throw new UnparseableTextError(`"${text}" is not a number`);
+  if (!affixes.number.test(rest)) {
+    if (leading || trailing) throw new UnparseableTextError(`"${text}" is not a number`);
+    return null;
+  }
   const plain = (affixes.group ? rest.replaceAll(affixes.group, "") : rest).replace(affixes.decimal, ".");
   const parsed = Number(`${sign}${plain}`);
   return percent ? shiftDecimal(parsed, -2) : parsed;
+}
+
+const GROUP_SHAPED = /^-?[1-9]\d{0,2}\.\d{3}$/;
+
+/** Plain text such as `1.234` that a locale grouping with `.` reads as 1234 gets a trailing zero, so it reads back as the same number. */
+function unambiguous(text: string, options?: NumberOptions): string {
+  if (!GROUP_SHAPED.test(text)) return text;
+  const format = columnFormat(options);
+  const formatter = format && formatterOf(format, options);
+  return formatter && columnAffixes(formatter, format).group === "." ? `${text}0` : text;
+}
+
+function plainText(value: number | null, options?: NumberOptions): string {
+  if (value == null) return "";
+  if (options?.decimals !== undefined && isDecimalText(value)) return roundDecimalText(value, options.decimals);
+  return toSafeText(options?.decimals !== undefined ? roundToDecimals(value, options) : value);
 }
 
 function NumberCell({ value, options }: CellRenderProps<unknown, number | null, NumberOptions>) {
@@ -353,24 +371,22 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptio
         const base = stepBase(rest.value);
         if (base === null) return;
         e.preventDefault();
-        setDraft(String(steppedValue(base, e.key === "ArrowUp", stepOptions)));
+        setDraft(unambiguous(String(steppedValue(base, e.key === "ArrowUp", stepOptions)), stepOptions));
       }}
       className={cn(CELL_INPUT_CLASS, "[text-align:inherit] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
     />
   );
 }
 
-/** `number`: comma-decimal and grouped-thousands parse that rejects ambiguous or non-numeric text, min/max clamp, decimals rounding, plain `String()` serialization; `options.format` (implied as `{}` by `options.locale` alone) renders locale formatting — copy, export, and the editor seed keep the raw value, and `fromText` also reads text with the column's own currency or percent sign in the locale's separators. */
+/** `number`: comma-decimal and grouped-thousands parse that rejects ambiguous or non-numeric text, min/max clamp, decimals rounding, plain `String()` serialization; `options.format` (implied as `{}` by `options.locale` alone) renders locale formatting — copy, export, and the editor seed keep the raw value (with a trailing zero where the locale would read it as a grouped integer, such as `1.2340` in de-DE), and `fromText` reads text in the locale's separators first, bare or with the column's own currency or percent sign. */
 export const numberCellType: CellType<unknown, number | null, NumberOptions> = {
   Cell: NumberCell,
   Editor: NumberEditor,
   numeric: true,
   filter: { operators: [...TEXT_FILTER_OPERATORS, ...COMPARISON_FILTER_OPERATORS, ...SET_FILTER_OPERATORS], valueInput: "number" },
-  toText: (value, options) => {
-    if (value == null) return "";
-    if (options?.decimals !== undefined && isDecimalText(value)) return roundDecimalText(value, options.decimals);
-    return toSafeText(options?.decimals !== undefined ? roundToDecimals(value, options) : value);
-  },
+  toText: (value, options) => unambiguous(plainText(value, options), options),
+  // search and find match the plain text, without the trailing zero of the copy text
+  toSearchText: plainText,
   toDisplayText: (value, options) => {
     if (value == null) return "";
     const format = columnFormat(options);
@@ -384,6 +400,9 @@ export const numberCellType: CellType<unknown, number | null, NumberOptions> = {
     return formatter ? formatter.format(roundToDecimals(value, options)) : numberCellType.toText(value, options);
   },
   fromText: (text, options) => {
+    // text in the column locale wins, so `1.234` in a de-DE column reads as its shown 1234
+    const local = parseLocaleNumber(text, options);
+    if (local !== null) return fitToColumn(local, options);
     let parsed = Number.NaN;
     let ambiguous: unknown = null;
     try {
@@ -394,10 +413,7 @@ export const numberCellType: CellType<unknown, number | null, NumberOptions> = {
       ambiguous = error;
     }
     if (Number.isFinite(parsed)) return fitToColumn(parsed, options);
-    // only text the bare grammar refuses reaches the affix parse, so no accepted text changes meaning
-    const affixed = parseAffixedNumber(text, options);
-    if (affixed === null) throw ambiguous ?? new UnparseableTextError(`"${text}" is not a number`);
-    return fitToColumn(affixed, options);
+    throw ambiguous ?? new UnparseableTextError(`"${text}" is not a number`);
   },
   clearValue: () => null,
   isEmpty: (value) => value == null,
