@@ -23,7 +23,7 @@ A render function that calls `use` or renders a lazy component suspends to your 
 
 ## Sort, filter, and write functions [#sort-filter-write]
 
-`sortCompare`, `filter.match`, `filter.compare`, and the `match` of a custom operator report their first throw once per grid and column. A cell type's `compare`, `isEqual`, and `filter.setValues` report theirs once per function. The grid goes on as follows:
+`sortCompare`, `filter.match`, `filter.compare`, and the `match` of a custom operator report their first throw once per grid and column. A cell type's `compare` and `isEqual`, and a `filter.setValues`, report theirs once per function. The grid goes on as follows:
 
 - A `compare` that throws orders the pair by its text, so the sort stays stable.
 - A `filter.match`, or the `match` of a custom operator, that throws fails the row for that filter. Inside a `not` group, the failed test makes the group pass the row.

@@ -388,7 +388,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
     expect(grid.grids()).toBe(1);
   });
 
-  // the view reports once per function and the cell once per grid, so a shown row reports twice
+  // the view reports once per grid and column and the cell once per grid, so a shown row reports twice
   it.each<[string, Extra, number]>([
     ["defaultSortState", { defaultSortState: [{ columnId: "calc", direction: "desc" }] }, 2],
     ["defaultFilterState", { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }, 1],
