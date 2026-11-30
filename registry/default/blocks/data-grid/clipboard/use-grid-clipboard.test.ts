@@ -93,6 +93,17 @@ describe("buildPasteWrites with a throwing fromText", () => {
   });
 });
 
+describe("buildPasteWrites with unreadable date and checkbox text", () => {
+  it.each(["31.12.2026", "tomorrow", "2026-02-30"])("rejects %s for a date and maybe for a checkbox, and keeps a blank date as a clear", (text) => {
+    const typed = [{ id: "due", header: "Due", accessorKey: "name", type: "date" }, { id: "done", header: "Done", accessorKey: "qty", type: "checkbox" }] as const;
+    const s = fakeState({ columns: typed as never, visibleColumns: typed as never });
+    const resolution = buildPasteWritesRaw(s, [[text, "maybe"], ["", "no"]], { col: 0, row: 0 });
+    if (resolution instanceof Promise) throw new Error("expected a synchronous result");
+    expect(resolution.rejected.map((cell) => [cell.viewRowIndex, cell.columnId])).toEqual([[0, "due"], [0, "done"]]);
+    expect(resolution.writes).toEqual([{ viewRowIndex: 1, columnId: "due", value: null }, { viewRowIndex: 1, columnId: "done", value: false }]);
+  });
+});
+
 describe("buildPasteWrites under validationMode warn", () => {
   it("rejects text the cell type cannot parse instead of writing undefined", () => {
     const warnColumns = [columns[0]!, { ...columns[1]!, validationMode: "warn" as const }];

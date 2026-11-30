@@ -47,7 +47,7 @@ const columns = defineColumns<Person>()([
 
 ## Checkbox [#checkbox]
 
-A `checkbox` cell toggles in place and has no editor. A locked cell does not toggle. A toggle asks `onBeforeEditStart`. If `validate` rejects the new value, `onValidationError` reports it with `source: "edit"`. Copy writes `true` or `false`. Paste reads `true`, `1`, `yes`, `x`, and `on` in any letter case as `true`, and any other text as `false`.
+A `checkbox` cell toggles in place and has no editor. A locked cell does not toggle. A toggle asks `onBeforeEditStart`. If `validate` rejects the new value, `onValidationError` reports it with `source: "edit"`. Copy writes `true` or `false`. Paste reads `true`, `1`, `yes`, `x`, and `on` in any letter case as `true`, and `false`, `0`, `no`, `off`, and blank text as `false`. Other text leaves the cell unchanged, and the grid reports it to `onValidationError`.
 
 ## Server mode
 

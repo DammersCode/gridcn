@@ -35,11 +35,12 @@ function LongTextEditor({
   column,
   pending,
   rejectionCount,
+  initialText,
 }: CellEditorProps<unknown, string, GridCellTypes["longText"]["options"]>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { triggerRef, measure } = useCellTextInsets();
-  const [text, setText] = useState(() => longTextCellType.toText(value));
-  const touched = useRef(false);
+  const [text, setText] = useState(() => initialText ?? longTextCellType.toText(value));
+  const touched = useRef(initialText !== undefined);
   const setDraft = (draft: string) => {
     touched.current = true;
     setText(draft);

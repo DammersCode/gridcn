@@ -18,7 +18,7 @@ The stored value and the clipboard text are always ISO `yyyy-mm-dd`. `displayFor
 
 ## Editor [#editor]
 
-The editor is a popover with a typed input and a calendar. The input accepts ISO text or any text that `Date` parses. Write `min` and `max` as `yyyy-mm-dd`. The calendar disables the days outside them. A text that names no real calendar day or falls outside `min` and `max` becomes an empty value. <kbd>Enter</kbd> commits the typed text and moves down. Picking a day commits and stays in place.
+The editor is a popover with a typed input and a calendar. The input accepts ISO text or any text that `Date` parses. Write `min` and `max` as `yyyy-mm-dd`. The calendar disables the days outside them. <kbd>Enter</kbd> commits the typed text and moves down. A click outside the editor commits typed text in place. Picking a day commits and stays in place. Blank text empties the cell. Text that names no real calendar day or falls outside `min` and `max` keeps the editor open on Enter and shows `labels.grid.editorTextRejected` as the cell error. A click outside drops such text and keeps the value. A paste of such text keeps the value, and the grid reports it to `onValidationError`.
 
 `calendarTrigger` shows the editor as a typed input with a calendar button. The calendar stays closed until the button opens it, and the button toggles it. The button label comes from `labels.grid.dateCalendarAriaLabel`. A column without `calendarTrigger` opens the calendar at the start of the edit.
 

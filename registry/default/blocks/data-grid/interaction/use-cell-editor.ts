@@ -5,6 +5,9 @@ import { useSeedFocus } from "./use-seed-focus";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { isComposingKey } from "./is-composing-key";
 import { EditingCellTypeContext } from "./editing-cell-type";
+import { DataGridStoreContext } from "../store/store-context";
+import { getInternalActions } from "../store/internal-actions";
+import { UnparseableTextError } from "../cell-types/safe-from-text";
 
 /** Class set that makes a text input look like the cell text it replaces: no box, no tint, inherited font size. Other classes merge on top. */
 export const CELL_INPUT_CLASS =
@@ -28,11 +31,21 @@ export function useCellTextInsets() {
   return { triggerRef, measure };
 }
 
+/** Shows a typed draft that the cell type refused like a `validate` rejection: the cell's error, and a re-armed commit. */
+export function useRejectDraft() {
+  const store = use(DataGridStoreContext);
+  return (error: unknown) => {
+    if (!store) return;
+    const message = error instanceof UnparseableTextError ? error.explicitMessage : undefined;
+    getInternalActions(store)._setEditingError(message ?? store.getState().labels.grid.editorTextRejected);
+  };
+}
+
 /** The text-form codec that adapts a plain text input to a cell type's value pipeline. */
 export type CellEditorCodec<TValue> = {
   /** Initial draft text for the committed `value`. */
   toDraft(value: TValue): string;
-  /** Parse a draft into the type's value. Throwing keeps the editor open with the draft unchanged. Defaults to the column type's `fromText`. */
+  /** Parse a draft into the type's value. Throwing keeps the editor open with the draft unchanged and shows `labels.grid.editorTextRejected`, or the message of `rejectText(message)`, as the cell error. Defaults to the column type's `fromText`. */
   toValue?(draft: string): TValue;
 };
 
@@ -61,6 +74,7 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
   }, [props.rejectionCount, guard]);
 
   const cellType = use(EditingCellTypeContext);
+  const rejectDraft = useRejectDraft();
   const parseDraft =
     codec.toValue ??
     ((draft: string) => (cellType ? cellType.fromText(draft, props.options) : draft) as TValue);
@@ -71,8 +85,9 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
       let value: TValue;
       try {
         value = parseDraft(text);
-      } catch {
+      } catch (error) {
         guard.reset();
+        rejectDraft(error);
         return;
       }
       props.onChange(value);

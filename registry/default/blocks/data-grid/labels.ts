@@ -307,6 +307,8 @@ export type DataGridGridLabels = {
   pasteResolveFailed: string;
   /** Text of a cell whose `renderCell`, or the `Cell` or `Editor` of its cell type, threw during a render. */
   cellRenderError: string;
+  /** Error of an editor whose typed text the cell type cannot read; a `rejectText(message)` in `fromText` shows its `message` instead. */
+  editorTextRejected: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */
