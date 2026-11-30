@@ -147,8 +147,9 @@ function isExcelFile(file: File): boolean {
 /** Characters papaparse sees when it guesses the delimiter and the newline. */
 const CSV_SAMPLE_CHARS = 1024 * 1024;
 
-/** The newline papaparse would guess: whichever of `\n`, `\r\n`, or `\r` ends the first line. */
-function detectNewline(sample: string): "\n" | "\r\n" | "\r" {
+/** The newline papaparse would guess: whichever of `\n`, `\r\n`, or `\r` ends the first line outside quoted fields. */
+function detectNewline(quotedSample: string): "\n" | "\r\n" | "\r" {
+  const sample = quotedSample.replace(/"[^"]*"/g, "");
   const cr = sample.indexOf("\r");
   const lf = sample.indexOf("\n");
   if (cr === -1 || (lf !== -1 && lf < cr)) return "\n";
