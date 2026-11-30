@@ -637,6 +637,12 @@ describe("buildImportedRows unique() against existing rows", () => {
     expect(result.flagged).toEqual([]);
   });
 
+  it("flags a duplicate that sits in another chunk of a chunked import", async () => {
+    const dataRows = Array.from({ length: IMPORT_CHUNK_THRESHOLD_ROWS + 1 }, (_, i) => [i === 0 || i === IMPORT_CHUNK_THRESHOLD_ROWS ? "Ada" : `name-${i}`]);
+    const result = await buildImportedRowsRaw({ ...options(), dataRows });
+    expect(result.flagged.map((cell) => cell.rowIndex)).toEqual([0, IMPORT_CHUNK_THRESHOLD_ROWS]);
+  });
+
   describe("a createRow that throws on a later row", () => {
     for (const path of ["small", "chunked"] as const) {
       it(`on the ${path} path drops the rejection of an earlier row and rejects with the throw`, async () => {

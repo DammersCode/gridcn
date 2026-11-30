@@ -257,7 +257,6 @@ function finishSmallImport<TData>(
 /** One resolved mapping entry: the source column index paired with its target column definition. */
 type ResolvedMapping = { importColumnIndex: number; gridColumnId: string };
 
-// shortcut: a chunked import (past one chunk) checks each chunk's cells as one batch; a duplicate across chunks passes. Upgrade: settle every chunk's values before validating.
 /** Gives each function `validate` the imported cells of its column as the batch, over the rows the import joins. */
 function attachValidateContexts(items: ValidateBatchItem[], cells: readonly ImportCell[], existingRows: readonly unknown[]): void {
   const contexts = validateContextsFor(existingRows, cells.map((cell) => cell.column as AnyColumnDef), cells.map((cell, i) => ({ columnId: cell.column.id, row: items[i]!.row, value: items[i]!.value })));
@@ -345,10 +344,10 @@ function yieldToEventLoop(): Promise<void> {
 }
 
 /**
- * Large-import path: builds and writes rows {@link CHUNK_SIZE} at a time, yielding between chunks so
- * the dialog's pending state actually repaints and `signal` gets a chance to cancel. Validation still
- * runs once per chunk (not once for the whole import) so a huge async-schema import doesn't hold
- * `CHUNK_SIZE`-multiples of items in flight at once.
+ * Large-import path: parses every chunk of {@link CHUNK_SIZE} rows first, so a `validate` batch such as
+ * `unique()` sees the whole import, then validates and writes one chunk at a time, so a huge
+ * async-schema import never holds more than one chunk of validators in flight. It yields between
+ * chunks so the dialog repaints and `signal` can cancel.
  */
 async function buildImportedRowsChunked<TData>(
   dataRows: readonly string[][],
@@ -365,18 +364,31 @@ async function buildImportedRowsChunked<TData>(
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];
 
+  const chunks: { items: ValidateBatchItem[]; cells: ImportCell[] }[] = [];
   for (let start = 0; start < dataRows.length; start += CHUNK_SIZE) {
-    if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-    const end = Math.min(start + CHUNK_SIZE, dataRows.length);
-    const { items, cells } = buildCellsForRange(dataRows, start, end, activeMappings, columnsById, cellTypes, rows, processCellFromText, signal);
-    await settleItemValues(items);
-    if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-    attachValidateContexts(items, cells, existingRows);
-    const results = await runValidateBatch(items);
-    writeCells(rows, cells, items, results, rejected, flagged);
+    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+    const chunk = buildCellsForRange(dataRows, start, Math.min(start + CHUNK_SIZE, dataRows.length), activeMappings, columnsById, cellTypes, rows, processCellFromText, signal);
+    await settleItemValues(chunk.items);
+    chunks.push(chunk);
     await yieldToEventLoop();
   }
-  if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+  if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+  attachValidateContexts(
+    chunks.flatMap((chunk) => chunk.items),
+    chunks.flatMap((chunk) => chunk.cells),
+    existingRows,
+  );
+
+  let lastYield = performance.now();
+  for (const { items, cells } of chunks) {
+    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+    writeCells(rows, cells, items, await runValidateBatch(items), rejected, flagged);
+    if (performance.now() - lastYield > VALIDATE_YIELD_AFTER_MS) {
+      await yieldToEventLoop();
+      lastYield = performance.now();
+    }
+  }
+  if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
 
   return { rows, rejected, flagged };
 }
