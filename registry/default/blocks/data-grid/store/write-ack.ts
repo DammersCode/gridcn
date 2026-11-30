@@ -188,7 +188,11 @@ export function refusedOps(change: DataChange<unknown>, rejected: readonly SaveR
   const cellsByRow = new Map<string, Set<string>>();
   for (const { rowId, columnId } of rejected) {
     if (columnId === undefined) wholeRows.add(rowId);
-    else (cellsByRow.get(rowId) ?? cellsByRow.set(rowId, new Set()).get(rowId)!).add(columnId);
+    else {
+      let cells = cellsByRow.get(rowId);
+      if (!cells) cellsByRow.set(rowId, (cells = new Set()));
+      cells.add(columnId);
+    }
   }
   const ops: DataOp<unknown>[] = [];
   for (const op of change.ops) {

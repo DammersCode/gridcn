@@ -151,7 +151,10 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
       if (!clientFiltering) return operators;
       // A custom operator without `match` cannot narrow rows on the client.
       const custom = resolveCustomFilterOperators(column, cellType);
-      return operators.filter((operator) => !custom.has(operator) || custom.get(operator)!.match);
+      return operators.filter((operator) => {
+        const entry = custom.get(operator);
+        return !entry || entry.match !== undefined;
+      });
     },
     [cellTypes, clientFiltering],
   );

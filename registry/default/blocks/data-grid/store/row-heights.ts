@@ -54,7 +54,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   const read = (row: unknown, index: number): number => {
     let raw: unknown;
     try {
-      raw = fn!(row, index);
+      raw = fn?.(row, index);
     } catch (error) {
       reportCallbackErrorOnce(warnOnce, "getRowHeight", "getRowHeight threw, so the row takes rowHeight:", error);
       return FALLBACK;

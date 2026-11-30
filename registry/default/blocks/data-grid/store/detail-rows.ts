@@ -150,8 +150,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
         if (detailExpanded !== s.detailExpanded) s = { ...s, detailExpanded };
         renames.clear();
       }
-      const incremental = !stale && built !== null && built.detailExpanded === input.detailExpanded && built.getRowId === s.getRowId;
-      const next = read(s, incremental ? open : null, incremental ? built!.data : null);
+      const base = !stale && built !== null && built.detailExpanded === input.detailExpanded && built.getRowId === s.getRowId ? built : null;
+      const next = read(s, base ? open : null, base ? base.data : null);
       const changed = !sameOpen(open, next);
       open = next;
       built = s;
@@ -187,10 +187,11 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     /** The detail row that `viewRow` can open, or null for a hole, a group row, or a row whose `hasDetail` is false. */
     detailAt(s: DataGridStoreState, viewRow: number): DetailAt | null {
       const i = dataIndexAt(s, viewRow);
-      const row = i === undefined ? undefined : s.data[i];
-      const px = row === undefined ? 0 : pxOf(row, i!);
+      if (i === undefined) return null;
+      const row = s.data[i];
+      const px = row === undefined ? 0 : pxOf(row, i);
       if (px === 0) return null;
-      const rowId = s.getRowId(row, i!);
+      const rowId = s.getRowId(row, i);
       return { rowId, open: expandedTest(s.detailExpanded)(rowId), height: px };
     },
     /** The open detail rows after a sync, with the echo and equality rules of the controlled group props. */

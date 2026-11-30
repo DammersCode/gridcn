@@ -53,14 +53,15 @@ export function unique<TData = unknown, TValue = unknown>(options: UniqueOptions
     if (isBlank(value)) return null;
     let counts = countsByContext.get(ctx);
     if (!counts) {
-      counts = new Map();
+      const tally = new Map<unknown, number>();
       const written = new Set<unknown>(ctx.batch.map((cell) => cell.row));
       const add = (v: unknown) => {
-        if (!isBlank(v)) counts!.set(keyOf(v), (counts!.get(keyOf(v)) ?? 0) + 1);
+        if (!isBlank(v)) tally.set(keyOf(v), (tally.get(keyOf(v)) ?? 0) + 1);
       };
       for (const other of ctx.rows) if (other !== undefined && !written.has(other)) add(ctx.valueOf(other));
       for (const cell of ctx.batch) add(cell.value);
-      countsByContext.set(ctx, counts);
+      countsByContext.set(ctx, tally);
+      counts = tally;
     }
     return (counts.get(keyOf(value)) ?? 0) > 1 ? message : null;
   };

@@ -349,7 +349,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         finish();
         return;
       }
-      const held = [...start.refusedRows].filter((id) => originOf.has(id)).map((id) => originOf.get(id)!);
+      const held = [...start.refusedRows].flatMap((id) => originOf.get(id) ?? []);
       for (const rowId of held) resolvingRows.set(rowId, (resolvingRows.get(rowId) ?? 0) + 1);
       publishSaveStatus();
       void Promise.all(waiting).then(() => {

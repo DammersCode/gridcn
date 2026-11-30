@@ -48,8 +48,8 @@ export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefine
   const stack: Frame[] = [];
   for (let i = defs.length - 1; i >= 0; i--) stack.push({ def: defs[i]!, parentId: null, depth: 0, path: NO_PATH });
   let budget = MAX_GROUP_NODES;
-  while (stack.length > 0) {
-    const { def, parentId, depth, path } = stack.pop()!;
+  for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
+    const { def, parentId, depth, path } = frame;
     if (--budget < 0) {
       issues.push(`columnGroups is larger than ${MAX_GROUP_NODES} entries; the rest is ignored`);
       break;
