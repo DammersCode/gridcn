@@ -63,23 +63,21 @@ export function parseClipboardHtml(html: string, maxCells?: number): string[][] 
   if (!table) return null;
 
   const rows: string[][] = [];
-  const rowsStillCovered: number[] = [];
+  // the last table row each column is covered through by a rowspan above
+  const coveredThrough: number[] = [];
   let cellCount = 0;
-  for (const tableRow of Array.from(table.rows)) {
+  for (const [rowIndex, tableRow] of Array.from(table.rows).entries()) {
     const cells: string[] = [];
     const overCap = () => maxCells !== undefined && cellCount + cells.length > maxCells;
     const skipCovered = () => {
-      while (rowsStillCovered[cells.length]! > 0 && !overCap()) {
-        rowsStillCovered[cells.length]!--;
-        cells.push("");
-      }
+      while (coveredThrough[cells.length]! >= rowIndex && !overCap()) cells.push("");
     };
     for (const cell of Array.from(tableRow.cells)) {
       skipCovered();
       const colSpan = readSpan(cell, "colspan", MAX_COL_SPAN);
       const rowSpan = readSpan(cell, "rowspan", MAX_ROW_SPAN);
       for (let offset = 0; offset < colSpan && !overCap(); offset++) {
-        if (rowSpan > 1) rowsStillCovered[cells.length] = rowSpan - 1;
+        if (rowSpan > 1) coveredThrough[cells.length] = rowIndex + rowSpan - 1;
         cells.push(offset === 0 ? cellNodeToText(cell) : "");
       }
       if (overCap()) break;
