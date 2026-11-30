@@ -317,9 +317,17 @@ export function dispatchGridAction(args: {
       actions.setAllRowsChecked(allRowsSelectedState(state) !== "checked");
       break;
     }
-    case "openColumnMenu":
-      openActiveColumnTrigger("headerMenuTrigger", "column menu trigger", "renderHeaderMenu");
+    case "openColumnMenu": {
+      // a grid without header menus sorts the column instead, so the keyboard can sort it
+      if (scrollRef.current?.querySelector(gridAttrSelector("headerMenuTrigger"))) {
+        openActiveColumnTrigger("headerMenuTrigger", "column menu trigger", "renderHeaderMenu");
+        break;
+      }
+      preventDefault();
+      const column = state.visibleColumns[targetColumnIndex()];
+      if (column && column.sortable !== false && !isPivotColumn(column)) actions.toggleSort(column.id);
       break;
+    }
     case "openColumnFilter":
       openActiveColumnTrigger("headerFilterTrigger", "column filter trigger", "renderHeaderFilter", (column) => offersSetFilter(column, state.cellTypes[column.type ?? "text"]));
       break;
