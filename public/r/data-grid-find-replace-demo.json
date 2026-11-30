@@ -3,7 +3,7 @@
   "name": "data-grid-find-replace-demo",
   "title": "Data Grid Find and Replace Demo",
   "author": "gridcn",
-  "description": "Open the find-and-replace panel with Ctrl+H, replace one match or all of them, and undo the whole replace in one step.",
+  "description": "Open the find-and-replace panel with Shift+Alt+Enter, replace one match or all of them, and undo the whole replace in one step.",
   "registryDependencies": [
     "@gridcn/data-grid",
     "@gridcn/data-grid-find-replace",
