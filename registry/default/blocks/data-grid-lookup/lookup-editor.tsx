@@ -65,7 +65,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
   const target = useRef({ row, rowId, columnId: column.id });
   const grid = useDataGridStoreApi();
   useLayoutEffect(() => {
-    if (options?.fetchOptions) adoptOwner(grid, column.id, options.fetchOptions);
+    if (options?.fetchOptions) adoptOwner(grid, column.id, options.fetchOptions, options.labelCacheKey);
     latest.current = options;
     target.current = { row, rowId, columnId: column.id };
   });
