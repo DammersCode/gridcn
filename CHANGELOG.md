@@ -140,6 +140,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - **Breaking:** a row move (`reorderRows`, `moveRowsBy`, the drag handle, and the move keys) does nothing on a grid with a client `groupBy`, and reports `"view-ordered"`. In 2.1, it read the view rows as data indices, so it moved other rows than the ones shown, and sent that move to `onDataChange` and `onSave`. To move rows, clear `groupBy` first. <!-- row: move-client-groups -->
 - Fixed `insertRows` and `duplicateRows` on a grid with a client `groupBy`: the checked rows and the active cell shifted by position, so they moved onto other rows when the new row landed in another group. They follow their rows, and an active cell on a group row stays on that group.
 - Fixed `applyCellUpdates` on a column with an async schema: when the rows moved before the schema answered, the values landed on the rows that then sat at the given view rows. The write holds the `validate` gate, lands on the rows it targeted, and is dropped when one of them is gone or the sort or filter changed.
+- Fixed `updateCells` with `reorder: "defer"` or `"frame"` followed by hiding or showing a column, or by a page change: the grid dropped the rows it still had to re-place, so they stayed out of order and `reconcileView` did not move them. The next frame or `reconcileView` re-places them.
 
 ## 2.1.0 - 2026-11-23
 

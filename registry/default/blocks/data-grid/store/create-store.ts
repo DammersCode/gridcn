@@ -385,7 +385,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const viewIndex = s2.viewStale
       ? computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, s2.filterState, s2.filterJoin), s2.viewIndex, s2.cellTypes, window, s2.sortLocale, groupingOf(s2), s2.dataWrite)
       : windowView(fullViewOf(s2.viewIndex), window, s2.viewIndex);
-    resetDeferredRows(dataWrite);
+    // Only a full rebuild re-places the deferred rows; a re-window leaves them to the pending frame or reconcileView.
+    if (s2.viewStale) resetDeferredRows(dataWrite);
     return {
       page,
       pageSize,
@@ -1342,9 +1343,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const current = new Set(s.hiddenColumns);
         if (hidden) current.add(id);
         else current.delete(id);
-        const nextHidden = Array.from(current);
-        resetDeferredRows(dataWrite);
-        commitLayout({ hidden: nextHidden });
+        commitLayout({ hidden: Array.from(current) });
       },
       resetColumnLayout() {
         const defs = memory.lastPropsColumns;
