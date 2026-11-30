@@ -83,7 +83,7 @@ An instant with a nonzero digit after the millisecond answers `unsupported-value
 - A value that does not fit its column kind is a refusal, and so is a missing value in a `required` column. The row stays out of `rows`, and `rejected` names it as `{ rowIndex, columnId, code, message }`. `message` is English. A route maps `code`, such as `"not-a-number"`, to its own language. `IMPORT_REFUSAL_MESSAGES` lists every code.
 - In `rows`, a number stays a number, or becomes canonical text when sent as text. A date is `YYYY-MM-DD`, an instant is ISO text, and a blank value is `null`.
 
-`query.parseImportRows(input, { context })` reads rows as `query.validateChange` reads inserts: keyed by field, in the ORM's form, with the `rowScope` values.
+`query.parseImportRows(input, { context })` reads rows keyed by field, in the ORM's form, with the `rowScope` values.
 
 An import check route answers `{ rejected }`. The save route inserts `rows`. Pass `maxBodyBytes` to `handleGridRequest` for an import route. The default is 512 KiB.
 

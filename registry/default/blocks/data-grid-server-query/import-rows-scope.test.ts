@@ -38,6 +38,12 @@ describe("the factory's parseImportRows under rowScope", () => {
     expect(query.parseImportRows({ rows: [{ id: 1 }, { id: 2, name: "b" }] }, tenantSeven)).toEqual({ rows: [{ id: 1, tenant: { native: 7 } }, { id: 2, name: "b", tenant: { native: 7 } }], rejected: [] });
   });
 
+  it("puts the value of a serverOnly scoped column on every row", () => {
+    const hidden = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, tenant: { type: "number", numeric: "int4", serverOnly: true } });
+    const scopedQuery = createGridQuery<Record<string, unknown>, { tenant: number }, unknown>({ columns: hidden, executor, rowScope: (ctx) => ({ tenant: ctx.tenant }) });
+    expect(scopedQuery.parseImportRows({ rows: [{ id: 1 }] }, tenantSeven).rows).toEqual([{ id: 1, tenant: { native: 7 } }]);
+  });
+
   it("throws without a context", () => {
     expect(() => (query.parseImportRows as (input: unknown) => unknown)({ rows: [{ id: 1 }] })).toThrow("rowScope is set and the call has no `context`");
   });
