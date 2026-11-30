@@ -27,7 +27,7 @@ export const field = (column: PlanColumn, filter: unknown): PrismaWhere => own({
 export { isTextual };
 /** Whether a stored `''` counts as blank in a group key or a set value, as the SQL renderers fold it into NULL. */
 export const foldsEmptyText = (column: PlanColumn): boolean => isTextual(column) && column.native === undefined;
-export const unsupported = (column: PlanColumn): QueryError => new QueryError("unsupported", [column.id]);
+export const unsupported = (column: PlanColumn): QueryError => new QueryError("unsupported", [column.id], "the Prisma adapter declines this request on the column; answer it in your own handler, or use the Drizzle or Kysely adapter");
 
 // A Prisma Boolean filter has no `in` or `notIn`.
 const hasNoList = (column: PlanColumn): boolean => column.kind === "checkbox";

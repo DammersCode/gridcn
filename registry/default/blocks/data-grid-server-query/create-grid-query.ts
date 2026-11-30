@@ -19,6 +19,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 export const MAX_TOTAL_ROW_COUNT = 10_000_000;
 const MAX_VALUES = 1000;
 const MAX_VALUE_TEXT = 256;
+const NO_CAPABILITY = "the adapter does not answer this request; with createSupabaseGridQuery, set `rpc` to the table's grid function";
 
 /**
  * What an ORM adapter can do. The conformance suite reads it to choose expected results, and the factory refuses a request
@@ -317,8 +318,8 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   };
 
   const fetchGroups = async (plan: GroupsPlan, signal: AbortSignal | undefined): Promise<GroupsAnswer> => {
-    if (!executor.capabilities.groupBy) throw new QueryError("unsupported", ["spec", "groupBy"]);
-    if (plan.pivot && !executor.capabilities.pivot) throw new QueryError("unsupported", ["spec"]);
+    if (!executor.capabilities.groupBy) throw new QueryError("unsupported", ["spec", "groupBy"], NO_CAPABILITY);
+    if (plan.pivot && !executor.capabilities.pivot) throw new QueryError("unsupported", ["spec"], NO_CAPABILITY);
     alive(signal);
     const size = plan.rowRange.end - plan.rowRange.start;
     const topLevelRows: RowsPlan = { kind: "rows", where: plan.where, orderBy: [], rowRange: plan.rowRange, runCount: true, projection: [] };
@@ -400,7 +401,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   const filterValues = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<ValuesAnswer> => {
     const plan = withScope(parseQuery(input, { columns, request: "values", limits, timeZone, capabilities }), callOptions);
     alive(callOptions?.signal);
-    if (plan.column.time && !executor.capabilities.localDayGrouping && (timeZone ?? "UTC") !== "UTC") throw new QueryError("unsupported", ["columnId"]);
+    if (plan.column.time && !executor.capabilities.localDayGrouping && (timeZone ?? "UTC") !== "UTC") throw new QueryError("unsupported", ["columnId"], 'the adapter lists set values of a time column by UTC day only; pass timeZone: "UTC"');
     const found = await executor.selectValues(plan, { limit: MAX_VALUES + 1, signal: callOptions?.signal });
     const merged = new Map<string, number>();
     for (const entry of found) {
@@ -415,7 +416,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
 
   const aggregates = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<AggregatesAnswer> => {
     const plan = withScope(parseQuery(input, { columns, request: "aggregates", limits, timeZone, capabilities }), callOptions);
-    if (!executor.capabilities.aggregates) throw new QueryError("unsupported", []);
+    if (!executor.capabilities.aggregates) throw new QueryError("unsupported", [], NO_CAPABILITY);
     if (plan.columns.length === 0) return {};
     alive(callOptions?.signal);
     const raw = await executor.aggregate(plan, callOptions?.signal);

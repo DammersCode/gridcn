@@ -352,6 +352,17 @@ describe("grid function requests", () => {
     expect(treeOf(sent.find((request) => request.method === "HEAD")!)).toEqual(SCOPE);
   });
 
+  it("an unsupported request names the fix in its message", async () => {
+    const { query } = make();
+    const messageOf = (promise: Promise<unknown>) => promise.then(() => "", (error: Error) => error.message);
+    for (const call of [query.filterValues({ columnId: "name" }, CONTEXT), query.aggregates({ spec: {} }, CONTEXT), query.fetchRows({ spec: { groupBy: ["tag"] }, start: 0, end: 10, childKind: "groups" }, CONTEXT)]) {
+      expect(await messageOf(call)).toContain("set `rpc` to the table's grid function");
+    }
+    const { client } = captureSupabase(() => ({ data: [] }));
+    const fixed = createSupabaseGridQuery({ client, table: "items", columns, rpc: "items_grid", timeZone: "+02:00" });
+    expect(await messageOf(fixed.filterValues({ columnId: "stamp" }))).toContain("pass an IANA zone, not a fixed offset");
+  });
+
   it("set values of a time column group by the local day; a fixed offset is unsupported", async () => {
     const { client, sent } = captureSupabase(() => ({ data: [] }));
     const zoned = createSupabaseGridQuery({ client, table: "items", columns, rpc: "items_grid", timeZone: "Europe/Berlin" });
