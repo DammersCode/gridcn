@@ -291,6 +291,19 @@ describe("selectCellType text round trip", () => {
     roundTrips([{ value: "e", label: "" }, { value: "s", label: " pad " }, { value: "t", label: "  " }]);
   });
 
+  it("round-trips a value with spaces around it whose label reads as another choice", () => {
+    roundTrips([{ value: " a ", label: "B" }, "B"]);
+    roundTrips([{ value: " a ", label: "" }, "a"]);
+    // a trimmed paste still finds the trimmed value
+    expect(selectCellType.fromText(" a ", { choices: ["a"] })).toBe("a");
+  });
+
+  it("reads an empty value back as null, as the editor picks it", () => {
+    const options = { choices: [{ value: "", label: "B" }, "B"] };
+    expect(selectCellType.toText("", options)).toBe("");
+    expect(selectCellType.fromText("", options)).toBeNull();
+  });
+
   it("keeps the label as text for choices without collisions, and in display, search, and sort", () => {
     const options = { choices: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }, "Gamma"] };
     expect(options.choices.map((c) => selectCellType.toText(typeof c === "string" ? c : c.value, options))).toEqual(["Alpha", "Beta", "Gamma"]);

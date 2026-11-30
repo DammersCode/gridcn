@@ -705,7 +705,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       endEditSession,
       renameRowKeys: (oldId, newId) => { rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
     });
-    const { _deleteCellsById, _commitCellEdit, _commitChange, _skipRowAction, _commitActivation, ...otherWriteActions } = dataWriteActions;
+    const { _deleteCellsById, _commitCellEdit, _closeCellEdit, _commitChange, _skipRowAction, _commitActivation, ...otherWriteActions } = dataWriteActions;
     const publicWriteActions = {
       ...otherWriteActions,
       updateCells: (patches: readonly CellPatch[], options: UpdateCellsOptions) => streamQueue.hold(patches, options, otherWriteActions.updateCells(patches, options)),
@@ -716,6 +716,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       _deleteCellsById,
       _skipRowAction,
       _commitCellEdit,
+      _closeCellEdit,
       _commitChange,
       _activateCellAt(coord) {
         const s = get();

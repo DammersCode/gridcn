@@ -372,12 +372,9 @@ export type DataWriteActions = Pick<
   | "clearSaveStatus"
   | "replaceRowId"
   | "replaceRowIds"
-> & {
+> & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_skipRowAction"> & {
   /** Clears every `rowIds` x `columnIds` cell still in view, as one `delete` batch (the cut-capture seam). */
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
-  _commitCellEdit: DataGridInternalActions["_commitCellEdit"];
-  _commitChange: DataGridInternalActions["_commitChange"];
-  _skipRowAction: DataGridInternalActions["_skipRowAction"];
   /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`. */
   /** `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
   _commitActivation: (coord: ViewCoord, value: unknown) => boolean | null | Promise<boolean | null>;
@@ -1066,7 +1063,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     return true;
   };
 
-  const commitCellEdit = (value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void => {
+  const commitCellEdit = (value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult, untouched = false): void => {
       const s = get();
       const editing = s.editing;
       if (!editing || s.readOnly || s.serverHeld) return;
@@ -1090,7 +1087,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           }
         : editing.coord;
 
-      const result = computeCommit(s, editing.coord, value, verdict);
+      const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(s, editing.coord, value, verdict);
       if ("pending" in result) {
         void verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(value, movement, settled));
         return;
@@ -1140,6 +1137,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
 
   return {
     _commitCellEdit: commitCellEdit,
+    _closeCellEdit: (movement) => commitCellEdit(undefined, movement, undefined, true),
     commitCellValue(ref, value) {
       const coord = resolveRefOrWarn(ctx, get(), ref);
       if (coord) get().actions.commitCellValueAt(coord, value);

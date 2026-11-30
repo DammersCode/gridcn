@@ -16,6 +16,8 @@ import {
 import type { ViewCoord } from "../types";
 import type { BulkWrite } from "../validation/validate-batch";
 import type { DataGridActions, DataGridStoreState } from "../store";
+import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/date-time-cell-type";
+import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
 
 /** Asserts the sync contract while calling: a sync-only column set must never return a Promise. */
 function buildPasteWrites(s: DataGridStoreState, cells: string[][], target: ViewCoord): BulkWrite[] {
@@ -618,5 +620,40 @@ describe("pasteText", () => {
     const actions = fakeActions();
     expect(pasteText(s, actions, "x\t5")).toBe(true);
     expect(onValidationError).not.toHaveBeenCalled();
+  });
+});
+
+describe("a paste of the cell's own copy text", () => {
+  type Cell = { id: string; at: unknown; qty: number; link: string };
+  const pasteOnto = (at: unknown, qty: number, cells: string[][], col = 0, link = "") => {
+    const data: Cell[] = [{ id: "1", at, qty, link }];
+    const cols = [
+      { id: "at", header: "At", accessorKey: "at", type: "dateTime" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number", options: { decimals: 0 } },
+      { id: "link", header: "Link", accessorKey: "link", type: "url" },
+    ] as unknown as DataGridStoreState["visibleColumns"];
+    return buildPasteWrites(fakeState({ data, columns: cols, visibleColumns: cols, cellTypes: { ...cellTypes, dateTime: dateTimeCellType } as unknown as DataGridStoreState["cellTypes"] }), cells, { col, row: 0 });
+  };
+
+  it("keeps a dateTime with digits past the millisecond", () => {
+    expect(pasteOnto("2026-01-01T10:00:00.123456Z", 1, [["2026-01-01T10:00:00.123456Z"]])).toEqual([]);
+  });
+
+  it("writes the same text onto a dateTime cell that copies other text", () => {
+    expect(pasteOnto("2026-01-01T10:00:00.124Z", 1, [["2026-01-01T10:00:00.123456Z"]])).toEqual([{ viewRowIndex: 0, columnId: "at", value: "2026-01-01T10:00:00.123Z" }]);
+  });
+
+  it("writes a number whose text reads back, also over a stored value that rounds to it", () => {
+    expect(pasteOnto(null, 5.4, [["5"]], 1)).toEqual([{ viewRowIndex: 0, columnId: "qty", value: 5 }]);
+  });
+
+  it("keeps a lookup cell whose label the grid does not know, with unresolvedPaste clear", () => {
+    const cols = [{ id: "pick", header: "Pick", accessorKey: "pick", type: "lookup", options: { unresolvedPaste: "clear" } }] as unknown as DataGridStoreState["visibleColumns"];
+    const s = fakeState({ data: [{ id: "1", pick: { value: "7", label: "Acme" } }], columns: cols, visibleColumns: cols, cellTypes: { ...cellTypes, lookup: lookupCellType } as unknown as DataGridStoreState["cellTypes"] });
+    expect(buildPasteWrites(s, [["Acme"]], { col: 0, row: 0 })).toEqual([]);
+  });
+
+  it("still normalizes on a type without isEqual, so a url loses its outer spaces", () => {
+    expect(pasteOnto(null, 1, [[" https://a.example "]], 2, " https://a.example ")).toEqual([{ viewRowIndex: 0, columnId: "link", value: "https://a.example" }]);
   });
 });

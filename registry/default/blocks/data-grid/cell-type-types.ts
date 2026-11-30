@@ -6,10 +6,11 @@ import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, Filte
 /**
  * Editor contract: the editor holds its own draft. `commitValue(value, movement?)` validates and applies a value, closes the
  * editor, and moves the active cell. `onChange(value)` stashes a draft that a later `commit(movement?)` applies; a `commit()`
- * with no `onChange` since the editor opened applies the opening value. `cancel()` discards everything.
+ * with no `onChange` or `commitValue` since the editor opened closes the editor and moves without validating or writing, so
+ * call `onChange` only after a change by the user. `cancel()` discards everything.
  */
 export type CellEditorProps<TData, TValue, TOptions = unknown> = {
-  /** The last-COMMITTED value, as it was when the editor opened (seed for your initial draft). NOT your in-progress draft — that lives in your editor's local state. */
+  /** The cell's committed value, also one the app writes while the editor is open (seed your initial draft from its first render). NOT your in-progress draft — that lives in your editor's local state. */
   value: TValue;
   /** Initial text seed when editing started by typing (type-to-replace); undefined for Enter/F2. */
   initialText?: string | undefined;
@@ -26,7 +27,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
   column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** Stash the current draft. Takes effect on the next `commit` — it never writes the store by itself. */
   onChange: (value: TValue) => void;
-  /** Validate and apply the last stashed value, close the editor, and move the active cell by the given delta (Enter = {0,1}, blur/click-away = {0,0}). */
+  /** Validate and apply the last stashed value, close the editor, and move the active cell by the given delta (Enter = {0,1}, blur/click-away = {0,0}). With nothing stashed, it only closes and moves. */
   commit: (movement?: { dx: number; dy: number }) => void;
   /** `onChange(value)` and `commit(movement)` in one call. */
   commitValue: (value: TValue, movement?: { dx: number; dy: number }) => void;

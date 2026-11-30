@@ -44,7 +44,7 @@ Follow these rules for the methods:
 
 ### Editor UX [#editor-ux]
 
-The editor holds its draft. `onChange(value)` stashes the draft in the grid, and `commit(movement?)` applies the stashed value and moves the active cell. `cancel()` discards the edit. Call `onChange` and then `commit`, or call `commitValue(value, movement)` to commit a value in one call. A `commit` without an earlier `onChange` applies the opening value.
+The editor holds its draft. `onChange(value)` stashes the draft in the grid, and `commit(movement?)` applies the stashed value and moves the active cell. `cancel()` discards the edit. Call `onChange` and then `commit`, or call `commitValue(value, movement)` to commit a value in one call. A `commit` with no `onChange` since the editor opened writes nothing and runs no validation. Call `onChange` only after the user changes the value, so that a value the app writes during the edit stays.
 
 - Build a text editor on `useCellEditor`. It owns the draft, the focus, the one-shot commit guard, and the Enter, Escape, and blur bindings. It ignores Enter and Escape during IME composition.
 - When an editor commits from more than one path, such as Enter followed by blur, use `useCommitGuard`. `tryCommit()` returns `true` once, and `reset()` arms it again.

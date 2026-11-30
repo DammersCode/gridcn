@@ -23,7 +23,7 @@ import { exportText } from "../cell-types/display-text";
 import { toSafeText } from "../cell-types/safe-text";
 import { resolveColumnValidate } from "../cell-types/capabilities";
 import { resolveColumnTexts } from "./resolve-texts";
-import { parseWithHook, safeFromText, settleHookFailure } from "../cell-types/safe-from-text";
+import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type ParsedCellText } from "../cell-types/safe-from-text";
 import { candidateRowIds, reresolveBulkWrites, snapshotBulkBatch, useBulkGeneration, type BulkGeneration } from "../validation/bulk-generation";
 import { dataIndexAt } from "../store/view-rows";
 import { pivotCellText } from "../store/pivot-view";
@@ -280,6 +280,11 @@ async function settleCandidateValues(candidates: BulkCandidate[]): Promise<BulkC
 const pageWarnOnce = createWarnOnce();
 const pasteThrew = (error: unknown) => reportCallbackError("a callback threw during the paste, so the paste is cancelled:", error);
 
+/** The text is the cell's own copy text, and a type with `isEqual` reads it back to another text, such as a `dateTime` with digits past the millisecond: the paste keeps the stored value. A type without `isEqual` normalizes such a value, as before. */
+function isOwnLossyText(cellType: NonNullable<DataGridStoreState["cellTypes"][string]>, column: DataGridStoreState["visibleColumns"][number], row: unknown, text: string, parsed: ParsedCellText): boolean {
+  return cellType.isEqual !== undefined && !isUnparseable(parsed) && !isThenable(parsed.value) && exportText(cellType, parsed.value, column.options) !== text && exportText(cellType, getCellValue<unknown, typeof column>(row, column), column.options) === text;
+}
+
 function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target: ViewCoord, warnOnce = pageWarnOnce, run = new GateRun("processCellFromClipboard")): { candidates: BulkCandidate[]; pending: number } {
   const candidates: BulkCandidate[] = [];
   let pending = 0;
@@ -309,9 +314,13 @@ function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target
       const text = sourceRow[c]!; // c < sourceRow.length by loop condition
       const columnValidate = resolveColumnValidate(column, cellType);
       const { processCellFromClipboard } = s;
-      const { value, validate } = processCellFromClipboard
-        ? parseWithHook("processCellFromClipboard", () => processCellFromClipboard(text, { row, column, get signal() { return run.signal; }, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, warnOnce, () => run.aborted)
-        : safeFromText(cellType, text, column.options, columnValidate);
+      let parsed: ParsedCellText;
+      if (processCellFromClipboard) parsed = parseWithHook("processCellFromClipboard", () => processCellFromClipboard(text, { row, column, get signal() { return run.signal; }, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, warnOnce, () => run.aborted);
+      else {
+        parsed = safeFromText(cellType, text, column.options, columnValidate);
+        if (isOwnLossyText(cellType, column, row, text, parsed)) continue;
+      }
+      const { value, validate } = parsed;
 
       if (isThenable(value)) pending++;
       candidates.push({ viewRowIndex: viewRow, columnId: column.id, value, validate, row, rowId, warn: column.validationMode === "warn" });

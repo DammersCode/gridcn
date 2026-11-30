@@ -41,8 +41,15 @@ export type CellEditorCodec<TValue> = {
  * draft from its own key handling (number stepping).
  */
 export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValue>, codec: CellEditorCodec<TValue>) {
-  const [opening] = useState(() => codec.toDraft(props.value));
-  const [text, setText] = useState(props.initialText ?? opening);
+  const [text, setText] = useState(() => props.initialText ?? codec.toDraft(props.value));
+  const touched = useRef(props.initialText !== undefined);
+  const touch = () => {
+    touched.current = true;
+  };
+  const setDraft = (draft: string) => {
+    touch();
+    setText(draft);
+  };
   const ref = useRef<HTMLInputElement>(null);
   useSeedFocus(ref, props.initialText);
   const guard = useCommitGuard();
@@ -60,24 +67,25 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
 
   const commitText = (movement?: { dx: number; dy: number }) => {
     if (!guard.tryCommit()) return;
-    // an untouched draft hands back the live value, so a write of the app during the edit stays
-    let value = props.value;
-    if (text !== opening) {
+    if (touched.current) {
+      let value: TValue;
       try {
         value = parseDraft(text);
       } catch {
         guard.reset();
         return;
       }
+      props.onChange(value);
     }
-    props.onChange(value);
     props.commit(movement);
   };
 
   const bindings = {
     ref,
     value: text,
-    onChange: (e: ChangeEvent<HTMLInputElement>) => setText(e.target.value),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => setDraft(e.target.value),
+    // React fires no onChange when typed text replaces equal text, but the user still typed it
+    onInput: touch,
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
       // Enter or Escape during IME composition confirms or cancels the composition, not the edit.
       if (isComposingKey(e)) return;
@@ -95,14 +103,14 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
     // The caret follows the value's script, not the grid's layout direction.
     dir: "auto" as const,
   };
-  return { bindings, setDraft: setText };
+  return { bindings, setDraft };
 }
 
 /**
  * Owns the text-input editor boilerplate so a custom type's `Editor` stays one component:
  * draft state seeded from `initialText` (type-to-replace) or `toDraft(value)`, end-caret focus
- * on mount, the one-shot commit guard, a commit of an untouched draft that keeps the cell's current
- * value (also a value the app wrote during the edit), re-arming the guard after a rejected commit (keyed off
+ * on mount, the one-shot commit guard, a close without a typed or seeded draft that writes nothing
+ * (so a value the app wrote during the edit stays), re-arming the guard after a rejected commit (keyed off
  * `rejectionCount`, never off a plain `pending` clear), Enter (commit, move down) / Escape
  * (cancel) / blur (commit in place) handling that skips IME composition, and the column label,
  * pending state (`aria-busy`), and `dir="auto"` attributes. Spread the returned bindings onto

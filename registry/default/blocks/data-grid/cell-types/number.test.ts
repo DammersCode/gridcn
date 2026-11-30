@@ -354,6 +354,7 @@ describe("number editAsPercent editor", () => {
 
   function openEditor(value: number | null, options: Options, initialText?: string) {
     const onChange = vi.fn();
+    const commit = vi.fn();
     const Editor = numberCellType.Editor!;
     render(
       createElement(Editor, {
@@ -365,7 +366,7 @@ describe("number editAsPercent editor", () => {
         columnId: "col",
         column: { id: "col", header: "Col", options },
         onChange,
-        commit: vi.fn(),
+        commit,
         commitValue: vi.fn(),
         cancel: vi.fn(),
       }),
@@ -373,7 +374,7 @@ describe("number editAsPercent editor", () => {
     const input = screen.getByRole("textbox") as HTMLInputElement;
     const type = (text: string) => fireEvent.change(input, { target: { value: text } });
     const key = (name: string) => fireEvent.keyDown(input, { key: name });
-    return { input, onChange, type, key };
+    return { input, onChange, commit, type, key };
   }
 
   it.each([
@@ -445,7 +446,8 @@ describe("number editAsPercent editor", () => {
     editor.key("ArrowUp");
     expect(editor.input.value).toBe("");
     editor.key("Enter");
-    expect(editor.onChange).toHaveBeenCalledWith(null);
+    expect(editor.onChange).not.toHaveBeenCalled();
+    expect(editor.commit).toHaveBeenCalledWith({ dx: 0, dy: 1 });
   });
 
   it("steps by the stored precision when decimals is below 2, so the draft shows the stored value", () => {
@@ -457,11 +459,19 @@ describe("number editAsPercent editor", () => {
     expect(editor.onChange).toHaveBeenCalledWith(0.4);
   });
 
-  it("commits the opening value when the draft is unchanged", () => {
+  it("hands no value to the grid when the draft is untouched", () => {
     const editor = openEditor(0.123456, { ...percent, decimals: 2 });
     expect(editor.input.value).toBe("12");
     editor.key("Enter");
-    expect(editor.onChange).toHaveBeenCalledWith(0.123456);
+    expect(editor.onChange).not.toHaveBeenCalled();
+    expect(editor.commit).toHaveBeenCalledWith({ dx: 0, dy: 1 });
+  });
+
+  it("writes a retyped draft that reads like the opening draft", () => {
+    const editor = openEditor(0.123456, { ...percent, decimals: 2 });
+    fireEvent.input(editor.input, { target: { value: "12" } });
+    editor.key("Enter");
+    expect(editor.onChange).toHaveBeenCalledWith(0.12);
   });
 
   it("keeps the editor open on a draft that does not parse", () => {

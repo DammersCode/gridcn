@@ -519,12 +519,14 @@ describe("a sort, filter, or write function that throws", () => {
 
 describe("an Editor that throws ends the edit", () => {
   let editorCommit = (): void => {};
+  let editorChange = (_value: unknown): void => {};
   const editorType = (throwsWhen: (p: { pending?: boolean | undefined }) => boolean) =>
     ({
       ...textCellType,
       Editor: (p: { value: unknown; pending?: boolean | undefined; onChange(v: unknown): void; commit(): void }) => {
         if (throwsWhen(p)) throw boom;
         editorCommit = p.commit;
+        editorChange = p.onChange;
         return <input aria-label="editor" defaultValue={String(p.value)} onChange={(e) => p.onChange(e.target.value)} />;
       },
     }) as unknown as CellType;
@@ -551,7 +553,10 @@ describe("an Editor that throws ends the edit", () => {
     const grid = mount([{ ...typed[0]!, validate } as unknown as ColumnDef<Row, unknown>], { cellTypes: { edit: editorType((p) => p.pending === true) } });
     act(() => grid.api().actions.startEditing({ rowId: "r0", columnId: "name" }));
     expect(grid.api().editing).not.toBeNull();
-    act(() => editorCommit());
+    act(() => {
+      editorChange("typed");
+      editorCommit();
+    });
     expect(check).toHaveBeenCalled();
     expect(grid.api().editing).toBeNull();
     expect(grid.cell("r0", "name")?.textContent).toBe("N0");
