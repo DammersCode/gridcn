@@ -680,6 +680,9 @@ function ownsClipboardEvent(event: ClipboardEvent, root: Element): boolean {
   return !editable || target.closest(gridAttrSelector("cellEditor")) !== null;
 }
 
+/** The paste guard of each mounted grid root; it lives as long as the grid, not as the menu that started a paste. */
+export const pasteGuards = new WeakMap<object, BulkGeneration>();
+
 /**
  * Wires native `copy`/`cut`/`paste` events to the grid so OS-native shortcuts and menu actions work.
  * The root listener takes the events from inside the grid; a document listener takes the events that
@@ -695,6 +698,9 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   const storeApi = useDataGridStoreApi();
   // One counter for this grid's paste surface: a second paste supersedes a still-validating first.
   const guard = useBulkGeneration();
+  useEffect(() => {
+    pasteGuards.set(storeApi, guard);
+  }, [storeApi, guard]);
 
   const onCopy = useCallback(
     (event: ClipboardEvent, root: Element) => {
