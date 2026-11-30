@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { AnyColumnDef } from "../types";
+import type { AnyColumnDef } from "./types";
 
 vi.mock("../sort-filter", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../sort-filter")>();

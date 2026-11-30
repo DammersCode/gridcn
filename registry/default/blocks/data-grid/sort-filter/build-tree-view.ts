@@ -142,13 +142,3 @@ export function flattenTree(siblings: TreeSiblings, expanded: ExpandedState, row
     parentViewRow: parentViewRow.subarray(0, count),
   };
 }
-
-export type TreeViewOptions = TreeSiblingsOptions & {
-  expanded: ExpandedState;
-  rowId: (dataIndex: number) => string;
-};
-
-/** filter -> add ancestors of matches -> sort each sibling list -> depth-first flatten that skips collapsed subtrees. */
-export function buildTreeView(rows: readonly unknown[], accessor: CellAccessor, tree: TreeIndex, options: TreeViewOptions): TreeView {
-  return flattenTree(buildTreeSiblings(rows, accessor, tree, options), options.expanded, options.rowId);
-}
