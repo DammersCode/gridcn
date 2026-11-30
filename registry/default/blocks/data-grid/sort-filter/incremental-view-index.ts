@@ -1,6 +1,6 @@
 import type { FilterNode, SortSpec } from "../types";
 import { withRootJoin } from "./filter-tree";
-import { filterColumnIds, isEmptyCell, makeFilterNodeTest, readFailed, type CellAccessor, type ViewIndexOptions } from "./build-view-index";
+import { isEmptyCell, makeFilterNodeTest, readThrowChecks, type CellAccessor, type ViewIndexOptions } from "./build-view-index";
 import { defaultCompareText } from "./default-compare-text";
 
 /**
@@ -86,8 +86,8 @@ export function makeViewComparator(accessor: CellAccessor, sorts: readonly SortS
 export function makeFilterPredicate(accessor: CellAccessor, filters: readonly FilterNode[]): (row: number) => boolean {
   if (filters.length === 0) return () => true;
   const tests = filters.map((node) => makeFilterNodeTest(accessor, node));
-  const columnIds = filterColumnIds(filters);
-  return (row) => tests.every((test) => test(row)) && !readFailed(accessor, columnIds, row);
+  const readThrows = readThrowChecks(accessor, filters);
+  return (row) => tests.every((test) => test(row)) && !readThrows.some((check) => check(row));
 }
 
 /** Index in `view` where `row` belongs under `compare`; `view` must already be sorted by it. */
