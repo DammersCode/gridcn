@@ -17,8 +17,10 @@ export type ColumnMapDescriptor = Record<string, ColumnDescriptor>;
 const TEXT: readonly BuiltInOperatorName[] = ["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty"];
 const COMPARISON: readonly BuiltInOperatorName[] = ["gt", "gte", "lt", "lte", "isBetween"];
 const SET: readonly BuiltInOperatorName[] = ["isAnyOf", "isNoneOf"];
-const TEXT_ONLY = new Set<string>(["contains", "notContains", "startsWith", "endsWith"]);
-const ORDERING = new Set<string>(COMPARISON);
+/** Operators that compare text, so a number, date, or checkbox column refuses them. */
+export const TEXT_ONLY = new Set<string>(["contains", "notContains", "startsWith", "endsWith"]);
+/** Operators that order values, so a checkbox, select, or native column refuses them. */
+export const ORDERING = new Set<string>(COMPARISON);
 const CELL_TYPES = new Set(["text", "url", "longText", "number", "checkbox", "select", "date"]);
 
 /** The operator list the client defaults to for a cell-type name (`operatorsForColumnType`). */

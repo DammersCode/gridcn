@@ -99,14 +99,14 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     const emitPivotOff = () => pivotOff && s.onPivotChange?.(pivotOff);
     if (heldForServer(s)) {
       set({ requestedGroupBy: groupBy });
-      emitAfterWrites(dataWrite, () => s.onGroupByChange?.(groupBy), emitPivotOff, resetPage);
+      emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff], ["onPageChange", resetPage]);
       return;
     }
     set((s2) => ({ ...regroup(s2, groupBy, pivotOff ? NO_PIVOT : s2.pivotColumnIds), requestedGroupBy: null }));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, groupBy, ...(pivotOff ? { pivotColumnIds: NO_PIVOT } : null) };
     if (s.groupByControlled) rememberEmitted(memory.group.groupByEcho, groupBy);
     if (pivotOff && s.pivotControlled) rememberEmitted(memory.group.pivotEcho, pivotOff);
-    emitAfterWrites(dataWrite, () => s.onGroupByChange?.(groupBy), emitPivotOff, resetPage);
+    emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff], ["onPageChange", resetPage]);
   };
 
   const commitPivot = (requested: PivotSpec | undefined): void => {
@@ -117,7 +117,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     set((s2) => regroup(s2, s2.groupBy, pivotColumnIds));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, pivotColumnIds };
     if (s.pivotControlled) rememberEmitted(memory.group.pivotEcho, emitted);
-    emitAfterWrites(dataWrite, () => s.onPivotChange?.(emitted), () => s.pageSize !== null && s.page !== 1 && s.onPageChange?.(1));
+    emitAfterWrites(dataWrite, ["onPivotChange", () => s.onPivotChange?.(emitted)], ["onPageChange", () => s.pageSize !== null && s.page !== 1 && s.onPageChange?.(1)]);
   };
 
   const commitExpanded = (requested: ExpandedState): void => {
@@ -129,7 +129,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     set((s2) => reopen(s2, expanded));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, expanded };
     if (s.expandedControlled) rememberEmitted(memory.group.expandedEcho, expanded);
-    emitAfterWrites(dataWrite, () => s.onExpandedChange?.(expanded));
+    emitAfterWrites(dataWrite, ["onExpandedChange", () => s.onExpandedChange?.(expanded)]);
   };
 
   return {

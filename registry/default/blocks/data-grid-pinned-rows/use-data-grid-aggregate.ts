@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { getCellValue, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { aggregateValues, leafViewOf, useDataGridStoreApi, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { aggregateValues, callIsolated, leafViewOf, useDataGridStoreApi, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { shallowEqual } from "./pinned-row-source";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -127,7 +127,7 @@ export function DataGridAggregateReporter<TData = unknown>(props: DataGridAggreg
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   useLayoutEffect(() => {
-    onChangeRef.current(row);
+    callIsolated("DataGridAggregateReporter onChange threw:", () => onChangeRef.current(row));
   }, [row]);
   return null;
 }

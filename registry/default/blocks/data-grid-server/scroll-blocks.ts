@@ -88,7 +88,7 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
   reshapeDelayMs?: number | false | undefined;
   /**
    * Keeps the old rows on screen after a spec change until the answers for the rendered rows land. The grid refuses the writes
-   * of user gestures meanwhile. `false` never starts the hold, and the grid behaves as in 2.0. A flat grid shows placeholder rows,
+   * of user gestures meanwhile. `false` never starts the hold. A flat grid shows placeholder rows,
    * and a grouped or pivoted grid shows the empty state and the source columns until the answer lands. Default `true`.
    */
   enableHold?: boolean | undefined;

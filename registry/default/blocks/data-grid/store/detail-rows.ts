@@ -130,7 +130,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
 
   const emit = (s: Pick<DataGridStoreState, "detailExpandedControlled" | "onDetailExpandedChange">, next: ExpandedState, dataWrite: DataWriteContext): void => {
     if (s.detailExpandedControlled) rememberEmitted(echo, next);
-    emitAfterWrites(dataWrite, () => s.onDetailExpandedChange?.(next));
+    emitAfterWrites(dataWrite, ["onDetailExpandedChange", () => s.onDetailExpandedChange?.(next)]);
   };
 
   return {

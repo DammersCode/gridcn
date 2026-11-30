@@ -354,9 +354,9 @@ describe.each(opened.map((setup) => [setup.engine, setup] as const))("Prisma on 
     const apply = query.save(async (change) => ({ updates: await Promise.all(change.updates.map(async (write) => (await setup.model.updateMany({ where: write.where, data: write.values })).count)), deletes: [], moves: [] }));
     await expect(apply({ ops: [rename], source: "edit" }, tenantOne)).resolves.toEqual({ rejected: [{ rowId: "2", code: "not-found", message: "Not found" }] });
     for (const call of [() => query.fetchRows({ spec: {}, start: 0, end: 5 }), () => query.filterValues({ columnId: "label", query: "", filters: [] }), () => query.aggregates({ spec: {}, columnIds: ["big"] }), () => query.selection({ selection: { mode: "ids", ids: ["1"], excludedIds: [], count: 1 } })]) {
-      await expect(call()).rejects.toThrow("rowScope is set and the call has no `context`");
+      await expect(call()).rejects.toThrow("rowScope: the call has no `context`");
     }
-    expect(() => query.selectionPlan({ selection: { mode: "ids", ids: ["1"], excludedIds: [], count: 1 } })).toThrow("rowScope is set and the call has no `context`");
+    expect(() => query.selectionPlan({ selection: { mode: "ids", ids: ["1"], excludedIds: [], count: 1 } })).toThrow("rowScope: the call has no `context`");
   });
 });
 

@@ -163,12 +163,9 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
   const [pinsParam, setPinsParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.pins), layoutQueryOptions);
   const currentParams: UrlParams = { sort: sortParam, group: groupParam, filter: filterParam, join: joinParam, q: searchParam, order: orderParam, hidden: hiddenParam, widths: widthsParam, pins: pinsParam };
 
-  // The nuqs setters are NOT stable across external URL changes (back/forward, setSearchParams,
-  // the testing adapter's searchParams prop) — the adapter re-renders and the query hook rebuilds
-  // its updater. They must stay out of the write-back effects' dep lists, or an external URL change
-  // re-triggers the write-back and stomps the new URL value before applyFromUrl can read it. The
-  // refs keep a live handle to the latest setter so the effects only re-run when the STORE state
-  // (the actual source of truth) changes.
+  // The nuqs setters change on an external URL change (back, forward, setSearchParams). Refs keep them
+  // out of the write-back deps, so an external change does not re-run a write-back that stomps the new
+  // URL value before applyFromUrl reads it.
   const setSortParamRef = useRef(setSortParam);
   const setGroupParamRef = useRef(setGroupParam);
   const setFilterParamRef = useRef(setFilterParam);

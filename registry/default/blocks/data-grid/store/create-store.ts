@@ -616,7 +616,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       // must early-return instead of paying a one-time view recompute.
       memory.lastSyncInputs = { ...memory.lastSyncInputs, columns: normalized.columns, columnOrder: normalized.columnOrder, hiddenColumns: normalized.hiddenColumns };
       if (s.onColumnLayoutChange) memory.layoutEchoQueue.push(snapshot);
-      emitAfterWrites(dataWrite, () => s.onColumnLayoutChange?.(snapshot));
+      emitAfterWrites(dataWrite, ["onColumnLayoutChange", () => s.onColumnLayoutChange?.(snapshot)]);
     };
     const commitSorts = (s: DataGridStoreState, requested: DataGridStoreState["sortState"]): void => {
       const sorts = dropUnknownSorts(requested, s.columns);
@@ -635,7 +635,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           };
         });
       }
-      emitAfterWrites(dataWrite, () => s.onSortChange?.(sorts));
+      emitAfterWrites(dataWrite, ["onSortChange", () => s.onSortChange?.(sorts)]);
     };
     // Resolved at creation so the server render has the band heights, `aria-rowcount`, and the
     // merged keymap/commands; the config phase re-resolves on change only.
@@ -727,7 +727,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           if (!onEditEnd) return;
           const ended = { rowId: now.getRowId(fresh.row, fresh.dataRowIndex), columnId: fresh.column.id, viewRowIndex: at.row, viewColumnIndex: at.col };
           const report = (result: boolean | null) => {
-            if (result !== null) emitAfterWrites(dataWrite, () => onEditEnd({ ...ended, result: result ? "commit" : "rejected" }));
+            if (result !== null) emitAfterWrites(dataWrite, ["onEditEnd", () => onEditEnd({ ...ended, result: result ? "commit" : "rejected" })]);
           };
           if (committed instanceof Promise) void committed.then(report);
           else report(committed);
@@ -744,7 +744,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.editing) return;
         const editing = s.editing;
         set({ editingError: message, editingRejectionCount: s.editingRejectionCount + 1 });
-        emitAfterWrites(dataWrite, () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" }));
+        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" })]);
       },
       _pruneFlashingCells(keptViewRows) {
         const s = get();
@@ -1261,7 +1261,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!resizeStartWidths.has(id)) resizeStartWidths.set(id, savedColumnWidth(get().columnWidths, id));
         set((s) => ({ columnWidths: { ...s.columnWidths, [id]: next } }));
         const onColumnResizing = get().onColumnResizing;
-        if (onColumnResizing) emitAfterWrites(dataWrite, () => onColumnResizing({ columnId: id, width: next }));
+        if (onColumnResizing) emitAfterWrites(dataWrite, ["onColumnResizing", () => onColumnResizing({ columnId: id, width: next })]);
       },
       cancelColumnResize(id, renderedWidth) {
         if (!resizeStartWidths.has(id)) return;
@@ -1270,7 +1270,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const { [id]: _preview, ...rest } = get().columnWidths;
         set({ columnWidths: startWidth === undefined ? rest : { ...rest, [id]: startWidth } });
         const onColumnResizing = get().onColumnResizing;
-        if (onColumnResizing) emitAfterWrites(dataWrite, () => onColumnResizing({ columnId: id, width: renderedWidth }));
+        if (onColumnResizing) emitAfterWrites(dataWrite, ["onColumnResizing", () => onColumnResizing({ columnId: id, width: renderedWidth })]);
       },
       setColumnWidth(id, width) {
         resizeStartWidths.delete(id);
@@ -1364,7 +1364,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const next = Math.max(1, Math.floor(page));
         if (next === s.page) return;
         if (!s.pageControlled) set((s2) => rebuildPageView(s2, next, s2.pageSize));
-        emitAfterWrites(dataWrite, () => s.onPageChange?.(next));
+        emitAfterWrites(dataWrite, ["onPageChange", () => s.onPageChange?.(next)]);
       },
       setPageSize(pageSize) {
         const s = get();
@@ -1373,7 +1373,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           if (!s.pageSizeControlled || !s.pageControlled) {
             set((s2) => rebuildPageView(s2, s2.pageControlled ? s2.page : 1, s2.pageSizeControlled ? s2.pageSize : null));
           }
-          emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(null), () => s.page !== 1 && s.onPageChange?.(1));
+          emitAfterWrites(dataWrite, ["onPageSizeChange", () => s.onPageSizeChange?.(null)], ["onPageChange", () => s.page !== 1 && s.onPageChange?.(1)]);
           return;
         }
         if (!Number.isFinite(pageSize) || pageSize < 1) return;
@@ -1384,7 +1384,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.pageSizeControlled || !s.pageControlled) {
           set((s2) => rebuildPageView(s2, s2.pageControlled ? s2.page : page, s2.pageSizeControlled ? s2.pageSize : size));
         }
-        emitAfterWrites(dataWrite, () => s.onPageSizeChange?.(size), () => page !== s.page && s.onPageChange?.(page));
+        emitAfterWrites(dataWrite, ["onPageSizeChange", () => s.onPageSizeChange?.(size)], ["onPageChange", () => page !== s.page && s.onPageChange?.(page)]);
       },
       setSorts(sorts) {
         commitSorts(get(), sorts);
@@ -1411,7 +1411,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             };
           });
         }
-        emitAfterWrites(dataWrite, () => s.onFilterChange?.(withIds), () => resetPage && s.onPageChange?.(1));
+        emitAfterWrites(dataWrite, ["onFilterChange", () => s.onFilterChange?.(withIds)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
       },
       setFilterJoin(join) {
         const s = get();
@@ -1434,7 +1434,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             };
           });
         }
-        emitAfterWrites(dataWrite, () => s.onFilterJoinChange?.(next), () => resetPage && s.onPageChange?.(1));
+        emitAfterWrites(dataWrite, ["onFilterJoinChange", () => s.onFilterJoinChange?.(next)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
       },
       setSearch(text, options) {
         const s = get();
@@ -1451,7 +1451,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             ...(s2.allMatching && nextText !== s2.searchText ? endAllMatching(s2.selection) : {}),
           }));
         }
-        if (text !== s.searchText) emitAfterWrites(dataWrite, () => s.onSearchTextChange?.(text));
+        if (text !== s.searchText) emitAfterWrites(dataWrite, ["onSearchTextChange", () => s.onSearchTextChange?.(text)]);
       },
       startEditing(ref, initialText) {
         const coord = resolveRefOrWarn(dataWrite, get(), ref);
@@ -1473,7 +1473,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         }
         const editing = s.editing;
         endEditSession(editing, () => set({ editing: null, editingError: null }));
-        emitAfterWrites(dataWrite, () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "cancel" }));
+        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "cancel" })]);
       },
       // The data-write cluster (see data-write.ts): the edit commits, the bulk writers, and the row operations.
       ...publicWriteActions,

@@ -108,15 +108,12 @@ function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindow
   // Lower-bound search + 1: the column at findLastIndexAt is still partially visible at viewEnd.
   const endIndex = findLastIndexAt(rights, viewEnd) + 1;
 
-  // Velocity overscan biases the LEADING edge only, same asymmetric-buffer design as useRowWindow.
-  // Px-to-column count uses the average width across the currently visible band (columns aren't
-  // uniform width, so there's no single "rowHeight" to divide by) — a coarse but cheap estimate that
-  // only needs to be in the right ballpark, since the true guarantee is the transform never scrolling
-  // past rendered content, not pixel-exact column counts.
+  // Velocity overscan biases the leading edge only, like useRowWindow. Columns differ in width, so the
+  // px-to-column count divides by the average width of the visible band. A coarse count is enough: the
+  // guarantee is that the transform never scrolls past rendered content.
   const visibleCount = Math.max(1, endIndex - startIndex);
   const avgColWidth = Math.max(1, (rights[endIndex - 1] ?? effectiveClientWidth) - (rights[startIndex - 1] ?? 0)) / visibleCount;
-  // Same px cap as useRowWindow so a narrow viewport doesn't undershoot the worst-case single-tick
-  // delta — see VELOCITY_OVERSCAN_CAP_PX's doc comment for why "N viewports" alone isn't enough.
+  // Same px cap as useRowWindow, so a narrow viewport does not undershoot the worst single-tick delta.
   const maxVelocityCols = Math.max(Math.ceil((effectiveClientWidth / avgColWidth) * 2), Math.ceil(VELOCITY_OVERSCAN_CAP_PX / avgColWidth));
   const velocityCols = Math.min(maxVelocityCols, Math.max(0, Math.ceil(velocityPx / avgColWidth) - 1));
   const scrollingToStart = snapshot.directionLeft < 0;
@@ -167,11 +164,9 @@ export function useColumnWindow(
   // element on any render after it attaches, so a ref that sets post-mount still heals.
   const [element, setElement] = useState<HTMLElement | null>(null);
 
-  // The scroll snapshot is state, not a render-time store read: the React Compiler memoizes a
-  // getSnapshot() call per element identity and would serve a stale snapshot on tick re-renders.
-  // The watcher seeds it on element attach; the store listener refreshes it on every flushed
-  // tick — both at effect/event time. The token forces the memo to recompute on a write whose
-  // snapshot/estimate values happen to be unchanged (e.g. a velocity-cap plateau).
+  // The scroll snapshot is state: the React Compiler memoizes a render-time getSnapshot() per element and
+  // serves a stale one on tick re-renders. The token forces a recompute when a write leaves the values
+  // unchanged, such as at a velocity-cap plateau.
   const [tick, setTick] = useState<{ estimate: number; snapshot: ScrollSnapshot | null; token: number }>({
     estimate: 0,
     snapshot: null,
@@ -211,9 +206,7 @@ export function useColumnWindow(
     if (!element) return;
     const store = getElementStore(element);
 
-    // Fires from the retry timer when a settle's idle-reset lands with no further scroll tick to
-    // ride in on (see use-row-window.ts's updateVelocityEstimate onIdleReset doc) — plain
-    // setTick (never flushSync/requestFlush): the timer runs outside a store notify() cycle.
+    // The retry timer fires this outside a store notify() cycle, so it calls setTick, never flushSync or requestFlush.
     const onIdleReset = () => {
       const est = velocityRef.current.estimate;
       const snap = store.getSnapshot();

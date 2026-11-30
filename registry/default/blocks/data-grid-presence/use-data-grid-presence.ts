@@ -135,10 +135,8 @@ function createPresenceOverlay(
     const highlights = usePresenceHighlights(store);
     const rowIdToViewRow = useDataGridRowIdToViewRow();
     const visibleColumns = useDataGridVisibleColumns();
-    // memoized on the inputs' identity: local selection/keystroke re-renders of DataGridOverlays
-    // must not re-run the resolve math or re-allocate the rect objects the memoized overlay nodes
-    // compare. maxRects is read through the ref but placed in the deps so a live change re-resolves
-    // on the next overlay render.
+    // Memoized on the inputs' identity, so a local selection re-render keeps the rects that the
+    // memoized overlay nodes compare. maxRects sits in the deps, so a live change re-resolves.
     const maxRects = maxRectsRef.current;
     const { resolved, excess } = useMemo(() => {
       const excess: ExcessRectsContext[] = [];

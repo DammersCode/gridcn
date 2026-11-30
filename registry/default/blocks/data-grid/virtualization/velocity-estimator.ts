@@ -96,13 +96,9 @@ export function updateVelocityEstimate(
     return estimator.estimate;
   }
   estimator.lastTickAt = now;
-  // Re-arm the settle retry from the tick itself, not only from a settle observation: the native
-  // scrollend (which is what schedules the retry via the !isScrolling branch) fires right after
-  // each tick and its commit can land before/without a retry still pending, and on a contended
-  // runner the last scrollend's retry can be dropped so the window parks at fling size. Arming
-  // from the tick guarantees a retry is always pending SETTLE_RESET_MIN_IDLE_MS past the LAST tick
-  // — the re-check inside still gates on a real 150ms idle, so a continued scroll (next tick < 150ms)
-  // clears it and no premature reset/blanking happens.
+  // Arm the settle retry from each tick, not only from scrollend: a busy runner can drop the retry of the
+  // last scrollend, which parks the window at fling size. The retry still waits for 150ms of idle, so a
+  // continued scroll clears it.
   if (estimator.retryTimer !== null) {
     clearTimeout(estimator.retryTimer);
     estimator.retryTimer = null;

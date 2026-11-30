@@ -34,8 +34,8 @@ export function scheduleFrame(callback: () => void): () => void {
 }
 
 
-/** Controlled or uncontrolled state with a stable setter that always calls the latest `onChange`. */
-export function useControlled<T>(controlled: T | undefined, initial: () => T, onChange: ((next: T) => void) | undefined) {
+/** Controlled or uncontrolled state with a stable setter that always calls the latest `onChange`, isolated under `label`. */
+export function useControlled<T>(controlled: T | undefined, initial: () => T, onChange: ((next: T) => void) | undefined, label: string) {
   const [inner, setInner] = useState(initial);
   const latest = useRef({ controlled, onChange });
   useLayoutEffect(() => {
@@ -43,8 +43,8 @@ export function useControlled<T>(controlled: T | undefined, initial: () => T, on
   });
   const set = useCallback((next: T) => {
     if (latest.current.controlled === undefined) setInner(next);
-    latest.current.onChange?.(next);
-  }, []);
+    isolate(label, () => latest.current.onChange?.(next));
+  }, [label]);
   return [controlled ?? inner, set, setInner] as const;
 }
 
@@ -118,7 +118,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   const lateSeed = typeof source.defaultSpec === "function" && source.spec === undefined ? source.defaultSpec : null;
   const latePivot = typeof source.defaultPivot === "function" && source.spec === undefined && source.pivot === undefined ? source.defaultPivot : null;
   const pivotSeed = typeof source.defaultPivot === "function" ? undefined : source.defaultPivot;
-  const [spec, setSpec, seedSpec] = useControlled<ServerSpec>(source.spec, () => specOf({ pivot: pivotSeed, ...(lateSeed ? undefined : (source.defaultSpec as Partial<ServerSpec> | undefined)) }, groups), source.onSpecChange);
+  const [spec, setSpec, seedSpec] = useControlled<ServerSpec>(source.spec, () => specOf({ pivot: pivotSeed, ...(lateSeed ? undefined : (source.defaultSpec as Partial<ServerSpec> | undefined)) }, groups), source.onSpecChange, "onSpecChange");
   const [ready, setReady] = useState(lateSeed === null && latePivot === null);
   const lateSeedRef = useRef({ seed: lateSeed, latePivot, pivotSeed, spec });
   // A function seed runs after mount, on the client only, so the server render and the first client render match.

@@ -55,12 +55,12 @@ function unpinnedWindowRange(
   return Number.isFinite(min) ? { start: min, end: max + 1 } : { start: 0, end: 0 };
 }
 
-let warnedRowCountMismatch = false;
+const warnedRowCountMismatch = /* @__PURE__ */ new WeakSet<object>();
 
-/** Dev-only: warn once when the rendered row set is not exactly the virtualized range plus the off-window active row. */
-function warnRowCountMismatch(indicesLength: number, expected: number, start: number, end: number, activeRowOffWindow: boolean): void {
-  if (indicesLength === expected || warnedRowCountMismatch) return;
-  warnedRowCountMismatch = true;
+/** Dev-only: warn once per grid when the rendered row set is not exactly the virtualized range plus the off-window active row. */
+function warnRowCountMismatch(grid: object, indicesLength: number, expected: number, start: number, end: number, activeRowOffWindow: boolean): void {
+  if (indicesLength === expected || warnedRowCountMismatch.has(grid)) return;
+  warnedRowCountMismatch.add(grid);
   console.warn(
     `[data-grid] rendered row count (${indicesLength}) does not match the expected window size (${expected}) — start=${start} end=${end} activeRowOffWindow=${activeRowOffWindow}.`,
   );
@@ -233,10 +233,10 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     // silently drops or duplicates rows.
     if (process.env.NODE_ENV !== "production") {
       const expected = end - start + (activeRowOffWindow ? 1 : 0) + (detailRowOffWindow ? 1 : 0);
-      warnRowCountMismatch(indices.length, expected, start, end, activeRowOffWindow);
+      warnRowCountMismatch(storeApi, indices.length, expected, start, end, activeRowOffWindow);
     }
     return indices;
-  }, [start, end, activeCell, rowCount, focusedDetailRow]);
+  }, [start, end, activeCell, rowCount, focusedDetailRow, storeApi]);
 
   // Rows are memoized by getRowId, not viewRowIndex, so sort/filter/insert/delete reuses the right DOM row.
   const rowIds = useDataGridRowIds(viewRowIndices);
