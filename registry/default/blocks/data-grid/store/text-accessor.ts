@@ -7,7 +7,7 @@ import { resolveCustomFilterOperators, resolveFilterMatch, resolveFilterMatchCas
 import { toSafeText } from "../cell-types/safe-text";
 import { reportTextThrow } from "../cell-types/display-text";
 import type { AnyColumnDef } from "./types";
-import { reportCallbackErrorOnce, reportOnce } from "./write-ack";
+import { reportColumnOnce, reportOnce } from "./write-ack";
 
 const READ_THREW = Symbol("read threw");
 
@@ -38,12 +38,14 @@ function searchTextFor(column: AnyColumnDef, cellTypes: Record<string, CellType>
  * `cellTypes` is wired) its cell type's `compare` supply the sort comparators, so a
  * `number`/`date`/`select` column sorts by its own semantics instead of collating `String(value)` —
  * the collator segments digit runs, so it orders 1.5 before 1.25 and all negatives backwards.
- * Omitting `cellTypes` keeps the pure-text behaviour (search has no comparator).
+ * Omitting `cellTypes` keeps the pure-text behaviour (search has no comparator). With `errorScope` (the grid's
+ * `dataWrite`), a throwing column function reports once per grid and column, else once per function.
  */
 export function textAccessorFor(
   columns: readonly AnyColumnDef[],
   data: readonly unknown[],
   cellTypes?: Record<string, CellType>,
+  errorScope?: object,
 ): CellAccessor {
   const byId = new Map(columns.map((c) => [c.id, c] as const));
   const searchById = new Map(columns.map((c) => [c.id, { column: c, toSearchText: searchTextFor(c, cellTypes) }] as const));
@@ -57,7 +59,7 @@ export function textAccessorFor(
     try {
       return accessorFn.call(column, row);
     } catch (error) {
-      reportOnce(accessorFn, "accessorFn", error);
+      reportColumnOnce(errorScope, accessorFn, column.id, "accessorFn", error);
       return READ_THREW;
     }
   };
@@ -96,7 +98,8 @@ export function textAccessorFor(
       };
     },
     filterMatchCase: (columnId) => resolveFilterMatchCase(byId.get(columnId), cellTypes),
-    filterMatch: (columnId, operator) => resolveFilterMatch(byId.get(columnId), cellTypes, operator),
+    filterMatch: (columnId, operator) => resolveFilterMatch(byId.get(columnId), cellTypes, operator, errorScope),
+    errorScope,
     filterCompare(columnId) {
       const column = byId.get(columnId);
       if (!column) return undefined;
@@ -133,7 +136,7 @@ export function textAccessorFor(
           const result = columnCompare(rowA, rowB);
           if (Number.isFinite(result) && result !== 0) return result;
         } catch (error) {
-          reportCallbackErrorOnce(columnCompare, "sortCompare", "sortCompare threw, so the pair sorts by text:", error);
+          reportColumnOnce(errorScope, columnCompare, column.id, "sortCompare", error, "sortCompare threw, so the pair sorts by text:");
         }
         return defaultCompareText(accessor.getText(a, columnId), accessor.getText(b, columnId));
       };

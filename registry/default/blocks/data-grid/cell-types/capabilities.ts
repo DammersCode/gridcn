@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import type { AnyColumnDef } from "../store/types";
 import type { BuiltInFilterOperator, CellType, CellTypeValueInput, CustomFilterOperator, FilterOperator, FilterOperatorInput, FilterSpec, FilterValueInputProps } from "../types";
 import { isBuiltInOperator } from "../sort-filter/matches-filter";
-import { reportOnce } from "../store/write-ack";
+import { reportColumnOnce } from "../store/write-ack";
 import { composeValidate, type CellValidate } from "../validation/validate-cell";
 import { withValidateMany, type ValidateMany } from "../validation/validate-batch";
 
@@ -61,18 +61,19 @@ export function resolveFilterMatch(
   column: AnyColumnDef | undefined,
   cellTypes: Record<string, CellType> | undefined,
   operator: FilterOperator,
+  errorScope?: object,
 ): ((value: unknown, filter: FilterSpec) => boolean) | undefined {
   if (!column) return undefined;
   const owner = column.filter?.match ? column.filter : typeOf(column, cellTypes)?.filter;
   if (!owner?.match) return undefined;
   if (SET_FILTER_OPERATORS.includes(operator as BuiltInFilterOperator) && !owner.operators?.includes(operator as BuiltInFilterOperator)) return undefined;
   const { match } = owner;
-  // reports on `match` itself, since this wrapper is new for each view build
+  // reports on the grid or on `match` itself, since this wrapper is new for each view build
   return (value, filter) => {
     try {
       return match(value, filter, column.options);
     } catch (error) {
-      reportOnce(match, "filter.match", error);
+      reportColumnOnce(errorScope, match, column.id, "filter.match", error);
       return false;
     }
   };

@@ -44,6 +44,8 @@ export type CellAccessor = {
   customFilterMatch?(columnId: string, operator: string): ((text: string, filter: FilterSpec) => boolean) | undefined;
   /** Reads a row's value in `columnId` and tells whether the read threw, such as a throwing `accessorFn`; `undefined` for a column whose read cannot throw. */
   readThrows?(columnId: string): ((rowIndex: number) => boolean) | undefined;
+  /** The grid a throwing column function reports once for, per column; without it, once per function. */
+  errorScope?: object | undefined;
 };
 
 /**
@@ -96,7 +98,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
       );
     }
   }
-  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId) });
+  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope });
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
   if (numberTest) {
     return (row: number) => {

@@ -471,12 +471,40 @@ describe("a sort, filter, or write function that throws", () => {
     expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
-  it("reports a throwing filter match once per function across view builds", async () => {
+  it("reports a throwing filter match once per grid across view builds", async () => {
     const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match: throwsOnN1() } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
     await flush();
     act(() => grid.api().actions.setFilters([{ columnId: "name", operator: "notEquals", value: "N0" }]));
     await flush();
     expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  const calcThrowsOnR1 = (): ColumnDef<Row, unknown>[] => [{ id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } } as ColumnDef<Row, unknown>];
+  const nameWith = (extra: Record<string, unknown>) => (): ColumnDef<Row, unknown>[] => [{ id: "name", header: "Name", accessorKey: "name", ...extra } as ColumnDef<Row, unknown>];
+  const throwOnN1 = (value: unknown) => {
+    if (value === "N1") throw boom;
+    return true;
+  };
+  // the view reports once per grid and column, and a shown cell once per grid
+  it.each<[string, () => ColumnDef<Row, unknown>[], Extra, number]>([
+    ["accessorFn under a sort", calcThrowsOnR1, { defaultSortState: [{ columnId: "calc", direction: "desc" }] }, 2],
+    ["accessorFn under a filter", calcThrowsOnR1, { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }, 1],
+    ["accessorFn under a group", calcThrowsOnR1, { defaultGroupBy: ["calc"] }, 1],
+    ["filter.match", () => nameWith({ filter: { match: (value: unknown) => throwOnN1(value) } })(), { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] }, 1],
+    ["custom operator match", () => nameWith({ filter: { operators: [{ id: "custom", label: "Custom", match: (text: string) => throwOnN1(text) }] } })(), { defaultFilterState: [{ columnId: "name", operator: "custom", value: "" }] }, 1],
+    ["filter.compare", () => nameWith({ filter: { compare: () => throwOnN1("N1") } })(), { defaultFilterState: [{ columnId: "name", operator: "gt", value: "A" }] }, 1],
+    ["sortCompare", () => nameWith({ sortCompare: () => throwOnN1("N1") })(), { defaultSortState: [{ columnId: "name", direction: "desc" }] }, 1],
+  ])("reports a throwing %s of inline columns once per grid across renders", async (_name, columnsOf, provider, reports) => {
+    const grids = () => (
+      <>
+        <Grid columns={columnsOf()} provider={provider} />
+        <Grid columns={columnsOf()} provider={provider} />
+      </>
+    );
+    const { rerender } = render(grids());
+    for (let i = 0; i < 3; i++) rerender(grids());
+    await flush();
+    expect(reportError).toHaveBeenCalledTimes(2 * reports);
   });
 
   it("writes the value when a cell type's isEqual throws, and reports once", async () => {
