@@ -146,7 +146,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     }
     if (event.key === "Backspace") {
       const last = draft.at(-1);
-      if (query !== "" || pending || creating || last === undefined) return;
+      // a held key that just cleared the search must not go on to remove values
+      if (event.repeat || query !== "" || pending || creating || last === undefined) return;
       setDraft(draft.slice(0, -1));
       setRemoved(labelOf(last, editorOptions));
       return;

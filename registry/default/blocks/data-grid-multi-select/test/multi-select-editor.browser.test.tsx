@@ -736,3 +736,14 @@ describe("multiSelect writes only the values the user changed", () => {
     expect(onDataChange).not.toHaveBeenCalled();
   });
 });
+
+describe("multiSelect held Backspace", () => {
+  it("a repeated Backspace that clears the search removes no value", async () => {
+    await setup();
+    await openEditor(0);
+    combobox()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", repeat: true, bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(option("Docs").getAttribute("aria-selected")).toBe("true");
+    expect(editorStatus()).not.toContain("Removed");
+  });
+});
