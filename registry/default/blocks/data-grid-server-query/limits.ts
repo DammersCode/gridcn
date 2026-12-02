@@ -87,18 +87,19 @@ export function resolveLimits(limits: QueryLimits | undefined): ResolvedLimits {
   if (limits) {
     for (const key of Object.keys(DEFAULT_LIMITS) as (keyof QueryLimits)[]) {
       const wanted = limits[key];
-      if (wanted !== undefined && Number.isFinite(wanted) && wanted >= 0) resolved[key] = wanted;
+      if (typeof wanted === "number" && wanted >= 0) resolved[key] = wanted;
     }
     resolved.maxPivotColumns = Math.min(resolved.maxPivotColumns, DEFAULT_LIMITS.maxPivotColumns);
   }
   return Object.freeze(resolved);
 }
 
-/** Throws for an entry that `resolveLimits` would swap for the default: a non-number, `NaN`, or a negative number. `maxPageSize` also refuses 0. */
+/** Throws for a known entry that `resolveLimits` would swap for the default: a non-number, `NaN`, or a negative number. `Infinity` means no cap. `maxPageSize` also refuses 0. */
 export function assertLimits(limits: QueryLimits | undefined): void {
   if (!limits) return;
-  for (const [key, wanted] of Object.entries(limits)) {
+  for (const key of Object.keys(DEFAULT_LIMITS)) {
+    const wanted: unknown = limits[key as keyof QueryLimits];
     if (wanted === undefined) continue;
-    if (typeof wanted !== "number" || !Number.isFinite(wanted) || wanted < 0 || (key === "maxPageSize" && wanted === 0)) throw new Error(`createGridQuery: \`limits.${key}\` must be a finite number of 0 or more${key === "maxPageSize" ? ", and a page size above 0" : ""}`);
+    if (typeof wanted !== "number" || Number.isNaN(wanted) || wanted < 0 || (key === "maxPageSize" && wanted === 0)) throw new Error(`createGridQuery: \`limits.${key}\` must be a number of 0 or more${key === "maxPageSize" ? ", and a page size above 0" : ""}`);
   }
 }

@@ -182,8 +182,8 @@ describe("maxBoundIds", () => {
 });
 
 describe("limits at creation", () => {
-  it("refuses a limit that is not a finite non-negative number, and a page size of 0", () => {
+  it("refuses a limit that is not a non-negative number, and a page size of 0; Infinity and unknown keys pass", () => {
     for (const limits of [{ maxPageSize: Number.NaN }, { maxPageSize: -1 }, { maxPageSize: 0 }, { maxCursorBytes: "5" as never }]) expect(() => make({}, SPECS, limits)).toThrow(/limits/);
-    expect(() => make({}, SPECS, { maxPageSize: 50, maxOffset: 0 })).not.toThrow();
+    expect(() => make({}, SPECS, { maxPageSize: 50, maxOffset: 0, maxSelectionIds: Number.POSITIVE_INFINITY, bogus: "x" } as never)).not.toThrow();
   });
 });
