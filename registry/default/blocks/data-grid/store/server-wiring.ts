@@ -1,5 +1,7 @@
 import { createWarnOnce } from "../is-dev";
 
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
 type AnyFn = (...args: never[]) => unknown;
 type SaveFn = (change: never, ctx: never) => unknown;
 
@@ -32,8 +34,10 @@ const warnOnce = createWarnOnce();
 /** Lets `applyServerWiring` find the hook that produced `data`, so a provider prop after the hook's spread joins the hook's handler instead of replacing it. */
 export function registerServerWiring(data: object, wiring: ServerWiring) {
   wirings.set(data, wiring);
-  const handler = wiring.props["onDataChange"];
-  if (typeof handler === "function") hookHandlers.add(handler);
+  if (process.env.NODE_ENV !== "production") {
+    const handler = wiring.props["onDataChange"];
+    if (typeof handler === "function") hookHandlers.add(handler);
+  }
 }
 
 function cached<K extends object, V extends object>(
@@ -76,7 +80,7 @@ export function applyServerWiring<T extends object>(props: T): T {
     typeof data === "object" && data !== null ? wirings.get(data) : undefined;
   if (!wiring) {
     const handler = (props as { onDataChange?: unknown }).onDataChange;
-    if (typeof handler === "function" && hookHandlers.has(handler))
+    if (process.env.NODE_ENV !== "production" && typeof handler === "function" && hookHandlers.has(handler))
       warnOnce(
         "unwired-data",
         "`data` is not the array that the spread hook returned, so props after the spread replace the hook's handlers and plugins instead of joining them. Pass the hook's `data` unchanged.",
