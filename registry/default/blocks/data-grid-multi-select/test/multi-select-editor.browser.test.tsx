@@ -758,3 +758,13 @@ describe("multiSelect create matches values too", () => {
     expect(combobox()!.getAttribute("aria-activedescendant")).toBe(option("Performance").id);
   });
 });
+
+describe("multiSelect opened by typing", () => {
+  it("highlights the exact label of the seeded text", async () => {
+    await setup({ columns: [columns[0]!, { ...columns[1]!, options: { ...options, choices: ["Bb", "B"] } } as ColumnDef<Row, unknown>] });
+    await userEvent.click(tagCells()[2]!);
+    await userEvent.keyboard("b");
+    await expect.poll(() => combobox()?.value).toBe("b");
+    expect(combobox()!.getAttribute("aria-activedescendant")).toBe(option("B").id);
+  });
+});

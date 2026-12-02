@@ -14,6 +14,11 @@ type Entry = { value: string; label: string; color?: string | undefined };
 
 const isExact = (entry: Entry, needle: string) => entry.label.toLowerCase() === needle || entry.value.toLowerCase() === needle;
 const matching = (entries: readonly Entry[], needle: string) => (needle === "" ? entries : entries.filter((entry) => entry.label.toLowerCase().includes(needle) || isExact(entry, needle)));
+// an exact label or value in any letter case takes the highlight, so Enter never creates a twin
+const highlightFor = (entries: readonly Entry[], text: string) => {
+  const needle = text.trim().toLowerCase();
+  return needle === "" ? -1 : Math.max(0, matching(entries, needle).findIndex((entry) => isExact(entry, needle)));
+};
 
 const OPTION_CLASS =
   "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground data-active:bg-accent data-active:text-accent-foreground forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-[Highlight]";
@@ -40,7 +45,6 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   const [opening] = useState(() => readValues(value));
   const [draft, setDraft] = useState(opening);
   const [query, setQuery] = useState(initialText ?? "");
-  const [active, setActive] = useState(initialText ? 0 : -1);
   const [created, setCreated] = useState<readonly Entry[]>([]);
   const [creating, setCreating] = useState(false);
   const [removed, setRemoved] = useState<string | null>(null);
@@ -57,6 +61,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     for (const entry of opening) if (!byValue.has(entry)) byValue.set(entry, { value: entry, label: entry });
     return [...byValue.values()];
   }, [editorOptions, opening]);
+  const [active, setActive] = useState(() => highlightFor(entries, initialText ?? ""));
   const text = query.trim();
   const list = useMemo(() => matching(entries, text.toLowerCase()), [entries, text]);
   const canCreate = options?.onCreateChoice !== undefined && text !== "" && !entries.some((entry) => isExact(entry, text.toLowerCase()));
@@ -210,11 +215,9 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
             ref={inputRef}
             value={query}
             onChange={(event) => {
-              const needle = event.target.value.trim().toLowerCase();
               setQuery(event.target.value);
               setRemoved(null);
-              // an exact label or value in any letter case takes the highlight, so Enter never creates a twin
-              setActive(needle === "" ? -1 : Math.max(0, matching(entries, needle).findIndex((entry) => isExact(entry, needle))));
+              setActive(highlightFor(entries, event.target.value));
             }}
             onKeyDown={onKeyDown}
             role="combobox"
