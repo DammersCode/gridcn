@@ -92,6 +92,7 @@ const initialRows: Person[] = [
 export function PeopleGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
       defaultData={initialRows}
       columns={columns}
       className="h-100"
