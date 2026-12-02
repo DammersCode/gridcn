@@ -67,7 +67,9 @@ A column without `format` and `locale` reads text without a currency or percent 
 - `1,234` can mean `1234` or `1.234`, so the type rejects it. `1.234` stores `1.234`.
 - A bare `25` on a percent column stores `25`. The copy of a percent cell writes `0.25`, so a copy and paste keeps the value.
 
-A column with `format` or `locale` first reads text in the group and decimal symbols of its locale, as the cell shows it. On a `de-DE` column, `1.234` stores `1234` and `1,234` stores `1.234`. On an `en-US` column, `1,234` stores `1234`. Text in another shape falls back to the rules above. The copy text never reads as another number: where the locale groups with `.`, a value such as `1.234` copies and exports as `1.2340`. Fill, a replace that keeps part of the cell text, and import text that is not the file's own read the plain number only. The editor shows the plain number, so it reads the plain number first: typed `1.234` stays 1.234.
+A column with `format` or `locale` first reads text in the group and decimal symbols of its locale, as the cell shows it. On a `de-DE` column, `1.234` stores `1234` and `1,234` stores `1.234`. On an `en-US` column, `1,234` stores `1234`. Text in another shape falls back to the rules above.
+
+The copy text never reads as another number: where the locale groups with `.`, a value such as `1.234` copies and exports as `1.2340`. Fill, a replace that keeps part of the cell text, and import text that is not the file's own read the plain number only. The editor shows the plain number, so it reads the plain number first: typed `1.234` stays 1.234.
 
 Such a column also reads text with its own currency or percent sign. This applies to paste, find and replace, the editor, and import. The signs and numbers follow these rules:
 
