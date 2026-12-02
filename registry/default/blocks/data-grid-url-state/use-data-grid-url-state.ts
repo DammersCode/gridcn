@@ -53,7 +53,7 @@ function warnDev(message: string): void {
 
 /** Options for {@link useDataGridUrlState}. */
 export type UseDataGridUrlStateOptions = {
-  /** Namespaces the `sort`/`group`/`filter`/`join`/`q` URL keys and the layout keys (`cols`, `hide`, `widths`, `pins`) as `<prefix>_<key>`, so multiple grids can coexist on one page. */
+  /** Namespaces the `sort`/`group`/`pivot`/`filter`/`join`/`q` URL keys and the layout keys (`cols`, `hide`, `widths`, `pins`) as `<prefix>_<key>`, so multiple grids can coexist on one page. */
   prefix?: string | undefined;
   /**
    * View-spec parts synced to the URL: `sort` (`sort`), `group` (`group`: the `groupBy` columns, and `pivot`: the pivot column; expanded groups stay out), `filter` (`filter` and the top-level `join`), and `search` (`q`).
