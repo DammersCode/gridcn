@@ -33,6 +33,8 @@ GLOSSARY.md does not have these terms yet. Adding them is a follow-up.
   - So every row is either in C, remembered, or unchecked. No row falls outside all three.
 - **Where remembered rows live**: they are derived from the rule, and `hiddenCheckedRowIds` stays empty under `checkSubtree`. Every reader of that field instead reads the remembered rows through the seam (§2): `onlyHiddenRowsChecked` (`store/hidden-checked-rows.ts:45-47`), `hiddenAfterDelete` (`store/data-write.ts:479-483`), the `hiddenCount` of `requestDelete` (`:543`), the async delete gate (`:558-560`), the `replaceRowIds` rename (`:1322`, `:1340-1343`), the `commitChange` carry (`:931-934`), the view-rebuild carry `carryRows` (`store/view-follow.ts:96-122`, `:178-185`), the context-menu targets (`data-grid-context-menu/menu-items.tsx:180`), and `useDataGridHiddenCheckedCount` (`store/hooks.ts:750-752`).
 - **Is C empty?** Every test that today asks "are rows checked?" by reading the view channel asks it of C instead. The view channel can be empty while C is not: a checked child under a closed mixed parent has no view row. Today's tests: `rowOperationTargets` (`store/row-operation-targets.ts:15-17`), `onlyHiddenRowsChecked` (`store/hidden-checked-rows.ts:46`), `resolveCopyScope` (`clipboard/use-grid-clipboard.ts:55`), the status bar's `pageChecked` (`data-grid-status-bar/status-bar.tsx:107`) and `allRowsSelectedState` (`store/hooks.ts:759-764`). Each reader keeps its own order of sources (R5, R10). Only the emptiness test of the checked source changes, so a fallback to ranges or to the active row runs only when C is empty.
+  - Some guards ask a wider question: is the rule empty? A rule can hold only a decision under a closed parent while the view channel, `hiddenCheckedRowIds` and `allMatching` are all empty. Under `checkSubtree` these guards test the rule: the early returns of `_cancelSelection` (`store/create-store.ts:771`), `clearSelection` (`:1234`) and `setSelection(null)` (`:1245`), which today return before the reset, and the `selectAll` clear (`:1167`).
+  - The guards that ask "are rows remembered?" read the remembered rows through the seam: `forgetsRemembered` (`store/sync-props.ts:268`) and the server-data forget (`:639`).
 
 ### Why a mixed parent is not in C
 A mixed parent may hold a check of its own, but its box shows mixed. Deleting it while the box shows mixed would act on something the box does not show. On a server with foreign-key cascades, it would also delete the unchecked child with it. AG Grid and MUI also derive the parent's state from its children (from memory, not verified).
@@ -146,7 +148,7 @@ In `store/tree-checks.test.tsx` unless named otherwise:
 - `selectAllMatching` T vs K: "on an unpaged client tree with a closed parent under until-cleared it checks every root instead of returning needs-across-filters", and "on a paged client tree with filterMode=server and across-filters it returns needs-across-filters".
 - Header box, unpaged: "with no filter it sets all, and a later filter only hides rows".
 - `selectRow`: "a plain row number click on a closed parent checks its subtree and clears the other checks", and "Ctrl click on a checked parent unchecks its subtree".
-- `setSelection(null)` and Escape: "reset the rule, including decisions under closed parents".
+- `setSelection(null)`, `clearSelection` and Escape: "reset the rule, including decisions under closed parents", and "with only a child checked by `setRowChecked` under a closed parent, each one clears it" (the early returns, §1 "Is C empty?"). Ctrl+A: "selectAll clears a rule that holds only a decision under a closed parent".
 - Drop shown checks: "a paste over a checked tree keeps the remembered rows and drops the shown checks".
 - Caches: "useDataGridSelectedRows, SelectionState.rowIds and the menu targets change after a decision under a closed parent".
 - Cap: "a click that would pass MAX_HIDDEN_CHECKED_ROWS changes nothing and warns once".
@@ -500,7 +502,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   | R13 marker | 50 | 50 |
   | R14 `rowIds`, C emptiness test | 0 | 45 |
   | Gestures in `store/check-actions.ts` (+ `selectRow`, `setSelection(null)`, drop shown checks, paging header) | 90 | 140 |
-  | Cache keys and emptiness tests (`store/hooks.ts`, the rowIds cache, the delete gate, `store/hidden-checked-rows.ts`, `clipboard/use-grid-clipboard.ts`) | 0 | 35 |
+  | Cache keys and emptiness tests (`store/hooks.ts`, the rowIds cache, the delete gate, `store/hidden-checked-rows.ts`, `clipboard/use-grid-clipboard.ts`, the reset and remembered-row guards) | 0 | 35 |
   | Carry, rename and forget | 40 | 40 |
   | Prop strip | 15 | 15 |
   | **Total** | **≈ 0.5 KB** | **≈ 0.65 KB (645 B)** |
