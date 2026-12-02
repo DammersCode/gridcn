@@ -11,7 +11,7 @@ const root = resolve(".");
 const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
-// about 142 KB measured as first load (the lazy date calendar chunk is not part of it); the headroom of 1,000 B stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
+// 146,083 B measured as first load (the lazy date calendar chunk is not part of it); the headroom of about 1.9 KB stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
 const BUDGET_GZIP_BYTES = 144.5 * 1024;
 // loaded by a dynamic import, so it is a chunk of its own and not part of the first load the budget measures
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`];
@@ -68,7 +68,7 @@ async function plainGridBundle() {
   for (const path of firstLoad) for (const edge of outputs[path].imports) if (edge.kind === "import-statement" && outputs[edge.path]) firstLoad.add(edge.path);
   const lazySeparate = LAZY_CHUNKS.every((chunk) => [...firstLoad].every((path) => !(chunk in outputs[path].inputs)) && Object.values(outputs).some((output) => chunk in output.inputs));
   const code = Buffer.concat([...firstLoad].map((path) => result.outputFiles.find((file) => resolve(file.path) === resolve(path)).contents));
-  const bundled = [...firstLoad].flatMap((path) => Object.keys(outputs[path].inputs)).map((input) => resolve(root, input)).filter((file) => featureOf.has(file));
+  const bundled = Object.values(outputs).flatMap((output) => Object.keys(output.inputs)).map((input) => resolve(root, input)).filter((file) => featureOf.has(file));
   return { lazySeparate, raw: code.length, gzip: gzipSync(code, { level: 6 }).length, bundled: bundled.map((file) => `${rel(file)} (${featureOf.get(file)})`) };
 }
 
