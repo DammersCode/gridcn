@@ -76,7 +76,7 @@ export function OrdersGrid() {
 }
 ```
 
-The route reads `spec` and `columnIds` and answers `{ "total": 1234.5 }`: one value for each requested column id, computed over the whole result that `spec.filters` and `spec.searchText` select. The [query layer](/docs/data-modes/query-layer#values-and-totals) answers this body with `aggregates`. The band dims while the values load, go stale, or fail. See [Show the status](#status). Pass `status` to `useDataGridPinnedRows` to set the band status yourself.
+The route reads `spec` and `columnIds` and answers `{ "total": 1234.5 }`. That is one value for each requested column id, over the whole result that `spec.filters` and `spec.searchText` select. The [query layer](/docs/data-modes/query-layer#values-and-totals) answers this body with `aggregates`. The band dims while the values load, go stale, or fail. See [Show the status](#status). Pass `status` to `useDataGridPinnedRows` to set the band status yourself.
 
 ## Read the result yourself [#read-the-result]
 
