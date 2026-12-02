@@ -747,3 +747,14 @@ describe("multiSelect held Backspace", () => {
     expect(editorStatus()).not.toContain("Removed");
   });
 });
+
+describe("multiSelect create matches values too", () => {
+  it("a typed value whose label differs lists its choice, highlights it, and offers no Create", async () => {
+    const onCreateChoice = vi.fn(() => null);
+    await setup({ columns: withCreate(onCreateChoice, [{ value: "p1", label: "Performance" }, "Bug"]) });
+    await openEditor(2);
+    await userEvent.keyboard("P1");
+    expect(optionTexts()).toEqual(["Performance"]);
+    expect(combobox()!.getAttribute("aria-activedescendant")).toBe(option("Performance").id);
+  });
+});

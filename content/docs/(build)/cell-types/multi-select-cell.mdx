@@ -67,7 +67,7 @@ Press <kbd>Enter</kbd>, <kbd>F2</kbd>, or <kbd>Space</kbd>, or double-click the 
 
 | Key | Action |
 | --- | --- |
-| Type | Show the choices whose label holds the text, and highlight the first one. |
+| Type | Show the choices whose label holds the text or whose value is the text. Highlight the exact match, or else the first one. |
 | <kbd>ArrowDown</kbd>, <kbd>ArrowUp</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move the highlight. |
 | <kbd>Enter</kbd> on a highlighted choice | Check or uncheck the choice. Then clear the search and the highlight. |
 | <kbd>Enter</kbd> with no highlight | Save the list and move down one row. |
@@ -80,7 +80,7 @@ A click on a choice checks or unchecks it, and the editor stays open. A click ou
 
 ### Create a choice [#create]
 
-With `onCreateChoice`, search text that matches no label adds a "Create" option at the end of the list. <kbd>Enter</kbd> or a click calls your function. Return the new choice, or `null`. The editor checks the choice. Add it to `choices`, which your app owns:
+With `onCreateChoice`, search text that matches no label or value adds a "Create" option at the end of the list. <kbd>Enter</kbd> or a click calls your function. Return the new choice, or `null`. The editor checks the choice. Add it to `choices`, which your app owns:
 
 ```tsx
 const [choices, setChoices] = useState<MultiSelectChoice[]>(["Bug", "Docs"]);

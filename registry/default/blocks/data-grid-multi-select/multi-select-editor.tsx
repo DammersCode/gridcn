@@ -12,7 +12,8 @@ import { choicesOf, labelOf, readValues, resolveMultiSelectLabels, withChoices, 
 
 type Entry = { value: string; label: string; color?: string | undefined };
 
-const matching = (entries: readonly Entry[], needle: string) => (needle === "" ? entries : entries.filter((entry) => entry.label.toLowerCase().includes(needle)));
+const isExact = (entry: Entry, needle: string) => entry.label.toLowerCase() === needle || entry.value.toLowerCase() === needle;
+const matching = (entries: readonly Entry[], needle: string) => (needle === "" ? entries : entries.filter((entry) => entry.label.toLowerCase().includes(needle) || isExact(entry, needle)));
 
 const OPTION_CLASS =
   "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground data-active:bg-accent data-active:text-accent-foreground forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-[Highlight]";
@@ -58,7 +59,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   }, [editorOptions, opening]);
   const text = query.trim();
   const list = useMemo(() => matching(entries, text.toLowerCase()), [entries, text]);
-  const canCreate = options?.onCreateChoice !== undefined && text !== "" && !entries.some((entry) => entry.label.toLowerCase() === text.toLowerCase());
+  const canCreate = options?.onCreateChoice !== undefined && text !== "" && !entries.some((entry) => isExact(entry, text.toLowerCase()));
   const optionCount = list.length + (canCreate ? 1 : 0);
   const highlighted = active >= 0 && active < optionCount ? active : -1;
 
@@ -212,8 +213,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
               const needle = event.target.value.trim().toLowerCase();
               setQuery(event.target.value);
               setRemoved(null);
-              // an exact label in any letter case takes the highlight, so Enter never creates a twin
-              setActive(needle === "" ? -1 : Math.max(0, matching(entries, needle).findIndex((entry) => entry.label.toLowerCase() === needle)));
+              // an exact label or value in any letter case takes the highlight, so Enter never creates a twin
+              setActive(needle === "" ? -1 : Math.max(0, matching(entries, needle).findIndex((entry) => isExact(entry, needle))));
             }}
             onKeyDown={onKeyDown}
             role="combobox"

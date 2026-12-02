@@ -44,7 +44,7 @@ export default function DataGridMultiSelectDemo(): ReactNode {
           options: {
             choices,
             onCreateChoice: ({ text }) => {
-              setChoices((current) => [...current, text]);
+              setChoices((current) => (current.some((choice) => (typeof choice === "string" ? choice : choice.value) === text) ? current : [...current, text]));
               return text;
             },
           },
