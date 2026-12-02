@@ -6,7 +6,7 @@ const late = new Date("2024-09-30T00:00:00Z");
 
 describe("min and max over dates", () => {
   it("give the earliest and latest Date, skipping invalid dates and text", () => {
-    const values = [late, "2020-01-01", new Date("nope"), early, null];
+    const values = [late, "plain text", new Date("nope"), early, null];
     expect(aggregateValues("min", values)).toEqual(early);
     expect(aggregateValues("max", values)).toEqual(late);
   });
@@ -20,5 +20,18 @@ describe("min and max over dates", () => {
     expect(aggregateValues("max", [3, 9])).toBe(9);
     expect(aggregateValues("sum", [early, late])).toBeNull();
     expect(aggregateValues("min", [new Date("nope")])).toBeNull();
+  });
+});
+
+describe("min and max over ISO date text", () => {
+  it("give the earliest and latest text as written", () => {
+    const values = ["2024-09-30", "2024-01-05", "not a date", "2024-03-01T10:00:00Z", ""];
+    expect(aggregateValues("min", values)).toBe("2024-01-05");
+    expect(aggregateValues("max", values)).toBe("2024-09-30");
+  });
+
+  it("skip date text for sum and for plain numeric text", () => {
+    expect(aggregateValues("sum", ["2024-01-05"])).toBeNull();
+    expect(aggregateValues("max", ["12", "7"])).toBeNull();
   });
 });
