@@ -1,5 +1,4 @@
-import type { CompactSelection } from "../selection/compact-selection";
-import { forEachMember } from "../selection/compact-selection";
+import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { fullViewOf } from "./compute";
 import { treeFeatureOf } from "./feature-slots";
 import type { DataGridStoreState } from "./types";
@@ -61,5 +60,12 @@ export const rememberedRowIds = (s: Pick<DataGridStoreState, "hiddenCheckedRowId
 
 /** Under `checkSubtree` every kept row loses its check and the remembered rows keep theirs; `{}` otherwise. */
 export const dropShownChecks = (s: DataGridStoreState, before: DataGridStoreState): Partial<DataGridStoreState> => treeChecksOf(s)?.dropShown(s, before.treeChecks?.remembered) ?? {};
+
+/** Under `checkSubtree` without a cell range, the state with the checked set in tree order as its view and as its row channel, so copy, cut, and clear take collapsed rows too. */
+export function checkedRowsView<S extends Pick<DataGridStoreState, "treeChecks" | "selection" | "viewIndex">>(s: S): S {
+  const checked = s.treeChecks?.checked;
+  if (!checked?.length || s.selection.current) return s;
+  return { ...s, viewIndex: checked, selection: { ...s.selection, rows: CompactSelection.fromSingleSelection([0, checked.length]) } };
+}
 
 export const rememberedCount = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): number => s.treeChecks?.remembered.length ?? s.hiddenCheckedRowIds.size;

@@ -11,6 +11,7 @@ import { serializeCells } from "./serialize-cells";
 import { parseClipboard } from "./parse-clipboard";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type AnyColumnDef, type DataGridActions, type DataGridStoreState } from "../store";
 import { isColumnReadOnly } from "../store/compute";
+import { checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate, type BulkResolution } from "../validation/validate-batch";
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
@@ -721,7 +722,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
 
   const onCopy = useCallback(
     (event: ClipboardEvent, root: Element) => {
-      const s = storeApi.getState();
+      const s = checkedRowsView(storeApi.getState());
       if (s.editing || !ownsClipboardEvent(event, root)) return;
       const scope = resolveCopyScope(s);
       if (!scope) return;
@@ -733,7 +734,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
 
   const onCut = useCallback(
     (event: ClipboardEvent, root: Element) => {
-      const s = storeApi.getState();
+      const s = checkedRowsView(storeApi.getState());
       if (s.editing || !ownsClipboardEvent(event, root)) return;
       const scope = resolveCopyScope(s);
       if (!scope) return;

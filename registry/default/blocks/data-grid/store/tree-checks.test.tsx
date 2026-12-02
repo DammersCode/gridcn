@@ -6,6 +6,8 @@ import { allRowsSelectedState } from "./hooks";
 import { readSelectedRows } from "./selected-rows";
 import { deriveRowIds } from "./selection-state";
 import { getInternalActions } from "./internal-actions";
+import { checkedRowsView } from "./checked-rows";
+import { copyScopeCellIds, resolveCopyScope, serializeCopyScope } from "../clipboard/use-grid-clipboard";
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { InternalSyncProps } from "./types";
 import { rowIdAtViewRow } from "./view-rows";
@@ -351,5 +353,33 @@ describe("checkSubtree row actions", () => {
     dispatchGridAction({ action: "moveRowsDown", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
     expect(onRowActionSkipped).toHaveBeenCalledWith(expect.objectContaining({ action: "moveRows", reason: "view-ordered" }));
     expect(grid.state().data).toBe(before);
+  });
+});
+
+describe("checkSubtree copy, cut and clear", () => {
+  const copied = (grid: ReturnType<typeof make>) => {
+    const s = checkedRowsView(grid.state());
+    return serializeCopyScope(s, resolveCopyScope(s)!).map((cells) => cells[0]);
+  };
+
+  it("copy and cut of a checked closed parent cover its subtree", () => {
+    const grid = make();
+    grid.actions.setRowChecked("a", true);
+    expect(copied(grid)).toEqual(["Alpha", "Apple", "Axe", "Avocado"]);
+    const s = checkedRowsView(grid.state());
+    expect(copyScopeCellIds(s, resolveCopyScope(s)!).rowIds).toEqual(["a", "a1", "a1x", "a2"]);
+  });
+
+  it("clear contents of a checked closed parent clears the subtree", () => {
+    const grid = make();
+    grid.actions.setRowChecked("b", true);
+    grid.actions.deleteSelection();
+    expect((grid.state().data as Row[]).filter((row) => row.name === "").map((row) => row.id)).toEqual(["b", "b1"]);
+  });
+
+  it("copy with only a checked child under a closed mixed parent copies the child, not the active cell", () => {
+    const grid = make();
+    grid.actions.setRowChecked("a1x", true);
+    expect(copied(grid)).toEqual(["Axe"]);
   });
 });

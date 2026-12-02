@@ -490,6 +490,11 @@ export function useDataGridIsRowChannelSelected(viewRowIndex: number): boolean {
   return useDataGridStore((s) => s.selection.rows.hasIndex(viewRowIndex));
 }
 
+/** Whether the tree parent at this view row shows mixed under `checkSubtree`: some of its kept descendants are checked and some are not. */
+export function useDataGridIsRowMixed(viewRowIndex: number): boolean {
+  return useDataGridStore((s) => s.treeChecks?.view === s.viewIndex && s.treeChecks.mixed.hasIndex(viewRowIndex));
+}
+
 /** Whether the cell channel (active range/range stack) or the column channel covers at least one cell of this view row. The rows-channel-free half of the marker renderer's `isRowChannelSelected`/`isCellSelected` pair. */
 export function useDataGridIsRowCellSelected(viewRowIndex: number): boolean {
   return useDataGridStore((s) => s.selection.columns.length > 0 || isRowInRangeChannel(s.selection, viewRowIndex));

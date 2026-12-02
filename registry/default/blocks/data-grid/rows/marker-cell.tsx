@@ -17,6 +17,7 @@ import {
   useDataGridIsRowSelected,
   useDataGridLabels,
 } from "../store";
+import { useDataGridIsRowMixed } from "../store/hooks";
 import { RenderBoundary } from "./render-boundary";
 
 /** Props for {@link DataGridMarkerCell}. */
@@ -89,6 +90,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   const isSelected = useDataGridIsRowSelected(viewRowIndex);
   // the renderer gets the channels apart: row selection vs cell selection (see MarkerCellRenderCtx)
   const isRowChannelSelected = useDataGridIsRowChannelSelected(viewRowIndex);
+  const isMixed = useDataGridIsRowMixed(viewRowIndex);
   const isCellSelected = useDataGridIsRowCellSelected(viewRowIndex);
   const labels = useDataGridLabels();
 
@@ -133,9 +135,10 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             "after:inset-x-0",
             showGrip && "cursor-pointer",
             swapOnHover && "hidden group-hover:flex data-checked:flex",
-            isRowChannelSelected && "flex",
+            (isRowChannelSelected || isMixed) && "flex",
           )}
           checked={isRowChannelSelected}
+          indeterminate={isMixed}
           tabIndex={-1}
           onCheckedChange={(checked, details) => {
             // a pointer Shift press already extended the range in onCheckboxPointerDown

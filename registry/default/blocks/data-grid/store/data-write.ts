@@ -37,7 +37,7 @@ import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataInd
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
 import { parentIdOf } from "./feature-slots";
-import { dropShownChecks, rememberedRowIds } from "./checked-rows";
+import { checkedRowsView, dropShownChecks, rememberedRowIds } from "./checked-rows";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
@@ -1080,7 +1080,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     },
     _commitActivation: (coord, value) => commitValueAt(coord, value, true),
     deleteSelection() {
-      const s = get();
+      const s = checkedRowsView(get());
       if (s.readOnly || s.serverHeld) return;
       const rects = selectionRects(s.selection, s.viewIndex.length, s.visibleColumns.length);
       if (rects.length === 0) return;
