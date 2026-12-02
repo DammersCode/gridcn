@@ -337,7 +337,7 @@ export function mapExportRow<TData>(
     }
     const formatted = formatCell({ value, text: cellText, row, column, signal });
     if (isThenable<ExportCellValue>(formatted)) {
-      if (!pending) throw new TypeError("[data-grid-io] formatCell returned a promise; use exportGrid or buildXlsx, which await it");
+      if (!pending) throw new TypeError("[data-grid-io] formatCell returned a promise; use exportGrid, which awaits it");
       pending.push({ row: cells, index, value: formatted });
       cells[index] = null;
       continue;
