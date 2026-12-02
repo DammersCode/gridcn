@@ -133,10 +133,9 @@ describe("checkSubtree on a client tree", () => {
 
   it("Ctrl click on a checked parent unchecks its subtree", () => {
     const grid = make();
-    grid.actions.setRowChecked("c", true);
-    grid.actions.setRowChecked("a", true);
+    grid.actions.setAllRowsChecked(true);
     grid.actions.selectRow(0, { additive: true });
-    expect(grid.selected()).toEqual(["c"]);
+    expect(grid.selected()).toEqual(["b", "b1", "c"]);
   });
 
   it.each([
@@ -154,10 +153,10 @@ describe("checkSubtree on a client tree", () => {
   });
 
   it("the header box on page 2 of a paged (paginated) client tree checks page 2's roots with their collapsed subtrees and no row of page 1", () => {
-    const grid = make({ defaultPageSize: 2, defaultPage: 2, checkedRowsLifetime: "across-filters" });
-    expect(grid.view()).toEqual(["c"]);
+    const grid = make({ defaultPageSize: 1, defaultPage: 2, checkedRowsLifetime: "across-filters" });
+    expect(grid.view()).toEqual(["b"]);
     grid.actions.setAllRowsChecked(true);
-    expect(grid.selected()).toEqual(["c"]);
+    expect(grid.selected()).toEqual(["b", "b1"]);
   });
 
   it("the header box uncheck also clears the remembered rows of page 1 (guard)", () => {
@@ -182,7 +181,7 @@ describe("checkSubtree on a client tree", () => {
     expect(grid.selected()).toHaveLength(7);
   });
 
-  it("on a paged client tree with filterMode=server and across-filters selectAllMatching returns needs-across-filters", () => {
+  it("on a paged client tree with filterMode=server and across-filters selectAllMatching returns needs-across-filters (guard)", () => {
     const grid = make({ defaultPageSize: 2, filterMode: "server", checkedRowsLifetime: "across-filters" });
     expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "needs-across-filters" });
   });
