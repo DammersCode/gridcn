@@ -10,7 +10,9 @@ import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
-import type { DataGridDetailFeature, DataGridTreeFeature, DetailFeature, TreeFeature } from "./feature-slots";
+import type { DetailFeature, TreeFeature } from "./feature-slots";
+import type { DataGridFeatureProps } from "./feature-props";
+export type { DetailRenderCtx } from "./feature-props";
 import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
@@ -31,17 +33,6 @@ export type AutosizeMeasureContext = AutosizeFonts & {
   hasHeaderMenu: boolean;
   /** The consumer renders a per-column header-filter button (adds its fixed width allowance to columns with a set filter). */
   hasHeaderFilter: boolean;
-};
-
-/** The argument of `renderDetail`. */
-export type DetailRenderCtx<TData> = {
-  /** The data row that the detail row opens under. */
-  row: TData;
-  rowId: string;
-  /** The index of the data row in the sorted and filtered view. */
-  viewRowIndex: number;
-  /** Closes this detail row. */
-  close(): void;
 };
 
 /** Live props synced from the consumer's render into the store on every change, typed over the consumer's row shape. */
@@ -343,37 +334,6 @@ export type DataGridSyncProps<TData = unknown> = {
   groupLayout?: ServerGroupLayout | undefined;
   /** Fires after the user (or `toggleGroup`, `setExpanded`, `expandAll`, `collapseAll`, `expandToDepth`, `reveal`) changes the open groups. */
   onExpandedChange?: ((next: ExpandedState) => void) | undefined;
-  /**
-   * The id of the parent row of `row`; `null`, `undefined`, and `""` make it a root. Set, the view is a tree: a filter keeps the
-   * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Needs `tree`; ignored while `groupBy` is set.
-   */
-  getParentId?: ((row: TData, dataRowIndex: number) => string | null | undefined) | undefined;
-  /** The tree feature that `getParentId` and `treeColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. Read once at store creation. */
-  tree?: DataGridTreeFeature | undefined;
-  /**
-   * The height in px of a data row; tree rows use it too, while group rows and unloaded rows take `rowHeight`. The grid rounds each
-   * result to whole px and clamps it to [16, 10,000]; a result that is not a finite number >= 1 takes `rowHeight`. A new function
-   * re-reads every row only when the active row or one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
-   */
-  getRowHeight?: ((row: TData, dataRowIndex: number) => number) | undefined;
-  /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
-  treeColumn?: string | undefined;
-  /** The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. Read once at store creation. */
-  detail?: DataGridDetailFeature | undefined;
-  /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
-  detailHeight?: number | ((row: TData, dataRowIndex: number) => number) | undefined;
-  /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
-  hasDetail?: ((row: TData, dataRowIndex: number) => boolean) | undefined;
-  /** The column whose cells show the detail toggle. Default: the first visible column. */
-  detailToggleColumn?: string | undefined;
-  /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. An id whose row is not loaded stays and opens with the row. A toggle applies at once and emits. */
-  detailExpanded?: ExpandedState | undefined;
-  /** Seeds the open detail rows once at store creation. A function runs once on the client after mount. Default: every detail row closed. */
-  defaultDetailExpanded?: ExpandedState | (() => ExpandedState | null | undefined) | undefined;
-  /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
-  onDetailExpandedChange?: ((next: ExpandedState) => void) | undefined;
-  /** Renders the content of an open detail row. The detail toggle and the detail rows show only while it is set; without it an open row takes no detail height. A new function re-renders every open detail row. */
-  renderDetail?: ((ctx: DetailRenderCtx<TData>) => ReactNode) | undefined;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
   filterState?: FilterNode[] | undefined;
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */
@@ -535,7 +495,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * itself (drag release/autosize) — pair with `onColumnLayoutChange` if you need that too.
    */
   onColumnResizing?: ((ctx: { columnId: string; width: number }) => void) | undefined;
-};
+} & DataGridFeatureProps<TData>;
 
 /**
  * Second argument to `onSelectionChange`. `getValues()` reads the CURRENT `next.range` only — a
