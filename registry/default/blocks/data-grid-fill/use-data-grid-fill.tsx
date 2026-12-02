@@ -27,6 +27,9 @@ export type UseDataGridFillResult = {
  * available inside `DataGridRoot`'s own subtree, a level below where `plugins` is wired, on
  * `DataGridProvider`) both read/write that local store, which is what bridges the two ends.
  */
+const selectedRange = (ctx: { api: { store: { getState: () => { selection: { current: { range: { width: number; height: number } } | null } } } } }) =>
+  ctx.api.store.getState().selection.current?.range ?? { width: 0, height: 0 };
+
 export function useDataGridFill(options: UseDataGridFillOptions = {}): UseDataGridFillResult {
   const [fillStore] = useState(() => createFillStore(options));
 
@@ -39,13 +42,13 @@ export function useDataGridFill(options: UseDataGridFillOptions = {}): UseDataGr
       Mount: createFillMount(fillStore),
       commands: {
         fillDown: {
-          when: () => fillStore.getState().options.disabled !== true,
+          when: (ctx) => fillStore.getState().options.disabled !== true && !ctx.readOnly && selectedRange(ctx).height > 1,
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillDown?.();
           },
         },
         fillRight: {
-          when: () => fillStore.getState().options.disabled !== true,
+          when: (ctx) => fillStore.getState().options.disabled !== true && !ctx.readOnly && selectedRange(ctx).width > 1,
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillRight?.();
           },
