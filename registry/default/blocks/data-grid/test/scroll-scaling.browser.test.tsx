@@ -57,7 +57,7 @@ function PinnedGrid({ rows }: { rows: Row[] }) {
   return <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} plugins={[plugin]} className="h-100 w-200" />;
 }
 
-function view(count: number, props: { enableScrollScaling?: boolean; api?: { current: DataGridApi<Row> | null }; detail?: boolean } = {}) {
+function view(count: number, props: { enableScrollScaling?: boolean; api?: { current: DataGridApi<Row> | null }; detail?: boolean; reorder?: boolean } = {}) {
   return (
     <div style={{ height: 400, width: 800 }}>
       <DataGrid
@@ -67,6 +67,7 @@ function view(count: number, props: { enableScrollScaling?: boolean; api?: { cur
         getRowId={(r) => r.id}
         className="h-100 w-200"
         enableScrollScaling={props.enableScrollScaling}
+        rowMarkers={props.reorder ? "reorder" : undefined}
         {...(props.detail && { detail: detailRows, detailHeight: 120, renderDetail: () => null })}
       />
     </div>
@@ -211,6 +212,52 @@ describe("scroll scaling above 15,000,000 px", () => {
   it("keeps the uncapped scroll range with enableScrollScaling={false}", async () => {
     await mount(1_000_000, { enableScrollScaling: false });
     expect(gridElement().scrollHeight).toBeGreaterThan(CAP_PX);
+  });
+
+  it("autoscrolls a row reorder drag by content px, not by scaled px", async () => {
+    await mount(1_000_000, { reorder: true });
+    const grid = gridElement();
+    grid.scrollTop = Math.round((grid.scrollHeight - grid.clientHeight) * 0.5);
+    await quiet();
+    const start = firstVisibleRow() + 1;
+    const handle = rowAt(start).querySelector<HTMLElement>("[data-grid-reorder-handle]")!;
+    const rect = handle.getBoundingClientRect();
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: rect.left + 2, clientY: rect.top + rect.height / 2 }));
+    const before = firstVisibleRow();
+    const frames = 20;
+    for (let i = 0; i < frames; i++) {
+      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: rect.left + 2, clientY: grid.getBoundingClientRect().bottom - 4 }));
+      await frame();
+    }
+    document.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }));
+    await quiet();
+    expect(firstVisibleRow() - before).toBeGreaterThan(0);
+    expect(firstVisibleRow() - before).toBeLessThanOrEqual(Math.ceil((frames * 16) / 36) + 1);
+  });
+
+  it("reads scrollHeight once and writes the canvas offset at most once per scroll tick while scaled", async () => {
+    await mount(1_000_000);
+    const grid = gridElement();
+    grid.scrollTop = Math.round((grid.scrollHeight - grid.clientHeight) * 0.4);
+    await quiet();
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollHeight")!;
+    let reads = 0;
+    Object.defineProperty(grid, "scrollHeight", { configurable: true, get: () => (window.event?.type === "scroll" && reads++, descriptor.get!.call(grid)) });
+    const canvas = document.querySelector("[data-grid-rows-canvas]")!;
+    let writes = 0;
+    const observer = new MutationObserver((records) => (writes += records.length));
+    observer.observe(canvas, { attributes: true, attributeFilter: ["style"] });
+    let ticks = 0;
+    const onScroll = () => ticks++;
+    grid.addEventListener("scroll", onScroll);
+    await userEvent.wheel(grid, { delta: { y: 100 }, times: 3 });
+    await frame();
+    grid.removeEventListener("scroll", onScroll);
+    observer.disconnect();
+    delete (grid as { scrollHeight?: number }).scrollHeight;
+    expect(ticks).toBeGreaterThan(0);
+    expect(reads).toBeLessThanOrEqual(ticks);
+    expect(writes).toBeLessThanOrEqual(ticks);
   });
 
   it("autoscrolls a range drag by content px, not by scaled px", async () => {
