@@ -10,7 +10,7 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 | Part | What it adds to the bundle | When it loads |
 | --- | --- | --- |
-| Core (`data-grid`) | About 555 KiB minified, 190 KiB gzip, with React left out. See [Core](#core). | With the grid |
+| Core (`data-grid`) | About 618 KiB minified, 215 KiB gzip, with React left out. See [Core](#core). | With the grid |
 | `data-grid-io` | `papaparse` for CSV import. The xlsx reader and writer of `hucre`. | `papaparse` on the first CSV or TSV import. `hucre` on the first xlsx or xls file. See [Parts that load on first use](#lazy-parts). |
 | `data-grid-toolbar`, `data-grid-sort-list` | `@dnd-kit/dom` and `@dnd-kit/react` for drag to reorder | After the filter menu or the sort button mounts. See [Parts that load on first use](#lazy-parts). |
 | `data-grid-url-state` | `nuqs` | With the URL state hooks |
@@ -20,11 +20,11 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 ## Core [#core]
 
-A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 555 KiB, or 190 KiB gzip (1 KiB is 1,024 bytes). The size counts the entry chunk and its shared chunk, and leaves out the date picker chunk and the `select` editor chunk. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
+A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 618 KiB, or 215 KiB gzip (1 KiB is 1,024 bytes). The size counts the entry chunk and its shared chunk, and leaves out the date picker chunk and the `select` editor chunk. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
 
 | Share | Minified size (KiB) |
 | --- | --- |
-| gridcn code | 326 |
+| gridcn code | 420 |
 | `@base-ui/react` | 156 |
 | `cn` | 25 |
 
