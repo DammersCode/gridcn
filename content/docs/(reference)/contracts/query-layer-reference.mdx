@@ -168,7 +168,7 @@ export const POST = (req: Request) =>
   });
 ```
 
-`onError` receives a `GridRequestErrorContext`: the `request`, the answer's `status` and `code`, and the thrown `error`, `undefined` for 413. It does not run for an aborted request. The answer waits for a returned promise and does not change. A throw of the hook is logged. With `onError`, `handleGridRequest` does not log a 500 itself. A direct call of a query method in a server action does not pass through `handleGridRequest`, so `onError` does not see it.
+`onError` receives a `GridRequestErrorContext`: the `request`, the answer's `status` and `code`, and the thrown `error`, `undefined` for 413. It does not run for an aborted request. The answer waits for a returned promise and does not change. A throw of the hook is logged. With `onError`, `handleGridRequest` logs no 500 and no development warning. A direct call of a query method skips `handleGridRequest`, so `onError` misses it.
 
 ## Client differences [#client-differences]
 

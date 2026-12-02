@@ -261,7 +261,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   const keyTextAlias = keyTextAliases(columns);
   // `required` refuses blank writes and promises no NOT NULL, so only the primary key drops the NULL branch.
   const nonNull = (column: PlanColumn): boolean => column.primaryKey;
-  if (process.env.NODE_ENV !== "production" && !map.visible.some((column) => column.searchable)) {
+  if (typeof process !== "undefined" && process.env.NODE_ENV !== "production" && !map.visible.some((column) => column.searchable)) {
     console.warn("gridcn query layer: no column sets `searchable`, so quick search matches every row.");
   }
   const internal = new WeakMap<object, RowsPlan>();

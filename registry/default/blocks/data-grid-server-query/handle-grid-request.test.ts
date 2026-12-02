@@ -208,4 +208,24 @@ describe("handleGridRequest refusals", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it("answers a refusal where there is no process global", async () => {
+    vi.stubGlobal("process", undefined);
+    try {
+      const refuse = async () => { throw new QueryError("unknown-column", ["spec"]); };
+      expect((await handleGridRequest(new Request("http://x/", { method: "POST", body: "{}" }), refuse)).status).toBe(400);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("warns again for the same code at another path", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const refuse = (path: string) => async () => { throw new QueryError("invalid-value", [path]); };
+    const req = () => new Request("http://x/", { method: "POST", body: "{}" });
+    await handleGridRequest(req(), refuse("a"));
+    await handleGridRequest(req(), refuse("b"));
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
 });
