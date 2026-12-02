@@ -157,6 +157,22 @@ describe("onCellKeyDown", () => {
     });
   });
 
+  it("reports no action for keys the cell's controls take: Enter into a control, Escape and Tab inside one", () => {
+    const hook = vi.fn();
+    const columns = [{ ...base[0]!, readOnly: true, renderCell: () => (<><button type="button">One</button><button type="button">Two</button></>) }, base[1]!];
+    const grid = mount({ columns, onCellKeyDown: hook });
+    grid.at(0);
+    const cell = screen.getAllByRole("button", { name: "One" })[0]!.closest<HTMLElement>('[role="gridcell"]')!;
+    act(() => cell.focus());
+    grid.press({ key: "Enter" }, cell);
+    expect(document.activeElement?.textContent).toBe("One");
+    grid.press({ key: "Tab" }, document.activeElement!);
+    expect(document.activeElement?.textContent).toBe("Two");
+    grid.press({ key: "Escape" }, document.activeElement!);
+    expect(document.activeElement).toBe(cell);
+    expect(hook.mock.calls.map(([ctx]) => [ctx.event.key, ctx.action])).toEqual([["Enter", null], ["Tab", null], ["Escape", null]]);
+  });
+
   it("reports a rejection of an async hook once per grid and column", async () => {
     const report = vi.fn();
     vi.stubGlobal("reportError", report);

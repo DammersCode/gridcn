@@ -4,7 +4,7 @@ import type { CellRef, ColumnDef, DataGridApi, GridAction } from "../types";
 export type DataGridKeyDownCtx<TData = unknown> = {
   /** The keydown event. */
   event: KeyboardEvent;
-  /** The action the grid runs for the key, after the RTL arrow swap and the Enter and Space translations; `null` when it runs none. */
+  /** The action the grid runs for the key, after the RTL arrow swap and the Enter and Space translations; `null` when it runs none, as for a key that only moves the focus into, out of, or among the controls of a cell. */
   action: GridAction | null;
   /** The active cell, or `null` for a key on a header or without an active cell. */
   cell: CellRef | null;

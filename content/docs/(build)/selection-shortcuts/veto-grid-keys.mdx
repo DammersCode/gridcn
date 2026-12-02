@@ -46,7 +46,7 @@ The hook has the type `OnCellKeyDown<TData>`, and its ctx has the type `DataGrid
 | Field | Holds |
 | --- | --- |
 | `event` | The keydown event. |
-| `action` | The action the grid runs for the key, or `null`. Under right-to-left layout, <kbd>→</kbd> reads `moveLeft`. A printable key reads `typeToReplace`. |
+| `action` | The action the grid runs for the key, or `null`, also for a key that moves the focus among the controls of a cell. Under right-to-left layout, <kbd>→</kbd> reads `moveLeft`. A printable key reads `typeToReplace`. |
 | `cell` | The active cell as a `CellRef`, or `null` for a key on a header. |
 | `column` | The column of the focused header, else of the active cell. |
 | `row` | The data row of the active cell, or `undefined`. |

@@ -41,10 +41,10 @@ function focusFirst(candidates: readonly HTMLElement[]): boolean {
   return false;
 }
 
-/** APG grid: Enter or F2 on a focused cell with no edit of its own moves the focus to the cell's first control; true when it did. */
-function enterCellControl(key: string, state: DataGridStoreState, cell: HTMLElement | null | undefined, target: HTMLElement | null): boolean {
-  if ((key !== "Enter" && key !== "F2") || state.commands?.["edit"] || !cell || target !== cell || !state.activeCell) return false;
-  return !cellTakesEnter(state, state.activeCell) && focusFirst(cellControls(cell));
+/** APG grid: the controls that Enter or F2 on a focused cell with no edit of its own moves the focus into; none when the key edits. */
+function cellControlsToEnter(key: string, state: DataGridStoreState, cell: HTMLElement | null | undefined, target: HTMLElement | null): HTMLElement[] {
+  if ((key !== "Enter" && key !== "F2") || state.commands?.["edit"] || !cell || target !== cell || !state.activeCell || cellTakesEnter(state, state.activeCell)) return [];
+  return cellControls(cell);
 }
 
 /** Runs the column's `onCellKeyDown`, then the grid's; true when one returns `false`. */
@@ -151,8 +151,6 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           matched === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === " ") && keymap.toggleDetail?.length && offersDetailOnActivate(state) && getInternalActions(storeApi)._detailAt(state.activeCell!.row) !== null;
         action = detailOnActivate ? "toggleDetail" : matched;
       }
-      if (keyDownVetoed(storeApi, event.nativeEvent, action, headerColumnId, warnOnce)) return;
-
       const cell = target?.closest<HTMLElement>('[role="gridcell"]');
       const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
       // An editor that ended its session in its own handler leaves the cell's data-editing on until the next render.
@@ -163,23 +161,23 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       // The innermost entry that holds the target, so a focused child of a data-grid-control wrapper counts.
       const index = target ? controls.findLastIndex((control) => control.contains(target)) : -1;
       // APG grid: in a cell's control, Escape returns the focus to the cell and Tab moves among the cell's controls.
-      if (cell && target && index !== -1 && target.closest(gridAttrSelector("cellEditor")) === null) {
-        const bound = matchKeymap(keymapEvent, keymap, isMacRef.current);
-        if (event.key === "Escape" && target.getAttribute("aria-expanded") !== "true" && (bound === null || (bound === "cancel" && !commands?.["cancel"]))) {
-          event.preventDefault();
-          cell.focus({ preventScroll: true });
-          return;
-        }
-        if (event.key === "Tab" && bound === null && focusFirst(event.shiftKey ? controls.slice(0, index).reverse() : controls.slice(index + 1))) {
-          event.preventDefault();
-          if (state.activeCell) scrollActiveCellIntoView(state.activeCell);
-          return;
-        }
-      }
+      const inControl = cell && target && index !== -1 && target.closest(gridAttrSelector("cellEditor")) === null;
+      const bound = inControl ? matchKeymap(keymapEvent, keymap, isMacRef.current) : null;
+      const escapeToCell = inControl && event.key === "Escape" && target.getAttribute("aria-expanded") !== "true" && (bound === null || (bound === "cancel" && !commands?.["cancel"]));
+      const tabTargets = inControl && event.key === "Tab" && bound === null ? (event.shiftKey ? controls.slice(0, index).reverse() : controls.slice(index + 1)) : [];
+      const enterTargets = !inEditor && action === "edit" ? cellControlsToEnter(keymapEvent.key, state, cell, target) : [];
+      // the hook sees no action for a key that only moves the focus among a cell's controls
+      const handledByControls = escapeToCell || tabTargets.length > 0 || enterTargets.length > 0;
+      if (keyDownVetoed(storeApi, event.nativeEvent, handledByControls ? null : action, headerColumnId, warnOnce)) return;
 
-      if (!inEditor && action === "edit" && state.activeCell && enterCellControl(keymapEvent.key, state, cell, target)) {
+      if (escapeToCell) {
         event.preventDefault();
-        scrollActiveCellIntoView(state.activeCell);
+        cell!.focus({ preventScroll: true });
+        return;
+      }
+      if (focusFirst(tabTargets.length > 0 ? tabTargets : enterTargets)) {
+        event.preventDefault();
+        if (state.activeCell) scrollActiveCellIntoView(state.activeCell);
         return;
       }
       if (action) dispatch(action);
