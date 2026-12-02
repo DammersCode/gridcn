@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDataGridApi, useDataGridScrollToCellAt } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, viewEntryAt } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { reportCallbackError, viewEntryAt } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useStashedPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { matchPast, nextHoleRow, type WalkDirection } from "./result-walk";
 
@@ -40,10 +40,17 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
   }, []);
 
   const request = useCallback(
-    (wait: Wait) => {
+    (wait: Wait): boolean => {
       waitRef.current = wait;
-      if (wait.hole >= 0) scrollToCell({ col: 0, row: wait.hole });
-      else callIsolated("onPageChange threw:", () => pagerRef.current?.onPageChange(wait.page));
+      try {
+        if (wait.hole >= 0) scrollToCell({ col: 0, row: wait.hole });
+        else pagerRef.current?.onPageChange(wait.page);
+      } catch (error) {
+        waitRef.current = null;
+        reportCallbackError("onPageChange threw:", error);
+        return false;
+      }
+      return true;
     },
     [scrollToCell],
   );
@@ -64,12 +71,12 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
       const next = wait.page + wait.direction;
       const reachable = next >= 1 && next <= (pagerRef.current?.pageCount ?? 0);
       if (!reachable) return cancel();
-      request({ ...wait, page: next, data: s.data });
+      if (!request({ ...wait, page: next, data: s.data })) cancel();
       return;
     }
     const hole = nextHoleRow(s, wait.hole, wait.direction);
     if (hole === -1) return cancel();
-    request({ ...wait, hole });
+    if (!request({ ...wait, hole })) cancel();
   }, [api, cancel, request]);
 
   const step = useCallback(
@@ -92,7 +99,7 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
         if (hole === -1) return false;
         wait = { direction, origin, hole, page: 0, data: s.data };
       }
-      request(wait);
+      if (!request(wait)) return false;
       setBusy(true);
       const unsubscribe = api.store.subscribe(check);
       const timer = setTimeout(cancel, WAIT_LIMIT_MS);

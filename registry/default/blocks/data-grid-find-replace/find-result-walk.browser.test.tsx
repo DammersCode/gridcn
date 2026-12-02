@@ -86,17 +86,22 @@ describe("find over a paged server result", () => {
     vi.stubGlobal("reportError", reportError);
     const boom = new Error("router push failed");
     const onPageChange = vi.fn(() => { throw boom; });
-    await render(<PagedServer onPageChange={onPageChange} />);
-    await expect.element(page.getByRole("gridcell").first()).toBeInTheDocument();
-    await page.getByRole("gridcell").first().click();
-    await userEvent.keyboard("{Control>}f{/Control}");
-    const find = page.getByRole("textbox", { name: "Find" });
-    await userEvent.keyboard("Name 5");
-    await userEvent.keyboard("{Enter}");
-    await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => expect(onPageChange).toHaveBeenCalledWith(2));
-    expect(reportError).toHaveBeenCalledWith(boom);
-    await expect.element(find).toHaveFocus();
-    vi.unstubAllGlobals();
+    try {
+      await render(<PagedServer onPageChange={onPageChange} />);
+      await expect.element(page.getByRole("gridcell").first()).toBeInTheDocument();
+      await page.getByRole("gridcell").first().click();
+      await userEvent.keyboard("{Control>}f{/Control}");
+      const find = page.getByRole("textbox", { name: "Find" });
+      await userEvent.keyboard("Name 5");
+      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(onPageChange).toHaveBeenCalledWith(2));
+      expect(reportError).toHaveBeenCalledWith(boom);
+      await expect.element(find).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(onPageChange).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
