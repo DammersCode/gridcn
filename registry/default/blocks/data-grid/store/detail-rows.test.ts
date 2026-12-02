@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExpandedState } from "../group-types";
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { ColumnDef } from "../types";
-import { BROWSER_HEIGHT_CAP_PX, dataHeightOf } from "../virtualization/row-geometry";
+import { dataHeightOf } from "../virtualization/row-geometry";
 import { createDataGridStore } from "./create-store";
 import { DEFAULT_DETAIL_HEIGHT_PX, takeDetailFocusRequest } from "./detail-rows";
 import { EXPANDED } from "./group-state";
@@ -348,14 +348,6 @@ describe("detail rows in the store", () => {
     const grid = makeStore({ getRowHeight: (row: Row) => 20 + row.n * 10, detailHeight: 100, defaultDetailExpanded: open("r0") });
     const g = grid.state().rowGeometry;
     expect([g.heightOf(0), dataHeightOf(g, 0), g.heightOf(1)]).toEqual([120, 20, 30]);
-  });
-
-  it("warns once when all open detail rows pass the browser height cap", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const count = Math.ceil(BROWSER_HEIGHT_CAP_PX / 10_000) + 1;
-    const grid = makeStore({ defaultData: makeRows(count), detailHeight: 10_000, defaultDetailExpanded: EXPANDED });
-    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("open detail rows, which is above the browser height limit"))).toHaveLength(1);
   });
 
   it("reads the detail row a view row can open for the toggle UI", () => {

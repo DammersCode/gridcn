@@ -85,11 +85,11 @@ describe("browser height limit warning", () => {
     expect(heightWarnings(warn)).toHaveLength(0);
   });
 
-  it("logs exactly one height warning for variable heights over the limit", () => {
+  it("logs exactly one height warning for variable heights over the limit with enableScrollScaling={false}", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(
       <DataGrid defaultData={makeRows(300_000)} columns={columns} getRowId={(row) => row.id} getRowHeight={() => 90}>
-        <DataGridRoot>
+        <DataGridRoot enableScrollScaling={false}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

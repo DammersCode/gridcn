@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { bestMs, budget } from "../test/perf-budget.test-helper";
-import { BROWSER_HEIGHT_CAP_PX, variableGeometry } from "../virtualization/row-geometry";
+import { variableGeometry } from "../virtualization/row-geometry";
 import { createDataGridStore } from "./create-store";
 import { EXPANDED } from "./group-state";
 import { getInternalActions } from "./internal-actions";
@@ -184,14 +184,6 @@ describe("row geometry with getRowHeight", () => {
     const grid = makeStore({ getRowHeight: (row: Row) => [1, 20.6, 1e9, 40, 40, 40][row.n]! });
     const g = grid.state().rowGeometry;
     expect([g.heightOf(0), g.heightOf(1), g.heightOf(2)]).toEqual([MIN_VARIABLE_ROW_HEIGHT_PX, 21, 10_000]);
-  });
-
-  it("warns once when the rows pass the browser height cap", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const count = Math.ceil(BROWSER_HEIGHT_CAP_PX / 10_000) + 1;
-    const grid = makeStore({ defaultData: makeRows(count), getRowHeight: () => 10_000 });
-    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("unreachable by scrolling. Show fewer rows, return smaller heights, or open fewer detail rows."))).toHaveLength(1);
   });
 });
 
