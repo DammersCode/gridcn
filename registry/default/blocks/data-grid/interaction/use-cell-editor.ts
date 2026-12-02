@@ -129,7 +129,7 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
  * `rejectionCount`, never off a plain `pending` clear), Enter (commit, move down) / Escape
  * (cancel) / blur (commit in place) handling that skips IME composition, and the column label,
  * pending state (`aria-busy`), and `dir="auto"` attributes. Spread the returned bindings onto
- * your input and pass its ref — see the worked example on the custom-cell-types page.
+ * your input and pass its ref — see the worked example on the write-cell-type page (/docs/recipes-custom-code/write-cell-type).
  */
 export function useCellEditor<TValue>(props: CellEditorProps<unknown, TValue>, codec: CellEditorCodec<TValue>) {
   return useCellEditorDraft(props, codec).bindings;

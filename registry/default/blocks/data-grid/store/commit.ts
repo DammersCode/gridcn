@@ -45,7 +45,7 @@ export function checkUnresolvableColumnTypes(
     const key = `${column.id}:${column.type}`;
     if (warned.has(key)) continue;
     warned.add(key);
-    warnDev(`column "${column.id}" has type "${column.type}" which resolves to nothing in the cellTypes registry (a typo, or a null entry removed it); it renders as text and its edits, pastes, and deletes are dropped`);
+    warnDev(`column "${column.id}" has type "${column.type}" which resolves to nothing in the cellTypes registry (registered: ${Object.keys(registry).join(", ")}). Check the spelling, pass an add-on type in the cellTypes prop (for example cellTypes={{ multiSelect: multiSelectCellType }}), and note that a null entry removes a type; it renders as text and its edits, pastes, and deletes are dropped`);
   }
 }
 

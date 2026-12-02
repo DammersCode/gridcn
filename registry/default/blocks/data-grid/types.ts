@@ -322,7 +322,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   Editor: FC<CellEditorProps<TData, TValue, TOptions>>;
   /** Serialize for clipboard/export; quick search uses it when the type declares no `toSearchText`. Filter never uses it — it matches the raw value. */
   toText(value: TValue, options?: TOptions): string;
-  /** Optional display-only rendering (e.g. locale-formatted dates); the cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
+  /** Optional display-only rendering (e.g. locale-formatted dates); the grid calls it without `this`, so do not use `this` in it or in `toText`. The cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
   toDisplayText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * For a cell that shows `ChoiceChip`s on one line: the labels of its chips and, when the cell hides values, the widest `+N` text it can
@@ -667,14 +667,17 @@ export interface GridCellTypes {
   number: {
     value: number | null;
     options: {
+      /** The smallest value; a typed, pasted, or filled number below it is clamped to it. */
       min?: number | undefined;
+      /** The largest value; a typed, pasted, or filled number above it is clamped to it. */
       max?: number | undefined;
       /** Step applied by ArrowUp/ArrowDown in the editor; default 1. With `decimals`, the step is at least `10 ** -decimals`. */
       step?: number | undefined;
+      /** Fraction digits kept; the value rounds to them in the editor and on paste. */
       decimals?: number | undefined;
       /** Locale format of the shown value (currency, percent, compact); `toText`, copy, and export write the raw value. The grid reads one object once: pass a new object to change the format, never mutate it. */
       format?: Intl.NumberFormatOptions | undefined;
-      /** Language of `format`; alone it implies `format: {}` (digits grouped by it). Pasted and imported text reads in its group and decimal symbols first; the editor reads the plain number first. Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
+      /** Language of `format`; alone it implies `format: {}` (digits grouped by it). Pasted and imported text reads in its group and decimal symbols first; the editor reads the plain number first. Default: the grid `locale` where `format` is set, else `"en-US"`; an explicit default keeps SSR and client HTML identical. */
       locale?: string | undefined;
       /** The editor shows and reads the value in percent units: 0.25 edits as 25, and a typed 25 stores 0.25. `step` counts percentage points. Paste, fill, import, and copy keep the stored units. Use it with `format: { style: "percent" }`. Default `false`. */
       editAsPercent?: boolean | undefined;
@@ -703,7 +706,7 @@ export interface GridCellTypes {
   };
   date: {
     value: string | null;
-    /** `locale` sets the language of `displayFormat`; alone it implies `displayFormat: { dateStyle: "medium" }`. Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
+    /** `locale` sets the language of `displayFormat`; alone it implies `displayFormat: { dateStyle: "medium" }`. Default: the grid `locale` where `displayFormat` is set, else `"en-US"`; an explicit default keeps SSR and client HTML identical. */
     options: {
       /** The first day the cell accepts, as `yyyy-mm-dd`; `max`, the last one, has the same form. */
       min?: string | undefined;
@@ -727,6 +730,7 @@ export interface GridCellTypes {
     options: {
       /** The editor textarea's `maxLength`; default 100,000. Editor, paste, fill, and import all enforce it. */
       maxLength?: number | undefined;
+      /** Text the empty editor shows. */
       placeholder?: string | undefined;
     };
   };

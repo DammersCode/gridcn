@@ -53,7 +53,7 @@ export function Tickets({ tickets }: { tickets: Ticket[] }) {
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `choices` | `readonly (string \| { value: string; label: string; color?: string })[]` | required | The choices of the column. A string is its own value and label. `color` is any CSS color, such as `var(--chart-1)`, and tints the chip of the choice. |
-| `maxChips` | `number` | no limit | The most chips that a cell shows, also in a wide column. A cell renders at most 20. A value that is not a whole number of `0` or more counts as no limit. |
+| `maxChips` | `number` | 20 | The most chips that a cell shows, also in a wide column. A cell renders at most 20. A value that is not a whole number of `0` or more counts as no limit. |
 | `labels` | `Partial<MultiSelectLabels>` | English | The text of the editor and of the `+N` indicator. Each field that you leave out stays English. |
 
 The grid caches its lookups for each `choices` array. Pass a new array to change the choices, and never change the array in place.

@@ -12,7 +12,7 @@ A custom cell type is a bigger decision than a column option. This page explains
 
 A cell type is one object. `Cell` renders a value, and `Editor` edits it. The methods `toText`, `fromText`, `clearValue`, and `isEmpty` form the value pipeline. Clipboard, fill, delete, search, import, and export read through it. Sort uses `compare` and filter matches the raw value.
 
-The optional members tell the grid more: `compare`, `toDisplayText`, `toSearchText`, `align`, `numeric`, `validate`, `activate`, `href`, and `filter`. The grid reads these members from the type and not from the type name.
+The optional members tell the grid more: `compare`, `toDisplayText`, `toSearchText`, `align`, `numeric`, `validate`, `activate`, `href`, and `filter`. The grid reads these members from the type and not from the type name. The one exception is the default filter operators and value input, which follow the name `number` or `date`. A custom numeric type declares `filter`.
 
 One generic implementation of each feature runs against this contract for every type. A bug in `fromText` therefore reaches every consumer of the type. [CellType contract](/docs/contracts/cell-type-contract) lists each member.
 

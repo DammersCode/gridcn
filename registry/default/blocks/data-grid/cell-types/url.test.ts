@@ -10,6 +10,7 @@ describe("url cell type", () => {
   it("fromText trims and clearValue clears to null", () => {
     expect(urlCellType.fromText("  https://example.com/a ")).toBe("https://example.com/a");
     expect(urlCellType.clearValue()).toBeNull();
+    expect(urlCellType.fromText("  ")).toBeNull();
   });
 
   it("href resolves the stored URL through the allow-list", () => {

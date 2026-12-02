@@ -52,6 +52,11 @@ describe("dev-mode guardrails", () => {
       </DataGridProvider>,
     );
 
+    const message = String(warn.mock.calls.find((c) => String(c[0]).includes('type "bogus"'))?.[0]);
+    expect(message).toContain("cellTypes");
+    expect(message).toContain("multiSelectCellType");
+    expect(message).toContain("registered: ");
+    expect(message).toContain("number");
     // once per instance (per bad column id + type), not per render
     expect(warn.mock.calls.filter((c) => String(c[0]).includes('type "bogus"')).length).toBe(1);
     warn.mockRestore();
