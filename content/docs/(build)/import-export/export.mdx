@@ -95,7 +95,7 @@ A cell that starts with a formula character, listed in the warning below, gets a
 
 ## Write an XLSX file
 
-An XLSX file holds one compressed sheet of at most 1,048,576 rows. A `number` column writes number cells. A `date` column writes date cells, and a `checkbox` column writes boolean cells. Excel can sum and sort them. Every other cell is a text cell with its `toText` string. A string never runs as a formula there. To write other typed cells, or to write a built-in column as text, return the value from [`formatCell`](/docs/import-export/shape-export-file#cell-values).
+An XLSX file holds one compressed sheet of at most 1,048,576 rows. A `number`, `date`, or `checkbox` column writes number, date, or boolean cells, which Excel can sum and sort. Every other cell is a text cell with its `toText` string. A string never runs as a formula there. To write other typed cells, or to write a built-in column as text, return the value from [`formatCell`](/docs/import-export/shape-export-file#cell-values).
 
 `sheetName` names the sheet (`Sheet1` by default). An export rejects a name that Excel does not allow:
 
@@ -126,7 +126,7 @@ export function useUploadWorkbook() {
 
 ## Print
 
-`printGrid(state, options)` fills a hidden frame with a plain table of the rows and opens the browser print dialog. It returns a promise of `{ rowCount, truncated }`. The dialog's "Save as PDF" creates a PDF. Call `useDataGridPrint()` inside the provider, or place `DataGridPrintButton` in the toolbar. The [Print example](/docs/basic-examples/print-example) shows the button with a page size picker. Its `scope` is `view`, `page`, `all`, or `selection`. It prints visible columns in view order.
+`printGrid(state, options)` fills a hidden frame with a plain table of the rows and opens the browser print dialog. It returns a promise of `{ rowCount, truncated }`. The dialog's "Save as PDF" creates a PDF. Call `useDataGridPrint()` inside the provider, or place `DataGridPrintButton` in the toolbar. The [Print example](/docs/basic-examples/print-example) shows the button with a page size picker. Its `scope` is `view`, `page`, `all`, or `selection`, with visible columns in view order.
 
 - Each cell shows the display text of its cell type (`toDisplayText`, else `toText`), so a formatted value prints as it reads on screen.
 - A cell aligns with the `align` of its cell type, in reading direction, so an end-aligned number stays at the end in a right-to-left page.

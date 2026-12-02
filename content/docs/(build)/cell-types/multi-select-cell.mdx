@@ -83,26 +83,34 @@ A click on a choice checks or unchecks it, and the editor stays open. A click ou
 With `onCreateChoice`, search text that matches no label or value adds a "Create" option at the end of the list. <kbd>Enter</kbd> or a click calls your function. Return the new choice, or `null`. The editor checks the choice. Add it to `choices`, which your app owns:
 
 ```tsx
-const [choices, setChoices] = useState<MultiSelectChoice[]>(["Bug", "Docs"]);
-const columns = useMemo(
-  () =>
-    defineColumns<Ticket>()([
-      {
-        id: "labels",
-        header: "Labels",
-        accessorKey: "labels",
-        type: "multiSelect",
-        options: {
-          choices,
-          onCreateChoice: ({ text }) => {
-            setChoices((current) => [...current, text]);
-            return text;
+import { useMemo, useState } from "react";
+import { defineColumns } from "@/components/data-grid/data-grid";
+import type { MultiSelectChoice } from "@/components/data-grid-multi-select/data-grid-multi-select";
+
+type Ticket = { labels: string[] };
+
+function useTicketColumns() {
+  const [choices, setChoices] = useState<MultiSelectChoice[]>(["Bug"]);
+  return useMemo(
+    () =>
+      defineColumns<Ticket>()([
+        {
+          id: "labels",
+          header: "Labels",
+          accessorKey: "labels",
+          type: "multiSelect",
+          options: {
+            choices,
+            onCreateChoice: ({ text }) => {
+              setChoices((current) => [...current, text]);
+              return text;
+            },
           },
         },
-      },
-    ]),
-  [choices],
-);
+      ]),
+    [choices],
+  );
+}
 ```
 
 A promise marks the search box busy, and `signal` aborts when the editor closes. Paste, fill, and import never create a choice.

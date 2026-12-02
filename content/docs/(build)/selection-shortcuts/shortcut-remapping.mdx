@@ -120,7 +120,7 @@ The type-to-replace trigger (`typeToReplace`) has no default binding. Any unboun
 
 The OS or the browser owns some key combinations. A binding on one of them never fires, or the browser acts on the key too. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#reserved-chords) lists them.
 
-Two default bindings meet a reserved chord. With the [fill add-on](/docs/clipboard-undo/fill-handle) mounted, `fillDown` (`mod+d`) and `fillRight` (`mod+r`) take their keys over a selection of two rows or two columns, and the grid calls `preventDefault` on them. Without the add-on, the browser keeps the keys.
+Two default bindings meet a reserved chord. With the [fill add-on](/docs/clipboard-undo/fill-handle) mounted, `fillDown` (`mod+d`) and `fillRight` (`mod+r`) take their keys over a selection of two rows or two columns. The grid calls `preventDefault` on them. Without the add-on, the browser keeps the keys.
 
 ## Custom commands [#custom-commands]
 
