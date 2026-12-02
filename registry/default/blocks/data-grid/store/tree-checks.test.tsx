@@ -31,7 +31,8 @@ const seed = (): Row[] => [
 const hide = (name: string): FilterNode[] => [{ columnId: "name", operator: "notEquals", value: name } as FilterNode];
 
 function make(props: Partial<InternalSyncProps> = {}) {
-  const store = createDataGridStore({ defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED, ...props } as unknown as InternalSyncProps);
+  const init = { defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED, ...props } as unknown as InternalSyncProps;
+  const store = createDataGridStore(init);
   const state = () => store.getState();
   const view = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
   const channel = () => state().selection.rows.toArray().map((row) => rowIdAtViewRow(state(), row));
@@ -39,7 +40,7 @@ function make(props: Partial<InternalSyncProps> = {}) {
     const value = readSelectedRows(state());
     return value.mode === "ids" ? value.ids : value;
   };
-  return { store, state, actions: state().actions, view, channel, selected };
+  return { store, init, state, actions: state().actions, view, channel, selected };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -152,7 +153,7 @@ describe("checkSubtree on a client tree", () => {
     expect(grid.state().treeChecks).toBeNull();
   });
 
-  it("the header box on page 2 of a paged client tree checks page 2's roots with their collapsed subtrees and no row of page 1", () => {
+  it("the header box on page 2 of a paged (paginated) client tree checks page 2's roots with their collapsed subtrees and no row of page 1", () => {
     const grid = make({ defaultPageSize: 2, defaultPage: 2, checkedRowsLifetime: "across-filters" });
     expect(grid.view()).toEqual(["c"]);
     grid.actions.setAllRowsChecked(true);
@@ -381,5 +382,47 @@ describe("checkSubtree copy, cut and clear", () => {
     const grid = make();
     grid.actions.setRowChecked("a1x", true);
     expect(copied(grid)).toEqual(["Axe"]);
+  });
+});
+
+describe("checkSubtree spec changes", () => {
+  const createRow = (_index: number, ctx: { parentId: string | null }) => ({ id: "b2", parent: ctx.parentId, name: "Bun" });
+
+  it("a filter change freezes a checked parent, and a child that arrives with the next data shows unchecked", () => {
+    const grid = make({ filterMode: "server", defaultExpanded: EXPANDED, createRow } as never);
+    grid.actions.setRowChecked("b", true);
+    grid.actions.setFilters(hide("Zzz"));
+    expect(grid.state().treeChecks?.decisions.get("b")).toBe(2);
+    grid.actions.insertRow(grid.view().indexOf("b1"), "below");
+    expect(grid.view()).toContain("b2");
+    expect(grid.selected()).not.toContain("b2");
+  });
+
+  it("a sort change keeps the parent cascading", () => {
+    const grid = make({ filterMode: "server", defaultExpanded: EXPANDED, createRow } as never);
+    grid.actions.setRowChecked("b", true);
+    grid.actions.setSorts([{ columnId: "name", direction: "desc" }]);
+    grid.actions.insertRow(grid.view().indexOf("b1"), "below");
+    expect(grid.selected()).toContain("b2");
+  });
+
+  it("a controlled filterState change follows the client rule", () => {
+    const grid = make({ defaultExpanded: EXPANDED, filterState: [] });
+    grid.actions.setRowChecked("b", true);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, filterState: hide("Banana") });
+    expect(grid.view()).not.toContain("b1");
+    expect(grid.state().treeChecks?.decisions.get("b")).toBe(1);
+    expect(grid.channel()).toEqual(["b"]);
+  });
+});
+
+describe("checkSubtree data callbacks", () => {
+  it("a delete of a checked closed parent fires onDataChange with every deleted row", () => {
+    const onDataChange = vi.fn();
+    const grid = make({ onDataChange });
+    grid.actions.setRowChecked("b", true);
+    grid.actions.deleteRows(grid.state().treeChecks!.checkedIds);
+    const change = onDataChange.mock.calls.at(-1)![1];
+    expect(change.ops.map((op: { rowId: string }) => op.rowId)).toEqual(["b", "b1"]);
   });
 });

@@ -121,6 +121,7 @@ import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
 import { checkedChange, createCheckActions, keepTreeChecks, treeRowClick } from "./check-actions";
+import { freezeForSpec } from "./checked-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
@@ -1307,7 +1308,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
               filterState: withIds,
               viewIndex,
               ...clearStaleRows(dataWrite),
-              ...followView(s2, viewIndex, s2.visibleColumns),
+              ...followView(filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? freezeForSpec(s2) : s2, viewIndex, s2.visibleColumns),
               ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
               ...(s2.allMatching && filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? endAllMatching(s2.selection) : {}),
             };
@@ -1330,7 +1331,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
               filterJoin: next,
               viewIndex,
               ...clearStaleRows(dataWrite),
-              ...followView(s2, viewIndex, s2.visibleColumns),
+              ...followView(freezeForSpec(s2), viewIndex, s2.visibleColumns),
               ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
               ...(s2.allMatching ? endAllMatching(s2.selection) : {}),
             };
@@ -1351,6 +1352,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             ...(nextText !== s2.searchText && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
             ...computeSearchMatches(s2.data, s2.columns, s2.viewIndex, s2.visibleColumns, nextText, s2.cellTypes, searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
             ...(s2.allMatching && nextText !== s2.searchText ? endAllMatching(s2.selection) : {}),
+            ...(nextText !== s2.searchText && freezeForSpec(s2) !== s2 ? { treeChecks: freezeForSpec(s2).treeChecks } : {}),
           }));
         }
         if (text !== s.searchText) emitAfterWrites(dataWrite, ["onSearchTextChange", () => s.onSearchTextChange?.(text)]);

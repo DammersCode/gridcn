@@ -68,4 +68,10 @@ export function checkedRowsView<S extends Pick<DataGridStoreState, "treeChecks" 
   return { ...s, viewIndex: checked, selection: { ...s.selection, rows: CompactSelection.fromSingleSelection([0, checked.length]) } };
 }
 
+/** `s` with its check rule frozen for a change of filters, join, or search, on a grid that does not hold every row (a server tree, `filterMode="server"`): the change never widens a check. */
+export function freezeForSpec(s: DataGridStoreState): DataGridStoreState {
+  const patch = s.treeChecks && (s.filterMode === "server" || s.groupMode === "server") ? treeChecksOf(s)?.freeze(s) : undefined;
+  return patch ? { ...s, ...patch } : s;
+}
+
 export const rememberedCount = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): number => s.treeChecks?.remembered.length ?? s.hiddenCheckedRowIds.size;

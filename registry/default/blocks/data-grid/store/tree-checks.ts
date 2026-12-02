@@ -7,6 +7,7 @@ import type { DataGridSelectedRows } from "./selected-rows";
 import { serverTreeBuildOf } from "./server-tree-view";
 import { treeBuildOf, treeLeavesOf } from "./tree-view-dispatch";
 import type { DataGridStoreState } from "./types";
+import { dataIndexOf } from "./view-rows";
 
 type Rule = Pick<TreeChecks, "all" | "decisions" | "paths">;
 
@@ -238,14 +239,14 @@ function range(s: CheckSource, from: number, to: number, checked: boolean, base:
   return write(s, (m, _own, desired, touched) => {
     const inRange = new Uint8Array(m.n);
     for (let v = lo; v <= hi; v++) {
-      const row = s.viewIndex[v]!;
-      if (row < 0) continue;
+      const row = dataIndexOf(s.viewIndex, v);
+      if (row === undefined) continue;
       inRange[row] = 1;
       setSubtree(m, desired, touched, row, checked);
     }
     for (let v = hi + 1; v < s.viewIndex.length; v++) {
-      const row = s.viewIndex[v]!;
-      let a = m.parent[row]!;
+      const row = dataIndexOf(s.viewIndex, v) ?? -1;
+      let a = row < 0 ? -1 : m.parent[row]!;
       while (a >= 0 && !inRange[a]) a = m.parent[a]!;
       if (a < 0) break;
       setSubtree(m, desired, touched, row, !checked);

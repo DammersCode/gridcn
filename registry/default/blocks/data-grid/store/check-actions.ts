@@ -13,6 +13,7 @@ import { nextAnnouncement } from "./announcements";
 import { matchingRowTotal } from "./matching-total";
 import { checkedTotal } from "./selected-rows";
 import type { DataGridActions, DataGridStoreState } from "./types";
+import { dataIndexAt } from "./view-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -42,16 +43,20 @@ type Deps = {
 
 const checkTotal = (checks: TreeChecks | null) => (checks ? (checks.count ?? checks.checked.length) : 0);
 
-/** A patch that empties the row channel and leaves the check rule alone resets the rule, so the derived channel never drifts from it. */
+/** Keeps the row channel derived from the check rule: a write that moves the rows carries the rule, and one that only empties the row channel resets it. */
 export function keepTreeChecks(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
-  return s.treeChecks && patch.selection && !("treeChecks" in patch) && patch.selection.rows !== s.selection.rows && patch.selection.rows.length === 0 ? { ...patch, treeChecks: null } : patch;
+  if (!s.treeChecks || "treeChecks" in patch) return patch;
+  const next = { ...s, ...patch };
+  const carried = next.data !== s.data || next.viewIndex !== s.viewIndex ? treeChecksOf(next)?.carry(s, next) : undefined;
+  if (carried) return { ...patch, treeChecks: carried.treeChecks, selection: { ...next.selection, rows: carried.selection.rows } };
+  return patch.selection && patch.selection.rows !== s.selection.rows && patch.selection.rows.length === 0 ? { ...patch, treeChecks: null } : patch;
 }
 
 /** The check rule of a `checkSubtree` tree after a row number click: a plain click checks only `index` with its subtree, Ctrl toggles it, Shift checks the range from `from`. */
 export function treeRowClick(s: DataGridStoreState, index: number, additive: boolean | undefined, from: number | undefined): CheckPatch {
   const checks = treeChecksOf(s);
-  const row = s.viewIndex[index];
-  if (!checks || row === undefined || row < 0) return undefined;
+  const row = dataIndexAt(s, index);
+  if (!checks || row === undefined) return undefined;
   if (from !== undefined) return checks.range(s, from, index, true, null);
   return checks.click(s, row, additive ? !s.selection.rows.hasIndex(index) : true, !additive);
 }
@@ -120,7 +125,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const { selection, enableRowSelection, enableMultiRange } = s;
       if (!enableRowSelection || (checked && s.pivot) || !(index >= 0 && index < s.viewIndex.length)) return;
       const base = CompactSelection.adopt(selection.rows);
-      const row = s.viewIndex[index]!;
+      const row = dataIndexAt(s, index) ?? -1;
       const patch = row >= 0 ? treeChecksOf(s)?.click(s, row, checked) : undefined;
       if (patch) {
         const gesture = rowGestureAt(s, patch.selection, index, base, checked);

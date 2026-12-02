@@ -22,7 +22,7 @@ export type RowOperationTargets =
  */
 export function rowOperationTargets(s: TargetSource, fallbackRow: number | null | undefined): RowOperationTargets {
   const checks = s.treeChecks;
-  if (checks?.checked.length) return { rows: s.selection.rows.toArray(), rowIds: checks.checkedIds };
+  if (checks?.checked.length) return { rows: getSelectedViewRows(s.selection, { checkedRowsOnly: true }), rowIds: checks.checkedIds };
   if (checks ? checks.remembered.length > 0 && keepsCheckedRows(s) : onlyHiddenRowsChecked(s)) return { rows: [], rowIds: [], reason: s.allMatching ? "all-matching" : "hidden-rows-only" };
   const selected = getSelectedViewRows(s.selection, { checkedRowsOnly: keepsCheckedRows(s) });
   const rows = selected.length > 0 ? selected : fallbackRow == null ? [] : [fallbackRow];

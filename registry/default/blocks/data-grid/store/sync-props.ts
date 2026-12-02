@@ -55,6 +55,7 @@ import { appendedPivotLayout } from "./group-patch";
 import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
+import { freezeForSpec } from "./checked-rows";
 import { callIsolated } from "./write-ack";
 import { forgetDeferredRows, resetDeferredRows } from "./data-write";
 import { isLateEcho } from "./echo-sequence";
@@ -576,10 +577,12 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && !heightsStale && layoutApply === null && selectionApply === null && !flagsChanged) return s;
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
+        const specChanged = nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
+        const frozen = specChanged ? freezeForSpec(s) : s;
         const followed =
           unchanged && layoutApply === null
-            ? {}
-            : followView(s, nextViewIndex, finalVisibleColumns, nextData, nextGetRowId, !foreignData);
+            ? frozen === s ? {} : { treeChecks: frozen.treeChecks, selection: frozen.selection }
+            : followView(frozen, nextViewIndex, finalVisibleColumns, nextData, nextGetRowId, !foreignData);
         // Only the recompute slice is written here: the config slice (callbacks, enable* flags,
         // readOnly, keymap, …) is owned by _syncConfig, so a data/sort/filter sync never rewrites it.
         return {
@@ -643,7 +646,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           ...(unchanged && layoutApply === null
             ? { searchMatches: s.searchMatches, searchMatchSet: s.searchMatchSet, searchMatchRows: s.searchMatchRows, searchMatchesCapped: s.searchMatchesCapped }
             : computeSearchMatches(nextData, finalColumns, nextViewIndex, finalVisibleColumns, nextSearchText, nextCellTypes, s.searchOptions, nextLocale, nextGetRowId, s.dataWrite)),
-          ...(s.allMatching && (nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin)
+          ...(s.allMatching && specChanged
             ? endAllMatching(followed.selection ?? s.selection)
             : {}),
           // The controlled values win over the remapped ones.

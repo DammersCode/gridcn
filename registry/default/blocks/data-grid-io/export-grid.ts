@@ -183,11 +183,13 @@ export function exportDataIndices(state: DataGridReadState, scope: ExportScope):
     scope === "all"
       ? state.data.map((_, i) => i)
       : scope === "checked-rows"
-        ? checkedViewRows(state.selection).map(dataIndexOfViewRow)
+        ? (state.treeChecks?.checked ?? checkedViewRows(state.selection).map(dataIndexOfViewRow))
         : scope === "ranges"
           ? rangeViewRows(state.selection).map(dataIndexOfViewRow)
           : scope === "selection"
-            ? getSelectedViewRows(state.selection, { checkedRowsOnly: keepsCheckedRows(state) }).map(dataIndexOfViewRow)
+            ? state.treeChecks
+              ? [...new Set([...state.treeChecks.checked, ...rangeViewRows(state.selection).map(dataIndexOfViewRow)])]
+              : getSelectedViewRows(state.selection, { checkedRowsOnly: keepsCheckedRows(state) }).map(dataIndexOfViewRow)
             : scope === "page"
               ? state.viewIndex
               : leafViewOf(state);

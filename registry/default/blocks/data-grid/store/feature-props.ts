@@ -35,8 +35,8 @@ export type DataGridFeatureProps<TData> = {
    */
   isExpandedByDefault?: ((ctx: ExpandedRuleCtx<TData>) => boolean) | undefined;
   /**
-   * Whether a checked tree parent checks its descendants, also under a closed parent: a parent shows mixed while some of its kept
-   * descendants are unchecked, and row actions, copy, export, and `getSelectedRows()` take the descendants. Needs `tree`. Read once at store creation.
+   * Whether a checked tree parent checks its descendants, also under a closed parent. A parent shows mixed while some of its kept
+   * descendants are unchecked. Row actions, copy, export, and `getSelectedRows()` take the descendants. Needs `tree`. Read once at store creation.
    */
   checkSubtree?: boolean | undefined;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
