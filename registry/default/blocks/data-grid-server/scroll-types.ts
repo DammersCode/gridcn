@@ -1,5 +1,5 @@
 import type { DataChange, DataGridPlugin, FilterNode, RowRange, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import type { ExpandedState, PivotSpec, ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { ExpandedRuleCtx, ExpandedState, PivotSpec, ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { SaveRefreshOptions } from "./save-refresh";
 import type { UseDataGridServerRowsRootProps } from "./use-data-grid-server-rows";
 
@@ -47,6 +47,8 @@ export type UseDataGridServerRowsScrollProviderProps<TData> = {
   expanded?: ExpandedState | undefined;
   /** Present while the source groups. */
   onExpandedChange?: ((next: ExpandedState) => void) | undefined;
+  /** Present while the source groups: one function for the life of the hook that calls the latest `isExpandedByDefault`. */
+  isExpandedByDefault?: ((ctx: ExpandedRuleCtx) => boolean) | undefined;
   /** Present while `groupBy` is not empty. */
   groupMode?: "server" | undefined;
   /** Present while `groupBy` is not empty. */

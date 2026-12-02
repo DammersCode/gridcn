@@ -155,7 +155,7 @@ describe("isExpandedByDefault", () => {
 describe("detail rows", () => {
   it("read mode depth and rule as every detail row closed, and warn once", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { state, actions } = make({ getParentId: undefined, tree: undefined, detail: detailRows, renderDetail: () => null, defaultDetailExpanded: { mode: "depth", depth: 1, ids: [] } } as Partial<InternalSyncProps>);
+    const { state, actions } = make({ getParentId: undefined, tree: undefined, detail: detailRows, renderDetail: () => null, defaultDetailExpanded: { mode: "depth", depth: 1, ids: [] } } as unknown as Partial<InternalSyncProps>);
     expect(state().detailExpanded).toEqual({ mode: "collapsed", ids: [] });
     actions.setDetailExpanded({ mode: "rule", ids: [] });
     expect(state().detailExpanded).toEqual({ mode: "collapsed", ids: [] });

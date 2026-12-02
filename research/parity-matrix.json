@@ -573,6 +573,7 @@
         "expanded",
         "defaultExpanded",
         "onExpandedChange",
+        "isExpandedByDefault",
         "groupMode",
         "groupLayout"
       ],
