@@ -41,7 +41,7 @@ export default function DataGridGlobalShortcutsDemo(): ReactNode {
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
-        <DataGrid {...grid} columns={columns} className="h-full rounded-none border-none">
+        <DataGrid {...grid} aria-label="Global shortcuts demo" columns={columns} className="h-full rounded-none border-none">
           <>
             <DataGridGlobalShortcuts />
             <DataGridHeader />

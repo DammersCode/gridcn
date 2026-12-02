@@ -30,6 +30,13 @@ describe("DataGridKeybindingsDialog", () => {
     expect(actions).toContain("moveUp");
   });
 
+  it("leaves out Delete rows and Move rows until the grid allows them", () => {
+    const plain = listedActions({ enableRowDelete: false });
+    expect(plain).not.toContain("deleteRows");
+    expect(plain).not.toContain("moveRowsUp");
+    expect(listedActions({ rowMarkers: "reorder" })).toEqual(expect.arrayContaining(["deleteRows", "moveRowsUp", "moveRowsDown"]));
+  });
+
   it("lists row actions once the grid has the factories", () => {
     const actions = listedActions({ createRow: () => ({ id: "n", name: "" }), duplicateRow: (row: Row) => ({ ...row, id: "d" }) });
     expect(actions).toEqual(expect.arrayContaining(["insertRowBelow", "insertRowAbove", "duplicateRow"]));

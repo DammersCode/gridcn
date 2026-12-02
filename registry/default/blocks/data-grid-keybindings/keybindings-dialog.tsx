@@ -18,12 +18,14 @@ import { useDataGridCommands, useDataGridSelector } from "@/registry/default/blo
 
 const INSERT_ROW_ACTIONS: ReadonlySet<string> = new Set(["insertRowAbove", "insertRowBelow"]);
 
-type WiredRowFactories = { createRow: boolean; duplicateRow: boolean; renderDetail: boolean };
+type WiredRowFactories = { createRow: boolean; duplicateRow: boolean; renderDetail: boolean; rowDelete: boolean; rowReorder: boolean };
 
 function isWired(action: string, commands: Record<string, GridCommand> | null, factories: WiredRowFactories): boolean {
   if (commands?.[action]) return true;
   if (INSERT_ROW_ACTIONS.has(action)) return factories.createRow;
   if (action === "toggleDetail") return factories.renderDetail;
+  if (action === "deleteRows") return factories.rowDelete;
+  if (action === "moveRowsUp" || action === "moveRowsDown") return factories.rowReorder;
   return action !== "duplicateRow" || factories.duplicateRow;
 }
 
@@ -95,7 +97,9 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
   const createRow = useDataGridSelector((s) => s.createRow != null);
   const duplicateRow = useDataGridSelector((s) => s.duplicateRow != null);
   const renderDetail = useDataGridSelector((s) => s.renderDetail != null);
-  const groups = useMemo(() => groupKeymap(keymap, labels, commands, { createRow, duplicateRow, renderDetail }), [keymap, labels, commands, createRow, duplicateRow, renderDetail]);
+  const rowDelete = useDataGridSelector((s) => s.enableRowDelete);
+  const rowReorder = useDataGridSelector((s) => s.rowMarkers === "reorder" || s.rowMarkers.startsWith("reorder-"));
+  const groups = useMemo(() => groupKeymap(keymap, labels, commands, { createRow, duplicateRow, renderDetail, rowDelete, rowReorder }), [keymap, labels, commands, createRow, duplicateRow, renderDetail, rowDelete, rowReorder]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen}>

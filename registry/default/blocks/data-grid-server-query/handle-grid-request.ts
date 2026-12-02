@@ -6,7 +6,7 @@ const warnedRefusals = new Set<string>();
 const MAX_WARNED_REFUSALS = 50;
 
 function warnRefusalOnce(code: string, body: unknown): void {
-  const path = (body as { path?: readonly (string | number)[] } | null)?.path?.join(".") ?? "";
+  const path = (body as { path?: readonly (string | number)[] | undefined } | null)?.path?.join(".") ?? "";
   const key = `${code} ${path}`;
   if (warnedRefusals.has(key) || warnedRefusals.size >= MAX_WARNED_REFUSALS) return;
   warnedRefusals.add(key);
