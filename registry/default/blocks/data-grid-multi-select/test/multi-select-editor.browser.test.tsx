@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
@@ -8,7 +9,7 @@ import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-g
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "@/registry/default/blocks/data-grid/test/paint-parity.test-helper";
 import { multiSelectCellType } from "../multi-select-cell-type";
-import type { MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
+import type { MultiSelectChoice, MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; tags: MultiSelectValue };
@@ -526,5 +527,288 @@ describe("multiSelect editor in forced-colors mode", () => {
     const highlighted = document.querySelector<HTMLElement>('[role="option"][data-active]')!;
     expect(getComputedStyle(highlighted).outlineStyle).toBe("solid");
     expect(getComputedStyle(option("Docs")).outlineStyle).toBe("none");
+  });
+});
+
+const withCreate = (onCreateChoice: NonNullable<MultiSelectOptions["onCreateChoice"]>, choices = options.choices): readonly ColumnDef<Row, unknown>[] => [columns[0]!, { ...columns[1]!, options: { ...options, choices, onCreateChoice } } as ColumnDef<Row, unknown>];
+const optionTexts = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((el) => el.textContent);
+const createOption = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.startsWith("Create"));
+const editorStatus = () => combobox()?.closest("[data-grid-cell-editor]")?.querySelector('[role="status"]')?.textContent ?? "";
+
+describe("multiSelect creates a choice from the search text", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lists Create after the matches, reaches it by keyboard, and writes the created value after the known ones", async () => {
+    const onCreateChoice = vi.fn(({ text }: { text: string }) => ({ value: text.toLowerCase(), label: text, color: "var(--chart-4)" }));
+    const { onDataChange } = await setup({ columns: withCreate(onCreateChoice) });
+    await openEditor(1);
+    await userEvent.keyboard("Bu");
+    expect(optionTexts()).toEqual(["Bug", "Create “Bu”"]);
+    expect(createOption()!.querySelector('[dir="auto"]')).not.toBeNull();
+    await userEvent.keyboard("{End}{Enter}");
+    expect(onCreateChoice).toHaveBeenCalledTimes(1);
+    expect(onCreateChoice.mock.calls[0]![0]).toMatchObject({ text: "Bu", column: expect.objectContaining({ id: "tags" }) });
+    await expect.poll(() => option("Bu")?.getAttribute("aria-selected")).toBe("true");
+    expect(combobox()!.value).toBe("");
+    expect(tagCells()[1]!.textContent).toContain("Bu");
+    expect(editorStatus()).toContain("2 selected");
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange, 1)).toEqual(["ui", "bu"]);
+  });
+
+  it("a click on Create calls the hook, and null creates nothing", async () => {
+    const onCreateChoice = vi.fn(() => null);
+    const { onDataChange } = await setup({ columns: withCreate(onCreateChoice) });
+    await openEditor(2);
+    await userEvent.keyboard("Ops");
+    expect(optionTexts()).toEqual(["Create “Ops”"]);
+    expect(editorStatus()).not.toContain("No matches");
+    await userEvent.click(createOption()!);
+    expect(onCreateChoice).toHaveBeenCalledTimes(1);
+    expect(createOption()).toBeDefined();
+    expect(editorStatus()).toContain("0 selected");
+    await userEvent.keyboard("{Escape}");
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+
+  it("marks the combobox busy while the promise runs and aborts it when the editor closes", async () => {
+    let signal: AbortSignal | undefined;
+    const onCreateChoice = vi.fn((ctx: { signal: AbortSignal }) => {
+      signal = ctx.signal;
+      return new Promise<null>(() => {});
+    });
+    const { onDataChange } = await setup({ columns: withCreate(onCreateChoice) });
+    await openEditor(2);
+    await userEvent.keyboard("Ops{Enter}");
+    await vi.waitFor(() => expect(combobox()!.getAttribute("aria-busy")).toBe("true"));
+    expect(signal!.aborted).toBe(false);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(combobox).toBeNull();
+    expect(signal!.aborted).toBe(true);
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+
+  it("an exact label in any letter case highlights that choice and offers no Create", async () => {
+    const onCreateChoice = vi.fn(() => null);
+    await setup({ columns: withCreate(onCreateChoice, ["Bugfix", "Bug", "Docs"]) });
+    await openEditor(2);
+    await userEvent.keyboard("bug");
+    expect(optionTexts()).toEqual(["Bugfix", "Bug"]);
+    expect(combobox()!.getAttribute("aria-activedescendant")).toBe(option("Bug").id);
+    await userEvent.keyboard("{Enter}");
+    expect(option("Bug").getAttribute("aria-selected")).toBe("true");
+    expect(onCreateChoice).not.toHaveBeenCalled();
+  });
+
+  it("a returned choice that is already checked stays checked", async () => {
+    const onCreateChoice = vi.fn(() => ({ value: "ui", label: "UI" }));
+    const { onDataChange } = await setup({ columns: withCreate(onCreateChoice) });
+    await openEditor(1);
+    await userEvent.keyboard("Interface{Enter}");
+    await vi.waitFor(() => expect(onCreateChoice).toHaveBeenCalledTimes(1));
+    await expect.poll(() => combobox()!.value).toBe("");
+    expect(option("UI").getAttribute("aria-selected")).toBe("true");
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(combobox).toBeNull();
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+
+  it("reports a throw or a rejection once per grid and column and creates nothing", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const onCreateChoice = vi.fn<() => null>().mockImplementationOnce(() => {
+      throw boom;
+    });
+    onCreateChoice.mockImplementationOnce(() => Promise.reject(new Error("later")) as never);
+    await setup({ columns: withCreate(onCreateChoice) });
+    await openEditor(2);
+    await userEvent.keyboard("Ops{Enter}");
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1));
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(onCreateChoice).toHaveBeenCalledTimes(2));
+    await expect.poll(() => combobox()!.hasAttribute("aria-busy")).toBe(false);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    expect(editorStatus()).toContain("0 selected");
+  });
+});
+
+describe("multiSelect Backspace on an empty search", () => {
+  it("removes the last checked value, announces it, and Escape brings it back", async () => {
+    const { onDataChange } = await setup();
+    await openEditor(0);
+    await userEvent.keyboard("{Backspace}");
+    expect(option("Docs").getAttribute("aria-selected")).toBe("false");
+    expect(editorStatus()).toContain("Removed Docs");
+    await userEvent.keyboard("{Backspace}");
+    expect(option("UI").getAttribute("aria-selected")).toBe("false");
+    expect(editorStatus()).toContain("Removed UI");
+    expect(tagCells()[0]!.textContent).not.toContain("UI");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(combobox).toBeNull();
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(tagCells()[0]!.textContent).toContain("UI");
+  });
+
+  it("Tab after a removal writes the shorter list; Backspace in a search text edits the text", async () => {
+    const { onDataChange } = await setup();
+    await openEditor(0);
+    await userEvent.keyboard("pe{Backspace}");
+    expect(combobox()!.value).toBe("p");
+    expect(editorStatus()).toContain("3 selected");
+    await userEvent.keyboard("{Backspace}{Backspace}{Tab}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange)).toEqual(["Bug", "ui"]);
+  });
+
+  it("removes nothing during an IME composition", async () => {
+    await setup();
+    await openEditor(0);
+    const input = combobox()!;
+    for (const init of [{ key: "Backspace", isComposing: true }, { key: "Backspace", keyCode: 229 }]) {
+      input.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect(option("Docs").getAttribute("aria-selected")).toBe("true");
+    expect(editorStatus()).not.toContain("Removed");
+  });
+});
+
+describe("multiSelect create during a pending validation", () => {
+  it("Tab during a create aborts it, so a later answer neither checks nor writes the choice", async () => {
+    let resolveCreate: ((choice: MultiSelectChoice) => void) | undefined;
+    let signal: AbortSignal | undefined;
+    const resolvers: (() => void)[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => new Promise<{ value: unknown }>((resolve) => resolvers.push(() => resolve({ value }))) } };
+    const onCreateChoice = (ctx: { signal: AbortSignal }) => {
+      signal = ctx.signal;
+      return new Promise<MultiSelectChoice>((resolve) => (resolveCreate = resolve));
+    };
+    const onDataChange = vi.fn();
+    const createColumns = [columns[0]!, { ...columns[1]!, options: { ...options, onCreateChoice }, validate: schema }] as unknown as readonly ColumnDef<Row, unknown>[];
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <DataGrid data={rows} columns={createColumns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    await openEditor(2);
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("Ops{Enter}");
+    await vi.waitFor(() => expect(combobox()!.getAttribute("aria-busy")).toBe("true"));
+    await userEvent.keyboard("{Tab}");
+    expect(signal!.aborted).toBe(true);
+    resolveCreate!({ value: "ops", label: "Ops" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(option("Ops")).toBeUndefined();
+    resolvers[0]!();
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange, 2)).toEqual(["Perf"]);
+  });
+});
+
+describe("multiSelect writes only the values the user changed", () => {
+  const renderTags = async (tags: MultiSelectValue) => {
+    const onDataChange = vi.fn();
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <DataGrid data={[{ id: "r1", name: "one", tags }]} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    return onDataChange;
+  };
+
+  it("an uncheck keeps the stored order of the other values", async () => {
+    const onDataChange = await renderTags(["docs", "Perf", "Bug"]);
+    await openEditor(0);
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange)).toEqual(["docs", "Bug"]);
+  });
+
+  it("a check and an uncheck on a list with a repeated value write nothing", async () => {
+    const onDataChange = await renderTags(["Bug", "Bug", "ui"]);
+    await openEditor(0);
+    await userEvent.click(option("Perf"));
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(combobox).toBeNull();
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("multiSelect held Backspace", () => {
+  it("a repeated Backspace that clears the search removes no value", async () => {
+    await setup();
+    await openEditor(0);
+    combobox()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", repeat: true, bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(option("Docs").getAttribute("aria-selected")).toBe("true");
+    expect(editorStatus()).not.toContain("Removed");
+  });
+});
+
+describe("multiSelect create matches values too", () => {
+  it("a typed value whose label differs lists its choice, highlights it, and offers no Create", async () => {
+    const onCreateChoice = vi.fn(() => null);
+    await setup({ columns: withCreate(onCreateChoice, [{ value: "p1", label: "Performance" }, "Bug"]) });
+    await openEditor(2);
+    await userEvent.keyboard("P1");
+    expect(optionTexts()).toEqual(["Performance"]);
+    expect(combobox()!.getAttribute("aria-activedescendant")).toBe(option("Performance").id);
+  });
+});
+
+describe("multiSelect opened by typing", () => {
+  it("highlights the exact label of the seeded text", async () => {
+    await setup({ columns: [columns[0]!, { ...columns[1]!, options: { ...options, choices: ["Bb", "B"] } } as ColumnDef<Row, unknown>] });
+    await userEvent.click(tagCells()[2]!);
+    await userEvent.keyboard("b");
+    await expect.poll(() => combobox()?.value).toBe("b");
+    expect(combobox()!.getAttribute("aria-activedescendant")).toBe(option("B").id);
+  });
+});
+
+function AppOwnedChoices({ onDataChange }: { onDataChange: (rows: readonly Row[]) => void }) {
+  const [choices, setChoices] = useState<MultiSelectChoice[]>(["Bug", "Docs"]);
+  const appColumns = useMemo(
+    () =>
+      [
+        columns[0]!,
+        {
+          ...columns[1]!,
+          options: {
+            choices,
+            onCreateChoice: ({ text }: { text: string }) => {
+              setChoices((current) => [...current, { value: text.toLowerCase(), label: text }]);
+              return { value: text.toLowerCase(), label: text };
+            },
+          },
+        } as ColumnDef<Row, unknown>,
+      ] as const,
+    [choices],
+  );
+  return (
+    <div style={{ width: 420, height: 300 }}>
+      <DataGrid data={rows} columns={appColumns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+    </div>
+  );
+}
+
+describe("multiSelect create with app-owned choices", () => {
+  it("stays open with its draft when the app adds the created choice to choices", async () => {
+    const onDataChange = vi.fn();
+    await render(<AppOwnedChoices onDataChange={onDataChange} />);
+    await openEditor(1);
+    await userEvent.click(option("Bug"));
+    await userEvent.keyboard("Ops{Enter}");
+    await expect.poll(() => option("Ops")?.getAttribute("aria-selected")).toBe("true");
+    expect(combobox()).not.toBeNull();
+    expect(optionTexts()).toEqual(["Bug", "Docs", "Ops", "ui"]);
+    expect(option("Bug").getAttribute("aria-selected")).toBe("true");
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange, 1)).toEqual(["Bug", "ops", "ui"]);
   });
 });
