@@ -149,7 +149,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
   }
   for (const column of mapOf(columns).byId.values()) {
     if (!IDENTIFIER.test(column.field)) throw new Error(`createSupabaseGridQuery: column "${column.id}" has the field "${column.field}", which is not a plain identifier (letters, digits, _)`);
-    if (column.operators.size > 0) throw new Error(`createSupabaseGridQuery: column "${column.id}" declares a custom operator, which the Supabase adapter does not render`);
+    if (column.operators.size > 0) throw new Error(`createSupabaseGridQuery: column "${column.id}" declares a custom operator, which the Supabase adapter does not render. Remove it from the column, or use Drizzle or Kysely`);
   }
   const maxRows = options.maxRows ?? DEFAULT_MAX_ROWS;
   if (!Number.isSafeInteger(maxRows) || maxRows <= 0) throw new Error("createSupabaseGridQuery: `maxRows` must be a positive integer");

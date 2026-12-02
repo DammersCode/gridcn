@@ -7,7 +7,7 @@ import { type Operand, type Predicate, combine, leaf } from "./plan";
 export type RowScope<TContext> = (context: TContext) => Readonly<Record<string, unknown>>;
 
 function refuse(column: PlanColumn): never {
-  throw new Error(`rowScope: the value for "${column.id}" is missing or invalid`);
+  throw new Error(`rowScope: the value for "${column.id}" is missing or invalid; return a value of the column's kind`);
 }
 
 function numberOperand(column: PlanColumn, value: unknown, maxNumberLength: number): Operand {

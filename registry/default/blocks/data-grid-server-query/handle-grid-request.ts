@@ -1,5 +1,6 @@
 import { QueryError, statusForCode, type QueryErrorCode } from "./errors";
-import { isDev } from "./is-dev";
+
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const warnedRefusals = new Set<string>();
 
@@ -80,7 +81,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
           console.error("gridcn query layer: handleGridRequest onError threw:", hookError);
         }
       } else if (status === 500) console.error("gridcn query layer: handleGridRequest answered 500 server-error:", error);
-      else if (isDev()) warnRefusalOnce(code, body);
+      else if (process.env.NODE_ENV !== "production") warnRefusalOnce(code, body);
     }
     return json(status, body);
   };
