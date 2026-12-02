@@ -106,7 +106,7 @@ describe("useDataGridKeybindings + DataGridKeybindingsDialog", () => {
     expect(undoRow?.textContent).toContain("Undo");
     expect(undoRow?.textContent).toContain("Z");
 
-    const copyRow = document.querySelector('[data-keybindings-action="Copy"]');
+    const copyRow = document.querySelector('[data-keybindings-action="nativeCopy"]');
     expect(copyRow?.textContent).toContain("Copy");
     expect(copyRow?.textContent).toContain("C");
   });
