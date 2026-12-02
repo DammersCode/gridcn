@@ -83,7 +83,7 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 The open state has the shape of the [tree](/docs/rows-pages-menus/tree-data#control) `expanded` state. Under `mode: "collapsed"`, `ids` lists the open rows. Under `mode: "expanded"`, `ids` lists the closed rows. `setDetailExpanded({ mode: "expanded", ids: [] })` opens every row. To keep one open, see [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#one-at-a-time).
 
 <Callout type="warn">
-Before you open every row of a large grid, filter or page it. Open detail rows count toward the [browser height limit](/docs/performance/row-limits#variable-heights).
+Before you open every row of a large grid, filter or page it. Open detail rows count toward the [scroll height](/docs/performance/scroll-scaling).
 </Callout>
 
 These actions of `useDataGridActions` change the open rows:

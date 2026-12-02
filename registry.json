@@ -4893,6 +4893,31 @@
          ]
       },
       {
+         "name": "data-grid-scroll-scaling-off-demo",
+         "type": "registry:example",
+         "title": "Data Grid Scroll Scaling Off Demo",
+         "description": "A small grid that turns scroll scaling off because its rows never need 15,000,000 px.",
+         "author": "gridcn",
+         "registryDependencies": [
+            "DammersCode/gridcn/data-grid"
+         ],
+         "files": [
+            {
+               "path": "registry/default/examples/data-grid-scroll-scaling-off-demo.tsx",
+               "type": "registry:example",
+               "target": "components/data-grid-scroll-scaling-off-demo.tsx"
+            },
+            {
+               "path": "registry/default/examples/demo-data.ts",
+               "type": "registry:example",
+               "target": "components/demo-data.ts"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
          "name": "data-grid-density-demo",
          "type": "registry:example",
          "title": "Data Grid Density Demo",

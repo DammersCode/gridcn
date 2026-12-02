@@ -61,6 +61,7 @@ export type RegistryItemName =
   | "data-grid-filter-operators-demo"
   | "data-grid-pointer-demo"
   | "data-grid-density-demo"
+  | "data-grid-scroll-scaling-off-demo"
   | "data-grid-keyboard-demo"
   | "data-grid-toolbar-demo"
   | "data-grid-quick-search-demo"
