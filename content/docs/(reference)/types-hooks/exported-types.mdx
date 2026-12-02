@@ -12,7 +12,7 @@ The `data-grid` module exports these types next to the components and hooks. Imp
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `CellRef` | `{ rowId, columnId }` | The stable identity of a cell: the row id from `getRowId` plus the column id. A sort, a filter, or a reorder never changes it. Cell actions such as `selectCell` and `startEditing` take a `CellRef`. Each has an `*At` variant, such as `selectCellAt`, that takes a `ViewCoord`. A ref whose row or column is not in the view does nothing, and development mode warns once. |
+| `CellRef` | `{ rowId, columnId }` | The stable identity of a cell: the row id from `getRowId` plus the column id. A sort, a filter, or a reorder never changes it. Cell actions such as `selectCell` take a `CellRef`; each has an `*At` variant that takes a `ViewCoord`. A ref whose row or column is not in the view does nothing, and development mode warns once. |
 | `ViewCoord` | `{ col, row }` | A cell position in view index. `row` is the position in the sorted and filtered list. `col` is the position among the visible columns, without the marker column. When the view changes, the position moves. Store a `CellRef` instead. |
 | `ViewCellRef` | `CellRef & { viewRowIndex, viewColumnIndex }` | A `CellRef` plus the view position of the cell at the time of the event. `onActiveCellChange`, `onBeforeEditStart`, and `onEditEnd` deliver it. |
 | `GridRect` | `{ x, y, width, height }` | A rectangle of cells. It covers the columns `x` to `x + width - 1` and the rows `y` to `y + height - 1`. |
@@ -92,9 +92,9 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `CellTypeValueInput` | `"text" \| "number" \| "date" \| "boolean" \| "choices"` | The built-in widget of a filter value. |
 | `FilterValueInputProps` | `{ column, operator, value, onValueChange }` | The props of a custom `valueInput` component. |
 
-`createFilterMatcher(filter, options?)` parses the bounds of a `FilterSpec` once. It returns a `(text: string) => boolean` matcher. `options.compare` orders text against a bound. `options.custom` evaluates a custom operator. The grid's built-in text filter uses the same matcher. A column or a cell type with `filter.match` filters with that function instead. [CellType contract](/docs/contracts/cell-type-contract) covers the filter members.
+`createFilterMatcher(filter, options?)` parses the bounds of a `FilterSpec` once. It returns a `(text: string) => boolean` matcher. `options.compare` orders text against a bound, and `options.custom` evaluates a custom operator. A column with `filter.match` filters with that function instead. [CellType contract](/docs/contracts/cell-type-contract) covers the filter members.
 
-`createFilterTreeMatcher(filters, getText, optionsOf?)` tests a whole `FilterNode[]` tree against your own rows, for example to count the rows of a saved view or to check a client-side export. `getText(row, columnId)` returns the cell text. `optionsOf(columnId)` returns the `compare`, `custom`, and `matchCase` of a column. The roots combine with `and`, a group joins its children with `join`, and `not: true` negates it.
+`createFilterTreeMatcher(filters, getText, optionsOf?)` tests a `FilterNode[]` tree against your rows. `getText(row, columnId)` gives the cell text.
 
 ## Commands and keys [#commands-and-keys]
 

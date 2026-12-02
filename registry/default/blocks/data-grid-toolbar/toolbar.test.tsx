@@ -9,7 +9,7 @@ const columns = defineColumns<{ id: string }>()([{ id: "id", header: "Id", acces
 
 const mount = (props: { "aria-label"?: string } = {}, labels?: { toolbar: { toolbarAriaLabel: string } }) =>
   render(
-    <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} labels={labels as never}>
+    <DataGridProvider data={[] as { id: string }[]} columns={columns} getRowId={(r) => r.id} labels={labels as never}>
       <DataGridToolbar {...props} />
     </DataGridProvider>,
   );
