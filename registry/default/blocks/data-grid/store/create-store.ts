@@ -288,13 +288,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   if (process.env.NODE_ENV !== "production" && warnsUnhandledSpecAtMount) {
     queueMicrotask(() => warnDev('totalRowCount makes sorting and filtering server-side by default, and nothing here handles onSortChange or onFilterChange, so the grid will not reorder or narrow its rows. Fetch rows for the spec, or set sortMode="client" and filterMode="client" to work on the loaded rows'));
   }
-  const initGroupBy = initialGroupBy(init, effectiveLayout.columns);
-  const initPivotColumnIds = normalizePivot(init.pivot ?? plainSeed(init.defaultPivot));
+  const initGroupBy = initialGroupBy(init, effectiveLayout.columns, warnStoreOnce);
+  const initPivotColumnIds = normalizePivot(init.pivot ?? plainSeed(init.defaultPivot), warnStoreOnce);
   const initGroupMode = groupModeOf(init);
   const initExpanded = initialExpanded(init, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE));
   const initSearchText = init.searchText ?? plainSeed(init.defaultSearchText) ?? "";
   const initSearchOptions = DEFAULT_SEARCH_OPTIONS;
-  const initFilterState = withMatchCase(withFilterIds(init.filterState ?? dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns)), init.columns, initCellTypes);
+  const initFilterState = withMatchCase(withFilterIds(init.filterState ?? dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns), warnStoreOnce), init.columns, initCellTypes);
   const initFilterJoin = (init.filterJoin ?? init.defaultFilterJoin) === "or" ? "or" : "and";
   Object.assign(memory, {
     lastPropsCellTypes: init.cellTypes as unknown as ProvidedCellTypes,
@@ -1392,7 +1392,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       setFilters(filters) {
         const s = get();
         // backfills a filterId for any row the caller added without one (e.g. hand-built controlled updates).
-        const withIds = withMatchCase(withFilterIds(dropUnknownFilters(filters, s.columns)), s.columns, s.cellTypes);
+        const withIds = withMatchCase(withFilterIds(dropUnknownFilters(filters, s.columns), warnStoreOnce), s.columns, s.cellTypes);
         if (!s.viewStale && filterSpecKey(withIds) === filterSpecKey(s.filterState)) return;
         const resetPage = s.pageSize !== null && s.page !== 1 && filterSpecKey(withIds) !== filterSpecKey(s.filterState);
         if (!s.filterControlled) {

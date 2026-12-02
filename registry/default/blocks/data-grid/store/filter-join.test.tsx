@@ -26,7 +26,7 @@ const two: FilterNode[] = [
 
 afterEach(cleanup);
 
-type Props = { defaultPage?: number; onPageChange?: (page: number) => void; filterState?: FilterNode[]; filterJoin?: "and" | "or"; defaultFilterJoin?: "and" | "or"; defaultFilterState?: FilterNode[]; onFilterJoinChange?: (next: "and" | "or") => void; filterMode?: "client" | "server"; pageSize?: number };
+type Props = { defaultPage?: number; onPageChange?: (page: number) => void; filterState?: FilterNode[]; filterJoin?: "and" | "or"; defaultFilterJoin?: "and" | "or" | (() => "and" | "or" | null | undefined); defaultFilterState?: FilterNode[]; onFilterJoinChange?: (next: "and" | "or") => void; filterMode?: "client" | "server"; pageSize?: number };
 
 function setup(props: Props = {}) {
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -71,6 +71,8 @@ describe("store", () => {
   it("starts with and and seeds the join once", () => {
     expect(setup().result.current.join).toBe("and");
     expect(setup({ defaultFilterJoin: "or" }).result.current.join).toBe("or");
+    expect(setup({ defaultFilterJoin: () => "or" }).result.current.join).toBe("or");
+    expect(setup({ defaultFilterJoin: () => undefined }).result.current.join).toBe("and");
   });
 
   it("filters the client view with the join and rebuilds on a change", () => {

@@ -45,6 +45,8 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   if (detailExpanded !== null && typeof detailExpanded === "object") actions.setDetailExpanded(detailExpanded as ExpandedState);
   const filters = init.filterState === undefined ? readSeed("defaultFilterState", init.defaultFilterState) : undefined;
   if (Array.isArray(filters)) actions.setFilters(filters as FilterNode[]);
+  const filterJoin = init.filterJoin === undefined ? readSeed("defaultFilterJoin", init.defaultFilterJoin) : undefined;
+  if (filterJoin === "or" || filterJoin === "and") actions.setFilterJoin(filterJoin);
   const search = init.searchText === undefined ? readSeed("defaultSearchText", init.defaultSearchText) : undefined;
   if (typeof search === "string") actions.setSearch(search);
   const layout = init.columnLayout === undefined ? readSeed("defaultColumnLayout", init.defaultColumnLayout) : undefined;
@@ -54,6 +56,7 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
 const CONTROLLED_SEEDS = [
   ["defaultSortState", "sortState"],
   ["defaultFilterState", "filterState"],
+  ["defaultFilterJoin", "filterJoin"],
   ["defaultSearchText", "searchText"],
   ["defaultGroupBy", "groupBy"],
   ["defaultExpanded", "expanded"],

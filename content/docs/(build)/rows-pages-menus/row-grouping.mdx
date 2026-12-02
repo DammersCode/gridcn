@@ -46,7 +46,7 @@ function SalesGrid() {
 }
 ```
 
-A grid takes at most four group levels. An unknown column, a `groupable: false` column, and a repeated column drop out of `groupBy`. A group key is the stored value. `null`, `undefined`, `""`, and an empty array form one empty group that reads `labels.grouping.empty`.
+A grid takes at most four group levels. An unknown column, a `groupable: false` column, a repeated column, and a fifth level drop out of `groupBy`, and the grid warns once in development. A group key is the stored value, matched exactly: `North` and `north` form two groups, and the number `5` and the text `"5"` form one group. `null`, `undefined`, `""`, and an empty array form one empty group that reads `labels.grouping.empty`.
 
 ## Control the groups [#control]
 
@@ -62,7 +62,7 @@ A grid takes at most four group levels. An unknown column, a `groupable: false` 
 
 `ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. Under `"collapsed"`, `ids` lists the open groups. Under `"expanded"`, `ids` lists the closed groups. Read the group ids from `onExpandedChange`. Pass a stable `renderGroupLabel`.
 
-The actions `setGroupBy`, `toggleGroupBy`, `setExpanded`, `toggleGroup`, `expandAll`, and `collapseAll` change the groups. Only `expandAll` and `collapseAll` return a result. When the server lays out the groups, `expandAll` does nothing and returns `{ ok: false, reason: "server-groups" }`. The other five actions also work there.
+The actions `setGroupBy`, `toggleGroupBy`, `setExpanded`, `toggleGroup`, `expandAll`, and `collapseAll` change the groups. `expandAll`, `collapseAll`, and `expandToDepth` return a result. When the server lays out the groups, `expandAll` does nothing and returns `{ ok: false, reason: "server-groups" }`. The other five actions also work there.
 
 `expandToDepth(depth)` opens every group at `aria-level` `depth` or less and closes the deeper ones. The groups under a closed group count too. `expandToDepth(1)` shows the outer groups open and the inner groups closed. `0` acts as `collapseAll()`, and `Infinity` acts as `expandAll()`. The action replaces the expanded state, calls `onExpandedChange`, and returns `{ ok: true }`. A tree takes the same action for its parents.
 
@@ -130,6 +130,8 @@ The server answers `childKind: "groups"` with `groups`, `groupCount`, and, at th
 
 ## Limits [#limits]
 
+- The client groups only when it holds every row. A grid with `totalRowCount` or `sortMode="server"` shows the rows ungrouped, and warns once in development. Use `useDataGridServerRows` or `groupMode="server"` there.
+- Groups sort by the group column, ascending, with the empty group last. A header sort on a group column sets the direction. Every other sort orders the rows inside the groups. A group cannot sort by an aggregate.
 - The group queries of the query layer have no performance measurement.
 - The expanded state holds at most 10,000 `ids`: the open groups, or after `expandAll`, the closed ones. A further toggle shows `labels.grouping.tooManyOpen`.
 

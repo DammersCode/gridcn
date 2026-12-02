@@ -91,7 +91,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
 
   const commitGroupBy = (requested: readonly string[]): void => {
     const s = get();
-    const groupBy = normalizeGroupBy(requested, s.columns);
+    const groupBy = normalizeGroupBy(requested, s.columns, (key, message) => warnGroupOnce(s.dataWrite, key, message));
     if (sameGroupBy(groupBy, requestedGroupByOf(s))) return;
     const resetPage = () => s.pageSize !== null && s.page !== 1 && s.onPageChange?.(1);
     // A pivot needs groupBy, so the last ungroup turns it off too.
@@ -111,7 +111,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
 
   const commitPivot = (requested: PivotSpec | undefined): void => {
     const s = get();
-    const pivotColumnIds = normalizePivot(requested);
+    const pivotColumnIds = normalizePivot(requested, (key, message) => warnGroupOnce(s.dataWrite, key, message));
     if (sameGroupBy(pivotColumnIds, s.pivotColumnIds)) return;
     const emitted = { columnIds: pivotColumnIds };
     set((s2) => regroup(s2, s2.groupBy, pivotColumnIds));

@@ -125,7 +125,7 @@ export function parseTypes(raw) {
     for (const part of splitTop(text.slice(start, stop), "&")) {
       const piece = part.trim();
       if (piece.startsWith("{")) owners.push(piece.slice(1, matchClose(piece, 0)));
-      else if (/^[A-Z]\w*$/.test(piece)) bases.push(piece);
+      else if (/^(?!Pick<)[A-Z]\w*(<[^{]*>)?$/.test(piece)) bases.push(piece.replace(/<.*$/s, ""));
       else open = true;
     }
     if (owners.length > 0 || bases.length > 0) push(m[1], owners, bases, open);

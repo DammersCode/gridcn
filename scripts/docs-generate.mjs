@@ -461,10 +461,17 @@ function members(file, typeName) {
 const GRID_PROPS = "/docs/components-props/data-grid-props";
 const COLUMN_DEF = "/docs/components-props/column-def";
 const PROP_SOURCES = [
-  { title: "Provider props", id: "provider-props", file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps", fallback: `${GRID_PROPS}#all-props`, used: "DataGrid, DataGridProvider", accept: (e) => e.url !== COLUMN_DEF && !(e.url === GRID_PROPS && ["root-props", "imperative-handle"].includes(e.section)) },
+  { title: "Provider props", id: "provider-props", file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps", fallback: `${GRID_PROPS}#all-props`, used: "DataGrid, DataGridProvider", parts: [{ file: `${BLOCKS}/data-grid/store/feature-props.ts`, type: "DataGridFeatureProps" }], accept: (e) => e.url !== COLUMN_DEF && !(e.url === GRID_PROPS && ["root-props", "imperative-handle"].includes(e.section)) },
   { title: "Root props", id: "root-props", file: `${BLOCKS}/data-grid/root-props.ts`, type: "DataGridRootProps", fallback: `${GRID_PROPS}#root-props`, used: "DataGrid, DataGridRoot", accept: (e) => e.url === GRID_PROPS && e.section === "root-props" },
   { title: "Column fields", id: "column-fields", file: `${BLOCKS}/data-grid/types.ts`, type: "ColumnDef", fallback: `${COLUMN_DEF}#fields`, used: "ColumnDef", accept: (e) => e.url === COLUMN_DEF },
 ];
+// `parts` are the object types a source type intersects, declared in other files.
+const partsOf = (src) => [src, ...(src.parts ?? [])];
+const srcMembers = (src) => partsOf(src).flatMap((p) => members(p.file, p.type));
+const srcJsdoc = (src, name) => {
+  const part = partsOf(src).find((p) => members(p.file, p.type).includes(name)) ?? src;
+  return jsdocOf(part.file, part.type, name);
+};
 
 const isCallback = (name) => /^on[A-Z]/.test(name);
 
@@ -509,7 +516,7 @@ const PURPOSE = {
 
 function describe(src, name, entry) {
   const override = PURPOSE[`${src.type}.${name}`];
-  const raw = override ?? (entry?.desc ? sentence(entry.desc) : jsdocOf(src.file, src.type, name));
+  const raw = override ?? (entry?.desc ? sentence(entry.desc) : srcJsdoc(src, name));
   const text = cell(override ? override : tidy(raw)).replace(/\bDefault (true|false|-?\d+)(?=[.,;]|$)/g, "Default `$1`");
   if (!text || text === ".") problems.push(`props: no purpose for ${src.type}.${name}`);
   checkCell(`props: ${src.type}.${name}`, text);
@@ -528,8 +535,8 @@ function propsZ() {
   const index = tableIndex();
   const sections = [];
   for (const src of PROP_SOURCES) {
-    const rows = members(src.file, src.type)
-      .filter((name) => !isCallback(name) && !isInternal(jsdocOf(src.file, src.type, name)))
+    const rows = srcMembers(src)
+      .filter((name) => !isCallback(name) && !isInternal(srcJsdoc(src, name)))
       .sort((a, b) => a.localeCompare(b))
       .map((name) => {
         const { entry, target } = propRow(src, name, index);
@@ -561,8 +568,8 @@ function eventsZ() {
   const index = tableIndex();
   const rows = [];
   for (const src of PROP_SOURCES.slice(0, 2)) {
-    for (const name of members(src.file, src.type)) {
-      if (!isCallback(name) || isInternal(jsdocOf(src.file, src.type, name))) continue;
+    for (const name of srcMembers(src)) {
+      if (!isCallback(name) || isInternal(srcJsdoc(src, name))) continue;
       const { entry, target: tableTarget } = propRow(src, name, index);
       const eventPage = [...pages.keys()].find((u) => u.startsWith("/docs/events-state/") && pages.get(u).anchors.has(name.toLowerCase()));
       const target = EVENT_PAGES[name] ?? (eventPage ? `${eventPage}#${name.toLowerCase()}` : tableTarget);
