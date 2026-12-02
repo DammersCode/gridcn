@@ -9,7 +9,7 @@
          "title": "Data Grid",
          "description": "An editable data grid: range selection, spreadsheet clipboard, editing engine, validation, sorting, filtering, pinning, streaming updates. Real DOM cells, shadcn styling.",
          "author": "gridcn",
-         "docs": "Docs & quick start: https://gridcn.vercel.app/docs/learning-path/render-your-first-grid Optional: wrap your app in TooltipProvider (components/ui/tooltip) so grid tooltips open at once. See https://gridcn.vercel.app/docs/terms-help/fix-install-problems#tooltips",
+         "docs": "Needs shadcn/ui on Base UI (npx shadcn init -b base); a Radix project does not type-check. Docs & quick start: https://gridcn.vercel.app/docs/learning-path/render-your-first-grid Optional: wrap your app in TooltipProvider (components/ui/tooltip) so grid tooltips open at once. See https://gridcn.vercel.app/docs/terms-help/fix-install-problems#tooltips",
          "cssVars": {
             "light": {
                "grid-pin-shadow": "oklch(0 0 0 / 10%)",
@@ -1251,6 +1251,16 @@
                "path": "registry/default/blocks/data-grid/store/types.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/types.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/feature-props.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/feature-props.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/row-inserts.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/row-inserts.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/types.ts",

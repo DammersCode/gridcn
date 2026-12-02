@@ -6,7 +6,6 @@ import {
   computeCommit,
   computeDeleteBatch,
   computeDuplicateBatch,
-  computeInsertRowsBatch,
   computeRowEditsBatch,
   patchesNeedAsyncCheck,
   prevalidatePatches,
@@ -51,6 +50,7 @@ import { rectsArea, resolveMaxWriteCells } from "./write-cap";
 import { clearStaleRows, followStaleRows, markStaleRows, pruneStaleRows, requestReshape, staleStateAfterPrune } from "./server-stale";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState, UpdateCellsSkip, RowActionName, RowActionResult, RowActionSkipReason, UpdateCellsVerdict } from "./types";
 import { dataIndexAt, viewEntryAt } from "./view-rows";
+import { createRowInserts } from "./row-inserts";
 import { followActiveRow, viewReordersRows } from "./follow-active-row";
 import type { CarryRowsInput } from "./view-follow";
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -579,48 +579,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     return OK;
   };
 
-  const insertDataIndex = (s: DataGridStoreState, viewRowIndex: number, position: "above" | "below"): number =>
-    clampIndex(position === "above" ? (dataIndexAt(s, viewRowIndex) ?? s.data.length) : (dataIndexAt(s, viewRowIndex) ?? s.data.length - 1) + 1, s.data.length);
-  const commitInsertedRows = (
-    s: DataGridStoreState,
-    viewRowIndex: number,
-    count: number,
-    position: "above" | "below",
-    dataRowIndex: number,
-    rows: unknown[],
-  ): void => {
-    const batch = computeInsertRowsBatch(s, dataRowIndex, rows);
-    ctx.rowIndexCache.invalidate();
-    forgetDeferredRows(ctx);
-    ctx.lastEmittedData = batch.nextData;
-    const view = rebuildRowOpView(s, batch.nextData);
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    // In a tree a row below an open parent lands after its subtree, so the rows follow by id.
-    if (viewReordersRows(s)) {
-      const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
-      pruneRowValidationKeys(batch.nextData, s.getRowId);
-      writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-        set({ data: batch.nextData, rowIdentityVersion: s.rowIdentityVersion + 1, cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId), ...followed, ...view, ...keepRows(editRemap, followed.selection.rows) }),
-      );
-      return;
-    }
-    // unsorted and unfiltered, the new rows land at this view index; shift selection/activeCell to follow them.
-    const viewInsertAt = position === "above" ? viewRowIndex : viewRowIndex + 1;
-    pruneRowValidationKeys(batch.nextData, s.getRowId);
-    writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-      set({
-        data: batch.nextData,
-        rowIdentityVersion: s.rowIdentityVersion + 1,
-        cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId),
-        selection: offsetSelectionForRows(s.selection, viewInsertAt, count),
-        activeCell: s.activeCell && s.activeCell.row >= viewInsertAt
-          ? { ...s.activeCell, row: s.activeCell.row + count }
-          : s.activeCell,
-        ...view,
-        ...editRemap,
-      }),
-    );
-  };
+  const inserts = createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView, keepRows });
+  const { insertDataIndex, commitInsertedRows, holdInsertedRows } = inserts;
   const finishDuplicate = (s: DataGridStoreState, viewRowIndexes: readonly number[], copies: ReadonlyMap<number, unknown>): void => {
     const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter((i): i is number => i !== undefined);
     const batch = computeDuplicateBatch(s, dataRowIndexes, copies);
@@ -661,39 +621,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       }),
     );
   };
-  let createRun: GateRun | null = null;
   let duplicateRun: GateRun | null = null;
-  const holdInsertedRows = (s: DataGridStoreState, run: GateRun, viewRowIndex: number, position: "above" | "below", rows: unknown[]): void => {
-    createRun = run;
-    const anchorDataIndex = dataIndexAt(s, viewRowIndex);
-    const anchorRowId = anchorDataIndex === undefined ? null : s.getRowId(s.data[anchorDataIndex], anchorDataIndex);
-    ctx.gates.hold(run, (now, prev) =>
-      now.readOnly || (anchorRowId !== null && now.data !== prev.data && ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId) === undefined));
-    const finish = (): boolean => {
-      ctx.gates.settle(run);
-      if (createRun === run) createRun = null;
-      return !run.aborted;
-    };
-    Promise.all(rows).then(
-      (resolved) => {
-        if (!finish()) return;
-        const now = get();
-        if (now.readOnly) return;
-        let anchorViewRow = viewRowIndex;
-        if (anchorRowId !== null) {
-          const dataIndex = ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId);
-          anchorViewRow = dataIndex === undefined ? -1 : viewRowOfDataIndex(now.viewIndex, dataIndex);
-          if (anchorViewRow < 0) return;
-        }
-        commitInsertedRows(now, anchorViewRow, resolved.length, position, insertDataIndex(now, anchorViewRow, position), resolved);
-      },
-      (error: unknown) => {
-        if (!finish()) return;
-        reportCallbackError("createRow rejected, so the insert is cancelled:", error);
-        skippedBy("insertRows", "gate-threw");
-      },
-    );
-  };
   const holdDuplicateCopies = (s: DataGridStoreState, run: GateRun, copies: ReadonlyMap<number, unknown>): void => {
     duplicateRun = run;
     const sourceIds = Array.from(copies.keys(), (dataIndex) => s.getRowId(s.data[dataIndex], dataIndex));
@@ -1259,7 +1187,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         if (process.env.NODE_ENV !== "production" && count > 0) warnGateOnce("insertRows count", `insertRows: count must be an integer (got ${count})`);
         return skippedBy("insertRows", "nothing-to-do");
       }
-      if (createRun && !createRun.aborted) ctx.gates.abortRun(createRun, "superseded");
+      if (inserts.createRun && !inserts.createRun.aborted) ctx.gates.abortRun(inserts.createRun, "superseded");
       const anchor = dataIndexAt(s, viewRowIndex);
       if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy("insertRows", "group-row");
       if (anchor !== undefined && touchesUnloadedRow(s, [anchor], "insertRows")) return skippedBy("insertRows", "unloaded-rows");

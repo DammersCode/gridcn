@@ -273,6 +273,23 @@ describe("detail rows in the store", () => {
     expect(detailsOf(grid.state())).toEqual([0, 0, 0, 0, 50, 0]);
   });
 
+  it("allocates no geometry array for a write that keeps a view hiding every open row", () => {
+    const grid = makeStore({ detailHeight: 50, defaultDetailExpanded: open("r1") });
+    grid.actions().setFilters([{ columnId: "n", operator: "gt", value: "2" }]);
+    const before = grid.state().rowGeometry;
+    let built = 0;
+    const counted = <T extends object>(Real: T) => new Proxy(Real, { construct: (target, args) => (built++, Reflect.construct(target as never, args)) });
+    vi.stubGlobal("Float64Array", counted(Float64Array));
+    vi.stubGlobal("Uint16Array", counted(Uint16Array));
+    try {
+      grid.actions().updateCells([{ rowId: "r4", columnId: "n", value: 9 }], { source: "stream" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(grid.state().rowGeometry).toBe(before);
+    expect(built).toBe(0);
+  });
+
   it("keeps the ids of rows that leave data or lose their detail, without an emit, and opens them when the rows return", async () => {
     const onDetailExpandedChange = vi.fn();
     const rows = makeRows(4);

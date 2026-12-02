@@ -86,6 +86,8 @@ Each of these warns once in development, with the prefix `[data-grid] `. Each te
 
 - `pivot needs groupBy: the grid ignores the pivot until groupBy names a column`
 - `pivot names the column "<id>", which is unknown, not groupable, or a groupBy column, so the grid ignores the pivot`
+- `pivot reads only the first column id of columnIds: pass one id`
+- `pivot has no values: a pivot cell needs a built-in aggregate such as "sum", and <ids> use a function`
 - `the pivot holds more than 1,000,000 cells (group rows times generated columns), so the grid shows the rows ungrouped; filter the rows, or pivot or group by a column with fewer keys`
 
 ## Control the pivot [#control]

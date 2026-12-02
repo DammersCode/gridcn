@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { type DataChange, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import { registerServerWiring, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions } from "./use-data-grid-history";
 
 /** Options for {@link useDataGridState}: every `useDataGridHistory` option, plus `getRowId` and `plugins`. */
@@ -46,6 +47,7 @@ export type UseDataGridStateResult<TData> = {
 };
 
 const NO_PLUGINS: readonly never[] = [];
+const keepSave: ServerWiring["wrapSave"] = (save) => save;
 
 const entryIds = new WeakMap<object, number>();
 let nextEntryId = 0;
@@ -92,7 +94,8 @@ export function useDataGridState<TData>(
   opts: UseDataGridStateOptions<TData> = {},
 ): UseDataGridStateResult<TData> {
   const { getRowId, plugins: extraPlugins = NO_PLUGINS, ...historyOptions } = opts;
-  const [data, setData] = useState<readonly TData[]>(defaultRows);
+  // a copy: the wiring is keyed by array identity, and the caller may pass the same rows to another grid
+  const [data, setData] = useState<readonly TData[]>(() => defaultRows.slice());
   const history = useDataGridHistory<TData>(historyOptions);
   const latestGetRowId = useRef(getRowId);
   useLayoutEffect(() => {
@@ -110,20 +113,18 @@ export function useDataGridState<TData>(
   // the config phase keys its sync on array identity, so equal entries keep the last array
   const plugins = useStableEntries([...extraPlugins, historyPlugin]);
 
-  return {
-    data,
-    getRowId: gridGetRowId,
-    onDataChange,
-    plugins,
-    history: {
-      canUndo: history.canUndo,
-      canRedo: history.canRedo,
-      historySize: history.historySize,
-      undo: history.undo,
-      redo: history.redo,
-      clear: history.clear,
-      record: history.record,
-      rollback: history.rollback,
-    },
+  const historyApi = {
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    historySize: history.historySize,
+    undo: history.undo,
+    redo: history.redo,
+    clear: history.clear,
+    record: history.record,
+    rollback: history.rollback,
   };
+  // `history` marks a spread, so a grid that gets only `data` joins nothing
+  registerServerWiring(data, { props: { onDataChange, plugins, history: historyApi }, wrapSave: keepSave });
+
+  return { data, getRowId: gridGetRowId, onDataChange, plugins, history: historyApi };
 }

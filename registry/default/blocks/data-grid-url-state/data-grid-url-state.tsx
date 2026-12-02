@@ -20,7 +20,7 @@ export {
 export type DataGridUrlStateProps = UseDataGridUrlStateOptions;
 
 /**
- * Renders nothing; syncs the grid's sort/filter/search state with the URL (see
+ * Renders nothing; syncs the grid's sort and group state with the URL, and with `spec`, its filter and search state (see
  * {@link useDataGridUrlState}). Mount it once inside `<DataGridProvider>`, alongside
  * `<DataGridRoot>`/`<DataGridToolbar>`. Requires a nuqs adapter (`NuqsAdapter` from
  * `nuqs/adapters/react`, or your framework's) somewhere above it in the tree. It reads the URL
@@ -28,7 +28,7 @@ export type DataGridUrlStateProps = UseDataGridUrlStateOptions;
  *
  * @example
  * <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
- *   <DataGridUrlState prefix="orders" />
+ *   <DataGridUrlState prefix="orders" spec={["sort", "filter", "search"]} />
  *   <DataGridToolbar><DataGridSearch /></DataGridToolbar>
  *   <DataGridRoot>...</DataGridRoot>
  * </DataGridProvider>

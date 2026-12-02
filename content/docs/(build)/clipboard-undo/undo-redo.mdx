@@ -55,7 +55,9 @@ Undo and Redo write only the cells of the entry onto the current row. A value in
 
 `getRowId` defaults to the `id` field of a row. `grid.history` holds `canUndo`, `canRedo`, `historySize`, `undo`, `redo`, `clear`, `record`, and `rollback`. `historySize` counts the entries on the undo stack. `clear` empties both stacks.
 
-To mount other plugins, pass them in the `plugins` option: `useDataGridState(rows, { plugins: [fill.plugin] })`. The returned `grid.plugins` holds them and the history plugin. A `plugins` prop after the spread replaces the history plugin. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. In development, `undo`, `redo`, `record`, and `rollback` warn once when the plugin never mounted.
+To mount other plugins, pass them in the `plugins` option: `useDataGridState(rows, { plugins: [fill.plugin] })`. The returned `grid.plugins` holds them and the history plugin. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. In development, `undo`, `redo`, `record`, and `rollback` warn once when the plugin never mounted.
+
+A `plugins` or `onDataChange` prop after the spread joins the hook: the plugins of `grid.plugins` stay first, and your handler runs after the hook's handler. The join needs the spread with the `data` array that the hook returned. A grid that gets only `grid.data` joins nothing. In development, the grid warns once when the `onDataChange` of the hook comes with a different `data` array.
 
 ### Keyboard [#keyboard]
 
