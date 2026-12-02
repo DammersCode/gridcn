@@ -49,6 +49,7 @@ describe("validateKeyBinding", () => {
     ["", "has no key after the last \"+\""],
     ["mod+", "has no key after the last \"+\""],
     ["mod++", "has no key after the last \"+\""],
+    ["mod++", "the plus key cannot be bound"],
     ["+a", "has an empty modifier part"],
     ["bogus+Enter", "has unknown modifier \"bogus\""],
     ["shift+shift+a", "repeats modifier \"shift\""],

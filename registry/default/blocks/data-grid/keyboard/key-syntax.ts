@@ -109,7 +109,7 @@ export function validateKeyBinding(binding: string): string[] {
   }
 
   if (!key) {
-    issues.push("has no key after the last \"+\"");
+    issues.push("has no key after the last \"+\" (the plus key cannot be bound; use \"=\" or another key)");
   } else if (Array.from(key).length === 1) {
     if (key !== " " && !SINGLE_CODE_POINT.test(key)) issues.push(`key "${key}" is not a printable character`);
   } else if (!NAMED_KEYS.has(key)) {
