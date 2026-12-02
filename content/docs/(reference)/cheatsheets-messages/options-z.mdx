@@ -167,6 +167,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="oncommentschange-usedatagridcomments" />`onCommentsChange` | State channel: one call per store write, `next` holds confirmed records only. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="ondatachange-usedatagridserverrows" />`onDataChange` | Fires after the hook keeps an edit, insert, delete, or revert. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="onerror-datagridexportbutton" />`onError` | Receives the rejection when an export fails. | `DataGridExportButton` | [Export options](/docs/add-options/import-export/export-options) |
+| <span id="onerror-datagridprintbutton" />`onError` | Receives the rejection when a print fails. | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | <span id="onerror-serveraggregaterow" />`onError` | Called once per failed request. | `serverAggregateRow` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#serveraggregaterow) |
 | <span id="onerror-usedatagridserveraggregate" />`onError` | Called once per failed request. | `useDataGridServerAggregate`, `DataGridServerAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridserveraggregateoptions) |
 | <span id="onerror-usedatagridserverrows" />`onError` | Fires after a request fails. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
@@ -328,7 +329,7 @@ Options of the file add-ons.
 | `columns`, `formatCell`, `output`, `headers` | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#shape-output) |
 | `source`, `maxBytes`, `signal`, `onProgress` | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
 | `scope`, `title`, `includeHeaders`, `orientation`, `maxRows`, `paperSize`, `direction`, `source`, `headers`, `css`, `signal` | `printGrid` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
-| `options`, `className` | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
+| `options`, `onError`, `className` | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | `className` | `DataGridImportButton` | [Import options](/docs/add-options/import-export/import-options) |
 | `open`, `onOpenChange`, `className` | `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | `csvDelimiter`, `sheetName`, `csvEncoding`, `signal`, `valueMode` | `parseImportFile` | [Import options](/docs/add-options/import-export/import-options#parseimportfile) |
