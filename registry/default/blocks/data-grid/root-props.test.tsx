@@ -74,6 +74,10 @@ describe("DataGrid shell", () => {
     expect(resolveHeaderHeight("compact", 50)).toBe(50);
   });
 
+  it("gives a headerHeight that is not a finite number >= 1 the density height", () => {
+    for (const bad of [Number.NaN, 0, -5, Number.POSITIVE_INFINITY]) expect(resolveHeaderHeight("compact", bad)).toBe(32);
+  });
+
   it("warns once when a second root mounts on a store that another root serves", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     function Two() {

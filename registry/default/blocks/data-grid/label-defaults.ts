@@ -1,16 +1,15 @@
 import type { DataGridLabels } from "./labels";
 
-/** A byte count as "512 KB" or "1.5 MB": one decimal below 10, whole numbers above. */
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
+/** A byte count as "512 KB" or "1.5 MB" in `locale`: one decimal below 10, whole numbers above. */
+function formatFileSize(bytes: number, locale: string): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+  return `${value.toLocaleString(locale, { maximumFractionDigits: unit && value < 10 ? 1 : 0 })} ${units[unit]}`;
 }
 
 /** The default labels in English; every number in a label is formatted with `locale`. */
@@ -22,8 +21,8 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       searchAriaLabel: "Search grid",
       searchPreviousMatch: "Previous match",
       searchNextMatch: "Next match",
-      searchMatches: (current, total) => `${current}/${total}`,
-      searchMatchesCapped: (current) => `${current}/1000+`,
+      searchMatches: (current, total) => `${fmt(current)}/${fmt(total)}`,
+      searchMatchesCapped: (current) => `${fmt(current)}/${fmt(1000)}+`,
       searchNoMatches: "0/0",
       filter: "Filter",
       filterAriaLabel: "Filters",
@@ -38,7 +37,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       filterValueToAriaLabel: "Filter value to",
       removeFilterAriaLabel: "Remove filter",
       reorderFilterAriaLabel: "Reorder filter",
-      filterReorderAnnouncement: (column, position, total) => `${column} filter moved to position ${position} of ${total}`,
+      filterReorderAnnouncement: (column, position, total) => `${column} filter moved to position ${fmt(position)} of ${fmt(total)}`,
       addFilter: "Add filter",
       clearFilters: "Clear all",
       addFilterShort: "Filter",
@@ -49,7 +48,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       addFilterGroup: "Add group",
       removeFilterGroupAriaLabel: "Remove group",
       filterGroupName: "Group",
-      filterGroupJoinAriaLabel: (position, group) => (group ? `Connector of filter ${position} in group ${group}` : `Connector of filter ${position}`),
+      filterGroupJoinAriaLabel: (position, group) => (group ? `Connector of filter ${fmt(position)} in group ${group}` : `Connector of filter ${fmt(position)}`),
       filterConnectorAnd: "And",
       filterConnectorOr: "Or",
       filterGroupAny: "Any of the following are true…",
@@ -70,7 +69,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       headerFilterLoading: "Loading values…",
       headerFilterError: "Could not load values.",
       headerFilterGroupRows: "This column also has filters in a group. Clear removes them too.",
-      headerFilterTooManySelected: (max) => `Too many values selected. Select at most ${max}.`,
+      headerFilterTooManySelected: (max) => `Too many values selected. Select at most ${fmt(max)}.`,
       headerFilterSelectAll: "Select all",
       headerFilterApply: "Apply",
       headerFilterClear: "Clear",
@@ -84,7 +83,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       descending: "Descending",
       removeSortAriaLabel: "Remove sort",
       reorderSortAriaLabel: "Reorder sort",
-      sortReorderAnnouncement: (column, position, total) => `${column} sort moved to position ${position} of ${total}`,
+      sortReorderAnnouncement: (column, position, total) => `${column} sort moved to position ${fmt(position)} of ${fmt(total)}`,
       addSort: "Add sort",
       clearSorts: "Clear all",
       noSortsApplied: "No sorts applied.",
@@ -153,6 +152,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       nativeCopy: "Copy",
       nativeCut: "Cut",
       nativePaste: "Paste",
+      keys: {},
       actions: {
         moveUp: "Move up",
         moveDown: "Move down",
@@ -240,10 +240,11 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       empty: "(empty)",
       groupName: (column, label) => `${column}: ${label}`,
       rowLabel: (column, label, count) => `${column}: ${label} (${fmt(count)})`,
-      expanded: (label, count) => `${label} expanded, ${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"}`,
+      expanded: (label, count) => `${label} expanded, ${fmt(count)} ${count === 1 ? "row" : "rows"}`,
       expandedUncounted: (label) => `${label} expanded`,
       collapsed: (label) => `${label} collapsed`,
       loadFailed: (label) => `${label} failed to load`,
+      loadFailedMore: (names, count) => `${names} and ${fmt(count)} more`,
       retryLoad: (label) => `Retry loading ${label}`,
       heldOpen: "A filter or search holds this row open. Clear it to close the row.",
       tooManyOpen: "Too many rows to open.",
@@ -268,9 +269,9 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
     markers: {
       columnHeader: "Row markers",
       selectAll: "Select all rows",
-      selectRow: (rowNumber) => `Select row ${rowNumber}`,
-      reorderRow: (rowNumber) => `Reorder row ${rowNumber}`,
-      reorderAnnouncement: (rowNumber, position, total) => `Row ${rowNumber} moved to position ${fmt(position)} of ${fmt(total)}`,
+      selectRow: (rowNumber) => `Select row ${fmt(rowNumber)}`,
+      reorderRow: (rowNumber) => `Reorder row ${fmt(rowNumber)}`,
+      reorderAnnouncement: (rowNumber, position, total) => `Row ${fmt(rowNumber)} moved to position ${fmt(position)} of ${fmt(total)}`,
       reorderRowsAnnouncement: (count, position, total) => `${fmt(count)} rows moved to position ${fmt(position)} of ${fmt(total)}`,
     },
     grid: {
@@ -286,12 +287,15 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       loading: "Loading…",
       datePlaceholder: "yyyy-mm-dd",
       dateCalendarAriaLabel: "Calendar",
-      rowsChecked: (count) => `${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"} checked`,
+      calendarPreviousMonth: "Go to the previous month",
+      calendarNextMonth: "Go to the next month",
+      calendarDay: (day, { today, selected }) => `${today ? "Today, " : ""}${day}${selected ? ", selected" : ""}`,
+      rowsChecked: (count) => `${fmt(count)} ${count === 1 ? "row" : "rows"} checked`,
       allMatchingChecked: "All matching rows checked",
-      resultsCount: (count) => `${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"}`,
-      resultsCountLoaded: (count) => `${count.toLocaleString(locale)} loaded ${count === 1 ? "row" : "rows"}`,
+      resultsCount: (count) => `${fmt(count)} ${count === 1 ? "row" : "rows"}`,
+      resultsCountLoaded: (count) => `${fmt(count)} loaded ${count === 1 ? "row" : "rows"}`,
       viewStale: "Some rows changed and may no longer match the sort or filter.",
-      saveRejected: (count) => `${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"} not saved`,
+      saveRejected: (count) => `${fmt(count)} ${count === 1 ? "row" : "rows"} not saved`,
       historyRowsNotLoaded: "Undo or redo needs rows that are not loaded yet",
       historyRowsGone: "Undo or redo skipped: the rows no longer exist",
       tooManyCells: "Too many cells. Nothing changed. Select fewer cells.",
@@ -305,16 +309,16 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       exportCancel: "Cancel export",
       exportCancelled: "Export cancelled",
       exportFailed: "Export failed",
-      exportDone: (rowCount, truncated) => `${rowCount.toLocaleString(locale)} ${rowCount === 1 ? "row" : "rows"} exported${truncated ? ", file is incomplete: a limit stopped the export" : ""}`,
+      exportDone: (rowCount, truncated) => `${fmt(rowCount)} ${rowCount === 1 ? "row" : "rows"} exported${truncated ? ", file is incomplete: a limit stopped the export" : ""}`,
       importButton: "Import",
       importDialogTitle: "Import file",
       importDialogDescription: "Choose a CSV or Excel file, then map its columns to the grid.",
       chooseFile: "Choose file",
-      maxFileSize: (bytes) => `up to ${formatFileSize(bytes)}`,
+      maxFileSize: (bytes) => `up to ${formatFileSize(bytes, locale)}`,
       emptyDropzoneCaption: (maxSize) => `No file chosen — ${maxSize}`,
       dropzoneDescription: (types, maxSize) => (types.length === 0 ? `All file types accepted — ${maxSize}` : `Accepted types: ${types.join(", ")} — ${maxSize}`),
       replaceFile: "Drop or click to replace",
-      columnFallback: (index) => `Column ${index}`,
+      columnFallback: (index) => `Column ${fmt(index)}`,
       delimiter: "Delimiter",
       delimiterComma: "Comma (,)",
       delimiterSemicolon: "Semicolon (;)",
@@ -381,12 +385,12 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       avg: "Avg",
       min: "Min",
       max: "Max",
-      approximate: (count) => `From the first ${count.toLocaleString(locale)} cells`,
-      hiddenChecked: (count) => `(+${count.toLocaleString(locale)} hidden)`,
-      hiddenCheckedOnly: (count) => `${count.toLocaleString(locale)} hidden checked ${count === 1 ? "row" : "rows"}`,
-      pageSelected: (count) => `All ${count.toLocaleString(locale)} on this page are selected.`,
-      selectAllMatching: (total) => (total === null ? "Select all matching" : `Select all ${total.toLocaleString(locale)} matching`),
-      allSelected: (count) => (count === null ? "All matching rows are selected." : `All ${count.toLocaleString(locale)} selected.`),
+      approximate: (count) => `From the first ${fmt(count)} cells`,
+      hiddenChecked: (count) => `(+${fmt(count)} hidden)`,
+      hiddenCheckedOnly: (count) => `${fmt(count)} hidden checked ${count === 1 ? "row" : "rows"}`,
+      pageSelected: (count) => `All ${fmt(count)} on this page are selected.`,
+      selectAllMatching: (total) => (total === null ? "Select all matching" : `Select all ${fmt(total)} matching`),
+      allSelected: (count) => (count === null ? "All matching rows are selected." : `All ${fmt(count)} selected.`),
       clearSelection: "Clear selection",
     },
     views: {
@@ -446,7 +450,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       close: "Close",
       noMatches: "No results",
       typeToSearch: "Type to search",
-      position: (index, total, capped) => `${index} of ${total.toLocaleString(locale)}${capped ? "+" : ""} ${total === 1 && !capped ? "cell" : "cells"}`,
+      position: (index, total, capped) => `${fmt(index)} of ${fmt(total)}${capped ? "+" : ""} ${total === 1 && !capped ? "cell" : "cells"}`,
       replaced: (replaced, skipped) => (skipped > 0 ? `${fmt(replaced)} replaced, ${fmt(skipped)} skipped` : `${fmt(replaced)} replaced`),
       moreRemain: "More matches remain. Run Replace all again.",
       closedParentMatches: "Matches under closed parents stay unchanged.",
@@ -454,7 +458,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       validating: "Validating…",
       scopeLoadedRows: "Searches loaded rows only",
       scopeResult: "Searches every row of the result",
-      resultRows: (total) => `${total.toLocaleString(locale)} ${total === 1 ? "row" : "rows"} match`,
+      resultRows: (total) => `${fmt(total)} ${total === 1 ? "row" : "rows"} match`,
       replaceLoadedRows: "Replace all changes loaded rows only",
       replaceCancelled: "Replace cancelled",
     },

@@ -163,7 +163,7 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   processPaste?: ((ctx: { cells: string[][]; target: ViewCoord; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined;
   /**
-   * Prefixes formula-like copied cells (leading `=`, `+`, `-`, `@`, TAB, or CR; plain numbers
+   * Prefixes formula-like copied cells (leading `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF; plain numbers
    * exempt) with `'` in the clipboard text and HTML, for Ctrl+C/Ctrl+X and the context menu's
    * Copy/Cut. A paste back into gridcn still restores the raw value. Default `true`; `false` copies raw text.
    */

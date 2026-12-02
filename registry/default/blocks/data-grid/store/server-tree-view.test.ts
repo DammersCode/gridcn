@@ -111,6 +111,12 @@ describe("server tree view", () => {
     expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "a, c" });
   });
 
+  it("joins the names of the failed parents in the grid locale", () => {
+    const { store, state } = make({ locale: "de-DE", labels: { grouping: { loadFailedMore: (names, count) => `${names} und ${count} weitere` } } });
+    store.setState({ serverGroupLayout: layout(tree({ status: ["failed", "failed", "failed", "failed", undefined] })) });
+    expect(state().liveAnnouncement).toMatchObject({ kind: "groupFailed", label: "a, b und c und 1 weitere" });
+  });
+
   it("names at most 3 newly failed parents and counts the rest", () => {
     const { store, state } = make();
     store.setState({ serverGroupLayout: layout(tree({ status: ["failed", "failed", "failed", "failed", undefined] })) });

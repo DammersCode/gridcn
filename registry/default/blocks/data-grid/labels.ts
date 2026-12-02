@@ -201,6 +201,8 @@ export type DataGridKeybindingsLabels = {
   nativePaste: string;
   /** Per-`GridAction` row label shown in the dialog; consumer-added actions absent here fall back to a humanized action name. */
   actions: Partial<Record<GridAction | (string & {}), string>>;
+  /** Shown key names by their English name, for the shortcut dialog, the context menu, and the clipboard hints: `Ctrl`, `Shift`, `Alt`, `Space`, `Enter`, `Escape`, `Backspace`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, or any other key of a binding. A missing key shows its English name; the macOS glyphs and the arrows stay. */
+  keys: Partial<Record<string, string>>;
 };
 
 /** Row-grouping strings: the group row and tree parent toggle, the menu items, and the announcements. */
@@ -217,6 +219,8 @@ export type DataGridGroupingLabels = {
   collapseAll: string;
   /** Announcement when the rows of a server group or the children of a server tree parent fail to load; `label` names the group or the parent. */
   loadFailed: (label: string) => string;
+  /** The `label` of `loadFailed` when more than three parents failed at once: `names` lists the first three in the grid `locale`, `count` is the rest. */
+  loadFailedMore: (names: string, count: number) => string;
   /** Accessible name of the toggle on a server tree parent whose children failed to load; pressing it asks again. */
   retryLoad: (label: string) => string;
   /** Description of the disabled toggle of a tree parent that a filter or search holds open. */
@@ -307,7 +311,7 @@ export type DataGridGridLabels = {
   pasteResolveFailed: string;
   /** Text of a cell whose `renderCell`, or the `Cell` or `Editor` of its cell type, threw during a render. */
   cellRenderError: string;
-  /** Error of an editor whose typed text the cell type cannot read; a `rejectText(message)` in `fromText` shows its `message` instead. */
+  /** Error of an editor whose typed text the cell type cannot read, and the `onValidationError` message of a pasted or filled cell that `fromText` refuses; a `rejectText(message)` in `fromText` gives its `message` instead. */
   editorTextRejected: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
@@ -315,6 +319,12 @@ export type DataGridGridLabels = {
   datePlaceholder: string;
   /** aria-label for the date editor's calendar toggle button (`calendarTrigger`). */
   dateCalendarAriaLabel: string;
+  /** Name of the previous-month button of the `date` and `dateTime` calendars. Month, weekday, and day names follow the grid `locale`, or the column `locale`. */
+  calendarPreviousMonth: string;
+  /** Name of the next-month button of the `date` and `dateTime` calendars. */
+  calendarNextMonth: string;
+  /** Name of a day button of the `date` and `dateTime` calendars; `day` is the full date in the calendar's locale. */
+  calendarDay: (day: string, state: { today: boolean; selected: boolean }) => string;
   /** Polite live-region announcement after the checked rows change; `count` is the new number of checked rows. */
   rowsChecked: (count: number) => string;
   /** Live-region text after "select all matching" when the size of the result is unknown. */
@@ -629,7 +639,7 @@ export const DEFAULT_LABELS: DataGridLabels = buildDefaultLabels("en-US");
 const MAX_CACHED_LOCALES = 16;
 const labelsByLocale = new Map<string, DataGridLabels>();
 
-function canonicalLocale(locale: string): string {
+export function canonicalLocale(locale: string): string {
   try {
     return Intl.getCanonicalLocales(locale)[0] ?? "en-US";
   } catch {

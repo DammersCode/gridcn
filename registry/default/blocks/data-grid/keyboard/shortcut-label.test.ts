@@ -69,3 +69,15 @@ describe("formatShortcutToken", () => {
     expect(formatShortcutToken(" ")).toBe("Space");
   });
 });
+
+describe("translated key names", () => {
+  const keys = { Ctrl: "Strg", Shift: "Umschalt", Space: "Leertaste", Delete: "Entf", PageDown: "Bild↓" };
+
+  it("names the keys from labels.keybindings.keys and keeps the mac glyphs and the arrows", () => {
+    expect(formatShortcut("mod+shift+ ", false, keys)).toEqual(["Strg", "Umschalt", "Leertaste"]);
+    expect(formatShortcut("Delete", false, keys)).toEqual(["Entf"]);
+    expect(formatShortcut("ctrl+PageDown", false, keys)).toEqual(["Strg", "Bild↓"]);
+    expect(formatShortcut("mod+shift+ArrowUp", true, keys)).toEqual(["⌘", "⇧", "↑"]);
+    expect(formatShortcut("alt+Home", false, keys)).toEqual(["Alt", "Home"]);
+  });
+});

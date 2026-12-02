@@ -23,7 +23,7 @@ const DENSITY_HEADER_HEIGHT: Record<DensityMode, number> = {
   comfortable: 40,
 };
 
-/** Resolves the header track height (px) of one header row: an explicit `headerHeight` prop always wins over `density`. */
+/** Resolves the header track height (px) of one header row: a usable `headerHeight` prop wins over `density`; any other value takes the density height. */
 export function resolveHeaderHeight(density: DensityMode | undefined, headerHeight: number | undefined): number {
-  return headerHeight ?? DENSITY_HEADER_HEIGHT[density ?? "default"];
+  return isUsableRowHeight(headerHeight) ? headerHeight : DENSITY_HEADER_HEIGHT[density ?? "default"];
 }

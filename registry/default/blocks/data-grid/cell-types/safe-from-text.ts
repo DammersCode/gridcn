@@ -3,7 +3,8 @@ import { reportCallbackErrorOnce } from "../store/write-ack";
 import type { CellValidate } from "../validation/validate-cell";
 import type { CellType } from "../types";
 
-const UNPARSEABLE_MESSAGE = "The text could not be parsed";
+/** The message of a refusal without `rejectText(message)`; the grid reports `labels.grid.editorTextRejected` in its place. */
+export const UNPARSEABLE_MESSAGE = "The text could not be parsed";
 
 /** A parsed cell: the value, plus the validator that decides it (a rejecting one when `fromText` threw). */
 export type ParsedCellText = { value: unknown; validate: CellValidate };

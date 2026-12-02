@@ -50,6 +50,16 @@ function flashCellsFor(s: DataGridReadState, writes: readonly { viewRowIndex: nu
   });
 }
 
+const plainOptionsOf = new WeakMap<object, object>();
+
+/** Fill text is plain number text, so a number column reads it without its locale: `1.234` stays 1.234 in a de-DE column. */
+function fillTextOptions(cellType: { fromText: unknown }, options: unknown): unknown {
+  if (cellType.fromText !== numberCellType.fromText || typeof options !== "object" || options === null) return options;
+  let plain = plainOptionsOf.get(options);
+  if (plain === undefined) plainOptionsOf.set(options, (plain = { ...options, format: undefined, locale: undefined }));
+  return plain;
+}
+
 /** rAF-throttled auto-scroll step (px), matching `useGridInteraction`'s drag auto-scroll. */
 const AUTO_SCROLL_STEP = 16;
 /** Distance (px) from a viewport edge at which drag auto-scroll kicks in. */
@@ -198,7 +208,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
 
       const text = filled[row]?.[col];
       if (text === undefined) continue;
-      const parsed = safeFromText(cellType, text, column.options, resolveColumnValidate(column, cellType));
+      const parsed = safeFromText(cellType, text, fillTextOptions(cellType, column.options), resolveColumnValidate(column, cellType));
       if (plain && text !== plain.tiled[row]?.[col]) seriesRuns.add(runOf(row, col));
       if (plain && text !== "" && (isRejectedText(parsed) || (!isUnparseable(parsed) && cellType.isEmpty(parsed.value)))) rejectedRuns.add(runOf(row, col));
       entries.push({ row, col, viewRow, column, cellType, dataRow, rowId, parsed });
@@ -218,7 +228,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
           value = sourceCell.value;
           validate = resolveColumnValidate(entry.column, entry.cellType);
         } else if (rejected) {
-          ({ value, validate } = safeFromText(entry.cellType, plain.tiled[entry.row]![entry.col]!, entry.column.options, resolveColumnValidate(entry.column, entry.cellType)));
+          ({ value, validate } = safeFromText(entry.cellType, plain.tiled[entry.row]![entry.col]!, fillTextOptions(entry.cellType, entry.column.options), resolveColumnValidate(entry.column, entry.cellType)));
         }
       }
     }

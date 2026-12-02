@@ -25,7 +25,7 @@ describe("DEFAULT_LABELS", () => {
 
   it("interpolated function labels are callable and return non-empty strings", () => {
     expect(DEFAULT_LABELS.toolbar.searchMatches(3, 17)).toBe("3/17");
-    expect(DEFAULT_LABELS.toolbar.searchMatchesCapped(1)).toBe("1/1000+");
+    expect(DEFAULT_LABELS.toolbar.searchMatchesCapped(1)).toBe("1/1,000+");
     expect(DEFAULT_LABELS.contextMenu.duplicateRows(1)).toBe("Duplicate row");
     expect(DEFAULT_LABELS.contextMenu.duplicateRows(3)).toBe("Duplicate rows");
     expect(DEFAULT_LABELS.contextMenu.deleteRows(1)).toBe("Delete row");
@@ -42,7 +42,7 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.toolbar.headerFilterAriaLabel("Name", true)).toBe("Filter Name, filtered");
     expect(DEFAULT_LABELS.toolbar.headerFilterLoadedRowsOnly).toBe("From loaded rows");
     expect(DEFAULT_LABELS.toolbar.headerFilterSelectedCount(2, 5)).toBe("2 of 5 selected");
-    expect(DEFAULT_LABELS.toolbar.headerFilterTooManySelected(1000)).toBe("Too many values selected. Select at most 1000.");
+    expect(DEFAULT_LABELS.toolbar.headerFilterTooManySelected(1000)).toBe("Too many values selected. Select at most 1,000.");
     expect(DEFAULT_LABELS.sort.sortReorderAnnouncement("Age", 1, 4)).toBe("Age sort moved to position 1 of 4");
     expect(DEFAULT_LABELS.io.columnFallback(3)).toBe("Column 3");
     expect(DEFAULT_LABELS.io.mapColumnAriaLabel("Email")).toBe('Map "Email" to grid column');
@@ -55,7 +55,14 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.io.maxFileSize(1536 * 1024)).toBe("up to 1.5 MB");
     expect(DEFAULT_LABELS.io.maxFileSize(512 * 1024)).toBe("up to 512 KB");
     expect(DEFAULT_LABELS.io.maxFileSize(800)).toBe("up to 800 B");
-    expect(DEFAULT_LABELS.io.maxFileSize(3 * 1024 ** 4)).toBe("up to 3072 GB");
+    expect(DEFAULT_LABELS.io.maxFileSize(3 * 1024 ** 4)).toBe("up to 3,072 GB");
+    const german = defaultLabelsFor("de-DE");
+    expect(german.io.maxFileSize(1536 * 1024)).toBe("up to 1,5 MB");
+    expect(german.toolbar.searchMatches(1234, 12345)).toBe("1.234/12.345");
+    expect(german.toolbar.searchMatchesCapped(5)).toBe("5/1.000+");
+    expect(german.markers.reorderAnnouncement(12345, 1234, 12345)).toBe("Row 12.345 moved to position 1.234 of 12.345");
+    expect(german.markers.selectRow(1234)).toBe("Select row 1.234");
+    expect(german.io.columnFallback(1234)).toBe("Column 1.234");
     expect(DEFAULT_LABELS.io.importRejectedCells(1)).toBe("1 cell failed validation and was left empty.");
     expect(DEFAULT_LABELS.io.importRejectedCells(3)).toBe("3 cells failed validation and were left empty.");
   });

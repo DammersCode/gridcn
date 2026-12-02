@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, deepMergeLabels, GRID_ROLE_SELECTOR, isComposingKey, reportCallbackError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { DEFAULT_LABELS, displayDateTime, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
+import { DEFAULT_LABELS as GRID_LABELS, useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { columnLabelText, deepMergeLabels, GRID_ROLE_SELECTOR, isComposingKey, reportCallbackError, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad } from "./zoned-time";
 
 type CalendarComponent = (typeof import("./date-time-calendar"))["default"];
@@ -83,6 +83,7 @@ function focusIsFree(anchor: Element | null): boolean {
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
 export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | null, DateTimeOptions>) {
   const labels = deepMergeLabels(DEFAULT_LABELS, options?.labels);
+  const gridLabels = (useOptionalDataGridLabels() ?? GRID_LABELS).grid;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const invalidId = useId();
@@ -134,7 +135,8 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   // `undefined` when the draft does not parse
   const draftValue = (): string | null | undefined => {
     try {
-      return parseDateTime(text, options);
+      // a touched draft in a repeated hour keeps the side of the value it replaces
+      return parseDateTime(text, options, instantMsOf(value));
     } catch {
       return undefined;
     }
@@ -242,6 +244,8 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         </div>
         {Calendar ? (
           <Calendar
+            localeTag={options?.locale ?? "en-US"}
+            labels={gridLabels}
             mode="single"
             selected={selected}
             {...(selected ? { defaultMonth: selected } : {})}

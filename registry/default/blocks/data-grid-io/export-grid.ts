@@ -96,7 +96,7 @@ export type ExportGridOptions<TData = unknown> = ExportShapeOptions<TData> & {
    */
   csvBom?: boolean | undefined;
   /**
-   * Prefix formula-like CSV cells (leading `=`, `+`, `-`, `@`, TAB, or CR; plain numbers exempt) with
+   * Prefix formula-like CSV cells (leading `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF; plain numbers exempt) with
    * a single quote so Excel/LibreOffice/Sheets read them as text instead of executing them;
    * default `true`. Set `false` when a downstream consumer expects the raw string.
    * XLSX exports are unaffected (string cells never run as formulas).
@@ -122,9 +122,9 @@ export type ExportGridOptions<TData = unknown> = ExportShapeOptions<TData> & {
 
 export type { ExportCell, ExportCellContext, ExportCellValue, ExportProgress, ExportResult, ExportRowsOptions, ExportSource, ExportSourceContext, FormatExportCell, FormatExportCellSync };
 
-const NEEDS_QUOTING_DEFAULT = /["\r\n]/;
+const NEEDS_QUOTING_DEFAULT = /["\r\n;\t]/;
 
-/** Quotes one RFC4180 CSV field when it contains the delimiter, a quote, or a line break; doubles internal quotes. */
+/** Quotes one RFC4180 CSV field when it contains the delimiter, a quote, a line break, `;`, or TAB; doubles internal quotes. */
 export function quoteCsvField(value: string, delimiter: string): string {
   const needsQuoting = value.includes(delimiter) || NEEDS_QUOTING_DEFAULT.test(value);
   if (!needsQuoting) return value;

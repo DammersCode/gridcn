@@ -31,6 +31,14 @@ describe("instantOfWall", () => {
     expect(iso(instantOfWall(wall(text), zone))).toBe(expected);
   });
 
+  it("keeps the offset of the replaced instant for a wall time that occurs twice", () => {
+    const laterSide = Date.parse("2026-10-25T01:30:00.000Z");
+    expect(iso(instantOfWall(wall("2026-10-25 02:45"), "Europe/Berlin", laterSide))).toBe("2026-10-25T01:45:00.000Z");
+    expect(iso(instantOfWall(wall("2026-10-25 02:45"), "Europe/Berlin", Date.parse("2026-10-25T00:30:00.000Z")))).toBe("2026-10-25T00:45:00.000Z");
+    expect(iso(instantOfWall(wall("2026-07-01 12:00"), "Europe/Berlin", laterSide))).toBe("2026-07-01T10:00:00.000Z");
+    expect(iso(instantOfWall(wall("2026-03-29 02:30"), "Europe/Berlin", laterSide))).toBe("2026-03-29T01:30:00.000Z");
+  });
+
   it("throws a RangeError for a zone Intl rejects", () => {
     expect(() => instantOfWall(wall("2026-01-01 00:00"), "Not/AZone")).toThrow(RangeError);
   });
