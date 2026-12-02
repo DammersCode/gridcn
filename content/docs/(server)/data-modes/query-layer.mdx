@@ -19,7 +19,7 @@ A server grid sends its sort, filter tree, search text, and row range to your ro
   ]}
 />
 
-Each item installs `data-grid-server-query`, which has no dependency. Use the layer on a server only.
+Each item installs `data-grid-server-query`, which has no dependency. Use the layer on a server only. The demo runs it in the browser to show the SQL.
 
 ## Define the column map [#column-map]
 
@@ -197,7 +197,6 @@ The factory throws at creation when a declared operator has no handler.
 - `rowScope` applies to every group list and every row list.
 - The adapter runs one `group by` statement for each page of groups, and counts the groups and the child lists in the same pass.
 - `fetchRows` resolves `RowsAnswer | GroupsAnswer`. A direct caller narrows with `"groups" in answer`.
-- Text keys sort by the collation of the database, and the client by a locale collator, so the order can differ.
 
 ## Factory options [#options]
 
@@ -209,7 +208,7 @@ The factory throws at creation when a declared operator has no handler.
 | `paging` | `"offset" \| "cursor"` | `"offset"` |
 | `timeZone` | IANA zone or fixed offset | `"UTC"` |
 | `limits` | `QueryLimits` | See the [reference](/docs/contracts/query-layer-reference#limits) |
-| `customOperators` | `{ [id]: ({ column, value }) => fragment }` | None |
+| `customOperators` | `{ [id]: ({ column, value }) => fragment }`, Drizzle and Kysely only | None |
 
 ## Related
 

@@ -50,11 +50,12 @@ The geometry keeps its identity while no height and no view row changes.
 
 An event belongs to the outer grid only in two cases. Its nearest grid root must be the outer root. It must also not start inside the detail element of the outer grid, the element with the `data-grid-detail` attribute. A widget in a detail panel, such as a form field, keeps its keys.
 
-## Saved views [#saved-views]
+## Saved views and comments [#saved-views]
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
 | <span id="views-group-gate" />A saved view with `groupBy` | A view groups any grid | A view groups only a grid with `groupBy`, `defaultGroupBy`, or `onGroupByChange` | Pass `defaultGroupBy={[]}` to let views group the grid. A grid that skips the `groupBy` of a view warns once in development. |
+| <span id="comment-callback-names" />The options for a local change and a failed fetch | `onLocalChange` and `onFetchError` | `onCommentLocalChange` and `onCommentFetchError`, like `onCommentSave` | Rename the two options. |
 
 ## Open groups and tree parents [#expanded-state]
 
@@ -100,7 +101,6 @@ Text reads in the column locale, a paste tiles on both axes, and CSV keeps formu
 | <span id="paste-tiling" />A paste into a range that is a whole multiple of the block in height and width | Only one row repeats down | The block repeats down and across | Select one cell to paste the block once. |
 | <span id="csv-formula-guard" />A CSV cell that starts with `'` before formula-like text | Import keeps the `'` | Import drops one `'`. Export also guards LF and full-width leads, and quotes `;` and TAB | Write the `'` twice to keep it in a file from another tool. |
 | <span id="url-state-hidden-columns" />A sort, group column, or filter on a hidden column in a URL of `DataGridUrlState` | The grid drops it when it reads the URL | The grid applies it | To keep a column out of links, set `sortable`, `filterable`, or `groupable` to `false` on it. `hidden` does not exclude it. A shared view file of the saved views add-on still drops specs on a hidden column. |
-| <span id="query-limits-invalid" />A `limits` entry of the query layer that is `NaN`, negative, or not a number, or `maxPageSize: 0` | The layer used the default and said nothing | The query layer and its adapters throw at creation | Pass a number of 0 or more, `Infinity` for no cap, or leave the key out. |
 | <span id="dead-row-labels" />`labels.contextMenu.deleteRow` and `duplicateRow` | Declared, and never read | Removed | Set `deleteRows` and `duplicateRows`, which take the row count. |
 | <span id="views-limit-label" />`labels.views.limit` | A string with 50 in it | `(max) => string` | Return the text from `max`, such as ``(max) => `Limite von ${max} Ansichten erreicht.` ``. |
 
