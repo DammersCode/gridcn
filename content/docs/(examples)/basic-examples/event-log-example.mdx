@@ -27,6 +27,8 @@ The grid reports each user action through a callback prop. In the demo, every ca
 Each callback appends one entry to a capped list:
 
 ```tsx
+"use client";
+
 import { useCallback, useState } from "react";
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 
@@ -48,6 +50,8 @@ export function LoggedGrid() {
   return (
     <>
       <DataGrid
+        aria-label="Rows"
+        className="h-80"
         defaultData={rows}
         columns={columns}
         headerClickBehavior="sort"

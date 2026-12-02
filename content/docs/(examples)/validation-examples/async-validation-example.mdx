@@ -37,7 +37,13 @@ const columns = defineColumns<Item>()([
 
 export function Items({ items }: { items: Item[] }) {
   return (
-    <DataGrid defaultData={items} columns={columns} getRowId={(i) => i.id} />
+    <DataGrid
+      aria-label="Rows"
+      className="h-80"
+      defaultData={items}
+      columns={columns}
+      getRowId={(i) => i.id}
+    />
   );
 }
 ```

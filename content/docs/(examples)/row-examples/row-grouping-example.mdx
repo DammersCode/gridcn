@@ -24,6 +24,8 @@ One grid groups 200 car sales by region. Each group row shows the row count, the
 Set `defaultGroupBy` on the provider and call the actions inside it:
 
 ```tsx
+"use client";
+
 import {
   DataGrid,
   defineColumns,
@@ -53,6 +55,8 @@ function OpenAll() {
 function GroupedGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
+      className="h-80"
       defaultData={rows}
       columns={columns}
       defaultGroupBy={["region"]}
