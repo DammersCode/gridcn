@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from "react";
 import type { CellValidateContext } from "./validation/validate-context";
 import type { GateContext } from "./store/gate-signal";
+import type { OnCellKeyDown } from "./store/key-props";
 import type { KeyBinding } from "./keyboard/key-syntax";
 import type { StandardSchemaV1 } from "./standard-schema";
 import type { AggregateReducer } from "./group-types";
@@ -470,6 +471,8 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * `props` is a {@link CellRenderProps}: `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
    */
   renderCell?: Method<(props: CellRenderProps<TData, TValue>) => ReactNode> | undefined;
+  /** {@link OnCellKeyDown} for the cells of this column and its header: runs before the grid's own, and its `false` stops the grid. An inline function is fine. */
+  onCellKeyDown?: Method<OnCellKeyDown<TData>> | undefined;
   /**
    * Per-column cell class, merged via `cn()` after the built-in cell classes so it wins on
    * conflicting utilities. A plain string applies to every cell in the

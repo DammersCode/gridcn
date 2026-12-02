@@ -1,0 +1,69 @@
+---
+title: Veto grid keys
+icon: KeyRound
+description: Stop or replace what the grid does for one key, per event, per column, and also during an edit.
+type: task
+aliases: ["onCellKeyDown", "suppress keyboard event", "cancel grid key", "override key"]
+---
+
+`onCellKeyDown` runs once for each key that reaches the grid, before the grid acts on it. Return `false`, and the grid runs nothing for that key. A column takes the same hook in its definition.
+
+## Steps
+
+1. Pass `onCellKeyDown` to the grid, or set it on a column.
+2. Read `ctx.action`, the action that the grid runs for the key.
+3. Return `false` to stop the grid. To run your own action, call it through `ctx.api` first.
+
+This sample keeps <kbd>Enter</kbd> from editing the notes column and opens a panel there:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Order = { id: string; customer: string; notes: string };
+
+export function orderColumns(openNotes: (rowId: string) => void) {
+  return defineColumns<Order>()([
+    { id: "customer", header: "Customer", accessorKey: "customer" },
+    {
+      id: "notes",
+      header: "Notes",
+      accessorKey: "notes",
+      type: "text",
+      onCellKeyDown: (ctx) => {
+        if (ctx.action !== "edit" || ctx.event.key !== "Enter") return;
+        if (ctx.cell) openNotes(ctx.cell.rowId);
+        return false;
+      },
+    },
+  ]);
+}
+```
+
+## The ctx [#ctx]
+
+| Field | Holds |
+| --- | --- |
+| `event` | The keydown event. |
+| `action` | The action the grid runs for the key, or `null`. Under right-to-left layout, <kbd>→</kbd> reads `moveLeft`. A printable key reads `typeToReplace`. |
+| `cell` | The active cell as a `CellRef`, or `null` for a key on a header. |
+| `column` | The column of the focused header, else of the active cell. |
+| `row` | The data row of the active cell, or `undefined`. |
+| `editing` | `true` while an edit session is open. |
+| `api` | The imperative handle of the grid. |
+
+## Rules [#rules]
+
+- The column hook runs first. Its `false` skips the hook of the grid.
+- After a `false`, the grid calls no `preventDefault`. Call it yourself to keep the browser action off, such as the scroll of <kbd>Space</kbd>.
+- During an edit session the hook sees each key that the editor lets through. A key that an editor in a popup handles itself never reaches it.
+- An IME composition key never reaches it.
+- A throw goes to `reportError` once for each grid and column, and the grid acts on the key.
+- The grid reads only a value that the hook returns synchronously. A promise logs one development warning.
+
+The `when` of a [command](/docs/selection-shortcuts/shortcut-remapping#custom-commands) decides whether that command applies. `onCellKeyDown` decides for every key, also for keys without a binding.
+
+## Related
+
+- [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation): the keys and their actions
+- [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping): change the keys of an action
+- [Column definition](/docs/components-props/column-def): every column field
