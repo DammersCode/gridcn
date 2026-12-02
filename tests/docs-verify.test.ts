@@ -105,6 +105,7 @@ export interface ToolbarOptions extends BaseOptions {
   onChange?: (value: string, extra: { a: number; b: number }) => void;
 }
 export type Pager = { size: number } & ToolbarOptions;
+export type PickedOptions = Pick<ToolbarOptions, "density">;
 `;
 
   it("parses interface members, optionality, and inheritance", () => {
@@ -113,6 +114,11 @@ export type Pager = { size: number } & ToolbarOptions;
     expect(byName["ToolbarOptions"]?.extends).toEqual(["BaseOptions"]);
     expect(byName["BaseOptions"]?.members.get("mode")?.optional).toBe(false);
     expect(byName["Pager"]?.extends).toEqual(["ToolbarOptions"]);
+  });
+
+  it("resolves a Pick alias to its picked members, not to a base named Pick", () => {
+    const byName = Object.fromEntries(parseTypes(source).map((d) => [d.name, d]));
+    expect(byName["PickedOptions"]?.extends ?? []).not.toContain("Pick");
   });
 
   it("finds source defaults in destructuring and nullish fallbacks", () => {
