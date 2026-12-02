@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { warnDev } from "./is-dev";
-import { isUsableRowHeight } from "./rows/density";
+import { isDensityMode, isUsableRowHeight } from "./rows/density";
+import type { DensityMode } from "./types";
 import { useDataGridStore } from "./store";
 import type { DataGridStoreState } from "./store/types";
 import { viewShapeOf } from "./store/view-shape";
@@ -37,6 +38,15 @@ export function useRowHeightWarning(rowHeight: number | undefined, densityHeight
     warned.current = true;
     warnDev(`rowHeight ${rowHeight} is not a finite number >= 1, so the rows take the density height of ${densityHeight}px. Pass a finite number >= 1.`);
   }, [rowHeight, densityHeight]);
+}
+
+export function useDensityWarning(density: DensityMode | undefined): void {
+  const warned = useRef(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || warned.current || density === undefined || isDensityMode(density)) return;
+    warned.current = true;
+    warnDev(`density "${String(density)}" is not "compact", "default", or "comfortable", so the grid uses the default heights.`);
+  }, [density]);
 }
 
 export function useUnnamedGridWarning(ariaLabel: string | undefined, ariaLabelledBy: string | undefined): void {

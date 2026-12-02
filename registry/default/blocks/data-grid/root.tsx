@@ -50,7 +50,7 @@ import { GRID_LAYER } from "./layers";
 import { useLoadAnnouncement } from "./use-load-announcement";
 import { DataGridLoadingSkeleton, DataGridLoadingBar, DataGridLoadingProgress } from "./rows/loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
+import { useDensityWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
 import { useClassNameRevision, type RenderedRows } from "./rows/use-class-name-revision";
 import { useLatestRenderer } from "./rows/use-latest-renderer";
 import { GRID_ATTR, gridAttrSelector } from "./data-attributes";
@@ -234,6 +234,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
 
   useUnnamedGridWarning(ariaLabel, ariaLabelledBy);
   useRowHeightWarning(rowHeightProp, rowHeight);
+  useDensityWarning(density);
   useToggleColumnWarning();
 
   useEffect(() => {

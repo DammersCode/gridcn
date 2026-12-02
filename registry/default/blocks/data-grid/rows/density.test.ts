@@ -15,6 +15,8 @@ describe("resolveRowHeight", () => {
   it("takes the default heights for a density string that is not a preset", () => {
     expect(resolveRowHeight("dense" as never, undefined)).toBe(36);
     expect(resolveHeaderHeight("dense" as never, undefined)).toBe(36);
+    expect(resolveRowHeight("constructor" as never, undefined)).toBe(36);
+    expect(resolveHeaderHeight("toString" as never, undefined)).toBe(36);
   });
 
   it("an explicit rowHeight always wins over density", () => {
