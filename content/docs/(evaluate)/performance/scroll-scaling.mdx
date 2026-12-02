@@ -25,6 +25,8 @@ If the sum is more than 15,000,000 px, the grid scales:
 - Ctrl+End, `api.scrollTo`, and the keyboard reach every row and show it in full.
 - A row that changes height above the first visible row keeps the visible rows in place.
 
+Above 15,000,000 rows, one scrollbar px spans more than one row, so a scrollbar drag skips rows. A development build then warns once per grid. The keyboard, the wheel, and `api.scrollTo` still reach every row.
+
 The grid turns scaling on and off when the sum crosses 15,000,000 px. The first visible row stays in place.
 
 A plugin that scrolls the grid by a step, such as an edge autoscroll, calls `scrollContentBy(scrollElement, px)` of `data-grid-sdk`. While the grid scales, a direct `scrollTop` step moves the rows farther: at 1,000,000 rows of 36 px, about 2.4 times as far.

@@ -4,7 +4,7 @@ import { isUsableRowHeight } from "./rows/density";
 import { useDataGridStore } from "./store";
 import type { DataGridStoreState } from "./store/types";
 import { viewShapeOf } from "./store/view-shape";
-import { exceedsBrowserCap, type RowGeometry } from "./virtualization/row-geometry";
+import { BROWSER_HEIGHT_CAP_PX, exceedsBrowserCap, type RowGeometry } from "./virtualization/row-geometry";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -80,11 +80,16 @@ function warnHeightLimit(rowCount: number, rowHeight: number, rowGeometry: RowGe
   return true;
 }
 
-/** Warns once when rows are out of reach: only with `enableScrollScaling={false}`, since scaling keeps every row in reach. */
+/** Warns once when rows are out of reach with `enableScrollScaling={false}`, or, while scaled, when the scrollbar skips rows. */
 export function useHeightLimitWarning(enableScrollScaling: boolean, rowCount: number, rowHeight: number, rowGeometry: RowGeometry): void {
   const warned = useRef(false);
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" || warned.current || enableScrollScaling) return;
-    warned.current = warnHeightLimit(rowCount, rowHeight, rowGeometry);
+    if (process.env.NODE_ENV === "production" || warned.current) return;
+    if (!enableScrollScaling) warned.current = warnHeightLimit(rowCount, rowHeight, rowGeometry);
+    // The scaled range is about 15 million px, so past that many rows one scrollbar px spans more than one row.
+    else if (rowCount > BROWSER_HEIGHT_CAP_PX) {
+      warned.current = true;
+      warnDev(`${rowCount} rows need more than one row per px of the scaled scroll range of about 15 million px, so a scrollbar drag skips rows. The keyboard, the wheel, and api.scrollTo still reach every row. Show fewer rows at once, or page them.`);
+    }
   }, [enableScrollScaling, rowCount, rowHeight, rowGeometry]);
 }
