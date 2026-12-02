@@ -121,7 +121,7 @@ import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
 import { checkedChange, createCheckActions, keepTreeChecks, treeRowClick } from "./check-actions";
-import { freezeForSpec } from "./checked-rows";
+import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
@@ -1150,6 +1150,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           return;
         }
         const resolved = resolveSelectionState(s, rowIndexCache, next, warnedControlledSelection);
+        const tree = treeChecksOf(s)?.fromIds({ ...s, selection: resolved.grid }, new Set(next.rowIds ?? []));
+        if (tree !== undefined) return void (tree && set({ ...tree, ...(resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : {}) }));
         if (resolved.grid === s.selection) return;
         set({
           selection: resolved.grid,

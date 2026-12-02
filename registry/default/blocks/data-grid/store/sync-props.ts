@@ -55,7 +55,7 @@ import { appendedPivotLayout } from "./group-patch";
 import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
-import { freezeForSpec } from "./checked-rows";
+import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { callIsolated } from "./write-ack";
 import { forgetDeferredRows, resetDeferredRows } from "./data-write";
 import { isLateEcho } from "./echo-sequence";
@@ -536,7 +536,10 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
               warnedControlledSelection,
             );
             memory.lastKnownSelection = resolved.selection;
-            if (resolved.grid !== s.selection) {
+            const treeState = { ...s, data: nextData, viewIndex: nextViewIndex, getRowId: nextGetRowId, selection: resolved.grid };
+            const tree = treeChecksOf(treeState)?.fromIds(treeState, new Set(props.selection.rowIds ?? []));
+            if (tree !== undefined) selectionApply = tree ?? null;
+            else if (resolved.grid !== s.selection) {
               selectionApply = {
                 selection: resolved.grid,
                 ...(isSelectionEmpty(resolved.grid) ? NO_REMEMBERED_ROWS : {}),

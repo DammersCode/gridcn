@@ -426,3 +426,23 @@ describe("checkSubtree data callbacks", () => {
     expect(change.ops.map((op: { rowId: string }) => op.rowId)).toEqual(["b", "b1"]);
   });
 });
+
+describe("checkSubtree controlled selection", () => {
+  it("an echoed rowIds keeps a closed checked parent and its mixed sub-parent", () => {
+    const grid = make();
+    grid.actions.setRowChecked("a", true);
+    grid.actions.setRowChecked("a1x", false);
+    const before = grid.state().treeChecks;
+    grid.actions.setSelection({ rowIds: deriveRowIds(grid.state()), columnIds: [] } as never);
+    expect(grid.state().treeChecks).toBe(before);
+    expect(grid.selected()).toEqual(["a2"]);
+  });
+
+  it("a controlled rowIds that lists a row under a closed parent checks it", () => {
+    const grid = make();
+    grid.actions.setSelection({ rowIds: ["b1"], columnIds: [] } as never);
+    expect(grid.selected()).toEqual(["b1"]);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { rowIds: ["a2", "c"], columnIds: [] } } as never);
+    expect(grid.selected()).toEqual(["a2", "c"]);
+  });
+});
