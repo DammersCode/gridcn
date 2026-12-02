@@ -1253,6 +1253,11 @@
                "target": "components/data-grid/store/feature-props.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/row-inserts.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/row-inserts.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/types.ts",
                "type": "registry:component",
                "target": "components/data-grid/types.ts"
