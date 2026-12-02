@@ -127,6 +127,23 @@ describe("DataGridPrintButton (browser)", () => {
     }
   });
 
+  it("hands a failed print to onError", async () => {
+    const { restore } = stubIframePrint();
+    try {
+      const failure = new Error("source failed");
+      const onError = vi.fn();
+      await render(
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+          <DataGridPrintButton options={{ source: () => Promise.reject(failure) }} onError={onError} />
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Print" }));
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(failure));
+    } finally {
+      restore();
+    }
+  });
+
   it("is busy while a source loads, and a second click replaces the run", async () => {
     const { spy, restore } = stubIframePrint();
     try {

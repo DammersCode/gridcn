@@ -3832,7 +3832,7 @@
       "id": "multi-select-cell",
       "feature": "Multi-select cell",
       "options": [],
-      "note": "Client match, sort, and header filter on local data, client pagination, and controlled filterState and sortState. The server modes need the app's own backend.",
+      "note": "Client match, sort, and header filter on local data, client pagination, and controlled filterState and sortState. The server modes need the app's own backend. onCreateChoice and Backspace removal act in the editor only, so they work the same in every mode; a created choice reaches the server as a value in onDataChange.",
       "cells": {
         "L": {
           "status": "supported",

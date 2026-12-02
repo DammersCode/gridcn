@@ -6,7 +6,7 @@ type: feature
 aliases: ["keybindings", "rebind keys", "remap shortcuts", "shortcuts dialog", "hotkey editor", "change keyboard shortcut"]
 ---
 
-The `keymap` prop on `DataGridProvider` changes the key bindings of the grid. The `data-grid-keybindings` add-on renders them. `useDataGridKeybindings` mounts a dialog that lists the effective keymap with your overrides. It leaves out add-on actions without their add-on and row actions without a row factory. The `commands` prop binds keys to your own functions.
+The `keymap` prop on `DataGridProvider` changes the key bindings of the grid. The `data-grid-keybindings` add-on renders them. `useDataGridKeybindings` mounts a dialog that lists the effective keymap with your overrides. It leaves out actions the grid cannot run, such as add-on actions without their add-on. The `commands` prop binds keys to your own functions.
 
 <ComponentPreview name="data-grid-keybindings-demo" />
 
@@ -120,7 +120,7 @@ The type-to-replace trigger (`typeToReplace`) has no default binding. Any unboun
 
 The OS or the browser owns some key combinations. A binding on one of them never fires, or the browser acts on the key too. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#reserved-chords) lists them.
 
-Two default bindings meet a reserved chord. With the [fill add-on](/docs/clipboard-undo/fill-handle) mounted, `fillDown` (`mod+d`) and `fillRight` (`mod+r`) take their keys while the grid has focus, and the grid calls `preventDefault` on them. Without the add-on, the browser keeps the keys.
+Two default bindings meet a reserved chord. With the [fill add-on](/docs/clipboard-undo/fill-handle) mounted, `fillDown` (`mod+d`) and `fillRight` (`mod+r`) take their keys over a selection of two rows or two columns. The grid calls `preventDefault` on them. Without the add-on, the browser keeps the keys.
 
 ## Custom commands [#custom-commands]
 

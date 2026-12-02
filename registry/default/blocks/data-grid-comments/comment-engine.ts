@@ -166,8 +166,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
         return;
       }
       case "local":
-        if (o.onLocalChange) {
-          const handler = o.onLocalChange;
+        if (o.onCommentLocalChange) {
+          const handler = o.onCommentLocalChange;
           callSafely(() => handler(emit.change));
         }
         return;

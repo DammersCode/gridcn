@@ -17,7 +17,7 @@ import { distinctColumnValues } from "@/registry/default/blocks/data-grid-toolba
 import { parseFilterState, serializeFilterState } from "@/registry/default/blocks/data-grid-url-state/filter-param";
 import { bestMs, ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { multiSelectCellType } from "../multi-select-cell-type";
-import type { MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
+import { canonicalValues, labelOf, withChoices, withValue, type MultiSelectOptions, type MultiSelectValue } from "../multi-select-model";
 
 type Row = { id: string; tags: MultiSelectValue };
 
@@ -294,5 +294,27 @@ describe("multiSelect writes", () => {
     act(() => pasteText(grid.store().getState(), grid.store().getState().actions, "docs, bug"));
     expect(grid.onDataChange).toHaveBeenCalledTimes(1);
     expect((grid.onDataChange.mock.calls[0]![0] as Row[])[0]!.tags).toEqual(["Bug", "docs"]);
+  });
+});
+
+describe("multiSelect created choices", () => {
+  it("a created choice sorts after the known choices, shows its label, and gives way to the app's own choice", () => {
+    const local = withChoices(options, [{ value: "ops", label: "Ops" }, { value: "docs", label: "Local docs" }]);
+    expect(canonicalValues(["ops", "docs", "Bug"], local)).toEqual(["Bug", "docs", "ops"]);
+    expect(labelOf("ops", local)).toBe("Ops");
+    expect(labelOf("docs", local)).toBe("Docs");
+    expect(withChoices(options, [])).toBe(options);
+  });
+
+  it("withValue adds one value at its choice position and leaves the order and repeats of the others", () => {
+    expect(withValue(["docs", "Bug"], "ui", options)).toEqual(["ui", "docs", "Bug"]);
+    expect(withValue(["Bug", "Bug", "legacy"], "docs", options)).toEqual(["Bug", "Bug", "docs", "legacy"]);
+    expect(withValue(["Bug"], "new", options)).toEqual(["Bug", "new"]);
+  });
+
+  it("paste of an unknown entry stays rejected and never calls onCreateChoice", () => {
+    const onCreateChoice = vi.fn(() => ({ value: "ops", label: "Ops" }));
+    expect(() => type.fromText("Bug, Ops", { ...options, onCreateChoice })).toThrow(UnparseableTextError);
+    expect(onCreateChoice).not.toHaveBeenCalled();
   });
 });

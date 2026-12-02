@@ -51,7 +51,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
       <DataGridToolbar>
         <DataGridSortList />
       </DataGridToolbar>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

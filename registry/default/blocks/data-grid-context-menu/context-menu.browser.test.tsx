@@ -666,3 +666,17 @@ describe("DataGridContextMenu — menu resolvers", () => {
     });
   });
 });
+
+describe("focus after the cell menu", () => {
+  it("Escape on a keyboard-opened cell menu returns focus to the active cell", async () => {
+    await renderGrid({ keymap: { openCellMenu: ["ctrl+Enter"] } });
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await userEvent.click(gridCell("Alice", "name"));
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement?.closest(gridAttrSelector("active")) ?? document.activeElement?.closest('[role="grid"]')).not.toBeNull());
+    expect(document.activeElement?.closest(gridAttrSelector("active"))).not.toBeNull();
+  });
+});

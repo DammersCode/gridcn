@@ -123,7 +123,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 | `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No | `grid.saveRejected` |
 | `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No | `grid.saveRejected` |
 | `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes | `views.loadFailed`, `views.saveFailed` |
-| `comments-load-failed` | `fetchComments` fails | `onFetchError` | Yes | `comments.loadFailed` |
+| `comments-load-failed` | `fetchComments` fails | `onCommentFetchError` | Yes | `comments.loadFailed` |
 | `comments-save-failed` | `onCommentSave` throws, rejects, answers `{ rejected }`, or gives an answer that the add-on cannot read | `onCommentRejected` | No | `comments.failed` |
 | `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No | The `labels.error` of the lookup column options |
 | `import-failed` | `onImport` of the import dialog rejects, or `checkImport` fails | `onImportError`, for `onImport` only | No | `io.importMergeFailed`, `io.checkFailed` |

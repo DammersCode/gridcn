@@ -24,6 +24,7 @@ exports[`lists the runtime names of the \`data-grid\` barrel so an addition is a
   "createDataGridHooks",
   "createDataGridSelector",
   "createFilterMatcher",
+  "createFilterTreeMatcher",
   "dateCellType",
   "defineCellType",
   "defineColumns",

@@ -45,6 +45,43 @@ export const POST = (req: Request) =>
 
 The client is the one in the [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example#the-client).
 
+## Save changes [#save]
+
+`query.save(apply)` gives `apply` a `KyselyFragment` as `write.where`. Run it with `sql`:
+
+```ts title="app/api/orders/save/apply-kysely.ts" fragment="db is your Kysely client"
+import { sql } from "kysely";
+import type { ApplyChange } from "@/components/data-grid-server-query/data-grid-server-query";
+import type { KyselyFragment } from "@/components/data-grid-server-query-kysely/data-grid-server-query-kysely";
+import { db } from "./db";
+
+type Session = { tenantId: number };
+
+const applyOrderWrites: ApplyChange<KyselyFragment, Session> = (change) =>
+  db.transaction().execute(async (trx) => {
+    if (change.moves.length > 0) throw new Error("Orders have no row order");
+    for (const insert of change.inserts) {
+      const keys = Object.keys(insert.values);
+      const names = sql.join(keys.map((key) => sql.ref(key)));
+      const values = sql.join(keys.map((key) => sql`${insert.values[key]}`));
+      await sql`insert into orders (${names}) values (${values})`.execute(trx);
+    }
+    const updates: number[] = [];
+    for (const write of change.updates) {
+      const pairs = Object.entries(write.values);
+      const set = sql.join(pairs.map(([k, v]) => sql`${sql.ref(k)} = ${v}`));
+      const update = sql`update orders set ${set} where ${write.where}`;
+      updates.push(Number((await update.execute(trx)).numAffectedRows ?? 0));
+    }
+    const deletes: number[] = [];
+    for (const write of change.deletes) {
+      const remove = sql`delete from orders where ${write.where}`;
+      deletes.push(Number((await remove.execute(trx)).numAffectedRows ?? 0));
+    }
+    return { updates, deletes, moves: [] };
+  });
+```
+
 ## Related
 
 - [Query layer](/docs/data-modes/query-layer)

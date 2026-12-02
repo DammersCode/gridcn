@@ -67,7 +67,7 @@ A reducer has the type `AggregateReducer`: a name or a function.
 
 | Reducer | Result |
 | --- | --- |
-| `"sum"`, `"avg"`, `"min"`, `"max"` | The reducer uses finite numbers only. It skips numeric strings, `NaN`, dates, `null`, and `undefined`. With no number left, the result is `null`. |
+| `"sum"`, `"avg"`, `"min"`, `"max"` | The reducer uses finite numbers. It skips numeric strings, `NaN`, `null`, and `undefined`. `min` and `max` also read a `Date` or ISO date text, and give the value as written. `sum` and `avg` skip dates. With nothing left to read, the result is `null`. |
 | `"count"` | The number of values that are not `null`, `undefined`, `""`, or an empty array |
 | `(values, rows) => unknown` | Your result. `values` holds every resolved value, empty ones included. `rows` holds the source rows. |
 

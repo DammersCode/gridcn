@@ -49,7 +49,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
       <ApplyButton />
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -75,16 +75,16 @@ By default, every column offers the text operators: `contains`, `notContains`, `
 | `isNoneOf` | `string[]` | The cell text equals no entry. An empty list matches every row. |
 | `empty`, `notEmpty` | none | The cell text is empty, or is not. |
 
-Case does not matter, unless the column sets `filter.matchCase`. Every value is text, even for number and date columns, such as `"5"`. A comparison reads both sides as numbers when both parse. Otherwise it compares them as text.
+Case does not matter, unless the column sets `filter.matchCase`. Every value is text, such as `"5"`. A comparison reads both sides as numbers when both parse. Otherwise it compares them as text.
 
 The `filter` object of a column changes this behavior for that column:
 
 - `filter.operators` replaces the list of operators the filter menu offers.
 - `filter.match(value, filter, options)` replaces the built-in test with a check of the raw cell value. A thrown error fails the row.
-- With `filter.match`, the set operators `isAnyOf` and `isNoneOf` still use the built-in set match on the cell text, and the header filter button stays. Your `match` receives the set operators only when `filter.operators` lists them.
+- With `filter.match`, `isAnyOf` and `isNoneOf` still use the built-in set match on the cell text, and the header filter button stays. Your `match` gets them only when `filter.operators` lists them.
 - `filter.matchCase: true` makes the text and set operators and the header filter list respect case.
 - `filterable: false` keeps the column out of the filter menu and the header filter.
-- `filter.compare(text, bound)` orders the cells of a column for `gt`, `gte`, `lt`, `lte`, and `isBetween`. Use it for ranks or versions. A result of `NaN` or a thrown error falls back to the default order. A column with `filter.match` ignores `filter.compare` for built-in operators.
+- `filter.compare(text, bound)` orders the cells of a column for `gt`, `gte`, `lt`, `lte`, and `isBetween`. Use it for ranks or versions. `NaN` or a thrown error falls back to the default order. A column with `filter.match` ignores it for built-in operators.
 
 A cell type takes the same `filter` object, with a fourth member, `valueInput`, for the value widget of the filter row. Each member of the column wins over the same member of the cell type.
 
@@ -122,7 +122,7 @@ export function Orders({ rows }: { rows: Order[] }) {
 | `id` | Stored in `filterState`, in the URL, and in the spec your server receives. It must not equal a built-in operator. |
 | `label` | The text of the operator select. |
 | `input` | The value shape: `"single"` (default), `"range"` for a from and to pair, `"list"` for a list of values, or `"none"` for no value. |
-| `match(text, filter)` | Decides on the client whether a row passes. `text` is the cell text that the built-in operators compare. A thrown error fails the row. |
+| `match(text, filter, options)` | Decides on the client whether a row passes. `text` is the cell text, not the raw value that `filter.match` gets. `options` is the column's `options`. A thrown error fails the row. |
 
 With `filterMode="server"`, the grid never calls `match`, so leave it out. In client mode, a custom operator without `match` does not narrow rows, and the grid warns once in development. `useDataGridUrlState` writes a custom `id` to the URL and reads it back.
 

@@ -66,7 +66,7 @@ Import the components from `@/components/data-grid-toolbar/data-grid-toolbar`. E
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-toolbar/toolbar.tsx" name="DataGridToolbarProps" />
 
-Place it inside `DataGridProvider`, above `DataGridRoot`. Its children share the store of the grid.
+Place it inside `DataGridProvider`, above `DataGridRoot`. Its children share the store of the grid. The frame is a `group` with an accessible name, `labels.toolbar.toolbarAriaLabel` unless you pass `aria-label`. Give each toolbar its own name when a page has more than one. The frame does not move focus with the arrow keys.
 
 ## DataGridSearch [#datagridsearch]
 

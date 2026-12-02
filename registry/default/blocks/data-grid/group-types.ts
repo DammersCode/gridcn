@@ -44,7 +44,7 @@ type ReduceFn<TData> = { reduce(values: readonly unknown[], rows: readonly TData
 
 /**
  * What `ColumnDef.aggregate` and the pinned-rows add-on reduce a column with. `count` counts values other than `null`, `undefined`, `""`, and an empty array.
- * `sum`, `avg`, `min`, and `max` read finite numbers and skip the rest. A reducer with no counted value gives `null` (`count` gives `0`).
+ * `sum`, `avg`, `min`, and `max` read finite numbers and skip the rest; `min` and `max` also read a `Date` or ISO date text and give the earliest or latest value as it was. A reducer with no counted value gives `null` (`count` gives `0`).
  * A function receives every value and its rows, empty values included, and runs on the client only.
  */
 export type AggregateReducer<TData = unknown> = "sum" | "avg" | "min" | "max" | "count" | ReduceFn<TData>;

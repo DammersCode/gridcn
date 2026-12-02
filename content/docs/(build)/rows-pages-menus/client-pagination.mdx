@@ -37,7 +37,7 @@ const columns = defineColumns<Order>()([
 function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
     <DataGridProvider defaultData={rows} columns={columns} defaultPageSize={25}>
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

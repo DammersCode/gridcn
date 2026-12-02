@@ -184,6 +184,8 @@ const RULES = [
   ["Valibot Tag", "At least 3 characters.", "Blocking"],
 ] as const;
 
+const seedRows = initialRows();
+
 /**
  * Eight rejection paths in one grid: a sync function (Age), three hand-rolled Standard Schemas
  * (Email sync, SKU async with a visible pending state, Price coercing), a soft validationMode rule
@@ -193,7 +195,7 @@ const RULES = [
  * valid/invalid ages shows the bulk path (valid cells commit, invalid ones drop).
  */
 export default function DataGridValidationDemo(): ReactNode {
-  const grid = useDataGridState(initialRows(), { getRowId });
+  const grid = useDataGridState(seedRows, { getRowId });
 
   return (
     <div className="w-full flex flex-col gap-3">
