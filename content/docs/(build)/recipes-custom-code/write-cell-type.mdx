@@ -35,7 +35,7 @@ export const columns = defineColumns<Product>()([
     type: "number",
     options: { format: { style: "percent", maximumFractionDigits: 1 } },
   },
-] as const);
+]);
 ```
 
 ## Use a built-in type [#use-a-built-in-type]
@@ -56,6 +56,8 @@ If the stored value, the editor, or the text round trip differs from every built
 4. Write `fromText` for paste and typing. For text it cannot parse, call `rejectText()`. The cell keeps its value, and the grid reports the text. Return `clearValue()` only to empty the cell on purpose.
 5. Write `Cell` and `Editor`. Start the editor from `useCellEditor`. It owns the draft and the focus, commits on Enter and on blur, and cancels on Escape.
 6. Register the type in `cellTypes` under the name that a column uses in `type`.
+
+Also set `numeric: true` for a number-like type, so its digits line up in tabular form. The default filter operators follow the type name, so a custom numeric type gets text operators until you declare `filter` (see [CellType contract](/docs/contracts/cell-type-contract)). An XLSX export writes a custom type as text; set `formatCell` on the export for a numeric cell.
 
 The sample does all six steps:
 
@@ -125,7 +127,7 @@ function Editor(props: CellEditorProps<unknown, Value, Options>) {
   return <Input ref={ref} {...bindings} className="h-full text-end" />;
 }
 
-const moneyCellType = defineCellType("money", {
+export const moneyCellType = defineCellType("money", {
   Cell,
   Editor,
   toText: (value) => (value === null ? "" : String(value)),
@@ -135,6 +137,7 @@ const moneyCellType = defineCellType("money", {
   isEmpty: (value) => value === null,
   compare: (a, b) => (a ?? 0) - (b ?? 0),
   align: "end",
+  numeric: true,
 });
 
 type Product = { id: string; name: string; price: number | null };
@@ -148,7 +151,7 @@ const columns = defineColumns<Product>()([
     type: "money",
     options: { currency: "EUR" },
   },
-] as const);
+]);
 
 export function Products({ products }: { products: Product[] }) {
   return (
