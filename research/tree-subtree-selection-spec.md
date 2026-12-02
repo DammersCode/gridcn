@@ -6,10 +6,11 @@ Code citations point to `feat/w6-tree-heights-detail` at 1c4d2e79. A path that s
 
 User decision (2026-11-30, final): a checked parent cascades. Delete, duplicate and move take the descendants that are checked through the parent. `onBeforeDeleteRows` shows the full list.
 
-Pilot decisions (recorded in `.crew/rounds/t9-spec-inspect.md`, final; the move decision narrows the user decision above):
+Pilot decisions (recorded in `.crew/rounds/t9-spec-inspect.md`, and the server header box in `.crew/rounds/t9-spec-inspect-2.md` item 3; final; the move decision narrows the user decision above):
 - **Move stays refused.** `reorderRows` is a no-op in a tree (`store/data-write.ts:667-670`), so move has no cascade (R12).
 - **Filter rule.** A check covers what matched when it was made. A change to filters, join or search never widens it. Rows the grid holds keep their own state. Inheritance into rows the grid does not hold ends, the way `endAllMatching` ends "all matching" (`store/create-store.ts:1410`, `:1433`, `:1451`; `store/sync-props.ts:146-149`, `:644-646`). A sort change does not end it. §1 "Spec changes" applies this rule.
-- **Paging rule.** K is per page. The header box on a paged tree checks each kept root on the page (§1 "Header box"). "Paged" means the store pages the view (`pageSize !== null`, `store/create-store.ts:1194`), which is a client tree. A server tree in pages mode pages in the hook (`data-grid-server/use-group-blocks.ts:81`, `:351`), so the store holds one page as its whole view; it counts as unpaged here.
+- **Paging rule.** K is per page. The header box on a paged tree checks each kept root on the page (§1 "Header box"). "Paged" means the store pages the view (`pageSize !== null`, `viewWindowOf` at `store/compute.ts:467-468`), which is a client tree. A server tree in pages mode pages in the hook (`data-grid-server/use-group-blocks.ts:81`, `:351`), so the store holds one page as its whole view. On a server tree, in pages and scroll mode alike, K is the rows the store holds (§1 "Terms").
+- **Server header box.** On a server tree the header box applies the click rule to each held root. It sets `all` only while the view holds unloaded rows, as today: the box escalates to "all matching" only then (`store/create-store.ts:1190`, `viewHoldsUnloadedRows` at `:155-157`; `content/docs/(build)/selection-shortcuts/checked-rows.mdx:31`). A fully loaded server page checks only that page, today and under `checkSubtree`.
 
 Rule for this spec: every reader of checked rows gets the same answer. No reader shows one set of rows while an action works on another. An action either cascades or refuses with a reason.
 
@@ -23,7 +24,7 @@ GLOSSARY.md does not have these terms yet. Adding them is a follow-up.
   - `exact` checks the row itself and acts as `unchecked` for every row below it. Only a spec change on a grid that does not hold every row writes it (§1 "Spec changes"). A client tree that filters itself never holds one.
 - **Own state** of row R: the decision of R or of its nearest decided ancestor (an ancestor's `exact` counts as `unchecked`). If neither R nor any ancestor has a decision, R takes `all`.
 - **Tree result (T)**: every row the tree view keeps for the current spec, on every page. On the client these are the rows the filter keeps plus their ancestors, including rows under closed parents: the computed view keeps the ancestors of each match (`store/tree-view-dispatch.ts:73-74`), and `treeLeavesOf` lists them all (`:102-106`). On the server T is what the server answers for the current spec.
-- **Kept rows (K)**: the rows of T on the current page; K = T on an unpaged view. A page always holds whole root subtrees (`groupedPageSpan`, `store/view-paging.ts:12-18`), so a subtree never crosses a page boundary.
+- **Kept rows (K)**: the rows of T on the current page; K = T on an unpaged client view. On a server tree K is the rows of T the store holds: one page in pages mode, the loaded rows in scroll mode. So T is larger than K there when the server's count (`matchingRowTotal`) passes the held data rows, the test today's select-all banner makes (`dataRowsInView`, `data-grid-status-bar/status-bar.tsx:25`, `:109`). A page always holds whole root subtrees (`groupedPageSpan`, `store/view-paging.ts:12-18`), so a subtree never crosses a page boundary.
 - **Shown state** of R ∈ K: it summarizes R and its kept descendants. It is `checked` when all of them are checked by own state, `unchecked` when none is, and `mixed` otherwise. The marker shows exactly this state.
 - **Checked set (C)**: the rows of K whose shown state is `checked`. **Every reader and every action in §3 uses C.** A mixed parent is not in C, but its checked descendants are.
 - **Rows a filter or page change hides**: rows whose own state is checked, decided or inherited, that the current filter or page hides. This is the existing hidden-checked-rows rule (`store/types.ts:174-177`), applied to every hidden row whose own state is checked:
@@ -78,15 +79,17 @@ Building blocks:
 
 ### Header box and select all matching
 - **Header box, check** (`setAllRowsChecked(true)`):
-  - Unpaged view, no filter active: set `all` and clear the decisions.
+  - Unpaged client view, no filter active: set `all` and clear the decisions.
   - Unpaged client view with a filter: the click rule on every kept root. So filter-hidden descendants get `unchecked` decisions, and `all` is never set under a client filter.
-  - Server tree (scroll mode, and pages mode, which the store sees as unpaged): set `all` and clear the decisions. The spec-change rule ends `all`, so `all` always means "T of the current spec". This keeps today's behavior, where the header box on a server window escalates to "all matching" (`store/create-store.ts:1190-1193`).
+  - Server tree (scroll and pages mode): the pilot's server header box. The click rule on each held root, so its unloaded descendants inherit the check. Only while the view holds unloaded rows (`viewHoldsUnloadedRows`, `store/create-store.ts:155-157`) does it set `all` and clear the decisions, as today's box escalates to "all matching" only then (`:1190-1193`). The spec-change rule ends `all`, so `all` always means "T of the current spec".
   - Paged client view: the click rule on each kept root on the page. It sets no `all` and writes no decision for a row on another page. So the box only writes the page's subtrees, cannot pass the cap through other pages' rows, and leaves the other pages' checks as they are. Today's client header box also checks the page only (`store/create-store.ts:1194`).
 - **Header box, uncheck** (`setAllRowsChecked(false)`): reset, including the remembered rows on other pages. Today's uncheck also clears them (`store/create-store.ts:1198-1200`).
 - **`selectAllMatching`**:
-  - Keeps today's refusals: `disabled` (`:1206-1209`), `server-held` (`:1211`), and `needs-across-filters` when T is larger than K (`:1218`).
-  - When T = K: as the header box check.
-  - Otherwise: set `all` and clear the decisions when no client filter is active (client without a filter, or any server tree). With a client filter: the click rule on every kept root on every page.
+  - Keeps today's refusals, in today's order: `disabled` (`:1205-1209`), `server-held` (`:1211`), `needs-total-row-count` (`:1214`) and `needs-across-filters` (`:1218`).
+  - Today the last two branch on `matchingRowTotal` (`:1212-1213`). It is defined whenever the view is not the whole result (`store/matching-total.ts:15-16`), and that includes an unpaged client tree with a closed parent, because the rows under closed parents count. Under `checkSubtree` those rows are in K, so the test becomes T vs K:
+    - T = K: `needs-total-row-count` when the grid does not hold every row (`sortMode="server"`, `filterMode="server"` or unloaded rows, `:1214`; so SS and FS refuse, as today), else as the header box check.
+    - T larger than K (a paged client tree, or a server tree that holds fewer rows than match): `needs-across-filters` when the store does not remember hidden rows (`hiddenCheckedRowsActive` is false: `until-cleared`, `until-click`, or SS and FS). Today `:1218` reads the lifetime prop alone, so a paged SS or FS grid with `across-filters` enters "all matching". Under `checkSubtree` it refuses, because the rows of other pages would lose their check at the next page change (§1 hidden-rows rule). A server tree always remembers, so it never refuses here.
+  - Otherwise (T larger than K, rows remembered): set `all` and clear the decisions when no client filter is active (client without a filter, or any server tree). With a client filter: the click rule on every kept root on every page.
   - Returns `{ ok: true }`. A client run that would pass the cap changes nothing, gives the cap warning, and returns `{ ok: false, reason: "too-many-checks" }`, a new reason (B3, open risk 5).
   - It never enters the `allMatching` mode.
 - **`all` is not the `allMatching` mode.** The store's `allMatching` stays `false` under `checkSubtree`, so the readers that branch on it answer from the rule instead:
@@ -137,9 +140,10 @@ In `store/tree-checks.test.tsx` unless named otherwise:
 - Filter rule, `filterMode="server"` client tree: "a filter change freezes a checked parent, and a child that arrives with the next data shows unchecked".
 - Hidden rows under SS: "with `sortMode="server"` and `across-filters`, a filter that hides a child of a checked parent gives the child an `unchecked` decision, so the parent shows mixed after the filter clears".
 - Filter rule, controlled: "a controlled filterState change follows the client rule".
-- Paging rule: "the header box on page 2 of a paged client tree writes decisions only for page 2's roots", "the header box uncheck also clears the remembered rows of page 1", and "on a server tree in pages mode the header box sets all".
+- Paging rule: "the header box on page 2 of a paged client tree writes decisions only for page 2's roots", "the header box uncheck also clears the remembered rows of page 1", "on a fully loaded server tree in pages mode the header box checks each held root and sets no all, and a child that loads afterwards shows checked", and "in scroll mode with unloaded rows the header box gives getSelectedRows `all: true`".
 - `all` on a paged client tree: "after selectAllMatching, Delete acts on page 1's checked rows, and hiddenCount counts the rows of the other pages".
 - B3: "selectAllMatching under a filter that would pass the cap returns too-many-checks and changes nothing".
+- `selectAllMatching` T vs K: "on an unpaged client tree with a closed parent under until-cleared it checks every root instead of returning needs-across-filters", and "on a paged client tree with filterMode=server and across-filters it returns needs-across-filters".
 - Header box, unpaged: "with no filter it sets all, and a later filter only hides rows".
 - `selectRow`: "a plain row number click on a closed parent checks its subtree and clears the other checks", and "Ctrl click on a checked parent unchecks its subtree".
 - `setSelection(null)` and Escape: "reset the rule, including decisions under closed parents".
@@ -188,7 +192,7 @@ The readers found by a sweep of every block, tests excluded, for `selection.rows
 | Copy, cut, clear contents | `clipboard/use-grid-clipboard.ts:53-60`, `:715`, `:727-738`; `store/data-write.ts:1061-1085` | range, else C, else columns | R5 |
 | Paste anchor | `clipboard/use-grid-clipboard.ts:263-270` | unchanged: first view row of the derived channel, else the active cell | R5 |
 | Hidden count | `store/hooks.ts:750-752`, `data-grid-status-bar/status-bar.tsx:76` | remembered rows | R6 |
-| Escalate banner | `data-grid-status-bar/status-bar.tsx:103-109` | C = K on a paged tree and T > K | R6 |
+| Escalate banner | `data-grid-status-bar/status-bar.tsx:103-109` | C = K and T > K: a paged client tree, or a server tree that holds fewer rows than match | R6 |
 | Cell stats | `data-grid-status-bar/use-data-grid-selection-stats.ts:27-37` | C for the checked part | R6 |
 | Header tri-state | `store/hooks.ts:759-768`, `rows/marker-header.tsx:58`, `:68` | C vs K | R7 |
 | `checkedTotal`, `rowsChecked` announcement | `store/selected-rows.ts:73-82`, `store/create-store.ts:142-150` | \|C\| + remembered; server: approximate loaded count | R7 |
@@ -277,7 +281,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - Cell stats walk `selectionRects` over view rows (`data-grid-status-bar/use-data-grid-selection-stats.ts:37`). The effect's deps are the selection, the view and the data (`:27-33`).
 - **New**:
   - The hidden count is the number of remembered rows, decided or inherited: exactly the `hiddenCount` that `onBeforeDeleteRows` gets. Rows under closed parents are not "hidden" in this sense, because actions take them and the parent box shows them.
-  - The escalate banner reads C = K for "page checked" and `all` for "all matching is on". So it shows on a paged client tree after the header box checked the page (the paging rule) and T is larger than K, and its button calls `selectAllMatching`. On an unpaged tree it never shows, because the header box sets `all` or checks every kept root. `AllSelectedText` shows while `all` is set, with the R1 or §4 `count`.
+  - The escalate banner reads C = K for "page checked" and `all` for "all matching is on". So it shows when the header box checked K and T is larger than K: on a paged client tree (the paging rule), and on a server tree that holds fewer rows than match (the server header box). Its button calls `selectAllMatching`. On an unpaged client tree it never shows, because the header box sets `all` or checks every kept root. `AllSelectedText` shows while `all` is set, with the R1 or §4 `count`.
   - Stats over the checked part walk C. On a server tree, the §4 rule for value reads applies. The stats effect also depends on `treeChecks` (§1 caches).
 - **Test**: `data-grid-status-bar/status-bar-tree-checks.test.tsx` "a checked closed parent shows no hidden count and no select-all banner", "Sum includes the collapsed checked rows", and "on page 1 of a paged tree the header box shows the select-all banner, and its button checks page 2".
 - **Core**: ~15 B (hook). The status-bar add-on grows by ~60 B.
@@ -286,7 +290,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
 ### R7 Select all, header tri-state, counts, announcements
 - **Now**:
   - `allRowsSelectedState` compares the channel with the view length (`store/hooks.ts:759-764`).
-  - `setAllRowsChecked` checks the view rows, which are the page on a paged view (`store/create-store.ts:1194`). `selectAllMatching` refuses with `server-held` while the held rows belong to the previous spec (`:1211`).
+  - `setAllRowsChecked` checks the view rows, which are the page on a paged view (`store/create-store.ts:1194`). On a server grid it escalates to `selectAllMatching` only while the view holds unloaded rows (`:1190`). `selectAllMatching` refuses with `server-held` while the held rows belong to the previous spec (`:1211`).
   - `checkedTotal` counts channel rows plus hidden ids (`store/selected-rows.ts:73-82`). It feeds the `rowsChecked` announcement through `checkedChange` (`store/create-store.ts:142-150`), which sends nothing when the total is `null` (`:148`).
   - `matchingRowTotal` counts tree leaves (`store/matching-total.ts:14-16`).
 - **New**:
@@ -447,7 +451,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   Every failure is a `ServerSpecError`. It returns the lists and the parsed spec. The handler passes ids as parameters.
 - **Response**: the app decides. The grid sends the value and reads nothing back.
 - **Client mode**: everything is evaluated on the client. No request shape changes.
-- **Window sources**: a client `getParentId` grid with `totalRowCount` (lazy or scroll without a server tree) shows its rows flat (`store/tree-view-dispatch.ts:34-36`), so `checkSubtree` is ignored there with the §2 warning. A server tree in scroll mode is a server tree: the contract above applies. Its header box sets `all`, because scroll mode has no pages (§1).
+- **Window sources**: a client `getParentId` grid with `totalRowCount` (lazy or scroll without a server tree) shows its rows flat (`store/tree-view-dispatch.ts:34-36`), so `checkSubtree` is ignored there with the §2 warning. A server tree in scroll mode is a server tree: the contract above applies. Its header box follows the pilot's server header box (§1): `all` while the view holds unloaded rows, else the click rule on each held root.
 - **Parity matrix**: add a `checkSubtree` row to `research/parity-matrix.json` with the eight mode cells the `tree-data` row has (`research/parity-matrix.json:640-702`). Allowed statuses are `supported`, `gap`, `n/a` and `unverified` (`scripts/verify-parity.mjs:23`).
   - `L`, `PC` (paging rule), `C` (a controlled `filterState` or `searchText` takes the spec-change path at `store/sync-props.ts:644-646`), `SS` (the grid filters on the client, so the client spec-change rule applies; a sort change writes nothing; the store ignores `across-filters`, so hidden checked rows lose their check) and `API`: `supported`, evidence `tests/parity/tree-checks.parity.test.tsx` and `store/tree-checks.test.tsx`.
   - `FS` (`filterMode="server"` on a client tree: the freeze rule for grids that do not hold every row; hidden checked rows lose their check, and the decisions of ids that leave `data` drop): `supported`, evidence the parity test and `store/tree-checks.test.tsx`.
@@ -521,7 +525,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
 - §13 "The status bar and select-all also keep counting view rows." Replaced by R6 and R7.
 - §13 tests "delete targets equal visible checked rows" and "select-all and counts unchanged". Replaced by the tests in R6, R7 and R10.
 - §13 "Breaking: no". Replaced by B1, B2 and B3.
-- This spec's first draft (a17002b3): "Lazy and scroll sources: not applicable" and the `n/a` parity cells. Replaced by §4 "Window sources" and the eight-cell parity row. Its open risk 2 (server spec changes) is replaced by the pilot's filter rule (§1 "Spec changes"). Its header box without paging is kept; the paged header box follows the pilot's paging rule.
+- This spec's first draft (a17002b3): "Lazy and scroll sources: not applicable" and the `n/a` parity cells. Replaced by §4 "Window sources" and the eight-cell parity row. Its open risk 2 (server spec changes) is replaced by the pilot's filter rule (§1 "Spec changes"). Its client header box without paging is kept; the paged header box follows the pilot's paging rule, and the server header box follows the pilot's server header box (`.crew/rounds/t9-spec-inspect-2.md` item 3).
 - `.crew/rounds/decision-review.md` §6 (no cascade). Superseded by the user decision of 2026-11-30.
 
 ## 10. Open risks
