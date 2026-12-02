@@ -155,8 +155,8 @@ A grid feature can behave differently on a local array, on server pages and on s
       <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal">Tree subtree selection</th>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
-      <td className="text-center"><ParityCell status="unverified" note={"The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."} /></td>
-      <td className="text-center"><ParityCell status="unverified" note={"The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."} /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="unverified" note={"The scroll mode server tree runs the same check rule as pages mode. No test holds unloaded rows under checkSubtree yet."} /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
@@ -787,7 +787,7 @@ A development warning names `totalRowCount` above the loaded rows under a client
 
 ### Tree subtree selection
 
-**PS, Z**: Not verified: The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet. A unit test covers parseTreeSelection.
+**Z**: Not verified: The scroll mode server tree runs the same check rule as pages mode. No test holds unloaded rows under checkSubtree yet.
 
 ### Pivot
 

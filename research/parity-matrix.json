@@ -723,12 +723,14 @@
           ]
         },
         "PS": {
-          "status": "unverified",
-          "note": "The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree-checks.test.tsx"
+          ]
         },
         "Z": {
           "status": "unverified",
-          "note": "The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."
+          "note": "The scroll mode server tree runs the same check rule as pages mode. No test holds unloaded rows under checkSubtree yet."
         },
         "C": {
           "status": "supported",

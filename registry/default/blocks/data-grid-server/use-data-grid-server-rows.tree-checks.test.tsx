@@ -1,0 +1,58 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createDataGridStore } from "@/registry/default/blocks/data-grid/store/create-store";
+import { getInternalActions } from "@/registry/default/blocks/data-grid/store/internal-actions";
+import { readSelectedRows } from "@/registry/default/blocks/data-grid/store/selected-rows";
+import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/store/types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { fakeTreeServer, treeRowsOf, type TreeRow } from "./tree-fake-server.test-helper";
+import { useDataGridServerRows } from "./use-data-grid-server-rows";
+
+const columns = [{ id: "name", header: "Name", accessorKey: "name" }];
+
+// A server tree in pages mode (pagination by roots) with checkSubtree; the grid store reads the hook's props as the grid would.
+function mount(extra: Record<string, unknown> = {}) {
+  const server = fakeTreeServer(treeRowsOf(4));
+  const hook = renderHook(() => useDataGridServerRows<TreeRow>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
+  const props = () => ({ ...hook.result.current.gridProps, columns, getRowId: (row: TreeRow) => row.id, tree: treeData, checkSubtree: true }) as unknown as InternalSyncProps;
+  let store: ReturnType<typeof createDataGridStore> | null = null;
+  const grid = () => (store ??= createDataGridStore(props()));
+  const sync = () => getInternalActions(grid())._syncProps(props());
+  const selected = () => readSelectedRows(grid().getState());
+  return { hook, grid, sync, selected };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("checkSubtree on a server tree", () => {
+  it("on a fully loaded server tree in pages mode the header box checks each held root and sets no all, and a child that loads afterwards shows checked", async () => {
+    const t = mount();
+    await waitFor(() => expect(t.hook.result.current.gridProps.data.map((row) => row?.id)).toEqual(["r0", "r1"]));
+    t.grid().getState().actions.setAllRowsChecked(true);
+    expect(t.selected()).toMatchObject({ mode: "tree", all: false, checkedIds: ["r0", "r1"], count: null });
+    act(() => t.hook.result.current.gridProps.onExpandedChange?.({ mode: "collapsed", ids: ["r0"] }));
+    act(() => t.hook.result.current.gridProps.onRenderedRowsChange?.({ start: 0, end: 10 }));
+    await waitFor(() => expect(t.hook.result.current.gridProps.data.map((row) => row?.id)).toContain("r0.c0"));
+    t.sync();
+    expect(t.grid().getState().treeChecks?.checkedIds).toContain("r0.c0");
+  });
+
+  it("a filter change turns a checked parent into an exact decision and ends all", async () => {
+    const t = mount();
+    await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
+    t.grid().getState().actions.setRowChecked("r0", true);
+    act(() => t.grid().getState().actions.setFilters([{ columnId: "name", operator: "contains", value: "root" }]));
+    t.sync();
+    expect(t.selected()).toMatchObject({ mode: "tree", all: false, exactIds: ["r0"] });
+  });
+
+  it("a sort change keeps the parent cascading", async () => {
+    const t = mount();
+    await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
+    t.grid().getState().actions.setRowChecked("r0", true);
+    act(() => t.grid().getState().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    t.sync();
+    expect(t.selected()).toMatchObject({ mode: "tree", checkedIds: ["r0"], exactIds: [] });
+  });
+
+});
