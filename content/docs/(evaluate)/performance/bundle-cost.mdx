@@ -20,7 +20,7 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 ## Core [#core]
 
-A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 555 KiB, or 190 KiB gzip (1 KiB is 1,024 bytes). The size counts the entry chunk and its shared chunk, and leaves out the date picker chunk. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
+A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 555 KiB, or 190 KiB gzip (1 KiB is 1,024 bytes). The size counts the entry chunk and its shared chunk, and leaves out the date picker chunk and the `select` editor chunk. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
 
 | Share | Minified size (KiB) |
 | --- | --- |
@@ -33,6 +33,8 @@ The shadcn/ui components of the core, such as `button`, `popover`, and `calendar
 ## Parts that load on first use [#lazy-parts]
 
 The date picker loads on the first calendar open. `react-day-picker` and `date-fns` add about 72 KiB minified, or 22 KiB gzip, in a chunk of their own. A grid without a `date` column never fetches it.
+
+The `select` editor loads on the first edit of a `select` cell, in a chunk of its own. Until the chunk is in, the cell shows no editor. A grid without a `select` column never fetches it.
 
 `data-grid-io` imports the xlsx reader and the xlsx writer with a dynamic `import()`. Your bundler puts each one in its own chunk. The browser fetches the chunk on the first xlsx or xls import, or on the first xlsx export. CSV import and export never fetch it. `papaparse` loads the same way, in a chunk of its own, on the first CSV or TSV import.
 

@@ -13,8 +13,8 @@ const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
 // 146,083 B measured as first load (the lazy date calendar chunk is not part of it); the headroom of about 1.9 KB stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
 const BUDGET_GZIP_BYTES = 144.5 * 1024;
-// loaded by a dynamic import, so it is a chunk of its own and not part of the first load the budget measures
-const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`];
+// loaded by dynamic imports, so each is a chunk of its own and not part of the first load the budget measures
+const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`, `${GRID}/cell-types/select-editor.tsx`];
 
 export const FEATURES = {
   tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],

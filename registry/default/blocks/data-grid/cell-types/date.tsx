@@ -19,38 +19,15 @@ import { isComposingKey } from "../interaction/is-composing-key";
 import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { compareIsoDates } from "../sort-filter/builtin-compare";
-import { reportCallbackError } from "../store/write-ack";
+import { lazyPart } from "./lazy-part";
 
 const IMPLIED_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
-type CalendarComponent = (typeof import("./date-calendar"))["default"];
-let loadedCalendar: CalendarComponent | null = null;
-let calendarLoad: Promise<unknown> | null = null;
-
-// react-day-picker and date-fns load on the first calendar open, not with every grid; a failed load reports and the next open loads again
-function loadCalendar(): Promise<unknown> {
-  return (calendarLoad ??= import("./date-calendar").then(
-    (module) => (loadedCalendar = module.default),
-    (error: unknown) => {
-      calendarLoad = null;
-      reportCallbackError("the calendar of the date editor failed to load:", error);
-    },
-  ));
-}
+// react-day-picker and date-fns load on the first calendar open, not with every grid
+const useCalendar = lazyPart(() => import("./date-calendar"), "the calendar of the date editor failed to load:");
 
 /** The calendar once loaded; a busy placeholder while it loads, nothing after a failed load. */
-function LazyCalendar(props: ComponentProps<CalendarComponent>) {
-  // null while loading, false after a failed load
-  const [Calendar, setCalendar] = useState<CalendarComponent | null | false>(() => loadedCalendar);
-  useEffect(() => {
-    if (Calendar !== null) return;
-    let alive = true;
-    void loadCalendar().then(() => {
-      if (alive) setCalendar(() => loadedCalendar ?? false);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [Calendar]);
+function LazyCalendar(props: ComponentProps<(typeof import("./date-calendar"))["default"]>) {
+  const Calendar = useCalendar();
   return Calendar ? <Calendar {...props} /> : Calendar === null && <div aria-busy="true" className="h-72 w-64" />;
 }
 
