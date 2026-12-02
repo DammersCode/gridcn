@@ -1,6 +1,6 @@
 import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
 import { QueryError } from "./errors";
-import { type QueryLimits, resolveLimits } from "./limits";
+import { assertLimits, type QueryLimits, resolveLimits } from "./limits";
 import { isSubMillisecond } from "./operands";
 import { assertCursorColumns, cursorAfter, cursorBytes, decodeCursor, keyTextAliases, planHash, resumePredicate } from "./cursor";
 import { type Paging, type RowCountMode, parseQuery, pivotKeyTest } from "./parse-query";
@@ -255,6 +255,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   const maxBoundIds = (capabilities as AdapterCapabilities | undefined)?.maxBoundIds;
   if (maxBoundIds !== undefined && !(Number.isSafeInteger(maxBoundIds) && maxBoundIds > 0)) throw new Error("createGridQuery: `capabilities.maxBoundIds` must be a positive integer");
   if ((capabilities as AdapterCapabilities | undefined)?.pivot && !executor.selectPivotKeys) throw new Error("createGridQuery: `capabilities.pivot` needs the executor's `selectPivotKeys`");
+  assertLimits(limits);
   const cursorPaging = options.paging === "cursor";
   if (cursorPaging) assertCursorColumns(columns, resolveLimits(limits));
   const keyTextAlias = keyTextAliases(columns);

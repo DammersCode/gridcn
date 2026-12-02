@@ -93,3 +93,12 @@ export function resolveLimits(limits: QueryLimits | undefined): ResolvedLimits {
   }
   return Object.freeze(resolved);
 }
+
+/** Throws for an entry that `resolveLimits` would swap for the default: a non-number, `NaN`, or a negative number. `maxPageSize` also refuses 0. */
+export function assertLimits(limits: QueryLimits | undefined): void {
+  if (!limits) return;
+  for (const [key, wanted] of Object.entries(limits)) {
+    if (wanted === undefined) continue;
+    if (typeof wanted !== "number" || !Number.isFinite(wanted) || wanted < 0 || (key === "maxPageSize" && wanted === 0)) throw new Error(`createGridQuery: \`limits.${key}\` must be a finite number of 0 or more${key === "maxPageSize" ? ", and a page size above 0" : ""}`);
+  }
+}
