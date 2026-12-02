@@ -145,8 +145,8 @@ describe("expandToDepth on the server", () => {
     }
     expect(onExpandedChange.mock.calls).toEqual([[{ mode: "depth", depth: 2, ids: [] }], [{ mode: "depth", depth: 2, ids: [] }]]);
     expect(warn.mock.calls.filter(([message]) => String(message).includes("expandToDepth"))).toEqual([
-      ['[data-grid] expandToDepth(Infinity) is not available under groupMode="server", because it would ask the server for every list. Pass a whole number.'],
-      ['[data-grid] expandToDepth(Infinity) is not available under groupMode="server", because it would ask the server for every list. Pass a whole number.'],
+      ['[data-grid] expandToDepth(Infinity) is not available under groupMode="server", because Infinity sets mode "expanded", which a server grid keeps collapsed as it does for expandAll(). Pass a whole number, such as the number of levels.'],
+      ['[data-grid] expandToDepth(Infinity) is not available under groupMode="server", because Infinity sets mode "expanded", which a server grid keeps collapsed as it does for expandAll(). Pass a whole number, such as the number of levels.'],
     ]);
   });
 

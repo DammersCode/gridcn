@@ -173,7 +173,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
         return { ok: false, reason: "invalid" };
       }
       if (depth === Infinity && s.groupMode === "server") {
-        if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth(Infinity) is not available under groupMode="server", because it would ask the server for every list. Pass a whole number.');
+        if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth(Infinity) is not available under groupMode="server", because Infinity sets mode "expanded", which a server grid keeps collapsed as it does for expandAll(). Pass a whole number, such as the number of levels.');
         return { ok: false, reason: "server-groups" };
       }
       commitExpanded(depth === Infinity ? EXPANDED : { mode: "depth", depth, ids: [] });
