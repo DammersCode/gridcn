@@ -56,7 +56,7 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
   return (
     <>
       {/* a toolbar here, outside the grid */}
-      <DataGrid {...grid} className="h-96" columns={columns}>
+      <DataGrid aria-label="Rows" {...grid} className="h-96" columns={columns}>
         <DataGridGlobalShortcuts />
         <DataGridHeader />
         <DataGridBody />

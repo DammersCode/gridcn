@@ -49,7 +49,7 @@ const columns = defineColumns<Order>()([
 
 export function Orders({ orders }: { orders: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={orders}
       cellTypes={{ lookup: lookupCellType }}
       columns={columns}

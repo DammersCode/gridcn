@@ -76,7 +76,7 @@ export function SharedGrid({ rows, roomId, userId, color }: Props) {
   const columnIds: string[] = columns.map((column) => column.id);
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={rows}
       columns={columns}
       getRowId={(row) => row.id}

@@ -34,7 +34,7 @@ async function onSave(change: DataChange<Order>): Promise<SaveAck<Order>> {
 
 export function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       onSave={onSave}

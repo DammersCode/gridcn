@@ -48,7 +48,7 @@ const columns = defineColumns<Person>()([
 ]);
 
 export function People({ people }: { people: Person[] }) {
-  return <DataGrid defaultData={people} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={people} columns={columns} />;
 }
 ```
 
@@ -132,7 +132,7 @@ const columns = defineColumns<Note>()([
 ]);
 
 export function Notes({ notes }: { notes: Note[] }) {
-  return <DataGrid defaultData={notes} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={notes} columns={columns} />;
 }
 ```
 

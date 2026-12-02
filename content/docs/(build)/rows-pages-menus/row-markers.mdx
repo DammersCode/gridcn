@@ -26,7 +26,10 @@ const columns = defineColumns<Row>()([
 const rows: Row[] = [{ id: "1", name: "Ada" }];
 
 function MyGrid() {
-  return <DataGrid defaultData={rows} columns={columns} rowMarkers="both" />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      rowMarkers="both" />
+  );
 }
 ```
 
@@ -98,7 +101,7 @@ const renderMarker: MarkerCellRenderer = ({ isChecked }) =>
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       rowMarkers="number"

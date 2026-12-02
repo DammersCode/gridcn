@@ -67,7 +67,7 @@ const columns = defineColumns<Order>()([
 
 export function OrdersGrid({ orders }: { orders: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={orders}
       columns={columns}
       className="h-96"

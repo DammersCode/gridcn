@@ -47,7 +47,7 @@ export function SalesPivot() {
       return (await fetch("/api/sales/groups", init)).json();
     },
   });
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return <DataGrid aria-label="Rows" {...server.gridProps} columns={columns} />;
 }
 ```
 

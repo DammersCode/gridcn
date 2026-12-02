@@ -43,7 +43,7 @@ export function SalesPivot() {
   return (
     <>
       <button onClick={() => setPivot({ columnIds: [] })}>Pivot off</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         defaultData={rows}
         columns={columns}
         defaultGroupBy={["region"]}

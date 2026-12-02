@@ -71,7 +71,7 @@ export function OrdersGrid() {
   return (
     <HighlightedColumn.Provider value={column}>
       <button onClick={() => setColumn(1)}>Highlight the second column</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         className="h-96"
         defaultData={orders}
         columns={columns}

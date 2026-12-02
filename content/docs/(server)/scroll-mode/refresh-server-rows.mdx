@@ -45,7 +45,8 @@ export function OrdersGrid() {
       <button type="button" onClick={importOrders}>
         Import
       </button>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
     </>
   );
 }

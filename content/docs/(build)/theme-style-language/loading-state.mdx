@@ -31,7 +31,7 @@ export function LoadingGrid({ rows }: { rows: Row[] }) {
   return (
     <>
       <button onClick={() => setLoading(false)}>Loaded</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         className="h-80"
         data={rows}
         readOnly
@@ -72,7 +72,7 @@ type Props = { rows: Row[]; loading: boolean };
 
 export function FetchingGrid({ rows, loading }: Props) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       data={rows}
       columns={columns}
@@ -106,7 +106,7 @@ const columns = defineColumns<Order>()([
 
 export function OrdersGrid({ orders }: { orders: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       data={orders}
       columns={columns}
@@ -145,7 +145,7 @@ export function OrdersGrid({
   reload: () => void;
 }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       data={orders}
       columns={columns}

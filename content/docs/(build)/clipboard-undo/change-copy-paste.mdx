@@ -45,7 +45,7 @@ function pasteValue(text: string, ctx: ClipboardPasteCtx<Row>) {
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       processCellForClipboard={copyText}
@@ -93,7 +93,7 @@ async function processPaste({
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       processPaste={processPaste}

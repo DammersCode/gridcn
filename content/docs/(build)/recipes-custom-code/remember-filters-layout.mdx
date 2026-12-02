@@ -57,7 +57,7 @@ function saveView(patch: Partial<SavedView>) {
 
 export function OrdersGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-96"
       defaultData={orders}
       columns={columns}

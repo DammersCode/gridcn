@@ -84,7 +84,7 @@ const columns = defineColumns<Row>()([
 
 export function Accounts({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       defaultData={rows}
       columns={columns}
@@ -169,7 +169,7 @@ const columns = defineColumns<Row>()([
 
 export function ChangedRows({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80 [&_[data-row-changed]]:bg-primary/10"
       defaultData={rows}
       columns={columns}

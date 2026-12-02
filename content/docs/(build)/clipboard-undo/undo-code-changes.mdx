@@ -45,7 +45,7 @@ function MyGrid() {
   return (
     <>
       <button onClick={addRow}>Add row</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={data}
         columns={columns}
         onDataChange={setData}
@@ -138,7 +138,7 @@ function MyGrid() {
   return (
     <>
       <button onClick={() => openDataset("2026")}>Open 2026</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={data}
         columns={columns}
         onDataChange={setData}

@@ -42,7 +42,7 @@ const columns = defineColumns<Ticket>()([
 
 export function Tickets({ tickets }: { tickets: Ticket[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={tickets}
       cellTypes={{ multiSelect: multiSelectCellType }}
       columns={columns}

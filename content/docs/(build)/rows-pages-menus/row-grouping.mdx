@@ -37,7 +37,7 @@ const rows: Row[] = [{ id: "1", region: "North", city: "Oslo", sales: 12 }];
 
 function SalesGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       defaultGroupBy={["region", "city"]}

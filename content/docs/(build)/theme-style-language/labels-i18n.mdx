@@ -28,7 +28,7 @@ const labels: DeepPartialLabels = {
 
 export function FrenchGrid() {
   return (
-    <DataGrid className="h-80" defaultData={[]} columns={[]} labels={labels} />
+    <DataGrid aria-label="Rows" defaultData={[]} columns={[]} labels={labels} />
   );
 }
 ```
@@ -151,7 +151,7 @@ export function OrdersGrid({ t }: { t: (key: string) => string }) {
   };
 
   return (
-    <DataGrid className="h-80" defaultData={[]} columns={[]} labels={labels} />
+    <DataGrid aria-label="Rows" defaultData={[]} columns={[]} labels={labels} />
   );
 }
 ```

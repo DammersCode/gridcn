@@ -51,7 +51,10 @@ const columns = defineColumns<Order>()([
 ]);
 
 export function LocalOrders({ rows }: { rows: Order[] }) {
-  return <DataGrid defaultData={rows} columns={columns} className="h-96" />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      className="h-96" />
+  );
 }
 
 export function ServerOrders() {
@@ -69,7 +72,8 @@ export function ServerOrders() {
   });
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
       <DataGridPaginationBar {...server.pager} />
     </>
   );

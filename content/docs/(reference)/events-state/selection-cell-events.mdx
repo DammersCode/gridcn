@@ -68,7 +68,7 @@ function Grid({ rows }: { rows: Row[] }) {
     EMPTY_SELECTION_STATE,
   );
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       selection={selection}

@@ -44,7 +44,7 @@ export function PeopleGrid() {
   const findReplace = useDataGridFindReplace({ replaceAllLimit: 500 });
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={people}
       columns={columns}
       plugins={[findReplace.plugin]}

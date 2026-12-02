@@ -183,7 +183,7 @@ export function OrdersGrid() {
   });
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns} />
       <DataGridPaginationBar {...server.pager} />
     </>
   );

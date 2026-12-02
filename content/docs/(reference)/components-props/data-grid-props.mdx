@@ -53,7 +53,7 @@ const columns = defineColumns<Order>()([
 
 export function OrderGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       defaultData={orders}
       columns={columns}
@@ -154,7 +154,7 @@ export function OrderGrid() {
   return (
     <>
       <button onClick={showFirst}>Show ACME</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         ref={gridRef}
         className="h-80"
         defaultData={orders}

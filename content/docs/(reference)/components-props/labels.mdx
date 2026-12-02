@@ -45,7 +45,8 @@ const labels: DeepPartialLabels = {
 
 export function EmptyGrid() {
   return (
-    <DataGrid className="h-80" defaultData={[]} columns={[]} labels={labels} />
+    <DataGrid aria-label="Rows" className="h-80" defaultData={[]} columns={[]}
+      labels={labels} />
   );
 }
 ```

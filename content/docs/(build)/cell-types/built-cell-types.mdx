@@ -84,7 +84,7 @@ const columns = defineColumns<Person>()([
 ]);
 
 export function People({ people }: { people: Person[] }) {
-  return <DataGrid defaultData={people} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={people} columns={columns} />;
 }
 ```
 

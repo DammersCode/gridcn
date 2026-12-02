@@ -113,7 +113,7 @@ export function PricesGrid() {
   const { plugin } = useDataGridPinnedRows({ bottomRows: [TOTALS] });
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       plugins={[plugin]}

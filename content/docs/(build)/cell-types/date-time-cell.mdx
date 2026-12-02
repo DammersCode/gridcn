@@ -32,7 +32,7 @@ const columns = defineColumns<Meeting>()([
 
 export function Meetings({ meetings }: { meetings: Meeting[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={meetings}
       cellTypes={{ dateTime: dateTimeCellType }}
       columns={columns}

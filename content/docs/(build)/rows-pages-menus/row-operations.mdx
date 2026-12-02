@@ -27,7 +27,7 @@ const rows: Row[] = [{ id: "1", name: "Ada" }];
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       createRow={() => ({ id: crypto.randomUUID(), name: "" })}
@@ -145,7 +145,7 @@ function GridWithConfirm() {
 
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         defaultData={rows}
         columns={columns}
         onBeforeDeleteRows={confirmDelete}

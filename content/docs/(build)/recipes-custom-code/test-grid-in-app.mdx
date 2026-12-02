@@ -60,7 +60,9 @@ afterEach(cleanup);
 
 it("renders the orders", () => {
   const api = createRef<DataGridApi<Order>>();
-  render(<DataGrid ref={api} data={orders} columns={columns} />);
+  render(
+    <DataGrid aria-label="Rows" ref={api} data={orders} columns={columns} />,
+  );
 
   const grid = screen.getByRole("grid");
   expect(grid.getAttribute("aria-rowcount")).toBe("4");
@@ -97,7 +99,7 @@ const columns = defineColumns<Order>()([
 
 it("renders in a bounded box", async () => {
   await render(
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={[{ id: "1", customer: "Ada" }]}
       columns={columns}
       className="h-[400px]"

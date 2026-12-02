@@ -50,7 +50,8 @@ export function OrdersGrid() {
 
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
       <DataGridPaginationBar {...server.pager} />
     </>
   );
@@ -144,7 +145,7 @@ export function OrdersGrid() {
 
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={rows}
         columns={columns}
         getRowId={(row) => row.id}

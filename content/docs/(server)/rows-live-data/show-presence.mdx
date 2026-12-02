@@ -43,7 +43,7 @@ export function MyGrid({ rows, roomId }: { rows: Row[]; roomId: string }) {
   }, [setPresenceHighlights, roomId]);
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={rows}
       columns={columns}
       getRowId={(row) => row.id}

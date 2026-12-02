@@ -45,7 +45,10 @@ const columns = defineColumns<Row>()([
 ]);
 
 export function SizedGrid() {
-  return <DataGrid className="h-80" defaultData={rows} columns={columns} />;
+  return (
+    <DataGrid aria-label="Rows" className="h-80" defaultData={rows}
+      columns={columns} />
+  );
 }
 ```
 
@@ -67,7 +70,7 @@ const columns = defineColumns<Row>()([
 
 export function ResizableByKeyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       keymap={{
@@ -133,7 +136,10 @@ const columns = defineColumns<Row>()([
 ]);
 
 export function AutosizedGrid() {
-  return <DataGrid defaultData={rows} columns={columns} autosizeOnMount />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      autosizeOnMount />
+  );
 }
 ```
 

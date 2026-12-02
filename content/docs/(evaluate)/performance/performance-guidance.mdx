@@ -38,7 +38,10 @@ export function SlowTasks({ tasks }: { tasks: Task[] }) {
   const columns = defineColumns<Task>()([
     { id: "title", header: "Title", accessorKey: "title" },
   ] as const);
-  return <DataGrid data={tasks} columns={columns} className="h-96" />;
+  return (
+    <DataGrid aria-label="Rows" data={tasks} columns={columns} className="h-96"
+    />
+  );
 }
 ```
 
@@ -54,7 +57,10 @@ const columns = defineColumns<Task>()([
 ] as const);
 
 export function FastTasks({ tasks }: { tasks: Task[] }) {
-  return <DataGrid data={tasks} columns={columns} className="h-96" />;
+  return (
+    <DataGrid aria-label="Rows" data={tasks} columns={columns} className="h-96"
+    />
+  );
 }
 ```
 

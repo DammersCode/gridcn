@@ -77,7 +77,7 @@ function readSavedLayout(): Partial<ColumnLayout> | undefined {
 
 function Grid({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       defaultColumnLayout={readSavedLayout}

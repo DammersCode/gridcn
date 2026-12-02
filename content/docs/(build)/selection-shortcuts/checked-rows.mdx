@@ -24,7 +24,10 @@ const cols = defineColumns<Person>()([
 ]);
 
 export function People({ rows }: { rows: Person[] }) {
-  return <DataGrid defaultData={rows} columns={cols} rowMarkers="checkbox" />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={cols}
+      rowMarkers="checkbox" />
+  );
 }
 ```
 
@@ -111,7 +114,7 @@ export function Orders({ orders }: { orders: Order[] }) {
   return (
     <>
       <button type="button" onClick={logChecked}>Log checked ids</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         ref={gridRef}
         data={orders}
         columns={columns}
