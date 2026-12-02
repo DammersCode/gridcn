@@ -44,7 +44,7 @@ export function OrgChart() {
 }
 ```
 
-A row that names itself as its parent, rows that form a cycle, and a row whose `getParentId` throws become top-level rows. If two rows share a row id, the children of that id show under the first one. A throw goes to `reportError`, and each other case warns once in development. A row whose parent id matches no row is a top-level row without a warning.
+A row whose parent is itself, a cycle, no row, or a throw of `getParentId` becomes a top-level row. If two rows share an id, its children show under the first. A throw goes to `reportError`. The other cases, except a parent id that matches no row, warn once in development.
 
 ## Control the tree [#control]
 
@@ -58,8 +58,9 @@ A row that names itself as its parent, rows that form a cycle, and a row whose `
 | `expanded` | `{ mode, ids }` | Uncontrolled |
 | `defaultExpanded` | `{ mode, ids }` | `{ mode: "collapsed", ids: [] }`: every parent closed |
 | `onExpandedChange` | `(next) => void` | None |
+| `isExpandedByDefault` | `({ rowId, row, level }) => boolean` | None |
 
-`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. Under `"collapsed"`, `ids` lists the open parents. Under `"expanded"`, `ids` lists the closed parents.
+See [Open rows by default](#open-rows) for `ExpandedState`.
 
 These actions of `useDataGridActions` change the tree:
 
@@ -69,9 +70,11 @@ These actions of `useDataGridActions` change the tree:
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
 - `reveal(rowId)` opens every parent of the row, so the row enters the view.
 
-To open the top-level parents on load, pass their ids as `defaultExpanded={{ mode: "collapsed", ids }}`. Without server rendering, call `expandToDepth(1)` through the `DataGrid` ref in a `useLayoutEffect`, after the rows are in `data`. Then the parents open before the first frame.
-
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still opens and closes parents.
+
+### Open rows by default [#open-rows]
+
+`ids` flip the default of the mode. `"collapsed"` opens none, `"expanded"` all, `"depth"` the levels up to `depth`, and `"rule"` the parents for which `isExpandedByDefault` returns `true`. Later rows and the server render follow the mode. A new function alone lays nothing out again.
 
 ## Filter and sort [#filter-sort]
 
@@ -128,7 +131,7 @@ An open parent loads its children while their rows are in view. With server pagi
 
 On a server tree:
 
-- `expandAll()` and `expandToDepth()` report `{ ok: false, reason: "server-groups" }`. Under `mode: "expanded"`, every parent stays closed. `reveal` does nothing.
+- `expandAll()` and `expandToDepth(Infinity)` report `{ ok: false, reason: "server-groups" }`, and `mode: "expanded"` keeps every parent closed. `"depth"` and `"rule"` ask only for the open lists in view. `reveal` does nothing.
 - An insert, a duplicate, a delete, and a move report the reason `server-groups`.
 - "All matching" counts the rows in the view: the loaded rows and the placeholder rows of the open lists.
 - Quick search finds only the loaded rows in the view.

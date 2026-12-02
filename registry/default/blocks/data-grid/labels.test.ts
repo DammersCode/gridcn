@@ -109,7 +109,7 @@ describe("label layers", () => {
     expect(defaultLabelsFor("de-DE").views.limit(1500)).toContain("1.500");
   });
 
-  it("the open-limit announcement fits a toggle and an expandToDepth call", () => {
+  it("the open-limit announcement fits a group, a tree parent, and a detail row", () => {
     expect(DEFAULT_LABELS.grouping.tooManyOpen).toBe("Too many rows to open.");
   });
 });

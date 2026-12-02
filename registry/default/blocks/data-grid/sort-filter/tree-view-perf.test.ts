@@ -4,6 +4,7 @@ import { buildTreeIndex } from "../store/tree-index";
 import type { FilterSpec } from "../types";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
 import { buildTreeSiblings, flattenTree } from "./build-tree-view";
+import { expandedTest } from "../store/group-state";
 
 const ROW_COUNT = 100_000;
 const PARENT_COUNT = 10_000;
@@ -30,7 +31,7 @@ describe("tree view at 100k rows, 10k parents", () => {
   it("builds within 1.3 same-run flat builds", ({ annotate }) => {
     const share = pairedMedian(
       () => buildViewIndex(ROW_COUNT, accessor, { sorts, filters: [] }),
-      () => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] }), { mode: "expanded", ids: [] }, rowId),
+      () => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] }), expandedTest({ mode: "expanded", ids: [] }), rowId),
       (pairFlatMs, treeMs) => treeMs / budget({ floor: 50, cap: 4000, k: 1.3, reference: pairFlatMs }),
     );
     annotate(`median tree build ${share.toFixed(2)} of the budget (1.3 x the flat build of the same round)`);
@@ -42,7 +43,7 @@ describe("tree view at 100k rows, 10k parents", () => {
     let lastRound = "";
     const share = pairedMedian(
       () => buildViewIndex(ROW_COUNT, accessor, { sorts, filters }),
-      () => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters }), { mode: "expanded", ids: [] }, rowId),
+      () => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters }), expandedTest({ mode: "expanded", ids: [] }), rowId),
       (pairFlatMs, treeMs) => {
         lastRound = `tree ${treeMs.toFixed(1)} ms, flat ${pairFlatMs.toFixed(1)} ms`;
         return treeMs / budget({ floor: 25, cap: 4000, k: 3, reference: pairFlatMs });
@@ -55,13 +56,13 @@ describe("tree view at 100k rows, 10k parents", () => {
   it("toggles one parent within the budget (floor 8 ms, same-run reference)", () => {
     const toggled = { mode: "collapsed" as const, ids: ["r1"] };
     const reference = flatMs();
-    const ms = bestMs(() => flattenTree(siblings, toggled, rowId), 10);
+    const ms = bestMs(() => flattenTree(siblings, expandedTest(toggled), rowId), 10);
     expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference }));
   });
 
   it("expands all within the budget (floor 12 ms, same-run reference)", () => {
     const reference = flatMs();
-    const ms = bestMs(() => flattenTree(siblings, { mode: "expanded", ids: [] }, rowId), 10);
+    const ms = bestMs(() => flattenTree(siblings, expandedTest({ mode: "expanded", ids: [] }), rowId), 10);
     expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference }));
   });
 });

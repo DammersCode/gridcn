@@ -58,6 +58,13 @@ export function serverTreeRowHasChildren(full: readonly number[], rowId: string)
   return row !== undefined && built.layout.expandable[row] === 1;
 }
 
+/** The 1-based level and the data index of the row `rowId` of the server tree view `full`; `null` when `full` is no server tree view or does not hold the row. */
+export function serverTreeRowOf(full: readonly number[], rowId: string): { level: number; dataIndex: number } | null {
+  const built = builtByView.get(full);
+  const row = built?.idToIndex.get(rowId);
+  return built && row !== undefined ? { level: built.layout.level[row]!, dataIndex: row } : null;
+}
+
 /** The children of the row `rowId` of the server tree view `full`, -1 while unknown; `null` when `full` is no server tree view. */
 export function serverTreeChildCount(full: readonly number[], rowId: string): number | null {
   const built = builtByView.get(full);

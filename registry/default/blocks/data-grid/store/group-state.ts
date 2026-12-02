@@ -1,5 +1,5 @@
 import { toSafeText } from "../cell-types/safe-text";
-import type { ExpandedState, GroupKey, GroupPathSegment } from "../group-types";
+import type { ExpandedRule, ExpandedState, GroupKey, GroupPathSegment } from "../group-types";
 import type { AnyColumnDef } from "./types";
 
 export const GROUP_ID_PREFIX = "__group:";
@@ -10,6 +10,8 @@ export const MAX_EXPANDED_IDS = 10_000;
 /** An `ExpandedState` with every group, parent, or detail row closed. */
 export const COLLAPSED: ExpandedState = { mode: "collapsed", ids: [] };
 export const EXPANDED: ExpandedState = { mode: "expanded", ids: [] };
+/** The seed of a grid with `isExpandedByDefault` and no other expanded state. */
+export const RULE: ExpandedState = { mode: "rule", ids: [] };
 export const NO_GROUPS: readonly string[] = [];
 
 /** Whether `rowId` names a group row. */
@@ -67,12 +69,25 @@ export function sameGroupBy(a: readonly string[], b: readonly string[]): boolean
   return a === b || (a.length === b.length && a.every((id, i) => id === b[i]));
 }
 
-/** An {@link ExpandedState} from untrusted input: a bad mode reads as collapsed, ids are unique strings, at most {@link MAX_EXPANDED_IDS}. `onCut` runs when ids were cut. */
-export function normalizeExpanded(value: unknown, onCut?: () => void): ExpandedState {
+/** The mode part of an untrusted expanded state: a bad mode or depth reads as collapsed, depth `Infinity` as expanded. */
+function modeOf(value: { mode?: unknown; depth?: unknown }, onBadDepth?: (depth: unknown) => void): { mode: "collapsed" | "expanded" | "rule" } | { mode: "depth"; depth: number } {
+  const { mode, depth } = value;
+  if (mode === "expanded" || mode === "rule") return { mode };
+  if (mode !== "depth") return { mode: "collapsed" };
+  if (depth === Infinity) return { mode: "expanded" };
+  if (typeof depth === "number" && Number.isInteger(depth) && depth >= 0) return { mode: "depth", depth };
+  onBadDepth?.(depth);
+  return { mode: "collapsed" };
+}
+
+const EMPTY_BY_MODE = { collapsed: COLLAPSED, expanded: EXPANDED, rule: RULE } as const;
+
+/** An {@link ExpandedState} from untrusted input: a bad mode reads as collapsed, ids are unique strings, at most {@link MAX_EXPANDED_IDS}. `onCut` runs when ids were cut, `onBadDepth` when a bad depth read as collapsed. */
+export function normalizeExpanded(value: unknown, onCut?: () => void, onBadDepth?: (depth: unknown) => void): ExpandedState {
   if (value === null || typeof value !== "object") return COLLAPSED;
-  const { mode, ids } = value as { mode?: unknown; ids?: unknown };
-  const safeMode = mode === "expanded" ? "expanded" : "collapsed";
-  if (!Array.isArray(ids) || ids.length === 0) return safeMode === "expanded" ? EXPANDED : COLLAPSED;
+  const { ids } = value as { ids?: unknown };
+  const mode = modeOf(value as { mode?: unknown; depth?: unknown }, onBadDepth);
+  if (!Array.isArray(ids) || ids.length === 0) return mode.mode === "depth" ? ({ ...mode, ids: [] } as ExpandedState) : EMPTY_BY_MODE[mode.mode];
   const unique = new Set<string>();
   for (const id of ids) {
     if (typeof id !== "string") continue;
@@ -82,49 +97,77 @@ export function normalizeExpanded(value: unknown, onCut?: () => void): ExpandedS
     }
     unique.add(id);
   }
-  return { mode: safeMode, ids: [...unique] };
+  return { ...mode, ids: [...unique] } as ExpandedState;
 }
+
+/** {@link normalizeExpanded} for detail rows, which open by id only: `"depth"` and `"rule"` read as collapsed, and `onMode` runs. */
+export function normalizeDetailExpanded(value: unknown, onCut?: () => void, onMode?: () => void): ExpandedState {
+  const expanded = normalizeExpanded(value, onCut);
+  if (expanded.mode === "collapsed" || expanded.mode === "expanded") return expanded;
+  onMode?.();
+  return COLLAPSED;
+}
+
+const depthOf = (expanded: ExpandedState): number => (expanded.mode === "depth" ? expanded.depth : -1);
+
+/** The warning for a mode `"depth"` whose depth is no whole number from 0. */
+export const badDepthMessage = (depth: unknown): string => `expanded mode "depth" takes a whole number from 0 as depth; got ${typeof depth === "number" ? depth : typeof depth}, so the grid reads it as mode "collapsed". Pass a whole number, or mode "expanded" for every level.`;
 
 export function sameExpanded(a: ExpandedState, b: ExpandedState): boolean {
   if (a === b) return true;
-  if (a.mode !== b.mode || a.ids.length !== b.ids.length) return false;
+  if (a.mode !== b.mode || depthOf(a) !== depthOf(b) || a.ids.length !== b.ids.length) return false;
   const ids = new Set(a.ids);
   return b.ids.every((id) => ids.has(id));
 }
 
-/** Whether the group `id` is open under `expanded`. For many lookups use {@link expandedTest}. */
+/** Whether the detail row `id` is open under `expanded`, whose mode is `"collapsed"` or `"expanded"`. For many lookups use {@link expandedTest}. */
 export function isExpanded(expanded: ExpandedState, id: string): boolean {
   return expanded.ids.includes(id) === (expanded.mode === "collapsed");
 }
 
-/** A membership test for one flatten: the ids become a set once. */
-export function expandedTest(expanded: ExpandedState): (id: string) => boolean {
-  if (expanded.ids.length === 0) return expanded.mode === "expanded" ? () => true : () => false;
+const laidRules = new WeakMap<ExpandedRule, ExpandedRule>();
+
+/** `rule` with the answer it gave each row at the last layout kept, so a reader agrees with what is shown; a row never laid out asks `rule`. */
+export function laidRuleOf(rule: ExpandedRule | undefined): ExpandedRule | undefined {
+  return (rule && laidRules.get(rule)) ?? rule;
+}
+
+/** `rule` that keeps each answer for {@link laidRuleOf}. */
+export function recordingRule(rule: ExpandedRule): ExpandedRule {
+  const laid = new Map<string, boolean>();
+  const recording: ExpandedRule = (ctx) => {
+    const open = rule(ctx);
+    laid.set(ctx.rowId, open);
+    return open;
+  };
+  laidRules.set(recording, (ctx) => laid.get(ctx.rowId) ?? recording(ctx));
+  return recording;
+}
+
+/** Whether the group row or tree parent `id` at the 1-based `level` is open; `row` is its data row, `undefined` for a group row. */
+export type OpenTest = (id: string, level: number, row?: unknown) => boolean;
+
+const closedByDefault: ExpandedRule = () => false;
+
+/** A membership test for one flatten: the ids become a set once, and each id flips the default of the mode. */
+export function expandedTest(expanded: ExpandedState, rule: ExpandedRule = closedByDefault): OpenTest {
+  const depth = depthOf(expanded);
+  const base: OpenTest =
+    expanded.mode === "expanded" ? () => true : expanded.mode === "collapsed" ? () => false : expanded.mode === "depth" ? (_id, level) => level <= depth : (rowId, level, row) => rule({ rowId, row, level });
+  if (expanded.ids.length === 0) return base;
   const ids = new Set(expanded.ids);
-  return expanded.mode === "expanded" ? (id) => !ids.has(id) : (id) => ids.has(id);
+  return (id, level, row) => ids.has(id) !== base(id, level, row);
 }
 
 /** `expanded` with each id that `renames` maps carried to its new id; `expanded` itself when no id is renamed. */
 export function renameExpandedIds(expanded: ExpandedState, renames: ReadonlyMap<string, string>): ExpandedState {
   if (!expanded.ids.some((id) => renames.has(id))) return expanded;
-  return { mode: expanded.mode, ids: [...new Set(expanded.ids.map((id) => renames.get(id) ?? id))] };
-}
-
-/**
- * The expanded state that opens each parent of `parents` (an id with its 1-based level) up to level `depth` and closes the
- * deeper ones, in the form with fewer ids; `null` when that form passes {@link MAX_EXPANDED_IDS}.
- */
-export function depthExpandedState(parents: Iterable<readonly [id: string, level: number]>, depth: number): ExpandedState | null {
-  const open: string[] = [];
-  const closed: string[] = [];
-  for (const [id, level] of parents) (level <= depth ? open : closed).push(id);
-  const expanded: ExpandedState = closed.length < open.length ? { mode: "expanded", ids: closed } : { mode: "collapsed", ids: open };
-  return expanded.ids.length > MAX_EXPANDED_IDS ? null : expanded;
+  return { ...expanded, ids: [...new Set(expanded.ids.map((id) => renames.get(id) ?? id))] };
 }
 
 /** `expanded` with the group `id` flipped. */
 export function toggleExpanded(expanded: ExpandedState, id: string): ExpandedState {
   if (expanded.ids.length >= MAX_EXPANDED_IDS && !expanded.ids.includes(id)) return expanded;
   const ids = expanded.ids.includes(id) ? expanded.ids.filter((x) => x !== id) : [...expanded.ids, id];
-  return { mode: expanded.mode, ids };
+  return { ...expanded, ids };
 }

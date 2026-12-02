@@ -2305,6 +2305,11 @@
                "target": "components/data-grid-server/tree-lists.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid-server/open-rule.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/open-rule.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-server/tree-blocks.ts",
                "type": "registry:component",
                "target": "components/data-grid-server/tree-blocks.ts"

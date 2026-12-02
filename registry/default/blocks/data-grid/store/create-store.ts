@@ -128,8 +128,9 @@ import { checkedTotal } from "./selected-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
-import { EXPANDED_CUT_MESSAGE, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
-import { groupModeOf, groupingOf, heldSetOf, withGroupLayout } from "./group-view";
+import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
+import { badDepthMessage } from "./group-state";
+import { groupModeOf, groupingOf, heldSetOf, warnerOf, withGroupLayout } from "./group-view";
 import { leafViewOf } from "./group-readers";
 import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
@@ -291,7 +292,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initGroupBy = initialGroupBy(init, effectiveLayout.columns, warnStoreOnce);
   const initPivotColumnIds = normalizePivot(init.pivot ?? plainSeed(init.defaultPivot), warnStoreOnce);
   const initGroupMode = groupModeOf(init);
-  const initExpanded = initialExpanded(init, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE));
+  const initExpanded = initialExpanded(init, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
   const initSearchText = init.searchText ?? plainSeed(init.defaultSearchText) ?? "";
   const initSearchOptions = DEFAULT_SEARCH_OPTIONS;
   const initFilterState = withMatchCase(withFilterIds(init.filterState ?? dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns), warnStoreOnce), init.columns, initCellTypes);
@@ -510,7 +511,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   if (init.checkedRowsLifetime === "across-filters" && init.totalRowCount === undefined && (initSortMode === "server" || initFilterMode === "server")) {
     if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
-  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState, tree: init.tree });
+  const expandedRule = createExpandedRule(memory.group, dataWrite);
+  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, expandedRule, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState, tree: init.tree });
   const initViewIndex = computeViewIndex(initData, effectiveLayout.columns, viewSorts(initSortMode, initSortState), viewFilters(initFilterMode, initFilterState, initFilterJoin), undefined, initCellTypes, initPageSize === null ? null : { page: initPage, pageSize: initPageSize }, initSortLocale, initGrouping, dataWrite);
   const initPivot = pivotOf(heldSetOf({ groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, groupLayout: groupLayoutOfView(initViewIndex) }), effectiveLayout.columns, initLabels);
   const visibleColumns = computeVisibleColumns(effectiveLayout.columns, effectiveLayout.columnOrder, effectiveLayout.hiddenColumns, initPivot, initGroupBy);
@@ -967,6 +969,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     filterJoinControlled: init.filterJoin !== undefined,
     groupBy: initGroupBy,
     expanded: initExpanded,
+    expandedRule,
     groupMode: initGroupMode,
     serverGroupLayout: init.groupLayout ?? null,
     groupLayout: groupLayoutOfView(initViewIndex),

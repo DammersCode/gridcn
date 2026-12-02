@@ -1,6 +1,6 @@
-import type { ExpandedState, GroupLayout, GroupNode } from "../group-types";
+import type { ExpandedRule, ExpandedState, GroupLayout, GroupNode } from "../group-types";
 import type { AnyColumnDef } from "./types";
-import { expandedTest } from "./group-state";
+import { expandedTest, laidRuleOf, type OpenTest } from "./group-state";
 import type { ViewShape } from "./view-shape";
 import { dataIndexAt, groupIndexAt, groupLayoutOfView, viewRowOfGroupId } from "./view-rows";
 
@@ -46,16 +46,20 @@ export function stepRangeEdge(s: StepState, viewRow: number, col: number, dx: nu
 
 /** Per view row: the group index of its parent (-1 at the top level) and its position among the parent's children. */
 type GroupIndex = { expanded: ExpandedState | undefined; parent: Int32Array; posInSet: Int32Array; topLevel: number };
-type PositionState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded?: ExpandedState | undefined; pivot?: object | null | undefined; groupBy?: readonly string[] | undefined };
+type PositionState = { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded?: ExpandedState | undefined; expandedRule?: ExpandedRule | undefined; pivot?: object | null | undefined; groupBy?: readonly string[] | undefined };
 
 const indexByView = new WeakMap<object, GroupIndex>();
-const openByExpanded = new WeakMap<ExpandedState, (id: string) => boolean>();
+const openByRule = new WeakMap<object, WeakMap<ExpandedState, OpenTest>>();
+const noRule = {};
 
-function openTest(expanded: ExpandedState): (id: string) => boolean {
-  let isOpen = openByExpanded.get(expanded);
+// Keyed by rule too: two grids can share one expanded object, such as the empty rule state.
+function openTest(expanded: ExpandedState, rule: ExpandedRule | undefined): OpenTest {
+  let byExpanded = openByRule.get(rule ?? noRule);
+  if (!byExpanded) openByRule.set(rule ?? noRule, (byExpanded = new WeakMap()));
+  let isOpen = byExpanded.get(expanded);
   if (!isOpen) {
-    isOpen = expandedTest(expanded);
-    openByExpanded.set(expanded, isOpen);
+    isOpen = expandedTest(expanded, rule);
+    byExpanded.set(expanded, isOpen);
   }
   return isOpen;
 }
@@ -64,7 +68,7 @@ function openTest(expanded: ExpandedState): (id: string) => boolean {
 function buildIndex(s: PositionState, layout: GroupLayout): GroupIndex {
   const view = s.viewIndex;
   const rows = layout.rows;
-  const isOpen = s.expanded ? openTest(s.expanded) : () => false;
+  const isOpen = s.expanded ? openTest(s.expanded, laidRuleOf(s.expandedRule)) : () => false;
   const parent = new Int32Array(view.length);
   const posInSet = new Int32Array(view.length);
   const frames: { group: number; left: number; count: number }[] = [];
@@ -84,7 +88,7 @@ function buildIndex(s: PositionState, layout: GroupLayout): GroupIndex {
     }
     const next = view[viewRow + 1];
     const deeper = next !== undefined && next < 0 && node !== undefined && rows[-next - 1]!.depth > node.depth;
-    if (node && node.childCount > 0 && (deeper || (isOpen(node.id) && groupRowExpandable(s, node)))) frames.push({ group: -entry - 1, left: node.childCount, count: 0 });
+    if (node && node.childCount > 0 && (deeper || (isOpen(node.id, node.depth + 1) && groupRowExpandable(s, node)))) frames.push({ group: -entry - 1, left: node.childCount, count: 0 });
   }
   return { expanded: s.expanded, parent, posInSet, topLevel };
 }
@@ -113,7 +117,7 @@ export function groupPositionAt(s: PositionState, viewRow: number): GroupPositio
 
 /** The group row at `viewRow` with its position and open state; `null` for a data row, a hole, or a grid that does not group. */
 export function groupRowMetaAt(
-  s: { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; pivot?: object | null | undefined; groupBy?: readonly string[] | undefined },
+  s: { viewIndex: ArrayLike<number>; groupLayout: GroupLayout | null; expanded: ExpandedState; expandedRule?: ExpandedRule | undefined; pivot?: object | null | undefined; groupBy?: readonly string[] | undefined },
   viewRow: number,
 ): GroupRowMeta | null {
   const at = groupIndexAt(s.viewIndex, viewRow);
@@ -122,7 +126,7 @@ export function groupRowMetaAt(
   const position = groupPositionAt(s, viewRow);
   if (!node || !position) return null;
   const expandable = groupRowExpandable(s, node);
-  return { ...position, node, expanded: expandable && openTest(s.expanded)(node.id), expandable };
+  return { ...position, node, expanded: expandable && openTest(s.expanded, laidRuleOf(s.expandedRule))(node.id, node.depth + 1), expandable };
 }
 
 

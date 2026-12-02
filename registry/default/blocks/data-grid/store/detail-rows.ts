@@ -3,7 +3,7 @@ import { reportCallbackErrorOnce } from "./write-ack";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
 import { emitAfterWrites, type DataWriteContext } from "./data-write";
-import { expandedTest, isGroupRowId, normalizeExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
+import { isExpanded, isGroupRowId, normalizeDetailExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
 import { plainSeed } from "./function-seed";
 import { rememberEmitted } from "./group-sync";
 import { nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
@@ -55,6 +55,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   /** Row ids an id swap replaced since the last read: old id to new id. */
   const renames = new Map<string, string>();
   const onCut = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE); };
+  const onMode = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded mode", () => 'detailExpanded takes mode "collapsed" or "expanded"; a detail row opens by row id, so mode "depth" and "rule" read as every detail row closed.'); };
   const onFull = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded full", () => DETAIL_EXPANDED_FULL_MESSAGE); };
 
   const hasOf = (row: unknown, index: number): boolean => {
@@ -136,7 +137,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
 
   return {
     initialState(): DetailRowsState {
-      return { detailExpanded: normalizeExpanded(init.detailExpanded ?? plainSeed(init.defaultDetailExpanded), onCut), detailExpandedControlled: init.detailExpanded !== undefined };
+      return { detailExpanded: normalizeDetailExpanded(init.detailExpanded ?? plainSeed(init.defaultDetailExpanded), onCut, onMode), detailExpandedControlled: init.detailExpanded !== undefined };
     },
     /**
      * The open detail rows for `input`: a data write re-reads only the rows it replaced; new open ids, a new `getRowId`, or
@@ -192,7 +193,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       const px = row === undefined ? 0 : pxOf(row, i);
       if (px === 0) return null;
       const rowId = s.getRowId(row, i);
-      return { rowId, open: expandedTest(s.detailExpanded)(rowId), height: px };
+      return { rowId, open: isExpanded(s.detailExpanded, rowId), height: px };
     },
     /** The open detail rows after a sync, with the echo and equality rules of the controlled group props. */
     sync(current: ExpandedState, prop: ExpandedState | undefined): ExpandedState {
@@ -203,7 +204,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
         if (echoed !== -1) echo.splice(0, echoed + 1);
         else {
           echo.length = 0;
-          const given = normalizeExpanded(prop, onCut);
+          const given = normalizeDetailExpanded(prop, onCut, onMode);
           if (!sameExpanded(given, current)) next = given;
         }
       }
@@ -213,7 +214,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     actions(set: StoreApi<DataGridStoreState>["setState"], get: StoreApi<DataGridStoreState>["getState"], dataWrite: DataWriteContext): Pick<DataGridActions, "setDetailExpanded" | "toggleDetail"> {
       const commit = (requested: ExpandedState): void => {
         const s = get();
-        const next = normalizeExpanded(requested, onCut);
+        const next = normalizeDetailExpanded(requested, onCut, onMode);
         if (sameExpanded(next, s.detailExpanded)) return;
         set({ detailExpanded: next });
         emit(s, next, dataWrite);
@@ -228,14 +229,14 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           const next = toggleExpanded(s.detailExpanded, rowId);
           if (next === s.detailExpanded) {
             onFull();
-            if (!expandedTest(s.detailExpanded)(rowId)) set(tooManyOpenAnnouncement);
+            if (!isExpanded(s.detailExpanded, rowId)) set(tooManyOpenAnnouncement);
             return;
           }
           commit(next);
           // A row under a closed parent or group keeps its open id but has nothing to announce.
           if (s.renderDetail === undefined || viewRowOfDataIndex(s.viewIndex, i) === -1) return;
           const label = treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, s.data[i]);
-          set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, expandedTest(next)(rowId) ? "detailOpened" : "detailClosed", 0, false, label) }));
+          set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, isExpanded(next, rowId) ? "detailOpened" : "detailClosed", 0, false, label) }));
         },
       };
     },

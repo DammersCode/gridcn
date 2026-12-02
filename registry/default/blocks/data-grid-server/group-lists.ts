@@ -28,7 +28,7 @@ export type PivotGroupRow = ServerGroupRow & { cells?: Float64Array | undefined 
 export type PivotHold = { layout: ServerPivotLayout | null; ids: readonly string[]; pending: boolean };
 
 /** The row ids and open parents of a tree store: every list holds rows, and an open row shows the list `tree:<row id>`. */
-type TreeHold<TData> = { idOf: (row: TData, offset: number) => string; isOpen: (rowId: string) => boolean };
+type TreeHold<TData> = { idOf: (row: TData, offset: number) => string; isOpen: (rowId: string, level?: number, row?: unknown) => boolean };
 
 /** Every list of an open or loaded group, by group id. `pivot` is present only under pivot, `tree` only for a tree. */
 export type GroupStore<TData> = { groupBy: readonly string[]; blockSize: number; lists: Map<string, GroupList<TData>>; leafCount: number | null; pivot?: PivotHold | undefined; tree?: TreeHold<TData> | undefined };
@@ -203,7 +203,7 @@ function shellOf<TData>(store: GroupStore<TData>, list: GroupList<TData>, group:
 const slotOfEntry = new WeakMap<object, { list: object; slot: ServerGroupSlot }>();
 
 /** Lays the open lists out as view rows. A child list that is not loaded yet shows as unloaded rows, sized by the `childCount` of its group. `topWindow` cuts the top level to one page of groups. The walk stops at `cap` view rows (default `MAX_ROW_COUNT`) and calls `onCapped` once. Under pivot a group of the innermost level never opens and has `childCount: 0`, so no rows list is laid. */
-export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: string) => boolean, statusOf: (groupId: string) => "loading" | "failed" | undefined, topWindow?: { start: number; end: number }, { cap = MAX_ROW_COUNT, onCapped }: { cap?: number | undefined; onCapped?: (() => void) | undefined } = {}): GroupView<TData> {
+export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: string, level: number) => boolean, statusOf: (groupId: string) => "loading" | "failed" | undefined, topWindow?: { start: number; end: number }, { cap = MAX_ROW_COUNT, onCapped }: { cap?: number | undefined; onCapped?: (() => void) | undefined } = {}): GroupView<TData> {
   const view: GroupView<TData> = { data: [], slots: [], owners: [], offsets: [], leafCount: store.leafCount ?? 0, holes: 0 };
   const top = store.lists.get("");
   const pivoted = store.pivot !== undefined;
@@ -232,7 +232,7 @@ export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: st
       const path = [...list.path, { columnId: store.groupBy[list.path.length]!, key: group.key }];
       const id = groupIdOf(path);
       const leaf = pivoted && path.length === store.groupBy.length;
-      const open = !leaf && isOpen(id);
+      const open = !leaf && isOpen(id, path.length);
       const status = open ? statusOf(id) : undefined;
       const viewRow = view.data.length;
       const childCount = leaf ? 0 : group.childCount;

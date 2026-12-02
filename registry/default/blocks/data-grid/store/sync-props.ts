@@ -45,8 +45,8 @@ import {
   withFilterIds,
 } from "./compute";
 import { resolveSelectionConfig } from "./selection-config";
-import { sameGroupBy } from "./group-state";
-import type { ServerPivotLayout } from "../group-types";
+import { badDepthMessage, expandedTest, laidRuleOf, sameGroupBy } from "./group-state";
+import type { ExpandedRule, ServerPivotLayout } from "../group-types";
 import { EXPANDED_CUT_MESSAGE, syncGroupState, syncPivotState, type GroupSyncMemory } from "./group-sync";
 import { groupModeOf, groupingOf, heldSetOf, warnerOf } from "./group-view";
 import { parentIdOf, reflattenTreeView } from "./feature-slots";
@@ -207,6 +207,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout, rowHeights } = deps;
   return {
     syncConfig(props: InternalSyncProps): void {
+      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined;
       if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, warnStoreOnce);
       if (props.commands && !memory.warnedCommandShadow && process.env.NODE_ENV !== "production") {
         const shadowed = Object.keys(props.commands).filter((name) => (BUILTIN_ACTIONS as readonly string[]).includes(name));
@@ -426,7 +427,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           }
         }
         const groupsChanged = memory.groupModel !== s.columnGroupModel;
-        const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), warnStoreOnce);
+        const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), warnStoreOnce, (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
         const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group, warnStoreOnce);
         if (props.page === undefined && nextPage !== 1 && nextPageSize !== null && (!sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds)) {
           nextPage = 1;
@@ -458,7 +459,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const dataOnly = syncInputsEqual({ ...nextSyncInputs, data: memory.lastSyncInputs.data }, memory.lastSyncInputs);
         // A tree whose controlled `expanded` is the only input that moved flattens its sibling lists again, as a toggle does.
         const expandedOnly = nextSyncInputs.expanded !== memory.lastSyncInputs.expanded && syncInputsEqual({ ...nextSyncInputs, expanded: memory.lastSyncInputs.expanded }, memory.lastSyncInputs);
-        const reflattened = expandedOnly ? reflattenTreeView(fullViewOf(s.viewIndex), nextGroup.expanded) : null;
+        const reflattened = expandedOnly ? reflattenTreeView(fullViewOf(s.viewIndex), expandedTest(nextGroup.expanded, laidRuleOf(s.expandedRule))) : null;
         const echoOnly = isEcho && dataOnly;
         const unchanged = syncInputsEqual(nextSyncInputs, memory.lastSyncInputs) || echoOnly;
         memory.lastSyncInputs = nextSyncInputs;
@@ -468,7 +469,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           ? s.viewIndex
           : reflattened
             ? windowView(reflattened, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, s.viewIndex)
-            : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState, tree: s.tree }), s.dataWrite);
+            : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, expandedRule: s.expandedRule, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState, tree: s.tree }), s.dataWrite);
         const nextPivot = unchanged ? s.pivot : pivotOf(heldSetOf({ groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, groupLayout: groupLayoutOfView(nextViewIndex) }), nextColumns, s.labels);
         const nextVisibleColumns = unchanged ? s.visibleColumns : computeVisibleColumns(nextColumns, s.columnOrder, nextHiddenColumns, nextPivot, nextGroup.groupBy);
         // Controlled columnLayout (decision 8): the same echo/structural-equal rule as selection,

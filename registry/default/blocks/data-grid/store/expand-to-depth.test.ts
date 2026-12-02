@@ -48,12 +48,12 @@ describe("expandToDepth in a tree", () => {
     expect(ids()).toEqual(view);
   });
 
-  it("stores the form with fewer ids, and acts as collapseAll at 0 and expandAll at Infinity", () => {
+  it("stores the depth with no ids, and acts as expandAll at Infinity", () => {
     const { state, actions } = make();
     expect(actions.expandToDepth(1)).toEqual({ ok: true });
-    expect(state().expanded).toEqual({ mode: "expanded", ids: ["a1"] });
+    expect(state().expanded).toEqual({ mode: "depth", depth: 1, ids: [] });
     actions.expandToDepth(0);
-    expect(state().expanded).toEqual(COLLAPSED);
+    expect(state().expanded).toEqual({ mode: "depth", depth: 0, ids: [] });
     actions.expandToDepth(Infinity);
     expect(state().expanded).toEqual(EXPANDED);
   });
@@ -62,7 +62,7 @@ describe("expandToDepth in a tree", () => {
     const onExpandedChange = vi.fn();
     const { actions, ids } = make({ expanded: COLLAPSED, onExpandedChange });
     actions.expandToDepth(1);
-    expect(onExpandedChange.mock.calls).toEqual([[{ mode: "expanded", ids: ["a1"] }]]);
+    expect(onExpandedChange.mock.calls).toEqual([[{ mode: "depth", depth: 1, ids: [] }]]);
     expect(ids()).toEqual(["a", "a1", "a2", "b", "b1", "c"]);
   });
 
@@ -86,8 +86,7 @@ describe("expandToDepth in a tree", () => {
     expect(warn.mock.calls).toEqual([["[data-grid] expandToDepth takes a whole number from 0, or Infinity; got -1"]]);
   });
 
-  it("refuses a cut that needs more than 10,000 ids in both forms and announces it", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("opens more than 10,000 parents, because the depth needs no ids", () => {
     const count = 10_001;
     const rows: Row[] = [];
     for (let i = 0; i < count; i++) {
@@ -96,10 +95,8 @@ describe("expandToDepth in a tree", () => {
       rows.push({ id: `g${i}`, parent: `c${i}`, name: "", region: "", team: "" });
     }
     const { state, actions } = make({ defaultData: rows });
-    expect(actions.expandToDepth(1)).toEqual({ ok: false, reason: "limit" });
-    expect(state().expanded).toEqual(COLLAPSED);
-    expect(state().liveAnnouncement?.kind).toBe("groupTooManyOpen");
-    expect(warn.mock.calls).toEqual([["[data-grid] expandToDepth(1) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first."]]);
+    expect(actions.expandToDepth(1)).toEqual({ ok: true });
+    expect(state().viewIndex).toHaveLength(2 * count);
   });
 });
 
@@ -137,18 +134,19 @@ describe("expandToDepth under a pivot", () => {
 });
 
 describe("expandToDepth on the server", () => {
-  it("does nothing on a server tree and on server groups, and warns once", () => {
+  it("sets the depth on a server tree and on server groups, and refuses Infinity with one warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onExpandedChange = vi.fn();
     for (const grid of [make({ groupMode: "server", onExpandedChange }), grouped({ groupMode: "server", groupLayout: { rows: [], leafCount: 0 }, onExpandedChange })]) {
-      expect(grid.actions.expandToDepth(1)).toEqual({ ok: false, reason: "server-groups" });
-      grid.actions.expandToDepth(2);
+      expect(grid.actions.expandToDepth(Infinity)).toEqual({ ok: false, reason: "server-groups" });
       expect(grid.state().expanded).toEqual(COLLAPSED);
+      expect(grid.actions.expandToDepth(2)).toEqual({ ok: true });
+      expect(grid.state().expanded).toEqual({ mode: "depth", depth: 2, ids: [] });
     }
-    expect(onExpandedChange).not.toHaveBeenCalled();
+    expect(onExpandedChange.mock.calls).toEqual([[{ mode: "depth", depth: 2, ids: [] }], [{ mode: "depth", depth: 2, ids: [] }]]);
     expect(warn.mock.calls.filter(([message]) => String(message).includes("expandToDepth"))).toEqual([
-      ['[data-grid] expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).'],
-      ['[data-grid] expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).'],
+      ['[data-grid] expandToDepth(Infinity) is not available under groupMode="server", because Infinity sets mode "expanded", which a server grid keeps collapsed as it does for expandAll(). Pass a whole number, such as the number of levels.'],
+      ['[data-grid] expandToDepth(Infinity) is not available under groupMode="server", because Infinity sets mode "expanded", which a server grid keeps collapsed as it does for expandAll(). Pass a whole number, such as the number of levels.'],
     ]);
   });
 

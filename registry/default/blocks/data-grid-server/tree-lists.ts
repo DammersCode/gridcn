@@ -1,5 +1,5 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { reportCallbackErrorOnce, type ExpandedState, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { expandedTest, reportCallbackErrorOnce, type ExpandedRule, type ExpandedState, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type TreeStore } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
@@ -44,7 +44,7 @@ export function childHint(answer: unknown): number {
 }
 
 export type TreeLayoutOptions<TData> = {
-  isOpen: (rowId: string) => boolean;
+  isOpen: ServerOpenTest;
   statusOf: (listId: string) => "loading" | "failed" | undefined;
   /** The sequence number of the latest failure of a list; 0 for none. */
   failureOf?: ((listId: string) => number) | undefined;
@@ -131,7 +131,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
     const count = Math.abs(hint);
     const opens = count > 0 && openable(id, stack.length, warn);
     const shown = opens ? statusOf(treeListId(id)) : undefined;
-    const open = opens && (openAll || isOpen(id)) && !(shown === "failed" && !childList?.blocks.size);
+    const open = opens && (openAll || isOpen(id, stack.length, row)) && !(shown === "failed" && !childList?.blocks.size);
     expandable.push(opens ? 1 : 0);
     expanded.push(open ? 1 : 0);
     childCount.push(hint < 0 ? -1 : count);
@@ -210,20 +210,46 @@ type Failures = Map<string, { listId: string }>;
 
 const parentOfList = (listId: string): string | null => (listId.startsWith("tree:") ? listId.slice(5) : null);
 
+/** Whether a group or tree parent is open. A reader that knows only the row id gets the default the last layout of that row gave. */
+export type ServerOpenTest = (rowId: string, level?: number, row?: unknown) => boolean;
+
+/**
+ * The open test of `expanded` for the server lists. A laid row passes its level and row, and records its default in `defaults`;
+ * a reader without them reads it there, and a row never laid out reads as closed by default.
+ */
+export function serverOpenTest(expanded: ExpandedState, rule?: ExpandedRule, defaults: Map<string, boolean> = new Map()): ServerOpenTest {
+  const ids = new Set(expanded.ids);
+  if (expanded.mode === "collapsed" || expanded.mode === "expanded") {
+    const open = expandedTest(expanded);
+    return (rowId) => open(rowId, 1);
+  }
+  const byDefault = expandedTest({ ...expanded, ids: [] }, rule);
+  return (rowId, level, row) => {
+    if (level !== undefined) defaults.set(rowId, byDefault(rowId, level, row));
+    return ids.has(rowId) !== (defaults.get(rowId) ?? false);
+  };
+}
+
+const flipped = (expanded: ExpandedState, parents: readonly string[]): ExpandedState => {
+  const ids = new Set(expanded.ids);
+  for (const id of parents) if (!ids.delete(id)) ids.add(id);
+  return { ...expanded, ids: [...ids] };
+};
+
 /** `expanded` with the parent of a failed tree list closed, so the parent shows collapsed until a retry opens it. */
-export function closeFailedParent(expanded: ExpandedState, listId: string): ExpandedState | null {
+export function closeFailedParent(expanded: ExpandedState, listId: string, isOpen: ServerOpenTest = serverOpenTest(expanded)): ExpandedState | null {
   const parent = parentOfList(listId);
-  return parent !== null && expanded.ids.includes(parent) ? { mode: "collapsed", ids: expanded.ids.filter((id) => id !== parent) } : null;
+  return parent !== null && isOpen(parent) ? flipped(expanded, [parent]) : null;
 }
 
 /** `expanded` with the parent of every failed tree list open again: a retry asks for those lists. */
-export function reopenFailedParents(expanded: ExpandedState, failed: Failures): ExpandedState | null {
-  const parents = [...new Set([...failed.values()].flatMap(({ listId }) => parentOfList(listId) ?? []))].filter((id) => !expanded.ids.includes(id));
-  return parents.length === 0 ? null : { mode: "collapsed", ids: [...expanded.ids, ...parents] };
+export function reopenFailedParents(expanded: ExpandedState, failed: Failures, isOpen: ServerOpenTest = serverOpenTest(expanded)): ExpandedState | null {
+  const parents = [...new Set([...failed.values()].flatMap(({ listId }) => parentOfList(listId) ?? []))].filter((id) => !isOpen(id));
+  return parents.length === 0 ? null : flipped(expanded, parents);
 }
 
 /** Drops the failures of the tree lists whose parent is open: opening a failed parent retries its list. */
-export function clearOpenFailures(failed: Failures, isOpen: (rowId: string) => boolean): void {
+export function clearOpenFailures(failed: Failures, isOpen: ServerOpenTest): void {
   for (const [key, { listId }] of failed) {
     const parent = parentOfList(listId);
     if (parent !== null && isOpen(parent)) failed.delete(key);

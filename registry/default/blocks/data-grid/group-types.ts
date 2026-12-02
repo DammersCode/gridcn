@@ -7,8 +7,17 @@ export type GroupKey = string | number | boolean | null;
 /** One step of a group path: the group column and the key at that level. */
 export type GroupPathSegment = { columnId: string; key: GroupKey };
 
-/** Which groups are open: the groups that differ from `mode`, named by group id. `{ mode: "collapsed", ids: [] }` shows only the top level. */
-export type ExpandedState = { mode: "collapsed" | "expanded"; ids: readonly string[] };
+/**
+ * Which groups or tree parents are open: `mode` sets the default and `ids` names the ones that differ from it. `"depth"` opens the
+ * levels up to `depth` (1 is the top level), `"rule"` asks `isExpandedByDefault`. `{ mode: "collapsed", ids: [] }` shows only the top level.
+ */
+export type ExpandedState = { mode: "collapsed" | "expanded" | "rule"; ids: readonly string[] } | { mode: "depth"; depth: number; ids: readonly string[] };
+
+/** The argument of `isExpandedByDefault`: a group row or a tree parent, with its 1-based level. `row` is `undefined` for a group row. */
+export type ExpandedRuleCtx<TData = unknown> = { rowId: string; row: TData | undefined; level: number };
+
+/** Whether a group row or tree parent opens by default under `mode: "rule"`; only `true` opens it. */
+export type ExpandedRule<TData = unknown> = (ctx: ExpandedRuleCtx<TData>) => boolean;
 
 /** The view row that heads a row group. It holds no data. */
 export type GroupNode = {
@@ -148,6 +157,8 @@ export type GroupStoreState = {
   /** @internal Under a controlled server layout: the group columns a gesture emitted that the `groupBy` prop has not brought yet, else `null`. Read it through `requestedGroupByOf`. */
   requestedGroupBy: readonly string[] | null;
   expanded: ExpandedState;
+  /** @internal The `isExpandedByDefault` of the latest render behind one function per grid, isolated: it never changes, so a new rule never rebuilds the view. */
+  expandedRule: ExpandedRule;
   groupLayout: GroupLayout | null;
   /** `"server"` shows the group rows of `serverGroupLayout` and never buckets rows. */
   groupMode: "client" | "server";

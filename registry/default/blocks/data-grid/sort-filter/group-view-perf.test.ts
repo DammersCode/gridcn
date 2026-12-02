@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildGroupTree, flattenGroupTree } from "./build-group-view";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
 import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { expandedTest } from "../store/group-state";
 
 /** The group build at 100k rows: 2 levels, 1,000 inner groups, 3 aggregates. Ceilings guard the order of magnitude, not machine jitter. */
 
@@ -47,11 +48,11 @@ describe("group view perf (100k rows, 2 levels, 1,000 groups, 3 aggregates)", ()
 
   it("toggles one group in at most 8 ms by flattening the kept buckets", () => {
     const first = tree.roots[0]!.node.id;
-    expect(fastest(() => flattenGroupTree(tree, { mode: "collapsed", ids: [first] }))).toBeLessThan(8 * CI_FACTOR);
+    expect(fastest(() => flattenGroupTree(tree, expandedTest({ mode: "collapsed", ids: [first] })))).toBeLessThan(8 * CI_FACTOR);
   });
 
   it("expands every group within 30 ms", () => {
-    expect(fastest(() => flattenGroupTree(tree, { mode: "expanded", ids: [] }))).toBeLessThan(30 * CI_FACTOR);
+    expect(fastest(() => flattenGroupTree(tree, expandedTest({ mode: "expanded", ids: [] })))).toBeLessThan(30 * CI_FACTOR);
   });
 
   it("builds 1,000 inner groups under 40 outer groups", () => {

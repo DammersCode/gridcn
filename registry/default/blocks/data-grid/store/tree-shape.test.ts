@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ExpandedState } from "../group-types";
 import type { CellAccessor } from "../sort-filter/build-view-index";
 import { windowView } from "./compute";
-import { COLLAPSED, EXPANDED } from "./group-state";
+import { COLLAPSED, EXPANDED, expandedTest } from "./group-state";
 import { createRowIndexCache } from "./row-index";
 import { computeTreeView, keepTreeParents, reflattenTreeView, treeLeavesOf, treeRowHasChildren } from "./tree-view-dispatch";
 import { viewRowOfSurvivingParent, viewShapeOfView } from "./view-shape";
@@ -21,7 +21,7 @@ const rows: Row[] = [
 const accessor: CellAccessor = { getText: (index, columnId) => String((rows[index] as Record<string, unknown> | undefined)?.[columnId] ?? "") };
 
 const build = (data: readonly Row[], expanded: ExpandedState, filters: { columnId: string; operator: "equals"; value: string }[] = []) =>
-  computeTreeView(data, accessor, [], filters, expanded, {
+  computeTreeView(data, accessor, [], filters, expandedTest(expanded), {
     getParentId: (row) => (row as Row).parent,
     getRowId: (row) => (row as Row).id,
     rowIndexCache: createRowIndexCache(),
@@ -33,11 +33,11 @@ describe("the cursor remap of a tree view", () => {
   const open = build(rows, EXPANDED);
 
   it("moves a row hidden by a collapse to the parent that closed", () => {
-    expect(viewRowOfSurvivingParent(open, 2, reflattenTreeView(open, { mode: "expanded", ids: ["a1"] })!)).toBe(1);
+    expect(viewRowOfSurvivingParent(open, 2, reflattenTreeView(open, expandedTest({ mode: "expanded", ids: ["a1"] }))!)).toBe(1);
   });
 
   it("moves a row to the nearest ancestor that still shows", () => {
-    expect(viewRowOfSurvivingParent(open, 2, reflattenTreeView(open, COLLAPSED)!)).toBe(0);
+    expect(viewRowOfSurvivingParent(open, 2, reflattenTreeView(open, expandedTest(COLLAPSED))!)).toBe(0);
   });
 
   it("gives -1 when the row only left and its parent stays open", () => {
@@ -65,18 +65,18 @@ describe("the tree index of a tree build", () => {
     };
     const rowIndexCache = createRowIndexCache();
     const input = { getParentId, getRowId: (row: unknown) => (row as Row).id, rowIndexCache, filterActive: false, warn: () => {} };
-    computeTreeView(rows, accessor, [], [], EXPANDED, input);
+    computeTreeView(rows, accessor, [], [], expandedTest(EXPANDED), input);
     expect(calls).toBe(rows.length);
-    computeTreeView(rows, accessor, [], [], COLLAPSED, input);
+    computeTreeView(rows, accessor, [], [], expandedTest(COLLAPSED), input);
     expect(calls).toBe(rows.length);
     const kept = rows.map((row) => ({ ...row }));
     rowIndexCache.rebase(kept);
     keepTreeParents(kept, rows);
-    computeTreeView(kept, accessor, [], [], EXPANDED, input);
+    computeTreeView(kept, accessor, [], [], expandedTest(EXPANDED), input);
     expect(calls).toBe(rows.length);
     const moved = kept.map((row) => ({ ...row }));
     rowIndexCache.rebase(moved);
-    computeTreeView(moved, accessor, [], [], EXPANDED, input);
+    computeTreeView(moved, accessor, [], [], expandedTest(EXPANDED), input);
     expect(calls).toBe(2 * rows.length);
   });
 });

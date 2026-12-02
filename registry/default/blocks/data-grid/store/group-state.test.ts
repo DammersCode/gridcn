@@ -84,9 +84,9 @@ describe("expanded state", () => {
     expect(sameExpanded({ mode: "collapsed", ids: ["a", "b"] }, { mode: "collapsed", ids: ["b", "a"] })).toBe(true);
     expect(sameExpanded(COLLAPSED, EXPANDED)).toBe(false);
     const open = expandedTest({ mode: "collapsed", ids: ["a"] });
-    expect([open("a"), open("b")]).toEqual([true, false]);
+    expect([open("a", 1), open("b", 1)]).toEqual([true, false]);
     const closed = expandedTest({ mode: "expanded", ids: ["a"] });
-    expect([closed("a"), closed("b")]).toEqual([false, true]);
+    expect([closed("a", 1), closed("b", 1)]).toEqual([false, true]);
     expect(toggleExpanded(COLLAPSED, "a")).toEqual({ mode: "collapsed", ids: ["a"] });
     expect(toggleExpanded({ mode: "collapsed", ids: ["a"] }, "a")).toEqual(COLLAPSED);
     expect(toggleExpanded({ mode: "collapsed", ids: ["b", "a"] }, "c")).toEqual({ mode: "collapsed", ids: ["b", "a", "c"] });
