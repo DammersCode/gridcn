@@ -12,7 +12,7 @@ export type DateTimeOptions = {
   timeZone?: string | undefined;
   /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
   displayFormat?: Intl.DateTimeFormatOptions | undefined;
-  /** The earliest text the cell accepts, read as typed text is (zone-less text is wall time in `timeZone`); `max`, the latest, has the same form. Typed, pasted, filled, and imported text outside them is refused. A bound that does not read is ignored. */
+  /** The earliest text the cell accepts, read as typed text is (zone-less text is wall time in `timeZone`); `max`, the last, has the same form. Typed, pasted, filled, and imported text outside them is refused. A bound that does not read is ignored. */
   min?: string | undefined;
   max?: string | undefined;
   /** Language of `displayFormat`. Default: the grid `locale`, which defaults to `"en-US"`. */

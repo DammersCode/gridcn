@@ -60,7 +60,7 @@ export function Flights({ flights }: { flights: Flight[] }) {
 | `timeZone` | `string` | `"UTC"` | The IANA zone or fixed offset that the cell shows and reads wall time in. `"UTC"` is also the default of the query layer, so the server and the browser read a day the same way. |
 | `displayFormat` | `Intl.DateTimeFormatOptions` | `{ dateStyle: "medium", timeStyle: "short" }` | The format of the shown value. The cell always formats in the column `timeZone`. Pass a new object to change it. |
 | `min` | `string` | none | The earliest text that the cell accepts, written as typed text is. Zone-less text is wall time in `timeZone`. A bound that does not read is ignored. |
-| `max` | `string` | none | The latest text that the cell accepts, in the same form as `min`. |
+| `max` | `string` | none | The last text that the cell accepts, in the same form as `min`. |
 | `locale` | `string` | the grid `locale` | The language of `displayFormat` and of the header filter day labels. |
 | `labels` | `Partial<DateTimeLabels>` | English | The text of the editor. Each field that you leave out stays English. |
 | `valueType` | `"string" \| "date"` | `"string"` | What an edit, a paste, a fill, an import, and a replace store: the canonical ISO text, or a `Date`. |
