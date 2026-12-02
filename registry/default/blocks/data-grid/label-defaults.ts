@@ -335,6 +335,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       sheet: "Sheet",
       import: "Import",
       cancel: "Cancel",
+      close: "Close",
       errorParseFailed: "Could not read this file.",
       errorNoRows: "No rows found in this file.",
       errorUnsupportedFile: "Unsupported file type — choose a .csv, .tsv, .xlsx, or .xls file.",

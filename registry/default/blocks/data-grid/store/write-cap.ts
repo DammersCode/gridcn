@@ -1,4 +1,7 @@
+import type { StoreApi } from "zustand";
 import type { GridRect } from "../types";
+import { nextAnnouncement } from "./announcements";
+import type { DataGridStoreState } from "./types";
 
 /** Default of `maxWriteCells`. */
 export const DEFAULT_MAX_WRITE_CELLS = 200_000;
@@ -13,4 +16,14 @@ export function rectsArea(rects: readonly GridRect[]): number {
   let cells = 0;
   for (const rect of rects) cells += rect.width * rect.height;
   return cells;
+}
+
+/** The most cells one copy or paste covers: `maxWriteCells`, which the store resolves; a bare state without it takes the default. */
+export function cellCap(s: Pick<DataGridStoreState, "maxWriteCells">): number {
+  return s.maxWriteCells ?? DEFAULT_MAX_WRITE_CELLS;
+}
+
+/** Sets the live-region text `labels.grid.tooManyCells`; a store without `setState` announces nothing. */
+export function announceTooManyCells(storeApi: { setState?: StoreApi<DataGridStoreState>["setState"] | undefined } | undefined, cells: number): void {
+  storeApi?.setState?.((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "tooManyCells", cells) }));
 }

@@ -389,6 +389,8 @@ export type DataGridIOLabels = {
   sheet: string;
   import: string;
   cancel: string;
+  /** Footer button of the import dialog once the rows are written and the build cleared cells. */
+  close: string;
   errorParseFailed: string;
   errorNoRows: string;
   errorUnsupportedFile: string;

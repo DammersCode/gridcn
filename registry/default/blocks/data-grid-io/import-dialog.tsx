@@ -312,9 +312,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
     setBuildError(null);
-    const clipboardParse = state.processCellFromClipboard as ((text: string, ctx: { row: TData; column: unknown; fromText: (text: string) => unknown }) => unknown) | undefined;
+    const clipboardParse = state.processCellFromClipboard as ((text: string, ctx: { row: TData; column: unknown; fromText: (text: string) => unknown; signal: AbortSignal }) => unknown) | undefined;
     const cellParser: ProcessCellFromText<TData> | undefined =
-      processCellFromText ?? (clipboardParse ? (text, ctx) => clipboardParse(text, { row: ctx.row, column: ctx.column, fromText: ctx.fromText }) : undefined);
+      processCellFromText ?? (clipboardParse ? (text, ctx) => clipboardParse(text, { row: ctx.row, column: ctx.column, fromText: ctx.fromText, signal: ctx.signal }) : undefined);
     // The store erases TData to unknown, so state.cellTypes is widened back to the TData of this dialog.
     const source: ImportSource = { fileName: preview.fileName, sheetName: preview.sheetName, mapping: preview.mapping };
     const token = ++confirmTokenRef.current;
@@ -576,7 +576,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           ) : (
             <Fragment key="confirm">
           <Button type="button" variant="outline" onClick={onCancel}>
-            {labels.io.cancel}
+            {rejectedCount > 0 ? labels.io.close : labels.io.cancel}
           </Button>
             <Button ref={confirmButtonRef} type="button" onClick={onConfirm} disabled={!preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || rejectedCount > 0}>
               {labels.io.import}

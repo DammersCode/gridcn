@@ -27,8 +27,7 @@ import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type Par
 import { candidateRowIds, reresolveBulkWrites, snapshotBulkBatch, useBulkGeneration, type BulkGeneration } from "../validation/bulk-generation";
 import { dataIndexAt } from "../store/view-rows";
 import { pivotCellText } from "../store/pivot-view";
-import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
-import { nextAnnouncement } from "../store/announcements";
+import { announceTooManyCells, cellCap, DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import type { StoreApi } from "zustand";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -104,11 +103,6 @@ export function serializeRect(s: DataGridStoreState, rect: GridRect): string[][]
     out.push(serializeRowSlice(s, viewRow, rect.x, rect.width));
   }
   return out;
-}
-
-/** The most cells one copy or paste covers: `maxWriteCells`, which the store resolves; a bare state without it takes the default. */
-function cellCap(s: Pick<DataGridStoreState, "maxWriteCells">): number {
-  return s.maxWriteCells ?? DEFAULT_MAX_WRITE_CELLS;
 }
 
 function warnCopyTruncated(cells: number, max: number, rows: number): void {
@@ -216,11 +210,7 @@ function writeClipboardEvent(event: ClipboardEvent, cells: string[][], sanitizeF
   event.clipboardData?.setData("text/html", html);
 }
 
-type PasteStore = { getState: () => DataGridStoreState; setState?: StoreApi<DataGridStoreState>["setState"] };
-
-function announceTooManyCells(storeApi: PasteStore | undefined, cells: number): void {
-  storeApi?.setState?.((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "tooManyCells", cells) }));
-}
+type PasteStore = { getState: () => DataGridStoreState; setState?: StoreApi<DataGridStoreState>["setState"] | undefined };
 
 function warnPasteTruncated(kept: number, rows: number, max: number): void {
   if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);

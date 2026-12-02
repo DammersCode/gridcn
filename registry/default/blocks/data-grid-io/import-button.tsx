@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Upload } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { DataGridImportDialog, useImportBlock, type DataGridImportDialogProps, type ImportDefaults } from "./import-dialog";
 
 export type { ImportDefaults };
@@ -25,7 +26,7 @@ export function DataGridImportButton<TData>(props: DataGridImportButtonProps<TDa
 
   return (
     <>
-      <Button type="button" variant="ghost" size="icon" className={className} aria-label={labels.io.importButton} disabled={importBlock !== null} title={importBlock ? labels.io[importBlock] : undefined} onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="icon" className={cn(importBlock !== null && "opacity-50", className)} aria-label={labels.io.importButton} title={importBlock ? labels.io[importBlock] : undefined} onClick={() => setOpen(true)}>
         <Upload />
       </Button>
       <DataGridImportDialog open={open} onOpenChange={setOpen} {...dialogProps} />
