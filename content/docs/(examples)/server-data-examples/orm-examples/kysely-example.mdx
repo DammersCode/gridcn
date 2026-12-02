@@ -59,15 +59,26 @@ type Session = { tenantId: number };
 
 const applyOrderWrites: ApplyChange<KyselyFragment, Session> = (change) =>
   db.transaction().execute(async (trx) => {
+    if (change.moves.length > 0) throw new Error("Orders have no row order");
+    for (const insert of change.inserts) {
+      const keys = Object.keys(insert.values);
+      const names = sql.join(keys.map((key) => sql.ref(key)));
+      const values = sql.join(keys.map((key) => sql`${insert.values[key]}`));
+      await sql`insert into orders (${names}) values (${values})`.execute(trx);
+    }
     const updates: number[] = [];
     for (const write of change.updates) {
       const pairs = Object.entries(write.values);
       const set = sql.join(pairs.map(([k, v]) => sql`${sql.ref(k)} = ${v}`));
       const update = sql`update orders set ${set} where ${write.where}`;
-      const result = await update.execute(trx);
-      updates.push(Number(result.numAffectedRows ?? 0));
+      updates.push(Number((await update.execute(trx)).numAffectedRows ?? 0));
     }
-    return { updates, deletes: [], moves: [] };
+    const deletes: number[] = [];
+    for (const write of change.deletes) {
+      const remove = sql`delete from orders where ${write.where}`;
+      deletes.push(Number((await remove.execute(trx)).numAffectedRows ?? 0));
+    }
+    return { updates, deletes, moves: [] };
   });
 ```
 
