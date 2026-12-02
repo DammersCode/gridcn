@@ -115,3 +115,24 @@ describe("server groups opened by depth", () => {
     expect(small).toBeLessThanOrEqual(4);
   });
 });
+
+describe("server groups opened by rule", () => {
+  it("asks isExpandedByDefault with the group level and no row, in the same bounded requests", async () => {
+    const rule = vi.fn(({ level }: { rowId: string; row: unknown; level: number }) => level === 1);
+    const requestsFor = async (regions: number) => {
+      const server = fakeServer(rowsOf(Object.fromEntries(Array.from({ length: regions }, (_, i) => [`g${String(i).padStart(3, "0")}`, 4]))));
+      const hook = renderHook(() =>
+        useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, overscan: 0, loadDelayMs: 0, defaultSpec: { groupBy: ["region", "city"] }, isExpandedByDefault: rule }),
+      );
+      act(() => hook.result.current.gridProps.onRenderedRowsChange?.({ start: 0, end: 6 }));
+      await waitFor(() => expect(hook.result.current.gridProps.groupLayout?.rows.slice(0, 2).map((row) => row.path.length)).toEqual([1, 2]));
+      await waitFor(() => expect(hook.result.current.loading).toBe(false));
+      hook.unmount();
+      return server.calls.length;
+    };
+    const small = await requestsFor(4);
+    expect(await requestsFor(400)).toBe(small);
+    expect(small).toBeLessThanOrEqual(4);
+    expect(rule).toHaveBeenCalledWith({ rowId: expect.stringContaining("region=g000"), level: 1, row: undefined });
+  });
+});
