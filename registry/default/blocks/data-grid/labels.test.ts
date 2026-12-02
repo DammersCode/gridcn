@@ -105,7 +105,8 @@ describe("label layers", () => {
   });
 
   it("the views default names the view limit", () => {
-    expect(DEFAULT_LABELS.views.limit).toContain(String(MAX_VIEWS));
+    expect(DEFAULT_LABELS.views.limit(MAX_VIEWS)).toContain(String(MAX_VIEWS));
+    expect(defaultLabelsFor("de-DE").views.limit(1500)).toContain("1.500");
   });
 
   it("the open-limit announcement fits a toggle and an expandToDepth call", () => {

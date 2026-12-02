@@ -398,7 +398,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       empty: "No saved views yet.",
       loadFailed: "Saved views could not be loaded.",
       saveFailed: "Your last change could not be saved.",
-      limit: "The limit of 50 views is reached.",
+      limit: (max) => `The limit of ${fmt(max)} views is reached.`,
       overLimit: (part) =>
         ({
           sorts: "The sorts are over the view limit of 64. Remove one to save the view.",
