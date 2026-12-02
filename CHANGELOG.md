@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- The async-gates demo reads the pasted column from the new `columnIds` of `processPaste`, in place of the declared column order that broke after a column move, hide, or pin. The io, history, validation, cross-field, and async-gates demos seed their rows once at module scope, so a copy of them does not rebuild the seed on every render.
 - The import dialog matches a header such as `first_name` or `ZIP-code` to the column `First name` or `ZIP code` when no exact match exists. An exact match, ignoring case, still wins.
 - With the fill add-on, <kbd>Ctrl</kbd>+<kbd>D</kbd> and <kbd>Ctrl</kbd>+<kbd>R</kbd> leave the key to the browser when nothing would fill: over one row or one column. A read-only grid keeps the keys. Before, the grid took the key and the page did not reload or bookmark.
 - `processPaste` receives `columnIds` and `rowIds`, the ids of the columns and rows that the pasted block covers from `target`, so a rewrite can act per column after a reorder, a hide, or a pin.
