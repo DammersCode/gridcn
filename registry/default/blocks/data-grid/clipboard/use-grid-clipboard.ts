@@ -27,7 +27,7 @@ import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type Par
 import { candidateRowIds, reresolveBulkWrites, snapshotBulkBatch, useBulkGeneration, type BulkGeneration } from "../validation/bulk-generation";
 import { dataIndexAt } from "../store/view-rows";
 import { pivotCellText } from "../store/pivot-view";
-import { announceTooManyCells, cellCap, DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
+import { announceClipboardTruncated, cellCap, copyRowCap, DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import type { StoreApi } from "zustand";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -124,7 +124,7 @@ function serializeDisjointRows(s: DataGridStoreState, rows: readonly RowRun[], c
 
   const total = runsLength(rows);
   const max = cellCap(s);
-  const maxRows = cols.length === 0 ? total : Math.max(1, Math.floor(max / cols.length));
+  const maxRows = cols.length === 0 ? total : copyRowCap(s, cols.length);
   const rowCount = Math.min(total, maxRows);
   if (rowCount < total) warnCopyTruncated(total * cols.length, max, rowCount);
 
@@ -165,7 +165,7 @@ function allViewRows(s: DataGridStoreState): readonly RowRun[] {
 export function serializeCopyScope(s: DataGridStoreState, scope: CopyScope): string[][] {
   if (scope.kind === "rect") {
     const max = cellCap(s);
-    const maxRows = Math.max(1, Math.floor(max / Math.max(1, scope.rect.width)));
+    const maxRows = copyRowCap(s, scope.rect.width);
     if (scope.rect.height > maxRows) warnCopyTruncated(scope.rect.width * scope.rect.height, max, maxRows);
     return serializeRect(s, { ...scope.rect, height: Math.min(scope.rect.height, maxRows) });
   }
@@ -187,7 +187,7 @@ export function copyScopeCellIds(s: DataGridStoreState, scope: CopyScope): { row
   const span = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
   const viewCols: readonly number[] =
     scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns;
-  const maxRows = Math.max(1, Math.floor(cellCap(s) / Math.max(1, viewCols.length)));
+  const maxRows = copyRowCap(s, viewCols.length);
   const viewRows: readonly RowRun[] =
     scope.kind === "rect" ? [[scope.rect.y, scope.rect.y + Math.min(scope.rect.height, maxRows)]] : scope.kind === "rows" ? scope.rows : allViewRows(s);
   const rowIds: string[] = [];
@@ -216,11 +216,11 @@ function warnPasteTruncated(kept: number, rows: number, max: number): void {
   if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
 }
 
-/** Serializes a copy scope for the clipboard; a copy over `maxWriteCells` cells keeps the first rows and reads `labels.grid.tooManyCells`. */
+/** Serializes a copy scope for the clipboard; a copy over `maxWriteCells` cells keeps the first rows and reads `labels.grid.clipboardTruncated`. */
 export function copyCells(storeApi: Required<PasteStore>, s: DataGridStoreState, scope: CopyScope): string[][] {
   const columns = scope.kind === "rect" ? scope.rect.width : scope.kind === "rows" ? s.visibleColumns.length : scope.columns.length;
   const rows = scope.kind === "rect" ? scope.rect.height : scope.kind === "rows" ? runsLength(scope.rows) : s.viewIndex.length;
-  if (rows * columns > cellCap(s)) announceTooManyCells(storeApi, rows * columns);
+  if (columns > 0 && rows > copyRowCap(s, columns)) announceClipboardTruncated(storeApi, rows * columns);
   return serializeCopyScope(s, scope);
 }
 
@@ -399,10 +399,9 @@ function applyParsedPaste(
   const height = targetHeight(s);
   const width = s.selection.current?.range.width ?? 1;
   const tiled = tileToSelection(cells, height, width, cellCap(s));
-  if (tiled !== cells && tiled.length < height) {
-    warnPasteTruncated(tiled.length, height, cellCap(s));
-    announceTooManyCells(storeApi, height * width);
-  }
+  const tileCut = tiled !== cells && tiled.length < height;
+  if (tileCut) warnPasteTruncated(tiled.length, height, cellCap(s));
+  latch.tileCutCells = tileCut ? height * width : null;
   const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
@@ -449,14 +448,14 @@ function applyParsedPaste(
   return true;
 }
 
-type PasteLatch = { gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
+type PasteLatch = { tileCutCells: number | null; gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
 const pasteLatches = new WeakMap<object, PasteLatch>();
 
 /** One latch per grid: the pending paste, whatever surface it comes from; a newer paste aborts it. */
 function pasteLatchOf(actions: DataGridActions): PasteLatch {
   let latch = pasteLatches.get(actions);
   if (!latch) {
-    latch = { gate: null, run: null, warnOnce: createWarnOnce() };
+    latch = { tileCutCells: null, gate: null, run: null, warnOnce: createWarnOnce() };
     pasteLatches.set(actions, latch);
   }
   return latch;
@@ -510,10 +509,10 @@ function runPaste(
 
   // Cap AFTER processPaste so a consumer hook cannot re-expand a truncated grid past the bound.
   const cappedCells = truncatePasteGrid(finalCells, cellCap(s));
-  if (cappedCells.length < finalCells.length) {
-    warnPasteTruncated(cappedCells.length, finalCells.length, cellCap(s));
-    announceTooManyCells(storeApi, finalCells.length * (finalCells[0]?.length ?? 1));
-  }
+  const gridCut = cappedCells.length < finalCells.length;
+  if (gridCut) warnPasteTruncated(cappedCells.length, finalCells.length, cellCap(s));
+  if (!warmed && (gridCut || latch.tileCutCells !== null)) announceClipboardTruncated(storeApi, latch.tileCutCells ?? finalCells.length * (finalCells[0]?.length ?? 1));
+  if (!warmed) latch.tileCutCells = null;
 
   if (!warmed) {
     const textsRun = new GateRun("resolveTexts", (now) => now.readOnly || now.editing !== null);

@@ -299,6 +299,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       historyRowsNotLoaded: "Undo or redo needs rows that are not loaded yet",
       historyRowsGone: "Undo or redo skipped: the rows no longer exist",
       tooManyCells: "Too many cells. Nothing changed. Select fewer cells.",
+      clipboardTruncated: "Too many cells. Only the first rows were copied or pasted.",
     },
     io: {
       exportButtonAriaLabel: "Export",

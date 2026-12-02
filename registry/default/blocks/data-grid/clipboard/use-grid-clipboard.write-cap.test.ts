@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ColumnDef } from "../types";
 import { createDataGridStore } from "../store/create-store";
 import type { InternalSyncProps } from "../store/types";
+import { parseClipboard } from "./parse-clipboard";
 import { copyCells, pasteText, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
 
 type Row = { id: string; v: string };
@@ -16,11 +17,11 @@ function grid(n: number, maxWriteCells?: number) {
 }
 
 describe("clipboard caps follow maxWriteCells", () => {
-  it("copies up to maxWriteCells cells and announces tooManyCells", () => {
+  it("copies up to maxWriteCells cells and announces clipboardTruncated", () => {
     const store = grid(20, 5);
     const s = store.getState();
     expect(copyCells(store, s, resolveCopyScope(s)!)).toHaveLength(5);
-    expect(store.getState().liveAnnouncement?.kind).toBe("tooManyCells");
+    expect(store.getState().liveAnnouncement?.kind).toBe("clipboardTruncated");
   });
 
   it("copies every row when maxWriteCells is Infinity", () => {
@@ -30,12 +31,12 @@ describe("clipboard caps follow maxWriteCells", () => {
     expect(store.getState().liveAnnouncement).toBeNull();
   });
 
-  it("pastes the first maxWriteCells cells and announces tooManyCells", () => {
+  it("pastes the first maxWriteCells cells and announces clipboardTruncated", () => {
     const store = grid(20, 5);
     pasteText(store.getState(), store.getState().actions, "x", undefined, store);
     const data = store.getState().data as Row[];
     expect(data.filter((r) => r.v === "x")).toHaveLength(5);
-    expect(store.getState().liveAnnouncement?.kind).toBe("tooManyCells");
+    expect(store.getState().liveAnnouncement?.kind).toBe("clipboardTruncated");
   });
 
   it("pastes a block larger than the default cap when maxWriteCells is Infinity", () => {
@@ -44,5 +45,29 @@ describe("clipboard caps follow maxWriteCells", () => {
     pasteText(store.getState(), store.getState().actions, text, undefined, store);
     expect(store.getState().data).toHaveLength(1);
     expect(store.getState().liveAnnouncement).toBeNull();
+  });
+
+  it("announces nothing when a copy is not cut, even at maxWriteCells 0", () => {
+    const store = createDataGridStore({ data: rows(1), columns, getRowId: (r: Row) => r.id, maxWriteCells: 0 } as InternalSyncProps);
+    store.getState().actions.selectCellAt({ col: 0, row: 0 });
+    const s = store.getState();
+    expect(copyCells(store, s, resolveCopyScope(s)!)).toHaveLength(1);
+    expect(store.getState().liveAnnouncement).toBeNull();
+  });
+
+  it("announces nothing when processPaste vetoes the cut paste", () => {
+    const store = createDataGridStore({ data: rows(20), columns, getRowId: (r: Row) => r.id, maxWriteCells: 5, processPaste: () => false } as InternalSyncProps);
+    store.getState().actions.selectCellAt({ col: 0, row: 0 });
+    store.getState().actions.extendToAt({ col: 0, row: 19 });
+    pasteText(store.getState(), store.getState().actions, "x", undefined, store);
+    expect(store.getState().liveAnnouncement).toBeNull();
+  });
+});
+
+describe("parse ceilings stay finite when the cell cap is lifted", () => {
+  it("skips HTML above 16,000,000 characters and refuses text above 51,200,000", () => {
+    const html = `<table><tr><td>${"a".repeat(16_000_001)}</td></tr></table>`;
+    expect(parseClipboard({ html, text: "plain" }, Infinity)).toEqual([["plain"]]);
+    expect(parseClipboard({ text: "a".repeat(51_200_001) }, Infinity)).toEqual([]);
   });
 });

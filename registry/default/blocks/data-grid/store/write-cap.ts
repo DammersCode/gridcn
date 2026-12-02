@@ -23,7 +23,12 @@ export function cellCap(s: Pick<DataGridStoreState, "maxWriteCells">): number {
   return s.maxWriteCells ?? DEFAULT_MAX_WRITE_CELLS;
 }
 
-/** Sets the live-region text `labels.grid.tooManyCells`; a store without `setState` announces nothing. */
-export function announceTooManyCells(storeApi: { setState?: StoreApi<DataGridStoreState>["setState"] | undefined } | undefined, cells: number): void {
-  storeApi?.setState?.((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "tooManyCells", cells) }));
+/** The rows of `columns` columns that one copy keeps: at least one. */
+export function copyRowCap(s: Pick<DataGridStoreState, "maxWriteCells">, columns: number): number {
+  return Math.max(1, Math.floor(cellCap(s) / Math.max(1, columns)));
+}
+
+/** Sets the live-region text `labels.grid.clipboardTruncated`; a store without `setState` announces nothing. */
+export function announceClipboardTruncated(storeApi: { setState?: StoreApi<DataGridStoreState>["setState"] | undefined } | undefined, cells: number): void {
+  storeApi?.setState?.((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "clipboardTruncated", cells) }));
 }

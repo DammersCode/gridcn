@@ -4,7 +4,6 @@ selectRow selectColumn # keymap action names
 selectCell extendTo pushRange extendSelection # store actions on api.actions
 formatValue # DataGridStatusBar prop
 clampRectToWindow splitRectByPinZones # members of OverlayPluginCtx
-MAX_COPY_CELLS MAX_PASTE_CELLS # named in the truncation warnings
 StandardSchemaV1 # column-def.mdx tells the reader to import it from data-grid/types
 migrate-2-0.mdx: useDataGridLazyRows DataGridLazyGuard # removed exports
 markerWidth # a DataGrid prop that shares its name with an internal helper
