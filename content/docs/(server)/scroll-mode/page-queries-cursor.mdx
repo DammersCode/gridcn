@@ -62,7 +62,7 @@ export function OrdersGrid() {
       const body = JSON.stringify(request);
       const init = { method: "POST", body, signal };
       const response = await fetch("/api/orders", init);
-      if (!response.ok) throw new Error((await response.json()).error);
+      if (!response.ok) throw Error((await response.json()).error);
       return response.json();
     },
   });

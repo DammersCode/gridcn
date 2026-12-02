@@ -78,11 +78,11 @@ A pivot takes 1 to 4 `groupBy` levels. The grid function answers the pivot keys 
 
 ## Limits [#limits]
 
-- `maxRows` (default 1,000) is the `max-rows` setting of PostgREST, which cuts an answer without an error. A read of more rows goes to `rpc`. Without `rpc`, an unset `limits.maxPageSize` defaults to `maxRows - 1`, and creation throws for a `limits.maxPageSize` of `maxRows` or more. Then set `rpc`, or lower `limits.maxPageSize`.
+- `maxRows` (default 1,000) is the `max-rows` setting of PostgREST, which cuts an answer without an error. A read of more rows goes to `rpc`. Without `rpc`, `limits.maxPageSize` defaults to `maxRows - 1`.
 - `maxUrlLength` (default 8,000) bounds the request URL. A longer request goes to `rpc`.
 - A literal `*` in a LIKE filter or the quick search answers `unsupported-value`, because PostgREST reads it as a wildcard.
 - LIKE filters on a native enum or uuid column answer `unsupported`.
-- The grid function caps the plan: `max_plan_bytes` 16 MiB, `max_nodes` 50,000, `max_list` 200,000, and `max_pivot_columns` 200 cells per group by default. The first three far exceed the adapter's plans. `max_limit` (default 1,001) bounds the page of one request, look-ahead row included. Raise it in the wrapper together with `limits.maxPageSize`, or every page above it fails with an error. A wrapper can pass lower values by name to `gridcn.grid_query`. A lower `max_pivot_columns` cuts pivot keys, and `pivotOmitted` counts the cut columns. Keep it at or above the number of values of one request.
+- The grid function caps the plan: `max_plan_bytes` 16 MiB, `max_nodes` 50,000, `max_list` 200,000, and `max_pivot_columns` 200 cells per group by default. The first three far exceed the adapter's plans. A wrapper can pass other values by name to `gridcn.grid_query`; `max_limit` (default 1,001) must cover `limits.maxPageSize + 1`. A lower `max_pivot_columns` cuts pivot keys, and `pivotOmitted` counts the cut columns. Keep it at or above the number of values of one request.
 - Keep the `gridcn` schema out of the exposed schemas of PostgREST, so calls go through a wrapper.
 - The grid function groups a `timestamp` or `timestamptz` column by its millisecond. A group drills to every row of its millisecond, such as the rows that `now()` filled.
 - Map scalar columns only. A group level on a composite column cannot open its groups, and an array pivot column fails with an error. A composite column mapped as `text` reads as `[object Object]`.
