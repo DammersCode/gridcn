@@ -15,6 +15,8 @@ export type DateTimeOptions = {
   /** Language of `displayFormat`. Default: the grid `locale`, which defaults to `"en-US"`. */
   locale?: string | undefined;
   labels?: { [K in keyof DateTimeLabels]?: DateTimeLabels[K] | undefined } | undefined;
+  /** What the editor, paste, fill, import, and replace write: `"string"` writes the canonical ISO text, `"date"` writes a `Date`. Default `"string"`. */
+  valueType?: "string" | "date" | undefined;
 };
 
 export const DEFAULT_LABELS: DateTimeLabels = { placeholder: "yyyy-mm-dd hh:mm", invalid: "Not a valid date and time" };
@@ -99,8 +101,8 @@ export function wallText(value: unknown, options: DateTimeOptions | undefined): 
   return `${dayOfWall(wall)} ${pad(wall.hour)}:${pad(wall.minute)}${seconds}${fraction}`;
 }
 
-/** Parses typed, pasted, filled, and imported text to the canonical instant: zone-less text is wall time in the column zone, a date alone is the start of that day there. A wall time that occurs twice is the earlier instant, or the side with the offset of `prefer`. */
-export function parseDateTime(text: string, options: DateTimeOptions | undefined, prefer?: number): string | null {
+/** Parses typed, pasted, filled, and imported text to the canonical instant, a `Date` under `valueType: "date"`: zone-less text is wall time in the column zone, a date alone is the start of that day there. A wall time that occurs twice is the earlier instant, or the side with the offset of `prefer`. */
+export function parseDateTime(text: string, options: DateTimeOptions | undefined, prefer?: number): string | Date | null {
   const trimmed = text.trim();
   if (trimmed === "") return null;
   const read = readDateTimeText(trimmed);
@@ -115,7 +117,7 @@ export function parseDateTime(text: string, options: DateTimeOptions | undefined
   }
   const canonical = canonicalInstant(ms);
   if (canonical === null) throw new UnparseableTextError("outside the years 0000 to 9999");
-  return canonical;
+  return options?.valueType === "date" ? new Date(ms) : canonical;
 }
 
 const DEFAULT_DISPLAY_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
@@ -125,6 +127,7 @@ const MAX_WARNINGS = 100;
 const formatKeys = new WeakMap<object, string>();
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 const warned = new Set<string>();
+let warnedDateInStringColumn = false;
 
 function formatKeyOf(format: Intl.DateTimeFormatOptions): string {
   let key = formatKeys.get(format);
@@ -160,6 +163,10 @@ export function cachedFormatter(locale: string, timeZone: string, format: Intl.D
 
 /** The shown text: the instant in the column zone, locale, and `displayFormat`; the stored text for a value without an instant or options `Intl` rejects. */
 export function displayDateTime(value: unknown, options: DateTimeOptions | undefined): string {
+  if (process.env.NODE_ENV !== "production" && !warnedDateInStringColumn && value instanceof Date && options?.valueType !== "date") {
+    warnedDateInStringColumn = true;
+    console.warn('[data-grid-date-time] a dateTime column holds a Date, but its edits, pastes, and fills write ISO text; set valueType: "date" in the column options to keep Date values');
+  }
   const ms = instantMsOf(value);
   if (Number.isNaN(ms)) return storedText(value);
   const formatter = cachedFormatter(options?.locale ?? "en-US", zoneOf(options), options?.displayFormat ?? DEFAULT_DISPLAY_FORMAT);

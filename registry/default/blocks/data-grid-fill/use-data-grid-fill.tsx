@@ -39,12 +39,16 @@ export function useDataGridFill(options: UseDataGridFillOptions = {}): UseDataGr
       Mount: createFillMount(fillStore),
       commands: {
         fillDown: {
-          when: (ctx) => !ctx.readOnly && fillStore.getState().options.disabled !== true,
-          run: () => fillStore.getState().fillDown?.(),
+          when: () => fillStore.getState().options.disabled !== true,
+          run: (ctx) => {
+            if (!ctx.readOnly) fillStore.getState().fillDown?.();
+          },
         },
         fillRight: {
-          when: (ctx) => !ctx.readOnly && fillStore.getState().options.disabled !== true,
-          run: () => fillStore.getState().fillRight?.(),
+          when: () => fillStore.getState().options.disabled !== true,
+          run: (ctx) => {
+            if (!ctx.readOnly) fillStore.getState().fillRight?.();
+          },
         },
       },
       keymap: FILL_KEYMAP,

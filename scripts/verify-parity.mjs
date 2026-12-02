@@ -13,6 +13,7 @@ const BLOCKS = "registry/default/blocks";
 const OPTION_SOURCES = [
   { file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps" },
   { file: `${BLOCKS}/data-grid/store/feature-props.ts`, type: "DataGridFeatureProps" },
+  { file: `${BLOCKS}/data-grid/store/key-props.ts`, type: "DataGridKeyProps" },
   { file: `${BLOCKS}/data-grid-server/use-data-grid-server-rows.ts`, type: "UseDataGridServerRowsOptions" },
   { file: `${BLOCKS}/data-grid-server/scroll-blocks.ts`, type: "UseDataGridServerRowsScrollOptions" },
   { file: `${BLOCKS}/data-grid-pagination/use-data-grid-pagination.ts`, type: "UseDataGridPaginationClientOptions" },

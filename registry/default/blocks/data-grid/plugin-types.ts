@@ -67,6 +67,7 @@ export type DataGridReadState = Omit<
   | "onCellDoubleClick"
   | "onCellContextMenu"
   | "onCellClick"
+  | "onCellKeyDown"
   | "onRenderedRowsChange"
   | DataGridInternalStateKey
 >;

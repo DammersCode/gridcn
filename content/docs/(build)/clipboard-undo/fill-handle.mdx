@@ -71,7 +71,7 @@ After a touch selection, the handle is hidden because the selection handle uses 
 
 A fill writes only to cells that accept a write:
 
-- A read-only grid never fills. The handle is hidden and both commands do nothing.
+- A read-only grid never fills. The handle is hidden, and both keys do nothing.
 - In a writable grid, a fill skips the read-only cells and fills the others. A column or a row function can mark a cell read-only. It shows no error, like a paste over a read-only cell.
 - A fill commits as one change. When a column validator rejects a value, the grid reports the rejected cells through `onValidationError` with source `"fill"` and writes the rest.
 

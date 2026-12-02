@@ -12,6 +12,7 @@ import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
 import type { DetailFeature, TreeFeature } from "./feature-slots";
 import type { DataGridFeatureProps } from "./feature-props";
+import type { DataGridKeyProps } from "./key-props";
 export type { DetailRenderCtx } from "./feature-props";
 import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
@@ -495,7 +496,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * itself (drag release/autosize) — pair with `onColumnLayoutChange` if you need that too.
    */
   onColumnResizing?: ((ctx: { columnId: string; width: number }) => void) | undefined;
-} & DataGridFeatureProps<TData>;
+} & DataGridFeatureProps<TData> & DataGridKeyProps<TData>;
 
 /**
  * Second argument to `onSelectionChange`. `getValues()` reads the CURRENT `next.range` only — a
@@ -832,7 +833,7 @@ export type DataGridStoreState = Omit<
    * are content-equal (see `keymapContentEqual`). `DEFAULT_KEYMAP` when no prop is passed.
    */
   keymap: Keymap;
-  /** The merged command map: the plugins' commands in array order, then the consumer's `commands`, which win silently; a built-in action name is dropped. `null` when no plugin or consumer command exists. */
+  /** The merged command map: the plugins' commands in array order, then the consumer's `commands`, which win silently; a plugin command named after a built-in action is dropped. `null` when no plugin or consumer command exists. */
   commands: Record<string, GridCommand<unknown>> | null;
   /** {@link DEFAULT_LABELS} deep-merged with the `labels` sync prop; see {@link useDataGridLabels}. */
   labels: DataGridLabels;

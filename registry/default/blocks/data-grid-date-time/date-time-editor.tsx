@@ -81,7 +81,7 @@ function focusIsFree(anchor: Element | null): boolean {
 }
 
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
-export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | null, DateTimeOptions>) {
+export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | Date | null, DateTimeOptions>) {
   const allLabels = useOptionalDataGridLabels() ?? GRID_LABELS;
   const labels = mergeLabelLayers<DateTimeLabels>(DEFAULT_LABELS, allLabels.dateTime, options?.labels);
   const gridLabels = allLabels.grid;
@@ -134,7 +134,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   }, []);
 
   // `undefined` when the draft does not parse
-  const draftValue = (): string | null | undefined => {
+  const draftValue = (): string | Date | null | undefined => {
     try {
       // a touched draft in a repeated hour keeps the side of the value it replaces
       return parseDateTime(text, options, instantMsOf(value));

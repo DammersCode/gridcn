@@ -45,6 +45,7 @@ export { useCellEditor, type CellEditorCodec } from "./interaction/use-cell-edit
 export type { GridDirection } from "./virtualization/direction";
 /** The `plugins` prop's surface: one entry per add-on that reaches into the grid — overlay painter, row-band contribution, data-change observer, commands/keymap, and root mount. `DataGridReadState` is what `api.store` exposes. */
 export type { DataGridPlugin, PluginRowBands, DataGridPluginCtx, DataGridReadState, DataGridStoreWrapper } from "./types";
+export type { DataGridKeyDownCtx, OnCellKeyDown } from "./store/key-props";
 export { type RowBandRenderCtx } from "./layout-context";
 /** The custom row-marker render slots (`DataGridRootProps.renderMarker`/`renderMarkerHeader`) and their ctx types. */
 export { type HeaderFilterRenderer, type HeaderMenuRenderer, type MarkerCellRenderCtx, type MarkerHeaderRenderCtx, type MarkerCellRenderer, type MarkerHeaderRenderer } from "./layout-context";

@@ -642,10 +642,12 @@ describe("keys in a tree", () => {
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
   });
 
-  it("opens and closes a parent with Enter in a read-only tree, and leaves Space and a leaf alone", () => {
+  it("opens and closes a parent with Enter and Space in a read-only tree, and leaves a leaf alone", () => {
     const grid = mount({ readOnly: true });
     press(grid, "Enter");
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    press(grid, " ");
+    expect(ids()).toEqual(["a", "b", "c"]);
     press(grid, " ");
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
     press(grid, "Enter");

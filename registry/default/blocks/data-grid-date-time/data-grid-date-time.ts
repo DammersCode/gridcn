@@ -3,7 +3,7 @@ import type { DateTimeOptions } from "./date-time-model";
 // Relative on purpose: the shadcn CLI rewrites import paths, never augmentation module names.
 declare module "../data-grid/types" {
   interface GridCellTypes {
-    dateTime: { value: string | null; options: DateTimeOptions };
+    dateTime: { value: string | Date | null; options: DateTimeOptions };
   }
 }
 

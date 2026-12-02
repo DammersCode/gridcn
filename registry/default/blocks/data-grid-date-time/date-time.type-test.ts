@@ -5,13 +5,16 @@
 import { defineColumns } from "../data-grid/data-grid";
 import type { DateTimeOptions } from "./data-grid-date-time";
 
-type Visit = { id: string; at: string | null; qty: number };
+type Visit = { id: string; at: string | null; seen: Date | null; qty: number };
 
 const berlin: DateTimeOptions = { timeZone: "Europe/Berlin", locale: "de-DE", displayFormat: { dateStyle: "short", timeStyle: "medium" }, labels: { placeholder: "jjjj-mm-tt hh:mm" } };
 
 export const columns = defineColumns<Visit>()([
   { id: "at", header: "At", accessorKey: "at", type: "dateTime", options: berlin },
   { id: "plain", header: "Plain", accessorKey: "at", type: "dateTime" },
+  { id: "seen", header: "Seen", accessorKey: "seen", type: "dateTime", options: { valueType: "date" } },
+  // @ts-expect-error valueType is "string" or "date"
+  { id: "bad", header: "Bad", accessorKey: "seen", type: "dateTime", options: { valueType: "number" } },
   // @ts-expect-error timeZone is a string
   { id: "zone", header: "Zone", accessorKey: "at", type: "dateTime", options: { timeZone: 1 } },
   // @ts-expect-error a dateTime column reads a string field

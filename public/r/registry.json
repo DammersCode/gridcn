@@ -878,6 +878,11 @@
           "target": "components/data-grid/store/feature-slots.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/key-props.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/key-props.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/tree-ops.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/tree-ops.ts"

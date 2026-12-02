@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import type { GridAction, Keymap, ViewCoord } from "../types";
+import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState, SelectionPointer } from "../store/types";
 import { isPrintableKey, matchKeymap, type KeymapEvent } from "../keyboard";
 import { useDataGridActions, useDataGridStoreApi } from "../store";
@@ -10,11 +11,18 @@ import { isForeignEvent } from "./portaled-events";
 import { gridAttrSelector } from "../data-attributes";
 import { stepColumn } from "../store/group-positions";
 import { isComposingKey } from "./is-composing-key";
-import { dispatchGridAction } from "./dispatch-grid-action";
+import { commandCtxOf, dispatchGridAction } from "./dispatch-grid-action";
+import { BUILTIN_ACTIONS } from "../keyboard/default-keymap";
 import type { InteractionLayout } from "./pointer-geometry";
-import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnEnter, offersHierarchyAction } from "./event-ownership";
+import type { DataGridKeyDownCtx, OnCellKeyDown } from "../store/key-props";
+import { callOnce, reportOnce } from "../store/write-ack";
+import { isThenable } from "../store/async-gate";
+import { createWarnOnce } from "../is-dev";
+import { getInternalActions } from "../store/internal-actions";
+import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnActivate, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
+const BUILTIN: ReadonlySet<GridAction> = new Set(BUILTIN_ACTIONS);
 
 /** A Tab bound to a move at the first or last column leaves the grid, so a remapped Tab never traps the keyboard. */
 function leavesGridOnTab(action: GridAction, key: string, state: DataGridStoreState): boolean {
@@ -33,10 +41,31 @@ function focusFirst(candidates: readonly HTMLElement[]): boolean {
   return false;
 }
 
-/** APG grid: Enter or F2 on a focused cell with no edit of its own moves the focus to the cell's first control; true when it did. */
-function enterCellControl(key: string, state: DataGridStoreState, cell: HTMLElement | null | undefined, target: HTMLElement | null): boolean {
-  if ((key !== "Enter" && key !== "F2") || state.commands?.["edit"] || !cell || target !== cell || !state.activeCell) return false;
-  return !cellTakesEnter(state, state.activeCell) && focusFirst(cellControls(cell));
+/** APG grid: the controls that Enter or F2 on a focused cell with no edit of its own moves the focus into; none when the key edits. */
+function cellControlsToEnter(key: string, state: DataGridStoreState, cell: HTMLElement | null | undefined, target: HTMLElement | null): HTMLElement[] {
+  if ((key !== "Enter" && key !== "F2") || state.commands?.["edit"] || !cell || target !== cell || !state.activeCell || cellTakesEnter(state, state.activeCell)) return [];
+  return cellControls(cell);
+}
+
+/** Runs the column's `onCellKeyDown`, then the grid's; true when one returns `false`. */
+function keyDownVetoed(storeApi: StoreApi<DataGridStoreState>, event: KeyboardEvent, action: GridAction | null, headerColumnId: string | undefined, warnOnce: (key: string, message: string) => void): boolean {
+  const state = storeApi.getState();
+  const gridHook = state.onCellKeyDown;
+  const active = state.activeCell;
+  const column = (headerColumnId === undefined ? active && state.visibleColumns[active.col] : state.visibleColumns.find((candidate) => candidate.id === headerColumnId)) ?? null;
+  if (!gridHook && !column?.onCellKeyDown) return false;
+  const { api, cell, row } = commandCtxOf(storeApi);
+  const onCell = headerColumnId === undefined;
+  const ctx: DataGridKeyDownCtx = { event, action, cell: onCell ? cell : null, column, row: onCell ? row : undefined, editing: state.editing !== null, api };
+  const answer = (hook: OnCellKeyDown | undefined, name: string) => {
+    const result = hook && callOnce(storeApi, name, () => hook(ctx), () => undefined);
+    if (isThenable(result)) {
+      warnOnce(name, `${name} returned a promise, so the grid acts on the key; return false synchronously to stop it`);
+      result.then(undefined, (error: unknown) => reportOnce(storeApi, name, error));
+    }
+    return result;
+  };
+  return (column !== null && answer(column.onCellKeyDown, `the onCellKeyDown of column "${column.id}"`) === false) || answer(gridHook, "onCellKeyDown") === false;
 }
 
 type UseGridKeyDownOptions = {
@@ -55,6 +84,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
   const lastKeyEvent = useRef<Event | null>(null);
+  const [warnOnce] = useState(createWarnOnce);
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
       // A key from a nested grid or this grid's detail is theirs; portaled editor keys go on to the edit checks below.
@@ -82,6 +112,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         code: event.code,
       };
 
+      const headerColumnId = target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"];
       const dispatch = (action: GridAction) =>
         leavesGridOnTab(action, event.key, storeApi.getState()) ||
         dispatchGridAction({
@@ -92,11 +123,35 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           scrollCellIntoView: scrollActiveCellIntoView,
           triggerKey: isPrintableKey(keymapEvent, isMacRef.current) ? keymapEvent.key : undefined,
           preventDefault: () => event.preventDefault(),
-          headerColumnId: target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"],
+          headerColumnId,
           pendingFrameRef: pendingActionFrameRef,
           layout: layoutRef.current,
+          whenAsked: !BUILTIN.has(action),
         });
 
+      // A custom command whose `when` declines releases its key to the next binding; a shadowed built-in falls through in dispatch.
+      const declined = new Set<GridAction>();
+      const match = (include: (action: GridAction) => boolean): GridAction | null => {
+        let action: GridAction | null;
+        while ((action = matchKeymap(keymapEvent, keymap, isMacRef.current, (a) => !declined.has(a) && include(a))) !== null && !BUILTIN.has(action) && state.commands?.[action]?.when?.(commandCtxOf(storeApi)) === false) declined.add(action);
+        return action;
+      };
+
+      const commands = state.commands;
+      // While a session is open the editor owns the built-in keys; only editor-scoped commands dispatch.
+      const inEditor = editing !== null || fromEditorInput;
+      let action: GridAction | null;
+      if (inEditor) {
+        action = editing && commands ? match((a) => commands[a]?.scope === "editing" || commands[a]?.scope === "always") : null;
+      } else {
+        // An innermost pivot row never opens, so Enter falls to `edit`, which it refuses, and the arrows move.
+        const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a)) && commands?.[a]?.scope !== "editing";
+        // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
+        const matched = match(offered) ?? (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
+        const detailOnActivate =
+          matched === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === " ") && keymap.toggleDetail?.length && offersDetailOnActivate(state) && getInternalActions(storeApi)._detailAt(state.activeCell!.row) !== null;
+        action = detailOnActivate ? "toggleDetail" : matched;
+      }
       const cell = target?.closest<HTMLElement>('[role="gridcell"]');
       const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
       // An editor that ended its session in its own handler leaves the cell's data-editing on until the next render.
@@ -107,51 +162,28 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       // The innermost entry that holds the target, so a focused child of a data-grid-control wrapper counts.
       const index = target ? controls.findLastIndex((control) => control.contains(target)) : -1;
       // APG grid: in a cell's control, Escape returns the focus to the cell and Tab moves among the cell's controls.
-      if (cell && target && index !== -1 && target.closest(gridAttrSelector("cellEditor")) === null) {
-        const bound = matchKeymap(keymapEvent, keymap, isMacRef.current);
-        if (event.key === "Escape" && target.getAttribute("aria-expanded") !== "true" && (bound === null || (bound === "cancel" && !state.commands?.["cancel"]))) {
-          event.preventDefault();
-          cell.focus({ preventScroll: true });
-          return;
-        }
-        if (event.key === "Tab" && bound === null && focusFirst(event.shiftKey ? controls.slice(0, index).reverse() : controls.slice(index + 1))) {
-          event.preventDefault();
-          if (state.activeCell) scrollActiveCellIntoView(state.activeCell);
-          return;
-        }
-      }
+      const inControl = cell && target && index !== -1 && target.closest(gridAttrSelector("cellEditor")) === null;
+      const bound = inControl ? matchKeymap(keymapEvent, keymap, isMacRef.current) : null;
+      const escapeToCell = inControl && event.key === "Escape" && target.getAttribute("aria-expanded") !== "true" && (bound === null || (bound === "cancel" && !commands?.["cancel"]));
+      const tabTargets = inControl && event.key === "Tab" && bound === null ? (event.shiftKey ? controls.slice(0, index).reverse() : controls.slice(index + 1)) : [];
+      const enterTargets = !inEditor && action === "edit" ? cellControlsToEnter(keymapEvent.key, state, cell, target) : [];
+      // the hook sees no action for a key that only moves the focus among a cell's controls
+      const handledByControls = escapeToCell || tabTargets.length > 0 || enterTargets.length > 0;
+      if (keyDownVetoed(storeApi, event.nativeEvent, handledByControls ? null : action, headerColumnId, warnOnce)) return;
 
-      // While a session is open the editor owns the built-in keys; only editor-scoped commands dispatch.
-      if (editing || fromEditorInput) {
-        const commands = state.commands;
-        if (editing && commands) {
-          const action = matchKeymap(keymapEvent, keymap, isMacRef.current, (a) => {
-            const scope = commands[a]?.scope;
-            return scope === "editing" || scope === "always";
-          });
-          if (action !== null) dispatch(action);
-        }
-        return;
-      }
-
-      const commands = state.commands;
-      // An innermost pivot row never opens, so Enter falls to `edit`, which it refuses, and the arrows move.
-      const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a, keymapEvent.key)) && commands?.[a]?.scope !== "editing";
-      // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
-      const matched =
-        matchKeymap(keymapEvent, keymap, isMacRef.current, offered) ??
-        (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
-      const detailOnEnter = matched === "edit" && keymapEvent.key === "Enter" && keymap.toggleDetail?.length && offersDetailOnEnter(state);
-      const action = detailOnEnter ? "toggleDetail" : matched;
-      if (action === "edit" && state.activeCell && enterCellControl(keymapEvent.key, state, cell, target)) {
+      if (escapeToCell) {
         event.preventDefault();
-        scrollActiveCellIntoView(state.activeCell);
+        cell!.focus({ preventScroll: true });
         return;
       }
-
+      if (focusFirst(tabTargets.length > 0 ? tabTargets : enterTargets)) {
+        event.preventDefault();
+        if (state.activeCell) scrollActiveCellIntoView(state.activeCell);
+        return;
+      }
       if (action) dispatch(action);
     },
-    [actions, isMacRef, keymap, layoutRef, markSelectionPointer, pendingActionFrameRef, scrollActiveCellIntoView, scrollRef, storeApi],
+    [actions, isMacRef, keymap, layoutRef, markSelectionPointer, pendingActionFrameRef, scrollActiveCellIntoView, scrollRef, storeApi, warnOnce],
   );
   return onKeyDown;
 }

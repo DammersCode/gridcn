@@ -38,6 +38,23 @@ function warnMissingTriggerOnce(storeApi: object, slotProp: string, message: str
   warnDev(message);
 }
 
+/** The ctx of a command's `run` and `when`, built from the live store. */
+export function commandCtxOf(storeApi: StoreApi<DataGridStoreState>): GridCommandCtx {
+  const state = storeApi.getState();
+  const coord = state.activeCell;
+  const dataRowIndex = coord === null ? undefined : dataIndexAt(state, coord.row);
+  const row = dataRowIndex === undefined ? undefined : state.data[dataRowIndex];
+  const cell =
+    coord === null
+      ? null
+      : {
+          // Every view rebuild clamps the cursor, so an unresolved row id stays a defensive fallback.
+          rowId: dataRowIndex === undefined ? "" : row === undefined ? holeRowId(dataRowIndex) : state.getRowId(row, dataRowIndex),
+          columnId: state.visibleColumns[coord.col]?.id ?? "",
+        };
+  return { api: apiHandleOf<unknown>(storeApi), cell, viewRowIndex: coord?.row ?? null, viewColumnIndex: coord?.col ?? null, row, readOnly: state.readOnly };
+}
+
 /**
  * Executes one already-resolved keymap action against the store — the dispatch shared by the
  * in-grid keydown handler and the global-shortcut window layer, so a globally registered action
@@ -61,8 +78,10 @@ export function dispatchGridAction(args: {
   pendingFrameRef?: RefObject<number | null> | undefined;
   /** The header and pinned bands that a page step leaves out of the viewport; none when omitted. */
   layout?: Pick<InteractionLayout, "dataRowTop" | "pinnedBottomHeight"> | undefined;
+  /** The caller already asked the command's `when`, and it did not decline. */
+  whenAsked?: boolean | undefined;
 }): void {
-  const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef, layout } = args;
+  const { action, actions, storeApi, scrollRef, scrollCellIntoView, triggerKey, preventDefault, headerColumnId, pendingFrameRef, layout, whenAsked } = args;
   const pageInset = layout ? layout.dataRowTop + layout.pinnedBottomHeight : 0;
   const state = storeApi.getState();
   const rowCount = state.viewIndex.length;
@@ -71,38 +90,17 @@ export function dispatchGridAction(args: {
   const targetColumnIndex = (): number =>
     headerColumnId === undefined ? (state.activeCell?.col ?? -1) : state.visibleColumns.findIndex((column) => column.id === headerColumnId);
 
-  // A command name shadowing a built-in action wins; callers check the command's scope.
+  // A command name shadowing a built-in action wins unless its `when` declines; callers check the command's scope.
   const command = state.commands?.[action];
   if (command) {
-    const api = apiHandleOf<unknown>(storeApi);
-    const coord = state.activeCell;
-    const dataRowIndex = coord === null ? undefined : dataIndexAt(state, coord.row);
-    const row = dataRowIndex === undefined ? undefined : state.data[dataRowIndex];
-    const cell =
-      coord === null
-        ? null
-        : {
-            // Every view rebuild clamps the cursor, so an unresolved row id stays a defensive fallback.
-            rowId:
-              dataRowIndex === undefined
-                ? ""
-                : row === undefined
-                  ? holeRowId(dataRowIndex)
-                  : state.getRowId(row, dataRowIndex),
-            columnId: state.visibleColumns[coord.col]?.id ?? "",
-          };
-    const ctx: GridCommandCtx = {
-      api,
-      cell,
-      viewRowIndex: coord === null ? null : coord.row,
-      viewColumnIndex: coord === null ? null : coord.col,
-      row,
-      readOnly: state.readOnly,
-    };
-    if (command.when?.(ctx) === false) return;
-    preventDefault();
-    callIsolated("a command threw:", () => command.run(ctx));
-    return;
+    const ctx = commandCtxOf(storeApi);
+    if (whenAsked || command.when?.(ctx) !== false) {
+      preventDefault();
+      callIsolated("a command threw:", () => command.run(ctx));
+      return;
+    }
+    // during an edit the editor owns the built-in keys, so a declined command falls through to nothing
+    if (state.editing) return;
   }
 
   const runRowOperation = (name: RowActionName, run: (rows: number[]) => void, { checkedWins = false } = {}) => {

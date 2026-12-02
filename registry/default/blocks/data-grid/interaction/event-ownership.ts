@@ -19,9 +19,9 @@ export function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean
 /**
  * Whether a row action of {@link GROUP_ROW_ACTIONS} applies at the active cell: all three on a group row that opens. In the
  * tree column of a tree, ArrowRight and ArrowLeft always, and `toggleGroupRow` only on a parent whose cell has no Enter
- * action and for a `key` other than Space, so that Enter and Space still edit an editable data row.
+ * action, so that Enter and Space still edit an editable data row.
  */
-export function offersHierarchyAction(s: DataGridStoreState, action: GridAction, key?: string): boolean {
+export function offersHierarchyAction(s: DataGridStoreState, action: GridAction): boolean {
   const active = s.activeCell;
   if (!active) return false;
   const groupIndex = groupIndexAt(s.viewIndex, active.row);
@@ -29,11 +29,11 @@ export function offersHierarchyAction(s: DataGridStoreState, action: GridAction,
   if (node) return groupRowExpandable(s, node);
   const shape = s.groupLayout === null && active.col === treeColumnIndex(s) ? viewShapeOf(s) : null;
   if (!shape) return false;
-  return action !== "toggleGroupRow" || (key !== " " && shape.expandable(s, active.row) && !cellTakesEnter(s, active));
+  return action !== "toggleGroupRow" || (shape.expandable(s, active.row) && !cellTakesEnter(s, active));
 }
 
-/** Whether Enter opens the detail row: the active cell is the detail toggle cell and has no Enter action of its own. */
-export function offersDetailOnEnter(s: DataGridStoreState): boolean {
+/** Whether Enter and Space open the detail row: the active cell is the detail toggle cell and has no Enter action of its own. */
+export function offersDetailOnActivate(s: DataGridStoreState): boolean {
   const active = s.activeCell;
   return !!s.renderDetail && !!active && active.col === visibleColumnIndex(s.visibleColumns, s.detailToggleColumn) && !cellTakesEnter(s, active);
 }

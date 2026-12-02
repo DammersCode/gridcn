@@ -620,6 +620,7 @@ export const PROP_PAGES = {
   columnGroups: "/docs/columns/column-headers-groups",
   columns: "/docs/learning-path/define-columns",
   commands: "/docs/plugins/plugin-commands-shortcuts",
+  onCellKeyDown: "/docs/selection-shortcuts/veto-grid-keys",
   createRow: "/docs/rows-pages-menus/row-operations",
   defaultPage: "/docs/rows-pages-menus/client-pagination",
   defaultPageSize: "/docs/rows-pages-menus/client-pagination",

@@ -158,6 +158,7 @@ const CONFIG_KEYS = [
   "onCellDoubleClick",
   "onCellContextMenu",
   "onCellClick",
+  "onCellKeyDown",
   "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "isExpandedByDefault", "onPivotChange", "serverHeld", "treeColumn", "onDetailExpandedChange", "detailToggleColumn", "renderDetail",
 ] as const satisfies readonly (keyof DataGridSyncProps)[];
 

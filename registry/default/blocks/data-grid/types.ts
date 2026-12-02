@@ -2,6 +2,7 @@ import type { FC, ReactNode } from "react";
 import type { DataGridLabels } from "./labels";
 import type { CellValidateContext } from "./validation/validate-context";
 import type { GateContext } from "./store/gate-signal";
+import type { OnCellKeyDown } from "./store/key-props";
 import type { KeyBinding } from "./keyboard/key-syntax";
 import type { StandardSchemaV1 } from "./standard-schema";
 import type { AggregateReducer } from "./group-types";
@@ -471,6 +472,8 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * `props` is a {@link CellRenderProps}: `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
    */
   renderCell?: Method<(props: CellRenderProps<TData, TValue>) => ReactNode> | undefined;
+  /** {@link OnCellKeyDown} for the cells of this column and its header: runs before the grid's own, and its `false` stops the grid. Like every column function, it compares by identity, so define it where `columns` stays stable. */
+  onCellKeyDown?: Method<OnCellKeyDown<TData>> | undefined;
   /**
    * Per-column cell class, merged via `cn()` after the built-in cell classes so it wins on
    * conflicting utilities. A plain string applies to every cell in the
@@ -618,7 +621,7 @@ export type GridCommandCtx<TData = unknown> = {
 export type GridCommand<TData = unknown> = {
   /** Runs the command when a bound key fires. */
   run(ctx: GridCommandCtx<TData>): void;
-  /** Gate: return `false` to ignore the key entirely (no `preventDefault`, no `run`). */
+  /** Gate: return `false` and the command does not apply. Outside an edit, the key runs the built-in action of the same name; a key in the grid also reaches the next action bound to it. Without one, the grid calls no `preventDefault` and no `run`. */
   when?: Method<(ctx: GridCommandCtx<TData>) => boolean> | undefined;
   /**
    * When the command dispatches: `"grid"` (default) while no edit session is open; `"editing"`

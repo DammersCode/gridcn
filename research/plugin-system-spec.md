@@ -98,8 +98,8 @@ one the key is a no-op, as today without the add-on.
 - Escape mid-drag: fill's `Mount` adds a capture `keydown` listener on the grid container while a
   drag is active and cancels the drag; the built-in `cancel` still clears the selection, as today.
   Rejected: a plugin pre-dispatch hook on every key — per-key plugin iteration for one add-on.
-- `when: (ctx) => !ctx.readOnly` on the fill and history commands only keeps the key free for the
-  browser in a read-only grid. The write guard is the store: `commitChange`, `applyCellUpdates`,
+- The fill and history commands keep their keys on a read-only grid and write nothing there, so
+  Ctrl+D and Ctrl+R never reach the browser by accident. The write guard is the store: `commitChange`, `applyCellUpdates`,
   `commitCellEdit`, `commitCellValueAt`, and every other write action no-op when `readOnly` is
   set. Most data-write actions already check it (`data-write.ts:327,349,371,406,504,552,578,624`);
   `commitCellEdit` (236) and `commitCellValueAt` (306) do not and gain the check. Today undo runs in

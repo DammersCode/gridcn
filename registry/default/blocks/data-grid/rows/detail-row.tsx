@@ -6,7 +6,7 @@ import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridS
 import { GRID_ATTR } from "../data-attributes";
 import { isMacPlatform, matchKeymap } from "../keyboard";
 import { closestGridRoot } from "../interaction/closest-grid-root";
-import { dispatchGridAction } from "../interaction/dispatch-grid-action";
+import { commandCtxOf, dispatchGridAction } from "../interaction/dispatch-grid-action";
 import { isFromEditorInput } from "../interaction/event-ownership";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
@@ -97,8 +97,9 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       if (action === null) return;
       // a nested grid owns its Escape (it cancels its own edit or selection) and every key of its open editor
       if (closestGridRoot(event.target as Node) !== closestGridRoot(event.currentTarget) && (action === "cancel" || isFromEditorInput(event))) return;
-      if (s.commands?.[action]) {
-        dispatchGridAction({ action, actions, storeApi, scrollRef: { current: null }, scrollCellIntoView: (coord) => s.scrollToCellImpl?.(coord), preventDefault: () => event.preventDefault() });
+      // a command whose `when` declines leaves the key to the detail's own path back to the row
+      if (s.commands?.[action] && s.commands[action].when?.(commandCtxOf(storeApi)) !== false) {
+        dispatchGridAction({ action, actions, storeApi, scrollRef: { current: null }, scrollCellIntoView: (coord) => s.scrollToCellImpl?.(coord), preventDefault: () => event.preventDefault(), whenAsked: true });
         return;
       }
       event.preventDefault();
