@@ -15,5 +15,6 @@ export type { UseDataGridServerRowsGroupOptions } from "./use-group-blocks";
 export type { UseDataGridServerRowsTreeOptions } from "./tree-lists";
 export type { SaveRefreshPolicy, SaveRefreshReport } from "./save-refresh";
 export { parseServerSpec, parseGroupPath, parseTreeParent, ServerSpecError, type ParseServerSpecOptions, type ServerSpecColumnRules, type ServerSpecLimits } from "./parse-server-spec";
+export { parseTreeSelection, type ParsedTreeSelection } from "./parse-tree-selection";
 export type { ServerChildKind, ServerGroupPath, ServerGroupRow, ServerGroupsAnswer } from "./read-groups-answer";
 export type { ServerFetchAnswer } from "./read-answer";
