@@ -101,6 +101,26 @@ describe("props page", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     expect(jsdocOf(file, "CellType", "filter")).toContain("Filter capabilities for this type");
   });
 
+  it("routes a prop to its feature page only when the table entry is the generic all-props row", async () => {
+    const { propTarget } = await import("../scripts/docs-generate.mjs");
+    const generic = { url: "/docs/components-props/data-grid-props", anchor: "all-props" };
+    const own = { url: "/docs/rows-pages-menus/pivot", anchor: "all-props" };
+    const specific = { url: "/docs/components-props/data-grid-props", anchor: "rows-and-ids" };
+    expect(propTarget(generic, "/docs/a", "/docs/f")).toEqual({ target: "/docs/a", viaFeaturePage: true });
+    expect(propTarget(undefined, "/docs/a", "/docs/f")).toEqual({ target: "/docs/a", viaFeaturePage: true });
+    expect(propTarget(own, "/docs/a", "/docs/f").target).toBe("/docs/rows-pages-menus/pivot#all-props");
+    expect(propTarget(specific, "/docs/a", "/docs/f").viaFeaturePage).toBe(false);
+    expect(propTarget(undefined, undefined, "/docs/f").target).toBe("/docs/f");
+  });
+
+  it("flags a hand-written default that the JSDoc does not carry", async () => {
+    const { driftedDefaults, docsMentioning } = await import("../scripts/docs-generate.mjs");
+    expect(driftedDefaults("Waits. Default 200.", "Default 200.")).toEqual([]);
+    expect(driftedDefaults("Waits. Default 300.", "Default 200.")).toEqual(["300"]);
+    expect(driftedDefaults("Sizes. Default 10, 25, 50, 100.", "(default 10, 25, 50, 100)")).toEqual([]);
+    expect(docsMentioning("x.ts", "wait", "/** Default 200. */\n  wait?: number;\n/** Other. */\n  other?: number;")).toContain("200");
+  });
+
   it("writes a default as a code span", () => {
     const props = page("(reference)/cheatsheets-messages/props-z");
     expect(props).not.toMatch(/Default (true|false|\d)/);
