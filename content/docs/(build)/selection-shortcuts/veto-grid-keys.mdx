@@ -41,6 +41,8 @@ export function orderColumns(openNotes: (rowId: string) => void) {
 
 ## The ctx [#ctx]
 
+The hook has the type `OnCellKeyDown<TData>`, and its ctx has the type `DataGridKeyDownCtx<TData>`. Both are type exports of `data-grid`.
+
 | Field | Holds |
 | --- | --- |
 | `event` | The keydown event. |

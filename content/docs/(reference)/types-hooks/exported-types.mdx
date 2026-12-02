@@ -103,8 +103,6 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `Keymap` | `Partial<Record<GridAction, KeyBinding[]>>` | Key bindings by action. |
 | `GridCommand<TData>` | `{ run, when?, scope?, label?, group? }` | A custom command. `scope` is `"grid"`, `"editing"`, or `"always"`. |
 | `GridCommandCtx<TData>` | `{ api, cell, viewRowIndex, viewColumnIndex, row, readOnly }` | The context of `run` and `when`. |
-| `OnCellKeyDown<TData>` | `(ctx: DataGridKeyDownCtx<TData>) => boolean \| void` | The type of `onCellKeyDown` on the grid and on a column. |
-| `DataGridKeyDownCtx<TData>` | `{ event, action, cell, column, row, editing, api }` | The context of `onCellKeyDown`. |
 | `CommandGroup` | `"navigation" \| "selection" \| "editing" \| "clipboardFill" \| "history" \| "other"` | The sections of the keybindings dialog. |
 
 [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) shows them in use.
