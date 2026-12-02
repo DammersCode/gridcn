@@ -210,7 +210,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
     const mayMove = previousGeometry !== rowGeometry && (previousGeometry?.uniform === null || rowGeometry?.uniform === null);
     const anchored = mayMove ? anchoredScrollTop(previousGeometry, rowGeometry, scrollTopBeforeCommit(element, maxTop)) : null;
     if (anchored !== null) {
-      const moved = getElementStore(element).writeScrollTop(Math.min(anchored, maxTop));
+      const moved = getElementStore(element).anchorScrollTop(anchored, maxTop);
       setTick((prev) => ({ estimate: prev.estimate, snapshot: moved, token: prev.token + 1 }));
       return;
     }
