@@ -502,6 +502,10 @@ const PURPOSE = {
   "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"sort\"` with `totalRowCount`, else `\"select\"`.",
   "DataGridSyncProps.rowMarkers": "Sets the mode of the marker column. Default `\"none\"`.",
   "DataGridSyncProps.enableRowSelection": "Turns on whole-row selection by a row marker click and Shift+Space. Default `true`.",
+  "DataGridSyncProps.checkedRowsLifetime": "How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`.",
+  "DataGridSyncProps.inputDebounceMs": "Waits this many ms after the last keystroke before the grid's own text inputs commit. Default 200. `0` commits each keystroke.",
+  "DataGridSyncProps.maxWriteCells": "Most cells that one Delete or one fill covers. Default 200,000. `Infinity` lifts the cap.",
+  "DataGridSyncProps.pageSizeOptions": "The page sizes that the footer offers. Default 10, 25, 50, 100.",
   "DataGridSyncProps.labels": "Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`.",
   "DataGridSyncProps.onRowActionSkipped": "Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The insert, duplicate, and delete actions also return `{ ok: false, reason }`. `reorderRows` and `moveRowsBy` (both report as `moveRows`) return `false`.",
   "DataGridSyncProps.commands": "Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one.",
@@ -519,8 +523,9 @@ function describe(src, name, entry) {
 function propRow(src, name, index) {
   const entry = (index.get(name) ?? []).find(src.accept);
   const featurePage = src.id === "provider-props" ? PROP_PAGES[name] : undefined;
-  if (featurePage && !entry && !new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`).test(pages.get(featurePage.split("#")[0])?.body ?? "")) problems.push(`props: ${featurePage} never names ${name}`);
-  const target = entry ? `${entry.url}${entry.anchor ? `#${entry.anchor}` : ""}` : featurePage ?? src.fallback;
+  if (featurePage && (!entry || entry.anchor === "all-props") && !new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`).test(pages.get(featurePage.split("#")[0])?.body ?? "")) problems.push(`props: ${featurePage} never names ${name}`);
+  const generic = !entry || (entry.url === GRID_PROPS && entry.anchor === "all-props");
+  const target = featurePage && generic ? featurePage : entry ? `${entry.url}${entry.anchor ? `#${entry.anchor}` : ""}` : src.fallback;
   return { entry, target };
 }
 
@@ -555,6 +560,8 @@ const EVENT_PAGES = {
   onPageChange: "/docs/rows-pages-menus/client-pagination#client-mode",
   onPageSizeChange: "/docs/rows-pages-menus/client-pagination#client-mode",
   pageSizeOptions: "/docs/rows-pages-menus/client-pagination#client-mode",
+  onExpandedChange: "/docs/rows-pages-menus/tree-data#control",
+  onDetailExpandedChange: "/docs/rows-pages-menus/master-detail#control",
 };
 
 function eventsZ() {

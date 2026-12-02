@@ -22,7 +22,7 @@ Props of DataGrid, DataGridProvider.
 | `announceResults` | Announces the view's row count through the grid's live region after a filter, sort, or filter-group change. | [Live region messages](/docs/accessibility/live-region-messages) |
 | `autosizeOnMount` | Fits the column widths once after mount, when the view first has rows. | [Column sizing](/docs/columns/column-sizing) |
 | `cellTypes` | Custom cell types keyed by `ColumnDef.type`. Built-in types that you do not name keep working. | [CellType contract](/docs/contracts/cell-type-contract) |
-| `checkedRowsLifetime` | How long the checked rows last. | [Checked rows](/docs/selection-shortcuts/checked-rows) |
+| `checkedRowsLifetime` | How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`. | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `columnGroups` | Shared headers above runs of columns, by column id. Groups nest. | [Column headers and groups](/docs/columns/column-headers-groups) |
 | `columnLayout` | The layout that your code controls. | [Column and viewport events](/docs/events-state/column-viewport-events#prop-columnlayout) |
 | `columns` | The column definitions of the grid. | [Define columns](/docs/learning-path/define-columns) |
@@ -42,9 +42,9 @@ Props of DataGrid, DataGridProvider.
 | `defaultSearchText` | The quick search text, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsearchtext) |
 | `defaultSelection` | The selection, seeded once. | [Selection and cell events](/docs/events-state/selection-cell-events#prop-defaultselection) |
 | `defaultSortState` | The sort, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsortstate) |
-| `detail` | The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `detail` | The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `detailExpanded` | Controlled open detail rows by row id. Mode `"expanded"` opens every row except `ids`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `detailHeight` | Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]. A result that is not a finite number >= 1 takes 240. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `detailHeight` | Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]. A result that is not a finite number >= 1 takes 240. | [Detail rows](/docs/rows-pages-menus/master-detail#height) |
 | `detailToggleColumn` | The column whose cells show the detail toggle. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `duplicateRow` | Builds the new row for `duplicateRows` from the source row and its new data index. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `enableColumnPinning` | Turns on pinning grid-wide. Default `true`. `false` makes `setColumnPin` do nothing. | [Column order and pinning](/docs/columns/column-order-pinning) |
@@ -61,29 +61,29 @@ Props of DataGrid, DataGridProvider.
 | `filterMode` | Who filters: `"client"` filters `data`, `"server"` only tracks the filters. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-filtermode) |
 | `filterState` | The filter tree, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-filterstate) |
 | `gateTimeoutMs` | Aborts an async gate that has not settled after this many ms. Default: off. | [Gate cancellation and timeouts](/docs/editing-cells/cancel-async-gates#gate-timeout) |
-| `getParentId` | The id of the parent row of `row`. `null`, `undefined`, and `""` make it a root. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `getRowHeight` | The height in px of a data row. Tree rows use it too, while group rows and unloaded rows take `rowHeight`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `getParentId` | The id of the parent row of `row`. `null`, `undefined`, and `""` make it a root. | [Tree data](/docs/rows-pages-menus/tree-data) |
+| `getRowHeight` | The height in px of a data row. Tree rows use it too, while group rows and unloaded rows take `rowHeight`. | [Variable row heights](/docs/theme-style-language/variable-row-heights) |
 | `getRowId` | Stable, unique id of a row. | [DataGrid props](/docs/components-props/data-grid-props#rows-and-ids) |
 | `groupBy` | Controlled group columns, outermost first. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `groupLayout` | The group rows of a server grid, laid out by the server hook. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `groupMode` | `"server"` shows the group rows of `groupLayout` and never buckets rows. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `hasDetail` | Whether a data row can open a detail row. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `hasDetail` | Whether a data row can open a detail row. | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `headerClickBehavior` | Sets what a plain header click does. Default `"sort"` with `totalRowCount`, else `"select"`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
-| `inputDebounceMs` | Sets the wait in ms before a text input commits. It covers the toolbar search, the filter value inputs, the set-filter search, find and replace, and the lookup editor. | [Quick search](/docs/sort-filter-search/quick-search) |
+| `inputDebounceMs` | Waits this many ms after the last keystroke before the grid's own text inputs commit. Default `200`. `0` commits each keystroke. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `keymap` | Merges over `DEFAULT_KEYMAP` per action. An action mapped to `[]` has no binding. | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
 | `labels` | Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`. | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
 | `locale` | BCP 47 language tag, such as `"de-DE"`. | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
-| `maxWriteCells` | Most cells that one Delete or one fill covers. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `maxWriteCells` | Most cells that one Delete or one fill covers. Default `200`,000. `Infinity` lifts the cap. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `page` | The current page, 1-based. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `pageSize` | Shows `pageSize` rows of the sorted and filtered view at a time. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
-| `pageSizeOptions` | Lists the page sizes that the footer select offers. `DataGridPaginationBar` and `useDataGridPager` read it, and an option on either wins. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `pageSizeOptions` | The page sizes that the footer offers. Default `10`, 25, 50, 100. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `pivot` | Controlled pivot: one generated column per key of the pivot column and per built-in `aggregate`. Needs `groupBy`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `plugins` | Installs plugins: overlay layers, row bands, data-change observers, commands, keymap bindings, and root mounts. | [Plugin model](/docs/plugins/plugin-shape) |
 | `processCellForClipboard` | Overrides a cell's clipboard-copy text. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `processCellFromClipboard` | Overrides parsing pasted text into a cell value. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `processPaste` | Runs on the parsed paste grid before it is applied. Returning `false` (or a promise of `false`) vetoes the paste entirely. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `readOnly` | Blocks edits, paste, fill, cut, clear, row operations, id swaps, undo, and redo in the whole grid. A `source: "stream"` push still writes. So does the revert of a refused save. Default `false`. | [Editable columns](/docs/editing-cells/editable-columns) |
-| `renderDetail` | Renders the content of an open detail row. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `renderDetail` | Renders the content of an open detail row. | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `resolveSaveConflict` | Decides what a refused row becomes when the server sent its current row (`SaveRejection.current`). | [Handle refused saves](/docs/save-server/handle-refused-saves#resolve-a-conflict) |
 | `rowMarkers` | Sets the mode of the marker column. Default `"none"`. | [Row markers](/docs/rows-pages-menus/row-markers) |
 | `sanitizeClipboardFormulas` | Prefixes formula-like copied cells with `'` in the clipboard text and HTML. Default `true`. `false` copies raw text. | [Clipboard](/docs/clipboard-undo/clipboard) |
@@ -94,8 +94,8 @@ Props of DataGrid, DataGridProvider.
 | `sortMode` | Who sorts: `"client"` sorts `data`, `"server"` only tracks the sort. Default `"server"` with `totalRowCount`, else `"client"`. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortmode) |
 | `sortState` | The sort, controlled by your code. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-sortstate) |
 | `totalRowCount` | Declares that `data` is a window of a larger result of this many rows. `null` means the size is unknown. | [Server rows contract](/docs/contracts/server-rows-contract) |
-| `tree` | The tree feature that `getParentId` and `treeColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `treeColumn` | The column whose cells show the indent and the expand toggle of a tree. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `tree` | The tree feature that `getParentId` and `treeColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. | [Tree data](/docs/rows-pages-menus/tree-data) |
+| `treeColumn` | The column whose cells show the indent and the expand toggle of a tree. | [Tree data](/docs/rows-pages-menus/tree-data) |
 | `validateRow` | Validates a whole row once after a write gesture commits. The row already has every cell of the gesture applied. | [Row validation and async checks](/docs/editing-cells/validate-rows-cross-field) |
 
 ## Root props [#root-props]

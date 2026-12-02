@@ -312,7 +312,7 @@ export const ACTION_PAGES = {
   expandAll: "/docs/rows-pages-menus/row-grouping#control",
   collapseAll: "/docs/rows-pages-menus/row-grouping#control",
   expandToDepth: "/docs/rows-pages-menus/row-grouping#control",
-  reveal: "/docs/types-hooks/store-hooks#handle",
+  reveal: "/docs/rows-pages-menus/tree-data#control",
   setActiveCell: "/docs/types-hooks/store-hooks#handle",
   setActiveCellAt: "/docs/types-hooks/store-hooks#handle",
   selectCell: "/docs/types-hooks/exported-types",
@@ -605,6 +605,14 @@ export const OPTION_GROUPS = [
 // Provider props that no reference table lists: the feature page that explains each. The generator fails when a page never names its prop.
 export const PROP_PAGES = {
   announceResults: "/docs/accessibility/live-region-messages",
+  detail: "/docs/rows-pages-menus/master-detail",
+  detailHeight: "/docs/rows-pages-menus/master-detail#height",
+  getParentId: "/docs/rows-pages-menus/tree-data",
+  getRowHeight: "/docs/theme-style-language/variable-row-heights",
+  hasDetail: "/docs/rows-pages-menus/master-detail",
+  renderDetail: "/docs/rows-pages-menus/master-detail",
+  tree: "/docs/rows-pages-menus/tree-data",
+  treeColumn: "/docs/rows-pages-menus/tree-data",
   autosizeOnMount: "/docs/columns/column-sizing",
   cellTypes: "/docs/contracts/cell-type-contract",
   checkedRowsLifetime: "/docs/selection-shortcuts/checked-rows",
@@ -647,6 +655,11 @@ export const PROP_PAGES = {
 
 // Purpose of an option whose type carries no usable JSDoc sentence, keyed "owner.option".
 export const OPTION_PURPOSE = {
+  "useDataGridPinnedRows.bottomRows": "Rows pinned in a sticky band at the bottom edge of the viewport.",
+  "useDataGridComments.createId": "Makes the id of a new comment. Default `crypto.randomUUID`, with a fallback outside secure contexts.",
+  "useDataGridComments.maxComments": "Most comments that the grid holds. Default 50,000. Ceiling 500,000.",
+  "useDataGridComments.maxCommentsPerCell": "Most comments on one cell. Default 50. Ceiling 500.",
+  "useDataGridComments.maxTextLength": "Most characters in one comment. Default 2,000. Ceiling 20,000.",
   "useDataGridServerRows.enableHold": "Keeps the old rows on screen until the answers land. `false` never starts the hold, and the grid behaves as in 2.0.",
   "DataGridToolbar.className": "Adds a class name to the toolbar bar.",
   "DataGridSearch.className": "Adds a class name to the search box wrapper.",
