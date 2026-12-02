@@ -121,6 +121,7 @@ A Standard Schema can return a promise, for example for a uniqueness check. The 
 import { z } from "zod";
 import { defineColumns } from "@/components/data-grid/data-grid";
 
+// The endpoint answers 200 when the SKU is free and 409 when it is taken.
 async function isSkuFree(sku: string) {
   const res = await fetch(`/api/sku/${encodeURIComponent(sku)}`);
   return res.ok;
