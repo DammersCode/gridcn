@@ -41,7 +41,18 @@ describe("date display formatting", () => {
     expect(warnSpy.mock.calls.length).toBeLessThanOrEqual(100);
   });
 
-  it("a timeZone that Intl rejects falls back to the ISO text", () => {
-    expect(toDisplayText("2024-03-05", { displayFormat: { timeZone: "Not/AZone" } })).toBe("2024-03-05");
+  it("a timeZone in displayFormat never moves the stored day", () => {
+    const zone = process.env.TZ;
+    try {
+      for (const tz of ["Europe/Berlin", "America/Los_Angeles", "Pacific/Kiritimati"]) {
+        process.env.TZ = tz;
+        expect(toDisplayText("2024-03-05", { displayFormat: { timeZone: "UTC", dateStyle: "short" } })).toBe("3/5/24");
+        expect(toDisplayText("2024-03-05", { displayFormat: { timeZone: "Asia/Tokyo", dateStyle: "short" } })).toBe("3/5/24");
+        expect(toDisplayText("2024-03-05", { displayFormat: { dateStyle: "short" } })).toBe("3/5/24");
+      }
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
   });
 });

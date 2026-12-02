@@ -153,9 +153,9 @@ function localDateToIsoDatePart(date: Date): string {
 
 const cachedDateFormatter = createFormatterCache<Intl.DateTimeFormat>("invalid date format options, showing the ISO text");
 
-/** Formatters keyed by serialized options, so a re-created column literal reuses one (build ~38us, reuse ~0.7us). `null` when the options are invalid. */
+/** Formatters (always UTC, see `formatDateDisplay`) keyed by serialized options, so a re-created column literal reuses one (build ~38us, reuse ~0.7us). `null` when the options are invalid. */
 function getDateFormatter(locale: string, format: Intl.DateTimeFormatOptions): Intl.DateTimeFormat | null {
-  return cachedDateFormatter(`${locale}|${formatKey(format)}`, () => new Intl.DateTimeFormat(locale, format));
+  return cachedDateFormatter(`${locale}|${formatKey(format)}`, () => new Intl.DateTimeFormat(locale, { ...format, timeZone: "UTC" }));
 }
 
 /** Formats an ISO date part per the column's `displayFormat`/`locale`, falling back to the raw ISO text. */
@@ -164,8 +164,10 @@ function formatDateDisplay(value: string | null, options?: GridCellTypes["date"]
   // a locale alone implies the medium date style
   const displayFormat = options?.displayFormat ?? (options?.locale ? IMPLIED_DATE_FORMAT : undefined);
   if (!displayFormat) return text;
-  const date = isoDatePartToLocalDate(text);
-  if (!date) return text;
+  const local = isoDatePartToLocalDate(text);
+  if (!local) return text;
+  // UTC noon formatted in UTC shows the stored day in every zone; a user timeZone would shift it
+  const date = new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate(), 12));
   // pinned default: server and browser Intl defaults can differ -> SSR hydration mismatch
   const formatter = getDateFormatter(options?.locale ?? "en-US", displayFormat);
   return formatter ? formatter.format(date) : text;
