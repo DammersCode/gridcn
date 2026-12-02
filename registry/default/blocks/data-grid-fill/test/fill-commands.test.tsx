@@ -15,13 +15,14 @@ describe("fill commands", () => {
     expect(fillDown!.when!(ctxOf(2, 2))).toBe(true);
   });
 
-  it("leave the key to the browser when there is nothing to fill", () => {
+  it("leave the key to the browser when nothing would fill, and keep it with a read-only grid", () => {
     const { result } = renderHook(() => useDataGridFill());
     const { fillDown, fillRight } = result.current.plugin.commands!;
     expect(fillDown!.when!(ctxOf(3, 1))).toBe(false);
     expect(fillDown!.when!(ctxOf(1, 3))).toBe(true);
     expect(fillRight!.when!(ctxOf(1, 3))).toBe(false);
     expect(fillRight!.when!(ctxOf(3, 1))).toBe(true);
-    expect(fillDown!.when!(ctxOf(1, 3, true))).toBe(false);
+    expect(fillDown!.when!(ctxOf(1, 1, true))).toBe(true);
+    expect(fillRight!.when!(ctxOf(1, 1, true))).toBe(true);
   });
 });
