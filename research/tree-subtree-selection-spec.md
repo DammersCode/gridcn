@@ -121,6 +121,21 @@ The pilot's filter rule, applied per mode:
   - On the client, a data swap drops decisions for ids that are gone. On a server tree, ids outside `data` are kept (window mode).
 - **New rows inherit**: a row inserted or loaded under a parent whose own state is checked shows checked. This includes a server child that loads later. A child below an `exact` row inherits nothing, because `exact` acts as `unchecked` below it (§1 "Spec changes").
 
+### Tests for the §1 rules (written first; each fails on today's code)
+In `store/tree-checks.test.tsx` unless named otherwise:
+- Click rule: "checking a parent under a client filter leaves its filter-hidden children unchecked after the filter clears".
+- Filter rule, client: "a filter change after a check widens nothing: a child hidden at check time stays unchecked, and a child hidden later is remembered under across-filters".
+- Filter rule, server (`data-grid-server/use-data-grid-server-rows.tree-checks.test.tsx`): "a filter change turns a checked parent into an exact decision, ends all, and a child that loads afterwards shows unchecked", "a sort change keeps the parent cascading", and "a freeze past the cap clears every check with the cap warning".
+- Paging rule: "the header box on page 2 of a paged client tree writes decisions only for page 2's roots", and "the header box uncheck also clears the remembered rows of page 1".
+- Header box, unpaged: "with no filter it sets all, and a later filter only hides rows".
+- `selectRow`: "a plain row number click on a closed parent checks its subtree and clears the other checks", and "Ctrl click on a checked parent unchecks its subtree".
+- `setSelection(null)` and Escape: "reset the rule, including decisions under closed parents".
+- Drop shown checks: "a paste over a checked tree keeps the remembered rows and drops the shown checks".
+- Caches: "useDataGridSelectedRows, SelectionState.rowIds and the menu targets change after a decision under a closed parent".
+- Cap: "a click that would pass MAX_HIDDEN_CHECKED_ROWS changes nothing and warns once".
+- Shown state: "a parent shows mixed when one kept child is unchecked, and checked when only a filter-hidden child is unchecked".
+- Sweep (open risk 3): one case per row of the gesture table: "the derived channel equals the view rows of C after <gesture>".
+
 ## 2. Seam (core) and slot (tree feature)
 
 - **Tree slot** (`tree-data.ts:6`, `store/tree-ops.ts:6`): `treeOps` gains one member, `checks`. It holds:
@@ -139,33 +154,60 @@ The pilot's filter rule, applied per mode:
   - It is added to the tree props that `withoutMissingFeatures` strips when there is no tree feature (`store/feature-slots.ts:37-42`).
   - Without a tree view (no `tree`, or `getParentId` on a window with `totalRowCount`), the prop is ignored with a development warning.
 - **File ceilings**: `store/types.ts`, `store/create-store.ts` and `store/data-write.ts` have no headroom.
-  - The five check actions (`setRowChecked`, `setRowCheckedAt`, `setAllRowsChecked`, `selectAllMatching`, `checkRowRange`; `store/create-store.ts:1171`, `:1178`, `:1186`, `:1203`, `:1099`) move into a new core file, `store/check-actions.ts`. The seam lives there.
+  - The five check actions (`setRowChecked`, `setRowCheckedAt`, `setAllRowsChecked`, `selectAllMatching`, `checkRowRange`; `store/create-store.ts:1171`, `:1178`, `:1186`, `:1203`, `:1099`) move into a new core file, `store/check-actions.ts`. The seam lives there. The `checkSubtree` branches of `selectRow`, `setSelection(null)`, `_cancelSelection`, `clearSelection` and `selectAll` call into it with one member call each.
   - Duplicate ordering lives in the slot, and `data-write.ts` gets one member call.
 
 ## 3. Every reader of checked rows
 
-Column guide: **Now** is current behavior with file:line. **New** is the behavior under `checkSubtree`; without the prop nothing changes. **Test** is the test written first, which fails on today's code. **Core** is the core gzip estimate, not measured. **Breaking** lists a Breaking entry if one is needed.
+Column guide: **Now** is current behavior with file:line. **New** is the behavior under `checkSubtree`; without the prop nothing changes. **Test** is the test written first. It fails on today's code, because today a checked closed parent covers only itself; R12 is the one regression guard and says so. **Core** is the core gzip estimate, not measured. **Breaking** lists a Breaking entry if one is needed.
+
+### Reader table (one answer each)
+Every reader found by a sweep of every block for `selection.rows`, `hiddenCheckedRowIds`, `getSelectedViewRows`, `selectionRects`, `keepsCheckedRows`, `rowOperationTargets`, `getSelectedRowIds` and `useDataGridSelectedRows` outside tests. The sweep found no reader in `data-grid-find-replace`, `data-grid-fill`, `data-grid-history`, `data-grid-comments`, `data-grid-views` or `data-grid-url-state`. "C" below always means the §2 seam's answer.
+
+| Reader | Code today | Answer under `checkSubtree` | Section |
+| --- | --- | --- | --- |
+| `getSelectedRows`, `useDataGridSelectedRows`, plugin `api.getSelectedRows` | `store/api.ts:81`, `store/hooks.ts:701-722`, `plugin-types.ts:31-32` | C in tree order + remembered rows (client); the `tree` descriptor (server) | R1 |
+| Status-bar `AllSelectedText` | `data-grid-status-bar/status-bar.tsx:158-162` | R1's `count` while `all` is set | R6 |
+| `SelectionState.rowIds` | `store/selection-state.ts:87-96`, cache `store/create-store.ts:508`, `:544-550` | C, no remembered rows | R2 |
+| `details.getRowIds()` | `store/compute.ts:725-741` (`getSelectedRowIds`), type `store/selection-change.ts:8-9` | C + range rows | R2 |
+| Controlled `selection`, `setSelection` | `store/selection-state.ts:124-226` | resolves against K; echo keeps the rule | R3 |
+| Export `checked-rows`, `selection` | `data-grid-io/export-grid.ts:161-165`, `:186`, `:190`, `:206`, `:210` | C (+ range rows for `selection`) | R4 |
+| Copy, cut, clear contents | `clipboard/use-grid-clipboard.ts:53-60`, `:715`, `:727-738`; `store/data-write.ts:1133-1157` | range, else C, else columns | R5 |
+| Paste anchor | `clipboard/use-grid-clipboard.ts:263-270` | unchanged: first view row of the derived channel, else the active cell | R5 |
+| Hidden count | `store/hooks.ts:750-752`, `data-grid-status-bar/status-bar.tsx:76` | remembered rows | R6 |
+| Escalate banner | `data-grid-status-bar/status-bar.tsx:103-109` | C = K on a paged tree and T > K | R6 |
+| Cell stats | `data-grid-status-bar/use-data-grid-selection-stats.ts:27-37` | C for the checked part | R6 |
+| Header tri-state | `store/hooks.ts:759-768`, `rows/marker-header.tsx:58`, `:68` | C vs K | R7 |
+| `checkedTotal`, `rowsChecked` announcement | `store/selected-rows.ts:73-82`, `store/create-store.ts:142-150` | \|C\| + remembered; server: approximate loaded count | R7 |
+| `matchingRowTotal` | `store/matching-total.ts:6-17` | unchanged: \|T\| | R7 |
+| Presence | `data-grid-presence/to-presence-entries.ts:21-32` | R2 `getRowIds` | R8 |
+| `parseSelection`, adapters | `data-grid-server-query/parse-selection.ts:70`, `create-grid-query.ts:248`, `:286` | refuse mode `tree` | R9 |
+| Delete targets, `onBeforeDeleteRows` | `store/row-operation-targets.ts:13-18`, `interaction/dispatch-grid-action.ts:108-112`, `:395-403`, `store/data-write.ts:524-560` | C by id | R10 |
+| Duplicate targets | `interaction/dispatch-grid-action.ts:375-378`, `store/data-write.ts:1309-1343` | C by id | R11 |
+| Move targets, drag rows | `interaction/dispatch-grid-action.ts:380-394`, `body.tsx:304-308` | refused in a tree | R12 |
+| Cell-menu row checks, overlays, marker cell | `data-grid-context-menu/selection-queries.ts:5`, `overlays.tsx:365`, `rows/marker-cell.tsx:136-143`, `interaction/dispatch-grid-action.ts:312` | derived view channel + mixed channel | R13 |
+| `rowOperationTargets` (public SDK), menu labels | `data-grid-sdk.ts:38`, `data-grid-context-menu/menu-items.tsx:177-183`, `:222-244`, `:296`, `:298`, `data-grid-context-menu/context-menu.tsx:66` | view rows of C + the ids of C; labels count C | R14 |
 
 ### R1 `getSelectedRows` / `useDataGridSelectedRows`
-- **Now**: `readSelectedRows` (`store/selected-rows.ts:85-98`) returns `ids` for the view rows of the channel plus the remembered ids. Rows under a closed parent are absent. Called from `store/api.ts:81`; the hook is at `store/hooks.ts:701`.
+- **Now**: `readSelectedRows` (`store/selected-rows.ts:85-98`) returns `ids` for the view rows of the channel plus the remembered ids. Rows under a closed parent are absent. Called from `store/api.ts:81`, which plugins reach as `getSelectedRows` (`plugin-types.ts:31-32`); the hook is at `store/hooks.ts:701-722`.
 - **New**:
   - On a client tree: mode `ids` with C in tree order (collapsed rows included), then the remembered ids. `count` = length. The `allMatching` mode is never entered.
   - On a server tree: mode `tree` (§4).
-- **Test**: `store/tree-checks.test.tsx` "getSelectedRows lists the descendants of a checked closed parent in tree order", plus "lists no mixed parent".
+- **Test**: `store/tree-checks.test.tsx` "getSelectedRows lists the descendants of a checked closed parent in tree order", "lists no mixed parent", and "useDataGridSelectedRows re-renders when a decision under a closed parent changes" (the memo deps, §1 caches).
 - **Core**: ~25 B (branch to `checks.selectedRows`).
 - **Breaking**: yes, B1 (§6).
 
 ### R2 `onSelectionChange`: `SelectionState.rowIds` and `details.getRowIds()`
 - **Now**:
-  - `deriveRowIds` (`store/selection-state.ts:87-96`) reads view rows only. The cache is at `store/create-store.ts:508`.
+  - `deriveRowIds` (`store/selection-state.ts:87-96`) reads view rows only. The cache is at `store/create-store.ts:508` and compares `selection.rows` at `:545`.
   - The `rowIds` docs say "the checked rows in the view" (`types.ts:74`).
-  - `getRowIds` is the union of the channel and the ranges (`store/selection-change.ts:9`).
+  - `getRowIds` is `getSelectedRowIds` (`store/compute.ts:725-741`, wired at `:752-754`): the view rows the channel or a range covers. The type is at `store/selection-change.ts:8-9`.
 - **New**:
   - `rowIds` is C in tree order without remembered rows: collapsed rows on a client tree, loaded rows on a server tree.
-  - `getRowIds` is C plus the rows of the ranges.
-  - Expand and collapse do not fire `onSelectionChange`, because C does not change.
+  - `getRowIds` is C plus the rows of the ranges: C in tree order, then the range rows that are not in C, in view order.
+  - Expand and collapse do not fire `onSelectionChange`, because C does not change. A decision under a closed parent fires it, although `selection` keeps its identity (§1 "Change detection").
   - The `rowIds` JSDoc gains the `checkSubtree` clause.
-- **Test**: "collapsing a checked parent fires no onSelectionChange", and "rowIds of a checked closed parent hold its descendants".
+- **Test**: "collapsing a checked parent fires no onSelectionChange", "rowIds of a checked closed parent hold its descendants", and "unchecking a row under a closed parent fires onSelectionChange".
 - **Core**: ~40 B.
 - **Breaking**: no (opt-in).
 
@@ -250,8 +292,8 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 - **Now**:
   - `DataGridSelectedRows` has two modes, `ids` and `allMatching` (`store/selected-rows.ts:9-26`).
   - `parseSelection` rejects any other mode with `invalid-request` (`data-grid-server-query/parse-selection.ts:70`). An old server therefore fails loudly on the new shape.
-  - All four adapters go through one entry, `createGridQuery` (`create-grid-query.ts:287`): drizzle `create-drizzle-grid-query.ts:79`, kysely `create-kysely-grid-query.ts:64`, prisma `create-prisma-grid-query.ts:309`, supabase `create-supabase-grid-query.ts:193`.
-  - The query layer already refuses tree requests, because its column map has no parent predicate (`parse-query.ts:239-240`).
+  - All four adapters go through one entry, `createGridQuery` (`data-grid-server-query/create-grid-query.ts:248`), whose selection reads all pass `parseSelected` (`:286`): drizzle `create-drizzle-grid-query.ts:79`, kysely `create-kysely-grid-query.ts:64`, prisma `create-prisma-grid-query.ts:309`, supabase `create-supabase-grid-query.ts:193`.
+  - The query layer already refuses tree requests, because its column map has no parent predicate (`data-grid-server-query/parse-query.ts:239-240`).
 - **New**:
   - A server tree with `checkSubtree` emits mode `tree` (§4).
   - `parseSelection` throws `unsupported` at `["selection","mode"]` with the hint "answer a tree selection in your own handler; read it with parseTreeSelection". So all four adapters refuse the same way.
@@ -265,20 +307,23 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 
 ### R10 Delete (keyboard, context menu, `deleteRowsAt`)
 - **Now**:
-  - `rowOperationTargets` returns view rows (`store/row-operation-targets.ts:13-18`), used by the keyboard (`interaction/dispatch-grid-action.ts:108-112`, `:395`) and the menu (`data-grid-context-menu/menu-items.tsx:182`).
+  - `rowOperationTargets` returns view rows (`store/row-operation-targets.ts:13-18`): the checked rows when the view channel is not empty (`:15-17`), else the ranges, else the active row. The keyboard (`interaction/dispatch-grid-action.ts:108-112`) and the menu (`data-grid-context-menu/menu-items.tsx:177-183`) call it, then `actions.deleteRowsAt(viewIndexes(rows))` (`interaction/dispatch-grid-action.ts:401`, `data-grid-context-menu/menu-items.tsx:298`).
   - `requestDelete` (`store/data-write.ts:524`) passes `rowIds` and `hiddenCount` (`:543-547`).
   - A checked closed parent deletes only itself, and its children become roots (`research/tree-data-spec.md:279-281`).
-  - An async gate drops a stale verdict when `selection.rows` or `hiddenCheckedRowIds` changed (`data-write.ts:559-560`).
-  - On a server tree, delete is refused with `server-groups` (`data-write.ts:527`).
+  - An async gate drops a stale verdict when `selection.rows` or `hiddenCheckedRowIds` changed (`store/data-write.ts:558-560`).
+  - On a server tree, delete is refused with `server-groups` (`store/data-write.ts:527`).
 - **New**:
-  - Targets are `checkedRowIds(s)`: C in tree order, including collapsed rows, without remembered rows. The keyboard and the menu call `actions.deleteRows(ids)`, which already resolves rows under closed parents by id (`data-write.ts:1286-1307`).
+  - Targets come from `rowOperationTargets` (R14): the ids of C in tree order, including collapsed rows, without remembered rows, when C is not empty; else the ranges, else the active row. The keyboard and the menu call `actions.deleteRows(targets.rowIds)`, which already resolves rows under closed parents by id (`store/data-write.ts:1286-1307`).
   - `onBeforeDeleteRows({ rowIds, hiddenCount })`: `rowIds` is the full cascaded list. `hiddenCount` is the number of remembered rows.
   - A deleted parent in C can leave descendants behind in two cases. Both become roots, as today's tree delete does:
     - filter-hidden rows that hold an `unchecked` decision (§1);
     - remembered rows, which `hiddenCount` reports.
 
     A row the user unchecked inside a mixed parent never loses its parent, because a mixed parent is not deleted.
-  - The async gate also drops a stale verdict when `treeChecks` changed. A decision change under a closed parent changes C without changing the view channel.
+
+    `onBeforeDeleteRows` does not report the first case: a filter-hidden child with an `unchecked` decision becomes a root without a count. This is a known risk (open risk 6). Today's tree delete does the same to every child of a deleted parent (`research/tree-data-spec.md:279-281`). The payload keeps its shape.
+  - The async gate also drops a stale verdict when `treeChecks` changed (`store/data-write.ts:558-560`). A decision change under a closed parent changes C without changing the view channel.
+  - After the delete, the rule drops the shown checks (§1 gesture table), as the cursor reset at `store/data-write.ts:497-509` does today.
   - Ranges and the active-row fallback act on exactly their rows and never cascade: the cascade belongs to checks.
   - Direct `deleteRows(ids)` and `deleteRowsAt(rows)` act on exactly the given rows.
   - On a server tree: still refused with `server-groups`. The app deletes through R9.
@@ -287,42 +332,73 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
   - "a mixed parent survives the delete of its checked children".
   - "a remembered row stays and counts in hiddenCount".
   - "an async onBeforeDeleteRows verdict is dropped after a decision under a closed parent changed".
+  - "with only a checked child under a closed mixed parent, Mod+Shift+Backspace deletes that child and not the active row" (§1 "Is C empty?").
+  - "deleteRows of an unchecked row keeps the remembered rows and drops the shown checks".
+  - Guard for open risk 6: "a filter-hidden unchecked child of a deleted checked parent becomes a root".
 - **Core**: ~40 B.
 - **Breaking**: no (opt-in).
 
 ### R11 Duplicate (keyboard, menu, `duplicateRows`)
 - **Now**:
-  - `duplicateRows(ids)` maps ids to view rows and silently skips rows under a closed parent (`store/data-write.ts:1309-1319`). This differs from `deleteRows(ids)`.
-  - `duplicateRow(row, index, ctx)` gets `{ signal }` only (`store/types.ts:295`, `store/gate-signal.ts:7`), so a copied child keeps naming the original parent.
-  - On a server tree, duplicate is refused with `server-groups` (`:1324`).
+  - Duplicate works on view rows in four places, so a row under a closed parent is lost at each:
+    - `duplicateRows(ids)` maps ids to view rows and silently skips a row without one (`store/data-write.ts:1316-1319`). This differs from `deleteRows(ids)`.
+    - `duplicateRowsAt` turns view rows into data rows (`:1330`).
+    - The async settle maps the source ids back to view rows and drops those without one (`:719-726`).
+    - `finishDuplicate` turns view rows into data rows again (`:624-625`). In a tree it then takes the `followActiveRow` path (`:633-640`; `viewReordersRows` is true for a tree, `store/follow-active-row.ts:10`), so the view-row offset loop (`:641-651`) does not run there.
+  - The keyboard and the menu call `duplicateRowsAt(viewIndexes(rows))` (`interaction/dispatch-grid-action.ts:377`, `data-grid-context-menu/menu-items.tsx:296`).
+  - `duplicateRow(row, index, ctx)` gets `{ signal }` only (`store/types.ts:295`; `GateContext` at `store/gate-signal.ts:7`), so a copied child keeps naming the original parent.
+  - On a server tree, duplicate is refused with `server-groups` (`store/data-write.ts:1324`).
 - **New**:
-  - Targets are C, through `actions.duplicateRows(ids)`. That call now resolves ids under closed parents (B2).
+  - Targets come from `rowOperationTargets` (R14), through `actions.duplicateRows(targets.rowIds)`. B2 makes all four places above work on data rows resolved by id, so a row under a closed parent is copied. `duplicateRowsAt(rows)` keeps taking view rows and converts them once at its entry.
   - Copies are built top-down by depth. In a tree, `ctx.parentId` is the id of the parent's copy when the same action copies that parent, else the source's own parent id. This mirrors `createRow`'s `ctx.parentId` (`store/types.ts:285`).
-  - If `duplicateRow` returns promises, each depth level waits for the level above it inside the same gate run. The existing abort rules apply (`data-write.ts:697`).
+  - If `duplicateRow` returns promises, each depth level waits for the level above it inside the same gate run. The existing abort rules apply (`holdDuplicateCopies`, `store/data-write.ts:697-733`).
   - A copy whose `getParentId` differs from `ctx.parentId` gets a development warning once per grid, with a catalog row.
   - On a server tree: still refused.
 - **Test**:
   - "duplicating a checked closed parent copies its subtree under the parent's copy".
   - "async duplicateRow gets the parent copy's id for each level".
-  - "duplicateRows(ids) copies a row under a closed parent".
+  - "duplicateRows(ids) copies a row under a closed parent" (B2, sync factory; also without `checkSubtree`).
+  - "an async duplicateRow settles for a source under a closed parent" (B2, the settle at `:719-726`).
 - **Core**: ~60 B.
 - **Breaking**: B2.
 
-### R12 Move (keyboard Mod+Shift+Arrow, drag reorder, `reorderRows`, `moveRowsBy`)
+### R12 Move (keyboard Shift+Alt+PageUp/PageDown, drag reorder, `reorderRows`, `moveRowsBy`)
 - **Now**:
-  - `moveBlockedReason` refuses every move in a tree with `view-ordered` and a development warning (`store/data-write.ts:735-742`).
+  - The keys are `moveRowsUp` and `moveRowsDown` (`keyboard/default-keymap.ts:73-74`). Without a reorder `rowMarkers` mode the key reports `disabled` before it reads any target (`interaction/dispatch-grid-action.ts:383-385`; `isReorderMarkerMode` at `rows/marker-width.ts:4-6`).
+  - `moveBlockedReason` refuses every move in a tree with `view-ordered` and a development warning (`store/data-write.ts:735-742`). `reorderRows` is a no-op in a tree (`:740`).
   - On a server tree, move is refused with `server-groups` (`:737`).
-- **New**: unchanged. Moves refuse in every tree with those reasons. A cascading move has no code path, and this spec does not create reorder or reparent semantics (open risk 1).
-- **Test**: a regression guard. It passes on today's code, because nothing changes here: "Mod+Shift+ArrowDown on a checked closed parent reports moveRows skipped with view-ordered and changes no data".
+  - Drag reorder takes the checked view rows (`body.tsx:304-308`) and ends in the same refusal.
+- **New**: unchanged, decided by the pilot (2026-12-02). Moves refuse in every tree with those reasons. A cascading move has no code path, and this spec does not create reorder or reparent semantics.
+- **Test**: a regression guard, not a failing-first test. It passes on today's code, because nothing changes here. It sets `rowMarkers="reorder"`, or the key reports `disabled` and proves nothing: "Shift+Alt+PageDown on a checked closed parent with rowMarkers=reorder reports moveRows skipped with view-ordered and changes no data".
 - **Core**: 0.
 - **Breaking**: no.
 
 ### R13 Context menu checks (`selection-queries.ts`), overlays, `body.tsx`
-- **Now**: these read `selection.rows` for view rows (`data-grid-context-menu/selection-queries.ts:5`, `overlays.tsx:365`, `body.tsx:306`).
-- **New**: unchanged. They read the derived view channel, which holds the view rows of C. The marker cell additionally reads the mixed channel: Base UI `indeterminate`, which gives `aria-checked="mixed"`.
+- **Now**: these read `selection.rows` for view rows (`data-grid-context-menu/selection-queries.ts:5`, `overlays.tsx:365`, `body.tsx:306`). The marker cell shows the channel and calls `setRowChecked` (`rows/marker-cell.tsx:136-143`). Space reads the channel for the current check (`interaction/dispatch-grid-action.ts:312`).
+- **New**: unchanged. They read the derived view channel, which holds the view rows of C. A mixed row is not in the channel, so Space checks it (§1 click rule). The marker cell additionally reads the mixed channel: Base UI `indeterminate`, which gives `aria-checked="mixed"`.
 - **Test**: a browser test, `rows/marker-cell-tree-checks.browser.test.tsx`: "a parent with one unchecked child shows aria-checked=mixed; Space on it checks the subtree", with axe.
 - **Core**: ~50 B (marker).
 - **Breaking**: no.
+
+### R14 `rowOperationTargets` (public SDK) and the context-menu row items
+- **Now**:
+  - `rowOperationTargets` is public: plugins import it from `data-grid-sdk.ts:38`. It returns `{ rows: number[] }` view rows, or `{ rows: [], reason }` (`store/row-operation-targets.ts:7`, `:13-18`). Its source type picks four store fields (`:5`).
+  - The menu reads it through `useRowOperationTargets` (`data-grid-context-menu/menu-items.tsx:177-183`), subscribed to `selection`, the lifetime, `hiddenCheckedRowIds` and `allMatching`. `data-grid-context-menu/context-menu.tsx:66` and `menu-items.tsx:222` call it.
+  - The labels count view rows: `duplicateRows(rows.length)` and `deleteRows(rows.length)` (`menu-items.tsx:296`, `:298`; texts at `label-defaults.ts:123`, `:125`). Under a cascade, "Delete row" would delete a subtree.
+- **New**:
+  - The result gains `rowIds: readonly string[]`, the ids the action takes. Under `checkSubtree` with C not empty, these are the ids of C in tree order. Otherwise they are the ids of `rows`. `rows` stays view rows (under `checkSubtree`, the view rows of C), so the shape only grows.
+  - The source type gains optional `treeChecks`, `viewIndex`, `data` and `getRowId`. A caller that passes today's four fields still compiles, and without `treeChecks` the answer is today's.
+  - The emptiness test reads C (§1 "Is C empty?"), so the fallback to the ranges and the active row runs only when C is empty.
+  - The labels count `rowIds.length`, and the items call `duplicateRows(rowIds)` and `deleteRows(rowIds)`. The keyboard does the same (R10, R11).
+  - `useRowOperationTargets` also subscribes to `treeChecks` (§1 caches).
+  - A third-party plugin that keeps calling `deleteRowsAt(rows)` under `checkSubtree` acts on the shown part of C only. The JSDoc of `rows` says so and points to `rowIds`. This is open risk 7, not a Breaking row: the type and every call without `checkSubtree` stay as they are.
+- **Test**:
+  - `data-grid-context-menu/menu-tree-checks.test.tsx` "the Delete item of a checked closed parent with 3 children reads 'Delete rows' and deletes 4 rows".
+  - `store/row-operation-targets.test.ts` "rowIds of a checked closed parent hold its subtree; rows hold its view row".
+  - "with only a checked child under a closed mixed parent, rowOperationTargets returns the child and not the fallback row".
+  - "the menu re-renders when a decision under a closed parent changes".
+- **Core**: ~45 B (`rowIds`, the C test). The context-menu add-on grows by ~30 B.
+- **Breaking**: no. The result and the source type only grow.
 
 ## 4. Server contract
 
@@ -371,14 +447,44 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 - `maxSelectionIds` and `maxBoundIds` do not apply, because `parseSelection` refuses mode `tree`.
 
 ## 6. Breaking entries (rows on `breaking-changes-2-2*.mdx`, CHANGELOG `**Breaking:**`)
-- **B1 `selected-rows-tree-mode`**: `DataGridSelectedRows` gains mode `"tree"`. An exhaustive `switch` on `mode` fails to compile for every consumer, also without `checkSubtree`. Migration: handle `"tree"` with `parseTreeSelection`, or throw. `parseSelection` answers it with `unsupported`.
-- **B2 `duplicate-rows-closed-parent`**: `duplicateRows(ids)` now duplicates a row under a closed tree parent. Before, it skipped the row silently, unlike `deleteRows(ids)`.
-- Additive, no entry needed: `checkSubtree`; `ctx.parentId` on `duplicateRow` in a tree; `parseTreeSelection`; the label `tree.checkedRowsUnloaded`.
+- **B1 `selected-rows-tree-mode`**: `DataGridSelectedRows` (`store/selected-rows.ts:9-26`) gains mode `"tree"`, which has no `ids` and no `excludedIds`. Two kinds of consumer code stop compiling, also without `checkSubtree`:
+  - an exhaustive `switch` on `mode`;
+  - a two-way narrowing such as `mode === "ids" ? ids : excludedIds`. Today both modes carry both fields, so it compiles; with `"tree"` in the else branch, `excludedIds` does not exist there.
+
+  In-repo consumers to migrate in the same change:
+  - `registry/default/examples/data-grid-server-selection-demo.tsx:30-31`, `:36` (the two-way narrowing, which fails);
+  - `content/docs/(server)/rows-live-data/select-server-rows.mdx:48-50` (the same pattern in a code block) and its mode prose at `:81`;
+  - `content/docs/(reference)/contracts/server-rows-contract.mdx:239-241` (the same pattern);
+  - the mode lists in `content/docs/(build)/selection-shortcuts/checked-rows.mdx:128`, `content/docs/(reference)/types-hooks/store-hooks.mdx:105` and `content/docs/(server)/rows-live-data/query-selected-rows.mdx:64`.
+
+  `parse-selection.ts:70` reads `unknown` input, so it compiles as is, and R9 changes its answer for `"tree"` to `unsupported`. Migration: handle `"tree"` with `parseTreeSelection`, or throw.
+- **B2 `duplicate-rows-closed-parent`**: `duplicateRows(ids)` now duplicates a row under a closed tree parent. Before, it skipped the row silently, unlike `deleteRows(ids)`. This holds without `checkSubtree`. The change covers the four places in R11: `store/data-write.ts:1316-1319`, `:1330`, the async settle at `:719-726`, and `finishDuplicate` at `:624-625`. An async `duplicateRow` that settles after its source's parent closed now still lands. No in-repo caller passes such ids today: the keyboard and the menu pass view rows (`interaction/dispatch-grid-action.ts:377`, `data-grid-context-menu/menu-items.tsx:296`).
+- Additive, no entry needed: `checkSubtree`; `ctx.parentId` on `duplicateRow` in a tree; `parseTreeSelection`; the label `tree.checkedRowsUnloaded`; `rowIds` and the optional source fields on `rowOperationTargets` (R14).
 
 ## 7. Size (gzip estimates, not measured; measure on the post-fix-lane baseline)
-- **Core**: R1 25 + R2 40 + R3 30 + R5 50 + R6 15 + R7 40 + R10 40 + R11 60 + R13 50 + gestures (`check-actions.ts`) 90 + carry, rename and forget 40 + prop strip 15 ≈ **0.5 KB**. Design §0 assumed 0.25 KB, so this needs a place in the budget table (open risk 4).
-- **Tree slot** `store/tree-checks.ts`: ≈ 1.8 KB.
-- **Add-ons**: io 40 B, status bar 60 B, server-query 50 B, data-grid-server 400 B.
+- **Core**, in bytes:
+
+  | Part | Before the inspection | Now |
+  | --- | --- | --- |
+  | R1 | 25 | 25 |
+  | R2 (+ listener runs on `treeChecks`) | 40 | 50 |
+  | R3 | 30 | 30 |
+  | R5 | 50 | 50 |
+  | R6 hook | 15 | 15 |
+  | R7 (+ `null`-total announcement) | 40 | 60 |
+  | R10 | 40 | 40 |
+  | R11 (+ B2 by id in four places) | 60 | 90 |
+  | R13 marker | 50 | 50 |
+  | R14 `rowIds`, C emptiness test | 0 | 45 |
+  | Gestures in `check-actions.ts` (+ `selectRow`, `setSelection(null)`, drop shown checks, paging header) | 90 | 140 |
+  | Cache keys and emptiness tests (`hooks.ts`, the rowIds cache, the delete gate, `hidden-checked-rows.ts`, `use-grid-clipboard.ts`) | 0 | 35 |
+  | Carry, rename and forget | 40 | 40 |
+  | Prop strip | 15 | 15 |
+  | **Total** | **≈ 0.5 KB** | **≈ 0.65 KB (645 B)** |
+
+  Design §0 assumed 0.25 KB, so this needs a place in the budget table (open risk 4).
+- **Tree slot** `store/tree-checks.ts`: ≈ 2.1 KB. It was 1.8 KB before the `exact` freeze (+0.15), the full post-order walk (+0.1) and the server shown state (+0.05).
+- **Add-ons**: io 40 B, status bar 70 B (banner reads C), context menu 30 B, server-query 50 B, data-grid-server 420 B (`exactIds`).
 
 ## 8. Standing rules ("Every feature brief carries", AGENTS.md)
 - **Isolated callbacks**: `onBeforeDeleteRows`, `duplicateRow` and `getParentId` are already isolated and reported once per grid (`store/data-write.ts:547-550`, `parentIdOf` in `store/feature-slots.ts`). The cascade adds no new callback.
@@ -396,15 +502,17 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 - §13 "The status bar and select-all also keep counting view rows." Replaced by R6 and R7.
 - §13 tests "delete targets equal visible checked rows" and "select-all and counts unchanged". Replaced by the tests in R6, R7 and R10.
 - §13 "Breaking: no". Replaced by B1 and B2.
+- This spec's first draft (a17002b3): "Lazy and scroll sources: not applicable" and the `n/a` parity cells. Replaced by §4 "Window sources" and the eight-cell parity row. Its open risk 2 (server spec changes) is replaced by the pilot's filter rule (§1 "Spec changes"). Its header box without paging is kept; the paged header box follows the pilot's paging rule.
 - `.crew/rounds/decision-review.md` §6 (no cascade). Superseded by the user decision of 2026-11-30.
 
 ## 10. Open risks
 1. **Move: decided.** The user decision named move, but every move in a tree is refused (`store/data-write.ts:735-742`; the tree branch at `:739-741`). The pilot decided on 2026-12-02 that move stays refused (R12). Tree move (reparenting) would be its own item.
 2. **Server spec changes: decided.** The filter rule (§1 "Spec changes") replaces the two mitigation options. A server spec change ends `all` and freezes checks into `exact` decisions, so it never widens a check. Cost: after a spec change, a frozen parent's children that load later show unchecked, and a frozen parent shows mixed once a loaded child shows unchecked. Held rows that a later filter hides stay checked in both modes: the client remembers them, and the server keeps them through `exactIds`.
 3. **Desync between the rule and `selection.rows`.** Every writer of the row channel must go through the rule, or the derived channel drifts from C. The writers are the rows of the §1 gesture table. Mitigation: a sweep test that runs each row of that table under `checkSubtree` and asserts that the derived channel equals the view rows of C.
-4. **Budget.** The core seam is ≈ 0.75 KB (§7), against the 1,000 B headroom that other items also claim. Cutting R6 stats and the R5 server refusal saves only ≈ 70 B. The standing budget rule decides.
-
+4. **Budget.** The core seam is ≈ 0.65 KB (§7), against the 1,000 B headroom that other items also claim. Cutting R6 stats and the R5 server refusal saves only ≈ 70 B. The standing budget rule decides. The extra post-order walk (§1 "State and bounds") is a perf cost, not a byte cost: measure it on a 100,000-row tree.
 5. **`selectAllMatching` past the cap has no fitting reason.** Under a client filter it writes decisions, and past the cap it changes nothing. It returns `{ ok: false, reason: "disabled" }`, because a new reason in `SelectAllMatchingResult` (`store/action-types.ts:8`) would break an exhaustive `switch` (a third Breaking row). The pilot may choose the new reason instead.
+6. **Orphans that `onBeforeDeleteRows` does not count.** Deleting a checked parent turns its filter-hidden children with `unchecked` decisions into roots (R10), and the payload does not report them. Chosen: a known risk, documented on the docs page, with a guard test. The alternative is an additive payload field (for example `orphanCount`, ~20 B core) with its own failing-first test.
+7. **Third-party `rowOperationTargets` callers.** A plugin that passes `rows` to `deleteRowsAt` acts on the shown part of C only under `checkSubtree` (R14). The opt-in prop and the `rows` JSDoc are the only guards.
 
 Further risks:
 
