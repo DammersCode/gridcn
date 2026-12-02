@@ -28,7 +28,7 @@ aliases: ["localization", "translation keys", "ui text"]
 
 The default labels format every number with the `locale` prop, such as the counts in the status bar. A label that you override formats its own numbers.
 
-`labels.lookup`, `labels.multiSelect`, and `labels.dateTime` set the strings of every lookup, `multiSelect`, or `dateTime` column of the grid. The `options.labels` of one column wins over them, and the counts read in the grid `locale` ([lookup cell](/docs/cell-types/lookup-cell), [multi-select column](/docs/cell-types/multi-select-cell), [date-time cell](/docs/cell-types/date-time-cell)). The comments popover takes `labels.comments` of the grid and `labels` on `useDataGridComments`.
+`labels.lookup`, `labels.multiSelect`, and `labels.dateTime` set the strings of every lookup, `multiSelect`, or `dateTime` column of the grid. The `options.labels` of one column wins over them, and the lookup missing-character count and the multi-select checked count read in the grid `locale` ([lookup cell](/docs/cell-types/lookup-cell), [multi-select column](/docs/cell-types/multi-select-cell), [date-time cell](/docs/cell-types/date-time-cell)). The comments popover takes `labels.comments` of the grid and `labels` on `useDataGridComments`.
 
 A label is a string or a function. A function label receives the values that its text needs, such as a count or a page number, and returns the string. The type of each field names its arguments:
 

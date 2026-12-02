@@ -580,7 +580,7 @@ export type DataGridMultiSelectLabels = {
   noResults: string;
   /** Receives the number of checked values. */
   selectedCount: (count: number) => string;
-  /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. */
+  /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. Autosize reserves the width of the column's own `moreCount`. */
   moreCount: (count: number) => string;
 };
 

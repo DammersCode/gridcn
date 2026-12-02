@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
+import { useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS, ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { chipTextsOf, choiceOf, DEFAULT_LABELS, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
 import { countFittingChips, measureChips, observeSize, predictFit, rememberMeasures, sizeOf, type Fit } from "./multi-select-chip-fit";
@@ -20,8 +21,9 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   // false in the server render and in hydration, which must not read the cache of this browser
   const hydrated = useSyncExternalStore(subscribeNothing, onClient, onServer);
   const [fontsReady, setFontsReady] = useState(false);
-  const moreCount = options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount;
-  const texts = chipTextsOf(values, options);
+  const gridMoreCount = useOptionalDataGridLabels()?.multiSelect?.moreCount;
+  const moreCount = options?.labels?.moreCount ?? gridMoreCount ?? DEFAULT_LABELS.moreCount;
+  const texts = chipTextsOf(values, options, moreCount);
   const widest = texts.more;
   const key = JSON.stringify([fontsReady, texts.total, texts.labels, widest]);
   // a mounting cell computes its count from known widths and only checks that its box is the one of its column
