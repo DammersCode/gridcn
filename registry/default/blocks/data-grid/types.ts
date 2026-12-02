@@ -674,7 +674,7 @@ export interface GridCellTypes {
       decimals?: number | undefined;
       /** Locale format of the shown value (currency, percent, compact); `toText`, copy, and export write the raw value. The grid reads one object once: pass a new object to change the format, never mutate it. */
       format?: Intl.NumberFormatOptions | undefined;
-      /** Language of `format`; alone it implies `format: {}` (digits grouped by it). Pasted and imported text reads in its group and decimal symbols first; the editor reads the plain number first. Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
+      /** Language of `format`; alone it implies `format: {}` (digits grouped by it). Pasted and imported text reads in its group and decimal symbols first; the editor reads the plain number first. Default: the grid `locale` where `format` is set, else `"en-US"`; an explicit default keeps SSR and client HTML identical. */
       locale?: string | undefined;
       /** The editor shows and reads the value in percent units: 0.25 edits as 25, and a typed 25 stores 0.25. `step` counts percentage points. Paste, fill, import, and copy keep the stored units. Use it with `format: { style: "percent" }`. Default `false`. */
       editAsPercent?: boolean | undefined;
@@ -703,7 +703,7 @@ export interface GridCellTypes {
   };
   date: {
     value: string | null;
-    /** `locale` sets the language of `displayFormat`; alone it implies `displayFormat: { dateStyle: "medium" }`. Default `"en-US"` — an explicit default keeps SSR and client HTML identical. */
+    /** `locale` sets the language of `displayFormat`; alone it implies `displayFormat: { dateStyle: "medium" }`. Default: the grid `locale` where `displayFormat` is set, else `"en-US"`; an explicit default keeps SSR and client HTML identical. */
     options: {
       /** The first day the cell accepts, as `yyyy-mm-dd`; `max`, the last one, has the same form. */
       min?: string | undefined;
