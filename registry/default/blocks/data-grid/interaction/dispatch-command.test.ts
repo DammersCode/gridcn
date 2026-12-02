@@ -81,7 +81,7 @@ describe("dispatchGridAction custom-command tier", () => {
     expect(ctx.row).toBeUndefined();
   });
 
-  it("when: false ignores the key — no run, no preventDefault", () => {
+  it("when: false on a command with no built-in leaves the key alone — no run, no preventDefault", () => {
     const run = vi.fn();
     const { preventDefault } = dispatch({
       action: "saveAll",
@@ -89,6 +89,14 @@ describe("dispatchGridAction custom-command tier", () => {
     });
     expect(run).not.toHaveBeenCalled();
     expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("when: false on a command named after a built-in runs the built-in", () => {
+    const run = vi.fn();
+    const { actions, preventDefault } = dispatch({ action: "selectAll", commands: { selectAll: { run, when: () => false } } });
+    expect(run).not.toHaveBeenCalled();
+    expect(actions.selectAll).toHaveBeenCalledTimes(1);
+    expect(preventDefault).toHaveBeenCalledTimes(1);
   });
 
   it("a command named after a built-in action shadows the built-in", () => {

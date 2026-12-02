@@ -34,7 +34,7 @@ Each command has the `GridCommand` shape. [Shortcut remapping](/docs/selection-s
 - `row` is the data row of the active cell. On a row that scroll mode has not loaded yet, it is `undefined`, and `cell` holds a placeholder row id that `api` cannot resolve.
 - `readOnly` is the effective read-only flag of the grid.
 
-When `when` returns `false`, the grid ignores the key. It does not call `preventDefault`, and it does not call `run`.
+When `when` returns `false`, the command does not apply, and the grid does not call `run`. The key goes to the next action bound to it. Without one, the grid does not call `preventDefault`, so the browser runs its own action.
 
 The `scope` member sets the dispatch time of a command. With `"grid"`, the default, it dispatches while no edit session is open. With `"editing"`, it dispatches while a session is open. With `"always"`, it dispatches in both cases.
 

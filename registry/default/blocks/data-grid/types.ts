@@ -617,7 +617,7 @@ export type GridCommandCtx<TData = unknown> = {
 export type GridCommand<TData = unknown> = {
   /** Runs the command when a bound key fires. */
   run(ctx: GridCommandCtx<TData>): void;
-  /** Gate: return `false` to ignore the key entirely (no `preventDefault`, no `run`). */
+  /** Gate: return `false` and the command does not apply. The key runs the built-in action of the same name or the next action bound to it; without one, the grid calls no `preventDefault` and no `run`. */
   when?: Method<(ctx: GridCommandCtx<TData>) => boolean> | undefined;
   /**
    * When the command dispatches: `"grid"` (default) while no edit session is open; `"editing"`

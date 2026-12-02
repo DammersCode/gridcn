@@ -918,7 +918,7 @@ describe("fill plugin commands (mod+D / mod+R)", () => {
     expect(data()[0]!.name).toBe(fillRows[0]!.name);
   });
 
-  it("a read-only grid lets the key through (no command, no preventDefault) and writes nothing", () => {
+  it("a read-only grid keeps the key from the browser and writes nothing", () => {
     render(<FillGrid readOnly />);
     const actions = store!.getState().actions;
     act(() => {
@@ -926,7 +926,7 @@ describe("fill plugin commands (mod+D / mod+R)", () => {
       actions.extendToAt({ col: 0, row: 1 });
     });
     const preventDefault = dispatch("fillDown");
-    expect(preventDefault).not.toHaveBeenCalled();
+    expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(data()[1]!.name).toBe(fillRows[1]!.name);
   });
 

@@ -327,14 +327,12 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       },
       commands: {
         undo: {
-          when: (ctx) => !ctx.readOnly,
           run: (ctx) => {
             apiRef.current = ctx.api;
             undo();
           },
         },
         redo: {
-          when: (ctx) => !ctx.readOnly,
           run: (ctx) => {
             apiRef.current = ctx.api;
             redo();

@@ -212,7 +212,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const shadowed = Object.keys(props.commands).filter((name) => (BUILTIN_ACTIONS as readonly string[]).includes(name));
         if (shadowed.length > 0) {
           memory.warnedCommandShadow = true;
-          warnDev(`commands shadows built-in action(s) ${shadowed.join(", ")}; the command wins and the built-in no longer dispatches`);
+          warnDev(`commands shadows built-in action(s) ${shadowed.join(", ")}; the command wins, and the built-in runs only where its when returns false`);
         }
       }
       // An entry-equal `plugins` re-render (an inline array with stable members) keeps

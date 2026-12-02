@@ -10,11 +10,13 @@ import { isForeignEvent } from "./portaled-events";
 import { gridAttrSelector } from "../data-attributes";
 import { stepColumn } from "../store/group-positions";
 import { isComposingKey } from "./is-composing-key";
-import { dispatchGridAction } from "./dispatch-grid-action";
+import { commandCtxOf, dispatchGridAction } from "./dispatch-grid-action";
+import { BUILTIN_ACTIONS } from "../keyboard/default-keymap";
 import type { InteractionLayout } from "./pointer-geometry";
 import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnEnter, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
+const BUILTIN: ReadonlySet<GridAction> = new Set(BUILTIN_ACTIONS);
 
 /** A Tab bound to a move at the first or last column leaves the grid, so a remapped Tab never traps the keyboard. */
 function leavesGridOnTab(action: GridAction, key: string, state: DataGridStoreState): boolean {
@@ -94,7 +96,16 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           headerColumnId: target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"],
           pendingFrameRef: pendingActionFrameRef,
           layout: layoutRef.current,
+          whenAsked: !BUILTIN.has(action),
         });
+
+      // A custom command whose `when` declines releases its key to the next binding; a shadowed built-in falls through in dispatch.
+      const declined = new Set<GridAction>();
+      const match = (include: (action: GridAction) => boolean): GridAction | null => {
+        let action: GridAction | null;
+        while ((action = matchKeymap(keymapEvent, keymap, isMacRef.current, (a) => !declined.has(a) && include(a))) !== null && !BUILTIN.has(action) && state.commands?.[action]?.when?.(commandCtxOf(storeApi)) === false) declined.add(action);
+        return action;
+      };
 
       const cell = target?.closest<HTMLElement>('[role="gridcell"]');
       const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -124,7 +135,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       if (editing || fromEditorInput) {
         const commands = state.commands;
         if (editing && commands) {
-          const action = matchKeymap(keymapEvent, keymap, isMacRef.current, (a) => {
+          const action = match((a) => {
             const scope = commands[a]?.scope;
             return scope === "editing" || scope === "always";
           });
@@ -138,7 +149,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a, keymapEvent.key)) && commands?.[a]?.scope !== "editing";
       // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
       const matched =
-        matchKeymap(keymapEvent, keymap, isMacRef.current, offered) ??
+        match(offered) ??
         (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
       const detailOnEnter = matched === "edit" && keymapEvent.key === "Enter" && keymap.toggleDetail?.length && offersDetailOnEnter(state);
       const action = detailOnEnter ? "toggleDetail" : matched;

@@ -43,7 +43,7 @@ The modifiers of the key event must equal the modifiers of the binding. The exce
 
 ## Custom commands
 
-A `keymap` name runs the entry of the same name in `commands`. An entry named like a built-in action replaces the built-in, and development mode warns about it.
+A `keymap` name runs the entry of the same name in `commands`. An entry named like a built-in action replaces the built-in, except where its `when` returns `false`. Development mode warns about it.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/types.ts" name="GridCommand" />
 

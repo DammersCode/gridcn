@@ -163,7 +163,7 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 }
 ```
 
-`keys` are the default keys of the command. An entry for the command name in the `keymap` prop replaces them, and an empty list unbinds the command. `run` receives a `GridCommandCtx` with `api`, `cell`, `viewRowIndex`, `viewColumnIndex`, `row`, and `readOnly`. The grid calls `preventDefault` before `run`, so `mod+s` opens no browser save dialog. When `when` returns `false`, the grid ignores the key and the browser runs its own action. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#custom-commands) lists every field of `GridCommand` and `GridCommandCtx`.
+`keys` are the default keys of the command. An entry for the command name in the `keymap` prop replaces them, and an empty list unbinds the command. `run` receives a `GridCommandCtx` with `api`, `cell`, `viewRowIndex`, `viewColumnIndex`, `row`, and `readOnly`. The grid calls `preventDefault` before `run`, so `mod+s` opens no browser save dialog. When `when` returns `false`, the key runs the built-in action of the same name or the next bound action. Without one, the browser runs its own action. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#custom-commands) lists every field of `GridCommand` and `GridCommandCtx`.
 
 On a hole of a scroll-mode grid, `cell` is a placeholder ref that `api` cannot resolve.
 
@@ -171,7 +171,7 @@ On a hole of a scroll-mode grid, `cell` is a placeholder ref that `api` cannot r
 
 Three more rules apply:
 
-- A name that shadows a built-in action wins over it. Development mode warns once. The names of the [add-on actions](/docs/plugins/plugin-commands-shortcuts#add-on-actions) are no built-in actions, so they do not warn.
+- A name that shadows a built-in action wins over it, except where its `when` returns `false`. Development mode warns once. The names of the [add-on actions](/docs/plugins/plugin-commands-shortcuts#add-on-actions) are no built-in actions, so they do not warn.
 - A bound name with neither a built-in handler nor a `commands` entry does nothing. Development mode warns once.
 - A key bound to two or more actions follows the tie rules in [Remapping](#remapping).
 
