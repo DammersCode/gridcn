@@ -56,6 +56,12 @@ An event belongs to the outer grid only in two cases. Its nearest grid root must
 |---|---|---|---|
 | <span id="views-group-gate" />A saved view with `groupBy` | A view groups any grid | A view groups only a grid with `groupBy`, `defaultGroupBy`, or `onGroupByChange` | Pass `defaultGroupBy={[]}` to let views group the grid. A grid that skips the `groupBy` of a view warns once in development. |
 
+## Undo and redo [#undo-redo]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="state-spread-join" />An `onDataChange` or `plugins` prop after the `useDataGridState` spread | Replaces the prop of the hook, so `grid.data` keeps the old rows, or undo stops | Joins the prop of the hook. The hook handler runs first, and the plugins of the hook stay first. | You can drop a call of `grid.onDataChange` from your handler. A handler that held back that call to refuse or confirm a change does not stop the write. Refuse the change in a gate such as `validate` or `processPaste`, or keep the rows in your own `useState` with `useDataGridHistory`. |
+
 ## Default keys [#default-keys]
 
 | Change | 2.1 | 2.2 | What to change |
