@@ -378,8 +378,8 @@ export type DataGridSyncProps<TData = unknown> = {
   filterState?: FilterNode[] | undefined;
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */
   filterJoin?: FilterJoinOperator | undefined;
-  /** Seeds the top-level join ONCE at store creation. Default: `"and"`. */
-  defaultFilterJoin?: FilterJoinOperator | undefined;
+  /** Seeds the top-level join ONCE at store creation; see `defaultSortState`, also for the function form. Default: `"and"`. */
+  defaultFilterJoin?: FilterJoinOperator | (() => FilterJoinOperator | null | undefined) | undefined;
   /** Fires after the user (or `actions.setFilterJoin`) changes the top-level join: uncontrolled, after the grid writes it; controlled, with the next join. */
   onFilterJoinChange?: ((next: FilterJoinOperator) => void) | undefined;
   /**
