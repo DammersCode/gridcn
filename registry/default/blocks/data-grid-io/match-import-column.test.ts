@@ -18,6 +18,23 @@ describe("matchImportColumns", () => {
     expect(matchImportColumns(["NAME", "email", "AgE"], makeColumns())).toEqual(["name", "email", "age"]);
   });
 
+  it("falls back to a match that ignores spaces, underscores, and hyphens", () => {
+    const columns: ImportTargetColumn[] = [
+      { id: "firstName", header: "First name" },
+      { id: "zip", header: "ZIP code" },
+    ];
+    expect(matchImportColumns(["first_name", "zip-code"], columns)).toEqual(["firstName", "zip"]);
+    expect(matchImportColumns(["FirstName"], columns)).toEqual(["firstName"]);
+  });
+
+  it("prefers an exact match over the loose one", () => {
+    const columns: ImportTargetColumn[] = [
+      { id: "a", header: "first name" },
+      { id: "b", header: "first_name" },
+    ];
+    expect(matchImportColumns(["first_name"], columns)).toEqual(["b"]);
+  });
+
   it("prefers headerText over the ReactNode/string header when both could match", () => {
     // "Email" only matches via headerText, not the (overridden) `header` field.
     expect(matchImportColumns(["Email"], makeColumns())).toEqual(["email"]);
