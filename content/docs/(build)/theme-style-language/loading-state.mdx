@@ -162,6 +162,16 @@ export function OrdersGrid({
 }
 ```
 
+## Content Security Policy [#csp]
+
+The loading bar and the cell flash put their keyframes in inline `<style>` elements. A page whose `style-src` allows neither `unsafe-inline` nor a nonce blocks them. The loading bar then shows at once as a static bar, and the cell flash does not play. Add the keyframes to your global CSS to restore both:
+
+```css
+@keyframes grid-loading-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@keyframes grid-loading-show { from { opacity: 0; } }
+@keyframes grid-cell-flash { 0% { background-color: color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent)); } }
+```
+
 ## Server mode
 
 The hooks for server rows return `loading`, `error`, and `onRetry` in `gridProps`. Spread `gridProps` on `DataGrid` and the states work with no more code. In the split form, spread `providerProps` on `DataGridProvider` and `rootProps` on `DataGridRoot`. `loading` is true while a request of the current spec runs. `error` holds the failure of that request, and `onRetry` repeats it.

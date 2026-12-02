@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Documented the loading bar and cell flash under a Content Security Policy without inline styles: their keyframes sit in inline `<style>` elements, and the loading-state page now gives the CSS to add to a global stylesheet.
 - Fixed `error={false}`, such as `error={query.isError}` while the query has no error: it showed the error state. A `false` value now means no error, as `undefined` and `null` do.
 - Fixed a `density` string that is not a preset, such as one read from storage: the row and header height became `undefined` and broke the layout. It takes the default heights.
 - **Breaking:** removed `labels.contextMenu.deleteRow` and `duplicateRow`. The context menu never read them; it reads `deleteRows(count)` and `duplicateRows(count)`. The German sample of the labels guide set `deleteRow` and changed nothing, and now sets `deleteRows`.
