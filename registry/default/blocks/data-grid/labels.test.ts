@@ -103,7 +103,7 @@ describe("label layers", () => {
     expect(DEFAULT_LABELS.views.limit).toContain(String(MAX_VIEWS));
   });
 
-  it("the open-limit announcement fits a toggle and an expandToDepth call", () => {
+  it("the open-limit announcement fits a group, a tree parent, and a detail row", () => {
     expect(DEFAULT_LABELS.grouping.tooManyOpen).toBe("Too many rows to open.");
   });
 });
