@@ -92,7 +92,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       const s = storeApi.getState();
       // an open host edit owns the session: both keys stay with the content, and the edit and focus stay put
       if (s.editing) return;
-      const keymapEvent = { key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey, altGraph: event.getModifierState("AltGraph") };
+      const keymapEvent = { key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey, altGraph: event.getModifierState("AltGraph"), code: event.code };
       const action = matchKeymap(keymapEvent, s.keymap, isMacPlatform(), (a) => (a === "toggleDetail" || a === "cancel") && s.commands?.[a]?.scope !== "editing");
       if (action === null) return;
       // a nested grid owns its Escape (it cancels its own edit or selection) and every key of its open editor

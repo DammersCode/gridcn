@@ -28,15 +28,15 @@ function isWired(action: string, commands: Record<string, GridCommand> | null, f
 }
 
 /** One always-on native clipboard shortcut not covered by the keymap (copy/cut/paste are native browser events, see use-grid-clipboard.ts); labels come from `labels.keybindings.native*` (i18n). */
-function nativeClipboardBindings(labels: DataGridLabels): { label: string; binding: string }[] {
+function nativeClipboardBindings(labels: DataGridLabels): { id: string; label: string; binding: string }[] {
   return [
-    { label: labels.keybindings.nativeCopy, binding: "mod+c" },
-    { label: labels.keybindings.nativeCut, binding: "mod+x" },
-    { label: labels.keybindings.nativePaste, binding: "mod+v" },
+    { id: "nativeCopy", label: labels.keybindings.nativeCopy, binding: "mod+c" },
+    { id: "nativeCut", label: labels.keybindings.nativeCut, binding: "mod+x" },
+    { id: "nativePaste", label: labels.keybindings.nativePaste, binding: "mod+v" },
   ];
 }
 
-/** A dialog row: either a keymap-driven `GridAction` (key = action name) or a native binding (key = its label). */
+/** A dialog row: either a keymap-driven `GridAction` (key = action name) or a native binding (key = its id). */
 type KeymapRow = { key: string; label: string; bindings: string[] };
 
 /** Every bound action in `keymap` plus the native clipboard bindings, grouped by category in {@link KEYBINDING_CATEGORIES} order; categories with no rows are omitted. Custom commands (`commands`) override a row's label and category. */
@@ -58,8 +58,8 @@ function groupKeymap(keymap: Keymap, labels: DataGridLabels, commands: Record<st
     });
   }
   // native clipboard events (copy/cut/paste) aren't GridActions/keymap entries — see use-grid-clipboard.ts
-  for (const { label, binding } of nativeClipboardBindings(labels)) {
-    pushRow("clipboardFill", { key: label, label, bindings: [binding] });
+  for (const { id, label, binding } of nativeClipboardBindings(labels)) {
+    pushRow("clipboardFill", { key: id, label, bindings: [binding] });
   }
 
   return KEYBINDING_CATEGORIES.map((category) => ({ category, rows: byCategory.get(category) ?? [] })).filter(

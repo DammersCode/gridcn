@@ -6,7 +6,7 @@ import { gridAttrSelector } from "../data-attributes";
 import { wasPortaledPointerDown } from "./portaled-events";
 import { hasCellSelection } from "./dispatch-grid-action";
 
-const KEEP_RANGE_SURFACES = (["cellEditor", "headerFilterPopup", "headerMenuPopup", "findReplacePanel", "commentsPopup", "contextMenu"] as const).map((name) => gridAttrSelector(name)).join(", ");
+const KEEP_RANGE_SURFACES = (["cellEditor", "headerFilterPopup", "headerMenuPopup", "findReplacePanel", "commentsPopup", "contextMenu", "keepSelection"] as const).map((name) => gridAttrSelector(name)).join(", ");
 
 export function useClickOutsideClear(scrollRef: RefObject<HTMLElement | null>): void {
   const actions = useDataGridActions();

@@ -58,7 +58,7 @@ describe("DataGridKeybindingsDialog", () => {
 
   it("lists the native copy, cut, and paste rows in the clipboard group and no keymap action there", () => {
     const actions = listedActions();
-    expect(actions).toEqual(expect.arrayContaining(["Copy", "Cut", "Paste"]));
+    expect(actions).toEqual(expect.arrayContaining(["nativeCopy", "nativeCut", "nativePaste"]));
     const clipboardActions = Object.entries(ACTION_CATEGORY).filter(([, category]) => category === "clipboardFill").map(([action]) => action);
     expect(clipboardActions.sort()).toEqual(["fillDown", "fillRight"]);
     for (const action of clipboardActions) expect(actions).not.toContain(action);

@@ -94,6 +94,8 @@ export const GRID_ATTR = {
   cellEditor: "data-grid-cell-editor",
   /** root.tsx: present (`""`) on the grid root once its first commit settled; cells mounted before that never take focus. */
   settled: "data-grid-settled",
+  /** Consumer marker: a press inside an element carrying it keeps the cell range, so an outside toolbar button can read `getSelection()`. */
+  keepSelection: "data-grid-keep-selection",
   /** search.tsx, find-replace-panel.tsx: a control group whose focus survives the active cell moving (match stepping). */
   keepFocus: "data-grid-keep-focus",
   /** overlays.tsx: the selection-range overlay(s). */

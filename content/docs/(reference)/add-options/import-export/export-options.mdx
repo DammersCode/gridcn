@@ -50,6 +50,7 @@ export function ExportSelectionButton() {
   const { exportGrid } = useDataGridExport();
   return (
     <button
+      data-grid-keep-selection=""
       onClick={() =>
         exportGrid({
           format: "csv",
@@ -67,7 +68,7 @@ export function ExportSelectionButton() {
 }
 ```
 
-Render the button inside `DataGridProvider`.
+Render the button inside `DataGridProvider`. A press outside the grid clears the cell range before the click handler runs. The `data-grid-keep-selection` attribute on the button keeps it, so that `scope: "selection"` still sees a cell range.
 
 ## ExportGridOptions [#exportgridoptions]
 
