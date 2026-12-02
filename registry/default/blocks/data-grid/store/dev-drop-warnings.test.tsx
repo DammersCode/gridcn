@@ -62,4 +62,12 @@ describe("dev warnings for dropped group, pivot, and filter input", () => {
     make({ filterState: [deep] });
     expect(warnings().some((m) => m.includes("filter group") && m.includes("flatten"))).toBe(true);
   });
+  it("reads a null-prototype id without throwing and warns once for each grid", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const odd = [Object.create(null) as string, "regoin"];
+    expect(() => make({ groupBy: odd })).not.toThrow();
+    make({ groupBy: ["other"] });
+    make({ groupBy: odd });
+    expect(warnings().filter((m) => m.includes("groupBy drops"))).toHaveLength(3);
+  });
 });

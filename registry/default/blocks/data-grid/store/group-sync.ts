@@ -1,11 +1,9 @@
 import type { ExpandedState, PivotSpec } from "../group-types";
-import { createWarnOnce } from "../is-dev";
 import { plainSeed } from "./function-seed";
 import { NO_GROUPS, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps } from "./types";
 
 const MAX_ECHOES = 32;
-const warnPageOnce = createWarnOnce();
 
 export const EXPANDED_CUT_MESSAGE = "expanded holds more than 10,000 group ids, so the grid keeps the first 10,000";
 
@@ -29,14 +27,14 @@ export function requestedGroupByOf(s: Pick<DataGridStoreState, "groupBy" | "requ
 }
 
 /** The pivot column of an untrusted spec: its first id when that is a string, else none. */
-export function normalizePivot(spec: PivotSpec | undefined): readonly string[] {
+export function normalizePivot(spec: PivotSpec | undefined, warn?: (key: string, message: string) => void): readonly string[] {
   const id: unknown = Array.isArray(spec?.columnIds) ? spec.columnIds[0] : undefined;
-  if (Array.isArray(spec?.columnIds) && spec.columnIds.length > 1) warnPageOnce("pivot ids", "pivot reads only the first column id of columnIds: pass one id");
+  if (process.env.NODE_ENV !== "production" && warn && Array.isArray(spec?.columnIds) && spec.columnIds.length > 1) warn("pivot ids", "pivot reads only the first column id of columnIds: pass one id");
   return typeof id === "string" ? [id] : NO_GROUPS;
 }
 
 /** The pivot column after a sync, with the echo and equality rules of {@link syncGroupState}. */
-export function syncPivotState(current: readonly string[], prop: PivotSpec | undefined, memory: GroupSyncMemory): readonly string[] {
+export function syncPivotState(current: readonly string[], prop: PivotSpec | undefined, memory: GroupSyncMemory, warn?: (key: string, message: string) => void): readonly string[] {
   let next = current;
   if (prop === undefined) memory.pivotEcho.length = 0;
   else if (prop !== memory.pivotProp) {
@@ -44,7 +42,7 @@ export function syncPivotState(current: readonly string[], prop: PivotSpec | und
     if (echoed !== -1) memory.pivotEcho.splice(0, echoed + 1);
     else {
       memory.pivotEcho.length = 0;
-      const given = normalizePivot(prop);
+      const given = normalizePivot(prop, warn);
       if (!sameGroupBy(given, current)) next = given;
     }
   }
@@ -59,9 +57,9 @@ export function rememberEmitted<T>(queue: T[], value: T): void {
 }
 
 /** The first group columns: the prop, else the seed, normalized. */
-export function initialGroupBy(init: Pick<InternalSyncProps, "groupBy" | "defaultGroupBy">, columns: readonly AnyColumnDef[]): readonly string[] {
+export function initialGroupBy(init: Pick<InternalSyncProps, "groupBy" | "defaultGroupBy">, columns: readonly AnyColumnDef[], warn?: (key: string, message: string) => void): readonly string[] {
   const seed = typeof init.defaultGroupBy === "function" ? undefined : init.defaultGroupBy;
-  return normalizeGroupBy(init.groupBy ?? seed, columns);
+  return normalizeGroupBy(init.groupBy ?? seed, columns, warn);
 }
 
 export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded">, onCut: () => void): ExpandedState {
@@ -79,6 +77,7 @@ export function syncGroupState(
   columns: readonly AnyColumnDef[],
   memory: GroupSyncMemory,
   onCut: () => void,
+  warn?: (key: string, message: string) => void,
 ): GroupSyncInputsResult {
   let groupBy = s.groupBy;
   let requestedGroupBy = s.requestedGroupBy;
@@ -89,7 +88,7 @@ export function syncGroupState(
     if (echoed !== -1) memory.groupByEcho.splice(0, echoed + 1);
     else {
       memory.groupByEcho.length = 0;
-      const next = normalizeGroupBy(props.groupBy, columns);
+      const next = normalizeGroupBy(props.groupBy, columns, warn);
       if (!sameGroupBy(next, groupBy)) groupBy = next;
     }
   }
