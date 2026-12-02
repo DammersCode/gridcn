@@ -629,7 +629,7 @@ export const OMITTED = [
   { file: `${B}/data-grid/sort-filter/sort-collator.ts`, line: "console.warn(message);", reason: "forwards the sortLocale messages that the rows above quote" },
   { file: `${B}/data-grid/keyboard/key-syntax.ts`, line: "issues.push(", reason: "builds the <issues> part of the keymap binding warning" },
   { file: `${B}/data-grid-pagination/use-data-grid-server-pager.ts`, line: 'callIsolated("onPageChange threw:"', reason: "prints the onPageChange threw text that the setup warnings quote" },
-  { file: `${B}/data-grid-find-replace/use-find-result-walk.ts`, line: 'callIsolated("onPageChange threw:"', reason: "prints the onPageChange threw text that the setup warnings quote" },
+  { file: `${B}/data-grid-find-replace/use-find-result-walk.ts`, line: 'reportCallbackError("onPageChange threw:"', reason: "prints the onPageChange threw text that the setup warnings quote" },
   { file: `${B}/data-grid-server-query-supabase/create-supabase-grid-query.ts`, line: "throw new Error(`Supabase request failed: ${toSafeText(", reason: "forwards the error message of the Supabase client" },
   { file: `${B}/data-grid-server-query/column-map.ts`, line: "throw new Error(`defineColumnMap: column \"${id}\" ${message}`", reason: "the prefix of every defineColumnMap column message" },
   { file: `${B}/data-grid-server-query/handle-grid-request.ts`, line: "return await fail(4", reason: "answers the status and code that the Errors table of the Query layer reference lists" },
