@@ -155,9 +155,7 @@ export type DataGridContextMenuLabels = {
   fillRight: string;
   insertRowAbove: string;
   insertRowBelow: string;
-  duplicateRow: string;
   duplicateRows: (count: number) => string;
-  deleteRow: string;
   deleteRows: (count: number) => string;
   sortAsc: string;
   sortDesc: string;

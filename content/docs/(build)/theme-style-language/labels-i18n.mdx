@@ -69,6 +69,7 @@ function ClearFiltersButton() {
 ## Coverage by group
 
 `DataGridLabels` groups strings by the surface that owns them.
+
 | Group | Covers | Owner |
 | --- | --- | --- |
 | `toolbar` | search, filter menu, header filter, columns menu | `data-grid-toolbar` |
@@ -94,8 +95,6 @@ function ClearFiltersButton() {
 `statusBar.allSelected` and `statusBar.selectAllMatching` receive `null` for an unknown result size.
 
 `keybindings.actions` maps an action to its name. The defaults name the built-in actions. A custom action from `commands` that the map leaves out gets a name made from its own id.
->>>
-
 
 ## Full German example
 
@@ -119,7 +118,7 @@ const de: DeepPartialLabels = {
     copy: "Kopieren",
     paste: "Einfügen",
     duplicateRows: (n) => (n > 1 ? "Zeilen duplizieren" : "Zeile duplizieren"),
-    deleteRow: "Zeile löschen",
+    deleteRows: (n) => (n > 1 ? "Zeilen löschen" : "Zeile löschen"),
     pinStart: "Am Anfang anheften",
     pinEnd: "Am Ende anheften",
     autosize: "Spaltenbreite anpassen",

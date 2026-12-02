@@ -85,6 +85,7 @@ Text reads in the column locale, a paste tiles on both axes, and CSV keeps formu
 | <span id="unreadable-text-message" />The `onValidationError` message of a pasted or filled cell that `fromText` refuses | `The text could not be parsed` | `labels.grid.editorTextRejected` | Compare with that label. |
 | <span id="paste-tiling" />A paste into a range that is a whole multiple of the block in height and width | Only one row repeats down | The block repeats down and across | Select one cell to paste the block once. |
 | <span id="csv-formula-guard" />A CSV cell that starts with `'` before formula-like text | Import keeps the `'` | Import drops one `'`. Export also guards LF and full-width leads, and quotes `;` and TAB | Write the `'` twice to keep it in a file from another tool. |
+| <span id="dead-row-labels" />`labels.contextMenu.deleteRow` and `duplicateRow` | Declared, and never read | Removed | Set `deleteRows` and `duplicateRows`, which take the row count. |
 
 ## Related
 
