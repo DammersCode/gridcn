@@ -113,22 +113,18 @@ export function useDataGridState<TData>(
   // the config phase keys its sync on array identity, so equal entries keep the last array
   const plugins = useStableEntries([...extraPlugins, historyPlugin]);
 
-  registerServerWiring(data, { props: { onDataChange, plugins }, wrapSave: keepSave });
-
-  return {
-    data,
-    getRowId: gridGetRowId,
-    onDataChange,
-    plugins,
-    history: {
-      canUndo: history.canUndo,
-      canRedo: history.canRedo,
-      historySize: history.historySize,
-      undo: history.undo,
-      redo: history.redo,
-      clear: history.clear,
-      record: history.record,
-      rollback: history.rollback,
-    },
+  const historyApi = {
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    historySize: history.historySize,
+    undo: history.undo,
+    redo: history.redo,
+    clear: history.clear,
+    record: history.record,
+    rollback: history.rollback,
   };
+  // `history` marks a spread, so a grid that gets only `data` joins nothing
+  registerServerWiring(data, { props: { onDataChange, plugins, history: historyApi }, wrapSave: keepSave });
+
+  return { data, getRowId: gridGetRowId, onDataChange, plugins, history: historyApi };
 }

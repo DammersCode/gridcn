@@ -89,6 +89,9 @@ export function applyServerWiring<T extends object>(props: T): T {
   }
   const given = props as Record<string, unknown>;
   const own = wiring.props;
+  // the hook's `data` without any other value of its spread, such as a read-only preview, joins nothing
+  const spread = Object.keys(own).some((key) => key !== "data" && own[key] !== undefined && given[key] === own[key]);
+  if (!spread) return props;
   let next: Record<string, unknown> | null = null;
   const set = (key: string, value: unknown) => {
     if (given[key] === value) return;
