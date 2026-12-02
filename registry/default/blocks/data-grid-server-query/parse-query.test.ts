@@ -328,7 +328,7 @@ describe("values and aggregates requests", () => {
 
   it("rejects a flat filters or searchText body instead of totalling every row", () => {
     const withAggregate = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, qty: { type: "number", numeric: "int4", aggregate: "sum" } });
-    for (const body of [{ filters: [leaf("qty", "equals", 1)] }, { searchText: "a" }]) expect(code(() => parseQuery(body, { columns: withAggregate, request: "aggregates" }))).toBe("invalid-request");
+    for (const body of [{ filters: [leaf("qty", "equals", 1)] }, { searchText: "a" }, { spec: null, filters: [] }]) expect(code(() => parseQuery(body, { columns: withAggregate, request: "aggregates" }))).toBe("invalid-request");
   });
 });
 
