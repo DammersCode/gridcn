@@ -150,7 +150,7 @@ function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTyp
   }, [Editor, cancel]);
   if (Editor) return <Editor {...props} choices={resolveSelectChoices(props.options?.choices)} />;
   return (
-    <span ref={labelRef} className="contents">
+    <span ref={labelRef} aria-busy="true" className="contents">
       <CellSpan text={labelText(props.value, props.options)} />
     </span>
   );

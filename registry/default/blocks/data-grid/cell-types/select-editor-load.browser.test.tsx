@@ -28,11 +28,12 @@ async function mount() {
 
 // in order: the chunk stays pending until the last test releases it
 describe("select editor load", () => {
-  it("shows the label while the chunk loads and ends the edit on Escape", async () => {
+  it("shows the label as busy while the chunk loads and ends the edit on Escape", async () => {
     const state = await mount();
     await userEvent.dblClick(cellAt(0));
     await expect.poll(() => state().editing).not.toBeNull();
     expect(cellAt(0).textContent).toContain("Open");
+    expect(cellAt(0).querySelector('[aria-busy="true"]')).not.toBeNull();
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => state().editing).toBeNull();
   });
