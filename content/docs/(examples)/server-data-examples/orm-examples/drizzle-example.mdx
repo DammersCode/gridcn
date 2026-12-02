@@ -65,7 +65,7 @@ export function UsersGrid() {
       const body = JSON.stringify(request);
       const init = { method: "POST", body, signal };
       const response = await fetch("/api/grid", init);
-      if (!response.ok) throw new Error("Request failed");
+      if (!response.ok) throw new Error((await response.json()).error);
       return response.json();
     },
   });
