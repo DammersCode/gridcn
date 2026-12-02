@@ -134,7 +134,7 @@ The pilot's filter rule, applied per mode:
   - On the client, a data swap drops decisions for ids that are gone, `exact` decisions included. So on FS, a frozen row that the next server answer leaves out loses its check, as the hidden-rows rule says. On a server tree, ids outside `data` are kept (window mode).
 - **New rows inherit**: a row inserted or loaded under a parent whose own state is checked shows checked. This includes a server child that loads later. A child below an `exact` row inherits nothing, because `exact` acts as `unchecked` below it (§1 "Spec changes").
 
-### Tests for the §1 rules (written first; each fails on today's code)
+### Tests for the §1 rules (written first; each fails on today's code, except one marked as a guard)
 In `store/tree-checks.test.tsx` unless named otherwise:
 - Click rule: "checking a parent under a client filter leaves its filter-hidden children unchecked after the filter clears".
 - Filter rule, client: "a filter change after a check widens nothing: a child hidden at check time stays unchecked, and a child hidden later is remembered under across-filters".
@@ -142,14 +142,14 @@ In `store/tree-checks.test.tsx` unless named otherwise:
 - Filter rule, `filterMode="server"` client tree: "a filter change freezes a checked parent, and a child that arrives with the next data shows unchecked".
 - Hidden rows under SS: "with `sortMode="server"` and `across-filters`, a filter that hides a child of a checked parent gives the child an `unchecked` decision, so the parent shows mixed after the filter clears".
 - Filter rule, controlled: "a controlled filterState change follows the client rule".
-- Paging rule: "the header box on page 2 of a paged client tree writes decisions only for page 2's roots", "the header box uncheck also clears the remembered rows of page 1", "on a fully loaded server tree in pages mode the header box checks each held root and sets no all, and a child that loads afterwards shows checked", and "in scroll mode with unloaded rows the header box gives getSelectedRows `all: true`".
+- Paging rule: "the header box on page 2 of a paged client tree writes decisions only for page 2's roots", a guard that passes on today's code (`store/create-store.ts:1198-1200`) "the header box uncheck also clears the remembered rows of page 1", "on a fully loaded server tree in pages mode the header box checks each held root and sets no all, and a child that loads afterwards shows checked", and "in scroll mode with unloaded rows the header box gives getSelectedRows `all: true`".
 - `all` on a paged client tree: "after selectAllMatching, Delete acts on page 1's checked rows, and hiddenCount counts the rows of the other pages".
 - B3: "selectAllMatching under a filter that would pass the cap returns too-many-checks and changes nothing".
 - `selectAllMatching` T vs K: "on an unpaged client tree with a closed parent under until-cleared it checks every root instead of returning needs-across-filters", and "on a paged client tree with filterMode=server and across-filters it returns needs-across-filters".
 - Header box, unpaged: "with no filter it sets all, and a later filter only hides rows".
 - `selectRow`: "a plain row number click on a closed parent checks its subtree and clears the other checks", and "Ctrl click on a checked parent unchecks its subtree".
 - `setSelection(null)`, `clearSelection` and Escape: "reset the rule, including decisions under closed parents", and "with only a child checked by `setRowChecked` under a closed parent, each one clears it" (the early returns, §1 "Is C empty?"). Ctrl+A: "selectAll clears a rule that holds only a decision under a closed parent".
-- Drop shown checks: "a paste over a checked tree keeps the remembered rows and drops the shown checks".
+- Drop shown checks: "a paste over a checked tree keeps a remembered child that inherited its check from a checked parent, and drops the shown checks".
 - Caches: "useDataGridSelectedRows, SelectionState.rowIds and the menu targets change after a decision under a closed parent".
 - Cap: "a click that would pass MAX_HIDDEN_CHECKED_ROWS changes nothing and warns once".
 - Shown state: "a parent shows mixed when one kept child is unchecked, and checked when only a filter-hidden child is unchecked".
@@ -178,7 +178,7 @@ In `store/tree-checks.test.tsx` unless named otherwise:
 
 ## 3. Every reader of checked rows
 
-Column guide: **Now** is current behavior with file:line. **New** is the behavior under `checkSubtree`; without the prop nothing changes. **Test** is the test written first. It fails on today's code, because today a checked closed parent covers only itself; R12 is the one regression guard and says so. **Core** is the core gzip estimate, not measured. **Breaking** lists a Breaking entry if one is needed.
+Column guide: **Now** is current behavior with file:line. **New** is the behavior under `checkSubtree`; without the prop nothing changes. **Test** is the test written first. It fails on today's code, because today a checked closed parent covers only itself. A test that passes on today's code is a regression guard and is marked as one: R12, one in R7 and one in R10. **Core** is the core gzip estimate, not measured. **Breaking** lists a Breaking entry if one is needed.
 
 ### Reader table (one answer each)
 The readers found by a sweep of every block, tests excluded, for `selection.rows`, `hiddenCheckedRowIds`, `getSelectedViewRows`, `selectionRects`, `keepsCheckedRows`, `rowOperationTargets`, `getSelectedRowIds`, `useDataGridSelectedRows`, `useDataGridIsRowSelected`, `useDataGridIsRowChannelSelected` and `allRowsSelectedState`. Writers in the store files are in the §1 gesture table. The `selection/` helpers (`getSelectedViewRows`, `selectionRects`, the remaps) are called by the readers below and read whatever channel they are given. The sweep found no reader in `data-grid-find-replace`, `data-grid-fill` (it writes through `applyCellUpdates`, §1), `data-grid-history`, `data-grid-comments`, `data-grid-views` or `data-grid-url-state`. "C" below always means the §2 seam's answer.
@@ -230,7 +230,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - `getRowIds` is C plus the rows of the ranges: C in tree order, then the range rows that are not in C, in view order.
   - Expand and collapse do not fire `onSelectionChange`, because C does not change. A decision under a closed parent fires it, although `selection` keeps its identity (§1 "Change detection").
   - The `rowIds` JSDoc gains the `checkSubtree` clause.
-- **Test**: "collapsing a checked parent fires no onSelectionChange", "rowIds of a checked closed parent hold its descendants", and "unchecking a row under a closed parent fires onSelectionChange".
+- **Test**: "after the header box check, collapsing a parent fires no onSelectionChange" (today the children leave the view channel, so it fires), "rowIds of a checked closed parent hold its descendants", and "unchecking a row under a closed parent fires onSelectionChange".
 - **Core**: ~40 B.
 - **Breaking**: no (opt-in).
 
@@ -285,7 +285,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - The hidden count is the number of remembered rows, decided or inherited: exactly the `hiddenCount` that `onBeforeDeleteRows` gets. Rows under closed parents are not "hidden" in this sense, because actions take them and the parent box shows them.
   - The escalate banner reads C = K for "page checked" and `all` for "all matching is on". So it shows when the header box checked K and T is larger than K: on a paged client tree (the paging rule), and on a server tree that holds fewer rows than match (the server header box). Its button calls `selectAllMatching`. On an unpaged client tree it never shows, because the header box sets `all` or checks every kept root. `AllSelectedText` shows while `all` is set, with the R1 or §4 `count`.
   - Stats over the checked part walk C. On a server tree, the §4 rule for value reads applies. The stats effect also depends on `treeChecks` (§1 caches).
-- **Test**: `data-grid-status-bar/status-bar-tree-checks.test.tsx` "a checked closed parent shows no hidden count and no select-all banner", "Sum includes the collapsed checked rows", and "on page 1 of a paged tree the header box shows the select-all banner, and its button checks page 2".
+- **Test**: `data-grid-status-bar/status-bar-tree-checks.test.tsx` "under `across-filters`, with every root a checked closed parent, the status bar shows no hidden count and no select-all banner" (today the banner shows, because `matchingRowTotal` counts the collapsed rows), "Sum includes the collapsed checked rows", and "on page 1 of a paged tree the header box shows the select-all banner, and after its button getSelectedRows lists page 2's collapsed descendants in mode ids" (today the button enters the `allMatching` mode).
 - **Core**: ~15 B (hook). The status-bar add-on grows by ~60 B.
 - **Breaking**: no.
 
@@ -300,7 +300,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - `setAllRowsChecked` and `selectAllMatching` follow §1 "Header box and select all matching". The `server-held` refusal stays.
   - `checkedTotal` is |C| + remembered on the client. On a server tree it is `null` while an unloaded row inherits a check.
   - **Code change**: `checkedChange` today drops the announcement on a `null` total (`:148`). Under `checkSubtree` on a server tree it announces the loaded count of C with the existing approximate form (`nextAnnouncement(..., true)`, as `selectAllMatching` does at `:1223-1225`), and stays silent only when that count is unchanged.
-- **Test**: "header shows checked after checking every root with closed parents", "the announcement counts the collapsed descendants", "a server tree check with unloaded children announces the approximate loaded count", "selectAllMatching while server-held returns server-held", and "the header box on page 2 of a paged client tree checks only page 2's roots and, under `across-filters`, keeps page 1's checks".
+- **Test**: "header shows checked after checking every root with closed parents", "the announcement counts the collapsed descendants", "a server tree check with unloaded children announces the approximate loaded count", and "the header box on page 2 of a paged client tree checks page 2's roots with their collapsed subtrees and, under `across-filters`, keeps page 1's checks". Guard, passes on today's code: "selectAllMatching while server-held returns server-held".
 - **Core**: ~40 B.
 - **Breaking**: no.
 
@@ -323,7 +323,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - The new `parseTreeSelection(input, options)` sits next to `parseTreeParent` (`data-grid-server/parse-server-spec.ts:129`).
 - **Test**:
   - `data-grid-server-query/parse-selection.test.ts` "mode tree is unsupported with the parseTreeSelection hint".
-  - One case per adapter test file: "selection() rejects mode tree".
+  - One case per adapter test file: "selection() rejects mode tree with `unsupported`". Each asserts the code: today the mode is rejected with `invalid-request` (`data-grid-server-query/parse-selection.ts:70`), so a case that asserts only a throw passes on today's code.
   - `data-grid-server/parse-tree-selection.test.ts`: bounds and the evaluation recipe against the fake tree server (`tree-fake-server.test-helper.ts` in `data-grid-server/`).
 - **Core**: 0 runtime (type only). server-query +~50 B. data-grid-server +~400 B.
 - **Breaking**: B1.
@@ -353,11 +353,11 @@ Files the inspection did not check, and where each lands: `store/selection-state
 - **Test**:
   - `store/tree-checks.test.tsx` "Mod+Shift+Backspace on a checked closed parent deletes its subtree and onBeforeDeleteRows lists every id".
   - "a mixed parent survives the delete of its checked children".
-  - "a remembered row stays and counts in hiddenCount".
+  - "deleting a checked parent whose child a later filter hid deletes the shown subtree, keeps the remembered child, and counts it in hiddenCount" (today the child was never checked).
   - "an async onBeforeDeleteRows verdict is dropped after a decision under a closed parent changed".
   - "with only a checked child under a closed mixed parent, Mod+Shift+Backspace deletes that child and not the active row" (§1 "Is C empty?").
-  - "deleteRows of an unchecked row keeps the remembered rows and drops the shown checks".
-  - Guard for open risk 6: "a filter-hidden unchecked child of a deleted checked parent becomes a root".
+  - "deleteRows of an unchecked row keeps a remembered child that inherited its check from a checked parent, and drops the shown checks".
+  - Guard for open risk 6, passes on today's code: "a filter-hidden unchecked child of a deleted checked parent becomes a root".
 - **Core**: ~40 B.
 - **Breaking**: no (opt-in).
 
