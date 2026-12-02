@@ -11,12 +11,12 @@ export const FINDER = [
   {
     id: "data-fetching",
     title: "Load and save data",
-    pages: [["/docs/data-modes", "Choose where the rows come from"], ["/docs/server-path/load-server-rows", "Load rows from your server"], ["/docs/data-modes/move-to-server-rows", "Move from client rows to server rows"], ["/docs/save-server/save-edits", "Save edits to your server"], ["/docs/data-modes/fetch-cache", "Cache fetched rows"], ["/docs/server-path/handle-failures", "Handle a failed request"], ["/docs/save-server/handle-refused-saves#resolve-a-conflict", "Resolve an edit conflict between two users"], ["/docs/server-pagination/load-rows-page", "Load rows by page"], ["/docs/scroll-mode/load-rows-while-scrolling", "Load rows while the user scrolls"], ["/docs/rows-live-data/stream-updates", "Stream live updates into the grid"]],
+    pages: [["/docs/data-modes", "Choose where the rows come from"], ["/docs/server-path/load-server-rows", "Load rows from your server"], ["/docs/data-modes/move-to-server-rows", "Move from client rows to server rows"], ["/docs/save-server/save-edits", "Save edits to your server"], ["/docs/server-path/handle-failures", "Handle a failed request"], ["/docs/save-server/handle-refused-saves#resolve-a-conflict", "Resolve an edit conflict between two users"], ["/docs/server-pagination/load-rows-page", "Load rows by page"], ["/docs/scroll-mode/load-rows-while-scrolling", "Load rows while the user scrolls"], ["/docs/rows-live-data/stream-updates", "Stream live updates into the grid"]],
   },
   {
     id: "sort-filter-search",
     title: "Sort, filter, and search",
-    pages: [["/docs/sort-filter-search/sorting", "Sort rows"], ["/docs/sort-filter-search/filtering", "Filter rows"], ["/docs/sort-filter-search/quick-search", "Search the rows"], ["/docs/sort-filter-search/find-replace", "Find and replace text"], ["/docs/sort-filter-search/url-state", "Keep sort and filters in the URL"], ["/docs/sort-filter-search/saved-views", "Save and restore named views"], ["/docs/sort-filter-search/toolbar", "Add a toolbar with search and a filter menu"], ["/docs/sort-filter-search/header-filter", "Filter from the column header"]],
+    pages: [["/docs/sort-filter-search/sorting", "Sort rows"], ["/docs/sort-filter-search/filtering", "Filter rows"], ["/docs/sort-filter-search/quick-search", "Search the rows"], ["/docs/sort-filter-search/find-replace", "Find and replace text"], ["/docs/sort-filter-search/url-state", "Keep sort and filters in the URL"], ["/docs/sort-filter-search/saved-views", "Save and restore named views"], ["/docs/sort-filter-search/toolbar", "Add a toolbar with search and a filter menu"]],
   },
   {
     id: "editing--access",
@@ -26,7 +26,7 @@ export const FINDER = [
   {
     id: "ui-patterns",
     title: "UI patterns",
-    pages: [["/docs/rows-pages-menus/master-detail", "Open a detail row under a row"], ["/docs/rows-pages-menus/context-menu", "Add a right-click menu to cells"], ["/docs/rows-pages-menus/add-comments", "Add comments to cells"]],
+    pages: [["/docs/rows-pages-menus/tree-data", "Show rows as a tree"], ["/docs/rows-pages-menus/master-detail", "Open a detail row under a row"], ["/docs/theme-style-language/variable-row-heights", "Give each row its own height"], ["/docs/rows-pages-menus/context-menu", "Add a right-click menu to cells"], ["/docs/rows-pages-menus/add-comments", "Add comments to cells"]],
   },
   {
     id: "select-copy-undo",
@@ -36,12 +36,12 @@ export const FINDER = [
   {
     id: "columns-rows",
     title: "Columns and rows",
-    pages: [["/docs/columns/column-sizing", "Size and resize columns"], ["/docs/columns/column-order-pinning", "Pin or freeze columns"], ["/docs/columns/column-visibility", "Hide and show columns"], ["/docs/rows-pages-menus/row-operations", "Insert, duplicate, and delete rows"], ["/docs/rows-pages-menus/row-order", "Drag rows to reorder them"], ["/docs/rows-pages-menus/row-markers", "Show row numbers, checkboxes, and drag handles"], ["/docs/rows-pages-menus/pinned-rows", "Pin rows above or below the body"], ["/docs/rows-pages-menus/client-pagination", "Split the rows into pages"], ["/docs/rows-live-data/handle-row-action-results", "Find out why a row action or shortcut did nothing"]],
+    pages: [["/docs/columns/column-sizing", "Size and resize columns"], ["/docs/columns/column-order-pinning", "Pin or freeze columns"], ["/docs/columns/column-visibility", "Hide and show columns"], ["/docs/rows-pages-menus/row-grouping", "Group rows by a column"], ["/docs/rows-pages-menus/pivot", "Turn row values into columns"], ["/docs/rows-pages-menus/row-operations", "Insert, duplicate, and delete rows"], ["/docs/rows-pages-menus/row-order", "Drag rows to reorder them"], ["/docs/rows-pages-menus/row-markers", "Show row numbers, checkboxes, and drag handles"], ["/docs/rows-pages-menus/pinned-rows", "Pin rows above or below the body"], ["/docs/rows-pages-menus/client-pagination", "Split the rows into pages"]],
   },
   {
     id: "import-export-style",
     title: "Files, style, accessibility, and speed",
-    pages: [["/docs/import-export/import", "Import a file into the grid"], ["/docs/import-export/export", "Export or print the grid"], ["/docs/theme-style-language/colors-radius", "Colors, dark mode, and radius"], ["/docs/theme-style-language/density-small-screens", "Change row height or fit a phone screen"], ["/docs/theme-style-language/labels-i18n", "Translate the text the grid shows"], ["/docs/theme-style-language/loading-state", "Show a loading state"], ["/docs/theme-style-language/style-overrides", "Color cells, align columns, mark changed rows"], ["/docs/accessibility/screen-reader-support", "Make the grid accessible"], ["/docs/performance/performance-guidance", "Keep a grid with many rows fast"]],
+    pages: [["/docs/import-export/import", "Import a file into the grid"], ["/docs/import-export/export", "Export or print the grid"], ["/docs/theme-style-language/colors-radius", "Colors, dark mode, and radius"], ["/docs/theme-style-language/density-small-screens", "Change row height or fit a phone screen"], ["/docs/theme-style-language/labels-i18n", "Translate the text the grid shows"], ["/docs/theme-style-language/style-overrides", "Color cells, align columns, mark changed rows"], ["/docs/accessibility/screen-reader-support", "Make the grid accessible"], ["/docs/performance/performance-guidance", "Keep a grid with many rows fast"]],
   },
 ];
 

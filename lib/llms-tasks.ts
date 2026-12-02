@@ -13,6 +13,12 @@ export const LLMS_TASKS: LlmsTask[] = [
   { intent: "Limit imported files (size, rows, columns)", slug: ["import-export", "import"], label: "Import" },
   { intent: "Add a custom cell type", slug: ["recipes-custom-code", "write-cell-type"], label: "Write a cell type" },
   { intent: "Paginate with bookmarkable pages", slug: ["server-pagination", "keep-pages-url"], label: "Keep pages in URL" },
+  { intent: "Show rows as a tree", slug: ["rows-pages-menus", "tree-data"], label: "Tree data" },
+  { intent: "Open a detail row under a row", slug: ["rows-pages-menus", "master-detail"], label: "Detail rows" },
+  { intent: "Give each row its own height", slug: ["theme-style-language", "variable-row-heights"], label: "Variable row heights" },
+  { intent: "Group rows by a column", slug: ["rows-pages-menus", "row-grouping"], label: "Row grouping" },
+  { intent: "Pivot row values into columns", slug: ["rows-pages-menus", "pivot"], label: "Pivot" },
+  { intent: "Add comments to cells", slug: ["rows-pages-menus", "add-comments"], label: "Add comments to cells" },
   { intent: "Find a callback or event", slug: ["cheatsheets-messages", "events-z"], label: "Events A to Z" },
 ];
 
