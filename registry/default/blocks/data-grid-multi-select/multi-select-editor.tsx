@@ -69,7 +69,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   useSeedFocus(inputRef, initialText);
 
   const toggle = (entry: string) => {
-    if (pending) return;
+    if (pending || creating) return;
     setRemoved(null);
     setDraft((current) => (current.includes(entry) ? current.filter((v) => v !== entry) : canonicalValues([...current, entry], editorOptions)));
   };
@@ -102,10 +102,17 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
       });
   };
 
+  // a create that outlives the finish would check a value the commit never wrote
+  const stopCreate = () => {
+    createAbort.current?.abort();
+    setCreating(false);
+  };
+
   // once a list went to the grid, a bare commit would send that list again, so every later finish sends the shown draft
   const sent = useRef(false);
   const finish = (movement: { dx: number; dy: number }) => {
     if (!committed.tryCommit()) return;
+    stopCreate();
     // the opening list again, also after a check and an uncheck, writes nothing, so a write of the app during the edit stays
     if (!sent.current && draft.length === opening.length && draft.every((entry) => opening.includes(entry))) commit(movement);
     else {
@@ -116,6 +123,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
 
   // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
   const escape = () => {
+    stopCreate();
     if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
   };
 

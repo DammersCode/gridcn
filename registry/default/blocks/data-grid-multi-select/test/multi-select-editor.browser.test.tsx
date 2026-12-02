@@ -8,7 +8,7 @@ import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-g
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "@/registry/default/blocks/data-grid/test/paint-parity.test-helper";
 import { multiSelectCellType } from "../multi-select-cell-type";
-import type { MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
+import type { MultiSelectChoice, MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; tags: MultiSelectValue };
@@ -671,5 +671,37 @@ describe("multiSelect Backspace on an empty search", () => {
     }
     expect(option("Docs").getAttribute("aria-selected")).toBe("true");
     expect(editorStatus()).not.toContain("Removed");
+  });
+});
+
+describe("multiSelect create during a pending validation", () => {
+  it("Tab during a create aborts it, so a later answer neither checks nor writes the choice", async () => {
+    let resolveCreate: ((choice: MultiSelectChoice) => void) | undefined;
+    let signal: AbortSignal | undefined;
+    const resolvers: (() => void)[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => new Promise<{ value: unknown }>((resolve) => resolvers.push(() => resolve({ value }))) } };
+    const onCreateChoice = (ctx: { signal: AbortSignal }) => {
+      signal = ctx.signal;
+      return new Promise<MultiSelectChoice>((resolve) => (resolveCreate = resolve));
+    };
+    const onDataChange = vi.fn();
+    const createColumns = [columns[0]!, { ...columns[1]!, options: { ...options, onCreateChoice }, validate: schema }] as unknown as readonly ColumnDef<Row, unknown>[];
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <DataGrid data={rows} columns={createColumns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    await openEditor(2);
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("Ops{Enter}");
+    await vi.waitFor(() => expect(combobox()!.getAttribute("aria-busy")).toBe("true"));
+    await userEvent.keyboard("{Tab}");
+    expect(signal!.aborted).toBe(true);
+    resolveCreate!({ value: "ops", label: "Ops" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(option("Ops")).toBeUndefined();
+    resolvers[0]!();
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange, 2)).toEqual(["Perf"]);
   });
 });
