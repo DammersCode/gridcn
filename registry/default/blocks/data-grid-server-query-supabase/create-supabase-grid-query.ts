@@ -45,7 +45,7 @@ export type SupabaseGridQueryOptions<TContext = never> = {
   /**
    * PostgREST's `max-rows` setting, which cuts every REST answer without an error. Default 1,000, Supabase's default.
    * A read of more rows, the look-ahead row included, goes to `rpc`. Without `rpc`, creation throws when
-   * `limits.maxPageSize + 1` exceeds it; an unset `limits.maxPageSize` then defaults to `maxRows - 1`.
+   * `limits.maxPageSize + 1` exceeds it; an unset `limits.maxPageSize` then defaults to the smaller of 1,000 and `maxRows - 1`.
    */
   maxRows?: number | undefined;
 };
@@ -153,6 +153,9 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
   }
   const maxRows = options.maxRows ?? DEFAULT_MAX_ROWS;
   if (!Number.isSafeInteger(maxRows) || maxRows <= 0) throw new Error("createSupabaseGridQuery: `maxRows` must be a positive integer");
+  const wantedPageSize: unknown = options.limits?.maxPageSize;
+  if (wantedPageSize !== undefined && !(typeof wantedPageSize === "number" && wantedPageSize > 0)) throw new Error("createSupabaseGridQuery: `limits.maxPageSize` must be a number above 0");
+  if (rpc === undefined && maxRows < 2) throw new Error("createSupabaseGridQuery: without `rpc`, `maxRows` must be 2 or more, so a page and its look-ahead row fit");
   const defaultsToRestCap = rpc === undefined && options.limits?.maxPageSize === undefined;
   const limits = defaultsToRestCap ? { ...options.limits, maxPageSize: Math.min(resolveLimits(options.limits).maxPageSize, maxRows - 1) } : options.limits;
   const maxPageSize = resolveLimits(limits).maxPageSize;
