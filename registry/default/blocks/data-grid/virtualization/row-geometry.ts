@@ -30,7 +30,7 @@ type VariableGeometryOptions = {
 
 export const MAX_ROW_HEIGHT_PX = 10_000;
 
-/** Content height above which some rows are unreachable: below Firefox's element height limit of about 17.9 million px, with margin. */
+/** Content height above which the root scales the scroll range: below the Firefox element height limit of about 17.9 million px, with margin. */
 export const BROWSER_HEIGHT_CAP_PX = 15_000_000;
 
 export function exceedsBrowserCap(total: number): boolean {

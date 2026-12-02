@@ -95,6 +95,23 @@ describe("scroll anchoring during an active scroll", () => {
     expect(firstVisible()).toEqual(before);
   });
 
+  it("drops a clamped anchor when the user scrolls before the rows grow back", async () => {
+    const cut = { at: Infinity };
+    const { api, screen } = await mount(2_000, () => 36);
+    const grid = gridElement();
+    grid.scrollTop = grid.scrollHeight;
+    await settle();
+    cut.at = firstVisible().row;
+    await screen.rerender(<Grid count={2_000} api={api} getRowHeight={(row) => (indexOf(row) < cut.at ? 50 : indexOf(row) === cut.at ? 36 : 30)} />);
+    await settle();
+    grid.scrollTop -= 500;
+    await settle();
+    const scrolled = firstVisible();
+    await screen.rerender(<Grid count={2_000} api={api} getRowHeight={(row) => (indexOf(row) < cut.at ? 50 : 36)} />);
+    await settle();
+    expect(firstVisible()).toEqual(scrolled);
+  });
+
   it("keeps the first visible row in place when a detail above opens at the end of a scaled range", async () => {
     const { api } = await mount(1_000_000);
     const grid = gridElement();
