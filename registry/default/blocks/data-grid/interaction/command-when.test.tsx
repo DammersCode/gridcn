@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DataGrid } from "../data-grid";
-import type { ColumnDef, DataGridPlugin, GridCommand, Keymap } from "../types";
+import type { ColumnDef, DataGridApi, DataGridPlugin, GridCommand, Keymap } from "../types";
 import { useDataGridFill } from "../../data-grid-fill/use-data-grid-fill";
 import { useDataGridHistory } from "../../data-grid-history/use-data-grid-history";
 
@@ -43,6 +43,35 @@ describe("GridCommand.when", () => {
     expect(press({ key: "ArrowDown" })).toBe(false);
     expect(run).not.toHaveBeenCalled();
     expect(onActiveCellChange).toHaveBeenCalledWith(expect.objectContaining({ rowId: "2" }));
+  });
+
+  it("false on an editing command named after a built-in leaves the key to the editor", () => {
+    const run = vi.fn();
+    const { press, onActiveCellChange } = setup({ commands: { moveDown: { run, when: () => false, scope: "always" } } });
+    press({ key: "F2" });
+    const input = screen.getByRole("textbox");
+    onActiveCellChange.mockClear();
+    let notPrevented = true;
+    act(() => {
+      notPrevented = fireEvent.keyDown(input, { key: "ArrowDown" });
+    });
+    expect(notPrevented).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    expect(onActiveCellChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("textbox")).not.toBeNull();
+  });
+
+  it("false on an editing command named after a built-in runs nothing through runShortcut during an edit", () => {
+    const run = vi.fn();
+    const ref = { current: null as DataGridApi<Row> | null };
+    const onActiveCellChange = vi.fn();
+    render(<DataGrid ref={ref} data={rows} columns={columns} getRowId={(r) => r.id} onActiveCellChange={onActiveCellChange} commands={{ moveDown: { run, when: () => false, scope: "always" } }} />);
+    act(() => ref.current!.store.getState().actions.selectCellAt({ col: 0, row: 0 }));
+    act(() => ref.current!.store.getState().actions.startEditingAt({ col: 0, row: 0 }));
+    onActiveCellChange.mockClear();
+    act(() => ref.current!.runShortcut("moveDown"));
+    expect(onActiveCellChange).not.toHaveBeenCalled();
+    expect(ref.current!.store.getState().editing).not.toBeNull();
   });
 
   it("false on a custom command releases its key to the built-in that shares it", () => {

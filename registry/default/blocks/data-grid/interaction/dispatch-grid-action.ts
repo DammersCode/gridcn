@@ -99,6 +99,8 @@ export function dispatchGridAction(args: {
       callIsolated("a command threw:", () => command.run(ctx));
       return;
     }
+    // during an edit the editor owns the built-in keys, so a declined command falls through to nothing
+    if (state.editing) return;
   }
 
   const runRowOperation = (name: RowActionName, run: (rows: number[]) => void, { checkedWins = false } = {}) => {
