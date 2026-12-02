@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the default `labels.statusBar.hiddenChecked` text: `(+3 hidden)` read as nothing alone to a screen reader. It reads `(plus 3 hidden checked rows)`.
 - The keyboard, keybindings, context menu, status bar, and global shortcuts demos set `aria-label` on their grid, so a copied demo has an accessible name.
 - Fixed the shortcuts dialog: it listed Delete rows with `enableRowDelete={false}` and Move rows without a reorder marker, keys that do nothing there. It leaves them out.
 - **Breaking:** `ExpandedState` takes two more modes. `{ mode: "depth", depth, ids }` opens the groups and tree parents at `aria-level` `depth` or less, and `{ mode: "rule", ids }` opens the ones for which the new prop `isExpandedByDefault({ rowId, row, level })` returns `true`. As before, `ids` lists the rows that differ from the mode. Rows that arrive later follow the mode, and the server render shows the open rows, so "open the first level" needs no ids from the app. With `isExpandedByDefault` and no `expanded` or `defaultExpanded`, the grid starts in mode `"rule"`. `useDataGridServerRows` takes both modes and `isExpandedByDefault`, and asks only for the lists of the open rows in the rendered rows; mode `"expanded"` stays refused there. Detail rows read the two modes as collapsed and warn in development. A `switch` on `mode` needs the two new cases. <!-- row: expanded-rule -->

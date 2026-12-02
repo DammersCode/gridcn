@@ -133,6 +133,7 @@ export function DataGridStatusBar({
           </span>
         );
       })}
+      {stats.approximate && <span className="sr-only">{mergedLabels.approximate(MAX_STATUS_CELLS)}</span>}
       {hiddenChecked > 0 && <span>{showStats ? mergedLabels.hiddenChecked(hiddenChecked) : mergedLabels.hiddenCheckedOnly(hiddenChecked)}</span>}
       {escalate && (
         <span data-grid-select-all-banner="" className="flex items-center gap-1">
