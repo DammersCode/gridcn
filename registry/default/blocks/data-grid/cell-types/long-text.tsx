@@ -1,4 +1,5 @@
 import { toSafeText } from "./safe-text";
+import { DEFAULT_LABELS } from "../labels";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "../types";
@@ -174,8 +175,8 @@ export const longTextCellType: CellType<unknown, string, GridCellTypes["longText
   clearValue: () => "",
   isEmpty: (value) => value == null || value === "",
   compare: (a, b) => sortCollator().compare(toSafeText(a), toSafeText(b)),
-  validate: (value, _row, options) => {
+  validate: (value, _row, options, labels) => {
     const max = options?.maxLength ?? LONG_TEXT_DEFAULT_MAX_LENGTH;
-    return toSafeText(value).length > max ? `Too long: max ${max} characters` : null;
+    return toSafeText(value).length > max ? (labels ?? DEFAULT_LABELS).grid.longTextTooLong(max) : null;
   },
 };

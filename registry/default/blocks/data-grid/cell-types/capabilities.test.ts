@@ -2,6 +2,7 @@ import { lonelyContext } from "../validation/validate-cell";
 import { describe, expect, it, vi } from "vitest";
 import type { CellType, ColumnDef } from "../types";
 import { cellTypes } from "./cell-types";
+import { defaultLabelsFor } from "../labels";
 import {
   COMPARISON_FILTER_OPERATORS,
   offersSetFilter,
@@ -33,6 +34,14 @@ describe("resolveColumnValidate", () => {
     expect(resolveColumnValidate(column, cellType)).toBe(resolved);
   });
 
+  it("reads the longText maxLength message from the grid labels", () => {
+    const column = { ...noopColumn, type: "longText", options: { maxLength: 3 } } as AnyColumnDef;
+    const labels = defaultLabelsFor("de-DE");
+    const german = { ...labels, grid: { ...labels.grid, longTextTooLong: (max: number) => `Zu lang: höchstens ${max} Zeichen` } };
+    expect(runValidateSync(resolveColumnValidate(column, cellTypes.longText, german), "abcd", {})).toEqual({ error: "Zu lang: höchstens 3 Zeichen" });
+    expect(runValidateSync(resolveColumnValidate(column, cellTypes.longText), "abcd", {})).toEqual({ error: "Too long: max 3 characters" });
+  });
+
   it("keeps the longText maxLength bound beside a column Standard Schema", async () => {
     const schema = { "~standard": { version: 1 as const, vendor: "test", validate: async (value: unknown) => (value === "" ? { issues: [{ message: "Required" }] } : { value: String(value).trim() }) } };
     const column = { ...noopColumn, type: "longText", options: { maxLength: 3 }, validate: schema } as AnyColumnDef;
@@ -49,7 +58,7 @@ describe("resolveColumnValidate", () => {
 
     const resolved = resolveColumnValidate(column, cellType);
     expect(typeof resolved === "function" && resolved("x", {}, lonelyContext({}, "x"))).toBe("type");
-    expect(typeValidate).toHaveBeenCalledWith("x", {}, { maxLength: 3 });
+    expect(typeValidate).toHaveBeenCalledWith("x", {}, { maxLength: 3 }, undefined);
     expect(resolveColumnValidate(column, cellType)).toBe(resolved);
   });
 

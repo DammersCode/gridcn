@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { AnyColumnDef } from "../store/types";
+import type { DataGridLabels } from "../labels";
 import type { BuiltInFilterOperator, CellType, CellTypeValueInput, CustomFilterOperator, FilterOperator, FilterOperatorInput, FilterSpec, FilterValueInputProps } from "../types";
 import { isBuiltInOperator } from "../sort-filter/matches-filter";
 import { reportColumnOnce } from "../store/write-ack";
@@ -119,7 +120,7 @@ export function resolveFilterValueInput<TData = unknown, TValue = unknown, TOpti
   return "text";
 }
 
-const boundTypeValidates = new WeakMap<AnyColumnDef, { source: unknown; columnSource: unknown; bound: CellValidate }>();
+const boundTypeValidates = new WeakMap<AnyColumnDef, { source: unknown; columnSource: unknown; labels: DataGridLabels | undefined; bound: CellValidate }>();
 
 /**
  * The validator every validation path uses: a function-form type `validate` runs first, then the
@@ -131,8 +132,9 @@ const boundTypeValidates = new WeakMap<AnyColumnDef, { source: unknown; columnSo
 export function resolveColumnValidate<TData = unknown, TValue = unknown, TOptions = unknown>(
   column: AnyColumnDef,
   cellType?: CellType<TData, TValue, TOptions>,
+  labels?: DataGridLabels,
 ): CellValidate {
-  const base = resolveBaseValidate(column, cellType);
+  const base = resolveBaseValidate(column, cellType, labels);
   const many = column.validateMany;
   if (!many) return base;
   const cached = manyValidates.get(column);
@@ -144,14 +146,14 @@ export function resolveColumnValidate<TData = unknown, TValue = unknown, TOption
 
 const manyValidates = new WeakMap<AnyColumnDef, { base: CellValidate; many: unknown; bound: CellValidate }>();
 
-function resolveBaseValidate<TData, TValue, TOptions>(column: AnyColumnDef, cellType?: CellType<TData, TValue, TOptions>): CellValidate {
+function resolveBaseValidate<TData, TValue, TOptions>(column: AnyColumnDef, cellType?: CellType<TData, TValue, TOptions>, labels?: DataGridLabels): CellValidate {
   const typeValidate = cellType?.validate;
   if (typeof typeValidate !== "function") return column.validate ?? (typeValidate as CellValidate);
   const cached = boundTypeValidates.get(column);
-  if (cached?.source === typeValidate && cached.columnSource === column.validate) return cached.bound;
+  if (cached?.source === typeValidate && cached.columnSource === column.validate && cached.labels === labels) return cached.bound;
   // validation always receives the cell's own value, so the TValue-narrowed function takes the unknown-input form
-  const typeBound = (value: unknown, row: unknown) => (typeValidate as (value: unknown, row: unknown, options: unknown) => string | null)(value, row, column.options);
+  const typeBound = (value: unknown, row: unknown) => (typeValidate as (value: unknown, row: unknown, options: unknown, labels?: DataGridLabels) => string | null)(value, row, column.options, labels);
   const bound = column.validate ? composeValidate(typeBound, column.validate) : typeBound;
-  boundTypeValidates.set(column, { source: typeValidate, columnSource: column.validate, bound });
+  boundTypeValidates.set(column, { source: typeValidate, columnSource: column.validate, labels, bound });
   return bound;
 }

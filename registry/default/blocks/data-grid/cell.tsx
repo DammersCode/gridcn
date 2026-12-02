@@ -324,7 +324,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   }, []);
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
   const internalActions = getInternalActions(storeApi);
-  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined), editSession);
+  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined, storeApi.getState().labels), editSession);
   const commit = useCallback(
     (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
     [asyncValidate, internalActions],

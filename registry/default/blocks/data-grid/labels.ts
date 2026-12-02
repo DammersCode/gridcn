@@ -311,6 +311,8 @@ export type DataGridGridLabels = {
   cellRenderError: string;
   /** Error of an editor whose typed text the cell type cannot read, and the `onValidationError` message of a pasted or filled cell that `fromText` refuses; a `rejectText(message)` in `fromText` gives its `message` instead. */
   editorTextRejected: string;
+  /** Validation message of a `longText` cell over its `maxLength`; receives the maximum. */
+  longTextTooLong: (max: number) => string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */

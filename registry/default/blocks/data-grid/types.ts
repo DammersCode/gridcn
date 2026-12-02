@@ -1,4 +1,5 @@
 import type { FC, ReactNode } from "react";
+import type { DataGridLabels } from "./labels";
 import type { CellValidateContext } from "./validation/validate-context";
 import type { GateContext } from "./store/gate-signal";
 import type { KeyBinding } from "./keyboard/key-syntax";
@@ -353,7 +354,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
    * the column's own `validate` (beside a column Standard Schema, it receives no row). A Standard
    * Schema type `validate` applies only to a column without its own.
    */
-  validate?: ((value: TValue, row: TData, options?: TOptions) => string | null) | StandardSchemaV1<TValue> | undefined;
+  validate?: ((value: TValue, row: TData, options?: TOptions, labels?: DataGridLabels) => string | null) | StandardSchemaV1<TValue> | undefined;
   /**
    * The edit gestures ACTIVATE this cell in place instead of opening an editor: Enter/F2, a
    * stationary click, and double-click commit `activate(value, options)` through `commitCellValue`
