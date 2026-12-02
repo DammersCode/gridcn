@@ -68,7 +68,7 @@ The status line is the last row of the panel. It shows `2 of 4 cells` for the cu
 
 ### Typing
 
-The Find field searches `inputDebounceMs` (a grid prop, default 200 ms) after the last keystroke. <kbd>Enter</kbd> and blur search at once. Closing the panel with anything but <kbd>Escape</kbd> searches the waiting text.
+The Find field searches `inputDebounceMs` (default 200 ms) after the last keystroke. <kbd>Enter</kbd>, blur, and closing the panel with anything but <kbd>Escape</kbd> search at once.
 
 ## Replace
 
@@ -90,7 +90,7 @@ The status line shows how many cells changed and how many Replace skipped. With 
 
 ### Where Replace works
 
-Replace covers the visible columns of the rows in the view, on every page of a paged grid. Hidden columns, filtered-out rows, pinned rows, and the unloaded rows of a scroll-mode grid never change. With `scope: "selection"`, it covers only the selected cells. Replace all skips rows under closed tree parents.
+Replace covers the visible columns of the rows in the view, on every page of a paged grid. Hidden columns, filtered-out rows, pinned rows, and unloaded rows never change. With `scope: "selection"`, it covers only the selected cells. Replace all skips rows under closed tree parents.
 
 One Replace all changes at most `replaceAllLimit` cells. When more cells match, the status line says so, and the next click continues. That click skips the cells the earlier one changed, even when the replacement contains the find text. A change to the find text, the replacement, or an option starts over.
 

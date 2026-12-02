@@ -46,7 +46,7 @@ function SalesGrid() {
 }
 ```
 
-A grid takes at most four group levels. An unknown column, a `groupable: false` column, a repeated column, and a fifth level drop out of `groupBy`, and the grid warns once in development. A group key is the stored value, matched exactly: `North` and `north` form two groups, and the number `5` and the text `"5"` form one group. `null`, `undefined`, `""`, and an empty array form one empty group that reads `labels.grouping.empty`.
+A grid takes at most four group levels. An unknown column, a `groupable: false` column, a repeated column, and a fifth level drop out of `groupBy`, and the grid warns once in development. A group key is the stored value, matched exactly. `North` and `north` form two groups. The number `5` and the text `"5"` form one group. `null`, `undefined`, `""`, and an empty array form one empty group that reads `labels.grouping.empty`.
 
 ## Control the groups [#control]
 
