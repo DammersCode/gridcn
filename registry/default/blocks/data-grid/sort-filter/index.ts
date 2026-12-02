@@ -15,6 +15,7 @@ export {
 export {
   MAX_FILTER_GROUP_DEPTH,
   countFilterSpecs,
+  createFilterTreeMatcher,
   forEachFilterSpec,
   groupChildren,
   hasFilterOnColumn,

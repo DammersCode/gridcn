@@ -94,6 +94,8 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 `createFilterMatcher(filter, options?)` parses the bounds of a `FilterSpec` once. It returns a `(text: string) => boolean` matcher. `options.compare` orders text against a bound. `options.custom` evaluates a custom operator. The grid's built-in text filter uses the same matcher. A column or a cell type with `filter.match` filters with that function instead. [CellType contract](/docs/contracts/cell-type-contract) covers the filter members.
 
+`createFilterTreeMatcher(filters, getText, optionsOf?)` tests a whole `FilterNode[]` tree against your own rows, for example to count the rows of a saved view or to check a client-side export. `getText(row, columnId)` returns the cell text. `optionsOf(columnId)` returns the `compare`, `custom`, and `matchCase` of a column. The roots combine with `and`, a group joins its children with `join`, and `not: true` negates it.
+
 ## Commands and keys [#commands-and-keys]
 
 | Type | Shape | Meaning |
