@@ -50,7 +50,7 @@ const columns = defineColumns<Row>()([
 function Grid({ rows }: { rows: Row[] }) {
   const [sorts, setSorts] = useState<SortSpec[]>([]);
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       sortState={sorts}

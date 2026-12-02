@@ -38,7 +38,7 @@ export function DenseGrid() {
   return (
     <>
       <button onClick={() => setDensity("comfortable")}>Comfortable</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         className="h-80"
         defaultData={rows}
         columns={columns}

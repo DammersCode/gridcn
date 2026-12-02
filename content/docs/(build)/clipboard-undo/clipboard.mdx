@@ -82,7 +82,7 @@ const columns = defineColumns<Row>()([
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       sanitizeClipboardFormulas={false}

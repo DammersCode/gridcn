@@ -93,7 +93,8 @@ export function OrdersGrid() {
 
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
       <DataGridPaginationBar {...server.pager} />
     </>
   );

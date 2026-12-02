@@ -126,7 +126,10 @@ export function PresenceGrid() {
     ]);
   }, [setPresenceHighlights]);
 
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 

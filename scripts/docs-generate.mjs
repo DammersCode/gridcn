@@ -441,12 +441,34 @@ function tableIndex() {
 
 /** The first sentence of the JSDoc of member `name` inside the body of type `typeName`. */
 export function jsdocOf(file, typeName, name, source = read(file)) {
+  const doc = rawJsdocOf(file, typeName, name, source);
+  return doc && sentence(doc.replace(/\{@link\s+([^}\s]+)[^}]*\}/g, "$1"));
+}
+
+/** The whole JSDoc text of member `name` inside the body of type `typeName`, or "" when it has none. */
+export function rawJsdocOf(file, typeName, name, source = read(file)) {
   const start = source.search(new RegExp(`(?:type|interface) ${typeName}\\b`));
   const end = start < 0 ? -1 : source.indexOf("\n}", start);
   const text = start < 0 ? source : source.slice(start, end < 0 ? undefined : end);
   const m = new RegExp(`/\\*\\*((?:(?!\\*/)[\\s\\S])*?)\\*/\\s*(?:readonly\\s+)?${name}\\??\\s*[:(]`).exec(text);
-  if (!m) return "";
-  return sentence(m[1].replace(/^\s*\*\s?/gm, "").replace(/\{@link\s+([^}\s]+)[^}]*\}/g, "$1"));
+  return m ? m[1].replace(/^\s*\*\s?/gm, "") : "";
+}
+
+/** Every JSDoc block of `file` that names `name`; a default may sit in the block of a sibling member. */
+export function docsMentioning(file, name, source = read(file)) {
+  return (source.match(/\/\*\*[\s\S]*?\*\/[^\n]*\n[^\n]*/g) ?? []).filter((block) => new RegExp(`\\b${name}\\b`).test(block)).join("\n");
+}
+
+/** The numbers after "Default" or "Ceiling" in a hand-written purpose that the JSDoc does not carry. */
+export function driftedDefaults(purpose, rawDoc) {
+  return [...purpose.matchAll(/\b(?:Default|Ceiling)\s+(\d+(?:,\d{3})*(?:, \d+(?:,\d{3})*)*)/gi)].map((m) => m[1]).filter((value) => !rawDoc.includes(value));
+}
+
+/** Where a prop row links: its feature page when the reference table only has the generic all-props entry. */
+export function propTarget(entry, featurePage, fallback) {
+  const generic = !entry || (entry.url === GRID_PROPS && entry.anchor === "all-props");
+  if (featurePage && generic) return { target: featurePage, viaFeaturePage: true };
+  return { target: entry ? `${entry.url}${entry.anchor ? `#${entry.anchor}` : ""}` : fallback, viaFeaturePage: false };
 }
 
 function members(file, typeName) {
@@ -509,6 +531,10 @@ const PURPOSE = {
   "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"sort\"` with `totalRowCount`, else `\"select\"`.",
   "DataGridSyncProps.rowMarkers": "Sets the mode of the marker column. Default `\"none\"`.",
   "DataGridSyncProps.enableRowSelection": "Turns on whole-row selection by a row marker click and Shift+Space. Default `true`.",
+  "DataGridSyncProps.checkedRowsLifetime": "How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`.",
+  "DataGridSyncProps.inputDebounceMs": "Waits this many ms after the last keystroke before the grid's own text inputs commit. Default 200. `0` commits each keystroke.",
+  "DataGridSyncProps.maxWriteCells": "Most cells that one Delete or one fill covers. Default 200,000. `Infinity` lifts the cap.",
+  "DataGridSyncProps.pageSizeOptions": "The page sizes that the footer offers. Default 10, 25, 50, 100.",
   "DataGridSyncProps.labels": "Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`.",
   "DataGridSyncProps.onRowActionSkipped": "Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The insert, duplicate, and delete actions also return `{ ok: false, reason }`. `reorderRows` and `moveRowsBy` (both report as `moveRows`) return `false`.",
   "DataGridSyncProps.commands": "Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one.",
@@ -517,6 +543,7 @@ const PURPOSE = {
 function describe(src, name, entry) {
   const override = PURPOSE[`${src.type}.${name}`];
   const raw = override ?? (entry?.desc ? sentence(entry.desc) : srcJsdoc(src, name));
+  if (override) for (const value of driftedDefaults(override, docsMentioning(src.file, name))) problems.push(`props: PURPOSE of ${src.type}.${name} says ${value}, which its JSDoc does not`);
   const text = cell(override ? override : tidy(raw)).replace(/\bDefault (true|false|-?\d+)(?=[.,;]|$)/g, "Default `$1`");
   if (!text || text === ".") problems.push(`props: no purpose for ${src.type}.${name}`);
   checkCell(`props: ${src.type}.${name}`, text);
@@ -526,8 +553,8 @@ function describe(src, name, entry) {
 function propRow(src, name, index) {
   const entry = (index.get(name) ?? []).find(src.accept);
   const featurePage = src.id === "provider-props" ? PROP_PAGES[name] : undefined;
-  if (featurePage && !entry && !new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`).test(pages.get(featurePage.split("#")[0])?.body ?? "")) problems.push(`props: ${featurePage} never names ${name}`);
-  const target = entry ? `${entry.url}${entry.anchor ? `#${entry.anchor}` : ""}` : featurePage ?? src.fallback;
+  const { target, viaFeaturePage } = propTarget(entry, featurePage, src.fallback);
+  if (viaFeaturePage && !new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`).test(pages.get(featurePage.split("#")[0])?.body ?? "")) problems.push(`props: ${featurePage} never names ${name}`);
   return { entry, target };
 }
 
@@ -562,6 +589,8 @@ const EVENT_PAGES = {
   onPageChange: "/docs/rows-pages-menus/client-pagination#client-mode",
   onPageSizeChange: "/docs/rows-pages-menus/client-pagination#client-mode",
   pageSizeOptions: "/docs/rows-pages-menus/client-pagination#client-mode",
+  onExpandedChange: "/docs/rows-pages-menus/tree-data#control",
+  onDetailExpandedChange: "/docs/rows-pages-menus/master-detail#control",
 };
 
 function eventsZ() {
@@ -764,10 +793,14 @@ function ownerText(owner) {
 /** Source of the JSDoc of option `name`: the AutoTypeTable types of the page that documents the row, the type named like the owner first. */
 function optionPurpose(row, name) {
   const override = OPTION_PURPOSE[`${row.owners[0]}.${name}`];
-  if (override) return override;
   const owner = optionOwnerKey(row.owners[0].split(" ")[0]);
-  const declared = [...(pages.get(row.page.split("#")[0])?.body ?? "").matchAll(/<AutoTypeTable path="([^"]+)" name="(\w+)"/g)].map((m) => ({ file: m[1].replace(/^\.\//, ""), type: m[2] }));
+  const declared =[...(pages.get(row.page.split("#")[0])?.body ?? "").matchAll(/<AutoTypeTable path="([^"]+)" name="(\w+)"/g)].map((m) => ({ file: m[1].replace(/^\.\//, ""), type: m[2] }));
   const own = declared.filter(({ file, type }) => optionTypeMatchesOwner(type, owner) && members(file, type).includes(name));
+  if (override) {
+    const docs = (own.length ? own : declared).map(({ file }) => docsMentioning(file, name)).join("\n");
+    for (const value of driftedDefaults(override, docs)) problems.push(`options: OPTION_PURPOSE of ${row.owners[0]}.${name} says ${value}, which its JSDoc does not`);
+    return override;
+  }
   for (const { file, type } of own.length ? own : declared) {
     const text = jsdocOf(file, type, name);
     if (text && !text.startsWith("@internal")) return cell(tidy(text));

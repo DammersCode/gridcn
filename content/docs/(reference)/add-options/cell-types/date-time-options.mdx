@@ -42,7 +42,7 @@ const columns = defineColumns<Flight>()([
 
 export function Flights({ flights }: { flights: Flight[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={flights}
       cellTypes={{ dateTime: dateTimeCellType }}
       columns={columns}

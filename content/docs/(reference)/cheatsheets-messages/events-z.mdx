@@ -22,10 +22,10 @@ Each row is a callback prop of the grid. Add-on callbacks are on [Options A to Z
 | `onColumnLayoutChange` | Fires with the full layout after a committed change. | [Column and viewport events](/docs/events-state/column-viewport-events#oncolumnlayoutchange) |
 | `onColumnResizing` | Fires on each live width write during a resize drag. | [Column and viewport events](/docs/events-state/column-viewport-events#oncolumnresizing) |
 | `onDataChange` | Fires once per change with the next array and the operations. | [Data change events](/docs/events-state/data-change-events#ondatachange) |
-| `onDetailExpandedChange` | Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `onDetailExpandedChange` | Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |
 | `onEditEnd` | A session ends, or validation refuses a commit attempt. | [Edit and validation events](/docs/events-state/edit-validation-events#oneditend) |
 | `onError` | Receives each failed operation once: a load, a refused or timed-out save, a conflict past the round limit, and the requests of the add-ons. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `onExpandedChange` | Fires after the user (or `toggleGroup`, `setExpanded`, `expandAll`, `collapseAll`, `expandToDepth`, `reveal`) changes the open groups. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `onExpandedChange` | Fires after the user (or `toggleGroup`, `setExpanded`, `expandAll`, `collapseAll`, `expandToDepth`, `reveal`) changes the open groups. | [Tree data](/docs/rows-pages-menus/tree-data#control) |
 | `onFilterChange` | Fires with the next filter tree. | [Sort and filter events](/docs/events-state/sort-filter-events#onfilterchange) |
 | `onFilterJoinChange` | Fires with the next join of the top-level filters. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-onfilterjoinchange) |
 | `onGateAborted` | Fires once for every async gate that the grid stopped waiting for, with its name and the reason. | [Gate cancellation and timeouts](/docs/editing-cells/cancel-async-gates#gate-timeout) |

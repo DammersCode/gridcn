@@ -44,7 +44,7 @@ export function OrdersGrid() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
   });
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={orders.data ?? []}
       columns={columns}
       getRowId={(row) => row.id}
@@ -111,7 +111,7 @@ export function OrdersGrid() {
         },
       }),
   });
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return <DataGrid aria-label="Rows" {...server.gridProps} columns={columns} />;
 }
 ```
 
@@ -187,7 +187,7 @@ export function OrdersGrid() {
   });
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={query.data?.rows ?? []}
         columns={columns}
         getRowId={(row) => row.id}

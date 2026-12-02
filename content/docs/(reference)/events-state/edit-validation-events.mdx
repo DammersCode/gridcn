@@ -32,7 +32,7 @@ const lockedIds = new Set(["r1"]);
 
 function Grid({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       onBeforeEditStart={({ rowId }) =>

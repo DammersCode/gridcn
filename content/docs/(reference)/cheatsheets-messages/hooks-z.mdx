@@ -68,6 +68,7 @@ Import them from `@/components/data-grid/data-grid-sdk`.
 | --- | --- | --- |
 | `sortCollator` | Returns the collator of `locale`, or of the `sortLocale` in scope when `locale` is omitted, or the `"en-US"` collator outside a scope. A custom text `compare` calls it synchronously. | [CellType contract](/docs/contracts/cell-type-contract) |
 | `useDataGridStoreApi` | Returns the read-only store view for `exportGrid` and the import helpers. | [Export options](/docs/add-options/import-export/export-options) |
+| `useDataGridTreeCellMeta` | Returns the `TreeCellMeta` of one view row, or `null` outside a tree view. | [Plugin model](/docs/plugins/plugin-shape#tree-reads) |
 | `useOptionalDataGridLabels` | Returns the labels of the enclosing `DataGridProvider`, or `null` outside one. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridlabels) |
 | `withSortLocale` | Runs a synchronous function with a `sortLocale` in scope. A function that returns a promise leaves the scope at its first `await`, with one development warning. Wrap a sort or text compare that runs outside the view build. | [Sorting](/docs/sort-filter-search/sorting#sort-order) |
 
@@ -110,7 +111,7 @@ Import an add-on hook from the barrel of its item, such as `@/components/data-gr
 | `useDataGridUrlPagination` | `data-grid-url-state` | Keeps `page` and `pageSize` in the URL. | [Keep pages in URL](/docs/server-pagination/keep-pages-url) |
 | `useDataGridUrlState` | `data-grid-url-state` | Keeps the sort, filter, and search in the URL. | [URL state](/docs/sort-filter-search/url-state) |
 | `useDataGridViews` | `data-grid-views` | Saves, applies, and manages named views. | [Saved views](/docs/sort-filter-search/saved-views) |
-| `useStashedPager` | `data-grid-pagination` | Returns the pager that a server hook stashed on the grid. | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#findscope) |
+| `useStashedPager` | `data-grid-pagination` | Returns the pager that a server hook stashed on the grid. | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options#server-pager) |
 
 ## Utility hooks
 

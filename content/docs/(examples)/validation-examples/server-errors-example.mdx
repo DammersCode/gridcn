@@ -67,6 +67,8 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 
   return (
     <DataGrid
+      aria-label="Rows"
+      className="h-80"
       ref={gridRef}
       defaultData={orders}
       columns={columns}

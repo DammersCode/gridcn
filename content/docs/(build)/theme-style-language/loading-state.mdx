@@ -31,7 +31,7 @@ export function LoadingGrid({ rows }: { rows: Row[] }) {
   return (
     <>
       <button onClick={() => setLoading(false)}>Loaded</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         className="h-80"
         data={rows}
         readOnly
@@ -72,7 +72,7 @@ type Props = { rows: Row[]; loading: boolean };
 
 export function FetchingGrid({ rows, loading }: Props) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       data={rows}
       columns={columns}
@@ -106,7 +106,7 @@ const columns = defineColumns<Order>()([
 
 export function OrdersGrid({ orders }: { orders: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       data={orders}
       columns={columns}
@@ -145,7 +145,7 @@ export function OrdersGrid({
   reload: () => void;
 }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       data={orders}
       columns={columns}
@@ -169,10 +169,24 @@ With zero rows, `error` hides the loading skeleton and the empty state. With row
 The loading bar and the cell flash put their keyframes in inline `<style>` elements. A page whose `style-src` allows neither `unsafe-inline` nor a nonce blocks them. The loading bar then shows at once as a static bar, and the cell flash does not play. Add the keyframes to your global CSS to restore both:
 
 ```css
-@keyframes grid-loading-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@keyframes grid-loading-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
 @keyframes grid-loading-show { from { opacity: 0; } }
-@keyframes grid-cell-flash { 0% { background-color: color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent)); } }
-@media (prefers-reduced-motion: reduce) { [data-flash] { animation: none !important; } }
+@keyframes grid-cell-flash {
+  0% {
+    background-color: color-mix(
+      in oklab,
+      var(--grid-flash-color, var(--color-primary))
+        var(--grid-flash-intensity, 24%),
+      var(--grid-flash-base, transparent)
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] { animation: none !important; }
+}
 ```
 
 ## Server mode

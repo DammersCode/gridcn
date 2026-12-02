@@ -45,7 +45,7 @@ export function RowsGrid({ rows }: { rows: Row[] }) {
   }
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       getRowId={(row) => row.id}
@@ -79,7 +79,7 @@ export function ScrollGrid() {
     plugins: [history.plugin],
   });
 
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return <DataGrid aria-label="Rows" {...server.gridProps} columns={columns} />;
 }
 ```
 

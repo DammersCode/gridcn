@@ -40,7 +40,8 @@ const checkLine = (row: Line) =>
 
 export function Lines({ lines }: { lines: Line[] }) {
   return (
-    <DataGrid defaultData={lines} columns={columns} validateRow={checkLine} />
+    <DataGrid aria-label="Rows" defaultData={lines} columns={columns}
+      validateRow={checkLine} />
   );
 }
 ```
@@ -103,7 +104,9 @@ const columns = defineColumns<Account>()([
 ]);
 
 export function Accounts({ accounts }: { accounts: Account[] }) {
-  return <DataGrid defaultData={accounts} columns={columns} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={accounts} columns={columns} />
+  );
 }
 ```
 

@@ -53,7 +53,7 @@ export function OrdersGrid() {
     },
   });
 
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return <DataGrid aria-label="Rows" {...server.gridProps} columns={columns} />;
 }
 ```
 

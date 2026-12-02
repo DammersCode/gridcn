@@ -44,7 +44,7 @@ const columns = defineColumns<Order>()([
 
 export function Orders({ orders }: { orders: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={orders}
       cellTypes={{ lookup: lookupCellType }}
       columns={columns}
@@ -167,7 +167,7 @@ const columns: ColumnDef<Order, unknown>[] = [
 
 export function Orders({ orders }: { orders: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={orders}
       cellTypes={{ lookup: lookupCellType }}
       columns={columns}

@@ -47,6 +47,7 @@ const columns = defineColumns<Deal>()([
 export function Deals({ rows }: { rows: Deal[] }) {
   return (
     <DataGrid
+      aria-label="Rows"
       className="h-80"
       defaultData={rows}
       columns={columns}

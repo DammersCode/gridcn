@@ -11,12 +11,12 @@ export const FINDER = [
   {
     id: "data-fetching",
     title: "Load and save data",
-    pages: [["/docs/data-modes", "Choose where the rows come from"], ["/docs/server-path/load-server-rows", "Load rows from your server"], ["/docs/data-modes/move-to-server-rows", "Move from client rows to server rows"], ["/docs/save-server/save-edits", "Save edits to your server"], ["/docs/data-modes/fetch-cache", "Cache fetched rows"], ["/docs/server-path/handle-failures", "Handle a failed request"], ["/docs/save-server/handle-refused-saves#resolve-a-conflict", "Resolve an edit conflict between two users"], ["/docs/server-pagination/load-rows-page", "Load rows by page"], ["/docs/scroll-mode/load-rows-while-scrolling", "Load rows while the user scrolls"], ["/docs/rows-live-data/stream-updates", "Stream live updates into the grid"]],
+    pages: [["/docs/data-modes", "Choose where the rows come from"], ["/docs/server-path/load-server-rows", "Load rows from your server"], ["/docs/data-modes/move-to-server-rows", "Move from client rows to server rows"], ["/docs/save-server/save-edits", "Save edits to your server"], ["/docs/server-path/handle-failures", "Handle a failed request"], ["/docs/save-server/handle-refused-saves#resolve-a-conflict", "Resolve an edit conflict between two users"], ["/docs/server-pagination/load-rows-page", "Load rows by page"], ["/docs/scroll-mode/load-rows-while-scrolling", "Load rows while the user scrolls"], ["/docs/rows-live-data/stream-updates", "Stream live updates into the grid"]],
   },
   {
     id: "sort-filter-search",
     title: "Sort, filter, and search",
-    pages: [["/docs/sort-filter-search/sorting", "Sort rows"], ["/docs/sort-filter-search/filtering", "Filter rows"], ["/docs/sort-filter-search/quick-search", "Search the rows"], ["/docs/sort-filter-search/find-replace", "Find and replace text"], ["/docs/sort-filter-search/url-state", "Keep sort and filters in the URL"], ["/docs/sort-filter-search/saved-views", "Save and restore named views"], ["/docs/sort-filter-search/toolbar", "Add a toolbar with search and a filter menu"], ["/docs/sort-filter-search/header-filter", "Filter from the column header"]],
+    pages: [["/docs/sort-filter-search/sorting", "Sort rows"], ["/docs/sort-filter-search/filtering", "Filter rows"], ["/docs/sort-filter-search/quick-search", "Search the rows"], ["/docs/sort-filter-search/find-replace", "Find and replace text"], ["/docs/sort-filter-search/url-state", "Keep sort and filters in the URL"], ["/docs/sort-filter-search/saved-views", "Save and restore named views"], ["/docs/sort-filter-search/toolbar", "Add a toolbar with search and a filter menu"]],
   },
   {
     id: "editing--access",
@@ -26,7 +26,7 @@ export const FINDER = [
   {
     id: "ui-patterns",
     title: "UI patterns",
-    pages: [["/docs/rows-pages-menus/master-detail", "Open a detail row under a row"], ["/docs/rows-pages-menus/context-menu", "Add a right-click menu to cells"], ["/docs/rows-pages-menus/add-comments", "Add comments to cells"]],
+    pages: [["/docs/rows-pages-menus/tree-data", "Show rows as a tree"], ["/docs/rows-pages-menus/master-detail", "Open a detail row under a row"], ["/docs/theme-style-language/variable-row-heights", "Give each row its own height"], ["/docs/rows-pages-menus/context-menu", "Add a right-click menu to cells"], ["/docs/rows-pages-menus/add-comments", "Add comments to cells"]],
   },
   {
     id: "select-copy-undo",
@@ -36,12 +36,12 @@ export const FINDER = [
   {
     id: "columns-rows",
     title: "Columns and rows",
-    pages: [["/docs/columns/column-sizing", "Size and resize columns"], ["/docs/columns/column-order-pinning", "Pin or freeze columns"], ["/docs/columns/column-visibility", "Hide and show columns"], ["/docs/rows-pages-menus/row-operations", "Insert, duplicate, and delete rows"], ["/docs/rows-pages-menus/row-order", "Drag rows to reorder them"], ["/docs/rows-pages-menus/row-markers", "Show row numbers, checkboxes, and drag handles"], ["/docs/rows-pages-menus/pinned-rows", "Pin rows above or below the body"], ["/docs/rows-pages-menus/client-pagination", "Split the rows into pages"], ["/docs/rows-live-data/handle-row-action-results", "Find out why a row action or shortcut did nothing"]],
+    pages: [["/docs/columns/column-sizing", "Size and resize columns"], ["/docs/columns/column-order-pinning", "Pin or freeze columns"], ["/docs/columns/column-visibility", "Hide and show columns"], ["/docs/rows-pages-menus/row-grouping", "Group rows by a column"], ["/docs/rows-pages-menus/pivot", "Turn row values into columns"], ["/docs/rows-pages-menus/row-operations", "Insert, duplicate, and delete rows"], ["/docs/rows-pages-menus/row-order", "Drag rows to reorder them"], ["/docs/rows-pages-menus/row-markers", "Show row numbers, checkboxes, and drag handles"], ["/docs/rows-pages-menus/pinned-rows", "Pin rows above or below the body"], ["/docs/rows-pages-menus/client-pagination", "Split the rows into pages"]],
   },
   {
     id: "import-export-style",
     title: "Files, style, accessibility, and speed",
-    pages: [["/docs/import-export/import", "Import a file into the grid"], ["/docs/import-export/export", "Export or print the grid"], ["/docs/theme-style-language/colors-radius", "Colors, dark mode, and radius"], ["/docs/theme-style-language/density-small-screens", "Change row height or fit a phone screen"], ["/docs/theme-style-language/labels-i18n", "Translate the text the grid shows"], ["/docs/theme-style-language/loading-state", "Show a loading state"], ["/docs/theme-style-language/style-overrides", "Color cells, align columns, mark changed rows"], ["/docs/accessibility/screen-reader-support", "Make the grid accessible"], ["/docs/performance/performance-guidance", "Keep a grid with many rows fast"]],
+    pages: [["/docs/import-export/import", "Import a file into the grid"], ["/docs/import-export/export", "Export or print the grid"], ["/docs/theme-style-language/colors-radius", "Colors, dark mode, and radius"], ["/docs/theme-style-language/density-small-screens", "Change row height or fit a phone screen"], ["/docs/theme-style-language/labels-i18n", "Translate the text the grid shows"], ["/docs/theme-style-language/style-overrides", "Color cells, align columns, mark changed rows"], ["/docs/accessibility/screen-reader-support", "Make the grid accessible"], ["/docs/performance/performance-guidance", "Keep a grid with many rows fast"]],
   },
 ];
 
@@ -312,7 +312,7 @@ export const ACTION_PAGES = {
   expandAll: "/docs/rows-pages-menus/row-grouping#control",
   collapseAll: "/docs/rows-pages-menus/row-grouping#control",
   expandToDepth: "/docs/rows-pages-menus/row-grouping#control",
-  reveal: "/docs/types-hooks/store-hooks#handle",
+  reveal: "/docs/rows-pages-menus/tree-data#control",
   setActiveCell: "/docs/types-hooks/store-hooks#handle",
   setActiveCellAt: "/docs/types-hooks/store-hooks#handle",
   selectCell: "/docs/types-hooks/exported-types",
@@ -440,6 +440,7 @@ export const HOOK_GROUPS = [
     intro: "Import them from `@/components/data-grid/data-grid-sdk`.",
     rows: [
       ["useDataGridStoreApi", "Returns the read-only store view for `exportGrid` and the import helpers.", "/docs/add-options/import-export/export-options"],
+      ["useDataGridTreeCellMeta", "Returns the `TreeCellMeta` of one view row, or `null` outside a tree view.", "/docs/plugins/plugin-shape#tree-reads"],
       ["useOptionalDataGridLabels", "Returns the labels of the enclosing `DataGridProvider`, or `null` outside one.", "/docs/types-hooks/store-hooks#usedatagridlabels"],
       ["sortCollator", "Returns the collator of `locale`, or of the `sortLocale` in scope when `locale` is omitted, or the `\"en-US\"` collator outside a scope. A custom text `compare` calls it synchronously.", "/docs/contracts/cell-type-contract"],
       ["withSortLocale", "Runs a synchronous function with a `sortLocale` in scope. A function that returns a promise leaves the scope at its first `await`, with one development warning. Wrap a sort or text compare that runs outside the view build.", "/docs/sort-filter-search/sorting#sort-order"],
@@ -481,7 +482,7 @@ export const HOOK_GROUPS = [
       ["useDataGridServerAggregate", "Returns the totals of a server result.", "/docs/data-modes/show-server-totals"],
       ["useDataGridServerPager", "Builds the pager for rows you fetch yourself.", "/docs/server-pagination/load-rows-page"],
       ["useDataGridServerRows", "Fetches rows from your backend.", "/docs/add-options/server/server-rows-options"],
-      ["useStashedPager", "Returns the pager that a server hook stashed on the grid.", "/docs/add-options/sort-filter-search/find-replace-options#findscope"],
+      ["useStashedPager", "Returns the pager that a server hook stashed on the grid.", "/docs/add-options/rows-pages-menus/client-pagination-options#server-pager"],
       ["useDataGridState", "Holds the data and the history together.", "/docs/clipboard-undo/undo-redo"],
       ["useDataGridUrlPagination", "Keeps `page` and `pageSize` in the URL.", "/docs/server-pagination/keep-pages-url"],
       ["useDataGridUrlState", "Keeps the sort, filter, and search in the URL.", "/docs/sort-filter-search/url-state"],
@@ -605,6 +606,14 @@ export const OPTION_GROUPS = [
 // Provider props that no reference table lists: the feature page that explains each. The generator fails when a page never names its prop.
 export const PROP_PAGES = {
   announceResults: "/docs/accessibility/live-region-messages",
+  detail: "/docs/rows-pages-menus/master-detail",
+  detailHeight: "/docs/rows-pages-menus/master-detail#height",
+  getParentId: "/docs/rows-pages-menus/tree-data",
+  getRowHeight: "/docs/theme-style-language/variable-row-heights",
+  hasDetail: "/docs/rows-pages-menus/master-detail",
+  renderDetail: "/docs/rows-pages-menus/master-detail",
+  tree: "/docs/rows-pages-menus/tree-data",
+  treeColumn: "/docs/rows-pages-menus/tree-data",
   autosizeOnMount: "/docs/columns/column-sizing",
   cellTypes: "/docs/contracts/cell-type-contract",
   checkedRowsLifetime: "/docs/selection-shortcuts/checked-rows",
@@ -647,6 +656,11 @@ export const PROP_PAGES = {
 
 // Purpose of an option whose type carries no usable JSDoc sentence, keyed "owner.option".
 export const OPTION_PURPOSE = {
+  "useDataGridPinnedRows.bottomRows": "Rows pinned in a sticky band at the bottom edge of the viewport.",
+  "useDataGridComments.createId": "Makes the id of a new comment. Default `crypto.randomUUID`, with a fallback outside secure contexts.",
+  "useDataGridComments.maxComments": "Most comments that the grid holds. Default 50,000. Ceiling 500,000.",
+  "useDataGridComments.maxCommentsPerCell": "Most comments on one cell. Default 50. Ceiling 500.",
+  "useDataGridComments.maxTextLength": "Most characters in one comment. Default 2,000. Ceiling 20,000.",
   "useDataGridServerRows.enableHold": "Keeps the old rows on screen until the answers land. `false` never starts the hold, and the grid behaves as in 2.0.",
   "DataGridToolbar.className": "Adds a class name to the toolbar bar.",
   "DataGridSearch.className": "Adds a class name to the search box wrapper.",

@@ -24,6 +24,8 @@ The demo shows both. Two icon buttons run Edit and Delete, and a dropdown holds 
 `renderCell` receives `rowId`. `startEditing`, `duplicateRows`, and `deleteRows` take the row id. Call `useDataGridActions` in a component that `renderCell` renders:
 
 ```tsx
+"use client";
+
 import {
   DataGrid,
   defineColumns,
@@ -81,6 +83,8 @@ const rows: Row[] = [{ id: "1", name: "Ada" }];
 function ActionsGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
+      className="h-80"
       defaultData={rows}
       columns={columns}
       getRowId={(row) => row.id}

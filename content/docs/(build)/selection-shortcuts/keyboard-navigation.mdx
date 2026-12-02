@@ -85,7 +85,7 @@ const columns = defineColumns<Task>()([
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={tasks}
       columns={columns}
       keymap={{ cancel: [] }}

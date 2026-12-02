@@ -37,7 +37,10 @@ const bottomRows = [{ id: "total", item: "Total", price: 10 }];
 function PricesGrid() {
   const { plugin } = useDataGridPinnedRows({ bottomRows });
 
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 
@@ -77,7 +80,10 @@ function TotalsGrid({ rows }: { rows: Row[] }) {
   }, [rows]);
   const { plugin } = useDataGridPinnedRows({ bottomRows });
 
-  return <DataGrid data={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" data={rows} columns={columns} plugins={[plugin]}
+    />
+  );
 }
 ```
 
@@ -112,7 +118,10 @@ const TOTALS = aggregateRow<Row>(
 function TotalsGrid() {
   const { plugin } = useDataGridPinnedRows({ bottomRows: [TOTALS] });
 
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 

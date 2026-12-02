@@ -62,7 +62,7 @@ const columns = defineColumns<Row>()([
 
 export function Scores({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       defaultData={rows}
       columns={columns}
@@ -88,7 +88,7 @@ import { DataGrid } from "@/components/data-grid/data-grid";
 // rows and columns as in the first sample
 export function CustomHeaderGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80"
       defaultData={rows}
       columns={columns}
@@ -124,7 +124,7 @@ const columnGroups: ColumnGroupDef[] = [
 // rows and columns hold the name, email, role, joined, and age columns
 export function GroupedGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       columnGroups={columnGroups}

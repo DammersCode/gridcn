@@ -56,6 +56,22 @@ export function parsePending(text) {
   return { entries, problems };
 }
 
+/** True when a `<DataGrid` tag in the sample has no `aria-label` or `aria-labelledby`. */
+export function hasUnnamedGrid(code) {
+  for (const m of code.matchAll(/<DataGrid(?=[\s/>{])/g)) {
+    let depth = 0;
+    let end = m.index + m[0].length;
+    for (; end < code.length; end++) {
+      const c = code[end];
+      if (c === "{") depth++;
+      else if (c === "}") depth--;
+      else if (depth === 0 && c === ">") break;
+    }
+    if (!/aria-label(ledby)?=/.test(code.slice(m.index, end))) return true;
+  }
+  return false;
+}
+
 /** `fragment="reason"` -> reason; bare `fragment` -> ""; absent -> undefined. */
 export function fragmentReason(meta) {
   const match = /\bfragment(?:=(?:"([^"]*)"|'([^']*)'))?/.exec(meta);
@@ -177,9 +193,17 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
         continue;
       }
       if (/^\s*declare\s+(?:function|const|let|var|class)\b/m.test(block.code)) failures.push(`${path}:${start}: a declare statement is a placeholder that throws when pasted; write the real code or mark the block as a fragment`);
+      if (hasUnnamedGrid(block.code)) failures.push(`${path}:${start}: a <DataGrid sample needs aria-label or aria-labelledby`);
       blocks.push({ ...block, lang, file, path, start, key, first: !blocks.some((b) => b.file === file && b.first) });
     }
     if (fragmentsHere > 1 && fragmentsHere / total > MAX_FRAGMENT_SHARE) failures.push(`${path}: ${fragmentsHere} of ${total} code blocks are fragments; the limit is ${MAX_FRAGMENT_SHARE * 100}%`);
+  }
+
+  const readme = join(root, "README.md");
+  if (!files && existsSync(readme)) {
+    for (const block of codeBlocks(readLf(readme))) {
+      if (CHECKED_LANGS.has(block.lang) && fragmentReason(block.meta) === undefined && hasUnnamedGrid(block.code)) failures.push(`README.md:${block.line}: a <DataGrid sample needs aria-label or aria-labelledby`);
+    }
   }
 
   const exported = exportedNames(root);

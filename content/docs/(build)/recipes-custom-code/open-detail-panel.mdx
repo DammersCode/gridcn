@@ -75,7 +75,7 @@ export function OrdersWithPanel({ orders }: { orders: Order[] }) {
 
   return (
     <div className="relative overflow-hidden">
-      <DataGrid
+      <DataGrid aria-label="Rows"
         ref={gridRef}
         className="h-[400px]"
         data={rows}

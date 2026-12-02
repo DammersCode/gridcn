@@ -63,7 +63,15 @@ export function SalesGrid() {
     },
   });
 
-  return <DataGrid {...server.gridProps} columns={columns} readOnly />;
+  return (
+    <DataGrid
+      aria-label="Rows"
+      className="h-80"
+      {...server.gridProps}
+      columns={columns}
+      readOnly
+    />
+  );
 }
 ```
 

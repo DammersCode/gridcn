@@ -50,7 +50,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
   }
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       getRowId={(row) => row.id}

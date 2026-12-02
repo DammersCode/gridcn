@@ -77,7 +77,7 @@ const columns = defineColumns<Row>()([
 
 export function SquareGrid({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80 rounded-none"
       defaultData={rows}
       columns={columns}

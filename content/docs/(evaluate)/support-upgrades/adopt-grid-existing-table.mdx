@@ -60,6 +60,7 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
   const [filters, setFilters] = useState<FilterNode[]>([]);
   return (
     <DataGrid
+      aria-label="Rows"
       data={rows}
       onDataChange={setRows}
       columns={columns}

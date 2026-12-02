@@ -42,6 +42,7 @@ const people: Person[] = Array.from({ length: 100_000 }, (_, i) => ({
 export function BigGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
       defaultData={people}
       columns={columns}
       getRowId={(row) => row.id}

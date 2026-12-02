@@ -42,7 +42,7 @@ export function OrdersGrid() {
   }
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={data}
       columns={columns}
       getRowId={(row) => row.id}
@@ -144,7 +144,7 @@ export function RefetchingGrid({ rows }: { rows: Order[] }) {
   }
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={data}
       columns={columns}
       getRowId={(row) => row.id}

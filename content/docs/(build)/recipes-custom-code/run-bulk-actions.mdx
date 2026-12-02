@@ -85,7 +85,7 @@ export function OrdersGrid({ initialOrders }: { initialOrders: Order[] }) {
           <Button onClick={exportChecked}>Export CSV</Button>
         </div>
       )}
-      <DataGrid
+      <DataGrid aria-label="Rows"
         {...grid}
         ref={gridRef}
         columns={columns}

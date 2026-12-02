@@ -154,7 +154,7 @@ export function Orders({ initial }: { initial: Order[] }) {
   );
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-150"
       data={orders}
       columns={columns}

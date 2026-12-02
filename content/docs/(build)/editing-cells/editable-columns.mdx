@@ -59,7 +59,7 @@ const columns = defineColumns<Order>()([
 ]);
 
 export function Orders({ orders }: { orders: Order[] }) {
-  return <DataGrid defaultData={orders} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={orders} columns={columns} />;
 }
 ```
 
@@ -89,7 +89,7 @@ const frozenIds = new Set(["task-1"]);
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={tasks}
       columns={columns}
       onBeforeEditStart={({ rowId }) => !frozenIds.has(rowId)}
@@ -111,7 +111,7 @@ const columns = defineColumns<Task>()([
 
 export function LockedTasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={tasks}
       columns={columns}
       onBeforeEditStart={async ({ rowId }, { signal }) => {

@@ -43,7 +43,7 @@ function MyGrid() {
     <>
       <button disabled={!canUndo} onClick={undo}>Undo</button>
       <button disabled={!canRedo} onClick={redo}>Redo</button>
-      <DataGrid {...grid} columns={columns} />
+      <DataGrid aria-label="Rows" {...grid} columns={columns} />
     </>
   );
 }
@@ -91,7 +91,7 @@ function MyGrid() {
   return (
     <>
       <button disabled={!history.canUndo} onClick={history.undo}>Undo</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={data}
         columns={columns}
         onDataChange={setData}

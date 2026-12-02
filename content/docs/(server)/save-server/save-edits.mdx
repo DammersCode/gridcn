@@ -45,7 +45,7 @@ async function save(change: DataChange<Order>) {
 
 export function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       onSave={save}
@@ -149,7 +149,8 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
   }
 
   return (
-    <DataGrid defaultData={rows} columns={columns} onSave={save} />
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      onSave={save} />
   );
 }
 ```

@@ -38,7 +38,7 @@ export function OrdersGrid() {
   });
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         {...server.gridProps}
         className="h-96"
         columns={columns}

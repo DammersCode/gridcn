@@ -50,7 +50,7 @@ const columns = defineColumns<Row>()([
 
 export function MovableColumnsGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       keymap={{
@@ -129,7 +129,10 @@ const columns = defineColumns<Row>()([
 ]);
 
 export function MarkedGrid({ rows }: { rows: Row[] }) {
-  return <DataGrid className="h-80" defaultData={rows} columns={columns} />;
+  return (
+    <DataGrid aria-label="Rows" className="h-80" defaultData={rows}
+      columns={columns} />
+  );
 }
 ```
 

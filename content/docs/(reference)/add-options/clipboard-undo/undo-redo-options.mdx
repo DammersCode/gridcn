@@ -34,7 +34,7 @@ export function HistoryGrid({ rows }: { rows: Row[] }) {
     },
   });
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={data}
       columns={columns}
       onDataChange={setData}

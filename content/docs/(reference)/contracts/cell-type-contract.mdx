@@ -184,7 +184,8 @@ const columns: ColumnDefOf<Order>[] = [
 
 export function Orders({ rows }: { rows: Order[] }) {
   return (
-    <DataGrid defaultData={rows} columns={columns} cellTypes={cellTypes} />
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      cellTypes={cellTypes} />
   );
 }
 ```

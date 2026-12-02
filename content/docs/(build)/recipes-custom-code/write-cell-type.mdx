@@ -152,7 +152,7 @@ const columns = defineColumns<Product>()([
 
 export function Products({ products }: { products: Product[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={products}
       columns={columns}
       cellTypes={{ money: moneyCellType }}

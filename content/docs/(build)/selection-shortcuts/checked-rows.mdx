@@ -6,7 +6,7 @@ type: feature
 aliases: ["checkbox selection", "select rows", "tick rows", "remembered checks", "selected rows", "checked row ids"]
 ---
 
-A checked row is a row whose marker checkbox is on. Users check rows with the marker checkbox, the row number, the header checkbox, or keys. A sort or a new `data` array rebuilds the view, and checked rows follow their records. Row operations such as Delete rows act on them. For a server grid, see [Select server rows](/docs/rows-live-data/select-server-rows).
+A checked row is a row whose marker checkbox is on. Users check rows with the marker checkbox, the row number, the header checkbox, or keys. A sort or a new `data` array rebuilds the view, and checked rows follow their records. For a server grid, see [Select server rows](/docs/rows-live-data/select-server-rows).
 
 <ComponentPreview name="data-grid-checked-rows-demo" />
 
@@ -24,7 +24,10 @@ const cols = defineColumns<Person>()([
 ]);
 
 export function People({ rows }: { rows: Person[] }) {
-  return <DataGrid defaultData={rows} columns={cols} rowMarkers="checkbox" />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={cols}
+      rowMarkers="checkbox" />
+  );
 }
 ```
 
@@ -82,11 +85,11 @@ A click outside the grid, or in its empty space, clears the cell range and the c
 
 Set `'until-cleared'` to keep the checks across cell selections.
 
-With `'until-cleared'` and `'across-filters'`, row operations act on the checked rows when any row is checked. This covers Delete rows, Duplicate row, Move rows, and the row items of the cell context menu. Without a checked row, they act on the cell range, then on the active row. Copy and cut read the cell range when one exists, and the checked rows when it does not.
+With `'until-cleared'` and `'across-filters'`, row operations act on the checked rows when any row is checked. This covers Delete rows, Duplicate row, Move rows, and the row menu items. Without a checked row, they act on the cell range, then on the active row. Copy and cut read the cell range when one exists, and the checked rows when it does not.
 
 ### Read the checked rows [#read-the-checked-rows]
 
-`getSelection().rowIds` on the grid API returns the ids of the checked rows that the view shows. `getSelectedRows()` returns what `useDataGridSelectedRows()` returns, the hidden checked rows included. `onSelectionChange` receives the same `rowIds` on each change. This sample reads the ids on a button click:
+`getSelection().rowIds` on the grid API returns the ids of the checked rows that the view shows. `getSelectedRows()` returns what `useDataGridSelectedRows()` returns, hidden checked rows included. `onSelectionChange` receives the same `rowIds`. This sample reads the ids on a click:
 
 ```tsx
 "use client";
@@ -111,7 +114,7 @@ export function Orders({ orders }: { orders: Order[] }) {
   return (
     <>
       <button type="button" onClick={logChecked}>Log checked ids</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         ref={gridRef}
         data={orders}
         columns={columns}

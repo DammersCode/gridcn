@@ -58,7 +58,7 @@ const keymap = {
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={tasks}
       columns={columns}
       getRowId={getRowId}

@@ -53,7 +53,7 @@ export function OrdersGrid() {
   });
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       {...server.gridProps}
       columns={columns}
       createRow={() => ({ id: crypto.randomUUID(), customer: "", total: 0 })}
