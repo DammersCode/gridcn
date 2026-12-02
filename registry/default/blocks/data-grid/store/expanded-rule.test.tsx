@@ -8,6 +8,7 @@ import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import type { InternalSyncProps } from "./types";
+import { groupRowMetaAt } from "./group-positions";
 import { rowIdAtViewRow } from "./view-rows";
 
 type Row = { id: string; parent: string | null; name: string; region: string; team: string };
@@ -109,14 +110,14 @@ describe("isExpandedByDefault", () => {
     expect(rule).toHaveBeenCalledWith({ rowId: expect.stringContaining("region=north"), level: 1, row: undefined });
   });
 
-  it("keeps the view when only the function identity changes, and uses the latest function on the next layout", () => {
+  it("keeps the view when only the function identity changes, and uses the latest function on the next full layout", () => {
     const { state, sync, actions } = make({ isExpandedByDefault: startsWithA });
     const view = state().viewIndex;
     const next = vi.fn(() => false);
     sync({ isExpandedByDefault: next });
     expect(state().viewIndex).toBe(view);
     expect(next).not.toHaveBeenCalled();
-    actions.toggleGroup("b");
+    actions.setSorts([{ columnId: "name", direction: "desc" }]);
     expect(next).toHaveBeenCalled();
   });
 
@@ -134,9 +135,27 @@ describe("isExpandedByDefault", () => {
     const view = render(tree(startsWithA));
     const latest = vi.fn(() => false);
     view.rerender(tree(latest));
-    act(() => api!.getState().actions.toggleGroup("b"));
+    act(() => api!.getState().actions.setSorts([{ columnId: "name", direction: "desc" }]));
     expect(latest).toHaveBeenCalled();
     view.unmount();
+  });
+
+  it("answers aria-expanded and a toggle from the rows as laid out, after the rule changes its answer", () => {
+    let openA = true;
+    const tree = make({ isExpandedByDefault: ({ rowId }: { rowId: string }) => rowId === "a" && openA });
+    expect(tree.ids()).toEqual(["a", "a1", "a2", "b", "c"]);
+    openA = false;
+    tree.actions.toggleGroup("a");
+    expect(tree.ids()).toEqual(["a", "b", "c"]);
+    expect(tree.state().expanded).toEqual({ mode: "rule", ids: ["a"] });
+
+    let openGroups = true;
+    const grouped = make({ getParentId: undefined, defaultGroupBy: ["region"], isExpandedByDefault: () => openGroups });
+    const shown = grouped.state().viewIndex.length;
+    openGroups = false;
+    expect(groupRowMetaAt(grouped.state(), 0)?.expanded).toBe(true);
+    grouped.actions.toggleGroup(grouped.state().groupLayout!.rows[0]!.id);
+    expect(grouped.state().viewIndex.length).toBeLessThan(shown);
   });
 
   it("keeps a row closed when the rule throws, and reports once", () => {
@@ -170,6 +189,18 @@ describe("isExpandedByDefault", () => {
     expect(html({})).not.toContain("Apple");
     expect(html({ defaultExpanded: { mode: "depth", depth: 1, ids: [] } })).toContain("Apple");
     expect(html({ isExpandedByDefault: startsWithA })).toContain("Axe");
+  });
+});
+
+describe("a bad depth", () => {
+  it("reads as collapsed and warns once per grid", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, actions } = make({ defaultExpanded: { mode: "depth", depth: 1.5, ids: [] } });
+    actions.setExpanded({ mode: "depth", depth: -1, ids: [] });
+    expect(state().expanded).toEqual({ mode: "collapsed", ids: [] });
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('expanded mode "depth"'))).toEqual([
+      ['[data-grid] expanded mode "depth" takes a whole number from 0 as depth; got 1.5, so the grid reads it as mode "collapsed". Pass a whole number, or mode "expanded" for every level.'],
+    ]);
   });
 });
 

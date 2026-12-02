@@ -129,7 +129,8 @@ import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
 import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
-import { groupModeOf, groupingOf, heldSetOf, withGroupLayout } from "./group-view";
+import { badDepthMessage } from "./group-state";
+import { groupModeOf, groupingOf, heldSetOf, warnerOf, withGroupLayout } from "./group-view";
 import { leafViewOf } from "./group-readers";
 import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
@@ -291,7 +292,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initGroupBy = initialGroupBy(init, effectiveLayout.columns, warnStoreOnce);
   const initPivotColumnIds = normalizePivot(init.pivot ?? plainSeed(init.defaultPivot), warnStoreOnce);
   const initGroupMode = groupModeOf(init);
-  const initExpanded = initialExpanded(init, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE));
+  const initExpanded = initialExpanded(init, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
   const initSearchText = init.searchText ?? plainSeed(init.defaultSearchText) ?? "";
   const initSearchOptions = DEFAULT_SEARCH_OPTIONS;
   const initFilterState = withMatchCase(withFilterIds(init.filterState ?? dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns), warnStoreOnce), init.columns, initCellTypes);

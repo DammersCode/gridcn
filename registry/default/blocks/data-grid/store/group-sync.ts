@@ -1,8 +1,8 @@
 import type { ExpandedRule, ExpandedState, PivotSpec } from "../group-types";
-import { createWarnOnce } from "../is-dev";
+import { warnDev } from "../is-dev";
 import { isPromise } from "./async-gate";
 import { plainSeed } from "./function-seed";
-import { NO_GROUPS, RULE, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
+import { NO_GROUPS, RULE, normalizeExpanded, recordingRule, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
 import { reportCallbackErrorOnce } from "./write-ack";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps } from "./types";
 
@@ -29,22 +29,31 @@ export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expan
   return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [], rule: init.isExpandedByDefault as ExpandedRule | undefined };
 }
 
-/** The one rule function of a grid: it calls the rule of the latest sync, and a throw or a promise keeps the row closed. */
-export function createExpandedRule(memory: GroupSyncMemory, scope: object): ExpandedRule {
-  const warnOnce = createWarnOnce();
-  return (ctx) => {
-    const rule = memory.rule;
+/**
+ * One rule function for the life of a grid or hook: it calls the rule that `read` returns, and only `true` opens. A throw goes to
+ * `reportError` once per `scope`, and a promise keeps the row closed and calls `warn` once. Each answer stays for `laidRuleOf`.
+ */
+export function isolatedExpandedRule(read: () => ExpandedRule | undefined, scope: object, warn: (message: string) => void): ExpandedRule {
+  let warned = false;
+  return recordingRule((ctx) => {
+    const rule = read();
     if (!rule) return false;
     try {
       const open = rule(ctx) as unknown;
-      if (process.env.NODE_ENV !== "production" && isPromise(open)) warnOnce("rule promise", "isExpandedByDefault returned a promise, so the row stays closed. Return true or false directly.");
+      if (process.env.NODE_ENV !== "production" && !warned && isPromise(open)) {
+        warned = true;
+        warn("isExpandedByDefault returned a promise, so the row stays closed. Return true or false directly.");
+      }
       return open === true;
     } catch (error) {
       reportCallbackErrorOnce(scope, "isExpandedByDefault", "isExpandedByDefault threw, so the row stays closed:", error);
       return false;
     }
-  };
+  });
 }
+
+/** The rule function of a grid: it calls the `isExpandedByDefault` of the latest sync. */
+export const createExpandedRule = (memory: GroupSyncMemory, scope: object): ExpandedRule => isolatedExpandedRule(() => memory.rule, scope, warnDev);
 
 /** The group columns the grid asked for: under a controlled server layout the ones a gesture emitted, until the `groupBy` prop changes; else `groupBy`. */
 export function requestedGroupByOf(s: Pick<DataGridStoreState, "groupBy" | "requestedGroupBy">): readonly string[] {
@@ -87,9 +96,9 @@ export function initialGroupBy(init: Pick<InternalSyncProps, "groupBy" | "defaul
   return normalizeGroupBy(init.groupBy ?? seed, columns, warn);
 }
 
-export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded" | "isExpandedByDefault">, onCut: () => void): ExpandedState {
+export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded" | "isExpandedByDefault">, onCut: () => void, onBadDepth?: (depth: unknown) => void): ExpandedState {
   const seed = init.expanded ?? plainSeed(init.defaultExpanded);
-  return seed === undefined && init.isExpandedByDefault ? RULE : normalizeExpanded(seed, onCut);
+  return seed === undefined && init.isExpandedByDefault ? RULE : normalizeExpanded(seed, onCut, onBadDepth);
 }
 
 /**
@@ -104,6 +113,7 @@ export function syncGroupState(
   memory: GroupSyncMemory,
   onCut: () => void,
   warn?: (key: string, message: string) => void,
+  onBadDepth?: (depth: unknown) => void,
 ): GroupSyncInputsResult {
   let groupBy = s.groupBy;
   let requestedGroupBy = s.requestedGroupBy;
@@ -129,7 +139,7 @@ export function syncGroupState(
     if (echoed !== -1) memory.expandedEcho.splice(0, echoed + 1);
     else {
       memory.expandedEcho.length = 0;
-      const next = normalizeExpanded(props.expanded, onCut);
+      const next = normalizeExpanded(props.expanded, onCut, onBadDepth);
       if (!sameExpanded(next, expanded)) expanded = next;
     }
   }

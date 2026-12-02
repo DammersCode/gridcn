@@ -70,21 +70,23 @@ export function sameGroupBy(a: readonly string[], b: readonly string[]): boolean
 }
 
 /** The mode part of an untrusted expanded state: a bad mode or depth reads as collapsed, depth `Infinity` as expanded. */
-function modeOf(value: { mode?: unknown; depth?: unknown }): { mode: "collapsed" | "expanded" | "rule" } | { mode: "depth"; depth: number } {
+function modeOf(value: { mode?: unknown; depth?: unknown }, onBadDepth?: (depth: unknown) => void): { mode: "collapsed" | "expanded" | "rule" } | { mode: "depth"; depth: number } {
   const { mode, depth } = value;
   if (mode === "expanded" || mode === "rule") return { mode };
   if (mode !== "depth") return { mode: "collapsed" };
   if (depth === Infinity) return { mode: "expanded" };
-  return typeof depth === "number" && Number.isInteger(depth) && depth >= 0 ? { mode: "depth", depth } : { mode: "collapsed" };
+  if (typeof depth === "number" && Number.isInteger(depth) && depth >= 0) return { mode: "depth", depth };
+  onBadDepth?.(depth);
+  return { mode: "collapsed" };
 }
 
 const EMPTY_BY_MODE = { collapsed: COLLAPSED, expanded: EXPANDED, rule: RULE } as const;
 
-/** An {@link ExpandedState} from untrusted input: a bad mode reads as collapsed, ids are unique strings, at most {@link MAX_EXPANDED_IDS}. `onCut` runs when ids were cut. */
-export function normalizeExpanded(value: unknown, onCut?: () => void): ExpandedState {
+/** An {@link ExpandedState} from untrusted input: a bad mode reads as collapsed, ids are unique strings, at most {@link MAX_EXPANDED_IDS}. `onCut` runs when ids were cut, `onBadDepth` when a bad depth read as collapsed. */
+export function normalizeExpanded(value: unknown, onCut?: () => void, onBadDepth?: (depth: unknown) => void): ExpandedState {
   if (value === null || typeof value !== "object") return COLLAPSED;
   const { ids } = value as { ids?: unknown };
-  const mode = modeOf(value as { mode?: unknown; depth?: unknown });
+  const mode = modeOf(value as { mode?: unknown; depth?: unknown }, onBadDepth);
   if (!Array.isArray(ids) || ids.length === 0) return mode.mode === "depth" ? ({ ...mode, ids: [] } as ExpandedState) : EMPTY_BY_MODE[mode.mode];
   const unique = new Set<string>();
   for (const id of ids) {
@@ -108,6 +110,9 @@ export function normalizeDetailExpanded(value: unknown, onCut?: () => void, onMo
 
 const depthOf = (expanded: ExpandedState): number => (expanded.mode === "depth" ? expanded.depth : -1);
 
+/** The warning for a mode `"depth"` whose depth is no whole number from 0. */
+export const badDepthMessage = (depth: unknown): string => `expanded mode "depth" takes a whole number from 0 as depth; got ${typeof depth === "number" ? depth : typeof depth}, so the grid reads it as mode "collapsed". Pass a whole number, or mode "expanded" for every level.`;
+
 export function sameExpanded(a: ExpandedState, b: ExpandedState): boolean {
   if (a === b) return true;
   if (a.mode !== b.mode || depthOf(a) !== depthOf(b) || a.ids.length !== b.ids.length) return false;
@@ -118,6 +123,25 @@ export function sameExpanded(a: ExpandedState, b: ExpandedState): boolean {
 /** Whether the detail row `id` is open under `expanded`, whose mode is `"collapsed"` or `"expanded"`. For many lookups use {@link expandedTest}. */
 export function isExpanded(expanded: ExpandedState, id: string): boolean {
   return expanded.ids.includes(id) === (expanded.mode === "collapsed");
+}
+
+const laidRules = new WeakMap<ExpandedRule, ExpandedRule>();
+
+/** `rule` with the answer it gave each row at the last layout kept, so a reader agrees with what is shown; a row never laid out asks `rule`. */
+export function laidRuleOf(rule: ExpandedRule | undefined): ExpandedRule | undefined {
+  return (rule && laidRules.get(rule)) ?? rule;
+}
+
+/** `rule` that keeps each answer for {@link laidRuleOf}. */
+export function recordingRule(rule: ExpandedRule): ExpandedRule {
+  const laid = new Map<string, boolean>();
+  const recording: ExpandedRule = (ctx) => {
+    const open = rule(ctx);
+    laid.set(ctx.rowId, open);
+    return open;
+  };
+  laidRules.set(recording, (ctx) => laid.get(ctx.rowId) ?? recording(ctx));
+  return recording;
 }
 
 /** Whether the group row or tree parent `id` at the 1-based `level` is open; `row` is its data row, `undefined` for a group row. */

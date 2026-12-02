@@ -45,7 +45,7 @@ import {
   withFilterIds,
 } from "./compute";
 import { resolveSelectionConfig } from "./selection-config";
-import { expandedTest, sameGroupBy } from "./group-state";
+import { badDepthMessage, expandedTest, laidRuleOf, sameGroupBy } from "./group-state";
 import type { ExpandedRule, ServerPivotLayout } from "../group-types";
 import { EXPANDED_CUT_MESSAGE, syncGroupState, syncPivotState, type GroupSyncMemory } from "./group-sync";
 import { groupModeOf, groupingOf, heldSetOf, warnerOf } from "./group-view";
@@ -427,7 +427,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           }
         }
         const groupsChanged = memory.groupModel !== s.columnGroupModel;
-        const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), warnStoreOnce);
+        const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), warnStoreOnce, (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
         const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group, warnStoreOnce);
         if (props.page === undefined && nextPage !== 1 && nextPageSize !== null && (!sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds)) {
           nextPage = 1;
@@ -459,7 +459,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const dataOnly = syncInputsEqual({ ...nextSyncInputs, data: memory.lastSyncInputs.data }, memory.lastSyncInputs);
         // A tree whose controlled `expanded` is the only input that moved flattens its sibling lists again, as a toggle does.
         const expandedOnly = nextSyncInputs.expanded !== memory.lastSyncInputs.expanded && syncInputsEqual({ ...nextSyncInputs, expanded: memory.lastSyncInputs.expanded }, memory.lastSyncInputs);
-        const reflattened = expandedOnly ? reflattenTreeView(fullViewOf(s.viewIndex), expandedTest(nextGroup.expanded, s.expandedRule)) : null;
+        const reflattened = expandedOnly ? reflattenTreeView(fullViewOf(s.viewIndex), expandedTest(nextGroup.expanded, laidRuleOf(s.expandedRule))) : null;
         const echoOnly = isEcho && dataOnly;
         const unchanged = syncInputsEqual(nextSyncInputs, memory.lastSyncInputs) || echoOnly;
         memory.lastSyncInputs = nextSyncInputs;

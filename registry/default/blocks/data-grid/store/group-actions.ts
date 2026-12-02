@@ -5,10 +5,10 @@ import { flattenGroupTree, groupIdsOfRow, type GroupTree } from "../sort-filter/
 import { computeSearchMatches, computeViewIndex, fullViewOf, viewFilters, viewSorts, viewWindowOf, windowView } from "./compute";
 import { emitAfterWrites, resetDeferredRows, type DataWriteContext } from "./data-write";
 import { groupAnnouncementLabel, nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
-import { EXPANDED, COLLAPSED, expandedTest, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
+import { EXPANDED, COLLAPSED, badDepthMessage, expandedTest, laidRuleOf, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
 import { groupRowExpandable } from "./group-positions";
 import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-sync";
-import { groupingOf, warnGroupOnce } from "./group-view";
+import { groupingOf, warnerOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
 import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentsHeldOpen, treeRowHasChildren, treeRowOf } from "./feature-slots";
@@ -46,7 +46,7 @@ function anchorOnGroup(s: DataGridStoreState, view: readonly number[], tree: Gro
 
 /** Whether the group row or tree parent `id` is open, read at its level and with its row. */
 function isOpenNow(s: DataGridStoreState, id: string): boolean {
-  const isOpen = expandedTest(s.expanded, s.expandedRule);
+  const isOpen = expandedTest(s.expanded, laidRuleOf(s.expandedRule));
   const node = s.groupLayout?.rows.find((row) => row.id === id);
   if (node) return isOpen(id, node.depth + 1);
   const at = treeRowOf(fullViewOf(s.viewIndex), id);
@@ -71,10 +71,10 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
   const reopen = (s: DataGridStoreState, expanded: ExpandedState): Partial<DataGridStoreState> => {
     const tree = s.groupLayout?.tree as GroupTree | undefined;
     if (!tree) {
-      const treeView = reflattenTreeView(fullViewOf(s.viewIndex), expandedTest(expanded, s.expandedRule));
+      const treeView = reflattenTreeView(fullViewOf(s.viewIndex), expandedTest(expanded, laidRuleOf(s.expandedRule)));
       return treeView ? { expanded, ...patchFor(s, windowView(treeView, viewWindowOf(s), s.viewIndex)) } : { expanded };
     }
-    const { viewIndex: full, layout } = flattenGroupTree(tree, expandedTest(expanded, s.expandedRule));
+    const { viewIndex: full, layout } = flattenGroupTree(tree, expandedTest(expanded, laidRuleOf(s.expandedRule)));
     registerGroupLayout(full, layout);
     const viewIndex = windowView(full, viewWindowOf(s), s.viewIndex);
     const patch = patchFor(s, viewIndex);
@@ -117,7 +117,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
 
   const commitExpanded = (requested: ExpandedState): void => {
     const s = get();
-    const normalized = normalizeExpanded(requested);
+    const normalized = normalizeExpanded(requested, undefined, (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
     const expanded = s.groupMode === "server" && normalized.mode === "expanded" ? COLLAPSED : normalized;
     if (process.env.NODE_ENV !== "production" && expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server", so the grid keeps every group collapsed. Open a group with toggleGroup(id), or pass mode "collapsed" with the open group ids.');
     if (sameExpanded(expanded, s.expanded)) return;

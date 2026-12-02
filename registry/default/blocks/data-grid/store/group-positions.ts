@@ -1,6 +1,6 @@
 import type { ExpandedRule, ExpandedState, GroupLayout, GroupNode } from "../group-types";
 import type { AnyColumnDef } from "./types";
-import { expandedTest, type OpenTest } from "./group-state";
+import { expandedTest, laidRuleOf, type OpenTest } from "./group-state";
 import type { ViewShape } from "./view-shape";
 import { dataIndexAt, groupIndexAt, groupLayoutOfView, viewRowOfGroupId } from "./view-rows";
 
@@ -68,7 +68,7 @@ function openTest(expanded: ExpandedState, rule: ExpandedRule | undefined): Open
 function buildIndex(s: PositionState, layout: GroupLayout): GroupIndex {
   const view = s.viewIndex;
   const rows = layout.rows;
-  const isOpen = s.expanded ? openTest(s.expanded, s.expandedRule) : () => false;
+  const isOpen = s.expanded ? openTest(s.expanded, laidRuleOf(s.expandedRule)) : () => false;
   const parent = new Int32Array(view.length);
   const posInSet = new Int32Array(view.length);
   const frames: { group: number; left: number; count: number }[] = [];
@@ -126,7 +126,7 @@ export function groupRowMetaAt(
   const position = groupPositionAt(s, viewRow);
   if (!node || !position) return null;
   const expandable = groupRowExpandable(s, node);
-  return { ...position, node, expanded: expandable && openTest(s.expanded, s.expandedRule)(node.id, node.depth + 1), expandable };
+  return { ...position, node, expanded: expandable && openTest(s.expanded, laidRuleOf(s.expandedRule))(node.id, node.depth + 1), expandable };
 }
 
 
