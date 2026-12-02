@@ -75,7 +75,7 @@ export default function DataGridKeybindingsDemo(): ReactNode {
       {lastCommand && <p className="text-xs text-muted-foreground">{lastCommand}</p>}
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={rows} columns={columns} commands={commands} keymap={demoKeymap} plugins={[keys.plugin]}>
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Keybindings demo" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
