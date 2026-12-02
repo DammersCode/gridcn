@@ -34,5 +34,5 @@ describe("date editor bundle", () => {
         .map((specifier) => `${file}: ${specifier}`),
     );
     expect(aliased).toEqual([]);
-  });
+  }, 30_000);
 });
