@@ -62,6 +62,12 @@ describe("Space on a cell that cannot edit", () => {
     expect(opened(grid.store)).toEqual({ mode: "collapsed", ids: [] });
   });
 
+  it("keeps Space from scrolling on a read-only toggle cell of a row without a detail", () => {
+    const grid = mount([{ ...name, readOnly: true }], { ...withDetail, hasDetail: (row: Row) => row.id !== "a" });
+    expect(grid.press({ key: " " })).toBe(false);
+    expect(opened(grid.store)).toEqual({ mode: "collapsed", ids: [] });
+  });
+
   it("edits an editable toggle cell", () => {
     const grid = mount([name], withDetail);
     grid.press({ key: " " });

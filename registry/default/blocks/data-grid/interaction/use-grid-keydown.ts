@@ -18,6 +18,7 @@ import type { DataGridKeyDownCtx, DataGridKeyProps, OnCellKeyDown } from "../sto
 import { callOnce } from "../store/write-ack";
 import { isThenable } from "../store/async-gate";
 import { createWarnOnce } from "../is-dev";
+import { getInternalActions } from "../store/internal-actions";
 import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnActivate, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
@@ -144,7 +145,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a)) && commands?.[a]?.scope !== "editing";
         // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
         const matched = match(offered) ?? (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
-        const detailOnActivate = matched === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === " ") && keymap.toggleDetail?.length && offersDetailOnActivate(state);
+        const detailOnActivate =
+          matched === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === " ") && keymap.toggleDetail?.length && offersDetailOnActivate(state) && getInternalActions(storeApi)._detailAt(state.activeCell!.row) !== null;
         action = detailOnActivate ? "toggleDetail" : matched;
       }
       if (keyDownVetoed(storeApi, event.nativeEvent, action, headerColumnId, warnOnce)) return;
