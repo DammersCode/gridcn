@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { isComposingKey } from "../interaction/is-composing-key";
 import { toSafeText } from "./safe-text";
 import { UnparseableTextError } from "./safe-from-text";
 import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "../types";
@@ -121,14 +122,30 @@ function selectChips(value: unknown, options: GridCellTypes["select"]["options"]
 // the select popup loads on the first select edit, not with every grid
 const useSelectEditor = lazyPart(() => import("./select-editor"), "the select editor failed to load:");
 
-/** Opens on mount once loaded; a failed load cancels the edit. */
+/** Opens on mount once loaded; until then the cell shows its label and Escape ends the edit, and a failed load ends it too. */
 function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
   const Editor = useSelectEditor();
   const { cancel } = props;
+  const labelRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (Editor === false) cancel();
+    if (Editor === false) return cancel();
+    const cell = Editor ? null : labelRef.current?.closest<HTMLElement>('[role="gridcell"]');
+    if (!cell) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || isComposingKey(event)) return;
+      // the grid must not read a plain Escape as its cancel of the selection, as in the loaded editor
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) event.stopPropagation();
+      cancel();
+    };
+    cell.addEventListener("keydown", onKeyDown);
+    return () => cell.removeEventListener("keydown", onKeyDown);
   }, [Editor, cancel]);
-  return Editor ? <Editor {...props} choices={resolveSelectChoices(props.options?.choices)} /> : null;
+  if (Editor) return <Editor {...props} choices={resolveSelectChoices(props.options?.choices)} />;
+  return (
+    <span ref={labelRef} className="contents">
+      <CellSpan text={labelText(props.value, props.options)} />
+    </span>
+  );
 }
 
 function labelText(value: string | null, options?: GridCellTypes["select"]["options"]): string {
