@@ -37,7 +37,7 @@ export type SupabaseGridQueryOptions<TContext = never> = {
   /**
    * The table's grid function from `grid-query.sql`, such as `"items_grid"`. It answers set values, aggregates, groups,
    * requests whose URL is over `maxUrlLength`, and reads of more rows than `maxRows`. Without it those are `unsupported`,
-   * and a long URL is `limit-exceeded`.
+   * and a long URL is `limit-exceeded`. The function's `max_limit` (default 1,001) bounds a page; raise it in your wrapper with `limits.maxPageSize`.
    */
   rpc?: string | undefined;
   /** The longest request URL the client sends, in characters; a longer request goes to `rpc`. Default 8,000. */
@@ -45,7 +45,7 @@ export type SupabaseGridQueryOptions<TContext = never> = {
   /**
    * PostgREST's `max-rows` setting, which cuts every REST answer without an error. Default 1,000, Supabase's default.
    * A read of more rows, the look-ahead row included, goes to `rpc`. Without `rpc`, creation throws when
-   * `limits.maxPageSize + 1` exceeds it.
+   * `limits.maxPageSize + 1` exceeds it; an unset `limits.maxPageSize` then defaults to `maxRows - 1`.
    */
   maxRows?: number | undefined;
 };
@@ -153,7 +153,9 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
   }
   const maxRows = options.maxRows ?? DEFAULT_MAX_ROWS;
   if (!Number.isSafeInteger(maxRows) || maxRows <= 0) throw new Error("createSupabaseGridQuery: `maxRows` must be a positive integer");
-  const maxPageSize = resolveLimits(options.limits).maxPageSize;
+  const defaultsToRestCap = rpc === undefined && options.limits?.maxPageSize === undefined;
+  const limits = defaultsToRestCap ? { ...options.limits, maxPageSize: Math.min(resolveLimits(options.limits).maxPageSize, maxRows - 1) } : options.limits;
+  const maxPageSize = resolveLimits(limits).maxPageSize;
   if (rpc === undefined && maxPageSize + 1 > maxRows) throw new Error(`createSupabaseGridQuery: a page of \`limits.maxPageSize\` (${maxPageSize}) rows plus the look-ahead row exceeds \`maxRows\` (${maxRows}), PostgREST's max-rows, which drops rows without an error. Set \`rpc\` to the table's grid function, or set \`limits.maxPageSize\` to ${maxRows - 1} or less.`);
   const anchor = mapOf(columns).tieBreaker[0]!.field;
 
@@ -194,7 +196,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
     columns,
     rowScope: options.rowScope,
     rowCount: options.rowCount,
-    limits: options.limits,
+    limits,
     timeZone: options.timeZone,
     paging: options.paging,
     executor: {
