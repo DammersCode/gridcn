@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { emptySelection, selectCell as selectCellPure } from "../selection";
@@ -11,7 +12,6 @@ import {
   serializeCopyScope,
   serializeRect,
   targetHeight,
-  MAX_PASTE_CELLS,
   tileToSelection,
 } from "./use-grid-clipboard";
 import type { ViewCoord } from "../types";
@@ -348,7 +348,7 @@ describe("tileToSelection", () => {
 
   it("stops repeating at the paste cap before it builds the rows", () => {
     const tiled = tileToSelection([["a", "b"]], 1_000_000, 4);
-    expect(tiled.length).toBe(MAX_PASTE_CELLS / 4);
+    expect(tiled.length).toBe(DEFAULT_MAX_WRITE_CELLS / 4);
     expect(tiled[0]).toEqual(["a", "b", "a", "b"]);
   });
 });

@@ -193,8 +193,8 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   inputDebounceMs?: number | undefined;
   /**
-   * Most cells that one Delete or one fill covers. A larger one changes nothing: it warns in development, and the live region
-   * reads `labels.grid.tooManyCells`. Default 200,000, the paste cap, also for a value that is not a number >= 0. `Infinity` lifts the cap.
+   * Most cells that one copy, paste, Delete, or fill covers. A larger Delete or fill changes nothing; a larger copy or paste keeps the first rows.
+   * Each warns in development, and the live region reads `labels.grid.tooManyCells`. Default 200,000, also for a value that is not a number >= 0. `Infinity` lifts the cap.
    */
   maxWriteCells?: number | undefined;
   /**

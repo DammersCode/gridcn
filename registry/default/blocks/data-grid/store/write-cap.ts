@@ -1,6 +1,6 @@
 import type { GridRect } from "../types";
 
-/** Default of `maxWriteCells`: the paste cap. */
+/** Default of `maxWriteCells`. */
 export const DEFAULT_MAX_WRITE_CELLS = 200_000;
 
 /** The cap a `maxWriteCells` prop sets; a value that is not a number >= 0, such as `NaN`, takes the default. */

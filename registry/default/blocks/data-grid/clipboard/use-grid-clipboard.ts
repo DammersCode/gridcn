@@ -27,6 +27,9 @@ import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type Par
 import { candidateRowIds, reresolveBulkWrites, snapshotBulkBatch, useBulkGeneration, type BulkGeneration } from "../validation/bulk-generation";
 import { dataIndexAt } from "../store/view-rows";
 import { pivotCellText } from "../store/pivot-view";
+import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
+import { nextAnnouncement } from "../store/announcements";
+import type { StoreApi } from "zustand";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -103,21 +106,21 @@ export function serializeRect(s: DataGridStoreState, rect: GridRect): string[][]
   return out;
 }
 
-/**
- * A copy above this many cells is truncated to the rows that fit — no spreadsheet accepts a
- * clipboard payload this large anyway, and below this cap output is byte-identical to the
- * uncapped path (same precedent as
- * `MAX_SEARCH_MATCHES` in store/compute.ts). 200k cells is generously above any realistic manual
- * copy while still bounding the worst case (a Ctrl+A copy on a 100k-row grid) to a few seconds.
- */
-export const MAX_COPY_CELLS = 200_000;
+/** The most cells one copy or paste covers: `maxWriteCells`, which the store resolves; a bare state without it takes the default. */
+function cellCap(s: Pick<DataGridStoreState, "maxWriteCells">): number {
+  return s.maxWriteCells ?? DEFAULT_MAX_WRITE_CELLS;
+}
+
+function warnCopyTruncated(cells: number, max: number, rows: number): void {
+  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] copy covers ${cells} cells, more than maxWriteCells (${max}); only the first ${rows} rows were copied. Raise maxWriteCells.`);
+}
 
 /**
  * Serializes an explicit, disjoint list of view rows against an explicit, disjoint list of view
  * columns — the shared engine for the "rows" (all visible columns) and "columns" (explicit column
  * indices) copy-scope branches. Column + cellType resolution happens once per selected column,
  * hoisted OUTSIDE the row loop, instead of `serializeRowSlice`'s per-(row,col) re-resolution.
- * Truncates at {@link MAX_COPY_CELLS}.
+ * Truncates at `maxWriteCells`.
  */
 function serializeDisjointRows(s: DataGridStoreState, rows: readonly RowRun[], cols: readonly number[]): string[][] {
   const resolved = cols.map((col) => {
@@ -126,12 +129,10 @@ function serializeDisjointRows(s: DataGridStoreState, rows: readonly RowRun[], c
   });
 
   const total = runsLength(rows);
-  const maxRows = cols.length === 0 ? total : Math.max(1, Math.floor(MAX_COPY_CELLS / cols.length));
+  const max = cellCap(s);
+  const maxRows = cols.length === 0 ? total : Math.max(1, Math.floor(max / cols.length));
   const rowCount = Math.min(total, maxRows);
-  // A truncated copy warns in development, as the paste cap does in runPaste.
-  if (rowCount < total && process.env.NODE_ENV !== "production") {
-    console.warn(`[data-grid] copy truncated to ${rowCount} of ${total} rows (MAX_COPY_CELLS)`);
-  }
+  if (rowCount < total) warnCopyTruncated(total * cols.length, max, rowCount);
 
   const out: string[][] = [];
   forEachMember(rows, (viewRow) => {
@@ -163,16 +164,15 @@ function allViewRows(s: DataGridStoreState): readonly RowRun[] {
 /**
  * Serializes a copy scope, preserving disjoint row/column membership (a Ctrl-click multi-select
  * copies exactly the selected rows/columns, never the rows/columns in between). All three scopes
- * are capped at {@link MAX_COPY_CELLS}. The rect scope needs the cap too because two-stage Ctrl+A
+ * are capped at `maxWriteCells`. The rect scope needs the cap too because two-stage Ctrl+A
  * produces a whole-grid rect (selection/select-all-progression.ts), so "visually bounded by what
  * the user dragged" does not bound a select-all copy.
  */
 export function serializeCopyScope(s: DataGridStoreState, scope: CopyScope): string[][] {
   if (scope.kind === "rect") {
-    const maxRows = Math.max(1, Math.floor(MAX_COPY_CELLS / Math.max(1, scope.rect.width)));
-    if (scope.rect.height > maxRows && process.env.NODE_ENV !== "production") {
-      console.warn(`[data-grid] copy truncated to ${maxRows} of ${scope.rect.height} rows (MAX_COPY_CELLS)`);
-    }
+    const max = cellCap(s);
+    const maxRows = Math.max(1, Math.floor(max / Math.max(1, scope.rect.width)));
+    if (scope.rect.height > maxRows) warnCopyTruncated(scope.rect.width * scope.rect.height, max, maxRows);
     return serializeRect(s, { ...scope.rect, height: Math.min(scope.rect.height, maxRows) });
   }
   if (scope.kind === "rows") {
@@ -193,7 +193,7 @@ export function copyScopeCellIds(s: DataGridStoreState, scope: CopyScope): { row
   const span = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
   const viewCols: readonly number[] =
     scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns;
-  const maxRows = Math.max(1, Math.floor(MAX_COPY_CELLS / Math.max(1, viewCols.length)));
+  const maxRows = Math.max(1, Math.floor(cellCap(s) / Math.max(1, viewCols.length)));
   const viewRows: readonly RowRun[] =
     scope.kind === "rect" ? [[scope.rect.y, scope.rect.y + Math.min(scope.rect.height, maxRows)]] : scope.kind === "rows" ? scope.rows : allViewRows(s);
   const rowIds: string[] = [];
@@ -216,26 +216,37 @@ function writeClipboardEvent(event: ClipboardEvent, cells: string[][], sanitizeF
   event.clipboardData?.setData("text/html", html);
 }
 
-/** Max cells a single paste may touch — same rationale/precedent as {@link MAX_COPY_CELLS}. */
-export const MAX_PASTE_CELLS = 200_000;
+type PasteStore = { getState: () => DataGridStoreState; setState?: StoreApi<DataGridStoreState>["setState"] };
 
-function warnPasteTruncated(kept: number, rows: number): void {
-  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows (MAX_PASTE_CELLS)`);
+function announceTooManyCells(storeApi: PasteStore | undefined, cells: number): void {
+  storeApi?.setState?.((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "tooManyCells", cells) }));
+}
+
+function warnPasteTruncated(kept: number, rows: number, max: number): void {
+  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
+}
+
+/** Serializes a copy scope for the clipboard; a copy over `maxWriteCells` cells keeps the first rows and reads `labels.grid.tooManyCells`. */
+export function copyCells(storeApi: Required<PasteStore>, s: DataGridStoreState, scope: CopyScope): string[][] {
+  const columns = scope.kind === "rect" ? scope.rect.width : scope.kind === "rows" ? s.visibleColumns.length : scope.columns.length;
+  const rows = scope.kind === "rect" ? scope.rect.height : scope.kind === "rows" ? runsLength(scope.rows) : s.viewIndex.length;
+  if (rows * columns > cellCap(s)) announceTooManyCells(storeApi, rows * columns);
+  return serializeCopyScope(s, scope);
 }
 
 /**
  * Repeats the pasted block down and across the target selection when the selection is a whole multiple
  * of it on both axes; a single row also repeats down a selection of any width. The rows stop at
- * {@link MAX_PASTE_CELLS}, before they are built. Exported for direct unit testing; not part of the public hook surface.
+ * `maxCells`, before they are built. Exported for direct unit testing; not part of the public hook surface.
  */
-export function tileToSelection(cells: string[][], height: number, width: number): string[][] {
+export function tileToSelection(cells: string[][], height: number, width: number, maxCells = DEFAULT_MAX_WRITE_CELLS): string[][] {
   const blockWidth = cells[0]?.length ?? 0;
   const whole = blockWidth > 0 && height % cells.length === 0 && width % blockWidth === 0 && cells.every((row) => row.length === blockWidth);
   const tiledWidth = whole ? width : blockWidth;
   const tiledHeight = whole || cells.length === 1 ? Math.max(height, cells.length) : cells.length;
   if (tiledWidth === blockWidth && tiledHeight === cells.length) return cells;
   const rows = tiledWidth === blockWidth ? cells : cells.map((row) => Array.from({ length: tiledWidth }, (_, c) => row[c % blockWidth]!));
-  const cappedHeight = Math.min(tiledHeight, Math.max(cells.length, Math.floor(MAX_PASTE_CELLS / tiledWidth)));
+  const cappedHeight = Math.min(tiledHeight, Math.max(cells.length, Math.floor(maxCells / tiledWidth)));
   return Array.from({ length: cappedHeight }, (_, r) => rows[r % rows.length]!);
 }
 
@@ -380,7 +391,7 @@ function applyParsedPaste(
   actions: DataGridActions,
   cells: string[][],
   guard?: BulkGeneration,
-  storeApi?: { getState: () => DataGridStoreState },
+  storeApi?: PasteStore,
 ): boolean {
   if (cells.length === 0) return false;
   const target = resolvePasteTarget(s);
@@ -396,8 +407,12 @@ function applyParsedPaste(
   }
 
   const height = targetHeight(s);
-  const tiled = tileToSelection(cells, height, s.selection.current?.range.width ?? 1);
-  if (tiled !== cells && tiled.length < height) warnPasteTruncated(tiled.length, height);
+  const width = s.selection.current?.range.width ?? 1;
+  const tiled = tileToSelection(cells, height, width, cellCap(s));
+  if (tiled !== cells && tiled.length < height) {
+    warnPasteTruncated(tiled.length, height, cellCap(s));
+    announceTooManyCells(storeApi, height * width);
+  }
   const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
@@ -497,15 +512,18 @@ function runPaste(
   target: ViewCoord,
   latch: PasteLatch,
   guard?: BulkGeneration,
-  storeApi?: { getState: () => DataGridStoreState },
+  storeApi?: PasteStore,
   gateToken?: number,
   warmed = false,
 ): boolean {
   if (finalCells === false) return false;
 
   // Cap AFTER processPaste so a consumer hook cannot re-expand a truncated grid past the bound.
-  const cappedCells = truncatePasteGrid(finalCells, MAX_PASTE_CELLS);
-  if (cappedCells.length < finalCells.length) warnPasteTruncated(cappedCells.length, finalCells.length);
+  const cappedCells = truncatePasteGrid(finalCells, cellCap(s));
+  if (cappedCells.length < finalCells.length) {
+    warnPasteTruncated(cappedCells.length, finalCells.length, cellCap(s));
+    announceTooManyCells(storeApi, finalCells.length * (finalCells[0]?.length ?? 1));
+  }
 
   if (!warmed) {
     const textsRun = new GateRun("resolveTexts", (now) => now.readOnly || now.editing !== null);
@@ -558,7 +576,7 @@ function holdForTexts(
   run: GateRun,
   resolving: Promise<void>,
   guard: BulkGeneration | undefined,
-  storeApi: { getState: () => DataGridStoreState } | undefined,
+  storeApi: PasteStore | undefined,
   gateToken: number | undefined,
 ): boolean {
   const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
@@ -604,7 +622,7 @@ function applyResolution(
   actions: DataGridActions,
   candidates: BulkCandidate[],
   guard: BulkGeneration | undefined,
-  storeApi: { getState: () => DataGridStoreState } | undefined,
+  storeApi: PasteStore | undefined,
   heldToken: number | undefined,
   afterAwait: boolean,
 ): boolean {
@@ -654,10 +672,10 @@ export function pasteText(
   actions: DataGridActions,
   text: string,
   guard?: BulkGeneration,
-  storeApi?: { getState: () => DataGridStoreState },
+  storeApi?: PasteStore,
 ): boolean {
   if (s.editing || s.readOnly) return false;
-  return applyParsedPaste(s, actions, parseClipboard({ text }, MAX_PASTE_CELLS), guard, storeApi);
+  return applyParsedPaste(s, actions, parseClipboard({ text }, cellCap(s)), guard, storeApi);
 }
 
 /** The element a clipboard event starts on, read through shadow roots. */
@@ -719,7 +737,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
       const scope = resolveCopyScope(s);
       if (!scope) return;
       event.preventDefault();
-      writeClipboardEvent(event, serializeCopyScope(s, scope), sanitizeFormulas ?? s.sanitizeClipboardFormulas);
+      writeClipboardEvent(event, copyCells(storeApi, s, scope), sanitizeFormulas ?? s.sanitizeClipboardFormulas);
     },
     [storeApi, sanitizeFormulas],
   );
@@ -731,7 +749,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
       const scope = resolveCopyScope(s);
       if (!scope) return;
       event.preventDefault();
-      writeClipboardEvent(event, serializeCopyScope(s, scope), sanitizeFormulas ?? s.sanitizeClipboardFormulas);
+      writeClipboardEvent(event, copyCells(storeApi, s, scope), sanitizeFormulas ?? s.sanitizeClipboardFormulas);
       if (s.readOnly) return;
       const { rowIds, columnIds } = copyScopeCellIds(s, scope);
       internalActions._deleteCellsById(rowIds, columnIds);
@@ -748,7 +766,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
       if (!resolvePasteTarget(s)) return;
       const html = event.clipboardData?.getData("text/html");
       const text = event.clipboardData?.getData("text/plain");
-      const parsed = parseClipboard({ html: html || undefined, text }, MAX_PASTE_CELLS);
+      const parsed = parseClipboard({ html: html || undefined, text }, cellCap(s));
       if (parsed.length === 0) return;
       event.preventDefault();
       applyParsedPaste(s, actions, parsed, guard, storeApi);

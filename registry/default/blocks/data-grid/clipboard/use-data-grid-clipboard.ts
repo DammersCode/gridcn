@@ -5,7 +5,7 @@ import { serializeCells } from "./serialize-cells";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridStoreState } from "../store";
 import { rowIdAtViewRow } from "../store/compute";
 import { useBulkGeneration } from "../validation/bulk-generation";
-import { copyScopeCellIds, pasteGuards, pasteText, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
+import { copyCells, copyScopeCellIds, pasteGuards, pasteText, resolveCopyScope } from "./use-grid-clipboard";
 
 /** The paste result: `"ok"` (a paste started), `"permission-denied"`, `"empty"` (no text on the clipboard), or `"refused"` (the grid started no paste). */
 export type PasteFromClipboardResult = "ok" | "permission-denied" | "empty" | "refused";
@@ -120,7 +120,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
     const s = storeApi.getState();
     const scope = resolveCopyScope(s);
     if (!scope) return Promise.resolve("no-selection");
-    const { text, html } = serializeCells(serializeCopyScope(s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
+    const { text, html } = serializeCells(copyCells(storeApi, s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
     return writeToClipboard(text, html);
   }, [storeApi, sanitizeFormulas]);
 
@@ -130,7 +130,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
     if (s.editing) return "refused";
     const scope = resolveCopyScope(s);
     if (!scope) return "no-selection";
-    const { text, html } = serializeCells(serializeCopyScope(s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
+    const { text, html } = serializeCells(copyCells(storeApi, s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
     const { rowIds, columnIds } = copyScopeCellIds(s, scope);
     const result = await writeToClipboard(text, html);
     // A view rebuild keeps, drops, or collapses the range; a new or cleared range from the user cancels the delete.

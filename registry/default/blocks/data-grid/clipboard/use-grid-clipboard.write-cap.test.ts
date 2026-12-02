@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import type { ColumnDef } from "../types";
+import { createDataGridStore } from "../store/create-store";
+import type { InternalSyncProps } from "../store/types";
+import { copyCells, pasteText, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
+
+type Row = { id: string; v: string };
+const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "v", header: "V", accessorKey: "v" }];
+const rows = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, v: `v${i}` }));
+
+function grid(n: number, maxWriteCells?: number) {
+  const store = createDataGridStore({ data: rows(n), columns, getRowId: (r: Row) => r.id, maxWriteCells } as InternalSyncProps);
+  store.getState().actions.selectCellAt({ col: 0, row: 0 });
+  store.getState().actions.extendToAt({ col: 0, row: n - 1 });
+  return store;
+}
+
+describe("clipboard caps follow maxWriteCells", () => {
+  it("copies up to maxWriteCells cells and announces tooManyCells", () => {
+    const store = grid(20, 5);
+    const s = store.getState();
+    expect(copyCells(store, s, resolveCopyScope(s)!)).toHaveLength(5);
+    expect(store.getState().liveAnnouncement?.kind).toBe("tooManyCells");
+  });
+
+  it("copies every row when maxWriteCells is Infinity", () => {
+    const store = grid(250_000, Infinity);
+    const s = store.getState();
+    expect(serializeCopyScope(s, resolveCopyScope(s)!)).toHaveLength(250_000);
+    expect(store.getState().liveAnnouncement).toBeNull();
+  });
+
+  it("pastes the first maxWriteCells cells and announces tooManyCells", () => {
+    const store = grid(20, 5);
+    pasteText(store.getState(), store.getState().actions, "x", undefined, store);
+    const data = store.getState().data as Row[];
+    expect(data.filter((r) => r.v === "x")).toHaveLength(5);
+    expect(store.getState().liveAnnouncement?.kind).toBe("tooManyCells");
+  });
+
+  it("pastes a block larger than the default cap when maxWriteCells is Infinity", () => {
+    const store = grid(1, Infinity);
+    const text = Array.from({ length: 250_000 }, (_, i) => `p${i}`).join("\n");
+    pasteText(store.getState(), store.getState().actions, text, undefined, store);
+    expect(store.getState().data).toHaveLength(1);
+    expect(store.getState().liveAnnouncement).toBeNull();
+  });
+});
