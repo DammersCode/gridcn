@@ -50,7 +50,6 @@ function flashCellsFor(s: DataGridReadState, writes: readonly { viewRowIndex: nu
   });
 }
 
-/** rAF-throttled auto-scroll step (px), matching `useGridInteraction`'s drag auto-scroll. */
 const plainOptionsOf = new WeakMap<object, object>();
 
 /** Fill text is plain number text, so a number column reads it without its locale: `1.234` stays 1.234 in a de-DE column. */
@@ -61,6 +60,7 @@ function fillTextOptions(cellType: { fromText: unknown }, options: unknown): unk
   return plain;
 }
 
+/** rAF-throttled auto-scroll step (px), matching `useGridInteraction`'s drag auto-scroll. */
 const AUTO_SCROLL_STEP = 16;
 /** Distance (px) from a viewport edge at which drag auto-scroll kicks in. */
 const AUTO_SCROLL_ZONE = 24;
