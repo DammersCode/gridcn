@@ -4,6 +4,7 @@ import { viewRowOfDataIndex } from "./row-index";
 import { matchingRowTotal } from "./matching-total";
 import { dataIndexAt, dataIndexOf, rowAtViewRow } from "./view-rows";
 import { forEachMember } from "../selection/compact-selection";
+import { treeChecksOf } from "./checked-rows";
 
 /** The selection as a value a bulk action sends to a server. */
 export type DataGridSelectedRows =
@@ -42,7 +43,7 @@ export type DataGridSelectedRows =
       spec: ServerSpec;
     };
 
-type Source = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type Source = Partial<Pick<DataGridStoreState, "checkSubtree" | "treeChecks">> & Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
 
 type CountSource = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
 
@@ -100,6 +101,8 @@ export function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<s
 
 /** Reads the checked rows as ids, or as "all matching except these ids". */
 export function readSelectedRows(s: Source): DataGridSelectedRows {
+  const tree = treeChecksOf(s)?.selectedRows({ ...s, treeChecks: s.treeChecks ?? null });
+  if (tree) return tree;
   const { rows } = s.selection;
   if (!s.allMatching) {
     const ids: string[] = [];

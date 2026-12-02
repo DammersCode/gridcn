@@ -1,0 +1,344 @@
+import { serverSpecOf } from "../server-spec";
+import { CompactSelection } from "../selection/compact-selection";
+import type { CheckDecision, TreeChecks } from "./checked-rows";
+import { fullViewOf, pageStartOf } from "./compute";
+import { hiddenCheckedRowsActive, MAX_HIDDEN_CHECKED_ROWS } from "./hidden-checked-rows";
+import type { DataGridSelectedRows } from "./selected-rows";
+import { serverTreeBuildOf } from "./server-tree-view";
+import { treeBuildOf, treeLeavesOf } from "./tree-view-dispatch";
+import type { DataGridStoreState } from "./types";
+
+type Rule = Pick<TreeChecks, "all" | "decisions" | "paths">;
+
+export type CheckSource = { viewIndex: readonly number[] } & Pick<
+  DataGridStoreState,
+  "data" | "getRowId" | "treeChecks" | "selection" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText"
+>;
+
+/** A store patch, `null` when the rule would pass the decision cap, `undefined` when the view is no tree. */
+export type CheckPatch = Pick<DataGridStoreState, "treeChecks" | "selection"> | null | undefined;
+
+const EMPTY_RULE: Rule = { all: false, decisions: new Map(), paths: new Map() };
+const NONE: readonly never[] = [];
+
+type Model = {
+  n: number;
+  parent: Int32Array;
+  id: (i: number) => string | undefined;
+  idx: ReadonlyMap<string, number>;
+  /** Every row the tree keeps, each parent before its descendants. */
+  order: readonly number[];
+  inT: Uint8Array;
+  inK: Uint8Array;
+  /** Calls `visit` for `row` and each of its descendants. */
+  subtree: (row: number, visit: (i: number) => void) => void;
+  server: { expandable: Uint8Array; expanded: Uint8Array } | null;
+};
+
+function modelOf(data: readonly unknown[], view: readonly number[], getRowId: (row: unknown, index: number) => string): Model | undefined {
+  const full = fullViewOf(view);
+  const build = treeBuildOf(full);
+  const n = data.length;
+  const inK = new Uint8Array(n);
+  const inT = new Uint8Array(n);
+  if (build) {
+    const order = treeLeavesOf(full)!;
+    for (const i of order) inT[i] = 1;
+    let from = 0;
+    let to = order.length;
+    if (full !== view && view.length > 0) {
+      // A page holds whole root subtrees, so its kept rows run from its first row to the first row of the next page.
+      from = order.indexOf(view[0]!);
+      const next = full[pageStartOf(view) + view.length];
+      to = next === undefined ? order.length : order.indexOf(next);
+    } else if (full !== view) to = 0;
+    for (let k = from; k < to; k++) inK[order[k]!] = 1;
+    const { childStart, childList } = build.index;
+    const subtree = (row: number, visit: (i: number) => void) => {
+      const stack = [row];
+      while (stack.length > 0) {
+        const i = stack.pop()!;
+        visit(i);
+        for (let c = childStart[i]!; c < childStart[i + 1]!; c++) stack.push(childList[c]!);
+      }
+    };
+    return { n, parent: build.parentIndex, id: build.rowId, idx: build.idToIndex, order, inT, inK, subtree, server: null };
+  }
+  const built = serverTreeBuildOf(full);
+  if (!built) return undefined;
+  const { layout } = built;
+  inK.fill(1);
+  inT.fill(1);
+  const subtree = (row: number, visit: (i: number) => void) => {
+    visit(row);
+    for (let i = row + 1; i < n && layout.level[i]! > layout.level[row]!; i++) visit(i);
+  };
+  return { n, parent: layout.parentViewRow, id: (i) => (data[i] === undefined ? undefined : getRowId(data[i], i)), idx: built.idToIndex, order: full, inT, inK, subtree, server: layout };
+}
+
+/** Decision per row: 0 none, 1 unchecked, 2 checked, 3 exact. */
+function decisionsOf(m: Model, rule: Rule): Int8Array {
+  const dec = new Int8Array(m.n);
+  for (const [id, kind] of rule.decisions) {
+    const i = m.idx.get(id);
+    if (i !== undefined && i < m.n) dec[i] = kind === 0 ? 1 : kind === 1 ? 2 : 3;
+  }
+  return dec;
+}
+
+function ownStates(m: Model, rule: Rule, dec: Int8Array): Uint8Array {
+  const own = new Int8Array(m.n).fill(-1);
+  const chain: number[] = [];
+  for (let start = 0; start < m.n; start++) {
+    for (let i = start; i >= 0 && own[i]! < 0; i = m.parent[i]!) chain.push(i);
+    while (chain.length > 0) {
+      const i = chain.pop()!;
+      const p = m.parent[i]!;
+      own[i] = dec[i] ? (dec[i] === 1 ? 0 : 1) : p < 0 ? (rule.all ? 1 : 0) : dec[p] === 3 ? 0 : own[p]!;
+    }
+  }
+  return own as unknown as Uint8Array;
+}
+
+function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: boolean): TreeChecks {
+  const dec = decisionsOf(m, rule);
+  const own = ownStates(m, rule, dec);
+  const agg = new Uint8Array(m.n);
+  for (const i of m.order) if (m.inK[i]) agg[i] = own[i] ? 1 : 2;
+  const remembered: string[] = [];
+  for (const [id, kind] of rule.decisions) {
+    if (m.idx.has(id)) continue;
+    const held = rule.paths.get(id)?.map((ancestor) => m.idx.get(ancestor)).find((i) => i !== undefined);
+    if (held !== undefined) agg[held] = agg[held]! | (kind === 0 ? 2 : 1);
+    else if (kind !== 0 && m.server) remembered.push(id);
+  }
+  for (let k = m.order.length - 1; k >= 0; k--) {
+    const i = m.order[k]!;
+    const p = m.parent[i]!;
+    if (m.inK[i] && p >= 0) agg[p] = agg[p]! | agg[i]!;
+  }
+  const checked: number[] = [];
+  const checkedIds: string[] = [];
+  const mixedIds: string[] = [];
+  let allKept = true;
+  let unloaded = false;
+  for (const i of m.order) {
+    if (!m.inK[i]) continue;
+    const id = m.id(i);
+    if (agg[i] !== 1) allKept = false;
+    if (id === undefined) unloaded ||= own[i] === 1;
+    else if (agg[i] === 1) {
+      checked.push(i);
+      checkedIds.push(id);
+      if (m.server?.expandable[i] && !m.server.expanded[i]) unloaded = true;
+    } else if (agg[i] === 3 && own[i] && m.server) mixedIds.push(id);
+  }
+  if (remembers && !m.server) for (let i = 0; i < m.n; i++) if (own[i] && !m.inK[i]) remembered.push(m.id(i)!);
+  const mixed: number[] = [];
+  for (let v = 0; v < view.length; v++) if (agg[view[v]!] === 3) mixed.push(v);
+  return {
+    ...rule,
+    view,
+    checked,
+    checkedIds,
+    mixed: CompactSelection.fromArray(mixed),
+    remembered,
+    mixedIds,
+    allKept: allKept && checked.length > 0,
+    count: unloaded || (m.server && rule.all) ? null : checked.length + remembered.length,
+  };
+}
+
+/** The minimal rule whose own states are `desired`; rows in `touched` lose an exact decision, and a server decision below one of them goes. */
+function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Uint8Array, touched: Uint8Array, all: boolean): Rule | null {
+  const decisions = new Map<string, CheckDecision>();
+  const paths = new Map<string, readonly string[]>();
+  const exact = (i: number) => dec[i] === 3 && !touched[i] && desired[i] === 1;
+  for (let i = 0; i < m.n; i++) {
+    const p = m.parent[i]!;
+    const inherited = p < 0 ? (all ? 1 : 0) : exact(p) ? 0 : desired[p]!;
+    const id = m.id(i);
+    if (id === undefined) {
+      desired[i] = inherited;
+      continue;
+    }
+    if (!exact(i) && desired[i] === inherited) continue;
+    decisions.set(id, exact(i) ? 2 : (desired[i] as 0 | 1));
+    if (m.server) {
+      const ancestors: string[] = [];
+      for (let a = p; a >= 0; a = m.parent[a]!) {
+        const ancestorId = m.id(a);
+        if (ancestorId !== undefined) ancestors.push(ancestorId);
+      }
+      paths.set(id, ancestors);
+    }
+  }
+  for (const [id, kind] of prev.decisions) {
+    if (m.idx.has(id) || !m.server) continue;
+    const path = prev.paths.get(id) ?? NONE;
+    if (path.some((ancestor) => touched[m.idx.get(ancestor) ?? -1])) continue;
+    decisions.set(id, kind);
+    paths.set(id, path);
+  }
+  return decisions.size > MAX_HIDDEN_CHECKED_ROWS ? null : { all, decisions, paths };
+}
+
+const remembersOf = (s: CheckSource) => hiddenCheckedRowsActive(s);
+
+function patchOf(s: CheckSource, m: Model, rule: Rule | null): CheckPatch {
+  if (!rule) return null;
+  const empty = !rule.all && rule.decisions.size === 0;
+  const treeChecks = empty ? null : evaluate(m, rule, s.viewIndex, remembersOf(s));
+  return { treeChecks, selection: { ...s.selection, rows: rowsOf(treeChecks, s.viewIndex, m) } };
+}
+
+function rowsOf(checks: TreeChecks | null, view: readonly number[], m: Model): CompactSelection {
+  if (!checks) return CompactSelection.empty();
+  const inC = new Uint8Array(m.n);
+  for (const i of checks.checked) inC[i] = 1;
+  const rows: number[] = [];
+  for (let v = 0; v < view.length; v++) if (view[v]! >= 0 && inC[view[v]!]) rows.push(v);
+  return CompactSelection.fromArray(rows);
+}
+
+type Gesture = (m: Model, own: Uint8Array, desired: Uint8Array, touched: Uint8Array) => boolean | void;
+
+/** Runs `gesture` on the own states of `base` (the current rule by default); a gesture that returns `true` sets `all` and clears every decision. */
+function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks): CheckPatch {
+  const m = modelOf(s.data, s.viewIndex, s.getRowId);
+  if (!m) return undefined;
+  const prev = base ?? EMPTY_RULE;
+  const dec = decisionsOf(m, prev);
+  const own = ownStates(m, prev, dec);
+  const desired = own.slice();
+  const touched = new Uint8Array(m.n);
+  if (gesture(m, own, desired, touched)) return patchOf(s, m, { all: true, decisions: new Map(), paths: new Map() });
+  return patchOf(s, m, ruleOf(m, prev, dec, desired, touched, prev.all));
+}
+
+const setSubtree = (m: Model, desired: Uint8Array, touched: Uint8Array, row: number, checked: boolean) =>
+  m.subtree(row, (i) => {
+    desired[i] = checked && m.inT[i] ? 1 : 0;
+    touched[i] = 1;
+  });
+
+const keptRoots = (m: Model, inK: Uint8Array) => m.order.filter((i) => inK[i] && m.parent[i]! < 0);
+
+/** The click rule on the data row `row`: it and its descendants take `checked`; filter-hidden descendants stay unchecked. */
+function click(s: CheckSource, row: number, checked: boolean, reset = false): CheckPatch {
+  return write(s, (m, _own, desired, touched) => {
+    if (reset) desired.fill(0);
+    if (m.inT[row]) setSubtree(m, desired, touched, row, checked);
+  }, reset ? null : s.treeChecks);
+}
+
+/** The range rule over the view rows `from` to `to` on `base`: each row takes `checked` with its subtree, and the shown descendants past the range take the opposite. */
+function range(s: CheckSource, from: number, to: number, checked: boolean, base: Rule | null): CheckPatch {
+  const [lo, hi] = from <= to ? [from, to] : [to, from];
+  return write(s, (m, _own, desired, touched) => {
+    const inRange = new Uint8Array(m.n);
+    for (let v = lo; v <= hi; v++) {
+      const row = s.viewIndex[v]!;
+      if (row < 0) continue;
+      inRange[row] = 1;
+      setSubtree(m, desired, touched, row, checked);
+    }
+    for (let v = hi + 1; v < s.viewIndex.length; v++) {
+      const row = s.viewIndex[v]!;
+      let a = m.parent[row]!;
+      while (a >= 0 && !inRange[a]) a = m.parent[a]!;
+      if (a < 0) break;
+      setSubtree(m, desired, touched, row, !checked);
+    }
+  }, base);
+}
+
+/** The header box check; `wholeResult` sets `all` instead of checking each kept root. */
+function checkKept(s: CheckSource, wholeResult: boolean, everyPage = false): CheckPatch {
+  return write(s, (m, _own, desired, touched) => {
+    if (wholeResult) return true;
+    for (const root of keptRoots(m, everyPage ? m.inT : m.inK)) setSubtree(m, desired, touched, root, true);
+  });
+}
+
+/** Every kept row becomes unchecked; the rows outside the kept rows keep their own state. */
+const dropShown = (s: CheckSource): CheckPatch =>
+  write(s, (m, _own, desired, touched) => {
+    for (const root of keptRoots(m, m.inK)) setSubtree(m, desired, touched, root, false);
+  });
+
+/** The minimal rule that checks exactly the loaded rows `ids`; `undefined` keeps the rule when `ids` equal the checked set. */
+function fromIds(s: CheckSource, ids: ReadonlySet<string>): CheckPatch {
+  const current = s.treeChecks?.checkedIds ?? NONE;
+  if (current.length === ids.size && current.every((id) => ids.has(id))) return { treeChecks: s.treeChecks, selection: s.selection };
+  return write(s, (m, _own, desired, touched) => {
+    desired.fill(0);
+    for (const root of keptRoots(m, m.inT)) setSubtree(m, desired, touched, root, false);
+    for (const id of ids) {
+      const i = m.idx.get(id);
+      if (i !== undefined) desired[i] = 1;
+    }
+  }, null);
+}
+
+/** Ends `all` and turns every check of a held row into an exact decision, so a spec change widens nothing. */
+function freeze(s: CheckSource): CheckPatch {
+  const rule = s.treeChecks;
+  const m = rule && modelOf(s.data, s.viewIndex, s.getRowId);
+  if (!m) return undefined;
+  const own = ownStates(m, rule, decisionsOf(m, rule));
+  const decisions = new Map<string, CheckDecision>();
+  const paths = new Map(rule.paths);
+  for (const [id, kind] of rule.decisions) decisions.set(id, kind === 0 ? 0 : 2);
+  for (let i = 0; i < m.n; i++) {
+    const id = m.id(i);
+    if (id !== undefined && own[i]) decisions.set(id, 2);
+  }
+  return patchOf(s, m, decisions.size > MAX_HIDDEN_CHECKED_ROWS ? { ...EMPTY_RULE } : { all: false, decisions, paths });
+}
+
+/**
+ * The rule carried into a rebuilt view: a client data swap drops the decisions of rows that are gone, and where the grid
+ * remembers no hidden rows a checked row that left the kept rows loses its check. A rule past the cap clears every check.
+ */
+function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "getRowId">): (NonNullable<CheckPatch> & { capped?: boolean | undefined }) | undefined {
+  const rule = s.treeChecks;
+  const m = rule && modelOf(next.data, next.viewIndex, next.getRowId);
+  if (!m) return undefined;
+  let carried: Rule = rule;
+  if (!m.server && next.data !== s.data) {
+    const decisions = new Map([...rule.decisions].filter(([id]) => m.idx.has(id)));
+    if (decisions.size !== rule.decisions.size) carried = { ...rule, decisions };
+  }
+  const target = { ...s, ...next, treeChecks: carried as TreeChecks };
+  if (!m.server && !remembersOf(s)) {
+    const patch = write(target, (model, own, desired) => {
+      for (let i = 0; i < model.n; i++) if (own[i] && !model.inK[i]) desired[i] = 0;
+    });
+    return patch === null ? { ...patchOf(target, m, EMPTY_RULE)!, capped: true } : patch!;
+  }
+  return patchOf(target, m, carried)!;
+}
+
+/** The checked rows as a value for a bulk action: ids in tree order on the client, the rule itself on a server tree. */
+function selectedRows(s: Pick<CheckSource, "data" | "viewIndex" | "getRowId" | "treeChecks" | "sortState" | "filterState" | "filterJoin" | "searchText">): DataGridSelectedRows | undefined {
+  const m = modelOf(s.data, s.viewIndex, s.getRowId);
+  if (!m) return undefined;
+  const checks = s.treeChecks;
+  if (!m.server) {
+    const ids = checks ? [...checks.checkedIds, ...checks.remembered] : [];
+    return { mode: "ids", ids, excludedIds: [], count: ids.length };
+  }
+  const lists: [string[], string[], string[]] = [[], [], []];
+  for (const [id, kind] of checks?.decisions ?? []) lists[kind === 0 ? 1 : kind === 1 ? 0 : 2].push(id);
+  return { mode: "tree", all: checks?.all ?? false, checkedIds: lists[0], uncheckedIds: lists[1], exactIds: lists[2], mixedIds: checks?.mixedIds ?? [], count: checks ? checks.count : 0, spec: serverSpecOf(s) };
+}
+
+/** Whether the tree is a server tree, which holds only the rows the server sent. */
+const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuildOf(fullViewOf(s.viewIndex)) !== undefined;
+
+/** Whether the client tree spreads over more pages than the shown one. */
+const paged = (s: Pick<CheckSource, "viewIndex">) => fullViewOf(s.viewIndex) !== s.viewIndex;
+
+/** The check rule of `checkSubtree`: a checked parent covers its descendants, also under a closed parent. */
+export const treeChecks = { click, range, checkKept, dropShown, fromIds, freeze, carry, selectedRows, isServer, paged };

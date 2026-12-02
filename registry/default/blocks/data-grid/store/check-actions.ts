@@ -4,7 +4,9 @@ import { CompactSelection } from "../selection/compact-selection";
 import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
 import { removeRowFromSelection } from "../selection";
 import { clampIndex } from "./compute";
-import { NO_HIDDEN_CHECKED_ROWS } from "./hidden-checked-rows";
+import { hiddenCheckedRowsActive, MAX_HIDDEN_CHECKED_ROWS, NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
+import { treeChecksOf, type TreeChecks } from "./checked-rows";
+import type { CheckPatch } from "./tree-checks";
 import { warnViewIndexIds, type DataWriteContext } from "./data-write";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { nextAnnouncement } from "./announcements";
@@ -38,10 +40,40 @@ type Deps = {
   restartRowGesture: (s: DataGridStoreState, target: number) => RowRangeGesture;
 };
 
+const checkTotal = (checks: TreeChecks | null) => (checks ? (checks.count ?? checks.checked.length) : 0);
+
+/** A patch that empties the row channel and leaves the check rule alone resets the rule, so the derived channel never drifts from it. */
+export function keepTreeChecks(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
+  return s.treeChecks && patch.selection && !("treeChecks" in patch) && patch.selection.rows !== s.selection.rows && patch.selection.rows.length === 0 ? { ...patch, treeChecks: null } : patch;
+}
+
+/** The check rule of a `checkSubtree` tree after a row number click: a plain click checks only `index` with its subtree, Ctrl toggles it, Shift checks the range from `from`. */
+export function treeRowClick(s: DataGridStoreState, index: number, additive: boolean | undefined, from: number | undefined): CheckPatch {
+  const checks = treeChecksOf(s);
+  const row = s.viewIndex[index];
+  if (!checks || row === undefined || row < 0) return undefined;
+  if (from !== undefined) return checks.range(s, from, index, true, null);
+  return checks.click(s, row, additive ? !s.selection.rows.hasIndex(index) : true, !additive);
+}
+
 type CheckActions = Pick<DataGridActions, "checkRowRange" | "setRowChecked" | "setRowCheckedAt" | "setAllRowsChecked" | "selectAllMatching">;
 
 /** The actions that check and uncheck rows through the row markers, the header box, and "select all matching". */
 export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce, announceChecked, rowGestureAt, restartRowGesture }: Deps): CheckActions {
+  // The rule a live range gesture started from: each step applies the range to it again.
+  const gestureBase = new WeakMap<RowRangeGesture, TreeChecks | null>();
+  /** Writes a check rule patch with its announcement; a patch past the cap changes nothing and warns. */
+  const applyTree = (s: DataGridStoreState, patch: CheckPatch, extra: Partial<DataGridStoreState> = {}): boolean => {
+    if (patch === undefined) return false;
+    if (patch === null) {
+      if (process.env.NODE_ENV !== "production") warnOnce("check cap", `a check would pass ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so the grid ignores it`);
+      return true;
+    }
+    const after = checkTotal(patch.treeChecks);
+    const announcement = after === checkTotal(s.treeChecks) ? {} : { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after, patch.treeChecks?.count === null) };
+    set({ ...patch, ...announcement, ...extra });
+    return true;
+  };
   return {
     checkRowRange(target, opts = {}) {
       const s = get();
@@ -57,6 +89,14 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       let gesture = live ? s.rowRangeGesture! : restartRowGesture(s, clamped);
       const channel = selection.rows instanceof CompactSelection ? selection.rows : null;
       if (live && opts.commit && channel) gesture = { ...gesture, base: channel };
+      if (treeChecksOf(s)) {
+        const base = live && !opts.commit ? (gestureBase.get(gesture) ?? s.treeChecks) : s.treeChecks;
+        const patch = treeChecksOf(s)!.range(s, gesture.anchor, clamped, gesture.checked, base);
+        const next = { ...gesture, rows: patch?.selection.rows ?? selection.rows, current: null, edge: clamped };
+        gestureBase.set(next, base);
+        if (!applyTree(s, patch, { rowRangeGesture: next })) set({ rowRangeGesture: next });
+        return;
+      }
       const computed = applyRowRange(gesture, clamped);
       const rows = channel && computed.equals(channel) ? selection.rows : computed;
       const rowRangeGesture = { ...gesture, rows, current: null, edge: clamped };
@@ -71,6 +111,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const s = get();
       warnViewIndexIds(dataWrite, [rowId], "setRowChecked");
       const dataRowIndex = rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
+      if (dataRowIndex !== undefined && s.enableRowSelection && applyTree(s, treeChecksOf(s)?.click(s, dataRowIndex, checked))) return;
       const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
       if (viewRow >= 0) get().actions.setRowCheckedAt(toViewIndex(viewRow), checked);
     },
@@ -79,6 +120,15 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const { selection, enableRowSelection, enableMultiRange } = s;
       if (!enableRowSelection || (checked && s.pivot) || !(index >= 0 && index < s.viewIndex.length)) return;
       const base = CompactSelection.adopt(selection.rows);
+      const row = s.viewIndex[index]!;
+      const patch = row >= 0 ? treeChecksOf(s)?.click(s, row, checked) : undefined;
+      if (patch) {
+        const gesture = rowGestureAt(s, patch.selection, index, base, checked);
+        gestureBase.set(gesture, s.treeChecks);
+        applyTree(s, patch, { rowRangeGesture: gesture });
+        return;
+      }
+      if (patch === null) return void applyTree(s, null);
       const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
       set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });
     },
@@ -86,6 +136,13 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const s = get();
       const { selection, viewIndex, enableRowSelection } = s;
       if (!enableRowSelection || (checked && s.pivot)) return;
+      const checks = treeChecksOf(s);
+      if (checks) {
+        if (!checked) return void applyTree(s, { selection: { ...selection, rows: CompactSelection.empty() }, ...NO_REMEMBERED_ROWS }, { rowRangeGesture: null });
+        // A server tree checks the whole result only while it holds unloaded rows; a client tree only without a filter and a page.
+        const wholeResult = checks.isServer(s) ? viewHoldsUnloadedRows(s) : !checks.paged(s) && s.filterState.length === 0;
+        return void applyTree(s, checks.checkKept(s, wholeResult), { rowRangeGesture: null });
+      }
       if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s)) {
         get().actions.selectAllMatching();
         return;
@@ -105,6 +162,21 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       // The held rows belong to the previous spec: a check of the current one waits for its count.
       if (s.serverHeld) return { ok: false, reason: "server-held" };
       const total = matchingRowTotal(s);
+      const checks = treeChecksOf(s);
+      if (checks) {
+        const server = checks.isServer(s);
+        const loaded = s.viewIndex.filter((row) => row >= 0 && s.data[row] !== undefined).length;
+        const moreThanKept = server ? (typeof total === "number" ? total > loaded : viewHoldsUnloadedRows(s)) : checks.paged(s);
+        if (!moreThanKept) {
+          if (!server && (s.sortMode === "server" || s.filterMode === "server")) return { ok: false, reason: "needs-total-row-count" };
+          get().actions.setAllRowsChecked(true);
+          return { ok: true };
+        }
+        if (!hiddenCheckedRowsActive(s)) return { ok: false, reason: "needs-across-filters" };
+        const patch = server || s.filterState.length === 0 ? checks.checkKept(s, true) : checks.checkKept(s, false, true);
+        applyTree(s, patch, { rowRangeGesture: null });
+        return patch === null ? { ok: false, reason: "too-many-checks" } : { ok: true };
+      }
       if (total === undefined) {
         if (s.sortMode === "server" || s.filterMode === "server" || viewHoldsUnloadedRows(s)) return { ok: false, reason: "needs-total-row-count" };
         get().actions.setAllRowsChecked(true);

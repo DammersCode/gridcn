@@ -7,6 +7,7 @@ import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { viewRowOfSurvivingParent } from "./view-shape";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
+import { treeChecksOf } from "./checked-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -93,8 +94,13 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
     return row === active.row && col === active.col ? active : { row, col };
   };
   /** The row channel and the hidden set carried into a rebuilt view; `visibleOnly` computes the channel when the hidden set is off. */
-  const carryRows = (s: DataGridStoreState, next: CarryRowsInput): { rows: CompactSelectionLike; hiddenCheckedRowIds: ReadonlySet<string>; allMatching: boolean } => {
+  const carryRows = (s: DataGridStoreState, next: CarryRowsInput): { rows: CompactSelectionLike; hiddenCheckedRowIds: ReadonlySet<string>; allMatching: boolean; treeChecks?: DataGridStoreState["treeChecks"] | undefined } => {
     const { rows, viewIndex, data, getRowId, sameRecords, visibleOnly } = next;
+    const tree = s.treeChecks ? treeChecksOf({ checkSubtree: s.checkSubtree, viewIndex })?.carry(s, { data, viewIndex, getRowId }) : undefined;
+    if (tree) {
+      if (tree.capped && process.env.NODE_ENV !== "production") warnDev(`checked rows are capped at ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so every check is cleared`);
+      return { rows: tree.selection.rows, hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching, treeChecks: tree.treeChecks };
+    }
     if (!hiddenCheckedRowsActive(s)) return { rows: visibleOnly(), hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching };
     const carried = carryCheckedRows({
       rows,
@@ -175,7 +181,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       }
     }
     const carried = carryRows(s, { rows: base.rows, viewIndex, data, getRowId, sameRecords, visibleOnly: () => remapRowChannel(base.rows, s.viewIndex, viewIndex, toNextDataRow) });
-    const { rows, hiddenCheckedRowIds, allMatching } = carried;
+    const { rows, hiddenCheckedRowIds, allMatching, treeChecks } = carried;
     const columns = remapColumnChannel(base.columns, s.visibleColumns, visibleColumns);
     const selection = rows === base.rows && columns === base.columns ? base : { ...base, rows, columns };
     return {
@@ -184,6 +190,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       ...(selection === s.selection ? {} : { selection }),
       ...(hiddenCheckedRowIds === s.hiddenCheckedRowIds ? {} : { hiddenCheckedRowIds }),
       ...(allMatching === s.allMatching ? {} : { allMatching }),
+      ...(treeChecks === undefined ? {} : { treeChecks }),
     };
   };
   return { remapEditing, carryRows, followView };

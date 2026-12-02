@@ -724,10 +724,11 @@ export function getRangeValues(s: DataGridStoreState, rect: GridRect): unknown[]
  * `useDataGridIsRowSelected` reports per row (the row highlight). The marker checkboxes show the row channel only.
  */
 export function getSelectedRowIds(s: DataGridStoreState): string[] {
-  const out: string[] = [];
+  const out: string[] = [...(s.treeChecks?.checkedIds ?? [])];
+  const inChecks = new Set(out);
   const current = s.selection.current;
   const covers = (viewRow: number) => {
-    if (s.selection.rows.hasIndex(viewRow)) return true;
+    if (!s.treeChecks && s.selection.rows.hasIndex(viewRow)) return true;
     if (!current) return false;
     const inRect = (r: GridRect) => viewRow >= r.y && viewRow < r.y + r.height;
     return inRect(current.range) || current.rangeStack.some(inRect);
@@ -736,7 +737,7 @@ export function getSelectedRowIds(s: DataGridStoreState): string[] {
     if (!covers(viewRow)) continue;
     const dataRowIndex = dataIndexOf(s.viewIndex, viewRow);
     const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
-    if (row !== undefined) out.push(s.getRowId(row, dataRowIndex!));
+    if (row !== undefined && !inChecks.has(s.getRowId(row, dataRowIndex!))) out.push(s.getRowId(row, dataRowIndex!));
   }
   return out;
 }

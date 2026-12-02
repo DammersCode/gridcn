@@ -120,7 +120,7 @@ import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
-import { checkedChange, createCheckActions } from "./check-actions";
+import { checkedChange, createCheckActions, keepTreeChecks, treeRowClick } from "./check-actions";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
@@ -486,7 +486,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   memory.layoutEchoQueue = [];
   // Derivation is cached per channel identity: a range-drag step re-derives the three corner
   // refs only, and the rowIds/columnIds arrays keep their identity.
-  let rowIdsDerivation: { rows: CompactSelectionLike; viewIndex: readonly number[]; data: readonly unknown[]; getRowId: (row: unknown, index: number) => string; rowIds: string[] } | null = null;
+  let rowIdsDerivation: { rows: CompactSelectionLike; treeChecks: DataGridStoreState["treeChecks"]; viewIndex: readonly number[]; data: readonly unknown[]; getRowId: (row: unknown, index: number) => string; rowIds: string[] } | null = null;
   let columnIdsDerivation: { columns: CompactSelectionLike; visibleColumns: readonly AnyColumnDef[]; columnIds: string[] } | null = null;
   if (init.checkedRowsLifetime === "across-filters" && init.totalRowCount === undefined && (initSortMode === "server" || initFilterMode === "server")) {
     if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
@@ -515,7 +515,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   }
   let resultsAnnouncementArmed = false;
   const store = createStore<DataGridStoreState>((rawSet, get, api) => {
-    const set = withGroupLayout(rawSet, (s, patch) => rowHeights.derive(s, withClientPivot(s, patch)));
+    const set = withGroupLayout(rawSet, (s, patch) => rowHeights.derive(s, withClientPivot(s, keepTreeChecks(s, patch))));
     /**
      * Derives the public SelectionState with per-channel caches (decision 4): a range-drag step
      * re-derives the three corner refs only, and the rowIds/columnIds arrays keep their identity
@@ -524,11 +524,11 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const deriveCurrentSelection = (s: DataGridStoreState): SelectionState => {
       let rowIds: string[];
       const rowCache = rowIdsDerivation;
-      if (rowCache && rowCache.rows === s.selection.rows && rowCache.viewIndex === s.viewIndex && rowCache.data === s.data && rowCache.getRowId === s.getRowId) {
+      if (rowCache && rowCache.rows === s.selection.rows && rowCache.treeChecks === s.treeChecks && rowCache.viewIndex === s.viewIndex && rowCache.data === s.data && rowCache.getRowId === s.getRowId) {
         rowIds = rowCache.rowIds;
       } else {
         rowIds = deriveRowIds(s);
-        rowIdsDerivation = { rows: s.selection.rows, viewIndex: s.viewIndex, data: s.data, getRowId: s.getRowId, rowIds };
+        rowIdsDerivation = { rows: s.selection.rows, treeChecks: s.treeChecks, viewIndex: s.viewIndex, data: s.data, getRowId: s.getRowId, rowIds };
       }
       let columnIds: string[];
       const columnCache = columnIdsDerivation;
@@ -750,7 +750,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const s = get();
         if (editStartRun) gates.abortRun(editStartRun, "cancelled");
         gates.abort(["processPaste", "validate"], "cancelled");
-        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching) return;
+        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
         set({
           selection: emptySelection(),
           ...announceChecked(s, { selection: emptySelection(), ...NO_REMEMBERED_ROWS }),
@@ -834,7 +834,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       _subscribeSelection() {
         return api.subscribe((state, prev) => {
-          if (state.selection === prev.selection) return;
+          if (state.selection === prev.selection && state.treeChecks === prev.treeChecks) return;
           // Decision 3: derive only when someone reads the value - a callback or the controlled
           // prop (which keeps lastKnownSelection fresh for the _syncProps structural compare).
           if (!state.onSelectionChange && !memory.selectionControlled) return;
@@ -1069,8 +1069,11 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const written = unchanged && next.columns.equals(selection.columns) && next.current === selection.current ? selection : { ...next, rows };
         // A plain number click checks only this row, so it cannot leave every unloaded row selected.
         const endsAllMatching = s.allMatching && !additive && !extendFromLast;
+        const tree = treeRowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
+        if (tree === null) return;
         set({
-          selection: written,
+          ...tree,
+          selection: tree ? { ...written, rows: tree.selection.rows } : written,
           ...announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) }),
           ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}),
           lastHighlightedRow: index,
@@ -1124,13 +1127,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         set({
           selection: result.selection,
           ...announceChecked(s, { selection: result.selection, ...NO_REMEMBERED_ROWS }),
-          ...(s.hiddenCheckedRowIds.size > 0 || s.allMatching ? NO_REMEMBERED_ROWS : {}),
+          ...(s.hiddenCheckedRowIds.size > 0 || s.allMatching || s.treeChecks ? NO_REMEMBERED_ROWS : {}),
           selectAllStage: { stage: result.stage, selection: result.selection, activeCell: active },
         });
       },
       clearSelection() {
         const s = get();
-        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching) return;
+        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
         set({ selection: emptySelection(), ...NO_REMEMBERED_ROWS, rowRangeGesture: null });
       },
       clearCellSelection() {
@@ -1141,7 +1144,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       setSelection(next) {
         const s = get();
         if (next === null) {
-          if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching) return;
+          if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
           set({ selection: emptySelection(), ...NO_REMEMBERED_ROWS, rowRangeGesture: null });
           return;
         }

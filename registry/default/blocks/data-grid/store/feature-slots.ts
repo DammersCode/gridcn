@@ -33,17 +33,17 @@ export type DetailFeature = {
   ShadowMask: ComponentType<DataGridDetailShadowMaskProps>;
 };
 
-type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeColumn" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
+type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeColumn" | "checkSubtree" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
 
 const usedProps = (props: Partial<FeatureProps>, keys: readonly (keyof FeatureProps)[]): string => keys.filter((key) => props[key] !== undefined).join(", ");
 
 /** `props` without the props of a feature the grid did not get, so such a grid never applies half of a feature. */
 export function withoutMissingFeatures<Props extends Partial<FeatureProps>>(props: Props, features: Pick<InternalSyncProps, "tree" | "detail">, warnOnce: (key: string, message: () => string) => void): Props {
   let next = props;
-  const treeProps = features.tree ? "" : usedProps(props, ["getParentId", "treeColumn"]);
+  const treeProps = features.tree ? "" : usedProps(props, ["getParentId", "treeColumn", "checkSubtree"]);
   if (treeProps) {
     if (process.env.NODE_ENV !== "production" && props.getParentId) warnOnce("tree feature missing", () => `the tree feature is missing, so the grid ignores ${treeProps} and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid. The grid reads tree once, when it mounts: pass it from the first render, or remount the grid with a new key.`);
-    next = { ...next, getParentId: undefined, treeColumn: undefined };
+    next = { ...next, getParentId: undefined, treeColumn: undefined, checkSubtree: undefined };
   }
   const detailProps = features.detail ? "" : usedProps(props, ["renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange"]);
   if (detailProps) {

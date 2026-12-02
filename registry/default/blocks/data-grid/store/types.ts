@@ -12,6 +12,7 @@ import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
 import type { DetailFeature, TreeFeature } from "./feature-slots";
 import type { DataGridFeatureProps } from "./feature-props";
+import type { TreeCheckState } from "./checked-rows";
 import type { DataGridKeyProps } from "./key-props";
 export type { DetailRenderCtx } from "./feature-props";
 import type { ResolvedPlugins } from "./resolved-plugins";
@@ -611,7 +612,7 @@ export type DataGridStoreState = Omit<
   | "columnLayout"
   | "readOnly"
   | "keymap" | "getRowHeight" | "detailHeight" | "hasDetail" | "defaultDetailExpanded"
-> & GroupStoreState & RowHeightsState & {
+> & GroupStoreState & RowHeightsState & TreeCheckState & {
   /** Always defined: controlled mode mirrors the `data` prop every sync; uncontrolled mode seeds from `defaultData` once and the store owns it thereafter (mutated in place by the commit actions). */
   data: readonly unknown[];
   /** Whether `data` is controlled (the `data` prop was defined on the last `_syncProps`/init) — see `data`'s doc comment and `defaultData`. Mirrors the `sortControlled`-style pattern below. */

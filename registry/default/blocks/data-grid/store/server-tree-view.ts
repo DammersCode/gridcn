@@ -50,6 +50,9 @@ export function computeServerTreeView(data: readonly unknown[], input: ServerTre
   return viewIndex;
 }
 
+/** The layout and the row ids behind the server tree view `full`. */
+export const serverTreeBuildOf = (full: readonly number[]) => builtByView.get(full);
+
 /** Whether the row `rowId` of the server tree view `full` can open; `null` when `full` is no server tree view. */
 export function serverTreeRowHasChildren(full: readonly number[], rowId: string): boolean | null {
   const built = builtByView.get(full);

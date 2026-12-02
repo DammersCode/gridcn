@@ -11,6 +11,7 @@ import type { CellRange, CellRef, GridRect, GridSelection, SelectionState, ViewC
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { rectContains, rectFromCorners, rectsEqual } from "../selection/rects";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
+import type { TreeChecks } from "./checked-rows";
 import type { RowIndexCache } from "./row-index";
 import { viewRowOfDataIndex } from "./row-index";
 import { holeRowId, holeRowIndex } from "./compute";
@@ -22,6 +23,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 /** The fields derivation and resolution read off the store. */
 type SelectionStateSource = {
   selection: GridSelection;
+  treeChecks?: TreeChecks | null | undefined;
   viewIndex: readonly number[];
   data: readonly unknown[];
   getRowId: DataGridStoreState["getRowId"];
@@ -83,8 +85,9 @@ export function cellRefAtViewCoord(s: SelectionStateSource, coord: ViewCoord): C
   };
 }
 
-/** Row ids of the row channel, view order; an unloaded lazy row carries its placeholder id. */
+/** Row ids of the row channel, view order, or the checked set in tree order under `checkSubtree`; an unloaded lazy row carries its placeholder id. */
 export function deriveRowIds(s: SelectionStateSource): string[] {
+  if (s.treeChecks) return [...s.treeChecks.checkedIds];
   const out: string[] = [];
   forEachMember(s.selection.rows.runs(), (viewRow) => {
     const dataRowIndex = dataIndexAt(s, viewRow);

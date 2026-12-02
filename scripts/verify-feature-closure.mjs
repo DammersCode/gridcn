@@ -17,7 +17,7 @@ const BUDGET_GZIP_BYTES = 144.5 * 1024;
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`];
 
 export const FEATURES = {
-  tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],
+  tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "store/tree-checks.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],
   detail: ["detail-rows.ts", "store/detail-rows.ts", "rows/detail-row.tsx", "rows/detail-toggle.tsx", "virtualization/use-detail-shadow-mask.ts"],
 };
 
