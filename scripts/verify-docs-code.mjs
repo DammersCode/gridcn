@@ -56,6 +56,22 @@ export function parsePending(text) {
   return { entries, problems };
 }
 
+/** True when a `<DataGrid` tag in the sample has no `aria-label` or `aria-labelledby`. */
+export function hasUnnamedGrid(code) {
+  for (const m of code.matchAll(/<DataGrid(?=[\s/>{])/g)) {
+    let depth = 0;
+    let end = m.index + m[0].length;
+    for (; end < code.length; end++) {
+      const c = code[end];
+      if (c === "{") depth++;
+      else if (c === "}") depth--;
+      else if (depth === 0 && c === ">") break;
+    }
+    if (!/aria-label(ledby)?=/.test(code.slice(m.index, end))) return true;
+  }
+  return false;
+}
+
 /** `fragment="reason"` -> reason; bare `fragment` -> ""; absent -> undefined. */
 export function fragmentReason(meta) {
   const match = /\bfragment(?:=(?:"([^"]*)"|'([^']*)'))?/.exec(meta);

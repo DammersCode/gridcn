@@ -123,6 +123,14 @@ describe("verify-docs-code, page rules", () => {
   }, 60_000);
 });
 
+describe("verify-docs-code, grid name", () => {
+  it("flags a DataGrid sample without an accessible name", () => {
+    expect(codeMod.hasUnnamedGrid('<DataGrid defaultData={rows} columns={columns} />')).toBe(true);
+    expect(codeMod.hasUnnamedGrid(["<DataGrid", '  aria-label="Rows"', "  onSave={() => {}}", "/>"].join(" "))).toBe(false);
+    expect(codeMod.hasUnnamedGrid('<DataGrid aria-labelledby="t" {...p} /><DataGridRoot />')).toBe(false);
+  });
+});
+
 describe("work list", () => {
   it("splits writer batches by wave, hands generated pages to generators, and reads a mapped URL", () => {
     const root = fixture({
