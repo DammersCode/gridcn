@@ -83,6 +83,11 @@
           "target": "components/data-grid/cell-types/date-calendar.tsx"
         },
         {
+          "path": "registry/default/blocks/data-grid/cell-types/lazy-part.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/cell-types/lazy-part.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/cell-types/safe-href.ts",
           "type": "registry:component",
           "target": "components/data-grid/cell-types/safe-href.ts"
@@ -126,6 +131,11 @@
           "path": "registry/default/blocks/data-grid/cell-types/select.tsx",
           "type": "registry:component",
           "target": "components/data-grid/cell-types/select.tsx"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/cell-types/select-editor.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/cell-types/select-editor.tsx"
         },
         {
           "path": "registry/default/blocks/data-grid/cell-types/text.tsx",

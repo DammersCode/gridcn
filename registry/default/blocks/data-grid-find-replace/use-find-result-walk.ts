@@ -18,6 +18,16 @@ type Options = {
 };
 
 /** Steps Next and Previous past the loaded rows of a server grid: scrolls to the next unloaded row, or asks for the next page, then activates the first match that arrives. */
+/** Runs `run`; returns the thrown value in a box, or undefined when it did not throw. A try/catch here keeps the hook compilable. */
+function attempt(run: () => void): { thrown: unknown } | undefined {
+  try {
+    run();
+    return undefined;
+  } catch (thrown) {
+    return { thrown };
+  }
+}
+
 export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
   const api = useDataGridApi();
   const scrollToCell = useDataGridScrollToCellAt();
@@ -42,15 +52,11 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
   const request = useCallback(
     (wait: Wait): boolean => {
       waitRef.current = wait;
-      try {
-        if (wait.hole >= 0) scrollToCell({ col: 0, row: wait.hole });
-        else pagerRef.current?.onPageChange(wait.page);
-      } catch (error) {
-        waitRef.current = null;
-        reportCallbackError("onPageChange threw:", error);
-        return false;
-      }
-      return true;
+      const error = attempt(() => (wait.hole >= 0 ? scrollToCell({ col: 0, row: wait.hole }) : pagerRef.current?.onPageChange(wait.page)));
+      if (error === undefined) return true;
+      waitRef.current = null;
+      reportCallbackError("onPageChange threw:", error.thrown);
+      return false;
     },
     [scrollToCell],
   );
