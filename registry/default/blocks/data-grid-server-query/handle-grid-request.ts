@@ -1,4 +1,15 @@
 import { QueryError, statusForCode, type QueryErrorCode } from "./errors";
+import { isDev } from "./is-dev";
+
+const warnedRefusals = new Set<string>();
+
+function warnRefusalOnce(code: string, body: unknown): void {
+  const path = (body as { path?: readonly (string | number)[] } | null)?.path?.join(".") ?? "";
+  const key = `${code} ${path}`;
+  if (warnedRefusals.has(key)) return;
+  warnedRefusals.add(key);
+  console.warn(`gridcn query layer: handleGridRequest answered ${code}${path ? ` at ${path}` : ""}. The client sees the code only; set onError to log the cause.`);
+}
 
 /** What the `onError` of {@link handleGridRequest} receives for an answer other than 200. */
 export type GridRequestErrorContext = { request: Request; error: unknown; status: number; code: QueryErrorCode | "server-error" };
@@ -70,6 +81,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
           console.error("gridcn query layer: handleGridRequest onError threw:", hookError);
         }
       } else if (status === 500) console.error("gridcn query layer: handleGridRequest answered 500 server-error:", error);
+      else if (isDev()) warnRefusalOnce(code, body);
     }
     return json(status, body);
   };
