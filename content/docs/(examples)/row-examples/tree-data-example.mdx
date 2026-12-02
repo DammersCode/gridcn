@@ -14,7 +14,7 @@ This grid shows a file tree. Each row names its parent through `getParentId`. A 
 ## What the demo shows [#whats-in-the-demo]
 
 - The grid holds 2,050 rows in a flat array. `tree={treeData}` and `getParentId` build the tree from it.
-- Three folders start open through `defaultExpanded`. The others start closed.
+- `defaultExpanded` is `{ mode: "expanded", ids }`. Every folder starts open except the three in `ids`.
 - Type `roadmap` in the search box. Two files match, each inside a closed folder. Press Next to open the folder and move to the match.
 - The Name column shows the indent and the toggle, because it is the first visible column.
 
