@@ -563,6 +563,34 @@ export type DataGridFindReplaceLabels = {
   replaceCancelled: string;
 };
 
+/** Text of the `lookup` editor; each field falls back to English. */
+export type DataGridLookupLabels = {
+  searching: string;
+  noResults: string;
+  error: string;
+  retry: string;
+  /** Receives the missing character count. */
+  typeMore: (missing: number) => string;
+};
+
+/** Text of the `multiSelect` editor and cell; each field falls back to English. */
+export type DataGridMultiSelectLabels = {
+  search: string;
+  noResults: string;
+  /** Receives the number of checked values. */
+  selectedCount: (count: number) => string;
+  /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. */
+  moreCount: (count: number) => string;
+};
+
+/** Text of the `dateTime` editor. */
+export type DataGridDateTimeLabels = {
+  /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
+  placeholder: string;
+  /** The message an editor draft that does not parse shows and announces. Default `"Not a valid date and time"`. */
+  invalid: string;
+};
+
 /** Every string of the comments UI. Functions take the values to insert; the plural form is the function's job. */
 export type DataGridCommentsLabels = {
   popover: (columnTitle: string, cellText: string) => string;
@@ -629,6 +657,12 @@ export interface DataGridLabels {
   findReplace: DataGridFindReplaceLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
   comments?: Partial<DataGridCommentsLabels> | undefined;
+  /** Overrides for every `lookup` column; a column's `options.labels` wins. */
+  lookup?: Partial<DataGridLookupLabels> | undefined;
+  /** Overrides for every `multiSelect` column; a column's `options.labels` wins. */
+  multiSelect?: Partial<DataGridMultiSelectLabels> | undefined;
+  /** Overrides for every `dateTime` column; a column's `options.labels` wins. */
+  dateTime?: Partial<DataGridDateTimeLabels> | undefined;
 }
 
 /** English defaults — nearly every string in the shipped UI, verbatim (so adopting `labels` never changes visible copy without an explicit override). */

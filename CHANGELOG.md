@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added `labels.lookup`, `labels.multiSelect`, and `labels.dateTime`: the strings of every lookup, `multiSelect`, and `dateTime` column of a grid in one place. The `options.labels` of a column still wins. The lookup missing-character count and the multi-select checked count read in the grid `locale`.
 - Fixed the cell flash under `prefers-reduced-motion: reduce`: it played anyway. It is off there, as the loading skeleton and bar already were.
 - Documented the loading bar and cell flash under a Content Security Policy without inline styles: their keyframes sit in inline `<style>` elements, and the loading-state page now gives the CSS to add to a global stylesheet.
 - Fixed `error={false}`, such as `error={query.isError}` while the query has no error: it showed the error state. A `false` value now means no error, as `undefined` and `null` do.

@@ -1,15 +1,8 @@
 import type { GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
-import { resolveSelectChoices, toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { mergeLabelLayers, resolveSelectChoices, toSafeText, UnparseableTextError, type DataGridMultiSelectLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Text the editor and the cell show; each field falls back to English. */
-export type MultiSelectLabels = {
-  search: string;
-  noResults: string;
-  /** Receives the number of checked values. */
-  selectedCount: (count: number) => string;
-  /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. */
-  moreCount: (count: number) => string;
-};
+export type MultiSelectLabels = DataGridMultiSelectLabels;
 
 /** Column `options` of the `multiSelect` cell type. */
 export type MultiSelectOptions = {
@@ -29,6 +22,12 @@ export const DEFAULT_LABELS: MultiSelectLabels = {
   selectedCount: (count) => `${count} selected`,
   moreCount: (count) => `+${count}`,
 };
+
+/** The defaults, then the grid's `labels.multiSelect`, then the column's `options.labels`; the checked count reads in the grid locale. */
+export function resolveMultiSelectLabels(grid: { locale: string; labels: { multiSelect?: Partial<MultiSelectLabels> | undefined } }, column: MultiSelectOptions["labels"]): MultiSelectLabels {
+  const selectedCount = (count: number) => `${count.toLocaleString(grid.locale)} selected`;
+  return mergeLabelLayers<MultiSelectLabels>(DEFAULT_LABELS, { selectedCount }, grid.labels.multiSelect, column);
+}
 
 export const EMPTY_VALUE: MultiSelectValue = Object.freeze([]);
 export const MAX_TEXT_LENGTH = 10_000;

@@ -6,16 +6,16 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCommitGuard, useDataGridApi, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { ChoiceChip, columnLabelText, deepMergeLabels, isComposingKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { ChoiceChip, columnLabelText, isComposingKey, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
-import { canonicalValues, choicesOf, DEFAULT_LABELS, isKnown, readValues, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
+import { canonicalValues, choicesOf, isKnown, readValues, resolveMultiSelectLabels, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
 
 type Entry = { value: string; label: string; color?: string | undefined };
 
 /** Opens on edit start. Typing filters the choices; Enter toggles the highlighted one or, with none highlighted, commits; Escape discards; a click outside or Tab commits. */
 export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectValue, MultiSelectOptions>) {
   const { value, options, commit, commitValue, cancel, column, pending, rejectionCount, initialText } = props;
-  const labels = deepMergeLabels(DEFAULT_LABELS, options?.labels);
+  const labels = resolveMultiSelectLabels(useDataGridStoreApi().getState(), options?.labels);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
