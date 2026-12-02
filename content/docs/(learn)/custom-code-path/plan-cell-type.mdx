@@ -60,7 +60,8 @@ function Editor(props: CellEditorProps<unknown, Value, Options>) {
     toDraft: (value) => (value === null ? "" : String(value)),
     toValue: (draft) => ratingCellType.fromText(draft, props.options),
   });
-  return <Input ref={ref} {...bindings} className={`${CELL_INPUT_CLASS} text-end`} />;
+  const cls = `${CELL_INPUT_CLASS} text-end`;
+  return <Input ref={ref} {...bindings} className={cls} />;
 }
 
 export const ratingCellType = defineCellType("rating", {
