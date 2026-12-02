@@ -440,6 +440,7 @@ export const HOOK_GROUPS = [
     intro: "Import them from `@/components/data-grid/data-grid-sdk`.",
     rows: [
       ["useDataGridStoreApi", "Returns the read-only store view for `exportGrid` and the import helpers.", "/docs/add-options/import-export/export-options"],
+      ["useDataGridTreeCellMeta", "Returns the `TreeCellMeta` of one view row, or `null` outside a tree view.", "/docs/plugins/plugin-shape#tree-reads"],
       ["useOptionalDataGridLabels", "Returns the labels of the enclosing `DataGridProvider`, or `null` outside one.", "/docs/types-hooks/store-hooks#usedatagridlabels"],
       ["sortCollator", "Returns the collator of `locale`, or of the `sortLocale` in scope when `locale` is omitted, or the `\"en-US\"` collator outside a scope. A custom text `compare` calls it synchronously.", "/docs/contracts/cell-type-contract"],
       ["withSortLocale", "Runs a synchronous function with a `sortLocale` in scope. A function that returns a promise leaves the scope at its first `await`, with one development warning. Wrap a sort or text compare that runs outside the view build.", "/docs/sort-filter-search/sorting#sort-order"],
@@ -481,7 +482,7 @@ export const HOOK_GROUPS = [
       ["useDataGridServerAggregate", "Returns the totals of a server result.", "/docs/data-modes/show-server-totals"],
       ["useDataGridServerPager", "Builds the pager for rows you fetch yourself.", "/docs/server-pagination/load-rows-page"],
       ["useDataGridServerRows", "Fetches rows from your backend.", "/docs/add-options/server/server-rows-options"],
-      ["useStashedPager", "Returns the pager that a server hook stashed on the grid.", "/docs/add-options/sort-filter-search/find-replace-options#findscope"],
+      ["useStashedPager", "Returns the pager that a server hook stashed on the grid.", "/docs/add-options/rows-pages-menus/client-pagination-options#server-pager"],
       ["useDataGridState", "Holds the data and the history together.", "/docs/clipboard-undo/undo-redo"],
       ["useDataGridUrlPagination", "Keeps `page` and `pageSize` in the URL.", "/docs/server-pagination/keep-pages-url"],
       ["useDataGridUrlState", "Keeps the sort, filter, and search in the URL.", "/docs/sort-filter-search/url-state"],
