@@ -6,7 +6,7 @@ type: feature
 aliases: ["csv export", "xlsx export", "xlsx download", "csv injection", "formula injection", "print"]
 ---
 
-Export writes the rows of the grid to a CSV or XLSX file. `DataGridExportButton` adds a toolbar button for it, and `exportGrid` does the same from code. In the demo, the toolbar button downloads the rows as XLSX or CSV:
+Export writes the rows of the grid to a CSV or XLSX file. `DataGridExportButton` adds a toolbar button for it, and `exportGrid` of `useDataGridExport()` does the same from code. In the demo, the toolbar button downloads the rows as XLSX or CSV:
 
 <ComponentPreview name="data-grid-io-demo" />
 
@@ -143,7 +143,7 @@ export function useUploadWorkbook() {
 - `css` adds rules after the built-in ones, in a second `<style>` node. It is text only and at most 65,536 characters. Build it from constants: a cell value in `css` can load a remote URL.
 - `signal` cancels the print. The promise rejects with the reason and no dialog opens.
 - `source` prints the whole server result, as in [Export the whole result](/docs/import-export/export-whole-result). It takes the export bounds: 1,000-row slices, `maxRows`, and the 500,000-cell ceiling. A cut table ends with a note such as "Printed the first 10000 rows".
-- `DataGridPrintButton` passes its `options` prop to `printGrid`. It sets `aria-busy` while a `source` loads, aborts the load on unmount, and a second click replaces the run. A failed print goes to the grid's [`onError`](/docs/events-state/event-shapes#operational-errors), else to a development warning.
+- `DataGridPrintButton` passes its `options` prop to `printGrid`. It sets `aria-busy` while a `source` loads, aborts the load on unmount, and a second click replaces the run. A failed print goes to its `onError(error)` prop, else to the grid's [`onError`](/docs/events-state/event-shapes#operational-errors), else to a development warning.
 
 ## Server mode
 

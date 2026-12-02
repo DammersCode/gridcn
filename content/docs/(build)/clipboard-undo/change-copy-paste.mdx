@@ -60,7 +60,7 @@ function MyGrid() {
 
 ## Change the whole paste
 
-`processPaste({ cells, target, signal })` receives the text grid after the parse and the single-row tiling. `target` is the top-left cell of the paste. Return the grid to write, or `false` to veto the whole paste.
+`processPaste({ cells, target, columnIds, rowIds, signal })` receives the text grid after the parse and the single-row tiling. `target` is the top-left cell of the paste, in view coordinates. `columnIds` and `rowIds` name the columns and rows that the block covers, in order, and stop where the grid ends. `rowIds` ends at the first row that is not loaded, and a group row shows its group id. Return the grid to write, or `false` to veto the whole paste.
 
 `signal` is an `AbortSignal`. It aborts when the grid turns `readOnly`, an edit starts, `gateTimeoutMs` runs out, or the grid unmounts. See [Async gates](/docs/editing-cells/cancel-async-gates#cancel-a-request-with-the-signal).
 
