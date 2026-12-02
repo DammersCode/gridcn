@@ -1,7 +1,7 @@
 {
-  "registry/default/blocks/data-grid/store/create-store.ts": 1567,
-  "registry/default/blocks/data-grid/store/data-write.ts": 1433,
-  "registry/default/blocks/data-grid/store/types.ts": 948,
+  "registry/default/blocks/data-grid/store/create-store.ts": 1465,
+  "registry/default/blocks/data-grid/store/data-write.ts": 1382,
+  "registry/default/blocks/data-grid/store/types.ts": 902,
   "registry/default/blocks/data-grid/store/update-cells.test.tsx": 1599,
   "registry/default/blocks/data-grid/test/data-grid.browser.test.tsx": 2375,
   "registry/default/blocks/data-grid/test/data-grid.test.tsx": 1821,
