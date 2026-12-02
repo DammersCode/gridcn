@@ -169,7 +169,7 @@ The `cellTypes` prop merges over the built-ins, so the `text` column keeps worki
 The sample keeps these rules:
 
 - It caches the `Intl.NumberFormat` by currency, so scrolling builds no formatter per cell.
-- It pins the locale to `"en-US"`. A default locale can differ between server and browser, which causes a hydration mismatch.
+- It pins the locale to `"en-US"`. A default locale can differ between server and browser, which causes a hydration mismatch. To follow the grid locale instead, read it in `Cell` and `Editor` with a [typed selector](/docs/types-hooks/store-hooks), `useDataGridSelector((state) => state.locale)`, and pass it to the formatter.
 
 ## Result
 
