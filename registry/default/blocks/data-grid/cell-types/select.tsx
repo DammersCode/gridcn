@@ -122,7 +122,7 @@ function selectChips(value: unknown, options: GridCellTypes["select"]["options"]
 // the select popup loads on the first select edit, not with every grid
 const useSelectEditor = lazyPart(() => import("./select-editor"), "the select editor failed to load:");
 
-/** Opens on mount once loaded; until then the cell shows its label and Escape ends the edit, and a failed load ends it too. */
+/** Opens on mount once loaded; until then the cell shows its label, and Escape or focus leaving the cell ends the edit, as a failed load does. */
 function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
   const Editor = useSelectEditor();
   const { cancel } = props;
@@ -137,8 +137,16 @@ function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTyp
       if (!event.ctrlKey && !event.metaKey && !event.altKey) event.stopPropagation();
       cancel();
     };
+    // the loaded editor is modal, so a press on another cell or a Tab out ends the edit before it opens
+    const onFocusOut = (event: FocusEvent) => {
+      if (!cell.contains(event.relatedTarget as Node | null)) cancel();
+    };
     cell.addEventListener("keydown", onKeyDown);
-    return () => cell.removeEventListener("keydown", onKeyDown);
+    cell.addEventListener("focusout", onFocusOut);
+    return () => {
+      cell.removeEventListener("keydown", onKeyDown);
+      cell.removeEventListener("focusout", onFocusOut);
+    };
   }, [Editor, cancel]);
   if (Editor) return <Editor {...props} choices={resolveSelectChoices(props.options?.choices)} />;
   return (

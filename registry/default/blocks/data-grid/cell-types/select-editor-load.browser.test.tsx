@@ -13,24 +13,47 @@ vi.mock("@/registry/default/blocks/data-grid/cell-types/select-editor", async (i
 
 type Row = { id: string; status: string };
 const columns = defineColumns<Row>()([{ id: "status", header: "Status", accessorKey: "status", type: "select", width: 200, options: { choices: [{ value: "o", label: "Open" }, "Done"] } }] as const);
-const cellOf = () => document.querySelector<HTMLElement>('[role="gridcell"][data-column-id="status"]')!;
+const cellAt = (row: number) => document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="status"]')[row]!;
 
 async function mount() {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
-  await render(<DataGrid ref={apiRef} defaultData={[{ id: "r0", status: "o" }]} columns={columns} getRowId={(r) => r.id} className="h-[320px] w-[420px]" />);
-  return () => apiRef.current!.store.getState().editing;
+  await render(
+    <>
+      <DataGrid ref={apiRef} defaultData={[{ id: "r0", status: "o" }, { id: "r1", status: "Done" }]} columns={columns} getRowId={(r) => r.id} className="h-[320px] w-[420px]" />
+      <button type="button">after</button>
+    </>,
+  );
+  return () => apiRef.current!.store.getState();
 }
 
+// in order: the chunk stays pending until the last test releases it
 describe("select editor load", () => {
-  it("shows the label while the chunk loads, ends the edit on Escape, and opens the list on the next edit", async () => {
-    const editing = await mount();
-    await userEvent.dblClick(cellOf());
-    await expect.poll(editing).not.toBeNull();
-    expect(cellOf().textContent).toContain("Open");
+  it("shows the label while the chunk loads and ends the edit on Escape", async () => {
+    const state = await mount();
+    await userEvent.dblClick(cellAt(0));
+    await expect.poll(() => state().editing).not.toBeNull();
+    expect(cellAt(0).textContent).toContain("Open");
     await userEvent.keyboard("{Escape}");
-    await expect.poll(editing).toBeNull();
+    await expect.poll(() => state().editing).toBeNull();
+  });
+
+  it("ends the edit when a click moves to another cell while the chunk loads", async () => {
+    const state = await mount();
+    await userEvent.dblClick(cellAt(0));
+    await expect.poll(() => state().editing).not.toBeNull();
+    await userEvent.click(cellAt(1));
+    await expect.poll(() => state().editing).toBeNull();
+    expect(state().activeCell?.row).toBe(1);
+  });
+
+  it("ends the edit when Tab leaves the cell while the chunk loads, and opens the list on the next edit", async () => {
+    const state = await mount();
+    await userEvent.dblClick(cellAt(0));
+    await expect.poll(() => state().editing).not.toBeNull();
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(() => state().editing).toBeNull();
     load.release();
-    await userEvent.dblClick(cellOf());
+    await userEvent.dblClick(cellAt(0));
     await expect.element(page.getByRole("option", { name: "Done" })).toBeVisible();
   });
 });
