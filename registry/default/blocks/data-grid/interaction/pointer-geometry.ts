@@ -1,6 +1,7 @@
 import { type ColumnPin, type ViewCoord } from "../types";
 import { applyInlineScrollDelta, inlineStartX, normalizeScrollLeft, type GridDirection } from "../virtualization/direction";
 import { dataHeightOf, type RowGeometry } from "../virtualization/row-geometry";
+import { getElementStore } from "../virtualization/use-scroll-snapshot";
 
 /** Column/row layout the interaction hook needs to translate pointer px <-> view coords and to scroll a cell into view. */
 export type InteractionLayout = {
@@ -113,7 +114,7 @@ function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElem
   // hit-testing below this point knows or asks about direction.
   const inlineX = inlineStartX(clientX, rect, layout.direction ?? "ltr");
   const contentX = inlineX + normalizeScrollLeft(scrollElement.scrollLeft);
-  const y = clientY - rect.top - layout.dataRowTop + scrollElement.scrollTop;
+  const y = clientY - rect.top - layout.dataRowTop + getElementStore(scrollElement).readVirtualTop();
   const col = columnAtX(
     inlineX,
     contentX,
@@ -143,7 +144,7 @@ export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord,
   const { trackLefts, trackRights, rowGeometry, dataRowTop, pinnedBottomHeight, pinnedLeftWidth, pinnedRightWidth } = layout;
   const cellTop = rowGeometry.offsetOf(coord.row);
   const cellBottom = cellTop + (options.withDetail ? rowGeometry.heightOf(coord.row) : dataHeightOf(rowGeometry, coord.row));
-  const viewTop = scrollElement.scrollTop;
+  const viewTop = getElementStore(scrollElement).readVirtualTop();
   const viewBottom = viewTop + scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
 
   let nextScrollTop: number | null = null;
@@ -165,7 +166,7 @@ export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord,
   if (cellLeft < viewLeft) nextScrollLeft = cellLeft - pinnedLeftWidth;
   else if (cellRight > viewRight) nextScrollLeft = cellRight - (scrollElement.clientWidth - pinnedRightWidth);
 
-  if (nextScrollTop !== null) scrollElement.scrollTop = Math.max(0, nextScrollTop);
+  if (nextScrollTop !== null) getElementStore(scrollElement).scrollToVirtual(Math.max(0, nextScrollTop));
   if (nextScrollLeft !== null) {
     // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
     applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");

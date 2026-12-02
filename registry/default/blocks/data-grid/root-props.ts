@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { DensityMode, GetCellClassName, GetRowClassName } from "./types";
 import type { GridDirection } from "./virtualization/direction";
+import type { DataGridScrollProps } from "./store/scroll-props";
 import type { GroupLabelRenderer, HeaderFilterRenderer, HeaderMenuRenderer, MarkerCellRenderer, MarkerHeaderRenderer } from "./layout-context";
 
 /** Why the empty state shows: no rows in the data at all, or rows exist but none are in view (a server filter or search that returned no rows counts as `"filtered"`). */
@@ -117,7 +118,7 @@ export type DataGridRootProps<TData = unknown> = {
   enableCellErrorBoundary?: boolean | undefined;
   /** Composition parts: header + body, or your own. The `DataGrid` wrapper defaults to header + body when omitted. */
   children?: ReactNode | undefined;
-};
+} & DataGridScrollProps;
 
 /** Every `DataGridRootProps` key the `DataGrid` wrapper keeps for the root; the rest (the sync props plus `store`) goes to the provider. */
 export const DATA_GRID_ROOT_PROP_KEYS = [
@@ -144,5 +145,6 @@ export const DATA_GRID_ROOT_PROP_KEYS = [
   "getRowClassName",
   "getCellClassName",
   "enableCellErrorBoundary",
+  "enableScrollScaling",
   "children",
 ] as const satisfies readonly (keyof DataGridRootProps)[];

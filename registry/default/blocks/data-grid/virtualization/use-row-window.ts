@@ -75,7 +75,7 @@ function maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, rowGeometr
  * the store snapshot from the last scroll event.
  */
 function scrollTopBeforeCommit(element: HTMLElement, maxTop: number): number {
-  const live = element.scrollTop;
+  const live = getElementStore(element).readVirtualTop();
   const snapshotTop = getElementStore(element).getSnapshot().scrollTop;
   return live < snapshotTop && live >= maxTop - CLAMP_TOLERANCE_PX ? snapshotTop : live;
 }

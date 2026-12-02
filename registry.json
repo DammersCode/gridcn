@@ -818,6 +818,11 @@
                 "target": "components/data-grid/store/sync-props.ts"
              },
              {
+                "path": "registry/default/blocks/data-grid/store/scroll-props.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/scroll-props.ts"
+             },
+             {
                 "path": "registry/default/blocks/data-grid/store/announcements.ts",
                 "type": "registry:component",
                 "target": "components/data-grid/store/announcements.ts"
@@ -1336,6 +1341,11 @@
                "path": "registry/default/blocks/data-grid/virtualization/scroll-anchor.ts",
                "type": "registry:component",
                "target": "components/data-grid/virtualization/scroll-anchor.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/virtualization/scroll-extent.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/virtualization/scroll-extent.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/virtualization/use-content-height.ts",

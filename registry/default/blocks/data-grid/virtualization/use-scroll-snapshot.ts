@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { normalizeScrollLeft } from "./direction";
+import { createScrollScaler, type ScrollExtent, type ScrollScaler } from "./scroll-extent";
 
 /** Live scroll geometry of a scroll element, shared by the row- and column-virtualization hooks. */
 export type ScrollSnapshot = {
@@ -113,10 +114,22 @@ type ElementStore = {
    * update directly and must never route through this.
    */
   requestFlush: (fn: () => void) => void;
-  /** Lowers scrollTop to `maxTop`, rewrites the canvas offset and the sticky track, and returns the refreshed snapshot without notifying the listeners. */
+  /** Lowers the content top to `maxTop`, rewrites the canvas offset and the sticky track, and returns the refreshed snapshot without notifying the listeners. */
   clampScrollTop: (maxTop: number) => ScrollSnapshot;
-  /** Sets scrollTop, rewrites the canvas offset and the sticky track, and returns the refreshed snapshot without notifying the listeners. */
+  /** Sets the content top, rewrites the canvas offset and the sticky track, and returns the refreshed snapshot without notifying the listeners. */
   writeScrollTop: (top: number) => ScrollSnapshot;
+  /**
+   * Moves the content top to `top`, at most `maxTop`, for a scroll anchor and returns the refreshed snapshot without notifying the listeners.
+   * During a scroll it moves only the content, and the settle writes scrollTop: a write ends momentum scrolling. A target past
+   * the end is kept and lands after the content grows, unless the user scrolls first.
+   */
+  anchorScrollTop: (top: number, maxTop: number) => ScrollSnapshot;
+  /** The live content top: the scaled top while the scroll range is scaled, else scrollTop. */
+  readVirtualTop: () => number;
+  /** Scrolls to a content top; the scroll event commits it like a user tick. */
+  scrollToVirtual: (top: number) => void;
+  /** Scales the scroll range when `scaled`, and sets the uncapped content height; the content top stays put. */
+  setScaling: (scaled: boolean, contentHeight: number) => void;
 };
 
 /** Scroll offsets clamped to the scrollable range, so rubber-band overscroll never moves the canvas past its edges. */
@@ -154,6 +167,18 @@ export function getElementStore(element: HTMLElement): ElementStore {
   let canvasElement: HTMLElement | null = null;
   let canvasBaseOffset = 0;
   let canvasScrollTop = 0;
+  let realScrollTop = 0;
+  let scaler: ScrollScaler | null = null;
+  // Uncapped content height; read only while scaled.
+  let contentHeight = 0;
+  // Content px an anchor moved the unscaled content during a scroll; the settle writes it.
+  let anchorOffset = 0;
+  // The content target of `scrollToVirtual` until its scroll event commits.
+  let writtenTop: number | null = null;
+  let writtenReal = 0;
+  // An anchor target past the end, and the real top its clamped write left.
+  let retryTop: number | null = null;
+  let retryReal = 0;
   let stickyTrackTop = 0;
   let stickyTrackTopWritten = "";
   let scrollLeftWritten = "";
@@ -188,23 +213,37 @@ export function getElementStore(element: HTMLElement): ElementStore {
   const writeStickyTrackTop = () => {
     const track = viewportElement?.parentElement;
     if (!track) return;
-    const offset = canvasScrollTop - stickyTrackTop;
+    const offset = realScrollTop - stickyTrackTop;
     // Re-anchor a quarter range early on the way up: the viewport sticks only while the track top is above the scroll position.
     const lowerBound = stickyTrackTop === 0 ? 0 : STICKY_TRACK_RANGE_PX / 4;
     if (track.style.getPropertyValue("--grid-track-top") === stickyTrackTopWritten && offset >= lowerBound && offset <= (stickyTrackTop === 0 ? STICKY_TRACK_FREE_PX : STICKY_TRACK_RANGE_PX)) return;
-    stickyTrackTop = Math.max(0, canvasScrollTop - STICKY_TRACK_RANGE_PX / 2);
+    stickyTrackTop = Math.max(0, realScrollTop - STICKY_TRACK_RANGE_PX / 2);
     track.style.setProperty("--grid-track-top", `${stickyTrackTop}px`);
     stickyTrackTopWritten = track.style.getPropertyValue("--grid-track-top");
   };
 
-  const syncOffsets = () => {
-    const { top, left } = clampedOffsets(readGeometry(element));
-    canvasScrollTop = top;
+  const extentOf = (geometry: ScrollGeometry): ScrollExtent => ({
+    realMax: Math.max(0, geometry.scrollHeight - geometry.clientHeight),
+    virtualMax: Math.max(0, contentHeight - geometry.clientHeight),
+    viewport: geometry.clientHeight,
+  });
+
+  /** Writes the offsets of one geometry read and returns the geometry in content px: the scaled top and the uncapped height while scaled. */
+  const applyGeometry = (geometry: ScrollGeometry): ScrollGeometry => {
+    const { top, left } = clampedOffsets(geometry);
+    const extent = extentOf(geometry);
+    realScrollTop = top;
+    writtenTop = null;
+    canvasScrollTop = scaler ? scaler.read(top, extent) : Math.min(Math.max(0, top + anchorOffset), extent.realMax);
     offsetsKnown = true;
     writeStickyTrackTop();
     writeCanvasOffset();
     writeScrollLeft(left);
+    if (scaler) return { ...geometry, scrollTop: canvasScrollTop, scrollHeight: contentHeight };
+    return anchorOffset ? { ...geometry, scrollTop: canvasScrollTop } : geometry;
   };
+
+  const syncOffsets = () => applyGeometry(readGeometry(element));
 
   /** Drains this tick's queued window-change updates into exactly one React commit. */
   const drainPendingFlushes = (sync: boolean) => {
@@ -222,21 +261,20 @@ export function getElementStore(element: HTMLElement): ElementStore {
   // so the transform and pinned insets move before any listener re-renders; after it, the rows tear.
   const commit = (isScrolling: boolean, forceSync = false) => {
     const geometry = readGeometry(element);
-    const { top, left } = clampedOffsets(geometry);
-    canvasScrollTop = top;
-    offsetsKnown = true;
-    writeStickyTrackTop();
-    writeCanvasOffset();
-    writeScrollLeft(left);
-    const next = toSnapshot(geometry, isScrolling, snapshot);
+    const view = applyGeometry(geometry);
+    const resync = !isScrolling && ((scaler?.settleTarget(realScrollTop, extentOf(geometry)) ?? null) !== null || anchorOffset !== 0);
+    const next = toSnapshot(view, isScrolling, snapshot);
     if (!snapshotsEqual(next, snapshot)) {
       snapshot = next;
       notify();
       drainPendingFlushes(isScrolling || forceSync);
     }
+    // The settle writes the drift and an anchor's offset into scrollTop; the content stays where it is.
+    if (resync) writeScrollTop(view.scrollTop);
   };
 
   const onScroll = () => {
+    if (retryTop !== null && Math.abs(element.scrollTop - retryReal) > 1) retryTop = null;
     // Always re-arm the debounce as a safety net (not gated on scrollend "support" — real
     // scrollend cancels it first, so this only fires when scrollend never arrives).
     if (debounceTimer !== null) clearTimeout(debounceTimer);
@@ -260,11 +298,33 @@ export function getElementStore(element: HTMLElement): ElementStore {
 
   const onResize = () => commit(snapshot.isScrolling);
 
-  const writeScrollTop = (top: number) => {
-    if (element.scrollTop !== top) element.scrollTop = top;
-    syncOffsets();
-    snapshot = toSnapshot(readGeometry(element), snapshot.isScrolling, snapshot);
+  function writeScrollTop(top: number) {
+    anchorOffset = 0;
+    retryTop = null;
+    writtenReal = scaler ? scaler.toReal(top, extentOf(readGeometry(element))) : top;
+    if (element.scrollTop !== writtenReal) element.scrollTop = writtenReal;
+    snapshot = toSnapshot(syncOffsets(), snapshot.isScrolling, snapshot);
     return snapshot;
+  }
+
+  const readVirtualTop = () => writtenTop ?? (scaler ? snapshot.scrollTop : element.scrollTop + anchorOffset);
+
+  const anchorScrollTop = (top: number, maxTop: number) => {
+    if (snapshot.isScrolling) {
+      const delta = top - readVirtualTop();
+      if (scaler) scaler.shift(delta);
+      else anchorOffset += delta;
+      snapshot = toSnapshot(syncOffsets(), true, snapshot);
+      return snapshot;
+    }
+    // While scaled, the content height the root sets lags this commit until its layout effect runs.
+    const max = scaler ? Math.min(maxTop, extentOf(readGeometry(element)).virtualMax) : maxTop;
+    const moved = writeScrollTop(Math.min(top, max));
+    if (top > max) {
+      retryTop = top;
+      retryReal = writtenReal;
+    }
+    return moved;
   };
 
   let cleanup: (() => void) | null = null;
@@ -314,9 +374,39 @@ export function getElementStore(element: HTMLElement): ElementStore {
     },
     requestFlush,
     clampScrollTop(maxTop) {
-      return writeScrollTop(Math.min(element.scrollTop, maxTop));
+      return writeScrollTop(Math.min(readVirtualTop(), maxTop));
     },
     writeScrollTop,
+    anchorScrollTop,
+    readVirtualTop,
+    scrollToVirtual(top) {
+      anchorOffset = 0;
+      retryTop = null;
+      const before = element.scrollTop;
+      if (scaler) {
+        const extent = extentOf(readGeometry(element));
+        element.scrollTop = scaler.toReal(top, extent);
+        writtenTop = Math.min(Math.max(0, top), extent.virtualMax);
+      } else element.scrollTop = top;
+      // An unchanged scrollTop fires no scroll event, so the target commits here.
+      if (element.scrollTop === before) commit(snapshot.isScrolling);
+    },
+    setScaling(scaled, height) {
+      const keep = readVirtualTop();
+      const toggled = scaled !== (scaler !== null);
+      const resized = height !== contentHeight;
+      contentHeight = height;
+      if (toggled) {
+        scaler?.detach();
+        scaler = scaled ? createScrollScaler(element) : null;
+      }
+      if (retryTop !== null && resized) anchorScrollTop(retryTop, Math.max(0, height - snapshot.clientHeight));
+      else if (toggled) writeScrollTop(keep);
+      else if (scaled && resized) snapshot = toSnapshot(syncOffsets(), snapshot.isScrolling, snapshot);
+      else return;
+      notify();
+      drainPendingFlushes(false);
+    },
   };
   elementStores.set(element, store);
   return store;
