@@ -73,6 +73,20 @@ describe("parseBinding", () => {
   });
 });
 
+describe("matchKeymap - non-Latin layouts", () => {
+  it("fires mod+a on a Cyrillic layout, where Ctrl+A reports the letter ф", () => {
+    expect(matchKeymap(makeEvent({ key: "ф", code: "KeyA", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("selectAll");
+  });
+
+  it("does not fall back on AZERTY, where the key is a Latin letter", () => {
+    expect(matchKeymap(makeEvent({ key: "q", code: "KeyA", ctrlKey: true }), DEFAULT_KEYMAP, false)).not.toBe("selectAll");
+  });
+
+  it("does not fall back without Ctrl or Cmd, so typing ф stays typing", () => {
+    expect(matchKeymap(makeEvent({ key: "ф", code: "KeyA" }), { selectAll: ["a"] }, false)).toBeNull();
+  });
+});
+
 describe("matchKeymap - mod resolution", () => {
   it("matches mod as metaKey on mac", () => {
     const event = makeEvent({ key: "ArrowUp", metaKey: true });

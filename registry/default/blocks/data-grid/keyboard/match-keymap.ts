@@ -38,11 +38,16 @@ export type KeymapEvent = {
   altKey: boolean;
   /** Windows reports AltGr as Ctrl+Alt; `getModifierState("AltGraph")` tells it apart from a real Ctrl+Alt chord. */
   altGraph?: boolean | undefined;
+  /** Physical key (`KeyA`); a Ctrl or Cmd letter binding falls back to it when `key` is a non-Latin letter. */
+  code?: string | undefined;
 };
 
-function keysEqual(eventKey: string, bindingKey: string): boolean {
+function keysEqual(event: KeymapEvent, bindingKey: string): boolean {
+  const eventKey = event.key;
   if (eventKey.length === 1 && bindingKey.length === 1) {
-    return eventKey.toLowerCase() === bindingKey.toLowerCase();
+    if (eventKey.toLowerCase() === bindingKey.toLowerCase()) return true;
+    // a Cyrillic, Greek, or Hebrew layout reports its own letter under Ctrl or Cmd; Latin layouts such as AZERTY never fall back
+    return (event.ctrlKey || event.metaKey) && /^[a-z]$/i.test(bindingKey) && eventKey.charCodeAt(0) > 0x7f && event.code === `Key${bindingKey.toUpperCase()}`;
   }
   return eventKey === bindingKey;
 }
@@ -53,7 +58,7 @@ function isShiftAgnosticKey(binding: ParsedBinding): boolean {
 }
 
 function matchesBinding(event: KeymapEvent, binding: ParsedBinding, isMac: boolean): boolean {
-  if (!keysEqual(event.key, binding.key)) return false;
+  if (!keysEqual(event, binding.key)) return false;
   if (event.shiftKey !== binding.shift && !isShiftAgnosticKey(binding)) return false;
   if (event.altKey !== binding.alt) return false;
 

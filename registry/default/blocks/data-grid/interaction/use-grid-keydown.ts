@@ -79,6 +79,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         shiftKey: event.shiftKey,
         altKey: event.altKey,
         altGraph: event.getModifierState?.("AltGraph"),
+        code: event.code,
       };
 
       const dispatch = (action: GridAction) =>

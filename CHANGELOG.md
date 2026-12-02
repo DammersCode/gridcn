@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the shortcuts with <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> and a letter, such as Select all, Undo, and Find, on a Cyrillic, Greek, or Hebrew layout. The browser reports the typed letter there, so the key matched nothing. A letter binding now also matches the key at the same physical place when the typed letter is not Latin. Latin layouts such as AZERTY match as before.
 - Added the `data-grid-keep-selection` attribute: a press inside an element that carries it keeps the cell range, so an outside button that exports the selection or calls `getSelection()` still sees a cell range. Before, any press outside the grid cleared the range before the click handler ran.
 - Fixed the announcement of tree parents that failed to load in a grid with another `locale`: it joined the names with `, ` and appended the import label `io.checkAndMore`. It joins them with `Intl.ListFormat` in the grid `locale`, and the new label `labels.grouping.loadFailedMore(names, count)` names the rest.
 - Added `labels.keybindings.keys`, the shown names of keys such as `Ctrl`, `Shift`, `Space`, `Enter`, `Delete`, and `PageDown`, by their English name. The shortcuts dialog, the context menu, and the clipboard hints of the context menu read it, so a German grid can show `Strg` and `Entf`. `formatShortcut` takes the map as its third argument. A key the map leaves out shows its English name, and the macOS glyphs and the arrows stay.
