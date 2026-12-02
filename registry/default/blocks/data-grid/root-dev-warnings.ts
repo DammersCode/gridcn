@@ -19,7 +19,7 @@ function missingToggleColumns(s: DataGridStoreState): string {
   return lines.join("\n");
 }
 
-export function useToggleColumnWarning(): void {
+function useToggleColumnWarningInDev(): void {
   const missing = useDataGridStore(missingToggleColumns);
   const warned = useRef(new Set<string>());
   useEffect(() => {
@@ -32,7 +32,7 @@ export function useToggleColumnWarning(): void {
   }, [missing]);
 }
 
-export function useRowHeightWarning(rowHeight: number | undefined, densityHeight: number): void {
+function useRowHeightWarningInDev(rowHeight: number | undefined, densityHeight: number): void {
   const warned = useRef(false);
   useEffect(() => {
     if (process.env.NODE_ENV === "production" || warned.current || rowHeight === undefined || isUsableRowHeight(rowHeight)) return;
@@ -41,7 +41,7 @@ export function useRowHeightWarning(rowHeight: number | undefined, densityHeight
   }, [rowHeight, densityHeight]);
 }
 
-export function useDensityWarning(density: DensityMode | undefined): void {
+function useDensityWarningInDev(density: DensityMode | undefined): void {
   const warned = useRef(false);
   useEffect(() => {
     if (process.env.NODE_ENV === "production" || warned.current || density === undefined || isDensityMode(density)) return;
@@ -50,7 +50,7 @@ export function useDensityWarning(density: DensityMode | undefined): void {
   }, [density]);
 }
 
-export function useUnnamedGridWarning(ariaLabel: string | undefined, ariaLabelledBy: string | undefined): void {
+function useUnnamedGridWarningInDev(ariaLabel: string | undefined, ariaLabelledBy: string | undefined): void {
   const warned = useRef(false);
   useEffect(() => {
     if (process.env.NODE_ENV === "production" || warned.current || ariaLabel || ariaLabelledBy) return;
@@ -91,7 +91,7 @@ function warnHeightLimit(rowCount: number, rowHeight: number, rowGeometry: RowGe
 }
 
 /** Warns once when rows are out of reach with `enableScrollScaling={false}`, or, while scaled, when the scrollbar skips rows. */
-export function useHeightLimitWarning(enableScrollScaling: boolean, rowCount: number, rowHeight: number, rowGeometry: RowGeometry): void {
+function useHeightLimitWarningInDev(enableScrollScaling: boolean, rowCount: number, rowHeight: number, rowGeometry: RowGeometry): void {
   const warned = useRef(false);
   useEffect(() => {
     if (process.env.NODE_ENV === "production" || warned.current) return;
@@ -103,3 +103,11 @@ export function useHeightLimitWarning(enableScrollScaling: boolean, rowCount: nu
     }
   }, [enableScrollScaling, rowCount, rowHeight, rowGeometry]);
 }
+
+const off = () => {};
+// a production bundle folds each to `off`, so it drops the hook calls along with the checks
+export const useToggleColumnWarning: typeof useToggleColumnWarningInDev = process.env.NODE_ENV === "production" ? off : useToggleColumnWarningInDev;
+export const useRowHeightWarning: typeof useRowHeightWarningInDev = process.env.NODE_ENV === "production" ? off : useRowHeightWarningInDev;
+export const useDensityWarning: typeof useDensityWarningInDev = process.env.NODE_ENV === "production" ? off : useDensityWarningInDev;
+export const useUnnamedGridWarning: typeof useUnnamedGridWarningInDev = process.env.NODE_ENV === "production" ? off : useUnnamedGridWarningInDev;
+export const useHeightLimitWarning: typeof useHeightLimitWarningInDev = process.env.NODE_ENV === "production" ? off : useHeightLimitWarningInDev;
