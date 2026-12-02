@@ -309,6 +309,14 @@ describe("declines the core refuses from the capabilities, before any call", () 
   });
 });
 
+describe("selection modes", () => {
+  it("selection() rejects mode tree with `unsupported`", async () => {
+    const { query, calls } = make();
+    await expect(query.selection({ selection: { mode: "tree", all: false, checkedIds: ["1"], uncheckedIds: [], exactIds: [], mixedIds: [], count: null, spec: {} } }, CONTEXT)).rejects.toMatchObject({ code: "unsupported", path: ["selection", "mode"] });
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("constants, groups, and not", () => {
   it("never emits {} under OR, and renders FALSE as { OR: [] }", async () => {
     expect(await whereOf({ filters: [{ filters: [] }, filter("name", "contains", "")] })).toStrictEqual(SCOPE);

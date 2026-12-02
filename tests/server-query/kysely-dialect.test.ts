@@ -10,3 +10,10 @@ describe("createKyselyGridQuery dialect", () => {
     expect(() => createKyselyGridQuery({ db: {} as never, table: "items", dialect: "sqlite", columns })).not.toThrow();
   });
 });
+
+describe("createKyselyGridQuery selection", () => {
+  it("selection() rejects mode tree with `unsupported`", async () => {
+    const query = createKyselyGridQuery({ db: {} as never, table: "items", dialect: "sqlite", columns });
+    await expect(query.selection({ selection: { mode: "tree", all: false, checkedIds: ["1"], uncheckedIds: [], exactIds: [], mixedIds: [], count: null, spec: {} } })).rejects.toMatchObject({ code: "unsupported", path: ["selection", "mode"] });
+  });
+});
