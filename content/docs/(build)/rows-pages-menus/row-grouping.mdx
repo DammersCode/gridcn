@@ -80,7 +80,7 @@ function LevelSelect() {
   const actions = useDataGridActions();
   const open = (value: string) => actions.expandToDepth(Number(value));
   return (
-    <select onChange={(event) => open(event.target.value)}>
+    <select aria-label="Open to level" onChange={(event) => open(event.target.value)}>
       <option value="0">Closed</option>
       <option value="1">Level 1</option>
       <option value="Infinity">All levels</option>

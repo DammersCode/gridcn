@@ -9,6 +9,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+Fixed the copy-paste samples of the sort, filter, and search pages and of the client pagination page: each grid root now has an `aria-label`, and the level select of the row grouping sample has one too. They rendered every grid as "Data grid".
+Added an accessible name to `DataGridToolbar`: the frame is now a `group` named by `labels.toolbar.toolbarAriaLabel` (default `"Grid toolbar"`) or by an `aria-label` prop. It was a plain `div`. It does not claim `role="toolbar"`, since the grid does not move focus in it with the arrow keys.
 Added `Date` support to the `min` and `max` reducers of group rows and pinned rows: they skip invalid dates and give the earliest or latest `Date`, where they skipped every date before. `sum` and `avg` still skip dates, and a pivot cell still reads numbers only.
 Added `createFilterTreeMatcher(filters, getText, optionsOf?)`: it tests a whole `FilterNode[]` tree, with groups, `or` joins, and `not`, against your own rows, where `createFilterMatcher` took one `FilterSpec`.
 Fixed the `match` of a custom filter operator getting no column `options`: it now gets them as a third argument, as `filter.match` does. It still reads the cell text, and `filter.match` reads the raw value; both JSDoc blocks and the filtering page say so.

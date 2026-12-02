@@ -49,7 +49,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
       <ApplyButton />
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
