@@ -54,10 +54,10 @@ describe.each<Mode>(["client", "server"])("URL group param, %s data", (mode) => 
     expect(api.getState().groupBy).toEqual(["team", "role"]);
   });
 
-  it("drops removed, ungroupable, repeated, and hidden columns and keeps the rest", () => {
+  it("drops removed, ungroupable, and repeated columns and keeps hidden ones", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mount("?group=gone%2Cage%2Crole%2Cteam", { mode, hidden: ["role"] });
-    expect(api.getState().groupBy).toEqual(["team"]);
+    expect(api.getState().groupBy).toEqual(["role", "team"]);
     warn.mockRestore();
   });
 
