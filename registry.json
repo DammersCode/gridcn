@@ -818,6 +818,11 @@
                 "target": "components/data-grid/store/sync-props.ts"
              },
              {
+                "path": "registry/default/blocks/data-grid/store/scroll-props.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/scroll-props.ts"
+             },
+             {
                 "path": "registry/default/blocks/data-grid/store/announcements.ts",
                 "type": "registry:component",
                 "target": "components/data-grid/store/announcements.ts"
@@ -1351,6 +1356,11 @@
                "path": "registry/default/blocks/data-grid/virtualization/scroll-anchor.ts",
                "type": "registry:component",
                "target": "components/data-grid/virtualization/scroll-anchor.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/virtualization/scroll-extent.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/virtualization/scroll-extent.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/virtualization/use-content-height.ts",
@@ -4891,6 +4901,31 @@
                "path": "registry/default/examples/data-grid-pointer-demo.tsx",
                "type": "registry:example",
                "target": "components/data-grid-pointer-demo.tsx"
+            },
+            {
+               "path": "registry/default/examples/demo-data.ts",
+               "type": "registry:example",
+               "target": "components/demo-data.ts"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
+         "name": "data-grid-scroll-scaling-off-demo",
+         "type": "registry:example",
+         "title": "Data Grid Scroll Scaling Off Demo",
+         "description": "A small grid that turns scroll scaling off because its rows never need 15,000,000 px.",
+         "author": "gridcn",
+         "registryDependencies": [
+            "DammersCode/gridcn/data-grid"
+         ],
+         "files": [
+            {
+               "path": "registry/default/examples/data-grid-scroll-scaling-off-demo.tsx",
+               "type": "registry:example",
+               "target": "components/data-grid-scroll-scaling-off-demo.tsx"
             },
             {
                "path": "registry/default/examples/demo-data.ts",

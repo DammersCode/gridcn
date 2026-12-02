@@ -35,7 +35,8 @@ import {
   useDataGridVisibleColumns,
 } from "./store";
 import { viewShapeOf } from "./store/view-shape";
-import { useElementDimensions, useViewportElement } from "./virtualization/use-scroll-snapshot";
+import { getElementStore, useElementDimensions, useViewportElement } from "./virtualization/use-scroll-snapshot";
+import { BROWSER_HEIGHT_CAP_PX, exceedsBrowserCap } from "./virtualization/row-geometry";
 import { directionSign, readResolvedDirection, type GridDirection } from "./virtualization/direction";
 import { useColumnWindow } from "./virtualization/use-column-window";
 import { useRowHover } from "./virtualization/use-row-hover";
@@ -50,7 +51,7 @@ import { GRID_LAYER } from "./layers";
 import { useLoadAnnouncement } from "./use-load-announcement";
 import { DataGridLoadingSkeleton, DataGridLoadingBar, DataGridLoadingProgress } from "./rows/loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { useDensityWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
+import { useDensityWarning, useHeightLimitWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
 import { useClassNameRevision, type RenderedRows } from "./rows/use-class-name-revision";
 import { useLatestRenderer } from "./rows/use-latest-renderer";
 import { GRID_ATTR, gridAttrSelector } from "./data-attributes";
@@ -108,6 +109,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     getRowClassName,
     getCellClassName,
     enableCellErrorBoundary = true,
+    enableScrollScaling = true,
     children,
   } = props;
   const rowHeight = resolveRowHeight(density, rowHeightProp);
@@ -343,7 +345,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     return columnWindowIndices;
   }, [columnWindowIndices, offWindowActiveColumn, visibleColumns.length]);
 
-  const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useContentHeight({
+  const { contentHeight: rowsContentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useContentHeight({
     effectiveHeaderHeight,
     pinnedBottomHeight,
     rowCount,
@@ -353,6 +355,13 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     loading,
     hasError,
   });
+  const scaled = enableScrollScaling && exceedsBrowserCap(rowsContentHeight);
+  const contentHeight = scaled ? BROWSER_HEIGHT_CAP_PX : rowsContentHeight;
+  useLayoutEffect(() => {
+    if (scrollRef.current) getElementStore(scrollRef.current).setScaling(scaled, rowsContentHeight);
+  }, [scaled, rowsContentHeight]);
+
+  useHeightLimitWarning(enableScrollScaling, rowCount, rowHeight, rowGeometry);
 
   const rootStyle: CSSProperties = {
     ...(unbounded && { maxHeight: "var(--data-grid-fallback-height, 100dvh)" }),

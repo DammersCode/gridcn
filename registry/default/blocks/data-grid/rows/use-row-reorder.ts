@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AUTO_SCROLL_STEP, AUTO_SCROLL_ZONE } from "../virtualization/direction";
+import { scrollContentBy } from "../virtualization/use-scroll-snapshot";
 import { safeSetPointerCapture } from "../interaction/safe-set-pointer-capture";
 import type { CompactSelectionLike } from "../types";
 
@@ -107,10 +108,8 @@ export function useRowReorder(args: {
     const el = argsRef.current.getScrollElement();
     if (el) {
       const rect = el.getBoundingClientRect();
-      const before = el.scrollTop;
-      if (point.y < rect.top + AUTO_SCROLL_ZONE) el.scrollTop -= AUTO_SCROLL_STEP;
-      else if (point.y > rect.bottom - AUTO_SCROLL_ZONE) el.scrollTop += AUTO_SCROLL_STEP;
-      if (el.scrollTop !== before) {
+      const step = point.y < rect.top + AUTO_SCROLL_ZONE ? -AUTO_SCROLL_STEP : point.y > rect.bottom - AUTO_SCROLL_ZONE ? AUTO_SCROLL_STEP : 0;
+      if (step !== 0 && scrollContentBy(el, step)) {
         const hit = argsRef.current.hitTestRow(point.x, point.y);
         const overRow = hit?.row ?? null;
         const position = hit?.position ?? drag.position;

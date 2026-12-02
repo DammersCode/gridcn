@@ -20,6 +20,7 @@ import type { DataChange, DataGridStoreWrapper } from "./types";
 
 export type { DataGridReadState, DataGridStoreWrapper } from "./types";
 export type { RowGeometry } from "./virtualization/row-geometry";
+export { scrollContentBy } from "./virtualization/use-scroll-snapshot";
 export { emitGridError, type GridErrorInput } from "./store/grid-error";
 export { callIsolated, reportCallbackError, reportCallbackErrorOnce } from "./store/write-ack";
 

@@ -26,6 +26,7 @@ const EXAMPLES = {
   "data-grid-keybindings-demo": dynamic(() => import("@/registry/default/examples/data-grid-keybindings-demo")),
   "data-grid-pointer-demo": dynamic(() => import("@/registry/default/examples/data-grid-pointer-demo")),
   "data-grid-density-demo": dynamic(() => import("@/registry/default/examples/data-grid-density-demo")),
+  "data-grid-scroll-scaling-off-demo": dynamic(() => import("@/registry/default/examples/data-grid-scroll-scaling-off-demo")),
   "data-grid-keyboard-demo": dynamic(() => import("@/registry/default/examples/data-grid-keyboard-demo")),
   "data-grid-toolbar-demo": dynamic(() => import("@/registry/default/examples/data-grid-toolbar-demo")),
   "data-grid-quick-search-demo": dynamic(() => import("@/registry/default/examples/data-grid-quick-search-demo")),

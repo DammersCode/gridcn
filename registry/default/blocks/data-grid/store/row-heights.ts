@@ -1,7 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import { reportCallbackErrorOnce } from "./write-ack";
 import { resolveRowHeight } from "../rows/density";
-import { exceedsBrowserCap, MAX_ROW_HEIGHT_PX, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
+import { MAX_ROW_HEIGHT_PX, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataWriteContext } from "./data-write";
 import type { DetailAt, DetailRowsState } from "./detail-rows";
 import { createNoDetailRows } from "./feature-slots";
@@ -133,9 +133,6 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     const cache = heights;
     // The cache holds floored heights; group rows and holes take `rowHeight` as it is in uniform mode.
     const rowGeometry = variableGeometry(view.length, (viewRow) => (cache && view[viewRow]! >= 0 ? cache[view[viewRow]!] || undefined : undefined), rowHeight, { detailOf: open ? shownDetail : undefined });
-    if (exceedsBrowserCap(rowGeometry.total)) {
-      if (process.env.NODE_ENV !== "production") warnOnce("row height cap", () => `the rows need ${rowGeometry.total}px of scroll height with getRowHeight or open detail rows, which is above the browser height limit of about 15 million px; rows past it are unreachable by scrolling. Show fewer rows, return smaller heights, or open fewer detail rows.`);
-    }
     return { rowGeometry, renamed: details.renamed };
   };
 

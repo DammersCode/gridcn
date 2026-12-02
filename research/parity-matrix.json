@@ -3406,6 +3406,64 @@
       "doc": "/docs/theme-style-language/labels-i18n#rtl-layout"
     },
     {
+      "id": "scroll-scaling",
+      "feature": "Scroll scaling",
+      "options": [],
+      "note": "Mode-neutral: the grid scales the scroll range, and the rows stay in index space, so requests do not change. `enableScrollScaling` is a root prop.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        }
+      },
+      "modeNeutral": true,
+      "doc": "/docs/performance/scroll-scaling"
+    },
+    {
       "id": "unknown-total",
       "feature": "Unknown total and cursor paging",
       "options": [

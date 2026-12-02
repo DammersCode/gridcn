@@ -75,7 +75,7 @@ function maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, rowGeometr
  * the store snapshot from the last scroll event.
  */
 function scrollTopBeforeCommit(element: HTMLElement, maxTop: number): number {
-  const live = element.scrollTop;
+  const live = getElementStore(element).readVirtualTop();
   const snapshotTop = getElementStore(element).getSnapshot().scrollTop;
   return live < snapshotTop && live >= maxTop - CLAMP_TOLERANCE_PX ? snapshotTop : live;
 }
@@ -210,7 +210,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
     const mayMove = previousGeometry !== rowGeometry && (previousGeometry?.uniform === null || rowGeometry?.uniform === null);
     const anchored = mayMove ? anchoredScrollTop(previousGeometry, rowGeometry, scrollTopBeforeCommit(element, maxTop)) : null;
     if (anchored !== null) {
-      const moved = getElementStore(element).writeScrollTop(Math.min(anchored, maxTop));
+      const moved = getElementStore(element).anchorScrollTop(anchored, maxTop);
       setTick((prev) => ({ estimate: prev.estimate, snapshot: moved, token: prev.token + 1 }));
       return;
     }

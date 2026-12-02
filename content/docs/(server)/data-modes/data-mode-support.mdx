@@ -624,6 +624,17 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
     </tr>
+    <tr id="parity-scroll-scaling">
+      <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/performance/scroll-scaling">Scroll scaling</a></th>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+    </tr>
     <tr id="parity-unknown-total">
       <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/scroll-mode/load-without-row-count">Unknown total and cursor paging</a></th>
       <td className="text-center"><ParityCell status="n/a" note={"The array holds every row."} /></td>
@@ -893,6 +904,10 @@ Mode-neutral.
 ### Right-to-left layout
 
 Mode-neutral.
+
+### Scroll scaling
+
+Mode-neutral: the grid scales the scroll range, and the rows stay in index space, so requests do not change. `enableScrollScaling` is a root prop.
 
 ### Unknown total and cursor paging
 
