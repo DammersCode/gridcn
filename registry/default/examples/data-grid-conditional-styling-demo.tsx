@@ -93,6 +93,7 @@ export default function DataGridConditionalStylingDemo(): ReactNode {
   return (
     <div className="w-full h-[360px] overflow-hidden rounded-md border border-border">
       <DataGrid
+        aria-label="Tasks"
         defaultData={EMPLOYEES}
         columns={columns}
         className="h-full rounded-none border-none"

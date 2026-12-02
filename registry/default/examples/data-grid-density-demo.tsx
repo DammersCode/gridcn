@@ -28,7 +28,7 @@ export default function DataGridDensityDemo(): ReactNode {
           </Button>
         ))}
       </div>
-      <DataGrid className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} density={density} />
+      <DataGrid aria-label="Contacts" className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} density={density} />
     </div>
   );
 }
