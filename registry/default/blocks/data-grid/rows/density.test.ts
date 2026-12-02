@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveRowHeight } from "./density";
+import { resolveHeaderHeight, resolveRowHeight } from "./density";
 
 describe("resolveRowHeight", () => {
   it("returns the density preset height when no explicit rowHeight is given", () => {
@@ -10,6 +10,11 @@ describe("resolveRowHeight", () => {
 
   it("defaults to 'default' density when density is undefined", () => {
     expect(resolveRowHeight(undefined, undefined)).toBe(36);
+  });
+
+  it("takes the default heights for a density string that is not a preset", () => {
+    expect(resolveRowHeight("dense" as never, undefined)).toBe(36);
+    expect(resolveHeaderHeight("dense" as never, undefined)).toBe(36);
   });
 
   it("an explicit rowHeight always wins over density", () => {
