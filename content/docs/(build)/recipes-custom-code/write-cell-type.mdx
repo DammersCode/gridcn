@@ -55,9 +55,7 @@ If the stored value, the editor, or the text round trip differs from every built
 3. Write `toDisplayText` for the formatted text. Print, column autosize, and the set values of the header filter use it, and use `toText` without it. When the numbers of a selection come from one column, the status bar formats its sum, average, minimum, and maximum with it. `Cell` decides what the cell itself shows.
 4. Write `fromText` for paste and typing. For text it cannot parse, call `rejectText()`. The cell keeps its value, and the grid reports the text. Return `clearValue()` only to empty the cell on purpose.
 5. Write `Cell` and `Editor`. Start the editor from `useCellEditor`. It owns the draft and the focus, commits on Enter and on blur, and cancels on Escape.
-6. Register the type in `cellTypes` under the name that a column uses in `type`.
-
-Also set `numeric: true` for a number-like type, so its digits line up in tabular form. The default filter operators follow the type name, so a custom numeric type gets text operators until you declare `filter` (see [CellType contract](/docs/contracts/cell-type-contract)). An XLSX export writes a custom type as text; set `formatCell` on the export for a numeric cell.
+6. Register the type in `cellTypes` under the name that a column uses in `type`. Add `filter` and `formatCell` for numbers ([contract](/docs/contracts/cell-type-contract)).
 
 The sample does all six steps:
 
@@ -137,7 +135,6 @@ export const moneyCellType = defineCellType("money", {
   isEmpty: (value) => value === null,
   compare: (a, b) => (a ?? 0) - (b ?? 0),
   align: "end",
-  numeric: true,
 });
 
 type Product = { id: string; name: string; price: number | null };
@@ -169,7 +166,7 @@ The `cellTypes` prop merges over the built-ins, so the `text` column keeps worki
 The sample keeps these rules:
 
 - It caches the `Intl.NumberFormat` by currency, so scrolling builds no formatter per cell.
-- It pins the locale to `"en-US"`. A default locale can differ between server and browser, which causes a hydration mismatch. To follow the grid locale instead, read it in `Cell` and `Editor` with a [typed selector](/docs/types-hooks/store-hooks), `useDataGridSelector((state) => state.locale)`, and pass it to the formatter.
+- It pins the locale to `"en-US"`. A default locale can differ between server and browser, which causes a hydration mismatch.
 
 ## Result
 
@@ -184,5 +181,5 @@ The Price column shows `€1,234.56` for the value `1234.56`. A paste of `$1,234
 - [Cell type model](/docs/concepts/cell-type-model): how the grid uses each member of a cell type.
 - [Cell type contract](/docs/contracts/cell-type-contract): every member, option, and editor rule.
 - [Built-in cell types](/docs/cell-types/built-cell-types): the types that ship with the grid.
-- [Custom cell type example](/docs/basic-examples/custom-cell-type-example): the currency type as a live demo with `data-grid-custom-cell-demo`.
+- [Custom cell type example](/docs/basic-examples/custom-cell-type-example): the currency type as a live demo.
 - [Plan a cell type](/docs/custom-code-path/plan-cell-type): choose the members before you write one.

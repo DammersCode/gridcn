@@ -14,7 +14,7 @@ The demo opens the two date editors. Press <kbd>Enter</kbd> on a date cell:
 
 ## Stored value and format [#date-specifics]
 
-The stored value and the clipboard text are always ISO `yyyy-mm-dd`. `displayFormat` takes `Intl.DateTimeFormatOptions`. `locale` sets the language of `displayFormat` and defaults to the `locale` of the grid. A column with no `displayFormat` and no `locale` shows the ISO text. Alone, `locale` shows the medium date style. `displayFormat` and `locale` change only the display. A `locale` that `Intl` rejects, such as `"de_DE"`, shows the ISO text and logs one development warning per locale and format. A date has no time, so the grid ignores any `timeZone` in `displayFormat` and always shows the stored day.
+The stored value and the clipboard text are always ISO `yyyy-mm-dd`. `displayFormat` takes `Intl.DateTimeFormatOptions`. `locale` sets the language of `displayFormat` and defaults to the `locale` of the grid. A column with no `displayFormat` and no `locale` shows the ISO text. Alone, `locale` shows the medium date style. `displayFormat` and `locale` change only the display, and a `timeZone` in `displayFormat` is ignored. A `locale` that `Intl` rejects, such as `"de_DE"`, shows the ISO text and logs one development warning per locale and format.
 
 ## Editor [#editor]
 
