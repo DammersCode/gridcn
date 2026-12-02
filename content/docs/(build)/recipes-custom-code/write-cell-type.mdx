@@ -63,6 +63,7 @@ The sample does all six steps:
 "use client";
 
 import {
+  CELL_INPUT_CLASS,
   DataGrid,
   defineCellType,
   defineColumns,
@@ -122,7 +123,7 @@ function Editor(props: CellEditorProps<unknown, Value, Options>) {
   const { ref, ...bindings } = useCellEditor(props, {
     toDraft: (value) => (value === null ? "" : String(value)),
   });
-  return <Input ref={ref} {...bindings} className="h-full text-end" />;
+  return <Input ref={ref} {...bindings} className={`${CELL_INPUT_CLASS} text-end`} />;
 }
 
 export const moneyCellType = defineCellType("money", {

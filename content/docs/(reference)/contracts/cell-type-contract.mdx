@@ -124,6 +124,7 @@ This type stores a plain `number | null` and shows a currency format. The last l
 
 ```tsx
 import {
+  CELL_INPUT_CLASS,
   CellSpan,
   DataGrid,
   rejectText,
@@ -159,7 +160,7 @@ function CurrencyEditor(props: CellEditorProps<unknown, number | null>) {
     toDraft: (value) => (value == null ? "" : String(value)),
     toValue: parseAmount,
   });
-  return <Input {...bindings} className="h-full border-0 p-0 shadow-none" />;
+  return <Input {...bindings} className={CELL_INPUT_CLASS} />;
 }
 
 export const currencyCellType: CellType<unknown, number | null> = {
@@ -196,7 +197,7 @@ export function Orders({ rows }: { rows: Order[] }) {
 
 The `codec`, a `CellEditorCodec`, holds `toDraft(value)` and an optional `toValue(draft)`. Without `toValue`, the hook parses the draft with the `fromText` of the column's cell type. If the parser throws, for example through `rejectText()`, the editor stays open with the draft and shows the error like a `validate` rejection. The hook returns `ref`, `value`, `onChange`, `onInput`, `onKeyDown`, `onBlur`, `readOnly`, `aria-label`, `aria-busy`, and `dir`. Spread the result onto an input.
 
-For an editor that is not a text input, import `useCommitGuard` and `useSeedFocus` from the same entry point. `tryCommit()` returns `true` once. `reset()` re-arms it.
+For an editor that is not a text input, import `useCommitGuard` and `useSeedFocus` from the same entry point. `tryCommit()` returns `true` once. `reset()` re-arms it. `CELL_INPUT_CLASS` makes an input look like the built-in editors. `useRejectDraft()` shows a refused draft, and `useCellTextInsets()` returns the `CellTextInsets` that place a popover over the cell text.
 
 ## Register a type [#register-a-type]
 
