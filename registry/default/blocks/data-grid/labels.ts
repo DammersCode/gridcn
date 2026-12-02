@@ -477,7 +477,7 @@ export type DataGridStatusBarLabels = {
   avg: string;
   min: string;
   max: string;
-  /** `title` while the walk stopped at the cell cap; `count` is the cap. */
+  /** The tooltip on the ≈ sign and the screen reader note while the walk stopped at the cell cap; `count` is the cap. */
   approximate: (count: number) => string;
   /** Item beside the selection stats; `count` is the number of hidden checked rows (`checkedRowsLifetime="across-filters"`). */
   hiddenChecked: (count: number) => string;
