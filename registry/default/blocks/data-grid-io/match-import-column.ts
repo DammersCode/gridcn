@@ -53,13 +53,20 @@ export function matchImportColumns(importHeaders: readonly string[], gridColumns
   const looseId = firstWins(gridColumns, (column) => looseKey(column.id));
 
   const claimed = new Set<string>();
-  return importHeaders.map((header) => {
-    const key = header.trim().toLowerCase();
-    const loose = looseKey(header);
-    const gridColumnId = byLowerText.get(key) ?? byLowerId.get(key) ?? looseText.get(loose) ?? looseId.get(loose) ?? null;
-    if (gridColumnId === null || claimed.has(gridColumnId)) return null;
+  const claim = (gridColumnId: string | undefined): string | null => {
+    if (gridColumnId === undefined || claimed.has(gridColumnId)) return null;
     claimed.add(gridColumnId);
     return gridColumnId;
+  };
+  const exact = importHeaders.map((header) => {
+    const key = header.trim().toLowerCase();
+    return byLowerText.get(key) ?? byLowerId.get(key);
+  });
+  const claimedExact = exact.map(claim);
+  return importHeaders.map((header, index) => {
+    if (exact[index] !== undefined) return claimedExact[index]!;
+    const loose = looseKey(header);
+    return claim(looseText.get(loose) ?? looseId.get(loose));
   });
 }
 

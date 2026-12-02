@@ -35,6 +35,11 @@ describe("matchImportColumns", () => {
     expect(matchImportColumns(["first_name"], columns)).toEqual(["b"]);
   });
 
+  it("lets an exact header claim its column before an earlier loose header", () => {
+    const columns: ImportTargetColumn[] = [{ id: "firstName", header: "First name" }];
+    expect(matchImportColumns(["first_name", "First name"], columns)).toEqual([null, "firstName"]);
+  });
+
   it("prefers headerText over the ReactNode/string header when both could match", () => {
     // "Email" only matches via headerText, not the (overridden) `header` field.
     expect(matchImportColumns(["Email"], makeColumns())).toEqual(["email"]);
