@@ -172,6 +172,7 @@ The loading bar and the cell flash put their keyframes in inline `<style>` eleme
 @keyframes grid-loading-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 @keyframes grid-loading-show { from { opacity: 0; } }
 @keyframes grid-cell-flash { 0% { background-color: color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent)); } }
+@media (prefers-reduced-motion: reduce) { [data-flash] { animation: none !important; } }
 ```
 
 ## Server mode
