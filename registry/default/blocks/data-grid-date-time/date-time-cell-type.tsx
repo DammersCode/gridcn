@@ -23,7 +23,7 @@ function dayLabel(day: string, locale: string): string {
   return label;
 }
 
-function DateTimeCell({ value, options }: CellRenderProps<unknown, string | null, DateTimeOptions>) {
+function DateTimeCell({ value, options }: CellRenderProps<unknown, string | Date | null, DateTimeOptions>) {
   return <CellSpan text={displayDateTime(value, options)} />;
 }
 
@@ -42,13 +42,13 @@ const KEEPS_OWN_PASTE: symbol = Symbol.for("gridcn.keeps-own-paste");
 const READS_STORED_DATE: symbol = Symbol.for("gridcn.reads-stored-date");
 
 /**
- * `dateTime`: an instant stored as the canonical `toISOString` text (`YYYY-MM-DDTHH:mm:ss.sssZ`) or
- * `null`, shown and typed as wall time in the column `timeZone`. `toText` (copy, export, fill) writes
+ * `dateTime`: an instant stored as the canonical `toISOString` text (`YYYY-MM-DDTHH:mm:ss.sssZ`), as a
+ * `Date` under `valueType: "date"`, or `null`, shown and typed as wall time in the column `timeZone`. `toText` (copy, export, fill) writes
  * the stored text; `toSearchText` (quick search, find and replace) writes `yyyy-mm-dd hh:mm` in the
  * zone. `fromText` reads an ISO instant with `Z` or an offset, zone-less wall time in the zone, or a
  * date alone as the start of that day there. A filter day bound is a day in the zone.
  */
-export const dateTimeCellType: CellType<unknown, string | null, DateTimeOptions> = {
+export const dateTimeCellType: CellType<unknown, string | Date | null, DateTimeOptions> = {
   [FOLLOWS_GRID_LOCALE]: true,
   [KEEPS_OWN_PASTE]: true,
   [READS_STORED_DATE]: true,
