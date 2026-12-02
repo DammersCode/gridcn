@@ -46,6 +46,8 @@ Range selection, spreadsheet clipboard, typed cell editors, validation, and virt
 
 ## Install
 
+Your project needs shadcn/ui on Base UI (`npx shadcn init -b base`). The grid passes Base UI props such as `render` to the shadcn/ui components, so a project on Radix does not type-check.
+
 ```bash
 npx shadcn add @gridcn/data-grid
 ```
