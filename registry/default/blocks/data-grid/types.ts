@@ -471,7 +471,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * `props` is a {@link CellRenderProps}: `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
    */
   renderCell?: Method<(props: CellRenderProps<TData, TValue>) => ReactNode> | undefined;
-  /** {@link OnCellKeyDown} for the cells of this column and its header: runs before the grid's own, and its `false` stops the grid. An inline function is fine. */
+  /** {@link OnCellKeyDown} for the cells of this column and its header: runs before the grid's own, and its `false` stops the grid. Like every column function, it compares by identity, so define it where `columns` stays stable. */
   onCellKeyDown?: Method<OnCellKeyDown<TData>> | undefined;
   /**
    * Per-column cell class, merged via `cn()` after the built-in cell classes so it wins on
