@@ -64,6 +64,8 @@ The hook has the type `OnCellKeyDown<TData>`, and its ctx has the type `DataGrid
 
 The `when` of a [command](/docs/selection-shortcuts/shortcut-remapping#custom-commands) decides whether that command applies. `onCellKeyDown` decides for every key, also for keys without a binding.
 
+On a `readOnly` grid, the fill and history keys, such as <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>D</kbd> and <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>R</kbd>, stay with the grid and write nothing. With fill `disabled: true`, both keys reach the browser. To give a key to the browser on a `readOnly` grid, return `false` from `onCellKeyDown`.
+
 ## Related
 
 - [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation): the keys and their actions
