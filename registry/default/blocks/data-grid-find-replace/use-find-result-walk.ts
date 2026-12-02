@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDataGridApi, useDataGridScrollToCellAt } from "@/registry/default/blocks/data-grid/data-grid";
-import { viewEntryAt } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, viewEntryAt } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useStashedPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { matchPast, nextHoleRow, type WalkDirection } from "./result-walk";
 
@@ -43,7 +43,7 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
     (wait: Wait) => {
       waitRef.current = wait;
       if (wait.hole >= 0) scrollToCell({ col: 0, row: wait.hole });
-      else pagerRef.current?.onPageChange(wait.page);
+      else callIsolated("onPageChange threw:", () => pagerRef.current?.onPageChange(wait.page));
     },
     [scrollToCell],
   );
