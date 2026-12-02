@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed `DataGridSearch` ignoring a width in `className`: the input group had a fixed `w-72`. The root now carries `w-72`, and a `w-*` class in `className` replaces it.
 - Added the `pivot` URL param to `DataGridUrlState` and `useDataGridUrlState`, written with the `group` part, so a reload or a shared link restores the pivot column next to `groupBy`.
 - Added the function form of `defaultFilterJoin`, so a saved top-level join (such as `or`) restores from `localStorage` like the other seeds, and the remember-filters recipe now restores it.
 - **Breaking:** `DataGridUrlState` and `useDataGridUrlState` keep a sort, group column, or filter on a hidden column when they read the URL. Before, they dropped it, so a reload or a shared link showed other rows than the grid that wrote it. <!-- row: url-state-hidden-columns -->
