@@ -76,3 +76,11 @@ describe("rowHeight warning", () => {
     expect(rowHeightWarnings()).toEqual([]);
   });
 });
+
+describe("unnamed grid warning", () => {
+  it("says the grid has only the default name, since the root always gets labels.grid.gridName", () => {
+    mount({ "aria-label": undefined });
+    const messages = vi.mocked(console.warn).mock.calls.map(([message]) => String(message));
+    expect(messages).toContain("[data-grid] The grid has only the default accessible name. Set aria-label or aria-labelledby on the grid.");
+  });
+});

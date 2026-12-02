@@ -44,7 +44,7 @@ export function useUnnamedGridWarning(ariaLabel: string | undefined, ariaLabelle
   useEffect(() => {
     if (process.env.NODE_ENV === "production" || warned.current || ariaLabel || ariaLabelledBy) return;
     warned.current = true;
-    console.warn("[data-grid] The grid has no accessible name. Set aria-label or aria-labelledby on the grid.");
+    console.warn("[data-grid] The grid has only the default accessible name. Set aria-label or aria-labelledby on the grid.");
   }, [ariaLabel, ariaLabelledBy]);
 }
 
