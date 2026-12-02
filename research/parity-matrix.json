@@ -2876,6 +2876,7 @@
         "labels",
         "cellTypes",
         "commands",
+        "onCellKeyDown",
         "plugins"
       ],
       "note": "Mode-neutral.",

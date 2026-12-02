@@ -14,7 +14,7 @@ import { isComposingKey } from "./is-composing-key";
 import { commandCtxOf, dispatchGridAction } from "./dispatch-grid-action";
 import { BUILTIN_ACTIONS } from "../keyboard/default-keymap";
 import type { InteractionLayout } from "./pointer-geometry";
-import type { DataGridKeyDownCtx, DataGridKeyProps, OnCellKeyDown } from "../store/key-props";
+import type { DataGridKeyDownCtx, OnCellKeyDown } from "../store/key-props";
 import { callOnce } from "../store/write-ack";
 import { isThenable } from "../store/async-gate";
 import { createWarnOnce } from "../is-dev";
@@ -50,8 +50,7 @@ function enterCellControl(key: string, state: DataGridStoreState, cell: HTMLElem
 /** Runs the column's `onCellKeyDown`, then the grid's; true when one returns `false`. */
 function keyDownVetoed(storeApi: StoreApi<DataGridStoreState>, event: KeyboardEvent, action: GridAction | null, headerColumnId: string | undefined, warnOnce: (key: string, message: string) => void): boolean {
   const state = storeApi.getState();
-  // shortcut: the cast reads the grid prop until DataGridSyncProps composes DataGridKeyProps; drop it then
-  const gridHook = (state as DataGridStoreState & DataGridKeyProps).onCellKeyDown;
+  const gridHook = state.onCellKeyDown;
   const active = state.activeCell;
   const column = (headerColumnId === undefined ? active && state.visibleColumns[active.col] : state.visibleColumns.find((candidate) => candidate.id === headerColumnId)) ?? null;
   if (!gridHook && !column?.onCellKeyDown) return false;

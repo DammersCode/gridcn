@@ -324,6 +324,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           onCellDoubleClick: props.onCellDoubleClick,
           onCellContextMenu: props.onCellContextMenu,
           onCellClick: props.onCellClick,
+          onCellKeyDown: props.onCellKeyDown,
           onRenderedRowsChange: props.onRenderedRowsChange,
           readOnly: Boolean(props.readOnly),
           serverHeld: Boolean(props.serverHeld),

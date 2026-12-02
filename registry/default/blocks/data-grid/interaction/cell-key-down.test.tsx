@@ -34,7 +34,7 @@ function mount({ columns = base, onCellKeyDown, direction, ...props }: { columns
     return null;
   }
   render(
-    <DataGridProvider columns={columns} defaultData={rows} getRowId={(row: Row) => row.id} {...props}>
+    <DataGridProvider columns={columns} defaultData={rows} getRowId={(row: Row) => row.id} onCellKeyDown={onCellKeyDown} {...props}>
       <Probe />
       <DataGridRoot aria-label="Fruit" direction={direction}>
         <DataGridHeader />
@@ -42,8 +42,6 @@ function mount({ columns = base, onCellKeyDown, direction, ...props }: { columns
       </DataGridRoot>
     </DataGridProvider>,
   );
-  // shortcut: the grid prop reaches the store once DataGridSyncProps composes DataGridKeyProps
-  if (onCellKeyDown) act(() => store.setState({ onCellKeyDown } as never));
   const grid = screen.getByRole(props["tree"] ? "treegrid" : "grid");
   const at = (col: number, row = 0) => act(() => store.getState().actions.selectCellAt({ col, row }));
   /** True when the grid left the browser default alone. */
