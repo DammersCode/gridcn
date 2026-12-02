@@ -18,7 +18,7 @@ import type { DataGridKeyDownCtx, DataGridKeyProps, OnCellKeyDown } from "../sto
 import { callOnce } from "../store/write-ack";
 import { isThenable } from "../store/async-gate";
 import { createWarnOnce } from "../is-dev";
-import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnEnter, offersHierarchyAction } from "./event-ownership";
+import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnActivate, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
 const BUILTIN: ReadonlySet<GridAction> = new Set(BUILTIN_ACTIONS);
@@ -141,11 +141,11 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         action = editing && commands ? match((a) => commands[a]?.scope === "editing" || commands[a]?.scope === "always") : null;
       } else {
         // An innermost pivot row never opens, so Enter falls to `edit`, which it refuses, and the arrows move.
-        const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a, keymapEvent.key)) && commands?.[a]?.scope !== "editing";
+        const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a)) && commands?.[a]?.scope !== "editing";
         // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
         const matched = match(offered) ?? (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
-        const detailOnEnter = matched === "edit" && keymapEvent.key === "Enter" && keymap.toggleDetail?.length && offersDetailOnEnter(state);
-        action = detailOnEnter ? "toggleDetail" : matched;
+        const detailOnActivate = matched === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === " ") && keymap.toggleDetail?.length && offersDetailOnActivate(state);
+        action = detailOnActivate ? "toggleDetail" : matched;
       }
       if (keyDownVetoed(storeApi, event.nativeEvent, action, headerColumnId, warnOnce)) return;
 
