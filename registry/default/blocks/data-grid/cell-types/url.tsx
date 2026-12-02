@@ -47,7 +47,7 @@ export const urlCellType: CellType<unknown, string | null, GridCellTypes["url"][
     const url = toSafeText(value).trim();
     return url === "" ? null : safeHref(url);
   },
-  fromText: (text) => text.trim(),
+  fromText: (text) => text.trim() || null,
   clearValue: () => null,
   isEmpty: (value) => value == null || value === "",
   compare: (a, b) => compareLocaleText(a ?? "", b ?? ""),
