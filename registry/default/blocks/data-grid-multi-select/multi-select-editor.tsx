@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useCommitGuard, useDataGridApi, useDataGridLabels, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { ChoiceChip, columnLabelText, isComposingKey, reportCallbackErrorOnce, resolveSelectChoices, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
-import { canonicalValues, choicesOf, labelOf, readValues, resolveMultiSelectLabels, withChoices, type MultiSelectChoice, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
+import { choicesOf, labelOf, readValues, resolveMultiSelectLabels, withChoices, withValue, type MultiSelectChoice, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
 
 type Entry = { value: string; label: string; color?: string | undefined };
 
@@ -71,7 +71,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   const toggle = (entry: string) => {
     if (pending || creating) return;
     setRemoved(null);
-    setDraft((current) => (current.includes(entry) ? current.filter((v) => v !== entry) : canonicalValues([...current, entry], editorOptions)));
+    setDraft((current) => (current.includes(entry) ? current.filter((v) => v !== entry) : withValue(current, entry, editorOptions)));
   };
 
   // onCreateChoice is read at call time, so an inline function never rebuilds anything
@@ -90,7 +90,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
         if (typeof choice?.value !== "string" || typeof choice.label !== "string") throw new TypeError("onCreateChoice must return a choice (a string or { value, label }) or null");
         const next = withChoices(editorOptions, [choice]);
         setCreated((current) => [...current.filter((entry) => entry.value !== choice.value), choice]);
-        setDraft((current) => (current.includes(choice.value) ? current : canonicalValues([...current, choice.value], next)));
+        setDraft((current) => withValue(current, choice.value, next));
         setRemoved(null);
         setQuery("");
         setActive(-1);
@@ -117,7 +117,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     if (!sent.current && draft.length === opening.length && draft.every((entry) => opening.includes(entry))) commit(movement);
     else {
       sent.current = true;
-      commitValue(canonicalValues(draft, editorOptions), movement);
+      commitValue(draft, movement);
     }
   };
 

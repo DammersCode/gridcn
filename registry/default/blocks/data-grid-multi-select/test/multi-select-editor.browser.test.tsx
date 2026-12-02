@@ -705,3 +705,34 @@ describe("multiSelect create during a pending validation", () => {
     expect(written(onDataChange, 2)).toEqual(["Perf"]);
   });
 });
+
+describe("multiSelect writes only the values the user changed", () => {
+  const renderTags = async (tags: MultiSelectValue) => {
+    const onDataChange = vi.fn();
+    await render(
+      <div style={{ width: 420, height: 300 }}>
+        <DataGrid data={[{ id: "r1", name: "one", tags }]} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+      </div>,
+    );
+    return onDataChange;
+  };
+
+  it("an uncheck keeps the stored order of the other values", async () => {
+    const onDataChange = await renderTags(["docs", "Perf", "Bug"]);
+    await openEditor(0);
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange)).toEqual(["docs", "Bug"]);
+  });
+
+  it("a check and an uncheck on a list with a repeated value write nothing", async () => {
+    const onDataChange = await renderTags(["Bug", "Bug", "ui"]);
+    await openEditor(0);
+    await userEvent.click(option("Perf"));
+    await userEvent.click(option("Perf"));
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(combobox).toBeNull();
+    expect(onDataChange).not.toHaveBeenCalled();
+  });
+});

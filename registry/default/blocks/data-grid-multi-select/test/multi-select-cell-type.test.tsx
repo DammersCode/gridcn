@@ -17,7 +17,7 @@ import { distinctColumnValues } from "@/registry/default/blocks/data-grid-toolba
 import { parseFilterState, serializeFilterState } from "@/registry/default/blocks/data-grid-url-state/filter-param";
 import { bestMs, ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { multiSelectCellType } from "../multi-select-cell-type";
-import { canonicalValues, labelOf, withChoices, type MultiSelectOptions, type MultiSelectValue } from "../multi-select-model";
+import { canonicalValues, labelOf, withChoices, withValue, type MultiSelectOptions, type MultiSelectValue } from "../multi-select-model";
 
 type Row = { id: string; tags: MultiSelectValue };
 
@@ -304,6 +304,12 @@ describe("multiSelect created choices", () => {
     expect(labelOf("ops", local)).toBe("Ops");
     expect(labelOf("docs", local)).toBe("Docs");
     expect(withChoices(options, [])).toBe(options);
+  });
+
+  it("withValue adds one value at its choice position and leaves the order and repeats of the others", () => {
+    expect(withValue(["docs", "Bug"], "ui", options)).toEqual(["ui", "docs", "Bug"]);
+    expect(withValue(["Bug", "Bug", "legacy"], "docs", options)).toEqual(["Bug", "Bug", "docs", "legacy"]);
+    expect(withValue(["Bug"], "new", options)).toEqual(["Bug", "new"]);
   });
 
   it("paste of an unknown entry stays rejected and never calls onCreateChoice", () => {

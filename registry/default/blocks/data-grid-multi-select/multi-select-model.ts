@@ -125,6 +125,15 @@ export function canonicalValues(values: readonly string[], options: MultiSelectO
   return unique.map((value, i) => [value, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([value]) => value);
 }
 
+/** `values` with `value` added once before the first value that comes after it in choice order; the other values keep their order and repeats. */
+export function withValue(values: readonly string[], value: string, options: MultiSelectOptions | undefined): MultiSelectValue {
+  if (values.includes(value)) return values;
+  const { order } = choiceIndexOf(options);
+  const rank = (entry: string) => order.get(entry) ?? Number.MAX_SAFE_INTEGER;
+  const at = values.findIndex((entry) => rank(entry) > rank(value));
+  return at === -1 ? [...values, value] : [...values.slice(0, at), value, ...values.slice(at)];
+}
+
 const needsQuotes = (text: string) => text === "" || text.includes(",") || text.includes('"') || text !== text.trim();
 
 /** The CSV field form of one entry: quoted with `""` for a quote when it is empty, holds `,` or `"`, or starts or ends with a space. */
