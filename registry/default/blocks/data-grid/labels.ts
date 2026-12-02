@@ -639,7 +639,7 @@ export const DEFAULT_LABELS: DataGridLabels = buildDefaultLabels("en-US");
 const MAX_CACHED_LOCALES = 16;
 const labelsByLocale = new Map<string, DataGridLabels>();
 
-function canonicalLocale(locale: string): string {
+export function canonicalLocale(locale: string): string {
   try {
     return Intl.getCanonicalLocales(locale)[0] ?? "en-US";
   } catch {
