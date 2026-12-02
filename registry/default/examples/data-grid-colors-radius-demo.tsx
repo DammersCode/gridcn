@@ -39,7 +39,7 @@ export default function DataGridColorsRadiusDemo(): ReactNode {
         </Button>
       </div>
       <div className={dark ? "dark rounded-md bg-background p-3 text-foreground" : "rounded-md bg-background p-3 text-foreground"} style={style}>
-        <DataGrid className="h-[280px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} />
+        <DataGrid aria-label="Contacts" className="h-[280px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} />
       </div>
     </div>
   );

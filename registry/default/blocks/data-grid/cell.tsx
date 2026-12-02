@@ -42,7 +42,7 @@ import type { DetailCellMeta } from "./rows/detail-cell-meta";
 export const FLASH_ANIMATION = "grid-cell-flash var(--grid-flash-duration, 1.2s) ease-out";
 /** One-shot pulse: a background fading to the cell's own background, tinted by `--grid-flash-color` (default `--color-primary`) at `--grid-flash-intensity` (default 24%) — the visual of every `flashCells` call (the fill handle, or app code). */
 export const FLASH_KEYFRAMES =
-  "@keyframes grid-cell-flash{0%{background-color:color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent))}}";
+  "@keyframes grid-cell-flash{0%{background-color:color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent))}}@media (prefers-reduced-motion:reduce){[data-flash]{animation:none!important}}";
 
 // Generic-erased (row: unknown, column: AnyColumnDef): one runtime renders every consumer row shape.
 // The two `as unknown as` casts below widen a cell type's generic renderer and editor to this erased prop shape.
@@ -324,7 +324,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   }, []);
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
   const internalActions = getInternalActions(storeApi);
-  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined), editSession);
+  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined, storeApi.getState().labels), editSession);
   const commit = useCallback(
     (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
     [asyncValidate, internalActions],

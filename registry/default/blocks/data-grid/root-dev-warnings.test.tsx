@@ -76,3 +76,27 @@ describe("rowHeight warning", () => {
     expect(rowHeightWarnings()).toEqual([]);
   });
 });
+
+describe("density warning", () => {
+  const densityWarnings = () => vi.mocked(console.warn).mock.calls.map(([message]) => String(message)).filter((message) => message.includes("density"));
+
+  it("warns once per grid for a density that is not a preset", () => {
+    const grid = mount({ density: "dense" });
+    grid.rerender({ density: "dense" });
+    expect(densityWarnings()).toEqual(['[data-grid] density "dense" is not "compact", "default", or "comfortable", so the grid uses the default heights.']);
+  });
+
+  it("does not warn for a preset or no density", () => {
+    mount({ density: "compact" });
+    mount({});
+    expect(densityWarnings()).toEqual([]);
+  });
+});
+
+describe("unnamed grid warning", () => {
+  it("says the grid has only the default name, since the root always gets labels.grid.gridName", () => {
+    mount({ "aria-label": undefined });
+    const messages = vi.mocked(console.warn).mock.calls.map(([message]) => String(message));
+    expect(messages).toContain("[data-grid] The grid has only the default accessible name. Set aria-label or aria-labelledby on the grid.");
+  });
+});

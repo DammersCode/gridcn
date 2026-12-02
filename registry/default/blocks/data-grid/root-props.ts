@@ -72,7 +72,7 @@ export type DataGridRootProps<TData = unknown> = {
    */
   loadingState?: ReactNode | LoadingStateRenderer | undefined;
   /**
-   * A failed load. Any value but `undefined` and `null` shows the error state: with zero rows a centered
+   * A failed load. Any value but `undefined`, `null`, and `false` shows the error state: with zero rows a centered
    * message with a Retry button, with rows a slim alert bar under the header that keeps the rows visible.
    * The text is `labels.grid.errorState`; the error itself is never rendered. Presentational only: pair it
    * with `onRetry` (the server-rows hook passes both through `gridProps`).

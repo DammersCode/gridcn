@@ -31,7 +31,7 @@ describe("longText cell type", () => {
     expect(validate("ok", {})).toBeNull();
     expect(validate("x".repeat(LONG_TEXT_DEFAULT_MAX_LENGTH), {})).toBeNull();
     const rejected = validate("x".repeat(LONG_TEXT_DEFAULT_MAX_LENGTH + 1), {});
-    expect(rejected).toContain(String(LONG_TEXT_DEFAULT_MAX_LENGTH));
+    expect(rejected).toContain(LONG_TEXT_DEFAULT_MAX_LENGTH.toLocaleString("en-US"));
   });
 
   it("declares text filter capabilities", () => {

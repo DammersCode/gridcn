@@ -60,6 +60,11 @@ describe("DataGrid shell", () => {
     expect(container.querySelector("[data-grid-loading-skeleton]")).toBeNull();
   });
 
+  it("treats error={false} as no error", () => {
+    const { container } = render(<DataGrid data={[]} columns={columns} getRowId={(r: Row) => r.id} error={false} />);
+    expect(container.textContent).not.toContain("Could not load rows");
+  });
+
   it("renders the toolbar prop before the grid", () => {
     const { container } = render(<DataGrid data={data} columns={columns} getRowId={(r: Row) => r.id} toolbar={<div data-testid="tb" />} />);
     const toolbar = container.querySelector("[data-testid=tb]");

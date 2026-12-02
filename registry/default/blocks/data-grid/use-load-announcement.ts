@@ -26,7 +26,7 @@ export function useLoadAnnouncement(loading: boolean, error: unknown): void {
   const failedBefore = useRef(false);
   const beganEmpty = useRef<boolean | null>(null);
   const settledCount = useRef<number | null>(null);
-  const failed = error !== undefined && error !== null;
+  const failed = error != null && error !== false;
   useEffect(() => {
     if (settledKey.current === null) settledKey.current = loadKey(storeApi.getState());
     if (loading && beganEmpty.current === null) beganEmpty.current = storeApi.getState().viewIndex.length === 0;

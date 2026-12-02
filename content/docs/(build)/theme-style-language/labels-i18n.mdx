@@ -6,7 +6,7 @@ type: feature
 aliases: ["translation", "rtl", "right to left", "language", "translate", "translate the ui", "localize"]
 ---
 
-Every user-facing string lives in one typed `DataGridLabels` object with English defaults, except `checkbox` cell text. Pass a partial `labels` object to translate it. The lookup, multi-select, and date-time editors and the comments popover take [their own labels](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages.
+Every user-facing string lives in one typed `DataGridLabels` object with English defaults, except `checkbox` cell text. Pass a partial `labels` object to translate it. The comments popover takes [its own labels](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages.
 
 <ComponentPreview name="data-grid-i18n-demo" />
 
@@ -69,6 +69,7 @@ function ClearFiltersButton() {
 ## Coverage by group
 
 `DataGridLabels` groups strings by the surface that owns them.
+
 | Group | Covers | Owner |
 | --- | --- | --- |
 | `toolbar` | search, filter menu, header filter, columns menu | `data-grid-toolbar` |
@@ -86,7 +87,7 @@ function ClearFiltersButton() {
 | `statusBar` | count, sum, average, minimum, maximum, selection text | `data-grid-status-bar` |
 | `views` | the saved views button and menu | `data-grid-views` |
 | `findReplace` | panel fields, buttons, status lines | `data-grid-find-replace` |
-| `options.labels` of a lookup, `multiSelect`, or `dateTime` column | the editor | [`data-grid-lookup`](/docs/cell-types/lookup-cell), [`data-grid-multi-select`](/docs/add-options/cell-types/multi-select-options), [`data-grid-date-time`](/docs/add-options/cell-types/date-time-options#datetimelabels) |
+| `lookup`, `multiSelect`, `dateTime` | the editors of those columns; a column's `options.labels` wins | [`data-grid-lookup`](/docs/cell-types/lookup-cell), [`data-grid-multi-select`](/docs/add-options/cell-types/multi-select-options), [`data-grid-date-time`](/docs/add-options/cell-types/date-time-options#datetimelabels) |
 | `labels` of `useDataGridComments` | the comments popover, its menu item, and its announcements | `data-grid-comments`, [Comments labels](/docs/add-options/server/comments-labels) |
 
 [Labels reference](/docs/components-props/labels) lists every field of every group.
@@ -94,8 +95,6 @@ function ClearFiltersButton() {
 `statusBar.allSelected` and `statusBar.selectAllMatching` receive `null` for an unknown result size.
 
 `keybindings.actions` maps an action to its name. The defaults name the built-in actions. A custom action from `commands` that the map leaves out gets a name made from its own id.
->>>
-
 
 ## Full German example
 
@@ -119,7 +118,7 @@ const de: DeepPartialLabels = {
     copy: "Kopieren",
     paste: "Einfügen",
     duplicateRows: (n) => (n > 1 ? "Zeilen duplizieren" : "Zeile duplizieren"),
-    deleteRow: "Zeile löschen",
+    deleteRows: (n) => (n > 1 ? "Zeilen löschen" : "Zeile löschen"),
     pinStart: "Am Anfang anheften",
     pinEnd: "Am Ende anheften",
     autosize: "Spaltenbreite anpassen",

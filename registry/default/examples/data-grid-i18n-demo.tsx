@@ -53,8 +53,8 @@ const TRANSLATIONS: Record<Locale, Translation> = {
       columns: { name: "Name", email: "E-Mail", role: "Rolle", age: "Alter" },
       hint: "Sprache wählen — die Richtung folgt.",
       labels: {
-        toolbar: { searchPlaceholder: "Suchen…", filter: "Filter", columns: "Spalten" },
-        grid: { emptyState: "Keine Zeilen", loading: "Wird geladen…" },
+        toolbar: { searchPlaceholder: "Suchen…", searchAriaLabel: "Tabelle durchsuchen", searchPreviousMatch: "Vorheriger Treffer", searchNextMatch: "Nächster Treffer" },
+        grid: { gridName: "Datentabelle", emptyState: "Keine Zeilen", loading: "Wird geladen…" },
       },
     },
   },
@@ -66,8 +66,8 @@ const TRANSLATIONS: Record<Locale, Translation> = {
       columns: { name: "الاسم", email: "البريد الإلكتروني", role: "الدور", age: "العمر" },
       hint: "اختر لغة — يتبعها اتجاه التخطيط.",
       labels: {
-        toolbar: { searchPlaceholder: "بحث…", filter: "تصفية", columns: "أعمدة" },
-        grid: { emptyState: "لا صفوف", loading: "جارٍ التحميل…" },
+        toolbar: { searchPlaceholder: "بحث…", searchAriaLabel: "البحث في الجدول", searchPreviousMatch: "التطابق السابق", searchNextMatch: "التطابق التالي" },
+        grid: { gridName: "جدول البيانات", emptyState: "لا صفوف", loading: "جارٍ التحميل…" },
       },
     },
   },

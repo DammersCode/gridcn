@@ -50,7 +50,7 @@ import { GRID_LAYER } from "./layers";
 import { useLoadAnnouncement } from "./use-load-announcement";
 import { DataGridLoadingSkeleton, DataGridLoadingBar, DataGridLoadingProgress } from "./rows/loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
+import { useDensityWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
 import { useClassNameRevision, type RenderedRows } from "./rows/use-class-name-revision";
 import { useLatestRenderer } from "./rows/use-latest-renderer";
 import { GRID_ATTR, gridAttrSelector } from "./data-attributes";
@@ -140,7 +140,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const gatesPending = useDataGridStore((s) => (s.gatesPending.size === 0 ? "" : Array.from(s.gatesPending).join(" ")));
   const hierarchical = useDataGridStore((s) => viewShapeOf(s) !== null);
   const serverFiltered = useDataGridStore((s) => s.filterMode === "server" && (s.filterState.length > 0 || s.searchText !== ""));
-  const hasError = error !== undefined && error !== null;
+  const hasError = error != null && error !== false;
   // labels.grid.emptyState is the translatable default; the emptyState prop (node or function) still wins when provided.
   const gridLabels = useDataGridLabels().grid;
   const pivotNoteId = usePivotNoteId();
@@ -234,6 +234,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
 
   useUnnamedGridWarning(ariaLabel, ariaLabelledBy);
   useRowHeightWarning(rowHeightProp, rowHeight);
+  useDensityWarning(density);
   useToggleColumnWarning();
 
   useEffect(() => {

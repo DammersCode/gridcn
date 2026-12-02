@@ -1,4 +1,4 @@
-import { toSafeText } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { mergeLabelLayers, toSafeText, type DataGridLookupLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** One choice a server offers: `value` is the stored key, `label` the text the user sees. */
 export type LookupOption = { value: string; label: string };
@@ -29,14 +29,7 @@ export type LookupResolveRequest = {
 };
 
 /** Text the editor shows; each field falls back to English. */
-export type LookupLabels = {
-  searching: string;
-  noResults: string;
-  error: string;
-  retry: string;
-  /** Receives the missing character count. */
-  typeMore: (missing: number) => string;
-};
+export type LookupLabels = DataGridLookupLabels;
 
 /** Column `options` of the `lookup` cell type. `TData` is the row type of the grid; it types `request.row`. */
 export type LookupOptions<TData = unknown> = {
@@ -72,6 +65,12 @@ export const DEFAULT_LABELS: LookupLabels = {
   retry: "Retry",
   typeMore: (missing) => `Type ${missing} more character${missing === 1 ? "" : "s"}`,
 };
+
+/** The defaults, then the grid's `labels.lookup`, then the column's `options.labels`; the count reads in the grid locale. */
+export function resolveLookupLabels(grid: { locale: string; labels: { lookup?: Partial<LookupLabels> | undefined } }, column: LookupOptions["labels"]): LookupLabels {
+  const typeMore = (missing: number) => `Type ${missing.toLocaleString(grid.locale)} more character${missing === 1 ? "" : "s"}`;
+  return mergeLabelLayers<LookupLabels>(DEFAULT_LABELS, { typeMore }, grid.labels.lookup, column);
+}
 
 function clip(text: string): string {
   return text.length > MAX_LOOKUP_TEXT ? text.slice(0, MAX_LOOKUP_TEXT) : text;

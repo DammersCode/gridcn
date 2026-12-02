@@ -6,11 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebouncedInput } from "@/registry/default/hooks/use-debounce";
-import { useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, deepMergeLabels, emitGridError, isComposingKey, useDataGridInputDebounce, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useCommitGuard, useDataGridLabels, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { columnLabelText, emitGridError, isComposingKey, useDataGridInputDebounce, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   adoptOwner,
-  DEFAULT_LABELS,
+  resolveLookupLabels,
   MAX_LOOKUP_TEXT,
   readLookup,
   rememberOption,
@@ -40,7 +40,10 @@ type Fetched = { status: "idle" | "loading" | "ready" | "error"; options: readon
 /** Opens on edit start. Typing searches `fetchOptions` after a pause; arrow keys move, Enter or a click picks, Escape cancels. */
 export function LookupEditor(props: CellEditorProps<unknown, LookupValue, LookupOptions>) {
   const { value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText, row, rowId } = props;
-  const labels = deepMergeLabels(DEFAULT_LABELS, options?.labels);
+  const grid = useDataGridStoreApi();
+  const gridLocale = useDataGridSelector((s) => s.locale);
+  const gridLabels = useDataGridLabels();
+  const labels = resolveLookupLabels({ locale: gridLocale, labels: gridLabels }, options?.labels);
   const minQueryLength = Math.max(0, options?.minQueryLength ?? 0);
   const providerDelay = useDataGridInputDebounce();
   const delayMs = options?.debounceMs ?? providerDelay;
@@ -63,7 +66,6 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(options);
   const target = useRef({ row, rowId, columnId: column.id });
-  const grid = useDataGridStoreApi();
   useLayoutEffect(() => {
     if (options?.fetchOptions) adoptOwner(grid, column.id, options.fetchOptions, options.labelCacheKey);
     latest.current = options;
@@ -97,7 +99,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setFetched((prev) => ({ status: "error", options: prev.options }));
-        emitGridError(grid, { code: "lookup-load-failed", message: deepMergeLabels(DEFAULT_LABELS, latest.current?.labels).error, columnId: target.current.columnId, error });
+        emitGridError(grid, { code: "lookup-load-failed", message: resolveLookupLabels(grid.getState(), latest.current?.labels).error, columnId: target.current.columnId, error });
       });
     return () => controller.abort();
   }, [query, minQueryLength, attempt, grid]);

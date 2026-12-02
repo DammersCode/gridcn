@@ -35,16 +35,19 @@ Set a variable on the grid or on any ancestor.
 | `--grid-shadow-size` | Width of the side shadows and height of the top and bottom shadows | `8px` |
 | `--grid-column-border` | Color of the lines between columns. `transparent` hides them | `--color-border` |
 | `--search-highlight` | Color of the quick search tint | A mix of `--color-primary` |
-| `--grid-flash-duration` | Duration of the cell flash after a fill, an `actions.flashCells` call, or an update with `{ flash: true }`. `0s` turns it off | `1.2s` |
+| `--grid-flash-duration` | Duration of the cell flash after a fill, an `actions.flashCells` call, or an update with `{ flash: true }`. `0s` turns it off. `prefers-reduced-motion: reduce` turns it off too | `1.2s` |
 | `--grid-flash-intensity` | Share of the flash color at the start of the flash | `24%` |
 | `--grid-flash-color` | Color of the cell flash | `var(--color-primary)` |
 | `--grid-loading-sweep-duration` | Duration of the loading bar sweep | `1.2s` |
 | `--grid-loading-bar-delay` | Time a load runs before the loading bar shows | `150ms` |
+| `--grid-group-indent` | Indent of one tree level, set on the grid. See [Tree data](/docs/rows-pages-menus/tree-data) | `1rem` |
+| `--data-grid-fallback-height` | Height limit of an unbounded grid. See [Virtualization](/docs/performance/virtualization) | `100dvh` |
+| `--data-grid-comment-marker-inset` | Distance of the comment marker from the end edge. See [Comments labels](/docs/add-options/server/comments-labels) | `0px` |
 | `--presence-label-foreground` | Text color of a presence name chip | Black or white, from the user color |
 
 The CLI install adds `--grid-pin-shadow` and `--search-highlight` to your CSS for light and dark mode. `--color-search-highlight` also works. If both exist, `--search-highlight` wins.
 
-The grid writes `--grid-row-height` itself, from the `rowHeight` prop or the `density` preset: 28 pixels for `compact`, 36 for `default`, 44 for `comfortable`. `rowHeight` wins over `density`. The `headerHeight` prop sets the height of a header row. The default is 36. Pass heights as props, because the grid needs the numbers to compute the rendered rows. The variables `--grid-scroll-left`, `--grid-dir`, `--grid-viewport-width`, `--grid-content-width`, `--grid-flash-base`, and `--grid-search-color` are internal and read-only.
+The grid writes `--grid-row-height` itself, from the `rowHeight` prop or the `density` preset: 28 pixels for `compact`, 36 for `default`, 44 for `comfortable`. `rowHeight` wins over `density`. The `headerHeight` prop sets the height of a header row. The default is 32, 36, or 40 by `density`. Pass heights as props, because the grid needs the numbers to compute the rendered rows. The variables `--grid-scroll-left`, `--grid-dir`, `--grid-viewport-width`, `--grid-content-width`, `--grid-flash-base`, and `--grid-search-color` are internal and read-only.
 
 ## Built-in classes [#the-built-in-class-surface]
 

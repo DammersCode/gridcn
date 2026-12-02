@@ -119,9 +119,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       fillRight: "Fill right",
       insertRowAbove: "Insert row above",
       insertRowBelow: "Insert row below",
-      duplicateRow: "Duplicate row",
       duplicateRows: (count) => (count > 1 ? "Duplicate rows" : "Duplicate row"),
-      deleteRow: "Delete row",
       deleteRows: (count) => (count > 1 ? "Delete rows" : "Delete row"),
       sortAsc: "Sort ascending",
       sortDesc: "Sort descending",
@@ -284,6 +282,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       pasteResolveFailed: "Could not look up the pasted values.",
       cellRenderError: "Could not show this value.",
       editorTextRejected: "Could not read this value.",
+      longTextTooLong: (max) => `Too long: max ${fmt(max)} characters`,
       loading: "Loading…",
       datePlaceholder: "yyyy-mm-dd",
       dateCalendarAriaLabel: "Calendar",
@@ -402,7 +401,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       empty: "No saved views yet.",
       loadFailed: "Saved views could not be loaded.",
       saveFailed: "Your last change could not be saved.",
-      limit: "The limit of 50 views is reached.",
+      limit: (max) => `The limit of ${fmt(max)} views is reached.`,
       overLimit: (part) =>
         ({
           sorts: "The sorts are over the view limit of 64. Remove one to save the view.",

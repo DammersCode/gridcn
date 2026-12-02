@@ -1,15 +1,10 @@
-import { toSafeText, UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { toSafeText, UnparseableTextError, type DataGridDateTimeLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { instantOfWall, pad, startOfDay, wallMs, wallPartsOf, type WallTime } from "./zoned-time";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The labels of the `dateTime` cell type. */
-export type DateTimeLabels = {
-  /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
-  placeholder: string;
-  /** The message an editor draft that does not parse shows and announces. Default `"Not a valid date and time"`. */
-  invalid: string;
-};
+export type DateTimeLabels = DataGridDateTimeLabels;
 
 /** Column `options` of the `dateTime` cell type. */
 export type DateTimeOptions = {

@@ -120,7 +120,7 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 
 ## Error state [#error-state]
 
-A failed load needs its own message. Any `error` value except `undefined` and `null` shows it. With zero rows, the grid centers a message with a Retry button. With rows present, a slim alert bar appears under the header and the rows stay. The text comes from `labels.grid.errorState`, and the built-in display never shows the error value.
+A failed load needs its own message. Any `error` value except `undefined`, `null`, and `false` shows it. With zero rows, the grid centers a message with a Retry button. With rows present, a slim alert bar appears under the header and the rows stay. The text comes from `labels.grid.errorState`, and the built-in display never shows the error value.
 
 Pressing Retry runs `onRetry`. If you omit `onRetry`, the button stays hidden. `errorState` replaces the display with a node, or with a function that receives `{ error, retry }`. `retry` is `undefined` without `onRetry`. This grid shows its own message and a Retry button:
 
@@ -160,6 +160,19 @@ export function OrdersGrid({
     />
   );
 }
+```
+
+With zero rows, `error` hides the loading skeleton and the empty state. With rows present, `loading` shows the bar and `error` shows the alert, so both can show at once.
+
+## Content Security Policy [#csp]
+
+The loading bar and the cell flash put their keyframes in inline `<style>` elements. A page whose `style-src` allows neither `unsafe-inline` nor a nonce blocks them. The loading bar then shows at once as a static bar, and the cell flash does not play. Add the keyframes to your global CSS to restore both:
+
+```css
+@keyframes grid-loading-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@keyframes grid-loading-show { from { opacity: 0; } }
+@keyframes grid-cell-flash { 0% { background-color: color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent)); } }
+@media (prefers-reduced-motion: reduce) { [data-flash] { animation: none !important; } }
 ```
 
 ## Server mode

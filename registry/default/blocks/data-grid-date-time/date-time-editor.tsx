@@ -4,8 +4,8 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DEFAULT_LABELS as GRID_LABELS, useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, deepMergeLabels, GRID_ROLE_SELECTOR, isComposingKey, reportCallbackError, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, type DateTimeOptions } from "./date-time-model";
+import { columnLabelText, GRID_ROLE_SELECTOR, isComposingKey, mergeLabelLayers, reportCallbackError, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, type DateTimeLabels, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad } from "./zoned-time";
 
 type CalendarComponent = (typeof import("./date-time-calendar"))["default"];
@@ -82,8 +82,9 @@ function focusIsFree(anchor: Element | null): boolean {
 
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
 export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | null, DateTimeOptions>) {
-  const labels = deepMergeLabels(DEFAULT_LABELS, options?.labels);
-  const gridLabels = (useOptionalDataGridLabels() ?? GRID_LABELS).grid;
+  const allLabels = useOptionalDataGridLabels() ?? GRID_LABELS;
+  const labels = mergeLabelLayers<DateTimeLabels>(DEFAULT_LABELS, allLabels.dateTime, options?.labels);
+  const gridLabels = allLabels.grid;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const invalidId = useId();

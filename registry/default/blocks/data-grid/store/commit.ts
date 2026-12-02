@@ -184,7 +184,7 @@ export function warnFlagsForOps(s: DataGridStoreState, ops: readonly DataOp<unkn
   }
   const contexts = validateContextsFor(nextData, s.columns, cells);
   for (const { rowId, column, row, value } of cells) {
-    const result = runValidateSync(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]), value, row, contexts.get(column.id));
+    const result = runValidateSync(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels), value, row, contexts.get(column.id));
     if ("error" in result && !result.thrown) flags.push({ rowId, columnId: column.id, message: result.error });
   }
   return flags;
@@ -205,7 +205,7 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
   if (!target) return { noop: true };
   const { column, dataRowIndex, row, cellType } = target;
   if (isColumnReadOnly(column, row)) return { noop: true };
-  const validate = resolveColumnValidate(column, cellType);
+  const validate = resolveColumnValidate(column, cellType, s.labels);
   const validated = verdict ?? runValidateSettled({ validate, value, row, ctx: typeof validate === "function" ? validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }]).get(column.id) : undefined });
   if (validated instanceof Promise) return { pending: validated };
   let nextValue: unknown;
@@ -413,7 +413,7 @@ export function computeCellPatchBatch(
     let value = patch.value;
     let warning: string | undefined;
     if (!skipValidation) {
-      const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]);
+      const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels);
       // The pre-write row, as in a paste: validateMany keys its answers by the rows of ctx.batch.
       const validated = runValidateSync(validate, value, s.data[dataRowIndex], typeof validate === "function" ? contextOf(column.id) : undefined);
       if ("error" in validated) {
@@ -476,7 +476,7 @@ export function patchesNeedAsyncCheck(s: DataGridStoreState, patches: readonly C
   for (const patch of patches) {
     const column = columnsById.get(patch.columnId);
     if (!column) continue;
-    if (isStandardSchema(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]))) return true;
+    if (isStandardSchema(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels))) return true;
   }
   return false;
 }
@@ -502,7 +502,7 @@ export function prevalidatePatches(
     const column = columnsById.get(patch.columnId);
     warnByPatch.push(column?.validationMode === "warn");
     return {
-      validate: column ? resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]) : undefined,
+      validate: column ? resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels) : undefined,
       value: patch.value,
       row: dataRowIndex === undefined ? undefined : s.data[dataRowIndex],
     };

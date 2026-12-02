@@ -37,7 +37,7 @@ export function resolveClearWrites(s: DataGridStoreState, writes: readonly Clear
     if (dataRowIndex === undefined) continue;
     const row = s.data[dataRowIndex];
     if (!column || row === undefined) continue;
-    const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]);
+    const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels);
     candidates.push({ ...write, validate, row, rowId: s.getRowId(row, dataRowIndex), warn: column.validationMode === "warn" });
   }
   return resolveBulkWrites(candidates, s);

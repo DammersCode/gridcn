@@ -277,7 +277,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
               </Button>
             </ButtonGroup>
           </div>
-          {atLimit ? <p className="text-muted-foreground">{labels.limit}</p> : null}
+          {atLimit ? <p className="text-muted-foreground">{labels.limit(MAX_VIEWS)}</p> : null}
           {views.overLimit ? <p className="text-muted-foreground">{labels.overLimit(views.overLimit)}</p> : null}
           {problem ? <p className="text-destructive">{problem}</p> : null}
           <p role="status" className="sr-only">

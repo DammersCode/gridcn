@@ -35,7 +35,7 @@ The built-in cell types do not wrap text. When the text is too long, the cell sh
 
 <kbd>Enter</kbd> commits and moves down. <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> insert a line break. <kbd>Escape</kbd> cancels, and a click outside commits the draft.
 
-`maxLength` defaults to 100,000. The textarea enforces it while typing. Paste, fill, and import reject text over `maxLength` with a message. A column `validate` runs after this check.
+`maxLength` defaults to 100,000. The textarea enforces it while typing. Paste, fill, and import reject text over `maxLength` with the message `labels.grid.longTextTooLong`. A column `validate` runs after this check.
 
 These columns set the link text and a placeholder for the textarea:
 
