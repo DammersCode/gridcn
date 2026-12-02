@@ -47,7 +47,7 @@ function keysEqual(event: KeymapEvent, bindingKey: string): boolean {
   if (eventKey.length === 1 && bindingKey.length === 1) {
     if (eventKey.toLowerCase() === bindingKey.toLowerCase()) return true;
     // a Cyrillic, Greek, or Hebrew layout reports its own letter under Ctrl or Cmd; Latin layouts such as AZERTY never fall back
-    return (event.ctrlKey || event.metaKey) && /^[a-z]$/i.test(bindingKey) && eventKey.charCodeAt(0) > 0x7f && event.code === `Key${bindingKey.toUpperCase()}`;
+    return (event.ctrlKey || event.metaKey) && !event.altKey && /^[a-z]$/i.test(bindingKey) && eventKey.charCodeAt(0) > 0x7f && event.code === `Key${bindingKey.toUpperCase()}`;
   }
   return eventKey === bindingKey;
 }

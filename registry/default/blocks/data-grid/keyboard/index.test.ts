@@ -85,6 +85,12 @@ describe("matchKeymap - non-Latin layouts", () => {
   it("does not fall back without Ctrl or Cmd, so typing ф stays typing", () => {
     expect(matchKeymap(makeEvent({ key: "ф", code: "KeyA" }), { selectAll: ["a"] }, false)).toBeNull();
   });
+
+  it("does not fall back for an AltGr character, which Windows reports as Ctrl+Alt", () => {
+    const keymap = { selectAll: ["mod+alt+s"], undo: ["mod+alt+e"] };
+    expect(matchKeymap(makeEvent({ key: "ś", code: "KeyS", ctrlKey: true, altKey: true }), keymap, false)).toBeNull();
+    expect(matchKeymap(makeEvent({ key: "€", code: "KeyE", ctrlKey: true, altKey: true }), keymap, false)).toBeNull();
+  });
 });
 
 describe("matchKeymap - mod resolution", () => {
