@@ -193,9 +193,17 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
         continue;
       }
       if (/^\s*declare\s+(?:function|const|let|var|class)\b/m.test(block.code)) failures.push(`${path}:${start}: a declare statement is a placeholder that throws when pasted; write the real code or mark the block as a fragment`);
+      if (hasUnnamedGrid(block.code)) failures.push(`${path}:${start}: a <DataGrid sample needs aria-label or aria-labelledby`);
       blocks.push({ ...block, lang, file, path, start, key, first: !blocks.some((b) => b.file === file && b.first) });
     }
     if (fragmentsHere > 1 && fragmentsHere / total > MAX_FRAGMENT_SHARE) failures.push(`${path}: ${fragmentsHere} of ${total} code blocks are fragments; the limit is ${MAX_FRAGMENT_SHARE * 100}%`);
+  }
+
+  const readme = join(root, "README.md");
+  if (!files && existsSync(readme)) {
+    for (const block of codeBlocks(readLf(readme))) {
+      if (CHECKED_LANGS.has(block.lang) && fragmentReason(block.meta) === undefined && hasUnnamedGrid(block.code)) failures.push(`README.md:${block.line}: a <DataGrid sample needs aria-label or aria-labelledby`);
+    }
   }
 
   const exported = exportedNames(root);
