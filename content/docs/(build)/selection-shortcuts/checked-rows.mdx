@@ -149,7 +149,7 @@ Hidden checked rows stay out of the controlled `selection` and select all. Row o
 
 <kbd>Esc</kbd>, <kbd>Ctrl/Cmd</kbd>+<kbd>A</kbd>, the header checkbox, `clearSelection()`, `setSelection(null)`, and an empty controlled `selection` also remove the hidden checks. A click on a row number and a non-empty `setSelection` value keep them. Switching to `sortMode="server"` or `filterMode="server"` without `totalRowCount` clears them.
 
-`useDataGridHiddenCheckedCount()` returns their number. [`DataGridStatusBar`](/docs/selection-shortcuts/status-bar) shows it as `(+3 hidden)` beside the selection stats. With fewer than two non-`undefined` cells selected, it shows `3 hidden checked rows`.
+`useDataGridHiddenCheckedCount()` returns their number. [`DataGridStatusBar`](/docs/selection-shortcuts/status-bar) shows it as `(plus 3 hidden checked rows)` beside the selection stats. With fewer than two non-`undefined` cells selected, it shows `3 hidden checked rows`.
 
 The grid remembers at most 100,000 hidden checked rows. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. In development, the grid warns once about the cap and once about the fallback. `useDataGridSelectionConfig()` returns the lifetime that applies.
 

@@ -27,7 +27,7 @@ export default function DataGridStatusBarDemo(): ReactNode {
         selection.
       </p>
       <DataGridProvider defaultData={rows} columns={columns}>
-        <DataGridRoot className="h-[360px]">
+        <DataGridRoot aria-label="Status bar demo" className="h-[360px]">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

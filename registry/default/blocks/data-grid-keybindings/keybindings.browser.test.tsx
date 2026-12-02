@@ -111,6 +111,16 @@ describe("useDataGridKeybindings + DataGridKeybindingsDialog", () => {
     expect(copyRow?.textContent).toContain("C");
   });
 
+  it("leaves out Delete rows and Move rows on a grid that allows neither", async () => {
+    await render(<Harness />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await userEvent.click(gridCell("Alice"));
+    await userEvent.keyboard("?");
+    await expect.element(page.getByRole("dialog")).toBeInTheDocument();
+    expect(document.querySelector('[data-keybindings-action="moveRowsUp"]')).toBeNull();
+    expect(document.querySelector('[data-keybindings-action="undo"]')).not.toBeNull();
+  });
+
   it("lists a custom command with its label and group", async () => {
     // a real consumer augments GridActions via declaration merging; the repo's tsc program can't
     // host that (it would break the exhaustive GridAction test), so the demo binding is asserted
