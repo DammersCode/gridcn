@@ -412,6 +412,14 @@ export function getElementStore(element: HTMLElement): ElementStore {
   return store;
 }
 
+/** Scrolls the rows of a grid's scroll element by `delta` px, also while the scroll range is scaled, where a direct `scrollTop` step moves the rows farther. True when the rows moved. */
+export function scrollContentBy(scrollElement: HTMLElement, delta: number): boolean {
+  const store = getElementStore(scrollElement);
+  const before = store.readVirtualTop();
+  store.scrollToVirtual(before + delta);
+  return store.readVirtualTop() !== before;
+}
+
 /**
  * Subscribes to only an element's `clientWidth`/`clientHeight` (resize-rate, not scroll-rate) —
  * for consumers that only need viewport sizing and must NOT re-render on every scroll tick (the

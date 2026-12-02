@@ -5,6 +5,7 @@ import { getCellValue, numberCellType, useDataGridActions, type CellRef, type Gr
 import {
   applyInlineScrollDelta,
   combineRects,
+  scrollContentBy,
   isColumnReadOnly,
   isThenable,
   reportCallbackError,
@@ -326,8 +327,8 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     }
     const rect = scrollElement.getBoundingClientRect();
 
-    if (pointer.clientY < rect.top + AUTO_SCROLL_ZONE) scrollElement.scrollTop -= AUTO_SCROLL_STEP;
-    else if (pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE) scrollElement.scrollTop += AUTO_SCROLL_STEP;
+    if (pointer.clientY < rect.top + AUTO_SCROLL_ZONE) scrollContentBy(scrollElement, -AUTO_SCROLL_STEP);
+    else if (pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE) scrollContentBy(scrollElement, AUTO_SCROLL_STEP);
     const direction = layoutRef.current.direction ?? "ltr";
     const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
     if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);

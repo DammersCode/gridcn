@@ -24,7 +24,7 @@ import {
   applyInlineScrollDelta,
   inlineAutoScrollStep,
 } from "../virtualization/direction";
-import { getElementStore } from "../virtualization/use-scroll-snapshot";
+import { scrollContentBy } from "../virtualization/use-scroll-snapshot";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown } from "./portaled-events";
 import { type RowRangeGesture } from "../selection/row-range-gesture";
@@ -174,8 +174,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     let scrolled = false;
     const verticalStep = pointer.clientY < rect.top + AUTO_SCROLL_ZONE ? -AUTO_SCROLL_STEP : pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE ? AUTO_SCROLL_STEP : 0;
     if (verticalStep !== 0) {
-      const scrollStore = getElementStore(scrollElement);
-      scrollStore.scrollToVirtual(scrollStore.readVirtualTop() + verticalStep);
+      scrollContentBy(scrollElement, verticalStep);
       scrolled = true;
     }
     // Which physical edge means "scroll toward the inline start" depends on direction; the step is

@@ -27,6 +27,8 @@ If the sum is more than 15,000,000 px, the grid scales:
 
 The grid turns scaling on and off when the sum crosses 15,000,000 px. The first visible row stays in place.
 
+A plugin that scrolls the grid by a step, such as an edge autoscroll, calls `scrollContentBy(scrollElement, px)` of `data-grid-sdk`. While the grid scales, a direct `scrollTop` step moves the rows farther: at 1,000,000 rows of 36 px, about 2.4 times as far.
+
 ## Size and small grids [#size]
 
 The scaling code is part of the core of `data-grid`. Every grid downloads it, also a grid that never scales. `enableScrollScaling={false}` changes the behavior only. It saves 0 B of download, because a prop cannot remove code from a bundle.
