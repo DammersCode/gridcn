@@ -45,6 +45,21 @@ export function featureLeaks() {
   return leaks;
 }
 
+/** The entry output and the outputs it imports statically, and each lazy chunk problem: an import() chunk missing from `lazyChunks`, or a listed module in the first load or in no output. */
+export function classifyChunks(outputs, entryPath, lazyChunks = LAZY_CHUNKS) {
+  const firstLoad = new Set([entryPath]);
+  for (const path of firstLoad) for (const edge of outputs[path].imports) if (edge.kind === "import-statement" && outputs[edge.path]) firstLoad.add(edge.path);
+  const problems = [];
+  for (const [path, output] of Object.entries(outputs)) {
+    if (output.entryPoint && path !== entryPath && !lazyChunks.includes(output.entryPoint)) problems.push(`${output.entryPoint} loads by import() but is not in LAZY_CHUNKS, so the budget does not see it`);
+  }
+  for (const chunk of lazyChunks) {
+    if ([...firstLoad].some((path) => chunk in outputs[path].inputs)) problems.push(`${chunk} must stay a dynamic-import chunk of its own; a static import puts it in the first load`);
+    else if (!Object.values(outputs).some((output) => chunk in output.inputs)) problems.push(`${chunk} is in no output; drop it from LAZY_CHUNKS`);
+  }
+  return { firstLoad, problems };
+}
+
 async function plainGridBundle() {
   const { build } = await import("esbuild");
   const result = await build({
@@ -64,12 +79,10 @@ async function plainGridBundle() {
   });
   const { outputs } = result.metafile;
   const [entryPath] = Object.entries(outputs).find(([, output]) => output.entryPoint && resolve(root, output.entryPoint) === resolve(root, PLAIN_GRID_ENTRY));
-  const firstLoad = new Set([entryPath]);
-  for (const path of firstLoad) for (const edge of outputs[path].imports) if (edge.kind === "import-statement" && outputs[edge.path]) firstLoad.add(edge.path);
-  const lazySeparate = LAZY_CHUNKS.every((chunk) => [...firstLoad].every((path) => !(chunk in outputs[path].inputs)) && Object.values(outputs).some((output) => chunk in output.inputs));
+  const { firstLoad, problems } = classifyChunks(outputs, entryPath);
   const code = Buffer.concat([...firstLoad].map((path) => result.outputFiles.find((file) => resolve(file.path) === resolve(path)).contents));
   const bundled = Object.values(outputs).flatMap((output) => Object.keys(output.inputs)).map((input) => resolve(root, input)).filter((file) => featureOf.has(file));
-  return { lazySeparate, raw: code.length, gzip: gzipSync(code, { level: 6 }).length, bundled: bundled.map((file) => `${rel(file)} (${featureOf.get(file)})`) };
+  return { problems, raw: code.length, gzip: gzipSync(code, { level: 6 }).length, bundled: bundled.map((file) => `${rel(file)} (${featureOf.get(file)})`) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -78,8 +91,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const size = `${(bundle.raw / 1024).toFixed(1)} KB raw / ${(bundle.gzip / 1024).toFixed(1)} KB gzip, budget ${(BUDGET_GZIP_BYTES / 1024).toFixed(1)} KB gzip`;
   for (const leak of leaks) console.error(`feature import from outside: ${leak}`);
   for (const file of bundle.bundled) console.error(`${PLAIN_GRID_ENTRY} bundles ${file}`);
-  if (!bundle.lazySeparate) console.error(`${LAZY_CHUNKS.join(", ")} must stay a dynamic-import chunk of its own; a static import puts it in the first load`);
+  for (const problem of bundle.problems) console.error(problem);
   if (bundle.gzip > BUDGET_GZIP_BYTES) console.error(`${PLAIN_GRID_ENTRY} is over its budget: ${size}`);
-  if (leaks.length > 0 || bundle.bundled.length > 0 || !bundle.lazySeparate || bundle.gzip > BUDGET_GZIP_BYTES) process.exit(1);
+  if (leaks.length > 0 || bundle.bundled.length > 0 || bundle.problems.length > 0 || bundle.gzip > BUDGET_GZIP_BYTES) process.exit(1);
   console.log(`verify-feature-closure: ok (${size})`);
 }
