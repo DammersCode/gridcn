@@ -353,12 +353,12 @@ export function genFilterId(): string {
  * `filterId` never jitters when `_syncProps` runs again with the same logical filters. Returns the
  * input array itself when nothing is missing, so a stable prop reference stays a stable sync input.
  */
-export function withFilterIds(nodes: readonly FilterNode[]): FilterNode[] {
-  return fillFilterIds(nodes, 0);
+export function withFilterIds(nodes: readonly FilterNode[], warn?: (key: string, message: string) => void): FilterNode[] {
+  return fillFilterIds(nodes, 0, warn);
 }
 
 /** A group nested deeper than `MAX_FILTER_GROUP_DEPTH` drops with its rows, which also bounds every later tree walk on untrusted state. */
-function fillFilterIds(nodes: readonly FilterNode[], depth: number): FilterNode[] {
+function fillFilterIds(nodes: readonly FilterNode[], depth: number, warn?: (key: string, message: string) => void): FilterNode[] {
   let changed = false;
   const next: FilterNode[] = [];
   for (const node of nodes) {
@@ -371,11 +371,12 @@ function fillFilterIds(nodes: readonly FilterNode[], depth: number): FilterNode[
       continue;
     }
     if (depth >= MAX_FILTER_GROUP_DEPTH) {
+      if (process.env.NODE_ENV !== "production") warn?.("filter depth", `a filter group nests deeper than ${MAX_FILTER_GROUP_DEPTH} levels, so the grid drops it with its rows: flatten the group`);
       changed = true;
       continue;
     }
     const children = groupChildren(node);
-    const filled = fillFilterIds(children, depth + 1);
+    const filled = fillFilterIds(children, depth + 1, warn);
     if (node.filterId && filled === children) next.push(node);
     else {
       changed = true;

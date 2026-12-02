@@ -257,4 +257,27 @@ describe("useDataGridState plugins option", () => {
     rerender();
     expect(result.current.plugins.map((plugin) => plugin.name)).toEqual(["inline", "history"]);
   });
+
+  it("a second grid that gets only the hook's data does not join the hook", () => {
+    let preview: StoreApi<DataGridStoreState> | null = null;
+    function CapturePreview() {
+      preview = useDataGridStoreApi();
+      return null;
+    }
+    function TwoGrids() {
+      const grid = useDataGridState(defaultRows, { getRowId: (r) => r.id });
+      return (
+        <>
+          <DataGrid {...grid} columns={columns} />
+          <DataGrid data={grid.data} columns={columns} readOnly>
+            <CapturePreview />
+          </DataGrid>
+        </>
+      );
+    }
+    render(<TwoGrids />);
+    const state = preview!.getState();
+    expect(state.onDataChange).toBeUndefined();
+    expect(state.plugins.list.map((plugin) => plugin.name)).toEqual([]);
+  });
 });

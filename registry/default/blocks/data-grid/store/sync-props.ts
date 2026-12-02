@@ -349,7 +349,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
         memory.lastPropsFilterState = props.filterState;
         const nextFilterState =
-          props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? s.filterState : withMatchCase(withFilterIds(props.filterState), props.columns, nextCellTypes);
+          props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? s.filterState : withMatchCase(withFilterIds(props.filterState, warnStoreOnce), props.columns, nextCellTypes);
         const nextFilterJoin = props.filterJoin === undefined ? s.filterJoin : props.filterJoin === "or" ? "or" : "and";
         const nextSortMode = resolveSortMode(props);
         const nextSortLocale = resolveSortLocale(props);
@@ -427,8 +427,8 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           }
         }
         const groupsChanged = memory.groupModel !== s.columnGroupModel;
-        const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE));
-        const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group);
+        const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), warnStoreOnce);
+        const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group, warnStoreOnce);
         if (props.page === undefined && nextPage !== 1 && nextPageSize !== null && (!sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds)) {
           nextPage = 1;
           queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));

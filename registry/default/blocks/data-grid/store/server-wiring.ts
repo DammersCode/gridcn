@@ -1,3 +1,7 @@
+import { createWarnOnce } from "../is-dev";
+
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
 type AnyFn = (...args: never[]) => unknown;
 type SaveFn = (change: never, ctx: never) => unknown;
 
@@ -24,10 +28,16 @@ const pluginCache = new WeakMap<
   WeakMap<readonly unknown[], readonly unknown[]>
 >();
 const savesCache = new WeakMap<ServerWiring, WeakMap<SaveFn, SaveFn>>();
+const hookHandlers = new WeakSet<object>();
+const warnOnce = createWarnOnce();
 
-/** Lets `applyServerWiring` find the hook that produced `data`, so a provider prop after the `gridProps` spread joins the hook's handler instead of replacing it. */
+/** Lets `applyServerWiring` find the hook that produced `data`, so a provider prop after the hook's spread joins the hook's handler instead of replacing it. */
 export function registerServerWiring(data: object, wiring: ServerWiring) {
   wirings.set(data, wiring);
+  if (process.env.NODE_ENV !== "production") {
+    const handler = wiring.props["onDataChange"];
+    if (typeof handler === "function") hookHandlers.add(handler);
+  }
 }
 
 function cached<K extends object, V extends object>(
@@ -68,9 +78,20 @@ export function applyServerWiring<T extends object>(props: T): T {
   const data = (props as { data?: unknown }).data;
   const wiring =
     typeof data === "object" && data !== null ? wirings.get(data) : undefined;
-  if (!wiring) return props;
+  if (!wiring) {
+    const handler = (props as { onDataChange?: unknown }).onDataChange;
+    if (process.env.NODE_ENV !== "production" && typeof handler === "function" && hookHandlers.has(handler))
+      warnOnce(
+        "unwired-data",
+        "`data` is not the array that the spread hook returned, so props after the spread replace the hook's handlers and plugins instead of joining them. Pass the hook's `data` unchanged.",
+      );
+    return props;
+  }
   const given = props as Record<string, unknown>;
   const own = wiring.props;
+  // the hook's `data` without any other value of its spread, such as a read-only preview, joins nothing
+  const spread = Object.keys(own).some((key) => key !== "data" && own[key] !== undefined && given[key] === own[key]);
+  if (!spread) return props;
   let next: Record<string, unknown> | null = null;
   const set = (key: string, value: unknown) => {
     if (given[key] === value) return;

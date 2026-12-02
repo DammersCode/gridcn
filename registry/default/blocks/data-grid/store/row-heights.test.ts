@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
-import { bestMs, budget } from "../test/perf-budget.test-helper";
+import { bestMs, budget, pairedMedian } from "../test/perf-budget.test-helper";
 import { BROWSER_HEIGHT_CAP_PX, variableGeometry } from "../virtualization/row-geometry";
 import { createDataGridStore } from "./create-store";
 import { EXPANDED } from "./group-state";
@@ -296,6 +296,23 @@ describe("row geometry at 100k rows", () => {
     const limit = budget({ floor: 0.1, cap: 2, k: 3, reference: plainScanMs });
     annotate(`tick ${ms.toFixed(3)} ms, plain scan ${plainScanMs.toFixed(3)} ms, budget ${limit.toFixed(2)} ms`);
     expect(ms).toBeLessThan(limit);
+  });
+
+  it("toggles a detail row without getRowHeight with no per-row Map read, within 3x a plain geometry build timed next to it", ({ annotate }) => {
+    const grid = makeStore({ detail: detailRows, renderDetail: () => null, defaultData: rows, defaultDetailExpanded: { mode: "collapsed", ids: [`r${ROW_COUNT - 1}`] } });
+    // The same build with free callbacks: coverage instruments it like the store, so the reference tracks that slowdown.
+    const build = () => variableGeometry(ROW_COUNT, () => undefined, 36, { detailOf: () => 0 });
+    const toggle = () => grid.actions().toggleDetail(`r${ROW_COUNT - 2}`);
+    build();
+    const mapGet = vi.spyOn(Map.prototype, "get");
+    toggle();
+    const mapReads = mapGet.mock.calls.length;
+    mapGet.mockRestore();
+    const ratio = pairedMedian(build, toggle, (buildMs, toggleMs) => toggleMs / buildMs, 11);
+    annotate(`toggle / plain geometry build ${ratio.toFixed(2)}, budget 3; ${mapReads} Map reads`);
+    expect(grid.state().rowGeometry.uniform).toBeNull();
+    expect(mapReads).toBeLessThan(100);
+    expect(ratio).toBeLessThan(3);
   });
 
   it("does no geometry work for a write that leaves view and data alone", () => {

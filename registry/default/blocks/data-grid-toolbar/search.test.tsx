@@ -22,6 +22,24 @@ const rows: Row[] = [
 
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100 }] as const);
 
+describe("DataGridSearch width", () => {
+  const mount = (className?: string) =>
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
+        <DataGridSearch className={className} />
+      </DataGridProvider>,
+    ).container.querySelector<HTMLElement>("[data-grid-search]")!;
+
+  it("is 18rem wide by default and takes the width of className", () => {
+    expect(mount().className).toContain("w-72");
+    cleanup();
+    const root = mount("w-full");
+    expect(root.className).toContain("w-full");
+    expect(root.className).not.toContain("w-72");
+    expect(root.firstElementChild!.className).not.toContain("w-72");
+  });
+});
+
 function renderSearch() {
   return render(
     <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>

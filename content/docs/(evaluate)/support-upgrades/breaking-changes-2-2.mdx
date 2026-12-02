@@ -62,6 +62,12 @@ An event belongs to the outer grid only in two cases. Its nearest grid root must
 |---|---|---|---|
 | <span id="expanded-rule" />`ExpandedState` and `expandToDepth` | `mode` is `"collapsed"` or `"expanded"`. `expandToDepth` writes ids, refuses more than 10,000 with `reason: "limit"`, and refuses every server grid | `mode` can also be `"depth"`, with `depth`, or `"rule"`. `expandToDepth(n)` sets `{ mode: "depth", depth: n, ids: [] }`, has no limit, and works on a server grid except for `Infinity` | Give a `switch` on `mode` a case for `"depth"` and `"rule"`. Drop the handling of `reason: "limit"`. Read the open rows from the mode and `ids`, not from `ids` alone. |
 
+## Undo and redo [#undo-redo]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="state-spread-join" />An `onDataChange` or `plugins` prop after the `useDataGridState` spread | Replaces the prop of the hook, so `grid.data` keeps the old rows, or undo stops | Joins the prop of the hook. The hook handler runs first, and the plugins of the hook stay first. | You can drop a call of `grid.onDataChange` from your handler. A handler that held back that call to refuse or confirm a change does not stop the write. Refuse the change in a gate such as `validate` or `processPaste`, or keep the rows in your own `useState` with `useDataGridHistory`. |
+
 ## Default keys [#default-keys]
 
 | Change | 2.1 | 2.2 | What to change |
@@ -91,6 +97,7 @@ Text reads in the column locale, a paste tiles on both axes, and CSV keeps formu
 | <span id="unreadable-text-message" />The `onValidationError` message of a pasted or filled cell that `fromText` refuses | `The text could not be parsed` | `labels.grid.editorTextRejected` | Compare with that label. |
 | <span id="paste-tiling" />A paste into a range that is a whole multiple of the block in height and width | Only one row repeats down | The block repeats down and across | Select one cell to paste the block once. |
 | <span id="csv-formula-guard" />A CSV cell that starts with `'` before formula-like text | Import keeps the `'` | Import drops one `'`. Export also guards LF and full-width leads, and quotes `;` and TAB | Write the `'` twice to keep it in a file from another tool. |
+| <span id="url-state-hidden-columns" />A sort, group column, or filter on a hidden column in a URL of `DataGridUrlState` | The grid drops it when it reads the URL | The grid applies it | To keep a column out of links, set `sortable`, `filterable`, or `groupable` to `false` on it. `hidden` does not exclude it. A shared view file of the saved views add-on still drops specs on a hidden column. |
 
 ## Related
 

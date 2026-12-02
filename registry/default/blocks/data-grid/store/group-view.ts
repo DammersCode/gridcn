@@ -95,7 +95,12 @@ function clientPivotOf(s: GroupingState, warn: (key: string, message: string) =>
     if (process.env.NODE_ENV !== "production") warn("pivot column", `pivot names the column ${JSON.stringify(columnId.slice(0, 64))}, which is unknown, not groupable, or a groupBy column, so the grid ignores the pivot`);
     return undefined;
   }
-  return { columnId, values: pivotValues(s.columns), previous: s.groupLayout?.pivot };
+  const values = pivotValues(s.columns);
+  if (process.env.NODE_ENV !== "production" && values.length === 0) {
+    const functional = s.columns.filter((c) => typeof c.aggregate === "function").map((c) => JSON.stringify(c.id));
+    warn("pivot values", `pivot has no values: a pivot cell needs a built-in aggregate such as "sum", and ${functional.length > 0 ? `${functional.join(", ")} use a function` : "no column sets aggregate"}`);
+  }
+  return { columnId, values, previous: s.groupLayout?.pivot };
 }
 
 /** The values of a client pivot: one per column with a built-in `aggregate`, in column order. A function reducer has no pivot cell. */
