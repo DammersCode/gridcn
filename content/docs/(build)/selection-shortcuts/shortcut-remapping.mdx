@@ -6,7 +6,7 @@ type: feature
 aliases: ["keybindings", "rebind keys", "remap shortcuts", "shortcuts dialog", "hotkey editor", "change keyboard shortcut"]
 ---
 
-The `keymap` prop on `DataGridProvider` changes the key bindings of the grid. The `data-grid-keybindings` add-on renders them. `useDataGridKeybindings` mounts a dialog that lists the effective keymap with your overrides. It leaves out actions that do nothing on this grid, such as Undo without the history add-on, and a row action without its row factory. It lists the other actions even when the grid has no feature behind them. The `commands` prop binds keys to your own functions.
+The `keymap` prop on `DataGridProvider` changes the key bindings of the grid. The `data-grid-keybindings` add-on renders them. `useDataGridKeybindings` mounts a dialog that lists the effective keymap with your overrides. It leaves out add-on actions without their add-on and row actions without a row factory. The `commands` prop binds keys to your own functions.
 
 <ComponentPreview name="data-grid-keybindings-demo" />
 
@@ -110,7 +110,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 
 A binding string is modifiers plus a key, joined with `+`. The modifiers are `mod`, `ctrl`, `shift`, and `alt`. `mod` is <kbd>Cmd</kbd> on macOS, iOS, and iPadOS, and <kbd>Ctrl</kbd> elsewhere. `ctrl` is the physical <kbd>Ctrl</kbd> key on every platform. Use it where the OS reserves <kbd>Cmd</kbd>, as `selectColumn` does with <kbd>Ctrl</kbd>+<kbd>Space</kbd>. The modifiers of the event must equal the modifiers of the binding, so the binding `"a"` does not match <kbd>Shift</kbd>+<kbd>A</kbd>.
 
-The key is a letter, a digit, a function key, a named key such as `ArrowUp` or `Enter`, or a printable character. A punctuation binding without `shift` matches with or without <kbd>Shift</kbd>, so `"?"` and `"mod+/"` work on every layout. On a Cyrillic, Greek, or Hebrew layout, a <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> letter binding such as `"mod+a"` also matches the key at the same physical place as that letter. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#binding-strings) lists the key names and the matching rules. In development, a binding with an unknown modifier or key name warns in the console.
+The key is a letter, a digit, a function key, a named key such as `ArrowUp` or `Enter`, or a printable character. A punctuation binding without `shift` matches with or without <kbd>Shift</kbd>, so `"?"` and `"mod+/"` work on every layout. On a Cyrillic, Greek, or Hebrew layout, `"mod+a"` also matches the physical <kbd>A</kbd> key. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#binding-strings) lists the key names and the matching rules. In development, a binding with an unknown modifier or key name warns in the console.
 
 When two actions share a key combination, the most specific binding wins. On a tie, a `keymap` binding beats a default binding. A `keymap` entry that repeats a default binding counts as the default. Development mode warns once per shared combination that includes a `keymap` binding.
 

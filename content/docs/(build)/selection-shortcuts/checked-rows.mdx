@@ -78,7 +78,7 @@ A check or uncheck reads the checked-row count in the live region. <kbd>Esc</kbd
 | `'until-cleared'` | <kbd>Esc</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd>, a click on a row number, a marker checkbox, the header checkbox, `clearSelection()`, or a row delete changes them. |
 | `'across-filters'` | Same as `'until-cleared'`. A filter or a page change that hides a checked row keeps its check, and the grid checks the row again when it shows again. |
 
-A click outside the grid, or in its empty space, clears the cell range and the column selection but never the checked rows. An outside element that carries the `data-grid-keep-selection` attribute, such as a toolbar button that reads `getSelection()`, keeps the cell range too.
+A click outside the grid, or in its empty space, clears the cell range and the column selection but never the checked rows. An outside element with `data-grid-keep-selection` keeps the cell range.
 
 Set `'until-cleared'` to keep the checks across cell selections.
 
