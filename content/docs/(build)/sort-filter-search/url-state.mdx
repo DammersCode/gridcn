@@ -100,7 +100,7 @@ The characters `[` and `]` are always percent-encoded inside ids and values, so 
 - `spec` lists the synced parts: `"sort"`, `"group"`, `"filter"`, and `"search"`. The default is `["sort", "group"]`, which keeps filter values and search text out of the URL. `group` holds the `groupBy` column ids, such as `?group=region,team`.
 - Writes use `history: "replace"` and add no history entries.
 - Sort and filter writes are immediate. The search input waits for the typing to pause (`inputDebounceMs`) before the store changes.
-- The grid drops a sort, group column, or filter for a removed or hidden column. It also drops one for a column that set `sortable`, `groupable`, or `filterable` to `false`. In development, a warning names each dropped column.
+- The grid drops a sort, group column, or filter for a removed column. It also drops one for a column that set `sortable`, `groupable`, or `filterable` to `false`. In development, a warning names each dropped column.
 
 A hand-edited URL cannot express an unbounded view. [URL state options](/docs/add-options/sort-filter-search/url-state-options#limits) lists every bound. The main ones:
 

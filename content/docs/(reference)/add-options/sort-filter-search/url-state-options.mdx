@@ -118,7 +118,7 @@ A hand-edited URL cannot grow the view state without bound. Every write uses `hi
 - `pageSize`: a value outside `pageSizeOptions` reads as `defaultPageSize`.
 - `page`: An integer from 1 to 1,000,000. Anything else reads as 1.
 
-A sort row for a missing, hidden, or unsortable column drops from the URL state. A group column that is missing, hidden, or `groupable: false` does the same. A filter row for a missing, hidden, or unfilterable column does the same. Ids that match no column drop from the layout.
+A sort row for a missing or unsortable column drops from the URL state. A group column that is missing or `groupable: false` does the same. A filter row for a missing or unfilterable column does the same. A hidden column keeps its sort, group, and filter. Ids that match no column drop from the layout.
 
 ## Server mode
 

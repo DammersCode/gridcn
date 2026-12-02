@@ -295,11 +295,14 @@ describe("DataGridUrlState excluded columns", () => {
     warn.mockRestore();
   });
 
-  it("drops URL sort specs for a sortable:false or hidden column and dev-warns", () => {
+  it("drops URL sort specs for a sortable:false column and dev-warns, and keeps one for a hidden column", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const getState = renderGuarded("?sort=age%3Aasc,id%3Adesc,name%3Aasc");
-    expect(getState().sort).toEqual([{ columnId: "name", direction: "asc" }]);
-    expect(warn.mock.calls.length).toBe(2);
+    expect(getState().sort).toEqual([
+      { columnId: "id", direction: "desc" },
+      { columnId: "name", direction: "asc" },
+    ]);
+    expect(warn.mock.calls.length).toBe(1);
     warn.mockRestore();
   });
 
@@ -322,9 +325,9 @@ describe("DataGridUrlState excluded columns", () => {
     expect(latest!.sort).toEqual([{ columnId: "id", direction: "desc" }]);
   });
 
-  it("drops a URL sort for a column the URL hide part hides", () => {
+  it("keeps a URL sort for a column the URL hide part hides", () => {
     const getState = renderGuarded("?sort=name%3Aasc&hide=name");
-    expect(getState().sort).toEqual([]);
+    expect(getState().sort).toEqual([{ columnId: "name", direction: "asc" }]);
   });
 
   it("keeps a URL sort for a def-hidden column the URL hide part shows", () => {
@@ -332,12 +335,12 @@ describe("DataGridUrlState excluded columns", () => {
     expect(getState().sort).toEqual([{ columnId: "id", direction: "desc" }]);
   });
 
-  it("drops a URL filter for a column the URL hide part hides", () => {
+  it("keeps a URL filter for a column the URL hide part hides", () => {
     const getState = renderGuarded("?filter=name%3Aequals%3AAlice&hide=name");
-    expect(getState().filter).toEqual([]);
+    expect(getState().filter).toEqual([{ filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" }]);
   });
 
-  it("drops URL filter specs for a filterable:false or hidden column", () => {
+  it("drops URL filter specs for a filterable:false column", () => {
     const getState = renderGuarded("?filter=id%3Aequals%3Ar0,name%3Aequals%3AAlice");
     expect(getState().filter).toEqual([
       { filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" },
