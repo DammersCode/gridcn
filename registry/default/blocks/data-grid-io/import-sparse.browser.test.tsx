@@ -41,9 +41,9 @@ async function pickCsv(content: string): Promise<void> {
 describe("import append gate on a sparse data array", () => {
   it("blocks the default append at open when rows are unloaded and no onImport is given", async () => {
     await render(<Grid data={sparseRows()} />);
-    const trigger = page.getByRole("button", { name: "Import" });
-    await expect.element(trigger).toBeDisabled();
-    await expect.element(trigger).toHaveAttribute("title", NOT_AVAILABLE);
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    await expect.element(page.getByRole("alert")).toHaveTextContent(NOT_AVAILABLE);
+    await expect.element(page.getByRole("dialog").getByRole("button", { name: "Import", exact: true })).toBeDisabled();
   });
 
   it("shows no block at open when onImport takes the rows", async () => {
