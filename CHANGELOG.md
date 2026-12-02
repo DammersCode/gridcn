@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Changed the status bar note that names the cell cap: it is a tooltip on the `≈` sign and a screen reader note. Before, it was the `title` of the whole bar, which a screen reader could read as the bar name.
 - Fixed the default `labels.statusBar.hiddenChecked` text: `(+3 hidden)` read as nothing alone to a screen reader. It reads `(plus 3 hidden checked rows)`.
 - The keyboard, keybindings, context menu, status bar, and global shortcuts demos set `aria-label` on their grid, so a copied demo has an accessible name.
 - Fixed the shortcuts dialog: it listed Delete rows with `enableRowDelete={false}` and Move rows without a reorder marker, keys that do nothing there. It leaves them out.
