@@ -56,11 +56,12 @@ An event belongs to the outer grid only in two cases. Its nearest grid root must
 |---|---|---|---|
 | <span id="views-group-gate" />A saved view with `groupBy` | A view groups any grid | A view groups only a grid with `groupBy`, `defaultGroupBy`, or `onGroupByChange` | Pass `defaultGroupBy={[]}` to let views group the grid. A grid that skips the `groupBy` of a view warns once in development. |
 
-## Open groups and tree parents [#expanded-state]
+## Trees and open groups [#expanded-state]
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
 | <span id="expanded-rule" />`ExpandedState` | `mode` is `"collapsed"` or `"expanded"` | `mode` can also be `"depth"`, with `depth`, or `"rule"` | Give a `switch` on `mode` a case for `"depth"` and `"rule"`. Read the open rows from the mode and `ids`, not from `ids` alone. |
+| <span id="selected-rows-tree-mode" />`DataGridSelectedRows`, the value of `useDataGridSelectedRows()` and `getSelectedRows()` | `mode` is `"ids"` or `"allMatching"`, and both modes carry `ids` and `excludedIds` | `mode` can also be `"tree"`, which carries neither | Give a `switch` on `mode` a case for `"tree"`. Test for `"allMatching"` before you read `excludedIds`. Answer `"tree"` with `parseTreeSelection`, or throw. |
 
 ## Undo and redo [#undo-redo]
 

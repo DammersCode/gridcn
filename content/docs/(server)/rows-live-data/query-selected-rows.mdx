@@ -62,6 +62,7 @@ export function useReadSelectedIds() {
 
 - In `ids` mode, the selection holds the rows whose primary key is in `ids`.
 - In `allMatching` mode, it holds the rows that match the filters and the search text of `spec`, minus `excludedIds`. `groupBy` does not change which rows match.
+- The route refuses mode `tree`, which a server tree sends.
 - The route reads only the list of the mode. `rowScope` applies in both modes, so the count, the ids, and the rows stay in the tenant of the call.
 - Each list is one id list test: exact primary-key membership, bound as one parameter. A list of more than 65,535 ids works on PostgreSQL and SQLite.
 - The route compares an id with the key and never validates it. The physical type of the key column parses the id. `choices`, `maxLength`, and `scale` do not apply, and an empty text is a text id.
