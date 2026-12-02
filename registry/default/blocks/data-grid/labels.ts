@@ -10,6 +10,8 @@ import { buildDefaultLabels } from "./label-defaults";
 
 /** Toolbar add-on strings: quick-search, filter menu, columns menu. */
 export type DataGridToolbarLabels = {
+  /** Accessible name of the toolbar frame when it gets no `aria-label`. */
+  toolbarAriaLabel: string;
   searchPlaceholder: string;
   searchAriaLabel: string;
   searchPreviousMatch: string;
