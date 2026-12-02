@@ -47,6 +47,7 @@ The grid posts the spec and the range to the route. `fetchRows` returns the JSON
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import {
   useDataGridServerRows,
 } from "@/components/data-grid-server/data-grid-server";
@@ -64,11 +65,16 @@ export function UsersGrid() {
       const body = JSON.stringify(request);
       const init = { method: "POST", body, signal };
       const response = await fetch("/api/grid", init);
-      if (!response.ok) throw new Error("Request failed");
+      if (!response.ok) throw Error((await response.json()).error);
       return response.json();
     },
   });
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return (
+    <>
+      <DataGrid {...server.gridProps} columns={columns} />
+      <DataGridPaginationBar {...server.pager} />
+    </>
+  );
 }
 ```
 
@@ -85,6 +91,7 @@ import {
   DataGridProvider,
   DataGridRoot,
 } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import {
   DataGridUrlState,
   useDataGridUrlPagination,
@@ -103,6 +110,7 @@ return (
     <DataGridRoot {...server.rootProps} className="h-96">
       <DataGridHeader />
       <DataGridBody />
+      <DataGridPaginationBar {...server.pager} />
     </DataGridRoot>
   </DataGridProvider>
 );
@@ -114,5 +122,6 @@ return (
 
 - [Server rows example](/docs/server-data-examples/server-rows-example): the grid side of this route
 - [Server rows contract](/docs/contracts/server-rows-contract): the request and the answer
+- [Kysely example](/docs/server-data-examples/orm-examples/kysely-example)
 - [Prisma example](/docs/server-data-examples/orm-examples/prisma-example)
 - [Supabase example](/docs/server-data-examples/orm-examples/supabase-example)

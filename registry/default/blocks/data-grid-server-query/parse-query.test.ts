@@ -325,6 +325,11 @@ describe("values and aggregates requests", () => {
     expect(plan.columns.map((entry) => entry.column.id)).toEqual(["qty"]);
     expect(parseQuery({ spec: {} }, { columns: withAggregate, request: "aggregates" }).columns).toHaveLength(1);
   });
+
+  it("rejects a flat filters or searchText body instead of totalling every row", () => {
+    const withAggregate = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, qty: { type: "number", numeric: "int4", aggregate: "sum" } });
+    for (const body of [{ filters: [leaf("qty", "equals", 1)] }, { searchText: "a" }, { spec: null, filters: [] }]) expect(code(() => parseQuery(body, { columns: withAggregate, request: "aggregates" }))).toBe("invalid-request");
+  });
 });
 
 describe("group not", () => {

@@ -277,6 +277,7 @@ function parseValues(input: Raw, ctx: Ctx): ValuesPlan {
 
 function parseAggregates(input: Raw, ctx: Ctx): AggregatesPlan {
   const spec = specOf(input);
+  if ((input["spec"] === undefined || input["spec"] === null) && ("filters" in input || "searchText" in input)) throw new QueryError("invalid-request", ["spec"]);
   // Band totals cover the whole result, so a valid pivot changes nothing here.
   parsePivot(spec, () => parseGroupRequest({}, spec, ctx), ctx);
   const where = parseWhere(spec, ctx);

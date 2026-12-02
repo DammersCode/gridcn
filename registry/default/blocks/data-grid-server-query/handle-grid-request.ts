@@ -1,5 +1,18 @@
 import { QueryError, statusForCode, type QueryErrorCode } from "./errors";
 
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+const warnedRefusals = new Set<string>();
+const MAX_WARNED_REFUSALS = 50;
+
+function warnRefusalOnce(code: string, body: unknown): void {
+  const path = (body as { path?: readonly (string | number)[] } | null)?.path?.join(".") ?? "";
+  const key = `${code} ${path}`;
+  if (warnedRefusals.has(key) || warnedRefusals.size >= MAX_WARNED_REFUSALS) return;
+  warnedRefusals.add(key);
+  console.warn(`gridcn query layer: handleGridRequest answered ${code}${path ? ` at ${path}` : ""}. The client sees the code only; set onError to log the cause.`);
+}
+
 /** What the `onError` of {@link handleGridRequest} receives for an answer other than 200. */
 export type GridRequestErrorContext = { request: Request; error: unknown; status: number; code: QueryErrorCode | "server-error" };
 
@@ -10,7 +23,7 @@ export type HandleGridRequestOptions = {
   /**
    * Called before each answer other than 200, unless the request was aborted: `status` and `code` are the answer's,
    * and `error` is the thrown value (`undefined` for 413). The answer waits for a returned promise and stays the same;
-   * a throw of the hook is logged. Replaces the `console.error` of a 500.
+   * a throw of the hook is logged. Replaces the `console.error` of a 500 and the development warning of a 4xx or 501.
    */
   onError?: ((ctx: GridRequestErrorContext) => void | Promise<void>) | undefined;
 };
@@ -50,7 +63,8 @@ async function readBody(req: Request, maxBytes: number): Promise<string | null> 
 /**
  * Reads the JSON body with a byte cap, runs a query method, and answers JSON. A {@link QueryError} becomes a 4xx with its
  * code and no value; every other error becomes a 500 with no message, and `console.error` logs it on the server unless the
- * request was aborted or `onError` is set. `req.signal` reaches the query.
+ * request was aborted or `onError` is set. A 4xx or 501 prints a `console.warn` once per code and path in a development build, unless `onError` is set.
+ * `req.signal` reaches the query.
  *
  * @example
  * export const POST = (req: Request) => handleGridRequest(req, usersQuery.fetchRows);
@@ -70,6 +84,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
           console.error("gridcn query layer: handleGridRequest onError threw:", hookError);
         }
       } else if (status === 500) console.error("gridcn query layer: handleGridRequest answered 500 server-error:", error);
+      else if (typeof process !== "undefined" && process.env.NODE_ENV !== "production") warnRefusalOnce(code, body);
     }
     return json(status, body);
   };

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import { callIsolated } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { usePagerStashPlugin } from "./pager-stash";
 import { clampPage, DEFAULT_PAGE_SIZES, pageCount } from "./pagination-math";
 import type { DataGridPaginationControls, UseDataGridPaginationServerOptions } from "./use-data-grid-pagination";
@@ -45,7 +46,7 @@ export function useDataGridServerPager(options: UseDataGridServerPagerOptions): 
     const fired = firedRef.current;
     if (fired && fired.page === page && fired.clamped === clamped) return;
     firedRef.current = { page, clamped };
-    onPageChange(clamped);
+    callIsolated("onPageChange threw:", () => onPageChange(clamped));
   }, [page, totalRowCount, pageSize, onPageChange]);
 
   const pager: DataGridPaginationControls = {

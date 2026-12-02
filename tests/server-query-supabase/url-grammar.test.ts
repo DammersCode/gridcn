@@ -272,7 +272,10 @@ describe("PostgREST's max-rows cap", () => {
 
   it("refuses at creation a page and its look-ahead row over `maxRows` without a grid function, naming both remedies", () => {
     const { client } = captureSupabase();
-    expect(() => createSupabaseGridQuery({ client, table: "items", columns })).toThrow(/maxRows.*`rpc`.*maxPageSize/s);
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns, limits: { maxPageSize: 1000 } })).toThrow(/maxRows.*`rpc`.*maxPageSize/s);
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns })).not.toThrow();
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns, maxRows: 1 })).toThrow(/maxRows.*2 or more/);
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns, limits: { maxPageSize: Number.NaN } })).toThrow(/limits\.maxPageSize/);
     expect(() => createSupabaseGridQuery({ client, table: "items", columns, maxRows: 100, limits: { maxPageSize: 100 } })).toThrow(/maxRows/);
     expect(() => createSupabaseGridQuery({ client, table: "items", columns, maxRows: 0, rpc: "items_grid" })).toThrow(/maxRows/);
     expect(() => createSupabaseGridQuery({ client, table: "items", columns, rpc: "items_grid" })).not.toThrow();

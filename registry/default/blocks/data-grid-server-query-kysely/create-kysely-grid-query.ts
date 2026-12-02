@@ -42,6 +42,7 @@ export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext =
 export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string>;
 export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string> {
   const { db, dialect, columns } = options;
+  if (dialect !== "pg" && dialect !== "sqlite") throw new Error('createKyselyGridQuery: `dialect` must be "pg" or "sqlite"');
   const table = options.table.split(".");
   assertCustomOperatorHandlers(columns, options.customOperators);
   const algebra: SqlAlgebra<Fragment> = {
