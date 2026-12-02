@@ -1,5 +1,5 @@
 // Fails when a grid without the tree or detail prop would bundle feature code: a runtime import into a feature from outside it,
-// a feature file in the esbuild graph of the plain grid entry, or that bundle above BUDGET_GZIP_BYTES.
+// a feature file in the statically imported chunks of the plain grid entry, or that bundle above BUDGET_GZIP_BYTES.
 import { readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ const root = resolve(".");
 const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
-// 143.5 KB measured; the headroom of 1,000 B stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
+// about 142 KB measured as first load (the lazy date calendar chunk is not part of it); the headroom of 1,000 B stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
 const BUDGET_GZIP_BYTES = 144.5 * 1024;
 // loaded by a dynamic import, so it is a chunk of its own and not part of the first load the budget measures
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`];
@@ -63,7 +63,7 @@ async function plainGridBundle() {
     logLevel: "silent",
   });
   const { outputs } = result.metafile;
-  const [entryPath, entryOutput] = Object.entries(outputs).find(([, output]) => output.entryPoint);
+  const [entryPath] = Object.entries(outputs).find(([, output]) => output.entryPoint && resolve(root, output.entryPoint) === resolve(root, PLAIN_GRID_ENTRY));
   const firstLoad = new Set([entryPath]);
   for (const path of firstLoad) for (const edge of outputs[path].imports) if (edge.kind === "import-statement" && outputs[edge.path]) firstLoad.add(edge.path);
   const lazySeparate = LAZY_CHUNKS.every((chunk) => [...firstLoad].every((path) => !(chunk in outputs[path].inputs)) && Object.values(outputs).some((output) => chunk in output.inputs));
