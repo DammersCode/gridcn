@@ -23,7 +23,7 @@ export default function DataGridStatusBarDemo(): ReactNode {
   return (
     <div className="flex flex-col gap-2">
       <p className="m-0 text-sm text-muted-foreground">
-        Select a range — Shift+click, a row header, or a column header — and the bar below aggregates the
+        Select a range — Shift+click, drag cells, or click a column header — and the bar below aggregates the
         selection.
       </p>
       <DataGridProvider defaultData={rows} columns={columns}>

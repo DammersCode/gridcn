@@ -12,7 +12,7 @@ This page lists known gaps in accessibility and in the tests. Use the workaround
 
 The grid brings its roles, focus, and live regions. Your page adds these parts:
 
-- Set `aria-label` or `aria-labelledby` on the grid, so the grid has a name. In development, the grid warns once when it has neither prop. A labelled ancestor does not name the grid.
+- Set `aria-label` or `aria-labelledby` on the grid, so the grid has a name. Without both, the grid is named "Data grid", so two grids on one page share a name. In development, the grid warns once when it has neither prop. A labelled ancestor does not name the grid.
 - Wrap the grid in a labeled `<section>` or another landmark. See [Place the grid in a landmark](#landmark).
 - Place that section inside `<main>` or another landmark.
 - Check the colors of your theme with a contrast tool. See [Color contrast](#color-contrast).
