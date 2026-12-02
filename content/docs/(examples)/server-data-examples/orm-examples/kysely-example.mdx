@@ -52,15 +52,21 @@ The client is the one in the [Drizzle example](/docs/server-data-examples/orm-ex
 ```ts title="app/api/orders/save/apply-kysely.ts" fragment="db is your Kysely client"
 import { sql } from "kysely";
 import type { ApplyChange } from "@/components/data-grid-server-query/data-grid-server-query";
-import type { KyselyFragment } from "@/components/data-grid-server-query-kysely/data-grid-server-query-kysely";
+import type {
+  KyselyFragment,
+} from "@/components/data-grid-server-query-kysely/data-grid-server-query-kysely";
 import { db } from "./db";
 
-export const applyOrderWrites: ApplyChange<KyselyFragment, { tenantId: number }> = (change) =>
+type Session = { tenantId: number };
+
+export const applyOrderWrites: ApplyChange<KyselyFragment, Session> = (change) =>
   db.transaction().execute(async (trx) => {
     const updates: number[] = [];
     for (const write of change.updates) {
-      const set = sql.join(Object.entries(write.values).map(([key, value]) => sql`${sql.ref(key)} = ${value}`));
-      const result = await sql`update orders set ${set} where ${write.where}`.execute(trx);
+      const pairs = Object.entries(write.values);
+      const set = sql.join(pairs.map(([k, v]) => sql`${sql.ref(k)} = ${v}`));
+      const update = sql`update orders set ${set} where ${write.where}`;
+      const result = await update.execute(trx);
       updates.push(Number(result.numAffectedRows ?? 0));
     }
     return { updates, deletes: [], moves: [] };
