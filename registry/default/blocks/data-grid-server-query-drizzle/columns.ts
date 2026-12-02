@@ -3,6 +3,7 @@ import { type ColumnMap, type ColumnSpec, defineColumnMap } from "@/registry/def
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
+/** The options of `columnsFromDrizzleTable`. */
 export type ColumnsFromDrizzleTableOptions<Id extends string> = {
   /** The columns the client may see, by the table's property names. Required: no helper maps a whole table. */
   pick: readonly Id[];

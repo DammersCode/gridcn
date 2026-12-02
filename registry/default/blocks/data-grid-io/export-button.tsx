@@ -16,7 +16,7 @@ import type { ExportGridOptions, ExportResult } from "./export-grid";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-type ExportFormat = "xlsx" | "csv";
+export type ExportFormat = "xlsx" | "csv";
 
 /** Props for {@link DataGridExportButton}. */
 export type DataGridExportButtonProps<TData = unknown> = {

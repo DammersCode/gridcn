@@ -52,6 +52,7 @@ export function rowAtViewRow(s: ViewRowsState, viewRow: number): unknown {
   return dataIndex === undefined ? undefined : s.data[dataIndex];
 }
 
+/** What the view shows at `viewRow`: a data row, a group row, or a hole. */
 export function viewEntryAt(s: ViewRowsState, viewRow: number): ViewEntry {
   const entry = s.viewIndex[viewRow];
   if (entry === undefined) return { kind: "hole" };

@@ -1,5 +1,5 @@
 import { reportCallbackErrorOnce, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import type { GroupList, GroupStore } from "./group-lists";
+import type { GroupList, GroupStore, TreeStore } from "./group-lists";
 import { checkTreeShift, clearKeptElsewhere, landTreeAnswer } from "./tree-lists";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -10,7 +10,7 @@ type Warn = (kind: string, message: string) => void;
 export const EMPTY_TREE: ServerTreeLayout = { level: new Int32Array(0), posInSet: new Int32Array(0), setSize: new Int32Array(0), expandable: new Uint8Array(0), expanded: new Uint8Array(0), parentViewRow: new Int32Array(0), childCount: new Int32Array(0), status: [] };
 
 /** Readies a tree list for an answer: clears an open parent that moved in from another list; the failure for rows that shifted twice. */
-export function checkTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: Rows<TData>, start: number): Error | null {
+export function checkTreeAnswer<TData>(store: TreeStore<TData>, list: GroupList<TData>, block: number, rows: Rows<TData>, start: number): Error | null {
   clearKeptElsewhere(store, list, rows, start);
   return checkTreeShift(store, list, block, rows) === "failed" ? new TypeError("fetchRows answered tree rows that shifted twice since the last reload; make the row order of each list total") : null;
 }

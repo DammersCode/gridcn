@@ -31,7 +31,7 @@ export type RowHeightsInternalActions = {
   /** @internal The detail row that `viewRow` can open: its row id, open state, and px; null for a hole, a group row, or a row without a detail row. */
   _detailAt(viewRow: number): DetailAt | null;
   /** @internal Whether a data row can open a detail row by the latest `hasDetail`; false for `undefined`. Cheaper than `_detailAt` for a selector. */
-  _hasDetail(row: unknown): boolean;
+  _hasDetail(s: Pick<DataGridStoreState, "viewIndex" | "data">, viewRow: number): boolean;
 };
 
 const DETAIL_PROPS = ["detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange", "detailHeight", "hasDetail"] as const;
@@ -54,7 +54,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   const read = (row: unknown, index: number): number => {
     let raw: unknown;
     try {
-      raw = fn!(row, index);
+      raw = fn?.(row, index);
     } catch (error) {
       reportCallbackErrorOnce(warnOnce, "getRowHeight", "getRowHeight threw, so the row takes rowHeight:", error);
       return FALLBACK;

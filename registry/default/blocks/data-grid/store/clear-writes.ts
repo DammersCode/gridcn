@@ -34,10 +34,11 @@ export function resolveClearWrites(s: DataGridStoreState, writes: readonly Clear
   for (const write of writes) {
     const column = columns.get(write.columnId);
     const dataRowIndex = dataIndexAt(s, write.viewRowIndex);
-    const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
+    if (dataRowIndex === undefined) continue;
+    const row = s.data[dataRowIndex];
     if (!column || row === undefined) continue;
     const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]);
-    candidates.push({ ...write, validate, row, rowId: s.getRowId(row, dataRowIndex!), warn: column.validationMode === "warn" });
+    candidates.push({ ...write, validate, row, rowId: s.getRowId(row, dataRowIndex), warn: column.validationMode === "warn" });
   }
   return resolveBulkWrites(candidates, s);
 }

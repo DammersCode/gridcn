@@ -113,6 +113,7 @@ export type PresenceStoreState = {
   clearPresenceHighlights(): void;
 };
 
+/** The store that holds the presence state of one grid. */
 export type PresenceStoreApi = StoreApi<PresenceStoreState>;
 
 /** Upper bounds on peer-supplied data; entries past a bound are dropped or truncated. */
@@ -167,8 +168,7 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
 }
 
 /**
- * One store instance per `useDataGridPresence()` call, mirroring core's one-store-per-grid pattern
- * (store.tsx's `createDataGridStore`). `setPresenceHighlights` REPLACES the whole list (snapshot
+ * One store instance per `useDataGridPresence()` call, like the one store per grid of the core. `setPresenceHighlights` REPLACES the whole list (snapshot
  * semantics) and validates/coerces foreign entries on the way in: malformed entries (non-object,
  * missing/malformed `range`) and rowId-native entries without a usable `columnId` (single cell) or
  * `columnIds` string array (range) are DROPPED with a per-instance dev warning instead of painting

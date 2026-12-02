@@ -8,6 +8,7 @@
     "grid-parts",
     "thrown-errors",
     "server",
+    "query-layer",
     "addons",
     "shown-text"
   ]

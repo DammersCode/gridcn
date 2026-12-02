@@ -97,7 +97,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
       node = parentIndex[node]!;
     }
     let level = node === -1 ? 0 : depth[node]! + 1;
-    while (pending.length > 0) depth[pending.pop()!] = level++;
+    for (let member = pending.pop(); member !== undefined; member = pending.pop()) depth[member] = level++;
   }
 
   return { parentIndex, depth, roots, childStart, childList };

@@ -853,7 +853,9 @@ function scanMessageSites(rows) {
   for (const file of dirs.flatMap((d) => walkSources(join(root, d)))) {
     const rel = relative(root, file).split(sep).join("/");
     const lines = readLf(file).split("\n");
-    const isCall = (line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && MESSAGE_CALL.test(line);
+    // In the query layer, `fail(` carries the text of the column map; elsewhere it forwards an error or a label.
+    const call = /\/data-grid-server-query[\w-]*\//.test(rel) ? new RegExp(`${MESSAGE_CALL.source}|\\bfail\\(`) : MESSAGE_CALL;
+    const isCall = (line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && call.test(line);
     lines.forEach((line, i) => {
       if (!isCall(line)) return;
       if (/^\s*(export )?(function|const) /.test(line) && !/throw|console/.test(line)) return;
@@ -863,6 +865,21 @@ function scanMessageSites(rows) {
       const window = lines.slice(i, end).join("\n");
       const covered = rows.some((m) => m.file === rel && window.includes(m.find)) || OMITTED.some((o) => o.file === rel && line.includes(o.line));
       if (!covered) problems.push(`messages: no row or OMITTED entry for ${rel}:${i + 1}: ${line.trim().slice(0, 100)}`);
+    });
+  }
+}
+
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge)\w*): *["'`(]/i;
+const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`];
+
+/** Fails for a default failure label with no row in Text the grid shows. */
+function scanFailureLabels(rows) {
+  for (const file of FAILURE_LABEL_FILES) {
+    const lines = read(file).split("\n");
+    lines.forEach((line, i) => {
+      const key = FAILURE_LABEL.exec(line)?.[1];
+      const window = lines.slice(i, i + 2).join("\n");
+      if (key && !rows.some((m) => m.file === file && window.includes(m.find))) problems.push(`messages: the failure label ${key} (${file}:${i + 1}) has no row in Text the grid shows`);
     });
   }
 }
@@ -897,6 +914,7 @@ const MESSAGE_PAGES = [
   { slug: "grid-parts", title: "Clipboard, layout, and plugin messages", description: "Look up the warnings about the clipboard, the layout, plugins, and column groups, and fix their cause.", sections: ["clipboard-warnings", "layout-warnings", "plugin-warnings", "column-group-warnings"] },
   { slug: "thrown-errors", title: "Thrown errors", description: "Look up the errors that the grid throws, and fix their cause.", sections: ["thrown-errors"] },
   { slug: "server", title: "Server rows messages", description: "Look up the warnings and errors of useDataGridServerRows, and fix their cause.", sections: ["server-warnings"] },
+  { slug: "query-layer", title: "Query layer messages", description: "Look up the errors that the query layer and its database adapters throw on your server, and fix their cause.", sections: ["query-layer"] },
   { slug: "addons", title: "Add-on messages", description: "Look up the warnings of the history, pinned rows, saved views, URL state, presence, comments, import and export, fill, and find and replace add-ons.", sections: ["addon-warnings"] },
   { slug: "shown-text", title: "Shown text", description: "Look up the default text that the grid shows the user after a failure.", sections: ["shown-text"] },
 ];
@@ -940,6 +958,7 @@ function messagePages() {
     rendered.set(section.id, [`## ${section.title} [#${section.id}]`, "", section.intro, "", table(["Message", section.id === "shown-text" ? "When it shows" : "What to do", "Page"], rows)]);
   }
   scanMessageSites(all);
+  scanFailureLabels(MESSAGES.find((s) => s.id === "shown-text").rows);
   for (const o of OMITTED) if (!(sources.get(o.file) ?? read(o.file)).includes(o.line)) problems.push(`messages: OMITTED line "${o.line}" is gone from ${o.file}`);
   const used = new Set(MESSAGE_PAGES.flatMap((p) => p.sections));
   for (const id of rendered.keys()) if (!used.has(id)) problems.push(`messages: section ${id} is on no page of MESSAGE_PAGES`);

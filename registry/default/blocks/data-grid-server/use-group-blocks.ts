@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { COLLAPSED, expandedTest, holeRowId, normalizeExpanded, pivotSorts, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { blockOf, createGroupStore, evictBlock, evictPivotCells, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
+import { blockOf, createGroupStore, evictBlock, evictPivotCells, isTreeStore, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
 import { assertRowIdsNotReserved, readGroupsAnswer } from "./read-groups-answer";
@@ -137,7 +137,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   const requestKey = serverSpecKey(pivot === null ? { ...requestSpec, aggregates: undefined } : requestSpec);
   const engineKey = pages ? `${requestKey}|${pages.pageSize}` : requestKey;
   const aggregateKey = JSON.stringify(spec.aggregates ?? []);
-  const [rawExpanded, setExpanded] = useControlled(options.expanded, () => options.defaultExpanded ?? COLLAPSED, options.onExpandedChange);
+  const [rawExpanded, setExpanded] = useControlled(options.expanded, () => options.defaultExpanded ?? COLLAPSED, options.onExpandedChange, "onExpandedChange");
   const expanded = useMemo(() => (normalizeExpanded(rawExpanded).mode === "collapsed" ? normalizeExpanded(rawExpanded) : COLLAPSED), [rawExpanded]);
   const [seed] = useState(() => (active && isGroupsAnswer(options.initialAnswer) ? { answer: options.initialAnswer, key: engineKey } : null));
   const [view, setView] = useState<ViewState<TData>>(() => {
@@ -210,7 +210,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     };
     const { spec: shownSpec, isOpen, options: { hasChildren = () => false } } = live.current;
     const statusOf = (id: string) => states.get(id);
-    const laid = store.tree ? layoutTreeView(store, { isOpen, statusOf, failureOf: latestFailures(getEngine().failed), hasChildren, openAll: specHoldsParentsOpen(shownSpec), topWindow: pageWindowOf(livePages(store)), onCapped, warn }) : layoutView(store, isOpen, statusOf, pageWindowOf(livePages(store)), { onCapped });
+    const laid = isTreeStore(store) ? layoutTreeView(store, { isOpen, statusOf, failureOf: latestFailures(getEngine().failed), hasChildren, openAll: specHoldsParentsOpen(shownSpec), topWindow: pageWindowOf(livePages(store)), onCapped, warn }) : layoutView(store, isOpen, statusOf, pageWindowOf(livePages(store)), { onCapped });
     const engine = getEngine();
     // Group rows are `undefined`, so a landing that only fills groups keeps the array and the grid sees no data change.
     const shown = engine.view?.data ?? NO_ROWS;
@@ -297,7 +297,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     const { heldEdits } = getEngine();
     const guarded = unionIds(unionIds(unionIds(flight.ids, savedSince(flight.mark)), protectedRows()), heldEdits.size > 0 ? heldEdits : null);
     const count = typeof read.totalRowCount === "number" ? read.totalRowCount : undefined;
-    const shifted = store.tree ? checkTreeAnswer(store, list, flight.block, read.rows, range.start) : null;
+    const shifted = isTreeStore(store) ? checkTreeAnswer(store, list, flight.block, read.rows, range.start) : null;
     if (shifted) return shifted;
     const { displaced } = getEngine();
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);

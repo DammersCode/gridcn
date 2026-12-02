@@ -10,7 +10,7 @@ import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
-import type { DataGridDetailFeature, DataGridTreeFeature } from "./feature-slots";
+import type { DataGridDetailFeature, DataGridTreeFeature, DetailFeature, TreeFeature } from "./feature-slots";
 import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";
@@ -335,8 +335,8 @@ export type DataGridSyncProps<TData = unknown> = {
   onPivotChange?: ((next: PivotSpec) => void) | undefined;
   /** Controlled open groups. A toggle applies at once and emits. Default: every group collapsed. */
   expanded?: ExpandedState | undefined;
-  /** Seeds the open groups once at store creation. */
-  defaultExpanded?: ExpandedState | undefined;
+  /** Seeds the open groups once at store creation. A function runs once on the client after mount. */
+  defaultExpanded?: ExpandedState | (() => ExpandedState | null | undefined) | undefined;
   /** `"server"` shows the group rows of `groupLayout` and never buckets rows. Default: `"server"` when `groupLayout` is set, else `"client"`. The server hook sets it. */
   groupMode?: "client" | "server" | undefined;
   /** The group rows of a server grid, laid out by the server hook. Without it `groupMode="server"` renders ungrouped. */
@@ -363,13 +363,13 @@ export type DataGridSyncProps<TData = unknown> = {
   /** Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
   detailHeight?: number | ((row: TData, dataRowIndex: number) => number) | undefined;
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
-  hasDetail?: ((row: TData) => boolean) | undefined;
+  hasDetail?: ((row: TData, dataRowIndex: number) => boolean) | undefined;
   /** The column whose cells show the detail toggle. Default: the first visible column. */
   detailToggleColumn?: string | undefined;
   /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. An id whose row is not loaded stays and opens with the row. A toggle applies at once and emits. */
   detailExpanded?: ExpandedState | undefined;
-  /** Seeds the open detail rows once at store creation. Default: every detail row closed. */
-  defaultDetailExpanded?: ExpandedState | undefined;
+  /** Seeds the open detail rows once at store creation. A function runs once on the client after mount. Default: every detail row closed. */
+  defaultDetailExpanded?: ExpandedState | (() => ExpandedState | null | undefined) | undefined;
   /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
   onDetailExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /** Renders the content of an open detail row. The detail toggle and the detail rows show only while it is set; without it an open row takes no detail height. A new function re-renders every open detail row. */
@@ -556,7 +556,7 @@ export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-c
 // useDataGridVisibleColumns/useDataGridAllColumns return, so a consumer building custom column UI can
 // call those same fields without a cast either.
 /** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. */
-export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId"> & { getRowId: (row: unknown, index: number) => string };
+export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail"> & { getRowId: (row: unknown, index: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined };
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
@@ -889,11 +889,12 @@ export type DataGridStoreState = Omit<
 /** `DataGridStoreState` with `data` typed as `readonly TData[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
 export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly TData[] };
 
-type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
+export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 
 export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions, RowActionSkipReason } from "./action-types";
 
+/** What a live region announcement reports: the `kind` of a {@link LiveAnnouncement}. */
 export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells";
 
 /** `count` is the moved rows, the checked rows, the view's loaded rows, or the rows a save refused, the rows a blocked history step names, by `kind`; `partial` marks a result count that leaves out unloaded rows, a `rowsChecked` announcement of "all matching" for a result of unknown size (`count` is unused), or a `historyBlocked` step whose rows are not loaded yet (absent: the rows are gone). */

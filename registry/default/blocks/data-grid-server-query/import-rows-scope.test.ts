@@ -51,6 +51,6 @@ describe("the factory's parseImportRows under rowScope", () => {
   });
 
   it("throws without a context", () => {
-    expect(() => (query.parseImportRows as (input: unknown) => unknown)({ rows: [{ id: 1 }] })).toThrow("rowScope is set and the call has no `context`");
+    expect(() => (query.parseImportRows as (input: unknown) => unknown)({ rows: [{ id: 1 }] })).toThrow("rowScope: the call has no `context`");
   });
 });

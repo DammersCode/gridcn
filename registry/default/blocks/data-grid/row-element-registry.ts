@@ -18,10 +18,9 @@ export type RowElementRegistry = {
   gridLine: (viewRowIndex: number) => number;
 };
 
-// Rows churn through unique getRowId keys during a long scroll session (e.g. 100k rows). A detached
-// row keeps its callback: StrictMode detaches and re-attaches the same row, and a fresh callback
-// would give the memoized row a new `rowRef` prop on every render. Detached keys are swept in bulk
-// once enough pile up, so the cache stays bounded without a per-tick scan.
+// A detached row keeps its callback: StrictMode re-attaches the same row, and a new callback gives the
+// memoized row a new `rowRef` on every render. Detached keys are swept in bulk past this count, so a
+// long scroll through unique row ids keeps the cache bounded without a scan per tick.
 const PRUNE_THRESHOLD = 500;
 
 export function createRowElementRegistry(): RowElementRegistry {

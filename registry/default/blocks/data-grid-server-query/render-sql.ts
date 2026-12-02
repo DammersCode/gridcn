@@ -25,6 +25,7 @@ export function sqlCapabilities(dialect: SqlAlgebra<unknown>["dialect"]): Adapte
   };
 }
 
+/** The SQL parts that an adapter gives `createSqlRenderer`: raw text, bound values, joins, and column references, in its dialect. */
 export type SqlAlgebra<S> = {
   dialect: "pg" | "sqlite";
   raw(text: string): S;
@@ -36,6 +37,7 @@ export type SqlAlgebra<S> = {
   native(value: unknown): S;
 };
 
+/** The handler of a custom filter operator: it gets the column and the filter value. */
 export type CustomHandler = (ctx: { column: PlanColumn; value: unknown }) => unknown;
 
 const CMP_SQL = new Map<string, string>([["gt", " > "], ["gte", " >= "], ["lt", " < "], ["lte", " <= "]]);
@@ -48,6 +50,7 @@ const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.to
 /** The CTE that holds the group keys of one pivot page, and its key column. */
 const pivotPage = { name: "gridcn_page", key: "k" } as const;
 
+/** The SQL renderer of an adapter over the algebra `a`; `customHandlers` maps a custom operator id to its handler. */
 export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
   const { raw, param, cat, column: ref } = a;
   const pg = a.dialect === "pg";
@@ -206,7 +209,7 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     if (pg) {
       if (column.storage !== "native") throw new QueryError("unsupported", ["columnId"], 'map the column with storage: "native" to list its set values on PostgreSQL');
       if (/^[+-]/.test(timeZone)) throw new QueryError("unsupported", ["columnId"], "pass an IANA zone, not a fixed offset, as timeZone to list set values of a time column on PostgreSQL");
-      if (!/^[A-Za-z0-9_+\-/:]+$/.test(timeZone)) throw new Error("timeZone holds characters a zone name never has");
+      if (!/^[A-Za-z0-9_+\-/:]+$/.test(timeZone)) throw new Error('gridcn query layer: timeZone holds characters a zone name never has; pass an IANA zone name such as "Europe/Berlin"');
       // The cast reads a `timestamp` column as the day filter does; on `timestamptz` it does nothing.
       return cat(raw("("), col, raw(`::timestamptz AT TIME ZONE '${timeZone}')::date::text`));
     }

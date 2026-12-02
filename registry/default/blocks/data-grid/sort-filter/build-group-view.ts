@@ -31,7 +31,10 @@ export type GroupedView = { viewIndex: number[]; layout: GroupLayout };
 /** Gives the reader of one column: a function from a data index to the raw value. */
 type Source = (columnId: string) => (rowIndex: number) => unknown;
 
-const rawSource = (accessor: CellAccessor): Source => (columnId) => (accessor.getValue ? (rowIndex) => accessor.getValue!(rowIndex, columnId) : (rowIndex) => accessor.getText(rowIndex, columnId));
+const rawSource = (accessor: CellAccessor): Source => {
+  const { getValue } = accessor;
+  return (columnId) => (getValue ? (rowIndex) => getValue(rowIndex, columnId) : (rowIndex) => accessor.getText(rowIndex, columnId));
+};
 
 /** A source that gets each column of `rows` through the accessor once, then answers from a dense array. */
 function denseSource(accessor: CellAccessor, rows: readonly number[]): Source {
@@ -129,7 +132,7 @@ export function flattenGroupTree(tree: GroupTree, expanded: ExpandedState): Grou
       viewIndex.push(-rows.length);
       if (!isOpen(bucket.node.id)) continue;
       if (bucket.groups) visit(bucket.groups);
-      else if (!tree.pivot) for (const row of bucket.leaves!) viewIndex.push(row);
+      else if (!tree.pivot && bucket.leaves) for (const row of bucket.leaves) viewIndex.push(row);
     }
   };
   visit(tree.roots);
@@ -149,7 +152,7 @@ export function leavesOfTree(tree: GroupTree): number[] {
   const visit = (buckets: readonly GroupBucket[]): void => {
     for (const bucket of buckets) {
       if (bucket.groups) visit(bucket.groups);
-      else for (const row of bucket.leaves!) out.push(row);
+      else if (bucket.leaves) for (const row of bucket.leaves) out.push(row);
     }
   };
   visit(tree.roots);
@@ -164,7 +167,7 @@ export function ownersOf(tree: GroupTree): Map<number, GroupBucket> {
   const visit = (buckets: readonly GroupBucket[]): void => {
     for (const bucket of buckets) {
       if (bucket.groups) visit(bucket.groups);
-      else for (const row of bucket.leaves!) owners.set(row, bucket);
+      else if (bucket.leaves) for (const row of bucket.leaves) owners.set(row, bucket);
     }
   };
   visit(tree.roots);
@@ -199,7 +202,7 @@ export function refreshGroupAggregates(tree: GroupTree, touchedRows: readonly nu
     for (const row of touchedRows) for (let bucket = owners.get(row) ?? null; bucket && !stale.has(bucket); bucket = bucket.parent) stale.add(bucket);
   }
   const replaced = new Map<string, GroupNode>();
-  const leavesOf = (bucket: GroupBucket): number[] => (bucket.leaves ? bucket.leaves : bucket.groups!.flatMap(leavesOf));
+  const leavesOf = (bucket: GroupBucket): number[] => bucket.leaves ?? bucket.groups?.flatMap(leavesOf) ?? [];
   for (const bucket of stale) {
     bucket.node = { ...bucket.node, aggregates: aggregatesOf(leavesOf(bucket), input, source) };
     replaced.set(bucket.node.id, bucket.node);

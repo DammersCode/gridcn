@@ -1,6 +1,8 @@
 import { type ColumnMap, type PlanColumn, isBuiltInOperatorId, isTextual, mapOf } from "./column-map";
 import type { AdapterCapabilities } from "./create-grid-query";
+import { ORDERING, TEXT_ONLY } from "./describe-filter-operators";
 import { QueryError } from "./errors";
+import { isRecord } from "./safe-text";
 import { type QueryLimits, type ResolvedLimits, resolveLimits } from "./limits";
 import {
   type Decimal,
@@ -28,6 +30,7 @@ import { type AggregatesPlan, FALSE, type GroupsPlan, type Operand, type OrderTe
 /** How often a rows request also counts the result: the first scroll block (default), every request, or never. */
 export type RowCountMode = "firstBlock" | "always" | "none";
 
+/** The options of `parseQuery`. */
 export type ParseQueryOptions<R extends QueryRequestKind> = {
   columns: ColumnMap;
   request: R;
@@ -52,7 +55,6 @@ type Ctx = { map: ReturnType<typeof mapOf>; limits: ResolvedLimits; timeZone: st
 type Path = readonly (string | number)[];
 type Raw = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
 const encoder = new TextEncoder();
 
 function charge(ctx: Ctx, text: string, path: Path, max = ctx.limits.maxValueLength): void {
@@ -437,8 +439,6 @@ function parseCustom(column: PlanColumn, id: string, value: unknown, path: Path,
 }
 
 const blank = (column: PlanColumn, negate: boolean): Predicate => leaf(column, { k: "blank", negate });
-const TEXT_ONLY = new Set(["contains", "notContains", "startsWith", "endsWith"]);
-const ORDERING = new Set(["gt", "gte", "lt", "lte", "isBetween"]);
 
 function compile(column: PlanColumn, op: string, shaped: Shaped, path: Path, ctx: Ctx): Predicate {
   const { text, pair, list } = shaped;

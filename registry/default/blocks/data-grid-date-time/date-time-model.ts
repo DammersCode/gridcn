@@ -3,6 +3,7 @@ import { instantOfWall, pad, startOfDay, wallMs, wallPartsOf, type WallTime } fr
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
+/** The labels of the `dateTime` cell type. */
 export type DateTimeLabels = {
   /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
   placeholder: string;
@@ -10,6 +11,7 @@ export type DateTimeLabels = {
   invalid: string;
 };
 
+/** Column `options` of the `dateTime` cell type. */
 export type DateTimeOptions = {
   /** IANA zone or fixed offset the cell shows and reads wall time in. Default `"UTC"`, the default of the `data-grid-server-query` `timeZone`, so the server and the browser read a day the same way. */
   timeZone?: string | undefined;

@@ -5,3 +5,4 @@ export { DataGridSearch, type DataGridSearchProps } from "./search";
 export { DataGridFilterMenu, type DataGridFilterMenuProps } from "./filter-menu";
 export { DataGridColumnsMenu, type DataGridColumnsMenuProps } from "./columns-menu";
 export { DataGridHeaderFilter, type DataGridHeaderFilterProps } from "./header-filter";
+export type { SetFilterOperatorChoice } from "./apply-set-filter";

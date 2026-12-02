@@ -49,6 +49,7 @@ export type QueryLimits = {
   maxCursorBytes?: number | undefined;
 };
 
+/** The default of each query limit. */
 export const DEFAULT_LIMITS = {
   maxFilterNodes: 128,
   maxFilterLeaves: 64,
@@ -77,8 +78,10 @@ export const DEFAULT_LIMITS = {
 
 type ResolvedQueryLimits = { [K in keyof QueryLimits]-?: Exclude<QueryLimits[K], undefined> };
 
+/** Every query limit with a value, as `resolveLimits` returns them. */
 export type ResolvedLimits = Readonly<ResolvedQueryLimits>;
 
+/** Every query limit: a valid entry of `limits`, else the default. `maxPivotColumns` never exceeds its default. */
 export function resolveLimits(limits: QueryLimits | undefined): ResolvedLimits {
   const resolved: ResolvedQueryLimits = { ...DEFAULT_LIMITS };
   if (limits) {

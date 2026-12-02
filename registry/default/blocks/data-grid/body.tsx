@@ -55,12 +55,12 @@ function unpinnedWindowRange(
   return Number.isFinite(min) ? { start: min, end: max + 1 } : { start: 0, end: 0 };
 }
 
-let warnedRowCountMismatch = false;
+const warnedRowCountMismatch = /* @__PURE__ */ new WeakSet<object>();
 
-/** Dev-only: warn once when the rendered row set is not exactly the virtualized range plus the off-window active row. */
-function warnRowCountMismatch(indicesLength: number, expected: number, start: number, end: number, activeRowOffWindow: boolean): void {
-  if (indicesLength === expected || warnedRowCountMismatch) return;
-  warnedRowCountMismatch = true;
+/** Dev-only: warn once per grid when the rendered row set is not exactly the virtualized range plus the off-window active row. */
+function warnRowCountMismatch(grid: object, indicesLength: number, expected: number, start: number, end: number, activeRowOffWindow: boolean): void {
+  if (indicesLength === expected || warnedRowCountMismatch.has(grid)) return;
+  warnedRowCountMismatch.add(grid);
   console.warn(
     `[data-grid] rendered row count (${indicesLength}) does not match the expected window size (${expected}) — start=${start} end=${end} activeRowOffWindow=${activeRowOffWindow}.`,
   );
@@ -93,7 +93,7 @@ function warnHeightLimit(rowCount: number, rowHeight: number): void {
 function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowIndex: number, ariaRowIndexOffset: number): void {
   const detail = geometry?.detailOf(viewRowIndex) ?? 0;
   // An explicit height, not a bottom margin: a parked row with a margin collapses to 0 px.
-  const height = detail > 0 ? `${geometry!.heightOf(viewRowIndex) - detail}px` : "";
+  const height = geometry && detail > 0 ? `${geometry.heightOf(viewRowIndex) - detail}px` : "";
   if (el.style.height !== height) {
     el.style.height = height;
     el.style.alignSelf = height && "start";
@@ -233,10 +233,10 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     // silently drops or duplicates rows.
     if (process.env.NODE_ENV !== "production") {
       const expected = end - start + (activeRowOffWindow ? 1 : 0) + (detailRowOffWindow ? 1 : 0);
-      warnRowCountMismatch(indices.length, expected, start, end, activeRowOffWindow);
+      warnRowCountMismatch(storeApi, indices.length, expected, start, end, activeRowOffWindow);
     }
     return indices;
-  }, [start, end, activeCell, rowCount, focusedDetailRow]);
+  }, [start, end, activeCell, rowCount, focusedDetailRow, storeApi]);
 
   // Rows are memoized by getRowId, not viewRowIndex, so sort/filter/insert/delete reuses the right DOM row.
   const rowIds = useDataGridRowIds(viewRowIndices);
@@ -433,17 +433,17 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
             />
-            {detailHeight > 0 && DetailRow && (
+            {detailHeight > 0 && DetailRow && rowId !== undefined && variableGeometry && renderDetail && (
               <DetailRow
                 viewRowIndex={viewRowIndex}
-                rowId={rowId!}
+                rowId={rowId}
                 gridLine={gridLine(viewRowIndex)}
                 height={detailHeight}
-                belowDataHeight={viewRowIndex - gridOrigin + 1 > lastGridLine ? variableGeometry!.heightOf(viewRowIndex) - detailHeight : undefined}
+                belowDataHeight={viewRowIndex - gridOrigin + 1 > lastGridLine ? variableGeometry.heightOf(viewRowIndex) - detailHeight : undefined}
                 level={position?.level === undefined ? undefined : position.level + 1}
-                ariaRowIndex={variableGeometry!.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
+                ariaRowIndex={variableGeometry.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
                 colSpan={layout.pins.length}
-                renderDetail={renderDetail!}
+                renderDetail={renderDetail}
                 onFocusWithin={onDetailFocusWithin}
               />
             )}

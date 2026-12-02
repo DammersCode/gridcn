@@ -41,12 +41,12 @@ export type LookupLabels = {
 /** Column `options` of the `lookup` cell type. `TData` is the row type of the grid; it types `request.row`. */
 export type LookupOptions<TData = unknown> = {
   /** Resolves the options that match `query`. The labels it lists, and the labels the cells show, paste back to their keys. */
-  fetchOptions: (request: LookupFetchRequest<TData>) => Promise<readonly LookupOption[]>;
+  fetchOptions: (request: LookupFetchRequest<TData>) => readonly LookupOption[] | PromiseLike<readonly LookupOption[]>;
   /**
    * Resolves pasted labels that no option listed, cell showed, or copy wrote yet: answer the options that match `labels` (exact label, case-insensitive; or key).
    * A paste calls it once with the distinct unknown labels, held as the `resolveTexts` gate. Labels it does not answer follow `unresolvedPaste`.
    */
-  resolveLabels?: ((request: LookupResolveRequest) => Promise<readonly LookupOption[]>) | undefined;
+  resolveLabels?: ((request: LookupResolveRequest) => readonly LookupOption[] | PromiseLike<readonly LookupOption[]>) | undefined;
   /** Wait after the last keystroke before a request starts. Default: the grid's `inputDebounceMs`. */
   debounceMs?: number | undefined;
   /** Fewest typed characters that start a request. Default `0`: the default list loads on open. */

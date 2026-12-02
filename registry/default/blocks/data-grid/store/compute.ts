@@ -23,7 +23,7 @@ import {
   type CellAccessor,
   type SearchMatch,
 } from "../sort-filter";
-import { withRootJoin } from "../sort-filter/filter-tree";
+import { forEachFilterSpec, withRootJoin } from "../sort-filter/filter-tree";
 import { withSortLocale } from "../sort-filter/sort-collator";
 import { getCellValue } from "../columns/column-helpers";
 import { reportOnce } from "./write-ack";
@@ -489,6 +489,8 @@ export function windowView(full: number[], window: ViewWindow, prev?: readonly n
  */
 export const INCREMENTAL_VIEW_ASSERT_RATE = 0.05;
 
+const reportedDivergence = new WeakSet<object>();
+
 /**
  * Maintains `prevViewIndex` across a value patch that touched `touchedRows` (data indices) without
  * re-sorting every row: each touched row is pulled out, re-tested for filter membership, and
@@ -516,9 +518,13 @@ export function incrementalViewIndex(
   if (process.env.NODE_ENV !== "production" && Math.random() < INCREMENTAL_VIEW_ASSERT_RATE) {
     const reference = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, opts));
     if (!sameElements(result.viewIndex, reference)) {
-      console.error(
-        "[data-grid] incremental view index diverged from the full rebuild; using the rebuild. Please report this with the sort/filter state.",
-      );
+      const scope = errorScope ?? allColumns;
+      if (!reportedDivergence.has(scope)) {
+        reportedDivergence.add(scope);
+        const filterIds: string[] = [];
+        forEachFilterSpec(filterState, (spec) => filterIds.push(spec.columnId));
+        console.error(`[data-grid] incremental view index diverged from the full rebuild; using the rebuild. Report this as a gridcn bug with the column ids of the sorts ${JSON.stringify(sortState.map((sort) => sort.columnId))} and filters ${JSON.stringify(filterIds)}.`);
+      }
       return reference;
     }
   }

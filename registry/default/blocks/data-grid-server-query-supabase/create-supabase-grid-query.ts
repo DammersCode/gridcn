@@ -1,6 +1,6 @@
 import {
   type AdapterCapabilities,
-  type AggregateReducer,
+  type ServerAggregateReducer,
   type ColumnMap,
   type GridQuery,
   QueryError,
@@ -19,6 +19,7 @@ export type SupabaseClientLike = { from: Method; rpc: Method };
 /** The order of a plan as `.order(column, { ascending, nullsFirst })` calls take it. */
 export type SupabaseOrder = { column: string; ascending: boolean; nullsFirst: false }[];
 
+/** The options of `createSupabaseGridQuery`. */
 export type SupabaseGridQueryOptions<TContext = never> = {
   client: SupabaseClientLike;
   /** The table or view PostgREST exposes. */
@@ -60,7 +61,7 @@ export type GridFunctionPlan =
   /** The first `limit` keys of `level` in key order, each with the count of all keys as `total`; `values` generated columns per key. */
   | { kind: "pivotKeys"; where: Filter; level: GridFunctionKey; desc: boolean; limit: number; values: number }
   | { kind: "groupCount"; where: Filter; level: GridFunctionKey };
-type GridFunctionAggregate = { c: string; reducer: AggregateReducer; blank: boolean };
+type GridFunctionAggregate = { c: string; reducer: ServerAggregateReducer; blank: boolean };
 type GridFunctionKey = { c: string; blank: boolean };
 
 type Result = { data: unknown; error: { message?: unknown } | null; count?: number | null | undefined; status?: number | undefined };
@@ -78,6 +79,7 @@ type Row = Record<string, unknown>;
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const DEFAULT_MAX_URL_LENGTH = 8000;
+const RPC_FIX = "set `rpc` to the table's grid function";
 const DEFAULT_MAX_ROWS = 1000;
 
 const get = (row: unknown, key: string): unknown => (typeof row === "object" && row !== null && Object.hasOwn(row, key) ? (row as Row)[key] : null);
@@ -158,18 +160,18 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
   const withSignal = <B extends { abortSignal(signal: AbortSignal): unknown }>(builder: B, signal: AbortSignal | undefined): PromiseLike<Result> =>
     (signal ? builder.abortSignal(signal) : builder) as PromiseLike<Result>;
   const callFunction = async (plan: GridFunctionPlan, signal: AbortSignal | undefined, path: readonly (string | number)[]): Promise<unknown> => {
-    if (rpc === undefined) throw new QueryError("unsupported", path);
+    if (rpc === undefined) throw new QueryError("unsupported", path, RPC_FIX);
     return (await read(withSignal(client.rpc(rpc, { plan }), signal))).data;
   };
   const filtered = (builder: Builder, filter: Filter): Builder => (filter === true ? builder : builder.or(treeText(filter, anchor)));
   /** Sends the builder when its URL and its row `limit` fit, else the same plan to the grid function. */
   const send = async (builder: Builder, signal: AbortSignal | undefined, plan: () => GridFunctionPlan, limit = 0): Promise<{ rest: Result } | { data: unknown }> => {
     if (urlLength(builder) <= maxUrlLength && limit <= maxRows) return { rest: await read(withSignal(builder, signal)) };
-    if (rpc === undefined) throw new QueryError("limit-exceeded", []);
+    if (rpc === undefined) throw new QueryError("limit-exceeded", [], `the request is longer than maxUrlLength or asks more rows than maxRows; ${RPC_FIX}`);
     return { data: await callFunction(plan(), signal, []) };
   };
   const key = (column: PlanColumn): GridFunctionKey => ({ c: column.field, blank: isTextual(column) });
-  const aggregatesOf = (list: readonly { column: PlanColumn; reducer: AggregateReducer }[]): GridFunctionAggregate[] =>
+  const aggregatesOf = (list: readonly { column: PlanColumn; reducer: ServerAggregateReducer }[]): GridFunctionAggregate[] =>
     list.map(({ column, reducer }) => ({ c: column.field, reducer, blank: blankText(column) }));
   const byIndex = (list: readonly { column: PlanColumn }[], values: unknown): Row => Object.fromEntries(list.map(({ column }, index) => [column.id, rowsOf(values)[index] ?? null]));
 
@@ -221,7 +223,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
       },
       selectValues: async (plan, { limit, signal }) => {
         const { column } = plan;
-        if (column.time && (column.storage !== "native" || /^[+-]/.test(timeZone))) throw new QueryError("unsupported", ["columnId"]);
+        if (column.time && (column.storage !== "native" || /^[+-]/.test(timeZone))) throw new QueryError("unsupported", ["columnId"], 'map the column with storage: "native", and pass an IANA zone, not a fixed offset, as timeZone to list set values of a time column');
         const form = column.time ? "day" : !isTextual(column) ? "plain" : column.caseSensitive ? "text" : "folded";
         const pattern = plan.query === "" ? null : likePattern("contains", plan.query, "\\");
         const data = await callFunction({ kind: "values", where: renderFilter(plan.where), c: column.field, form, zone: timeZone, pattern, limit }, signal, ["columnId"]);

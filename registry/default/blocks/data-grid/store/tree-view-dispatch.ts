@@ -108,7 +108,8 @@ export function treeLeavesOf(full: readonly number[]): readonly number[] | null 
 
 /** Turns hit rows of {@link treeLeavesOf} `full` into rows of `full`; a hit under a closed parent gets row -1. */
 export function treeHitsToView(matches: SearchMatch[], full: readonly number[]): void {
-  const leaves = treeLeavesOf(full)!;
+  const leaves = treeLeavesOf(full);
+  if (!leaves) return;
   // `full` is `leaves` without the rows under closed parents, in the same order.
   let viewRow = 0;
   let leaf = 0;

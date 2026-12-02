@@ -362,7 +362,7 @@ describe("validateChange", () => {
   });
 
   it("needs context when rowScope is set", () => {
-    expect(() => (scopedQuery.validateChange as (input: unknown) => unknown)({ ops: [] })).toThrow("rowScope is set");
+    expect(() => (scopedQuery.validateChange as (input: unknown) => unknown)({ ops: [] })).toThrow("rowScope: the call has no `context`");
   });
 
   it("returns refusals that assign to SaveRejection", () => {

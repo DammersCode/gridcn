@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DataGridDetailFeature, type DataGridTreeFeature, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
-import { emitGridError, type ExpandedState, type LiveAnnouncementKind, type useDataGridAnnounce } from "./data-grid-sdk";
+import { emitGridError, type ExpandedState, type LiveAnnouncementKind, type ResolvedPlugins, type useDataGridAnnounce } from "./data-grid-sdk";
 import type { DataGridStoreState } from "./store";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
@@ -37,6 +37,7 @@ export function detailRowsRejectMisuse() {
   DataGrid({ data: rows, columns, detail: detailRows, renderDetail: (ctx: { row: { other: number } }) => ctx.row.other });
   // @ts-expect-error hasDetail reads a Row
   DataGrid({ data: rows, columns, hasDetail: (row: { other: number }) => row.other > 0, detail: detailRows, renderDetail: () => null });
+  DataGrid({ data: rows, columns, hasDetail: (row, dataRowIndex) => row.lines > dataRowIndex, defaultDetailExpanded: () => ({ mode: "collapsed", ids: [] }), defaultExpanded: () => null, detail: detailRows, renderDetail: () => null });
   // @ts-expect-error detailHeight returns a number
   DataGrid({ data: rows, columns, detailHeight: (row) => row.name, detail: detailRows, renderDetail: () => null });
 }
@@ -103,10 +104,24 @@ export function featureTypesHaveNames(api: DataGridApi<Row>) {
   const tree: DataGridTreeFeature = treeData;
   const detail: DataGridDetailFeature = detailRows;
   DataGrid({ data: rows, columns, tree, detail });
+  // @ts-expect-error the feature types are opaque, so no engine member is public
+  void treeData.computeTreeView;
+  // @ts-expect-error the feature types are opaque, so no engine member is public
+  void detailRows.Row;
+  // @ts-expect-error a detail feature is no tree feature
+  DataGrid({ data: rows, columns, tree: detailRows });
+  // @ts-expect-error an object literal is no tree feature
+  DataGrid({ data: rows, columns, tree: {} });
   // @ts-expect-error the plugin read state hides the tree engine
   void api.store.getState().tree;
   // @ts-expect-error the plugin read state hides the detail engine
   void api.store.getState().detail;
+  // @ts-expect-error the plugin read state hides the gesture slots
+  void api.store.getState().rowRangeGesture;
+  // @ts-expect-error the plugin read state hides the controlled flags
+  void api.store.getState().sortControlled;
+  api.store.getState().plugins satisfies ResolvedPlugins;
+  api.store.getState().onExpandedChange satisfies ((next: ExpandedState) => void) | undefined;
 }
 
 export function errorChannelTypes(api: DataGridApi<Row>) {

@@ -69,7 +69,7 @@ export function OrdersGrid() {
           }}
         />
       </DataGridToolbar>
-      <DataGridRoot {...server.rootProps}>
+      <DataGridRoot aria-label="Orders" {...server.rootProps}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -82,7 +82,7 @@ export function OrdersGrid() {
 
 The dialog stays pending until `onImport` settles. If it rejects, the dialog stays open and the user can retry. `signal` aborts when the user clicks Cancel or the dialog closes. A late answer after that changes nothing. When the build cleared cells, the dialog stays open after `onImport` resolves. `ctx.rejected` and `ctx.flagged` list the cells to report to the user.
 
-The server decides where the new rows sit under the current sort. `server.refresh()` reads the new `totalRowCount` and the rows in view. Rows keep the ids that `createRow` gave them. If your server assigns ids, read them from the refreshed rows.
+The server decides where the new rows sit under the current sort. `server.refresh()` reads the new `totalRowCount` and the rows in view. The ids that `createRow` gave the rows reach your server. `query.parseImportRows` of the query layer drops the primary key that the client sent, so the database assigns the ids. Read them from the refreshed rows.
 
 ## Related
 

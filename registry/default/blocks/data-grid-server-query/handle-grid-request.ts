@@ -3,6 +3,7 @@ import { QueryError, statusForCode, type QueryErrorCode } from "./errors";
 /** What the `onError` of {@link handleGridRequest} receives for an answer other than 200. */
 export type GridRequestErrorContext = { request: Request; error: unknown; status: number; code: QueryErrorCode | "server-error" };
 
+/** The options of `handleGridRequest`. */
 export type HandleGridRequestOptions = {
   /** Most body bytes read before `JSON.parse`. Default: the `maxBodyBytes` of `run` (about 8.1 MiB for `selection`, 8 MiB for `save`), else 524288. */
   maxBodyBytes?: number | undefined;

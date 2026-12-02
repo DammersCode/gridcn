@@ -38,6 +38,7 @@ const getRowHeight = (task: Task) => (task.note ? 76 : 36);
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
     <DataGrid
+      aria-label="Tasks"
       className="h-150"
       defaultData={tasks}
       columns={columns}

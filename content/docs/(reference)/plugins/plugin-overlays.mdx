@@ -59,7 +59,7 @@ For custom painting, read the `ctx` values. Give every element you paint `pointe
 - `colCount` is the number of visible columns. It counts real column indexes, not the scrolled column window.
 - `colOffset` is the offset to add to the `x` of every rectangle. When a row marker column takes the first track, it is `2`. Otherwise it is `1`.
 - `pinTrack` holds the pin and track data per column. The grid always passes it. With a pinned column, `hasAnyPin(pinTrack)` from `@/components/data-grid/data-grid-sdk` returns `true`.
-- `selectionPointer` names the input that wrote the current selection: `"touch"`, `"mouse"`, `"pen"`, or `"keyboard"`. A touch selection shows handles at the range corners.
+- `selectionPointer`, a `SelectionPointer`, names the input that wrote the current selection: `"touch"`, `"mouse"`, `"pen"`, or `"keyboard"`. A touch selection shows handles at the range corners.
 - `clampRectToWindow(rect, rowStart, rowEnd, colCount)` clamps a rectangle to the row range and to the columns. It returns `null` for a rectangle outside the range.
 - `splitRectByPinZones(rect, pinTrack)` splits a rectangle into up to three segments: the start zone, the unpinned zone, and the end zone. Each segment is `{ rect, pin, pinStyle }`. `pin` and `pinStyle` are unset in the unpinned zone.
 

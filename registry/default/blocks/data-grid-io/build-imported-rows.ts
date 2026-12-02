@@ -58,8 +58,7 @@ export type BuildImportedRowsOptions<TData> = {
   /** Data rows only (header row, if any, already excluded by the caller). */
   dataRows: readonly string[][];
   mapping: readonly ImportColumnMapping[];
-  // ColumnDef's 3rd param (TValidate) erases to `any`, not `unknown` — see data-grid/store.tsx's
-  // AnyColumnDef doc: validate's function-or-schema union can't stay bivariant as a plain property.
+  // `any`, not `unknown`: the function-or-schema union of `validate` stays bivariant only as `any`.
   columns: readonly ColumnDef<TData, unknown, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
   cellTypes: Record<string, CellType<TData, unknown, unknown>>;
   /** Builds a fresh row for import row `index`; required — the dialog never writes to the grid store directly. A promise makes the build a Promise; a rejection rejects it. `ctx.signal` is `options.signal`. */
@@ -305,7 +304,7 @@ function buildCellsForRange<TData>(
       // as never: validate is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText
-        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, processCellFromText, () => signal.aborted)
+        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, { scope: processCellFromText, aborted: () => signal.aborted })
         : safeFromText(cellType, parseText, options, columnValidate);
       items.push({ validate: parsed.validate as never, value: parsed.value, row: rows[rowIndex] });
       cells.push({ rowIndex, importColumnIndex, column, cellType, warn: column.validationMode === "warn" });

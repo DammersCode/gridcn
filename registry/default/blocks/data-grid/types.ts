@@ -187,6 +187,7 @@ export type DataChange<TData> = {
   serverRowIds?: readonly string[] | undefined;
 };
 
+/** The props of the `Cell` of a cell type and of a column's `renderCell`. */
 export type CellRenderProps<TData, TValue, TOptions = unknown> = {
   /** The resolved cell value (through the column's `accessorKey`/`accessorFn`). */
   value: TValue;
@@ -490,6 +491,7 @@ export type DensityMode = "compact" | "default" | "comfortable";
  */
 export type HeaderClickBehavior = "select" | "sort" | "none";
 
+/** One sort: the column and its direction. */
 export type SortSpec = { columnId: string; direction: "asc" | "desc" };
 
 export type {

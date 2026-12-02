@@ -13,11 +13,20 @@ import type { DataGridStoreState, InternalSyncProps } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** The value of the `tree` prop: `treeData` from `tree-data.ts`. */
-export type DataGridTreeFeature = TreeViewFeature & { Lead: (props: DataGridTreeLeadProps) => ReactNode };
+declare const treeFeature: unique symbol;
+declare const detailFeature: unique symbol;
 
-/** The value of the `detail` prop: `detailRows` from `detail-rows.ts`. */
-export type DataGridDetailFeature = {
+/** The value of the `tree` prop: `treeData` from `tree-data.ts`. Opaque: only the grid reads its members. */
+export type DataGridTreeFeature = { readonly [treeFeature]: true };
+
+/** The value of the `detail` prop: `detailRows` from `detail-rows.ts`. Opaque: only the grid reads its members. */
+export type DataGridDetailFeature = { readonly [detailFeature]: true };
+
+/** What the grid reads from {@link DataGridTreeFeature}. */
+export type TreeFeature = TreeViewFeature & { Lead: (props: DataGridTreeLeadProps) => ReactNode };
+
+/** What the grid reads from {@link DataGridDetailFeature}. */
+export type DetailFeature = {
   createDetailRows: typeof createDetailRows;
   requestDetailFocus: typeof requestDetailFocus;
   Row: ComponentType<DataGridDetailRowProps>;

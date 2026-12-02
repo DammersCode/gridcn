@@ -27,6 +27,7 @@ type Method = (...args: never[]) => unknown;
 /** The model delegate of a generated Prisma client, such as `prisma.user`, typed by shape so the adapter imports no client. */
 export type PrismaModelDelegate = { findMany: Method; count: Method; groupBy: Method; aggregate: Method };
 
+/** The options of `createPrismaGridQuery`. */
 export type PrismaGridQueryOptions<TContext = never> = {
   /** The model delegate of the table, such as `prisma.user`. */
   model: PrismaModelDelegate;
@@ -280,7 +281,7 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
     const cells = new Map<string, unknown[]>();
     const put = (groupId: string, index: number | undefined, found: unknown): void => {
       // Every bucket passed a kept key's exact test, so a miss is a key form drift that would drop the cell silently.
-      if (index === undefined) throw new Error("gridcn query layer: a Prisma pivot bucket matched no kept key");
+      if (index === undefined) throw new Error("gridcn query layer: a Prisma pivot bucket matched no kept key; report this as a gridcn bug");
       const row = cells.get(groupId) ?? new Array<unknown>(width).fill(null);
       cells.set(groupId, row);
       aggregates.forEach(({ column: value, reducer }, a) => {

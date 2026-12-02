@@ -34,7 +34,7 @@ Each of the six row actions returns `{ ok: true }` once it ran or an async gate 
 
 A call with `source: "stream"` returns `{ ok: true }` when no id matched, because a server push can repeat a delete.
 
-`onRowActionSkipped({ action, reason, count })` fires for every skip of `insertRows`, `duplicateRows`, `deleteRows`, or `moveRows`. A shortcut, a drag, a menu item, or a call can start the action. One handler shows a message for all four.
+`onRowActionSkipped({ action, reason, count })` fires for every skip of `insertRows`, `duplicateRows`, `deleteRows`, or `moveRows`, the `RowActionName` union. A shortcut, a drag, a menu item, or a call can start the action. One handler shows a message for all four.
 
 `count` holds the number of unloaded rows that a delete skipped.
 

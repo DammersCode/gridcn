@@ -6,7 +6,7 @@ import { buildTreeIndex, type TreeIndex } from "../store/tree-index";
 import type { AnyColumnDef } from "../store/types";
 import type { CellType, FilterSpec, SortSpec } from "../types";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
-import { buildTreeSiblings, buildTreeView, type TreeSiblingsOptions } from "./build-tree-view";
+import { buildTreeSiblings, flattenTree, type TreeSiblingsOptions } from "./build-tree-view";
 import { KEYED_SORT_MIN_ROWS } from "./keyed-sort";
 
 type Row = { id: string; parent: string | null; name: string; rank: number };
@@ -22,7 +22,7 @@ function build(rows: readonly (Row | undefined)[], expanded: ExpandedState, opti
   const idToIndex = new Map<string, number>();
   rows.forEach((row, i) => row && !idToIndex.has(row.id) && idToIndex.set(row.id, i));
   const tree = buildTreeIndex(rows, { idToIndex, getParentId: (row) => row.parent, warnOnce: () => {} });
-  const view = buildTreeView(rows, accessorFor(rows), tree, { sorts: [], filters: [], ...options, expanded, rowId: (i) => rows[i]?.id ?? "" });
+  const view = flattenTree(buildTreeSiblings(rows, accessorFor(rows), tree, { sorts: [], filters: [], ...options }), expanded, (i) => rows[i]?.id ?? "");
   return { view, ids: view.viewIndex.map((i) => rows[i]?.id ?? "hole") };
 }
 
@@ -37,7 +37,7 @@ const rows: Row[] = [
   row("b1x", "b1", "k", 1),
 ];
 
-describe("buildTreeView", () => {
+describe("buildTreeSiblings and flattenTree", () => {
   it("skips collapsed subtrees and keeps data order without sorts", () => {
     expect(build(rows, COLLAPSED).ids).toEqual(["a", "b"]);
     expect(build(rows, { mode: "collapsed", ids: ["a"] }).ids).toEqual(["a", "a1", "a2", "b"]);

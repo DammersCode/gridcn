@@ -6,6 +6,7 @@ import { FindReplacePanel, type PanelStore } from "./find-replace-panel";
 import type { PanelOptions } from "./find-replace-panel";
 import type { ReplaceOptions } from "./plan-replace";
 
+/** The options of `useDataGridFindReplace`. */
 export type UseDataGridFindReplaceOptions = Pick<ReplaceOptions, "scope" | "replaceAllLimit"> & {
   /**
    * Runs after the plan is built and before it is written. Return the plan to write (it may add, drop, or
@@ -24,6 +25,7 @@ export type UseDataGridFindReplaceOptions = Pick<ReplaceOptions, "scope" | "repl
   findScope?: "loaded" | "result" | undefined;
 };
 
+/** What `useDataGridFindReplace` returns. */
 export type UseDataGridFindReplaceResult = {
   /** One entry of the grid's `plugins` prop: the panel, the `openFindReplace` and `openFind` commands, and their `shift+alt+Enter` and `mod+f` bindings. */
   plugin: DataGridPlugin<unknown>;

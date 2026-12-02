@@ -36,6 +36,7 @@ export type DataGridViewState = {
   pivotWidths?: Record<string, number> | undefined;
 };
 
+/** One saved view: its id, its name, and the grid state it restores. */
 export type DataGridView = { id: string; name: string; state: DataGridViewState };
 
 /** What a storage adapter persists. */

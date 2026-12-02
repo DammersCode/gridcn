@@ -59,8 +59,8 @@ export function Orders({ orders }: { orders: Order[] }) {
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `fetchOptions` | `(request: LookupFetchRequest<TData>) => Promise<readonly LookupOption[]>` | required | Resolves the options that match `query`. |
-| `resolveLabels` | `(request: LookupResolveRequest) => Promise<readonly LookupOption[]>` | none | Resolves the pasted labels that no option, cell, or copy has shown. A paste calls it once. See [LookupResolveRequest](#lookupresolverequest). |
+| `fetchOptions` | `(request: LookupFetchRequest<TData>) => readonly LookupOption[] \| PromiseLike<readonly LookupOption[]>` | required | Resolves the options that match `query`. |
+| `resolveLabels` | `(request: LookupResolveRequest) => readonly LookupOption[] \| PromiseLike<readonly LookupOption[]>` | none | Resolves the pasted labels that no option, cell, or copy has shown. A paste calls it once. See [LookupResolveRequest](#lookupresolverequest). |
 | `debounceMs` | `number` | the grid's `inputDebounceMs` | The wait after the last keystroke before a request starts. |
 | `minQueryLength` | `number` | `0` | The fewest typed characters that start a request. With `0`, an opened editor loads the default list. |
 | `maxResults` | `number` | `50` | The most options that the editor shows. The editor uses at most `200`. |

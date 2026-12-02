@@ -1,3 +1,4 @@
+/** The 15 filter operators that the grid matches without a custom operator. */
 export type BuiltInFilterOperator =
   | "contains"
   | "notContains"

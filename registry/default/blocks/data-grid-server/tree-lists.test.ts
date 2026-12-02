@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { createGroupStore, evictBlock, landRows, listFor, type GroupStore } from "./group-lists";
+import { createGroupStore, evictBlock, landRows, listFor, type TreeStore } from "./group-lists";
 import { checkTreeShift, childHint, clearOpenFailures, dropClosedEmptyLists, closeFailedParent, layoutTreeView, MAX_PARENT_ID_LENGTH, MAX_TREE_DEPTH, reopenFailedParents, treeListFor, treeSaveLists, type TreeLayoutOptions } from "./tree-lists";
 
 type Row = { id: string; kids?: number; parent?: string | null };
 
-const storeOf = (): GroupStore<Row> => createGroupStore<Row>([], 10, false, { idOf: (row) => row.id, isOpen: () => true });
-const land = (store: GroupStore<Row>, parentId: string | null, rows: Row[], count = rows.length) => landRows(store, parentId === null ? listFor(store, [], null) : treeListFor(store, parentId), 0, rows, count, 1, () => false);
+const storeOf = (): TreeStore<Row> => createGroupStore<Row>([], 10, false, { idOf: (row) => row.id, isOpen: () => true });
+const land = (store: TreeStore<Row>, parentId: string | null, rows: Row[], count = rows.length) => landRows(store, parentId === null ? listFor(store, [], null) : treeListFor(store, parentId), 0, rows, count, 1, () => false);
 const options = (overrides: Partial<TreeLayoutOptions<Row>> = {}): TreeLayoutOptions<Row> => ({ isOpen: () => true, statusOf: () => undefined, hasChildren: (row) => row.kids, openAll: false, warn: vi.fn(), ...overrides });
-const ids = (store: GroupStore<Row>, overrides?: Partial<TreeLayoutOptions<Row>>) => layoutTreeView(store, options(overrides)).data.map((row) => row?.id);
+const ids = (store: TreeStore<Row>, overrides?: Partial<TreeLayoutOptions<Row>>) => layoutTreeView(store, options(overrides)).data.map((row) => row?.id);
 
 describe("tree lists", () => {
   it("keys the roots as the top list and each child list by its parent id", () => {

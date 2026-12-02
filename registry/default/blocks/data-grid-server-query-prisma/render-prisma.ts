@@ -27,7 +27,7 @@ export const field = (column: PlanColumn, filter: unknown): PrismaWhere => own({
 export { isTextual };
 /** Whether a stored `''` counts as blank in a group key or a set value, as the SQL renderers fold it into NULL. */
 export const foldsEmptyText = (column: PlanColumn): boolean => isTextual(column) && column.native === undefined;
-export const unsupported = (column: PlanColumn): QueryError => new QueryError("unsupported", [column.id]);
+export const unsupported = (column: PlanColumn): QueryError => new QueryError("unsupported", [column.id], "the Prisma adapter declines this request on the column; answer it in your own handler, or use the Drizzle or Kysely adapter");
 
 // A Prisma Boolean filter has no `in` or `notIn`.
 const hasNoList = (column: PlanColumn): boolean => column.kind === "checkbox";
@@ -67,12 +67,12 @@ const isPlainObject = (value: object): boolean => {
 
 /** The bound values of an input; throws on `undefined`, which Prisma drops silently, and on `{}` inside `OR`, which matches nothing. */
 export function boundValues(node: unknown, inOr = false): number {
-  if (node === undefined) throw new Error("gridcn Prisma adapter: an undefined value would drop a filter");
+  if (node === undefined) throw new Error("gridcn Prisma adapter: an undefined value would drop a filter; report this as a gridcn bug");
   if (node === null) return 0;
   if (typeof node !== "object" || !(Array.isArray(node) || isPlainObject(node))) return 1;
   if (Array.isArray(node)) return node.reduce((sum: number, item: unknown) => sum + boundValues(item, inOr), 0);
   const keys = Object.keys(node);
-  if (inOr && keys.length === 0) throw new Error("gridcn Prisma adapter: an empty filter inside OR would match nothing");
+  if (inOr && keys.length === 0) throw new Error("gridcn Prisma adapter: an empty filter inside OR would match nothing; report this as a gridcn bug");
   let count = 0;
   for (const key of keys) {
     const value = (node as Record<string, unknown>)[key];

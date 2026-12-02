@@ -15,12 +15,8 @@ export function pinnedInsetStyle(
       insetInlineStart: `calc(var(--grid-scroll-left, 0px) + var(--grid-pin-left-${index}) - var(--grid-track-left-${index}))`,
     };
   }
-  // Pin-right: the cell's right edge must sit `staticRightOffset` from the viewport's right edge,
-  // but only floats to that edge once content actually overflows it, via
-  // min(viewportWidth, contentWidth), else it hugs the content's own right edge (no dead gap).
-  // rendered_left = trackLeft - scrollLeft + insetInlineStart (canvas transform + this cell's own inset).
-  // Solve rendered_left = min(viewportWidth, contentWidth) - staticRightOffset - cellWidth for
-  // insetInlineStart, and simplify trackLeft + cellWidth = trackRight:
+  // Pin-right: the cell sits `staticRightOffset` from the right edge of min(viewportWidth, contentWidth).
+  // With rendered_left = trackLeft - scrollLeft + insetInlineStart and trackLeft + cellWidth = trackRight:
   //   insetInlineStart = scrollLeft + min(viewportWidth, contentWidth) - staticRightOffset - trackRight
   return {
     position: "relative",

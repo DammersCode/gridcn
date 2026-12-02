@@ -1,6 +1,6 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { reportCallbackErrorOnce, type ExpandedState, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView } from "./group-lists";
+import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type TreeStore } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -60,9 +60,9 @@ export type TreeLayoutOptions<TData> = {
 type Frame<TData> = { list: GroupList<TData>; offset: number; end: number; parentRow: number; id: string | null; first: number; size: number; refused: number };
 
 /** Lays the open tree lists out as view rows, depth first without recursion; a row already on its own path is left out. */
-export function layoutTreeView<TData>(store: GroupStore<TData>, options: TreeLayoutOptions<TData>): GroupView<TData> & { tree: ServerTreeLayout } {
+export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayoutOptions<TData>): GroupView<TData> & { tree: ServerTreeLayout } {
   const { isOpen, statusOf, openAll, topWindow, cap = MAX_ROW_COUNT, onCapped, warn } = options;
-  const idOf = store.tree!.idOf;
+  const { idOf } = store.tree;
   const view: GroupView<TData> = { data: [], slots: [], owners: [], offsets: [], leafCount: 0, holes: 0 };
   const level: number[] = [];
   const posInSet: number[] = [];
@@ -236,18 +236,24 @@ export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; search
 /** The end of a list from the lengths its blocks answered without a total: the first short block ends it, else one row past the last full block. */
 export function countFromAnswers(answered: ReadonlyMap<number, number>, size: number): number {
   let firstShort = Infinity;
+  let shortLength = 0;
   let lastFull = -1;
   for (const [block, length] of answered) {
-    if (length < size) firstShort = Math.min(firstShort, block);
-    else lastFull = Math.max(lastFull, block);
+    if (length >= size) lastFull = Math.max(lastFull, block);
+    else if (block < firstShort) {
+      firstShort = block;
+      shortLength = length;
+    }
   }
-  return firstShort === Infinity ? (lastFull + 1) * size + 1 : firstShort * size + answered.get(firstShort)!;
+  return firstShort === Infinity ? (lastFull + 1) * size + 1 : firstShort * size + shortLength;
 }
 
 /** Resets a list for a refresh: the answers of the blocks that are not asked again are stale, so they no longer set its end. */
 export function startRefresh<TData>(list: GroupList<TData>, keep: ReadonlyMap<string, unknown>): void {
   list.conflicts = 0;
-  for (const block of Array.from(list.answered?.keys() ?? [])) if (!keep.has(`${list.id}|${block}`) || !list.blocks.has(block)) list.answered!.delete(block);
+  const { answered } = list;
+  if (!answered) return;
+  for (const block of Array.from(answered.keys())) if (!keep.has(`${list.id}|${block}`) || !list.blocks.has(block)) answered.delete(block);
 }
 
 type TreeAnswer<TData> = { block: number; rows: readonly (TData | undefined)[]; total: number | undefined; stamp: number; keep: (existing: TData, offset: number) => boolean; warn: (kind: string, message: string) => void };
@@ -268,8 +274,8 @@ export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<
 }
 
 /** Clears an open parent kept from an evicted block of another list when it lands in `list`, so its subtree shows once. */
-export function clearKeptElsewhere<TData>(store: GroupStore<TData>, list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number): void {
-  const idOf = store.tree!.idOf;
+export function clearKeptElsewhere<TData>(store: TreeStore<TData>, list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number): void {
+  const { idOf } = store.tree;
   const moved = new Set(rows.flatMap((row, index) => (row !== undefined && store.lists.has(treeListId(idOf(row, start + index))) ? [idOf(row, start + index)] : [])));
   if (moved.size === 0) return;
   for (const other of store.lists.values()) {
@@ -281,24 +287,25 @@ export function clearKeptElsewhere<TData>(store: GroupStore<TData>, list: GroupL
 }
 
 /** Drops the other blocks of `list` when a landed row sits at another offset there; `"failed"` on a second shift since the last reload. */
-export function checkTreeShift<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
-  const { blockSize: size, tree } = store;
+export function checkTreeShift<TData>(store: TreeStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
+  const { blockSize: size } = store;
+  const { idOf } = store.tree;
   const elsewhere = new Map<string, number>();
   for (const other of list.blocks.keys()) {
     if (other === block) continue;
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
       const row = list.entries[offset] as TData | undefined;
-      if (row !== undefined) elsewhere.set(tree!.idOf(row, offset), offset);
+      if (row !== undefined) elsewhere.set(idOf(row, offset), offset);
     }
   }
   const start = block * size;
   const landed = new Map<string, number>();
-  rows.forEach((row, index) => row !== undefined && landed.set(tree!.idOf(row, start + index), start + index));
+  rows.forEach((row, index) => row !== undefined && landed.set(idOf(row, start + index), start + index));
   // An open parent kept from an evicted block is stale once its id lands at another offset.
   for (let offset = 0; offset < list.entries.length; offset++) {
     const row = list.entries[offset] as TData | undefined;
     if (row === undefined || list.blocks.has(blockOf(offset, size))) continue;
-    const at = landed.get(tree!.idOf(row, offset));
+    const at = landed.get(idOf(row, offset));
     if (at !== undefined && at !== offset) list.entries[offset] = undefined;
   }
   const shifted = [...landed].some(([id, at]) => elsewhere.has(id) && elsewhere.get(id) !== at);

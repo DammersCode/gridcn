@@ -52,12 +52,12 @@ export function cancelSearchScan(ctx: object): void {
  * `{}`, so the slice keeps its identity.
  */
 function incrementalSearch(s: DataGridStoreState, nextData: readonly unknown[], touchedRows: readonly number[] | null): Partial<SearchSlice> | null {
-  if (s.searchText.trim() === "") return {};
+  const isMatch = createTextMatcher(s.searchText, s.searchOptions);
+  if (!isMatch) return {};
   const view = s.viewIndex;
   if (touchedRows === null || touchedRows.length > INCREMENTAL_SEARCH_ROW_LIMIT || s.searchMatchesCapped || fullViewOf(view) !== view || s.groupLayout || groupLayoutOfView(view) !== null || treeLeavesOf(view) !== null) return null;
   const rescanned = viewRowsOf(view, touchedRows);
   if (rescanned.length === 0) return {};
-  const isMatch = createTextMatcher(s.searchText, s.searchOptions)!;
   const read = searchTextReader(textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite));
   const fresh: SearchMatch[] = [];
   for (const row of rescanned) {
