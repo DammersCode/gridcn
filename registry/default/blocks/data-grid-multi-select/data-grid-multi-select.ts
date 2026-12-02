@@ -9,4 +9,4 @@ declare module "../data-grid/types" {
 
 /** Public entry point — the only module consumers/docs should import from. */
 export { multiSelectCellType } from "./multi-select-cell-type";
-export type { MultiSelectLabels, MultiSelectOptions, MultiSelectValue } from "./multi-select-model";
+export type { MultiSelectChoice, MultiSelectCreateContext, MultiSelectLabels, MultiSelectOptions, MultiSelectValue } from "./multi-select-model";

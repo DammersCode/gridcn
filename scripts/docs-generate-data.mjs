@@ -538,7 +538,7 @@ export const OPTION_GROUPS = [
     intro: "Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` column takes them in its `options` field.",
     rows: [
       { names: ["fetchOptions","debounceMs","minQueryLength","maxResults","unresolvedPaste","labels","resolveLabels","labelCacheKey"], owners: ["lookup cell type"], page: "/docs/add-options/cell-types/lookup-options#lookupoptions" },
-      { names: ["choices","maxChips","labels"], owners: ["multiSelect cell type"], page: "/docs/add-options/cell-types/multi-select-options#multiselectoptions" },
+      { names: ["choices","maxChips","labels","onCreateChoice"], owners: ["multiSelect cell type"], page: "/docs/add-options/cell-types/multi-select-options#multiselectoptions" },
       { names: ["timeZone","displayFormat","locale","labels"], owners: ["dateTime cell type"], page: "/docs/add-options/cell-types/date-time-options#datetimeoptions" },
     ],
   },
@@ -701,6 +701,7 @@ export const OPTION_PURPOSE = {
   "multiSelect cell type.choices": "Sets the choices of the column, as strings or `{ value, label, color }` objects.",
   "multiSelect cell type.maxChips": "Sets the most chips that a cell shows. Without it, the cell shows each chip that fits whole, up to 20, then `+N`.",
   "multiSelect cell type.labels": "Overrides the text of the editor and the `+N` text of the cell.",
+  "multiSelect cell type.onCreateChoice": "Creates a choice from search text that matches no label.",
   "dateTime cell type.timeZone": "Sets the IANA zone or fixed offset that the cell shows and reads wall time in. Default `\"UTC\"`.",
   "dateTime cell type.displayFormat": "Sets the `Intl.DateTimeFormatOptions` of the shown value. Default `{ dateStyle: \"medium\", timeStyle: \"short\" }`.",
   "dateTime cell type.locale": "Sets the language of `displayFormat` and of the header filter days. Default: the grid `locale`.",
