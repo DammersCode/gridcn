@@ -6,6 +6,7 @@ import { allRowsSelectedState } from "./hooks";
 import { readSelectedRows } from "./selected-rows";
 import { deriveRowIds } from "./selection-state";
 import { getInternalActions } from "./internal-actions";
+import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { InternalSyncProps } from "./types";
 import { rowIdAtViewRow } from "./view-rows";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
@@ -227,5 +228,128 @@ describe("checkSubtree on a client tree", () => {
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     expect(onSelectionChange.mock.calls[0]![0].rowIds).toEqual(["a1", "a1x"]);
     unsubscribe();
+  });
+});
+
+const dispatch = (grid: ReturnType<typeof make>, action: "deleteRows" | "duplicateRow") =>
+  dispatchGridAction({ action, actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
+
+describe("checkSubtree row actions", () => {
+  it("Mod+Shift+Backspace on a checked closed parent deletes its subtree and onBeforeDeleteRows lists every id", () => {
+    const onBeforeDeleteRows = vi.fn(() => true);
+    const grid = make({ onBeforeDeleteRows });
+    grid.actions.setRowChecked("a", true);
+    dispatch(grid, "deleteRows");
+    expect(onBeforeDeleteRows).toHaveBeenCalledWith(expect.objectContaining({ rowIds: ["a", "a1", "a1x", "a2"], hiddenCount: 0 }));
+    expect(grid.view()).toEqual(["b", "c"]);
+  });
+
+  it("a mixed parent survives the delete of its checked children", () => {
+    const grid = make({ defaultExpanded: EXPANDED });
+    grid.actions.setRowChecked("a", true);
+    grid.actions.setRowChecked("a2", false);
+    dispatch(grid, "deleteRows");
+    expect(grid.view()).toEqual(["a", "a2", "b", "b1", "c"]);
+  });
+
+  it("deleting a checked parent whose child a later filter hid deletes the shown subtree, keeps the remembered child, and counts it in hiddenCount", () => {
+    const onBeforeDeleteRows = vi.fn(() => true);
+    const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters", onBeforeDeleteRows });
+    grid.actions.setRowChecked("b", true);
+    grid.actions.setFilters(hide("Banana"));
+    dispatch(grid, "deleteRows");
+    expect(onBeforeDeleteRows).toHaveBeenCalledWith(expect.objectContaining({ rowIds: ["b"], hiddenCount: 1 }));
+    grid.actions.setFilters([]);
+    expect(grid.selected()).toEqual(["b1"]);
+  });
+
+  it("an async onBeforeDeleteRows verdict is dropped after a decision under a closed parent changed", async () => {
+    let confirm!: (ok: boolean) => void;
+    const grid = make({ onBeforeDeleteRows: () => new Promise<boolean>((resolve) => (confirm = resolve)) });
+    grid.actions.setRowChecked("a", true);
+    dispatch(grid, "deleteRows");
+    grid.actions.setRowChecked("a2", false);
+    confirm(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(grid.state().data).toHaveLength(7);
+  });
+
+  it("with only a checked child under a closed mixed parent, Mod+Shift+Backspace deletes that child and not the active row", () => {
+    const grid = make();
+    grid.actions.setActiveCellAt({ row: 2, col: 0 });
+    grid.actions.setRowChecked("b1", true);
+    dispatch(grid, "deleteRows");
+    expect(grid.state().data.map((row) => (row as Row).id)).toEqual(["a", "a1", "a1x", "a2", "b", "c"]);
+  });
+
+  it("deleteRows of an unchecked row keeps a remembered child that inherited its check from a checked parent, and drops the shown checks", () => {
+    const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
+    grid.actions.setRowChecked("b", true);
+    grid.actions.setFilters(hide("Banana"));
+    grid.actions.deleteRows(["c"]);
+    grid.actions.setFilters([]);
+    expect(grid.selected()).toEqual(["b1"]);
+  });
+
+  it("a filter-hidden unchecked child of a deleted checked parent becomes a root (guard)", () => {
+    const grid = make({ defaultExpanded: EXPANDED });
+    grid.actions.setFilters(hide("Banana"));
+    grid.actions.setRowChecked("b", true);
+    dispatch(grid, "deleteRows");
+    grid.actions.setFilters([]);
+    expect(grid.view()).toContain("b1");
+    expect(grid.view()).not.toContain("b");
+  });
+
+  it("a paste over a checked tree keeps a remembered child that inherited its check from a checked parent, and drops the shown checks", async () => {
+    const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
+    grid.actions.setRowChecked("b", true);
+    grid.actions.setFilters(hide("Banana"));
+    await grid.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Alpine" }], { source: "paste" } as never);
+    expect(grid.state().treeChecks?.checked).toEqual([]);
+    grid.actions.setFilters([]);
+    expect(grid.selected()).toEqual(["b1"]);
+  });
+
+  const duplicateRow = (row: Row, _index: number, ctx: { parentId?: string | null | undefined }) => ({ ...row, id: `${row.id}-copy`, parent: ctx.parentId === undefined ? row.parent : ctx.parentId });
+
+  it("duplicating a checked closed parent copies its subtree under the parent's copy", () => {
+    const grid = make({ duplicateRow } as never);
+    grid.actions.setRowChecked("a", true);
+    dispatch(grid, "duplicateRow");
+    const copies = (grid.state().data as Row[]).filter((row) => row.id.endsWith("-copy"));
+    expect(copies.map((row) => [row.id, row.parent])).toEqual([["a-copy", null], ["a1-copy", "a-copy"], ["a1x-copy", "a1-copy"], ["a2-copy", "a-copy"]]);
+  });
+
+  it("async duplicateRow gets the parent copy's id for each level", async () => {
+    const parents: (string | null | undefined)[] = [];
+    const grid = make({ duplicateRow: async (row: Row, index: number, ctx: { parentId?: string | null | undefined }) => (parents.push(ctx.parentId), duplicateRow(row, index, ctx)) } as never);
+    grid.actions.setRowChecked("a1", true);
+    dispatch(grid, "duplicateRow");
+    await vi.waitFor(() => expect((grid.state().data as Row[]).filter((row) => row.id.endsWith("-copy"))).toHaveLength(2));
+    expect(parents).toEqual(["a", "a1-copy"]);
+  });
+
+  it("duplicateRows(ids) copies a row under a closed parent", () => {
+    const grid = make({ checkSubtree: false, duplicateRow } as never);
+    grid.actions.duplicateRows(["a1x"]);
+    expect((grid.state().data as Row[]).map((row) => row.id)).toContain("a1x-copy");
+  });
+
+  it("an async duplicateRow settles for a source under a closed parent", async () => {
+    const grid = make({ checkSubtree: false, duplicateRow: async (row: Row, index: number, ctx: { parentId?: string | null | undefined }) => duplicateRow(row, index, ctx) } as never);
+    grid.actions.duplicateRows(["b1"]);
+    await vi.waitFor(() => expect((grid.state().data as Row[]).map((row) => row.id)).toContain("b1-copy"));
+  });
+
+  it("Shift+Alt+PageDown on a checked closed parent with rowMarkers=reorder reports moveRows skipped with view-ordered and changes no data (guard)", () => {
+    const onRowActionSkipped = vi.fn();
+    const grid = make({ rowMarkers: "reorder", onRowActionSkipped });
+    grid.actions.setRowChecked("a", true);
+    const before = grid.state().data;
+    dispatchGridAction({ action: "moveRowsDown", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
+    expect(onRowActionSkipped).toHaveBeenCalledWith(expect.objectContaining({ action: "moveRows", reason: "view-ordered" }));
+    expect(grid.state().data).toBe(before);
   });
 });

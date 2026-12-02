@@ -285,7 +285,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.
    */
-  duplicateRow?: ((row: TData, index: number, ctx: GateContext) => TData | Promise<TData>) | undefined;
+  duplicateRow?: ((row: TData, index: number, ctx: GateContext & { parentId?: string | null | undefined }) => TData | Promise<TData>) | undefined;
   /**
    * Consumer-defined keyboard commands keyed by name — the dispatch target of keymap bindings
    * that name no built-in action (see {@link GridCommand}). A name that shadows a built-in action

@@ -59,4 +59,7 @@ export const noCheckedRows = (s: Pick<Source, "selection" | "treeChecks">): bool
 /** The ids of the checked rows a filter or a page hides. */
 export const rememberedRowIds = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): Iterable<string> => s.treeChecks?.remembered ?? s.hiddenCheckedRowIds;
 
+/** Under `checkSubtree` every kept row loses its check and the remembered rows keep theirs; `{}` otherwise. */
+export const dropShownChecks = (s: DataGridStoreState, before: DataGridStoreState): Partial<DataGridStoreState> => treeChecksOf(s)?.dropShown(s, before.treeChecks?.remembered) ?? {};
+
 export const rememberedCount = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): number => s.treeChecks?.remembered.length ?? s.hiddenCheckedRowIds.size;

@@ -261,10 +261,18 @@ function checkKept(s: CheckSource, wholeResult: boolean, everyPage = false): Che
   });
 }
 
-/** Every kept row becomes unchecked; the rows outside the kept rows keep their own state. */
-const dropShown = (s: CheckSource): CheckPatch =>
+/** Every kept row becomes unchecked; the rows outside the kept rows keep their own state, and the `remembered` rows of the state before a write stay checked. */
+const dropShown = (s: CheckSource, remembered: readonly string[] = NONE): CheckPatch =>
   write(s, (m, _own, desired, touched) => {
-    for (const root of keptRoots(m, m.inK)) setSubtree(m, desired, touched, root, false);
+    for (const id of remembered) {
+      const i = m.idx.get(id);
+      if (i !== undefined) desired[i] = 1;
+    }
+    for (let i = 0; i < m.n; i++) {
+      if (!m.inK[i]) continue;
+      desired[i] = 0;
+      touched[i] = 1;
+    }
   });
 
 /** The minimal rule that checks exactly the loaded rows `ids`; `undefined` keeps the rule when `ids` equal the checked set. */

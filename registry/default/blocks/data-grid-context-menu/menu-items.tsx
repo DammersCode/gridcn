@@ -179,7 +179,8 @@ export function useRowOperationTargets(row: number) {
   const { checkedRowsLifetime } = useDataGridSelectionConfig();
   const hiddenCheckedRowIds = useDataGridSelector((s) => s.hiddenCheckedRowIds);
   const allMatching = useDataGridSelector((s) => s.allMatching);
-  return rowOperationTargets({ checkedRowsLifetime, selection, hiddenCheckedRowIds, allMatching }, row);
+  const treeChecks = useDataGridSelector((s) => s.treeChecks);
+  return rowOperationTargets({ checkedRowsLifetime, selection, hiddenCheckedRowIds, allMatching, treeChecks }, row);
 }
 
 function viewRowOfId(state: Parameters<typeof rowIdAtViewRow>[0], rowId: string): number {
@@ -293,9 +294,9 @@ export function useDefaultCellMenuItems(args: {
     );
   }
   if (canDuplicateRow && !serverGroups) {
-    specs.push({ id: "duplicate-rows", label: labels.contextMenu.duplicateRows(rows.length), icon: <CopyPlus className="size-4 text-muted-foreground" />, shortcut: keymap.duplicateRow?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, onClick: () => actions.duplicateRowsAt(viewIndexes(rows)) });
+    specs.push({ id: "duplicate-rows", label: labels.contextMenu.duplicateRows(Math.max(rows.length, targets.rowIds.length)), icon: <CopyPlus className="size-4 text-muted-foreground" />, shortcut: keymap.duplicateRow?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, onClick: () => (targets.rowIds.length > 0 ? actions.duplicateRows(targets.rowIds) : actions.duplicateRowsAt(viewIndexes(rows))) });
   }
-  if (enableRowDelete && !serverGroups) specs.push({ id: "delete-rows", label: labels.contextMenu.deleteRows(rows.length), icon: <Trash2 className="size-4" />, shortcut: keymap.deleteRows?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, destructive: true, onClick: () => actions.deleteRowsAt(viewIndexes(rows)) });
+  if (enableRowDelete && !serverGroups) specs.push({ id: "delete-rows", label: labels.contextMenu.deleteRows(Math.max(rows.length, targets.rowIds.length)), icon: <Trash2 className="size-4" />, shortcut: keymap.deleteRows?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, destructive: true, onClick: () => (targets.rowIds.length > 0 ? actions.deleteRows(targets.rowIds) : actions.deleteRowsAt(viewIndexes(rows))) });
   const last = specs.at(-1);
   // The tree items bring their own separator.
   if (treeItems.length > 0 && last && "separator" in last) specs.pop();

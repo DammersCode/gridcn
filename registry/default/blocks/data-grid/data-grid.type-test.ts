@@ -592,7 +592,7 @@ assertEqual<((row: Row, rowId: string, ctx: { signal: AbortSignal }) => Record<s
 assertEqual<((ctx: { cells: string[][]; target: ViewCoord; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined, DataGridSyncProps<Row>["processPaste"]>(true);
 assertEqual<((cell: ViewCellRef, ctx: { signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined, DataGridSyncProps<Row>["onBeforeEditStart"]>(true);
 assertEqual<((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["createRow"]>(true);
-assertEqual<((row: Row, index: number, ctx: { signal: AbortSignal }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["duplicateRow"]>(true);
+assertEqual<((row: Row, index: number, ctx: { signal: AbortSignal } & { parentId?: string | null | undefined }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["duplicateRow"]>(true);
 const asyncGateProps: DataGridSyncProps<Row> = {
   columns: [],
   processPaste: async ({ cells }) => cells,
