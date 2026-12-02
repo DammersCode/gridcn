@@ -2,9 +2,14 @@
 
 Status: spec, 2026-12-02. Inspect it before any code is written. Release 2.2.0.
 
-Code citations point to `feat/w6-tree-heights-detail` at 079ac155. Paths are relative to `registry/default/blocks/`. Design input: `.crew/design-2-2-features.md` §13 T9 and its amendments. This spec replaces §13 where the two differ.
+Code citations point to `feat/w6-tree-heights-detail` at 3bf70b79. A path that starts with a block name (`data-grid-io/`, `data-grid-server/`, ...) is relative to `registry/default/blocks/`; every other code path is relative to `registry/default/blocks/data-grid/`. `research/`, `content/` and `scripts/` paths are relative to the repo root. Design input: `.crew/design-2-2-features.md` §13 T9 and its amendments. This spec replaces §13 where the two differ. Revised after the inspection in `.crew/rounds/t9-spec-inspect.md`.
 
-User decision (2026-11-30, final): a checked parent cascades. Delete, duplicate and move take the descendants that are checked through the parent. `onBeforeDeleteRows` shows the full list.
+User decision (2026-11-30, final): a checked parent cascades. Delete and duplicate take the descendants that are checked through the parent. `onBeforeDeleteRows` shows the full list.
+
+Pilot decisions (2026-12-02, final):
+- **Move stays refused.** `reorderRows` is a no-op in a tree (`store/data-write.ts:740`), so move has no cascade (R12).
+- **Filter rule.** A check covers what matched when it was made. A change to filters, join or search never widens it. Rows the grid holds keep their own state. Inheritance into rows the grid does not hold ends, the way `endAllMatching` ends "all matching" (`store/create-store.ts:1410`, `:1433`, `:1451`; `store/sync-props.ts:146-149`, `:644-646`). A sort change does not end it. §1 "Spec changes" applies this rule.
+- **Paging rule.** K is per page. The header box on a paged tree checks each kept root on the page (§1 "Header box").
 
 Rule for this spec: every reader of checked rows gets the same answer. No reader shows one set of rows while an action works on another. An action either cascades or refuses with a reason.
 
@@ -13,51 +18,108 @@ Rule for this spec: every reader of checked rows gets the same answer. No reader
 ### Terms
 GLOSSARY.md does not have these terms yet. Adding them is a follow-up.
 
-- **Check decision**: a row id stored with `checked` or `unchecked`, plus one default `all` for rows with no decided ancestor. Decisions are stored by id, not by view row, so they work for closed parents and for server rows that are not loaded.
-- **Own state** of row R: the decision of R or of its nearest decided ancestor. If neither R nor any ancestor has a decision, R takes `all`.
-- **Kept rows (K)**: the rows the tree view keeps on the current page. On the client these are the rows the filter keeps plus their ancestors, including rows under closed parents (`treeLeavesOf`, `store/tree-view-dispatch.ts:102`). On the server these are the rows the server returns for the current spec. A page always holds whole root subtrees (`store/view-paging.ts:13`), so a subtree never crosses a page boundary.
+- **Check decision**: a row id stored with `checked`, `unchecked` or `exact`, plus one default `all` for rows with no decided ancestor. Decisions are stored by id, not by view row, so they work for closed parents and for server rows that are not loaded.
+  - `checked` and `unchecked` cascade: rows below inherit them.
+  - `exact` checks the row itself and acts as `unchecked` for every row below it. Only a server spec change writes it (§1 "Spec changes"). A client tree never holds one.
+- **Own state** of row R: the decision of R or of its nearest decided ancestor (an ancestor's `exact` counts as `unchecked`). If neither R nor any ancestor has a decision, R takes `all`.
+- **Tree result (T)**: every row the tree view keeps for the current spec, on every page. On the client these are the rows the filter keeps plus their ancestors, including rows under closed parents: the computed view keeps the ancestors of each match (`store/tree-view-dispatch.ts:73-74`), and `treeLeavesOf` lists them all (`:102-106`). On the server T is what the server answers for the current spec.
+- **Kept rows (K)**: the rows of T on the current page; K = T on an unpaged view. A page always holds whole root subtrees (`groupedPageSpan`, `store/view-paging.ts:12-18`), so a subtree never crosses a page boundary.
 - **Shown state** of R ∈ K: it summarizes R and its kept descendants. It is `checked` when all of them are checked by own state, `unchecked` when none is, and `mixed` otherwise. The marker shows exactly this state.
 - **Checked set (C)**: the rows of K whose shown state is `checked`. **Every reader and every action in §3 uses C.** A mixed parent is not in C, but its checked descendants are.
 - **Rows a filter or page change hides**: rows whose own state is checked, decided or inherited, that the current filter or page hides. This is the existing hidden-checked-rows rule (`store/types.ts:183-186`), applied to every hidden row whose own state is checked:
   - Under `checkedRowsLifetime="across-filters"`, they are **remembered rows**. They stay out of every row action, are counted in `hiddenCount` and in the status bar, and are listed in `getSelectedRows`.
   - Under `until-cleared` and `until-click`, they lose their check, as today. A decided row loses its decision. An inherited row gets an `unchecked` decision, so after the filter clears, its parent shows mixed.
   - So every row is either in C, remembered, or unchecked. No row falls outside all three.
-- **Where remembered rows live**: they are derived from the rule, and `hiddenCheckedRowIds` stays empty under `checkSubtree`. Every reader of that field instead reads the remembered rows through the seam (§2): `onlyHiddenRowsChecked` (`store/hidden-checked-rows.ts:45`), `hiddenAfterDelete` (`store/data-write.ts:479`), the `hiddenCount` of `requestDelete` (`:543`), and `useDataGridHiddenCheckedCount` (`store/hooks.ts:750`).
+- **Where remembered rows live**: they are derived from the rule, and `hiddenCheckedRowIds` stays empty under `checkSubtree`. Every reader of that field instead reads the remembered rows through the seam (§2): `onlyHiddenRowsChecked` (`store/hidden-checked-rows.ts:45-47`), `hiddenAfterDelete` (`store/data-write.ts:479-483`), the `hiddenCount` of `requestDelete` (`:543`), the async delete gate (`:558-560`), the `replaceRowIds` rename (`:1394`), the `commitChange` carry (`:1003-1006`), the view-rebuild carry `carryRows` (`store/view-follow.ts:96-122`, `:178-185`), the context-menu targets (`data-grid-context-menu/menu-items.tsx:180`), and `useDataGridHiddenCheckedCount` (`store/hooks.ts:750-752`).
+- **Is C empty?** Every test that today asks "are rows checked?" by reading the view channel asks it of C instead. The view channel can be empty while C is not: a checked child under a closed mixed parent has no view row. Today's tests: `rowOperationTargets` (`store/row-operation-targets.ts:15-17`), `onlyHiddenRowsChecked` (`store/hidden-checked-rows.ts:46`), `resolveCopyScope` (`clipboard/use-grid-clipboard.ts:55`), the status bar's `pageChecked` (`data-grid-status-bar/status-bar.tsx:107`) and `allRowsSelectedState` (`store/hooks.ts:759-764`). Each reader keeps its own order of sources (R5, R10). Only the emptiness test of the checked source changes, so a fallback to ranges or to the active row runs only when C is empty.
 
 ### Why a mixed parent is not in C
 A mixed parent may hold a check of its own, but its box shows mixed. Deleting it while the box shows mixed would act on something the box does not show. On a server with foreign-key cascades, it would also delete the unchecked child with it. AG Grid and MUI also derive the parent's state from its children (from memory, not verified).
 
 ### Gestures turn into decisions
-- **Click or Space on a marker** (`rows/marker-cell.tsx:138-143`, `interaction/dispatch-grid-action.ts:312`):
-  - On an unchecked or mixed row: set R to `checked` and remove every decision below R.
+Every writer of the row channel today is a gesture below. Under `checkSubtree` it writes the rule, and the row channel is derived from the rule afterwards (§1 "State and bounds"). The sweep test of open risk 3 runs each row of this table.
+
+Building blocks:
+- **Click rule** on row R:
+  - On an unchecked or mixed row: set R to `checked` and remove every decision below R. On the client, R's loaded descendants that the filter hides also get `unchecked` decisions: you check what you see (MUI's documented rule). A server tree has no such rows to write; the spec-change rule covers it.
   - On a checked row: set R to `unchecked` and remove every decision below R.
-- **Range (Shift click, `checkRowRange`, `store/create-store.ts:1099`)**:
-  - Each view row in the range gets the target decision.
-  - A closed parent in the range takes its subtree.
-  - An open parent whose shown descendants run past the end of the range gets opposite decisions for those descendants. That parent then shows mixed and is not in C.
-  - Result: the range checks its shown rows and the subtrees of its closed parents. An open parent that the range edge cuts ends up mixed.
-- **Header box** (`rows/marker-header.tsx:58-68`):
-  - Without a filter: set `all` and clear the decisions.
-  - With a filter on the client: behave as if every kept root were clicked (see "check under a filter" below).
-  - On a server tree: set `all`. The spec is read when the selection is read, as `allMatching` does today (`store/selected-rows.ts:17-25`).
-- **Check under a filter (client)**: checking R also adds `unchecked` decisions for the loaded descendants of R that the filter hides. You check what you see (MUI's documented rule). A server tree cannot do this for rows it has not loaded (open risk 2).
-- **Reset of the rule**: Escape, `clearSelection`, Ctrl+A `selectAll`, and a `until-click` cell or column gesture reset the rule. These are the writers that empty the row channel today (`store/create-store.ts:1140`, `:1232`).
-- **Collapse and expand**: they never change the rule, so C stays the same. This is the point of the feature.
+- **Range rule**: each view row in the range gets the target decision through the click rule. A closed parent in the range takes its subtree. An open parent whose shown descendants run past the end of the range gets opposite decisions for those descendants. That parent then shows mixed and is not in C. So the range checks its shown rows and the subtrees of its closed parents.
+- **Reset**: the empty rule. No decisions, no `all`, and no remembered rows.
+- **Drop shown checks**: the rule becomes the minimal rule (the R3 normalization) for exactly the remembered rows that survive the write. Under `until-cleared` and `until-click` there are none, so this is a reset. Today these writers empty the row channel and keep `hiddenCheckedRowIds` (`hiddenAfterDelete`, `store/data-write.ts:479-483`). This is the same effect.
+- **Cap**: a gesture that would pass `MAX_HIDDEN_CHECKED_ROWS` changes nothing and gives the existing cap warning (§1 "State and bounds").
+
+| Gesture | Code today | Under `checkSubtree` |
+| --- | --- | --- |
+| Marker click | `rows/marker-cell.tsx:138-143` (calls `setRowChecked`) | Click rule on the row. |
+| Space on a marker | `interaction/dispatch-grid-action.ts:312` (`setRowCheckedAt`) | Click rule. The current check reads the shown state, so Space on a mixed row checks it. |
+| `setRowChecked(id)`, `setRowCheckedAt(row)` | `store/create-store.ts:1171-1185`; `setRowChecked` is a no-op under a closed parent (`:1176`) | Click rule. `setRowChecked` also works for a row under a closed parent, and for a loaded server row. |
+| Row number click `selectRow` | `store/create-store.ts:1072-1098` | Plain click: reset, then the click rule checks R (so a parent takes its subtree). Ctrl click (`additive`): the click rule toggles R. Shift click (`extendFromLast`): the range rule from the last highlighted row. |
+| Shift click or drag on markers `checkRowRange` | `store/create-store.ts:1099-1122`, `interaction/dispatch-grid-action.ts:129` | Range rule. |
+| Header box `setAllRowsChecked` | `rows/marker-header.tsx:58`, `:68`; `store/create-store.ts:1186-1202` | See "Header box" below. |
+| `selectAllMatching` | `store/create-store.ts:1203-1230` | See "Header box" below. |
+| Escape `_cancelSelection` | `store/create-store.ts:767-778` | Reset. |
+| `clearSelection` | `store/create-store.ts:1232-1236` | Reset. |
+| `setSelection(null)` | `store/create-store.ts:1244-1248` | Reset. |
+| `setSelection(value)`, controlled `selection` | `store/create-store.ts:1249-1256`, `store/sync-props.ts:530-541` | R3: an exact echo keeps the rule, any other value normalizes. An empty `rowIds` is a reset. |
+| Ctrl+A `selectAll` | `store/create-store.ts:1140-1170` | Reset. Today it empties the row channel and the remembered rows. |
+| Cell gesture or `selectColumn` under `until-click` | `store/create-store.ts:1123-1139` (`keepsCheckedRows` false) | Reset. Under the other lifetimes the rule stays. |
+| Row delete (keyboard, menu, `deleteRows`, `deleteRowsAt`) | `store/data-write.ts:497-509`: the cursor becomes `emptySelection()` for every delete, also `deleteRows(ids)` of unchecked rows | Drop shown checks. The decisions of the deleted ids go first. |
+| Paste, fill and other `applyCellUpdates` writes | `store/data-write.ts:1213`: the selection moves onto the written rect and the row channel empties | Drop shown checks. |
+| Clear contents, cut | `store/data-write.ts:457-477` | Rule unchanged; the selection is not written today either. |
+| `commitChange` (stream, undo, redo) | `store/data-write.ts:995-1006` | Rule unchanged. The decisions of deleted ids go. |
+| Data-write follow and remaps | `store/follow-active-row.ts:18-40`, `selection/remap-selection-rows.ts`, `selection/offset-selection-for-rows.ts` | No rule write. They move view rows; the derived channel is rebuilt from the rule after the write. |
+| Lifetime or `totalRowCount` prop change | `store/sync-props.ts:267-271` (`forgetsRemembered`, `endsAllMatching`) | Remembered rows lose their check at once (the `until-*` branch of the hidden-rows rule). `all` ends by the spec-change rule. |
+| Server data that ends remembering | `store/sync-props.ts:639` | As the row above. |
+| Change of filters, join or search | `store/create-store.ts:1410`, `:1433`, `:1451`; `store/sync-props.ts:644-646` | Spec-change rule below. A sort change writes nothing. |
+| Collapse and expand | `store/tree-view-dispatch.ts:81-85` (`reflattenTreeView`) | Nothing. C stays the same. This is the point of the feature. |
+| Row insert, duplicate, data swap, server child load | `store/data-write.ts`, `sync-props.ts` | Nothing. New rows inherit (§1 "State and bounds"). Ids that are gone lose their decisions. |
+
+### Header box and select all matching
+- **Header box, check** (`setAllRowsChecked(true)`):
+  - Unpaged view, no filter active: set `all` and clear the decisions.
+  - Unpaged client view with a filter: the click rule on every kept root. So filter-hidden descendants get `unchecked` decisions, and `all` is never set under a client filter.
+  - Unpaged server tree (scroll mode): set `all` and clear the decisions. The spec-change rule ends `all`, so `all` always means "T of the current spec".
+  - Paged view, client or server: the click rule on each kept root on the page. It sets no `all` and writes no decision for a row on another page. So the box only writes the page's subtrees, cannot pass the cap through other pages' rows, and leaves the other pages' checks as they are. This replaces today's escalation to `selectAllMatching` (`store/create-store.ts:1190-1193`).
+- **Header box, uncheck** (`setAllRowsChecked(false)`): reset, including the remembered rows on other pages. Today's uncheck also clears them (`store/create-store.ts:1198-1200`).
+- **`selectAllMatching`**:
+  - Keeps today's refusals: `disabled` (`:1206-1209`), `server-held` (`:1211`), and `needs-across-filters` when T is larger than K (`:1218`).
+  - When T = K: as the header box check.
+  - Otherwise: set `all` and clear the decisions when no client filter is active (client without a filter, or any server tree). With a client filter: the click rule on every kept root on every page.
+  - Returns `{ ok: true }`. A client run that would pass the cap changes nothing, gives the cap warning, and returns `{ ok: false, reason: "disabled" }`. `SelectAllMatchingResult` gains no reason (open risk 5).
+  - It never enters the `allMatching` mode.
+
+### Spec changes (the filter rule)
+The pilot's filter rule, applied per mode:
+- **Client tree**: nothing changes. The grid holds every row, and the click rule wrote `unchecked` decisions for the rows a filter hid at check time. `all` is set only while no filter is active, and T without a filter holds every row, so a later filter can only hide rows. Hidden rows follow the hidden-rows rule above. Client search does not filter (`store/create-store.ts:1445`), so it changes nothing either.
+- **Server tree**, on a change of filters, join or search:
+  - `all` ends.
+  - Every `checked` decision, and every held row whose own state is checked, becomes `exact`. `unchecked` decisions stay.
+  - So a held row keeps its own state, and an unloaded row below it stops inheriting. A child that loads later under a frozen row shows unchecked. This is how `endAllMatching` ends "all matching" for rows the grid does not hold.
+  - The pass is O(held rows), once per spec change, in the slot. If the result would pass `MAX_HIDDEN_CHECKED_ROWS`, every check is cleared with the cap warning (fail closed, as for a view rebuild).
+  - A sort change writes nothing.
 
 ### State and bounds
 - **Store state**:
   - One opaque field, `treeChecks: TreeCheckRule | null`. It is `null` without `checkSubtree`.
   - `selection.rows` is derived from the rule after each rule write and each view rebuild. It holds the view rows of C.
   - A second derived channel marks the view rows that show mixed.
-  - The O(n) post-order pass runs in the tree flatten pass the grid already pays for (`store/tree-view-dispatch.ts:46`).
+  - **Shown state costs an extra pass.** The flatten pass the grid pays for walks only open subtrees (`flattenTree` in `flattenAndRegister`, `store/tree-view-dispatch.ts:46-47`). The shown state of a closed parent needs every kept row below it, so the slot runs one post-order walk over T, the same walk `treeLeavesOf` does (`:102-106`). It is cached per tree build, as `build.leaves` is, so it runs once per view rebuild and once per rule write. It never runs while the rule is empty. This cost is new; measure it in the perf baseline before code review (open risk 4).
+  - **Caches keyed on the row channel also key on `treeChecks`.** A decision under a closed parent changes C without changing `selection.rows`, so every cache or subscription that compares `selection.rows` also compares `treeChecks`:
+    - `useDataGridSelectedRows` memo deps (`store/hooks.ts:716-720`);
+    - the `rowIds` derivation cache (`store/create-store.ts:508`, compared at `:545`);
+    - the async delete gate's stale check (`store/data-write.ts:558-560`);
+    - the context menu's `useRowOperationTargets` subscriptions (`data-grid-context-menu/menu-items.tsx:177-183`, used at `data-grid-context-menu/context-menu.tsx:66` and `menu-items.tsx:222`);
+    - the status-bar stats effect deps (`data-grid-status-bar/use-data-grid-selection-stats.ts:27-37`).
+    `getSelectedRowIds` (`store/compute.ts:725`) has no cache; it reads through the seam (R2).
+  - **Change detection**: the `onSelectionChange` listener returns early while `state.selection === prev.selection` (`store/create-store.ts:855`). A decision under a closed parent leaves `selection` as it is, so the listener also runs when `treeChecks` changes. It already compares the derived value with the last one it sent (`selectionStatesEqual`, `:860`), so a collapse that rebuilds the derived channel and leaves C equal fires nothing (R2).
 - **Decision lifetime**:
   - Decisions stay under `MAX_HIDDEN_CHECKED_ROWS` (100,000, `store/hidden-checked-rows.ts:11`). Past the cap, the grid fails closed, never open: a dropped `unchecked` decision would widen a cascade.
     - A gesture that would pass the cap changes nothing.
     - A view rebuild that would pass the cap clears every check. This is what the "all matching" carry does when its exclusions outgrow the cap (`store/hidden-checked-rows.ts:108-109`).
     - Both use the existing cap warning.
-  - Deleting a row drops its decision. `replaceRowIds` renames it (same place as `hiddenCheckedRowIds`, `store/data-write.ts:1359`).
+  - Deleting a row drops its decision. `replaceRowIds` renames it (same place as `hiddenCheckedRowIds`, `store/data-write.ts:1394`).
   - On the client, a data swap drops decisions for ids that are gone. On a server tree, ids outside `data` are kept (window mode).
-- **New rows inherit**: a row inserted or loaded under a checked parent shows checked. This includes a server child that loads later.
+- **New rows inherit**: a row inserted or loaded under a parent whose own state is checked shows checked. This includes a server child that loads later. A child below an `exact` row inherits nothing, because `exact` acts as `unchecked` below it (§1 "Spec changes").
 
 ## 2. Seam (core) and slot (tree feature)
 
@@ -108,19 +170,21 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 - **Breaking**: no (opt-in).
 
 ### R3 Controlled `selection` and `setSelection`
-- **Now**: `resolveSelectionState` drops ids outside the view and warns (`store/selection-state.ts:147`, `:213-226`). A row under a closed parent is lost.
+- **Now**: `resolveSelectionState` (`store/selection-state.ts:124`) drops an id without a view row (`:146-147`) and builds the row channel from the rest (`:213-226`). A row under a closed parent is lost. Writers: `setSelection` (`store/create-store.ts:1249-1256`) and the controlled prop (`store/sync-props.ts:530-541`).
 - **New**:
   - Under `checkSubtree`, `rowIds` resolves against K, not the view.
-  - A value whose loaded ids equal C keeps the current rule. So an exact echo is a no-op and loses nothing, not even unloaded server subtrees.
-  - Any other value becomes the minimal rule for exactly the listed loaded rows: one O(n) normalization in tree order. Unloaded server rows inherit from their nearest listed or unlisted loaded ancestor.
-- **Test**: "an echoed rowIds keeps a closed checked parent and its mixed sub-parent", and "a server tree echo keeps the unloaded subtree".
+  - A value whose loaded ids equal C keeps the current rule. So an exact echo is a no-op and loses nothing, not even unloaded server subtrees or `exact` decisions.
+  - Any other value becomes the minimal rule for exactly the listed loaded rows: one O(n) normalization in tree order, past the cap a no-op with the cap warning. Unloaded server rows inherit from their nearest listed or unlisted loaded ancestor; this is a check made under the current spec, so the spec-change rule allows it.
+  - An empty `rowIds` is a reset (§1 gesture table). "Drop shown checks" (§1) uses the same normalization.
+- **Test**: "an echoed rowIds keeps a closed checked parent and its mixed sub-parent", "a server tree echo keeps the unloaded subtree", and "a controlled rowIds that lists a row under a closed parent checks it".
 - **Core**: ~30 B.
 - **Breaking**: no.
 
 ### R4 Export, scope `checked-rows` (and the checked part of `selection`)
-- **Now**: `checkedViewRows` (`data-grid-io/export-grid.ts:161`, used at `:185` and `:205`) walks the channel's view rows. Lazy holes are dropped (`:195`).
+- **Now**: `checkedViewRows` (`data-grid-io/export-grid.ts:161-165`, used at `:186` and `:206`) walks the channel's view rows. Scope `selection` takes `getSelectedViewRows` with `keepsCheckedRows` (`:190`, `:210`). Lazy holes and group rows are dropped (`:195`).
 - **New**:
-  - Uses `checkedDataRows(s)`: client C in tree order.
+  - Scope `checked-rows` uses `checkedDataRows(s)`: client C in tree order.
+  - Scope `selection` uses C plus the rows of the ranges, in the R2 `getRowIds` order. The ranges stay view rows.
   - On a server tree, the §4 rule for value reads applies.
   - Pivot is unchanged (a tree has no pivot).
 - **Test**: `data-grid-io/export-grid.test.ts` "checked-rows exports the descendants of a checked closed parent".
@@ -129,18 +193,20 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 
 ### R5 Copy, cut, Delete key (clear contents)
 - **Now**:
-  - `resolveCopyScope` takes the view-row runs of the channel (`clipboard/use-grid-clipboard.ts:53-56`).
-  - Cut uses the same scope (`:727`).
+  - `resolveCopyScope` (`clipboard/use-grid-clipboard.ts:53-60`) takes the range first, then the view-row runs of the channel when the channel is not empty (`:55`), then the column channel.
+  - Copy (`:715`) and cut (`:727`) use that scope. Cut clears through `copyScopeCellIds` and `_deleteCellsById` (`:736-737`), so its cells go by row id.
   - `deleteSelection` clears `selectionRects` over view rows (`store/data-write.ts:1133-1157`).
   - The paste anchor is the first checked view row (`clipboard/use-grid-clipboard.ts:267`).
 - **New**:
-  - When no range is set, copy, cut and clear take C in tree order, all visible columns. `maxWriteCells` caps cut and clear as today (`data-write.ts:1139-1143`), and undo restores them.
+  - The order of sources stays: range, then checks, then columns. The checks source is used when C is not empty (§1 "Is C empty?"), not when the view channel is.
+  - When no range is set, copy, cut and clear take C in tree order, all visible columns. `maxWriteCells` caps cut and clear as today (`store/data-write.ts:1139-1143`), and undo restores them.
   - On a server tree with unloaded checked rows, the §4 rule applies: copy reads the loaded rows, while cut and clear refuse.
   - Paste and fill stay anchored on a cell: unchanged.
 - **Test**:
   - `clipboard/copy-tree-checks.test.tsx` "copy and cut of a checked closed parent cover its subtree".
   - "clear contents of a checked closed parent clears the subtree and undo restores it".
   - "server tree cut refuses, and copy announces the left-out rows".
+  - "copy with only a checked child under a closed mixed parent copies the child, not the active cell".
 - **Core**: ~50 B.
 - **Breaking**: no.
 - **New label**: `tree.checkedRowsUnloaded`, plus a catalog row.
@@ -148,27 +214,28 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 ### R6 Status bar
 - **Now**:
   - The hidden count is `useDataGridHiddenCheckedCount` = `hiddenCheckedRowIds.size` (`store/hooks.ts:750`, shown at `data-grid-status-bar/status-bar.tsx:76`).
-  - The "select all matching" banner shows when the page rows are checked (`:107-109`).
-  - Cell stats walk `selectionRects` over view rows (`use-data-grid-selection-stats.ts:37`).
+  - The "select all matching" banner shows when every page row is checked and the result is larger (`data-grid-status-bar/status-bar.tsx:103-109`). `AllSelectedText` reads `useDataGridSelectedRows().count` while "all matching" is on (`:158-162`).
+  - Cell stats walk `selectionRects` over view rows (`data-grid-status-bar/use-data-grid-selection-stats.ts:37`). The effect's deps are the selection, the view and the data (`:27-33`).
 - **New**:
   - The hidden count is the number of remembered rows, decided or inherited: exactly the `hiddenCount` that `onBeforeDeleteRows` gets. Rows under closed parents are not "hidden" in this sense, because actions take them and the parent box shows them.
-  - The escalate banner never shows: the header box already covers the whole tree, including server rows that are not loaded.
-  - Stats over the checked part walk C. On a server tree, the §4 rule for value reads applies.
-- **Test**: `data-grid-status-bar/status-bar-tree-checks.test.tsx` "a checked closed parent shows no hidden count and no select-all banner", and "Sum includes the collapsed checked rows".
+  - The escalate banner reads C = K for "page checked" and `all` for "all matching is on". So it shows on a paged tree after the header box checked the page (the paging rule) and T is larger than K, and its button calls `selectAllMatching`. On an unpaged tree it never shows, because the header box sets `all` or checks every kept root. `AllSelectedText` shows while `all` is set, with the R1 or §4 `count`.
+  - Stats over the checked part walk C. On a server tree, the §4 rule for value reads applies. The stats effect also depends on `treeChecks` (§1 caches).
+- **Test**: `data-grid-status-bar/status-bar-tree-checks.test.tsx` "a checked closed parent shows no hidden count and no select-all banner", "Sum includes the collapsed checked rows", and "on page 1 of a paged tree the header box shows the select-all banner, and its button checks page 2".
 - **Core**: ~15 B (hook). The status-bar add-on grows by ~60 B.
 - **Breaking**: no.
 
 ### R7 Select all, header tri-state, counts, announcements
 - **Now**:
   - `allRowsSelectedState` compares the channel with the view length (`store/hooks.ts:759-764`).
-  - `setAllRowsChecked` and `selectAllMatching` work on view rows (`store/create-store.ts:1186`, `:1203`).
-  - `checkedTotal` counts channel rows plus hidden ids (`store/selected-rows.ts:73-82`). It feeds the `rowsChecked` announcement (`store/create-store.ts:142-149`).
+  - `setAllRowsChecked` checks the view rows, which are the page on a paged view (`store/create-store.ts:1194`). `selectAllMatching` refuses with `server-held` while the held rows belong to the previous spec (`:1211`).
+  - `checkedTotal` counts channel rows plus hidden ids (`store/selected-rows.ts:73-82`). It feeds the `rowsChecked` announcement through `checkedChange` (`store/create-store.ts:142-150`), which sends nothing when the total is `null` (`:148`).
   - `matchingRowTotal` counts tree leaves (`store/matching-total.ts:14-16`).
 - **New**:
-  - The header is `checked` when C = K, `indeterminate` when C or any `checked` decision is non-empty, and `unchecked` otherwise.
-  - `setAllRowsChecked` and `selectAllMatching` follow the header box rule (§1) and return `{ ok: true }`.
-  - `checkedTotal` is |C| + remembered on the client. On a server tree it is `null` while an unloaded row inherits a check; the announcement then reads the loaded count with the existing approximate form.
-- **Test**: "header shows checked after checking every root with closed parents", and "the announcement counts the collapsed descendants".
+  - The header is `checked` when C = K, `indeterminate` when C or any `checked` or `exact` decision is non-empty, and `unchecked` otherwise.
+  - `setAllRowsChecked` and `selectAllMatching` follow §1 "Header box and select all matching". The `server-held` refusal stays.
+  - `checkedTotal` is |C| + remembered on the client. On a server tree it is `null` while an unloaded row inherits a check.
+  - **Code change**: `checkedChange` today drops the announcement on a `null` total (`:148`). Under `checkSubtree` on a server tree it announces the loaded count of C with the existing approximate form (`nextAnnouncement(..., true)`, as `selectAllMatching` does at `:1223-1225`), and stays silent only when that count is unchanged.
+- **Test**: "header shows checked after checking every root with closed parents", "the announcement counts the collapsed descendants", "a server tree check with unloaded children announces the approximate loaded count", "selectAllMatching while server-held returns server-held", and "the header box on page 2 of a paged client tree checks only page 2's roots and, under `across-filters`, keeps page 1's checks".
 - **Core**: ~40 B.
 - **Breaking**: no.
 
@@ -259,18 +326,20 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 
 ## 4. Server contract
 
-- **Mode**: a server tree (`useDataGridServerRows` with `getParentId` and `hasChildren`, `data-grid-server/tree-lists.ts:27`) always uses `checkedRowsLifetime="across-filters"` (`use-data-grid-server-rows.ts:691`). Under `checkSubtree`, `getSelectedRows()` returns:
+- **Mode**: a server tree (`useDataGridServerRows` with `getParentId` and `hasChildren`, `treeEnabled` at `data-grid-server/tree-lists.ts:27`) always uses `checkedRowsLifetime="across-filters"`. A tree is a grouped source (`data-grid-server/use-data-grid-server-rows.ts:266-267`), so its props come from `useGroupBlocks`, which sets the lifetime at `data-grid-server/use-group-blocks.ts:722`. (`use-data-grid-server-rows.ts:691` is the flat path.) Under `checkSubtree`, `getSelectedRows()` returns:
 
 ```ts
-{ mode: "tree"; all: boolean; checkedIds: readonly string[]; uncheckedIds: readonly string[]; mixedIds: readonly string[]; count: number | null; spec: ServerSpec }
+{ mode: "tree"; all: boolean; checkedIds: readonly string[]; uncheckedIds: readonly string[]; exactIds: readonly string[]; mixedIds: readonly string[]; count: number | null; spec: ServerSpec }
 ```
 
-- **Who evaluates**: the app's handler. Row R is selected when all three hold:
-  1. Its nearest ancestor-or-self in `checkedIds ∪ uncheckedIds` is in `checkedIds`, or there is none and `all` is true.
-  2. R is not in `mixedIds`. These are rows whose own state is checked but that sit above an `uncheckedIds` entry. The client knows them, because a decided row was loaded when it was decided.
-  3. R is in `checkedIds`, or R matches `spec` (filters and search, read at read time as `allMatching` does).
+  The tree mode has no `ids` and no `excludedIds` field (B1).
+- **Shown state on a server tree**: the client sees only the rows it holds. The shown state of R summarizes R and its held kept descendants. R also shows mixed when an `unchecked` decision sits on an unloaded row below it: the client knew that row's ancestors when it was decided. So a `checked` or `exact` row with no held descendants shows checked.
+- **Who evaluates**: the app's handler. Let D be R's nearest ancestor-or-self in `checkedIds ∪ uncheckedIds ∪ exactIds`. Row R is selected when all three hold:
+  1. D = R and R is in `checkedIds ∪ exactIds`; or D is a proper ancestor of R and D is in `checkedIds`; or there is no D and `all` is true.
+  2. R is not in `mixedIds`. These are rows whose own state is checked but that show mixed (above).
+  3. R is in `checkedIds ∪ exactIds`, or R is in the tree result for `spec`: the matches of its filters and search plus their ancestors, as the server's own tree answer keeps them.
 
-  Clause 3 keeps a row the user checked directly selected while the spec hides it. Inherited rows follow the spec. A server cannot tell an inherited row that was hidden when it was checked from one hidden later, so it leaves out both. The client remembers the second kind (open risk 2). The docs give a recursive CTE recipe. `count` is `null` unless every inheriting subtree is loaded.
+  Clause 3 keeps a row the user checked directly while the spec hides it. Inherited rows follow `spec`, and `spec` is always the spec every inheriting decision was made under: the spec-change rule (§1) turns every older `checked` decision into `exact` and ends `all`. So a spec change never widens a check, and the handler never meets an inheriting decision from an older spec. The docs give a recursive CTE recipe. `count` is `null` unless every inheriting subtree is loaded.
 - **Value readers and writers on a server tree** (one rule for R4, R5 and R6): C can hold rows that are not loaded.
   - **Reads** (copy, export `checked-rows`, status stats) take the loaded rows of C. Copy and export announce the label `tree.checkedRowsUnloaded`, and stats show the existing `≈` approximate flag.
   - **Writes** (cut, clear contents) refuse. They write nothing, announce the same label, and give a development warning once.
@@ -279,22 +348,21 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 - **Request bounds**: `parseTreeSelection` reads `{ selection }` and checks:
   - `mode` is `"tree"` and `all` is a boolean;
   - each id is a non-empty string of at most 1,024 characters (`MAX_PARENT_ID_LENGTH`, `data-grid-server/parent-id-limit.ts:2`);
-  - all three lists together hold at most 100,000 ids, the client's cap on decisions;
-  - `spec` passes `parseServerSpec` (`parse-server-spec.ts:79`) with the caller's column rules.
+  - the four lists together hold at most 100,000 ids, the client's cap on decisions;
+  - `spec` passes `parseServerSpec` (`data-grid-server/parse-server-spec.ts:79`) with the caller's column rules.
 
   Every failure is a `ServerSpecError`. It returns the lists and the parsed spec. The handler passes ids as parameters.
 - **Response**: the app decides. The grid sends the value and reads nothing back.
 - **Client mode**: everything is evaluated on the client. No request shape changes.
-- **Lazy and scroll sources**: not applicable. A client tree needs every row (`store/tree-view-dispatch.ts:34-36`).
-- **Parity matrix**: add a `checkSubtree` row to `research/parity-matrix.json`:
-  - client: `supported`;
-  - server tree: `supported` (descriptor plus handler);
-  - lazy and scroll: `n/a`, with the reason above.
+- **Window sources**: a client `getParentId` grid with `totalRowCount` (lazy or scroll without a server tree) shows its rows flat (`store/tree-view-dispatch.ts:34-36`), so `checkSubtree` is ignored there with the §2 warning. A server tree in scroll mode is a server tree: the contract above applies. Its header box sets `all`, because scroll mode has no pages (§1).
+- **Parity matrix**: add a `checkSubtree` row to `research/parity-matrix.json` with the eight mode cells the `tree-data` row has (`research/parity-matrix.json:640-702`). Allowed statuses are `supported`, `gap`, `n/a` and `unverified` (`scripts/verify-parity.mjs:22`).
+  - `L`, `PC` (paging rule), `C` (R3) and `API`: `supported`, evidence `tests/parity/tree-checks.parity.test.tsx` and `store/tree-checks.test.tsx`.
+  - `PS`, `Z`, `SS` and `FS` (server tree): `supported`, evidence the parity test and `data-grid-server/use-data-grid-server-rows.tree-checks.test.tsx`.
 
   Then run `node scripts/verify-parity.mjs --write`.
 
 ## 5. Bounds per reader
-- Delete, duplicate, export and copy: a cascade never covers more rows than a header select-all does today, so there is no new cap.
+- Delete, duplicate, export and copy: a cascade never covers more rows than "select all matching" does today, so there is no new cap.
 - `maxWriteCells` caps cut and clear.
 - Export: `maxRows` caps.
 - Stats: `MAX_STATUS_CELLS` caps with `≈`.
@@ -331,14 +399,12 @@ Column guide: **Now** is current behavior with file:line. **New** is the behavio
 - `.crew/rounds/decision-review.md` §6 (no cascade). Superseded by the user decision of 2026-11-30.
 
 ## 10. Open risks
-1. **Move cannot cascade.** The user decision names move, but every move in a tree is refused today (`store/data-write.ts:735-742`). This spec keeps the refusal (R12). Ask the user to accept the refusal, or open tree move (reparenting) as its own item.
-2. **Server trees cannot apply "check what you see" to rows they have not loaded.** Inherited server rows follow the spec at read time (the `allMatching` precedent), so a filter change after a check can widen a checked subtree. The client prevents this with check-time `unchecked` decisions. In the other direction, the server leaves out inherited rows that a later filter hides, while the client remembers them. So the two modes differ only in these two cases. Mitigation options:
-   - drop inheritance on a server spec change;
-   - accept it and document it.
+1. **Move: decided.** The user decision named move, but every move in a tree is refused (`store/data-write.ts:735-742`; the tree branch at `:739-741`). The pilot decided on 2026-12-02 that move stays refused (R12). Tree move (reparenting) would be its own item.
+2. **Server spec changes: decided.** The filter rule (§1 "Spec changes") replaces the two mitigation options. A server spec change ends `all` and freezes checks into `exact` decisions, so it never widens a check. Cost: after a spec change, a frozen parent's children that load later show unchecked, and a frozen parent shows mixed once a loaded child shows unchecked. Held rows that a later filter hides stay checked in both modes: the client remembers them, and the server keeps them through `exactIds`.
+3. **Desync between the rule and `selection.rows`.** Every writer of the row channel must go through the rule, or the derived channel drifts from C. The writers are the rows of the §1 gesture table. Mitigation: a sweep test that runs each row of that table under `checkSubtree` and asserts that the derived channel equals the view rows of C.
+4. **Budget.** The core seam is ≈ 0.75 KB (§7), against the 1,000 B headroom that other items also claim. Cutting R6 stats and the R5 server refusal saves only ≈ 70 B. The standing budget rule decides.
 
-   Needs a decision before code.
-3. **Desync between the rule and `selection.rows`.** Every writer of the row channel must go through the rule, or the derived channel drifts from C. Writers include `remapSelectionRows`, `offsetSelectionForRows`, `removeRowFromSelection`, the row-range gesture, `selectAll`, the until-click paths, and the data-write carry. Mitigation: a sweep test that runs each writer under `checkSubtree` and asserts that the derived channel equals the view rows of C.
-4. **Budget.** The core seam is ≈ 0.5 KB, against the 1,000 B headroom that other items also claim. Cutting R6 stats and the R5 server refusal saves only ≈ 70 B. The standing budget rule decides.
+5. **`selectAllMatching` past the cap has no fitting reason.** Under a client filter it writes decisions, and past the cap it changes nothing. It returns `{ ok: false, reason: "disabled" }`, because a new reason in `SelectAllMatchingResult` (`store/action-types.ts:8`) would break an exhaustive `switch` (a third Breaking row). The pilot may choose the new reason instead.
 
 Further risks:
 
