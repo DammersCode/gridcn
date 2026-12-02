@@ -17,6 +17,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
   const fmt = (value: number): string => value.toLocaleString(locale);
   return {
     toolbar: {
+      toolbarAriaLabel: "Grid toolbar",
       searchPlaceholder: "Search…",
       searchAriaLabel: "Search grid",
       searchPreviousMatch: "Previous match",

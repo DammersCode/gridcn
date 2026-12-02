@@ -40,7 +40,7 @@ const columns = defineColumns<Person>()([
 export function PeopleGrid({ rows }: { rows: Person[] }) {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
-      <DataGridRoot
+      <DataGridRoot aria-label="Rows"
         className="h-96"
         renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}
       >
