@@ -9,6 +9,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added the `pivot` URL param to `DataGridUrlState` and `useDataGridUrlState`, written with the `group` part, so a reload or a shared link restores the pivot column next to `groupBy`.
+- Added the function form of `defaultFilterJoin`, so a saved top-level join (such as `or`) restores from `localStorage` like the other seeds, and the remember-filters recipe now restores it.
 - **Breaking:** `DataGridUrlState` and `useDataGridUrlState` keep a sort, group column, or filter on a hidden column when they read the URL. Before, they dropped it, so a reload or a shared link showed other rows than the grid that wrote it. <!-- row: url-state-hidden-columns -->
 - Added development warnings for input the grid drops without a sign: a `groupBy` id that is unknown, not groupable, repeated, or past four levels; a `pivot.columnIds` list with more than one id; a pivot with no built-in `aggregate`; and a filter group nested past the depth limit.
 - Fixed the announcement of tree parents that failed to load in a grid with another `locale`: it joined the names with `, ` and appended the import label `io.checkAndMore`. It joins them with `Intl.ListFormat` in the grid `locale`, and the new label `labels.grouping.loadFailedMore(names, count)` names the rest.

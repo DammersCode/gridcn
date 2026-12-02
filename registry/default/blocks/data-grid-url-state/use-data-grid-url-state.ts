@@ -22,7 +22,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type UrlSpecPart = "sort" | "filter" | "search" | "group";
 
-type UrlParams = Record<"sort" | "group" | "filter" | "join" | "q" | UrlLayoutPart, string>;
+type UrlParams = Record<"sort" | "group" | "pivot" | "filter" | "join" | "q" | UrlLayoutPart, string>;
 
 // Filter values and search text can hold personal data; a URL leaks them into history, logs, and Referer, so they sync only on request.
 const DEFAULT_SPEC_PARTS: readonly UrlSpecPart[] = ["sort", "group"];
@@ -38,7 +38,7 @@ const LAYOUT_KEYS: Record<UrlLayoutPart, string> = { order: "cols", hidden: "hid
 function readUrlParams(prefix: string | undefined): UrlParams {
   const query = new URLSearchParams(window.location.search);
   const read = (key: string) => query.get(prefixedKey(prefix, key)) ?? "";
-  return { sort: read("sort"), group: read("group"), filter: read("filter"), join: read("join"), q: read("q"), order: read(LAYOUT_KEYS.order), hidden: read(LAYOUT_KEYS.hidden), widths: read(LAYOUT_KEYS.widths), pins: read(LAYOUT_KEYS.pins) };
+  return { sort: read("sort"), group: read("group"), pivot: read("pivot"), filter: read("filter"), join: read("join"), q: read("q"), order: read(LAYOUT_KEYS.order), hidden: read(LAYOUT_KEYS.hidden), widths: read(LAYOUT_KEYS.widths), pins: read(LAYOUT_KEYS.pins) };
 }
 
 function countUnknownLayoutIds(part: Partial<ColumnLayout>, known: ReadonlySet<string>): number {
@@ -56,7 +56,7 @@ export type UseDataGridUrlStateOptions = {
   /** Namespaces the `sort`/`group`/`filter`/`join`/`q` URL keys and the layout keys (`cols`, `hide`, `widths`, `pins`) as `<prefix>_<key>`, so multiple grids can coexist on one page. */
   prefix?: string | undefined;
   /**
-   * View-spec parts synced to the URL: `sort` (`sort`), `group` (`group`: the `groupBy` columns; expanded groups stay out), `filter` (`filter` and the top-level `join`), and `search` (`q`).
+   * View-spec parts synced to the URL: `sort` (`sort`), `group` (`group`: the `groupBy` columns, and `pivot`: the pivot column; expanded groups stay out), `filter` (`filter` and the top-level `join`), and `search` (`q`).
    * `[]` turns spec sync off. Default `["sort", "group"]`: filter values and search text reach the URL, browser history, server logs, and `Referer` only when you list `"filter"` and `"search"`.
    */
   spec?: readonly UrlSpecPart[] | undefined;
@@ -88,7 +88,7 @@ export type UseDataGridUrlStateResult = {
 };
 
 /**
- * Syncs the grid store's `sortState`/`filterState`/`searchText` with the URL via
+ * Syncs the grid store's sort and group state, and with `spec` its filter and search state, with the URL via
  * nuqs: applies any URL params to the store once on mount, then writes store changes back to the
  * URL (replacing, never pushing, history entries). Requires a `NuqsAdapter` (or the testing
  * adapter) above it in the tree — nuqs itself is router-agnostic. Writes are not delayed: the search
@@ -121,6 +121,7 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
   );
   const sortState = useDataGridSortState();
   const groupBy = useDataGridSelector(requestedGroupByOf);
+  const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
   const filterState = useDataGridFilterState();
   const filterJoin = useDataGridSelector((s) => s.filterJoin);
   const searchText = useDataGridSearchText();
@@ -133,6 +134,12 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
     history: "replace",
   });
   const [groupParam, setGroupParam] = useQueryState(prefixedKey(prefix, "group"), {
+    defaultValue: "",
+    parse: (v) => v,
+    serialize: (v) => v,
+    history: "replace",
+  });
+  const [pivotParam, setPivotParam] = useQueryState(prefixedKey(prefix, "pivot"), {
     defaultValue: "",
     parse: (v) => v,
     serialize: (v) => v,
@@ -161,13 +168,14 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
   const [hiddenParam, setHiddenParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.hidden), layoutQueryOptions);
   const [widthsParam, setWidthsParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.widths), layoutQueryOptions);
   const [pinsParam, setPinsParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.pins), layoutQueryOptions);
-  const currentParams: UrlParams = { sort: sortParam, group: groupParam, filter: filterParam, join: joinParam, q: searchParam, order: orderParam, hidden: hiddenParam, widths: widthsParam, pins: pinsParam };
+  const currentParams: UrlParams = { sort: sortParam, group: groupParam, pivot: pivotParam, filter: filterParam, join: joinParam, q: searchParam, order: orderParam, hidden: hiddenParam, widths: widthsParam, pins: pinsParam };
 
   // The nuqs setters change on an external URL change (back, forward, setSearchParams). Refs keep them
   // out of the write-back deps, so an external change does not re-run a write-back that stomps the new
   // URL value before applyFromUrl reads it.
   const setSortParamRef = useRef(setSortParam);
   const setGroupParamRef = useRef(setGroupParam);
+  const setPivotParamRef = useRef(setPivotParam);
   const setFilterParamRef = useRef(setFilterParam);
   const setJoinParamRef = useRef(setJoinParam);
   const setSearchParamRef = useRef(setSearchParam);
@@ -231,6 +239,10 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
     // On mount an absent param keeps the grid's initial state; a re-apply mirrors the URL, so a removed param clears its state.
     if (syncSort && (sorts.length > 0 || !keepMountDefaults)) actions.setSorts(sorts);
     if (syncGroup && storeApi.getState().groupingEnabled && (groups.length > 0 || !keepMountDefaults)) actions.setGroupBy(groups);
+    const pivotId = parseGroupBy(params.pivot)[0];
+    const pivot = pivotId !== undefined && groupableIds.has(pivotId) && !groups.includes(pivotId) ? pivotId : undefined;
+    if (process.env.NODE_ENV !== "production" && pivotId !== undefined && pivot === undefined) warnDev(`dropped URL pivot for removed, ungroupable, or grouped column "${pivotId}"`);
+    if (syncGroup && storeApi.getState().groupingEnabled && (pivot !== undefined || !keepMountDefaults)) actions.setPivot({ columnIds: pivot === undefined ? [] : [pivot] });
     if (syncFilter && (filters.length > 0 || rootJoin === "or" || !keepMountDefaults)) {
       actions.setFilters(filters);
       actions.setFilterJoin(rootJoin);
@@ -244,6 +256,7 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
   useLayoutEffect(() => {
     setSortParamRef.current = setSortParam;
     setGroupParamRef.current = setGroupParam;
+    setPivotParamRef.current = setPivotParam;
     setFilterParamRef.current = setFilterParam;
     setJoinParamRef.current = setJoinParam;
     setSearchParamRef.current = setSearchParam;
@@ -286,6 +299,12 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
     noteWrite(setGroupParamRef.current(serializeGroupBy(groupBy) || null));
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [groupBy]);
+
+  useEffect(() => {
+    if (!appliedRef.current || !syncGroup) return;
+    noteWrite(setPivotParamRef.current(serializeGroupBy(pivotColumnIds) || null));
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [pivotColumnIds]);
 
   useEffect(() => {
     if (!appliedRef.current || !syncFilter) return;
