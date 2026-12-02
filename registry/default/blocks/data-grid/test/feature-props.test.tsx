@@ -77,12 +77,13 @@ describe.each(Object.keys(mounts))("the tree and detail features through %s", (n
     ]);
   });
 
-  it("in production shows the rows flat and no detail row without them, and prints nothing", () => {
+  it("in production shows the rows flat and no detail row without them, and prints no feature warning", () => {
     vi.stubEnv("NODE_ENV", "production");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(mount({}));
     expect(screen.getByTestId("probe").textContent).toBe("tree=false detail=0");
-    expect(warn).not.toHaveBeenCalled();
+    // the root warnings pick their production form at import, which root-dev-warnings-env.test.ts covers
+    expect(warnings(warn)).toEqual([]);
   });
 });
 

@@ -118,10 +118,4 @@ describe("browser height limit warning", () => {
     expect(spans(15_000_002)).toHaveLength(0);
   });
 
-  it("stays silent in production", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mount(900_000);
-    expect(heightWarnings(warn)).toHaveLength(0);
-  });
 });
