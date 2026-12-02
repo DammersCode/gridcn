@@ -265,7 +265,7 @@ export type {
   GridBulkValidationError,
   GridValidationErrorEvent,
 } from "./types";
-export { createFilterMatcher, createFilterTreeMatcher, type SearchMatch } from "./sort-filter";
+export { createFilterMatcher, createFilterTreeMatcher, type FilterMatcherOptions, type FilterTreeMatcherOptions, type SearchMatch } from "./sort-filter";
 export { isFilterGroup } from "./data-grid-shared";
 export type { PivotSpec } from "./group-types";
 

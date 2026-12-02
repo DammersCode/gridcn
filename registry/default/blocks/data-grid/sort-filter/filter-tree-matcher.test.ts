@@ -9,7 +9,7 @@ const rows: Row[] = [
   { city: "Paris", rank: "9" },
 ];
 const read = (row: Row, columnId: string) => row[columnId as keyof Row];
-const pass = (filters: FilterNode[]) => rows.filter(createFilterTreeMatcher(filters, read)).map((r) => r.city);
+const pass = (filters: FilterNode[]) => rows.filter(createFilterTreeMatcher(filters, { getText: read })).map((r) => r.city);
 
 describe("createFilterTreeMatcher", () => {
   it("combines the roots with and", () => {
@@ -27,9 +27,15 @@ describe("createFilterTreeMatcher", () => {
     expect(pass([{ join: "or", filters: [] }])).toHaveLength(3);
   });
 
+  it("evaluates a top-level or only through a wrapping group", () => {
+    const [berlin, tokyo]: FilterNode[] = [{ columnId: "city", operator: "equals", value: "Berlin" }, { columnId: "city", operator: "equals", value: "Tokyo" }];
+    expect(pass([{ join: "or", filters: [berlin!, tokyo!] }])).toEqual(["Berlin", "Tokyo"]);
+    expect(pass([berlin!, tokyo!])).toEqual([]);
+  });
+
   it("reads a custom operator and a compare from optionsOf", () => {
     const filters: FilterNode[] = [{ columnId: "city", operator: "short", value: "" }];
-    const matcher = createFilterTreeMatcher(filters, read, () => ({ custom: (text) => text.length <= 5 }));
+    const matcher = createFilterTreeMatcher(filters, { getText: read, optionsOf: () => ({ custom: (text) => text.length <= 5 }) });
     expect(rows.filter(matcher).map((r) => r.city)).toEqual(["Tokyo", "Paris"]);
   });
 });

@@ -1,5 +1,4 @@
 import type { FilterGroup, FilterJoinOperator, FilterNode, FilterSpec } from "../types";
-import { createFilterMatcher, type FilterMatcherOptions } from "./matches-filter";
 
 /** Deepest group nesting a filter tree may have: a group (1) holds at most one more group (2). */
 export const MAX_FILTER_GROUP_DEPTH = 2;
@@ -71,26 +70,4 @@ export function pruneFilterSpecs(nodes: readonly FilterNode[], keep: (spec: Filt
     } else next.push(node);
   }
   return changed ? next : (nodes as FilterNode[]);
-}
-
-/**
- * One test over a whole `FilterNode[]` tree for rows read through `getText(row, columnId)`.
- * `optionsOf(columnId)` supplies each column's compare, custom operator, and `matchCase`.
- * The roots combine with `"and"`; a group joins with `join`, and `not: true` negates it.
- */
-export function createFilterTreeMatcher<T>(
-  nodes: readonly FilterNode[],
-  getText: (row: T, columnId: string) => string,
-  optionsOf?: (columnId: string) => FilterMatcherOptions | undefined,
-): (row: T) => boolean {
-  const test = (node: FilterNode): ((row: T) => boolean) => {
-    if (!isFilterGroup(node)) {
-      const match = createFilterMatcher(node, optionsOf?.(node.columnId));
-      return (row) => match(getText(row, node.columnId));
-    }
-    const tests = groupChildren(node).map(test);
-    const pass = node.join === "or" && tests.length > 0 ? (row: T) => tests.some((t) => t(row)) : (row: T) => tests.every((t) => t(row));
-    return node.not === true && tests.length > 0 ? (row) => !pass(row) : pass;
-  };
-  return test({ join: "and", filters: nodes as FilterNode[] });
 }
