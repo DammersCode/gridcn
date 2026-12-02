@@ -2,13 +2,14 @@ import type { StoreApi } from "zustand/vanilla";
 import { toSafeText } from "../cell-types/safe-text";
 import { reportTextThrow } from "../cell-types/display-text";
 import type { CellType, FilterNode, SortSpec } from "../types";
-import type { GroupKey, ExpandedState, ServerGroupLayout, ServerPivotLayout } from "../group-types";
+import type { GroupKey, ServerGroupLayout, ServerPivotLayout } from "../group-types";
 import type { ServerAggregate } from "../server-spec";
 import { buildViewIndex, type CellAccessor } from "../sort-filter/build-view-index";
 import { buildGroupView, flattenGroupTree, type GroupAggregateSpec, type GroupBuildInput, type GroupedView } from "../sort-filter/build-group-view";
 import { buildPivot, MAX_PIVOT_CELLS } from "../sort-filter/build-pivot";
 import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
+import { expandedTest, type OpenTest } from "./group-state";
 import { buildServerGroupView } from "./server-group-view";
 import type { ServerTreeInput } from "./server-tree-view";
 import type { TreeViewFeature } from "./tree-ops";
@@ -22,7 +23,8 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 /** What a grouped rebuild reads: the group columns, which groups are open, and where to warn. */
 export type GroupingInput = {
   groupBy: readonly string[];
-  expanded: ExpandedState;
+  /** Whether a group row or tree parent is open, from `expanded` and the rule of the grid. */
+  isOpen: OpenTest;
   warn: (key: string, message: string) => void;
   /** Set under `groupMode="server"`: the view comes from the layout and no row is bucketed. */
   server?: { layout: ServerGroupLayout | null } | undefined;
@@ -36,7 +38,7 @@ export type GroupingInput = {
   treeFeature?: TreeViewFeature | undefined;
 };
 
-type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState" | "tree">;
+type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "expandedRule" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState" | "tree">;
 
 const warners = new WeakMap<object, (key: string, message: string) => void>();
 
@@ -75,13 +77,14 @@ export function groupingOf(s: GroupingState): GroupingInput | null {
   }
   if (process.env.NODE_ENV !== "production" && s.getParentId) warnerOf(s.dataWrite)("tree with groups", "getParentId and groupBy exclude each other: while groupBy is set the grid ignores getParentId. Pass getParentId for a tree, or groupBy for groups.");
   const warn = warnerOf(s.dataWrite);
-  if (s.groupMode === "server") return { groupBy: s.groupBy, expanded: s.expanded, warn, server: { layout: s.serverGroupLayout } };
+  const isOpen = expandedTest(s.expanded, s.expandedRule);
+  if (s.groupMode === "server") return { groupBy: s.groupBy, isOpen, warn, server: { layout: s.serverGroupLayout } };
   if (s.totalRowCount !== undefined || s.sortMode === "server") {
     if (process.env.NODE_ENV !== "production") warn("ungrouped window", "groupBy needs every row on the client: with totalRowCount or sortMode=\"server\" the grid shows the rows ungrouped");
     return null;
   }
   const pivot = clientPivotOf(s, warn);
-  return pivot ? { groupBy: s.groupBy, expanded: s.expanded, warn, pivot } : { groupBy: s.groupBy, expanded: s.expanded, warn };
+  return pivot ? { groupBy: s.groupBy, isOpen, warn, pivot } : { groupBy: s.groupBy, isOpen, warn };
 }
 
 function clientPivotOf(s: GroupingState, warn: (key: string, message: string) => void): GroupingInput["pivot"] {
@@ -167,7 +170,7 @@ type GroupedViewArgs = {
 export function computeGroupedView(args: GroupedViewArgs): number[] | null {
   const { grouping } = args;
   const { treeFeature } = grouping;
-  if (treeFeature && grouping.tree) return registerTreeView(treeFeature.computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.expanded, grouping.tree), treeFeature);
+  if (treeFeature && grouping.tree) return registerTreeView(treeFeature.computeTreeView(args.data, args.accessor, args.sortState, args.filterState, grouping.isOpen, grouping.tree), treeFeature);
   if (treeFeature && grouping.serverTree) return registerTreeView(treeFeature.computeServerTreeView(args.data, grouping.serverTree), treeFeature);
   const grouped = groupedViewOf(args);
   if (grouped) registerGroupLayout(grouped.viewIndex, grouped.layout);
@@ -183,7 +186,7 @@ function groupedViewOf(args: GroupedViewArgs): GroupedView | null {
   if (grouping.server) return serverGroupedView(data.length, grouping);
   if (grouping.pivot) return pivotGroupedView(args, grouping.pivot);
   const leaves = buildViewIndex(data.length, accessor, { sorts: sortsBesideGroups(sortState, grouping.groupBy), filters: filterState });
-  const grouped = buildGroupView(groupBuildInput(data, columns, accessor, cellTypes, grouping, sortState, leaves), grouping.expanded);
+  const grouped = buildGroupView(groupBuildInput(data, columns, accessor, cellTypes, grouping, sortState, leaves), grouping.isOpen);
   if (process.env.NODE_ENV !== "production" && !grouped) grouping.warn("ungrouped holes", "groupBy needs loaded rows: while rows are unloaded (a lazy source) the grid shows them ungrouped");
   return grouped;
 }
@@ -202,7 +205,7 @@ function pivotGroupedView(args: GroupedViewArgs, pivot: NonNullable<GroupingInpu
     if (process.env.NODE_ENV !== "production") grouping.warn("pivot too large", `the pivot holds more than ${MAX_PIVOT_CELLS.toLocaleString("en-US")} cells (group rows times generated columns), so the grid shows the rows ungrouped; filter the rows, or pivot or group by a column with fewer keys`);
     return null;
   }
-  return flattenGroupTree(built.tree, grouping.expanded);
+  return flattenGroupTree(built.tree, grouping.isOpen);
 }
 
 function serverGroupedView(dataLength: number, grouping: GroupingInput): GroupedView | null {

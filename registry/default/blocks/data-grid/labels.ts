@@ -237,7 +237,7 @@ export type DataGridGroupingLabels = {
   expandedUncounted: (label: string) => string;
   /** Polite announcement after a group or tree parent closes. */
   collapsed: (label: string) => string;
-  /** Announcement when a group, tree parent, or detail row stays closed because 10,000 are open, or when `expandToDepth` needs more than 10,000 ids. */
+  /** Announcement when a group, tree parent, or detail row stays closed because the expanded state names 10,000 ids. */
   tooManyOpen: string;
 };
 

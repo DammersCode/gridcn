@@ -8,6 +8,7 @@ import type { CellType, FilterSpec, SortSpec } from "../types";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
 import { buildTreeSiblings, flattenTree, type TreeSiblingsOptions } from "./build-tree-view";
 import { KEYED_SORT_MIN_ROWS } from "./keyed-sort";
+import { expandedTest } from "../store/group-state";
 
 type Row = { id: string; parent: string | null; name: string; rank: number };
 
@@ -22,7 +23,7 @@ function build(rows: readonly (Row | undefined)[], expanded: ExpandedState, opti
   const idToIndex = new Map<string, number>();
   rows.forEach((row, i) => row && !idToIndex.has(row.id) && idToIndex.set(row.id, i));
   const tree = buildTreeIndex(rows, { idToIndex, getParentId: (row) => row.parent, warnOnce: () => {} });
-  const view = flattenTree(buildTreeSiblings(rows, accessorFor(rows), tree, { sorts: [], filters: [], ...options }), expanded, (i) => rows[i]?.id ?? "");
+  const view = flattenTree(buildTreeSiblings(rows, accessorFor(rows), tree, { sorts: [], filters: [], ...options }), expandedTest(expanded), (i) => rows[i]?.id ?? "");
   return { view, ids: view.viewIndex.map((i) => rows[i]?.id ?? "hole") };
 }
 

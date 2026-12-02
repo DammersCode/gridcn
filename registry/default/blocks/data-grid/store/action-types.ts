@@ -184,13 +184,12 @@ export type DataGridActions = {
   /** Closes every group, or every parent of a tree. */
   collapseAll(): GroupActionResult;
   /**
-   * Opens every group row and tree parent up to `aria-level` `depth`, and closes the deeper ones.
-   * Rows then show down to level `depth + 1`. `0` acts as `collapseAll()`, `Infinity` as `expandAll()`. It replaces the expanded state and emits
-   * `onExpandedChange`. It does nothing, with a development warning, for a negative or fractional depth (`reason: "invalid"`)
-   * and under `groupMode="server"` (`reason: "server-groups"`). When the cut needs more than 10,000 ids, it changes nothing,
-   * the live region reads `labels.grouping.tooManyOpen`, and the result has `reason: "limit"`.
+   * Opens every group row and tree parent up to `aria-level` `depth`, and closes the deeper ones. It sets `{ mode: "depth", depth, ids: [] }`,
+   * so rows that load later follow it. Rows then show down to level `depth + 1`. `Infinity` acts as `expandAll()`. It emits `onExpandedChange`.
+   * It does nothing, with a development warning, for a negative or fractional depth (`reason: "invalid"`), and for `Infinity` under
+   * `groupMode="server"` (`reason: "server-groups"`).
    */
-  expandToDepth(depth: number): GroupActionResult | { ok: false; reason: "invalid" | "limit" };
+  expandToDepth(depth: number): GroupActionResult | { ok: false; reason: "invalid" };
   /** Opens every parent of the tree row `rowId`, so the row enters the view. Does nothing for a row id the tree does not keep, and in a grid without a tree. */
   reveal(rowId: string): void;
   setFilters(filters: FilterNode[]): void;

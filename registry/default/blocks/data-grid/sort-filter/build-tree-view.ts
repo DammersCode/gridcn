@@ -1,6 +1,5 @@
 import type { FilterJoinOperator, FilterNode, SortSpec } from "../types";
-import { expandedTest } from "../store/group-state";
-import type { ExpandedState } from "../group-types";
+import type { OpenTest } from "../store/group-state";
 import type { TreeIndex } from "../store/tree-index";
 import { buildViewIndex, sortRows, type CellAccessor } from "./build-view-index";
 
@@ -86,7 +85,7 @@ export type TreeView = {
  * Depth-first walk of `siblings` that skips collapsed subtrees. While a filter is active every kept parent is open
  * and `expanded` is not read, so the path to a match shows. Iterative: a deep chain cannot overflow the stack.
  */
-export function flattenTree(siblings: TreeSiblings, expanded: ExpandedState, rowId: (dataIndex: number) => string): TreeView {
+export function flattenTree(siblings: TreeSiblings, isOpen: OpenTest, rowId: (dataIndex: number) => string, rowAt?: (dataIndex: number) => unknown): TreeView {
   const { start, list, revealed } = siblings;
   const n = start.length - 2;
   const size = list.length;
@@ -97,8 +96,6 @@ export function flattenTree(siblings: TreeSiblings, expanded: ExpandedState, row
   const expandedFlag = new Uint8Array(size);
   const parentViewRow = new Int32Array(size);
   const viewIndex: number[] = [];
-  const isOpen = expandedTest(expanded);
-
   const rangeStart: number[] = [start[n]!];
   const rangeCursor: number[] = [start[n]!];
   const rangeEnd: number[] = [start[n + 1]!];
@@ -123,7 +120,7 @@ export function flattenTree(siblings: TreeSiblings, expanded: ExpandedState, row
     parentViewRow[view] = rangeParent[top]!;
     if (start[row + 1]! === start[row]!) continue;
     expandable[view] = 1;
-    if (!revealed && !isOpen(rowId(row))) continue;
+    if (!revealed && !isOpen(rowId(row), rangeCursor.length, rowAt?.(row))) continue;
     expandedFlag[view] = 1;
     rangeStart.push(start[row]!);
     rangeCursor.push(start[row]!);

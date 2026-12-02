@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ExpandedState } from "../group-types";
+import type { ExpandedRuleCtx, ExpandedState } from "../group-types";
 import type { DataGridDetailFeature, DataGridTreeFeature } from "./feature-slots";
 
 /** The argument of `renderDetail`. */
@@ -28,6 +28,12 @@ export type DataGridFeatureProps<TData> = {
    * re-reads every row only when the active row or one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
    */
   getRowHeight?: ((row: TData, dataRowIndex: number) => number) | undefined;
+  /**
+   * Whether a group row or tree parent opens by default under `expanded` mode `"rule"`; only `true` opens it, and `ids` flip the answer.
+   * `level` counts from 1 and `row` is `undefined` for a group row. With this prop and no `expanded` or `defaultExpanded`, the grid
+   * starts in mode `"rule"`. The grid calls the function of the latest render when it lays the rows out: a new function alone lays nothing out again.
+   */
+  isExpandedByDefault?: ((ctx: ExpandedRuleCtx<TData>) => boolean) | undefined;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
   treeColumn?: string | undefined;
   /** The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. Read once at store creation. */

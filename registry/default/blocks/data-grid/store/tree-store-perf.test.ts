@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bestMs, budget, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { computeViewIndex } from "./compute";
-import { COLLAPSED, EXPANDED } from "./group-state";
+import { COLLAPSED, EXPANDED, expandedTest } from "./group-state";
 import { createRowIndexCache } from "./row-index";
 import { reflattenTreeView } from "./tree-view-dispatch";
 import type { AnyColumnDef } from "./types";
@@ -17,7 +17,7 @@ const columns = [{ id: "name", header: "Name", accessorKey: "name" }] as AnyColu
 const sorts = [{ columnId: "name", direction: "asc" as const }];
 const getRowId = (row: unknown) => (row as Row).id;
 const tree = { getParentId: (row: unknown) => (row as Row).parent, getRowId, rowIndexCache: createRowIndexCache(), filterActive: false, warn: () => {} };
-const grouping = { groupBy: [], expanded: EXPANDED, warn: () => {}, tree, treeFeature: treeOps };
+const grouping = { groupBy: [], isOpen: expandedTest(EXPANDED), warn: () => {}, tree, treeFeature: treeOps };
 
 describe("the store's tree view at 100k rows, 10k parents", () => {
   // Measured inside each test, so a core switch between collection and the test does not skew the reference.
@@ -38,14 +38,14 @@ describe("the store's tree view at 100k rows, 10k parents", () => {
   it("re-flattens a toggle without a new sort (floor 8 ms, same-run reference)", () => {
     const full = computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, grouping);
     const reference = flatMs();
-    const ms = bestMs(() => reflattenTreeView(full, { mode: "expanded", ids: ["r1"] }), 10);
+    const ms = bestMs(() => reflattenTreeView(full, expandedTest({ mode: "expanded", ids: ["r1"] })), 10);
     expect(ms).toBeLessThan(budget({ floor: 8, cap: 40, k: 0.1, reference }));
   });
 
   it("re-flattens expandAll within the budget (floor 12 ms, same-run reference)", () => {
-    const full = computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, { ...grouping, expanded: COLLAPSED });
+    const full = computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, { ...grouping, isOpen: expandedTest(COLLAPSED) });
     const reference = flatMs();
-    const ms = bestMs(() => reflattenTreeView(full, EXPANDED), 10);
+    const ms = bestMs(() => reflattenTreeView(full, expandedTest(EXPANDED)), 10);
     expect(ms).toBeLessThan(budget({ floor: 12, cap: 60, k: 0.15, reference }));
   });
 });

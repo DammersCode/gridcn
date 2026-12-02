@@ -5,13 +5,13 @@ import { flattenGroupTree, groupIdsOfRow, type GroupTree } from "../sort-filter/
 import { computeSearchMatches, computeViewIndex, fullViewOf, viewFilters, viewSorts, viewWindowOf, windowView } from "./compute";
 import { emitAfterWrites, resetDeferredRows, type DataWriteContext } from "./data-write";
 import { groupAnnouncementLabel, nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
-import { EXPANDED, COLLAPSED, expandedTest, depthExpandedState, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
+import { EXPANDED, COLLAPSED, expandedTest, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
 import { groupRowExpandable } from "./group-positions";
 import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-sync";
 import { groupingOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
-import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentLevels, treeParentsHeldOpen, treeRowHasChildren } from "./feature-slots";
+import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentsHeldOpen, treeRowHasChildren, treeRowOf } from "./feature-slots";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
@@ -44,18 +44,13 @@ function anchorOnGroup(s: DataGridStoreState, view: readonly number[], tree: Gro
   return {};
 }
 
-/** Each group row that opens, or each tree parent, with its 1-based level; group rows under closed groups count too. */
-function parentLevelsOf(s: DataGridStoreState): Iterable<readonly [string, number]> {
-  const tree = s.groupLayout?.tree as GroupTree | undefined;
-  if (!tree) return treeParentLevels(fullViewOf(s.viewIndex)) ?? [];
-  const levels: Array<readonly [string, number]> = [];
-  const pending = [...tree.roots];
-  for (let bucket = pending.pop(); bucket; bucket = pending.pop()) {
-    if (groupRowExpandable(s, bucket.node)) levels.push([bucket.node.id, bucket.node.depth + 1]);
-    // A spread overflows the call stack past about 100,000 child groups.
-    if (bucket.groups) for (const child of bucket.groups) pending.push(child);
-  }
-  return levels;
+/** Whether the group row or tree parent `id` is open, read at its level and with its row. */
+function isOpenNow(s: DataGridStoreState, id: string): boolean {
+  const isOpen = expandedTest(s.expanded, s.expandedRule);
+  const node = s.groupLayout?.rows.find((row) => row.id === id);
+  if (node) return isOpen(id, node.depth + 1);
+  const at = treeRowOf(fullViewOf(s.viewIndex), id);
+  return isOpen(id, at?.level ?? 1, at ? s.data[at.dataIndex] : undefined);
 }
 
 export function createGroupActions({ set, get, dataWrite, followView, memory }: Deps): GroupActions {
@@ -76,10 +71,10 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
   const reopen = (s: DataGridStoreState, expanded: ExpandedState): Partial<DataGridStoreState> => {
     const tree = s.groupLayout?.tree as GroupTree | undefined;
     if (!tree) {
-      const treeView = reflattenTreeView(fullViewOf(s.viewIndex), expanded);
+      const treeView = reflattenTreeView(fullViewOf(s.viewIndex), expandedTest(expanded, s.expandedRule));
       return treeView ? { expanded, ...patchFor(s, windowView(treeView, viewWindowOf(s), s.viewIndex)) } : { expanded };
     }
-    const { viewIndex: full, layout } = flattenGroupTree(tree, expanded);
+    const { viewIndex: full, layout } = flattenGroupTree(tree, expandedTest(expanded, s.expandedRule));
     registerGroupLayout(full, layout);
     const viewIndex = windowView(full, viewWindowOf(s), s.viewIndex);
     const patch = patchFor(s, viewIndex);
@@ -145,7 +140,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
       const node = s.groupLayout?.rows.find((row) => row.id === groupId);
       if (s.pivot && !(node && groupRowExpandable(s, node))) return;
       if (!node && (treeRowHasChildren(fullViewOf(s.viewIndex), groupId) === false || retryServerTreeParent(fullViewOf(s.viewIndex), groupId))) return;
-      const opens = !expandedTest(s.expanded)(groupId);
+      const opens = !isOpenNow(s, groupId);
       const next = toggleExpanded(s.expanded, groupId);
       if (next === s.expanded) {
         if (opens) set(tooManyOpenAnnouncement);
@@ -173,28 +168,21 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     },
     expandToDepth(depth) {
       const s = get();
-      if (s.groupMode === "server") {
-        if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth is not available under groupMode="server", because server groups and server trees open one parent at a time. Open a parent with toggleGroup(id).');
-        return { ok: false, reason: "server-groups" };
-      }
       if (depth !== Infinity && (!Number.isInteger(depth) || depth < 0)) {
         if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "expand to depth", `expandToDepth takes a whole number from 0, or Infinity; got ${depth}`);
         return { ok: false, reason: "invalid" };
       }
-      const next = depth === Infinity ? EXPANDED : depthExpandedState(parentLevelsOf(s), depth);
-      if (next) {
-        commitExpanded(next);
-        return { ok: true };
+      if (depth === Infinity && s.groupMode === "server") {
+        if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "server expand to depth", 'expandToDepth(Infinity) is not available under groupMode="server", because it would ask the server for every list. Pass a whole number.');
+        return { ok: false, reason: "server-groups" };
       }
-      if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "expand to depth cap", `expandToDepth(${depth}) needs more than 10,000 ids in the expanded state, so the grid keeps the open rows. Pass a smaller depth, or filter the rows first.`);
-      set(tooManyOpenAnnouncement);
-      return { ok: false, reason: "limit" };
+      commitExpanded(depth === Infinity ? EXPANDED : { mode: "depth", depth, ids: [] });
+      return { ok: true };
     },
     reveal(rowId) {
       const s = get();
-      const isOpen = expandedTest(s.expanded);
       let next = s.expanded;
-      for (const id of treeAncestorIds(fullViewOf(s.viewIndex), rowId) ?? []) if (!isOpen(id)) next = toggleExpanded(next, id);
+      for (const id of treeAncestorIds(fullViewOf(s.viewIndex), rowId) ?? []) if (!isOpenNow(s, id)) next = toggleExpanded(next, id);
       if (next !== s.expanded) commitExpanded(next);
     },
   };

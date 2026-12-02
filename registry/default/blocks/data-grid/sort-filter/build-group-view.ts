@@ -1,6 +1,6 @@
 import { aggregateRows } from "../aggregate";
-import type { AggregateReducer, ExpandedState, GroupKey, GroupLayout, GroupNode, GroupPathSegment, ServerPivotLayout } from "../group-types";
-import { expandedTest, groupIdOf, groupKeyOf, groupKeyText } from "../store/group-state";
+import type { AggregateReducer, GroupKey, GroupLayout, GroupNode, GroupPathSegment, ServerPivotLayout } from "../group-types";
+import { groupIdOf, groupKeyOf, groupKeyText, type OpenTest } from "../store/group-state";
 import type { CellAccessor } from "./build-view-index";
 import { sortCollator } from "./sort-collator";
 
@@ -122,15 +122,14 @@ export function buildGroupTree(input: GroupBuildInput): GroupTree | null {
 }
 
 /** Lays the tree out as view entries: a group entry (below 0) per group, and its rows only while it is open. */
-export function flattenGroupTree(tree: GroupTree, expanded: ExpandedState): GroupedView {
-  const isOpen = expandedTest(expanded);
+export function flattenGroupTree(tree: GroupTree, isOpen: OpenTest): GroupedView {
   const viewIndex: number[] = [];
   const rows: GroupNode[] = [];
   const visit = (buckets: readonly GroupBucket[]): void => {
     for (const bucket of buckets) {
       rows.push(bucket.node);
       viewIndex.push(-rows.length);
-      if (!isOpen(bucket.node.id)) continue;
+      if (!isOpen(bucket.node.id, bucket.node.depth + 1)) continue;
       if (bucket.groups) visit(bucket.groups);
       else if (!tree.pivot && bucket.leaves) for (const row of bucket.leaves) viewIndex.push(row);
     }
@@ -140,9 +139,9 @@ export function flattenGroupTree(tree: GroupTree, expanded: ExpandedState): Grou
 }
 
 /** The grouped view of `input.leaves`, or `null` when a leaf is an unloaded row. */
-export function buildGroupView(input: GroupBuildInput, expanded: ExpandedState): GroupedView | null {
+export function buildGroupView(input: GroupBuildInput, isOpen: OpenTest): GroupedView | null {
   const tree = buildGroupTree(input);
-  return tree ? flattenGroupTree(tree, expanded) : null;
+  return tree ? flattenGroupTree(tree, isOpen) : null;
 }
 
 /** Every row of the result in view order, collapsed groups included. */

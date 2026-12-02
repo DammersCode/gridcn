@@ -1,7 +1,13 @@
-import type { ExpandedState, PivotSpec } from "../group-types";
+import type { ExpandedRule, ExpandedState, PivotSpec } from "../group-types";
+import { createWarnOnce } from "../is-dev";
+import { isPromise } from "./async-gate";
 import { plainSeed } from "./function-seed";
-import { NO_GROUPS, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
+import { NO_GROUPS, RULE, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
+import { reportCallbackErrorOnce } from "./write-ack";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps } from "./types";
+
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MAX_ECHOES = 32;
 
@@ -15,10 +21,29 @@ export type GroupSyncMemory = {
   expandedEcho: ExpandedState[];
   pivotProp: PivotSpec | undefined;
   pivotEcho: PivotSpec[];
+  /** The `isExpandedByDefault` of the latest sync. */
+  rule: ExpandedRule | undefined;
 };
 
-export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expanded" | "pivot">): GroupSyncMemory {
-  return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [] };
+export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expanded" | "pivot" | "isExpandedByDefault">): GroupSyncMemory {
+  return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [], rule: init.isExpandedByDefault as ExpandedRule | undefined };
+}
+
+/** The one rule function of a grid: it calls the rule of the latest sync, and a throw or a promise keeps the row closed. */
+export function createExpandedRule(memory: GroupSyncMemory, scope: object): ExpandedRule {
+  const warnOnce = createWarnOnce();
+  return (ctx) => {
+    const rule = memory.rule;
+    if (!rule) return false;
+    try {
+      const open = rule(ctx) as unknown;
+      if (process.env.NODE_ENV !== "production" && isPromise(open)) warnOnce("rule promise", "isExpandedByDefault returned a promise, so the row stays closed. Return true or false directly.");
+      return open === true;
+    } catch (error) {
+      reportCallbackErrorOnce(scope, "isExpandedByDefault", "isExpandedByDefault threw, so the row stays closed:", error);
+      return false;
+    }
+  };
 }
 
 /** The group columns the grid asked for: under a controlled server layout the ones a gesture emitted, until the `groupBy` prop changes; else `groupBy`. */
@@ -61,8 +86,9 @@ export function initialGroupBy(init: Pick<InternalSyncProps, "groupBy" | "defaul
   return normalizeGroupBy(init.groupBy ?? seed, columns);
 }
 
-export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded">, onCut: () => void): ExpandedState {
-  return normalizeExpanded(init.expanded ?? plainSeed(init.defaultExpanded), onCut);
+export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded" | "isExpandedByDefault">, onCut: () => void): ExpandedState {
+  const seed = init.expanded ?? plainSeed(init.defaultExpanded);
+  return seed === undefined && init.isExpandedByDefault ? RULE : normalizeExpanded(seed, onCut);
 }
 
 /**
@@ -72,11 +98,12 @@ export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defa
  */
 export function syncGroupState(
   s: Pick<DataGridStoreState, "groupBy" | "expanded" | "requestedGroupBy">,
-  props: Pick<InternalSyncProps, "groupBy" | "expanded">,
+  props: Pick<InternalSyncProps, "groupBy" | "expanded" | "isExpandedByDefault">,
   columns: readonly AnyColumnDef[],
   memory: GroupSyncMemory,
   onCut: () => void,
 ): GroupSyncInputsResult {
+  memory.rule = props.isExpandedByDefault as ExpandedRule | undefined;
   let groupBy = s.groupBy;
   let requestedGroupBy = s.requestedGroupBy;
   if (props.groupBy === undefined) memory.groupByEcho.length = 0;

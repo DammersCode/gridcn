@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { COLLAPSED, expandedTest, holeRowId, normalizeExpanded, pivotSorts, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { COLLAPSED, RULE, holeRowId, normalizeExpanded, pivotSorts, reportCallbackErrorOnce, type ExpandedRule, type ExpandedRuleCtx, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, createGroupStore, evictBlock, evictPivotCells, isTreeStore, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
@@ -11,7 +11,7 @@ import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerRowsRequest, ty
 import { unionIds, useRefreshGuard } from "./refresh-guard";
 import { groupListsAbove, groupSaveScope } from "./group-save-scope";
 import { useSaveRefresh, type SaveRefreshPolicy, type SaveRefreshReport } from "./save-refresh";
-import { clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, latestFailures, startRefresh, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
+import { clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, latestFailures, serverOpenTest, startRefresh, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
 import { checkTreeAnswer, EMPTY_TREE, landTreeBlock } from "./tree-blocks";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, positiveInteger } from "./scroll-core";
@@ -31,11 +31,16 @@ const NO_GROUPS: readonly string[] = [];
 
 /** The open groups of a grouped server source, and the open parents of a tree. */
 export type UseDataGridServerRowsGroupOptions<TData = unknown> = {
-  /** Controls the open groups or tree parents; pair it with `onExpandedChange`. Only `mode: "collapsed"` applies: the server lists the children of an open group or parent, so every other one stays closed. */
+  /**
+   * Controls the open groups or tree parents; pair it with `onExpandedChange`. Mode `"expanded"` reads as `"collapsed"`, because it would
+   * ask for every list. Modes `"depth"` and `"rule"` ask only for the lists of the open rows in the rendered rows.
+   */
   expanded?: ExpandedState | undefined;
-  /** Seeds the open groups once. Default: every group closed. */
+  /** Seeds the open groups once. Default: mode `"rule"` with `isExpandedByDefault`, else every group closed. */
   defaultExpanded?: ExpandedState | undefined;
   onExpandedChange?: ((next: ExpandedState) => void) | undefined;
+  /** Whether a group or tree parent opens by default under mode `"rule"`; only `true` opens it. `row` is `undefined` for a group. Read when the rows are laid out, so a new function alone lays nothing out again. */
+  isExpandedByDefault?: ((ctx: ExpandedRuleCtx<TData>) => boolean) | undefined;
 } & ServerPivotOptions &
   UseDataGridServerRowsTreeOptions<TData>;
 
@@ -108,6 +113,39 @@ function requestSpecOf(spec: ServerSpec, pivot: string | null): ServerSpec {
 }
 
 /** Whether the options opt in to grouping; read once per hook, so the choice holds for its life. */
+type OpenDefaults = { key: string; map: Map<string, boolean> };
+
+/** The server open test of `expanded`; the recorded defaults hold while the mode and the depth stay. */
+function openTestOf(defaults: OpenDefaults, rule: ExpandedRule, expanded: ExpandedState) {
+  const key = expanded.mode === "depth" ? `depth ${expanded.depth}` : expanded.mode;
+  if (defaults.key !== key) {
+    defaults.key = key;
+    defaults.map = new Map();
+  }
+  return serverOpenTest(expanded, rule, defaults.map);
+}
+
+/** One rule function for the life of the hook: it calls the latest `isExpandedByDefault`, and a throw or a promise keeps the row closed. */
+function isolatedRule(read: () => ExpandedRule | undefined): ExpandedRule {
+  const scope = {};
+  let warned = false;
+  return (ctx) => {
+    const rule = read();
+    if (!rule) return false;
+    try {
+      const open = rule(ctx) as unknown;
+      if (process.env.NODE_ENV !== "production" && !warned && typeof (open as PromiseLike<unknown> | null)?.then === "function") {
+        warned = true;
+        console.warn("[data-grid-server] isExpandedByDefault returned a promise, so the row stays closed. Return true or false directly.");
+      }
+      return open === true;
+    } catch (error) {
+      reportCallbackErrorOnce(scope, "isExpandedByDefault", "isExpandedByDefault of useDataGridServerRows threw, so the row stays closed:", error);
+      return false;
+    }
+  };
+}
+
 export function groupsEnabled(options: { spec?: { groupBy?: unknown } | undefined; defaultSpec?: unknown; expanded?: unknown; defaultExpanded?: unknown; onExpandedChange?: unknown; hasChildren?: unknown; getParentId?: unknown }): boolean {
   const seed = options.defaultSpec;
   const seeded = typeof seed === "object" && seed !== null && (seed as { groupBy?: unknown }).groupBy !== undefined;
@@ -137,12 +175,18 @@ export function useGroupBlocks<TData, TCursor = never>(
   const requestKey = serverSpecKey(pivot === null ? { ...requestSpec, aggregates: undefined } : requestSpec);
   const engineKey = pages ? `${requestKey}|${pages.pageSize}` : requestKey;
   const aggregateKey = JSON.stringify(spec.aggregates ?? []);
-  const [rawExpanded, setExpanded] = useControlled(options.expanded, () => options.defaultExpanded ?? COLLAPSED, options.onExpandedChange, "onExpandedChange");
-  const expanded = useMemo(() => (normalizeExpanded(rawExpanded).mode === "collapsed" ? normalizeExpanded(rawExpanded) : COLLAPSED), [rawExpanded]);
+  const [rawExpanded, setExpanded] = useControlled(options.expanded, () => options.defaultExpanded ?? (options.isExpandedByDefault ? RULE : COLLAPSED), options.onExpandedChange, "onExpandedChange");
+  const expanded = useMemo(() => (normalizeExpanded(rawExpanded).mode === "expanded" ? COLLAPSED : normalizeExpanded(rawExpanded)), [rawExpanded]);
+  const ruleOption = useRef(options.isExpandedByDefault as ExpandedRule | undefined);
+  useLayoutEffect(() => {
+    ruleOption.current = options.isExpandedByDefault as ExpandedRule | undefined;
+  });
+  const [rule] = useState(() => isolatedRule(() => ruleOption.current));
+  const [defaults] = useState((): OpenDefaults => ({ key: "", map: new Map() }));
   const [seed] = useState(() => (active && isGroupsAnswer(options.initialAnswer) ? { answer: options.initialAnswer, key: engineKey } : null));
   const [view, setView] = useState<ViewState<TData>>(() => {
     const store = seed && seedGroupStore<TData>(seed.answer, groupBy, blockSizeOf(options, pages, pivot), (pages?.page ?? 1) - 1, spec.aggregates ?? [], pivot ?? undefined);
-    return store ? { ...layoutView(store, expandedTest(expanded), () => undefined, pageWindowOf(pages)), loading: false, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store) } : emptyView();
+    return store ? { ...layoutView(store, openTestOf(defaults, rule, expanded), () => undefined, pageWindowOf(pages)), loading: false, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store) } : emptyView();
   });
   const [error, setError] = useState<unknown>(null);
   const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, evictionProtected } = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores });
@@ -150,7 +194,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   const seedRef = useRef(seed);
 
   const pivotHold = view.pivotHold;
-  const isOpen = useMemo(() => expandedTest(expanded), [expanded]);
+  const isOpen = useMemo(() => openTestOf(defaults, rule, expanded), [defaults, rule, expanded]);
   const live = useRef({ options, spec, requestSpec, pivot, pivotHold, expanded, isOpen, groupBy, active, pages, engineKey, treeStore, setExpanded });
   useLayoutEffect(() => {
     live.current = { options, spec, requestSpec, pivot, pivotHold, expanded, isOpen, groupBy, active, pages, engineKey, treeStore, setExpanded };
@@ -249,7 +293,8 @@ export function useGroupBlocks<TData, TCursor = never>(
   const fail = (key: string, list: GroupList<TData>, cause: unknown) => {
     const error = cause ?? new Error("fetchRows rejected");
     getEngine().failed.set(key, { listId: list.id, error, seq: ++getEngine().tick });
-    const closed = list.blocks.size === 0 ? closeFailedParent(getEngine().closing ?? live.current.expanded, list.id) : null;
+    const shown = getEngine().closing ?? live.current.expanded;
+    const closed = list.blocks.size === 0 ? closeFailedParent(shown, list.id, openTestOf(defaults, rule, shown)) : null;
     if (closed) {
       getEngine().closing = closed;
       live.current.setExpanded(closed);
@@ -386,7 +431,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     // The view still shows the held set of the first seed; re-seeding keeps it, so its identity holds across mount and StrictMode.
     const seeded = pending?.key === key ? seedGroupStore<TData>(pending.answer, by, blockSize(), (paging?.page ?? 1) - 1, live.current.spec.aggregates ?? [], columnId ?? undefined, shown, warn) : null;
     if (seeded) return seeded;
-    const store = createGroupStore<TData>(by, blockSize(), columnId !== null, live.current.treeStore ? { idOf, isOpen: (id) => specHoldsParentsOpen(live.current.spec) || live.current.isOpen(id) } : undefined);
+    const store = createGroupStore<TData>(by, blockSize(), columnId !== null, live.current.treeStore ? { idOf, isOpen: (id, level, row) => specHoldsParentsOpen(live.current.spec) || live.current.isOpen(id, level, row) } : undefined);
     // The shown held set stays until the first answer of the new spec lands, so the header never flips to the source columns.
     if (store.pivot && shown?.layout && live.current.options.enableHold !== false) store.pivot = { ...shown, pending: true };
     return store;
@@ -519,7 +564,7 @@ export function useGroupBlocks<TData, TCursor = never>(
 
   const retryFailed = (listId?: string) => {
     const engine = getEngine();
-    const reopened = listId === undefined ? reopenFailedParents(live.current.expanded, engine.failed) : null;
+    const reopened = listId === undefined ? reopenFailedParents(live.current.expanded, engine.failed, live.current.isOpen) : null;
     if (reopened) live.current.setExpanded(reopened);
     for (const [key, failure] of engine.failed) if (listId === undefined || failure.listId === listId) engine.failed.delete(key);
     syncError();
@@ -657,7 +702,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (shownPage.current !== pages?.page && shownRows.current > 0 && live.current.options.enableHold !== false) getEngine().holding = true;
     shownPage.current = pages?.page;
     getEngine().closing = null;
-    clearOpenFailures(getEngine().failed, expandedTest(expanded));
+    clearOpenFailures(getEngine().failed, live.current.isOpen);
     const { store: shown, flight } = getEngine();
     if (shown?.tree) dropClosedEmptyLists(shown, (listId) => [...flight.values()].some((entry) => entry.list.id === listId));
     apiRef.current.publish();
@@ -728,12 +773,13 @@ export function useGroupBlocks<TData, TCursor = never>(
       onPivotChange,
       expanded,
       onExpandedChange: setExpanded,
+      isExpandedByDefault: rule,
       groupMode: "server",
       ...(view.held ? { serverHeld: true as const } : null),
       groupLayout,
       ...(treeShown ? { getParentId: options.getParentId } : null),
     }),
-    [view, getRowId, onDataChange, onSave, onRenderedRowsChange, spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, plugins, groupBy, onGroupByChange, pivotSpec, onPivotChange, expanded, setExpanded, groupLayout, treeShown, options.getParentId],
+    [view, getRowId, onDataChange, onSave, onRenderedRowsChange, spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, plugins, groupBy, onGroupByChange, pivotSpec, onPivotChange, expanded, setExpanded, rule, groupLayout, treeShown, options.getParentId],
   );
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);

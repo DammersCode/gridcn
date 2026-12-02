@@ -1,13 +1,12 @@
 import type { ComponentType, ReactNode } from "react";
 import { reportCallbackErrorOnce } from "./write-ack";
-import type { ExpandedState } from "../group-types";
 import type { DataGridDetailRowProps } from "../rows/detail-row";
 import type { DataGridDetailToggleProps } from "../rows/detail-toggle";
 import type { DataGridTreeLeadProps } from "../rows/tree-toggle";
 import type { SearchMatch } from "../sort-filter/find-search-matches";
 import type { DataGridDetailShadowMaskProps } from "../virtualization/use-detail-shadow-mask";
 import type { createDetailRows, requestDetailFocus } from "./detail-rows";
-import { COLLAPSED } from "./group-state";
+import { COLLAPSED, type OpenTest } from "./group-state";
 import type { TreeViewFeature } from "./tree-ops";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -90,17 +89,17 @@ export function treeHitsToView(matches: SearchMatch[], full: readonly number[]):
   featureByView.get(full)?.treeHitsToView(matches, full);
 }
 
-/** The tree view `full` flattened again under `expanded`; `null` when `full` is no tree view. */
-export function reflattenTreeView(full: readonly number[], expanded: ExpandedState): number[] | null {
+/** The tree view `full` flattened again under `isOpen`; `null` when `full` is no tree view. */
+export function reflattenTreeView(full: readonly number[], isOpen: OpenTest): number[] | null {
   const feature = featureByView.get(full);
-  return feature ? registerTreeView(feature.reflattenTreeView(full, expanded), feature) : null;
+  return feature ? registerTreeView(feature.reflattenTreeView(full, isOpen), feature) : null;
 }
 
 /** Whether the row `rowId` of the tree view `full` can open; `null` when `full` is no tree view. */
 export const treeRowHasChildren = (full: readonly number[], rowId: string): boolean | null => featureByView.get(full)?.treeRowHasChildren(full, rowId) ?? null;
 
-/** Each parent of the tree behind the view `full` with its 1-based level; `null` when `full` is no tree view. */
-export const treeParentLevels = (full: readonly number[]): Array<readonly [string, number]> | null => featureByView.get(full)?.treeParentLevels(full) ?? null;
+/** The 1-based level and the data index of the row `rowId` of the tree view `full`; `null` when `full` is no tree view or does not hold the row. */
+export const treeRowOf = (full: readonly number[], rowId: string): { level: number; dataIndex: number } | null => featureByView.get(full)?.treeRowOf(full, rowId) ?? null;
 
 /** The row ids of the parents of `rowId` in the tree view `full`, nearest first; `null` when `full` is no tree view or does not hold the row. */
 export const treeAncestorIds = (full: readonly number[], rowId: string): string[] | null => featureByView.get(full)?.treeAncestorIds(full, rowId) ?? null;
