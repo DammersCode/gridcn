@@ -683,7 +683,7 @@ export interface GridCellTypes {
       editAsPercent?: boolean | undefined;
     };
   };
-  checkbox: { value: boolean; options: Record<string, never> };
+  checkbox: { value: boolean; options: object };
   select: {
     value: string | null;
     options: {
