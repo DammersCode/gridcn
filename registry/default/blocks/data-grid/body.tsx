@@ -66,26 +66,6 @@ function warnRowCountMismatch(grid: object, indicesLength: number, expected: num
   );
 }
 
-// Firefox gives an element taller than about 17.9 million px a height of 0; Chromium clamps at 33.5 million.
-const BROWSER_HEIGHT_LIMIT_WARN_PX = 17_800_000;
-const CHROMIUM_HEIGHT_LIMIT_PX = 33_554_400;
-
-function warnHeightLimit(rowCount: number, rowHeight: number): void {
-  // keeps the message text out of a production build
-  if (process.env.NODE_ENV === "production") return;
-  // Two significant digits, so a large row height still names a nonzero row count.
-  const roundDown = (px: number) => {
-    const rows = Math.floor(px / rowHeight);
-    const step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(rows, 1))) - 1);
-    return Math.floor(rows / step) * step;
-  };
-  const firefoxRows = roundDown(BROWSER_HEIGHT_LIMIT_WARN_PX);
-  const chromiumRows = roundDown(CHROMIUM_HEIGHT_LIMIT_PX);
-  console.warn(
-    `[data-grid] ${rowCount} rows at ${rowHeight}px need ${rowCount * rowHeight}px of scroll height, which is above the browser height limit (about 17.9 million px in Firefox, 33.5 million px in Chromium). Firefox shows no scroll range above about ${firefoxRows.toLocaleString("en-US")} rows at this row height. Chromium cannot reach the rows past about ${chromiumRows.toLocaleString("en-US")}. The Row limits page (https://gridcn.vercel.app/docs/performance/row-limits) lists the limits.`,
-  );
-}
-
 /**
  * Gives a data row with an open detail row the data part of its shared track, and every row its `aria-rowindex` among
  * the data rows and the open detail rows.
@@ -174,13 +154,6 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     return viewRow !== undefined && s.rowGeometry.detailOf(viewRow) > 0 ? viewRow : -1;
   });
 
-  // Variable heights warn from the store at a lower cap.
-  const warnedHeightLimitRef = useRef(false);
-  useEffect(() => {
-    if (warnedHeightLimitRef.current || variableGeometry !== null || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
-    warnedHeightLimitRef.current = true;
-    warnHeightLimit(rowCount, rowHeight);
-  }, [rowCount, rowHeight, variableGeometry]);
 
   // Fires after the commit and only when the committed range moved, so the one flushSync per scroll tick stays untouched.
   // `measured` skips the fallback range that useRowWindow replaces before paint; no consumer acts on it.

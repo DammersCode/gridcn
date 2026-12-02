@@ -51,7 +51,7 @@ import { GRID_LAYER } from "./layers";
 import { useLoadAnnouncement } from "./use-load-announcement";
 import { DataGridLoadingSkeleton, DataGridLoadingBar, DataGridLoadingProgress } from "./rows/loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
+import { useHeightLimitWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
 import { useClassNameRevision, type RenderedRows } from "./rows/use-class-name-revision";
 import { useLatestRenderer } from "./rows/use-latest-renderer";
 import { GRID_ATTR, gridAttrSelector } from "./data-attributes";
@@ -59,8 +59,6 @@ import { closestGridRoot } from "./interaction/closest-grid-root";
 import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
-declare const process: { env: { NODE_ENV?: string | undefined } };
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
@@ -362,13 +360,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     if (scrollRef.current) getElementStore(scrollRef.current).setScaling(scaled, rowsContentHeight);
   }, [scaled, rowsContentHeight]);
 
-  const warnedHeightRef = useRef(false);
-  useEffect(() => {
-    // Uniform rows warn from the body at the browser limit.
-    if (process.env.NODE_ENV === "production" || warnedHeightRef.current || enableScrollScaling || rowGeometry.uniform !== null || !exceedsBrowserCap(rowGeometry.total)) return;
-    warnedHeightRef.current = true;
-    console.warn(`[data-grid] the rows need ${rowGeometry.total}px of scroll height with getRowHeight or open detail rows, which is above the browser height limit of about 15 million px; with enableScrollScaling={false} the rows past it are unreachable by scrolling. Remove enableScrollScaling={false}, show fewer rows, return smaller heights, or open fewer detail rows.`);
-  }, [enableScrollScaling, rowGeometry]);
+  useHeightLimitWarning(enableScrollScaling, rowCount, rowHeight, rowGeometry);
 
   const rootStyle: CSSProperties = {
     ...(unbounded && { maxHeight: "var(--data-grid-fallback-height, 100dvh)" }),

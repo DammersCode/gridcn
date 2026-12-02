@@ -37,14 +37,14 @@ function heightWarnings(warn: { mock: { calls: unknown[][] } }): unknown[][] {
   );
 }
 
-function mount(rowCount: number, rowHeight?: number) {
+function mount(rowCount: number, rowHeight?: number, enableScrollScaling = false) {
   return render(
     <DataGrid
       defaultData={makeRows(rowCount)}
       columns={columns}
       getRowId={(row) => row.id}
     >
-      <DataGridRoot rowHeight={rowHeight}>
+      <DataGridRoot rowHeight={rowHeight} enableScrollScaling={enableScrollScaling}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -53,7 +53,7 @@ function mount(rowCount: number, rowHeight?: number) {
 }
 
 describe("browser height limit warning", () => {
-  it("warns once per instance when rows x rowHeight exceeds the limit", () => {
+  it("warns once per instance when rows x rowHeight exceeds the limit with enableScrollScaling={false}", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const view = mount(900_000);
     view.rerender(
@@ -62,7 +62,7 @@ describe("browser height limit warning", () => {
         columns={columns}
         getRowId={(row) => row.id}
       >
-        <DataGridRoot>
+        <DataGridRoot enableScrollScaling={false}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -77,6 +77,12 @@ describe("browser height limit warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mount(10_000, 2_000);
     expect(String(heightWarnings(warn)[0]?.[0])).toContain("above about 8,900 rows at this row height. Chromium cannot reach the rows past about 16,000");
+  });
+
+  it("stays silent with scroll scaling on, which keeps every row in reach", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mount(900_000, undefined, true);
+    expect(heightWarnings(warn)).toHaveLength(0);
   });
 
   it("stays silent at 480,000 rows with the default row height", () => {

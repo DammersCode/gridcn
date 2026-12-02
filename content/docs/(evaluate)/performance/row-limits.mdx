@@ -42,7 +42,7 @@ export function fitsPortableHeight(rows: number, rowHeight = 36): boolean {
 
 ## Development warning [#warning]
 
-If the row count times the row height passes 17.8 million px, a development build logs one warning per grid. The warning names row counts rounded down to two significant digits. Its Firefox count comes from the portable limit. At 36 px it names about 490,000 rows for Firefox and about 930,000 for Chromium. Production builds log nothing.
+If `enableScrollScaling` is `false` and the row count times the row height passes 17.8 million px, a development build logs one warning per grid. The warning names row counts rounded down to two significant digits. Its Firefox count comes from the portable limit. At 36 px it names about 490,000 rows for Firefox and about 930,000 for Chromium. Production builds log nothing.
 
 ### Variable row heights [#variable-heights]
 

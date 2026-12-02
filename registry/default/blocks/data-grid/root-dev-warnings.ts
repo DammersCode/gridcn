@@ -4,6 +4,7 @@ import { isUsableRowHeight } from "./rows/density";
 import { useDataGridStore } from "./store";
 import type { DataGridStoreState } from "./store/types";
 import { viewShapeOf } from "./store/view-shape";
+import { exceedsBrowserCap, type RowGeometry } from "./virtualization/row-geometry";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -55,4 +56,35 @@ export function useSecondRootWarning(): (storeHasRoot: boolean) => void {
     warned.current = true;
     console.warn("[data-grid] a second DataGridRoot mounted on a store that another root already serves; the last mount takes the keyboard, scroll, and focus commands. Give each grid its own store.");
   };
+}
+
+// Firefox gives an element taller than about 17.9 million px a height of 0; Chromium clamps at 33.5 million.
+const BROWSER_HEIGHT_LIMIT_WARN_PX = 17_800_000;
+const CHROMIUM_HEIGHT_LIMIT_PX = 33_554_400;
+
+/** Warns when the rows pass the browser height limit; true when it warned. */
+function warnHeightLimit(rowCount: number, rowHeight: number, rowGeometry: RowGeometry): boolean {
+  if (rowGeometry.uniform === null) {
+    if (!exceedsBrowserCap(rowGeometry.total)) return false;
+    warnDev(`the rows need ${rowGeometry.total}px of scroll height with getRowHeight or open detail rows, which is above the browser height limit of about 15 million px; with enableScrollScaling={false} the rows past it are unreachable by scrolling. Remove enableScrollScaling={false}, show fewer rows, return smaller heights, or open fewer detail rows.`);
+    return true;
+  }
+  if (rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return false;
+  // Two significant digits, so a large row height still names a nonzero row count.
+  const roundDown = (px: number) => {
+    const rows = Math.floor(px / rowHeight);
+    const step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(rows, 1))) - 1);
+    return (Math.floor(rows / step) * step).toLocaleString("en-US");
+  };
+  warnDev(`${rowCount} rows at ${rowHeight}px need ${rowCount * rowHeight}px of scroll height, which is above the browser height limit (about 17.9 million px in Firefox, 33.5 million px in Chromium). Firefox shows no scroll range above about ${roundDown(BROWSER_HEIGHT_LIMIT_WARN_PX)} rows at this row height. Chromium cannot reach the rows past about ${roundDown(CHROMIUM_HEIGHT_LIMIT_PX)}. The Row limits page (https://gridcn.vercel.app/docs/performance/row-limits) lists the limits.`);
+  return true;
+}
+
+/** Warns once when rows are out of reach: only with `enableScrollScaling={false}`, since scaling keeps every row in reach. */
+export function useHeightLimitWarning(enableScrollScaling: boolean, rowCount: number, rowHeight: number, rowGeometry: RowGeometry): void {
+  const warned = useRef(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || warned.current || enableScrollScaling) return;
+    warned.current = warnHeightLimit(rowCount, rowHeight, rowGeometry);
+  }, [enableScrollScaling, rowCount, rowHeight, rowGeometry]);
 }
