@@ -197,6 +197,9 @@ const HTML_CHARS_PER_CELL = 80;
 /** Upper bound for the text one cell takes; a plain-text payload above the total is not parsed. */
 const TEXT_CHARS_PER_CELL = 256;
 const MIN_TEXT_CHARS = 1024 * 1024;
+/** Character ceilings that hold when `maxWriteCells` raises the cell cap. */
+const MAX_HTML_CHARS = 16_000_000;
+const MAX_TEXT_CHARS = 51_200_000;
 
 /**
  * Produces a 2D string grid from clipboard data, preferring the HTML table representation
@@ -204,12 +207,12 @@ const MIN_TEXT_CHARS = 1024 * 1024;
  * is skipped, a text payload too large for them yields no cells, and the text parse stops early. Returns an empty array when neither is usable.
  */
 export function parseClipboard(data: { html?: string | undefined; text?: string | undefined }, maxCells?: number): string[][] {
-  if (data.html && (maxCells === undefined || data.html.length <= maxCells * HTML_CHARS_PER_CELL)) {
+  if (data.html && (maxCells === undefined || data.html.length <= Math.min(maxCells * HTML_CHARS_PER_CELL, MAX_HTML_CHARS))) {
     const fromHtml = parseClipboardHtml(data.html, maxCells);
     if (fromHtml && fromHtml.length > 0) return fromHtml;
   }
   if (data.text !== undefined) {
-    if (maxCells !== undefined && data.text.length > Math.max(maxCells * TEXT_CHARS_PER_CELL, MIN_TEXT_CHARS)) return [];
+    if (maxCells !== undefined && data.text.length > Math.min(Math.max(maxCells * TEXT_CHARS_PER_CELL, MIN_TEXT_CHARS), MAX_TEXT_CHARS)) return [];
     return parseClipboardText(data.text, maxCells);
   }
   return [];

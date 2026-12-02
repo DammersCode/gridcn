@@ -1,6 +1,6 @@
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 
-/** Walk cap for one status-bar aggregation, in visited cells (same cap as the clipboard's `MAX_COPY_CELLS`). */
+/** Walk cap for one status-bar aggregation, in visited cells (same default as `maxWriteCells`). */
 export const MAX_STATUS_CELLS = 200_000;
 
 /** The figures of the selected cells that the status bar shows. */

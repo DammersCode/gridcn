@@ -102,7 +102,7 @@ function MyGrid() {
 }
 ```
 
-The grid caps the returned grid at 200,000 cells, so a bad answer cannot grow the paste.
+The grid caps the returned grid at `maxWriteCells` cells, so a bad answer cannot grow the paste.
 
 The grid holds the paste until the promise settles, then writes one change. A newer paste replaces the pending one. A rejection of `processPaste` cancels the paste.
 

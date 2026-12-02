@@ -343,6 +343,8 @@ export type DataGridGridLabels = {
   historyRowsGone: string;
   /** Live-region text when a Delete or a fill covers more cells than `maxWriteCells` and changes nothing. */
   tooManyCells: string;
+  /** Live-region text when a copy or a paste covers more cells than `maxWriteCells` and keeps only the first rows. */
+  clipboardTruncated: string;
 };
 
 /** Import/export add-on strings (`data-grid-io`): export dropdown + import dialog. */
@@ -389,6 +391,8 @@ export type DataGridIOLabels = {
   sheet: string;
   import: string;
   cancel: string;
+  /** Footer button of the import dialog once the rows are written and the build cleared cells. */
+  close: string;
   errorParseFailed: string;
   errorNoRows: string;
   errorUnsupportedFile: string;
@@ -402,9 +406,9 @@ export type DataGridIOLabels = {
   errorTooManyCells: string;
   /** Shown under the mapping grid when the import build rejected cells; `count` is the rejected-cell count. */
   importRejectedCells: (count: number) => string;
-  /** Tooltip of the disabled import button and message in the dialog when the grid holds a window of a server result and has no `onImport`. */
+  /** Tooltip of the dimmed import button and message in the dialog when the grid holds a window of a server result and has no `onImport`. */
   importNeedsOnImport: string;
-  /** Tooltip of the disabled import button and message in the dialog when the grid is read-only and has no `onImport`. */
+  /** Tooltip of the dimmed import button and message in the dialog when the grid is read-only and has no `onImport`. */
   importReadOnly: string;
   /** Shown when the `onImport` callback rejected; the dialog stays open and the import can be retried. */
   importMergeFailed: string;

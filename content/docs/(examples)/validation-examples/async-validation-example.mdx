@@ -19,6 +19,7 @@ Any Standard Schema whose `validate` returns a promise is async. The function fo
 import { z } from "zod";
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 
+// The endpoint answers 200 when the SKU is free and 409 when it is taken.
 async function isSkuFree(sku: string) {
   const response = await fetch(`/api/sku/${encodeURIComponent(sku)}`);
   return response.ok;

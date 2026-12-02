@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import { textCellType } from "../cell-types/text";
 import { createDataGridStore } from "../store/create-store";
 import { getInternalActions } from "../store/internal-actions";
 import type { InternalSyncProps } from "../store/types";
 import { isBulkBatchCurrent, reresolveBulkWrites, type BulkGeneration } from "../validation/bulk-generation";
-import { MAX_PASTE_CELLS, pasteText } from "./use-grid-clipboard";
+import { pasteText } from "./use-grid-clipboard";
 
 type Row = { id: string; name: string; note: string };
 
@@ -84,14 +85,14 @@ describe("processPaste async", () => {
     expect(m.names()).toEqual(["A", "B", "C"]);
   });
 
-  it("caps an async result that re-expands past MAX_PASTE_CELLS", async () => {
+  it("caps an async result that re-expands past DEFAULT_MAX_WRITE_CELLS", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const big = Array.from({ length: MAX_PASTE_CELLS + 50 }, (_, i) => [`v${i}`]);
-    const m = mount({ data: rows(Array.from({ length: MAX_PASTE_CELLS + 100 }, (_, i) => `r${i}`)), processPaste: () => Promise.resolve(big) });
+    const big = Array.from({ length: DEFAULT_MAX_WRITE_CELLS + 50 }, (_, i) => [`v${i}`]);
+    const m = mount({ data: rows(Array.from({ length: DEFAULT_MAX_WRITE_CELLS + 100 }, (_, i) => `r${i}`)), processPaste: () => Promise.resolve(big) });
     m.paste("raw");
     await settle();
-    expect(m.names()[MAX_PASTE_CELLS - 1]).toBe(`v${MAX_PASTE_CELLS - 1}`);
-    expect(m.names()[MAX_PASTE_CELLS]).toBe(`R${MAX_PASTE_CELLS}`);
+    expect(m.names()[DEFAULT_MAX_WRITE_CELLS - 1]).toBe(`v${DEFAULT_MAX_WRITE_CELLS - 1}`);
+    expect(m.names()[DEFAULT_MAX_WRITE_CELLS]).toBe(`R${DEFAULT_MAX_WRITE_CELLS}`);
   });
 
   it("a newer paste supersedes a pending one: its signal aborts and only the newer paste lands", async () => {

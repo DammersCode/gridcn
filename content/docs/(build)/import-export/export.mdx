@@ -1,6 +1,6 @@
 ---
 title: Export
-icon: Upload
+icon: Download
 description: Download the rows of the grid as a CSV or XLSX file, or print them as a paged table, from a toolbar button or from code.
 type: feature
 aliases: ["csv export", "xlsx export", "xlsx download", "csv injection", "formula injection", "print"]
@@ -83,9 +83,9 @@ Without `columns`, every scope writes the visible columns in view order. [Shape 
 
 Export writes each cell as the text that its cell type's `toText` gives. If `processCellForClipboard` is unset, copy gives the same text.
 
-A CSV file holds UTF-8 text with a byte order mark. Excel reads UTF-8 from a file that starts with that mark. Set `csvBom: false` for a reader that fails on the mark. `csvDelimiter` sets the separator (comma by default). The writer quotes a field that holds the delimiter, a quote, or a line break. Lines end with CRLF.
+A CSV file holds UTF-8 text with a byte order mark. Excel reads UTF-8 from a file that starts with that mark. Set `csvBom: false` for a reader that fails on the mark. `csvDelimiter` sets the separator (comma by default). The writer quotes a field that holds the delimiter, a quote, a line break, `;`, or a tab. Lines end with CRLF.
 
-A cell that starts with `=`, `+`, `-`, `@`, a tab, or a carriage return gets a leading single quote. Plain numbers stay as they are, also in exponent form such as `-1e-7`. Spreadsheets read the quote as a text marker, so a cell such as `=HYPERLINK("http://x")` opens as text and does not run.
+A cell that starts with a formula character, listed in the warning below, gets a leading single quote. Plain numbers stay as they are, also in exponent form such as `-1e-7`. Spreadsheets read the quote as a text marker, so a cell such as `=HYPERLINK("http://x")` opens as text and does not run.
 
 <Callout type="warn">
   `sanitizeFormulas: false` writes the raw text. A spreadsheet runs a cell that starts with `=` as a formula. Set it only for a program that expects the exact text.

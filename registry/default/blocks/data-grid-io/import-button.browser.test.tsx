@@ -841,15 +841,17 @@ describe("DataGridImportButton default append (browser)", () => {
     ["a server count", { totalRowCount: 50 }, SERVER_REASON],
     ["an unknown server count", { totalRowCount: null }, SERVER_REASON],
     ["readOnly", { readOnly: true }, "Import is not available: this grid is read-only."],
-  ])("without onImport on a grid with %s, disables the trigger and says why", async (_name, gridProps, reason) => {
+  ])("without onImport on a grid with %s, marks the trigger unavailable and says why in the dialog", async (_name, gridProps, reason) => {
     await render(
       <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} sortMode="client" filterMode="client" {...gridProps}>
         <DataGridImportButton createRow={(): Row => ({ id: "x", name: "", age: null })} />
       </DataGridProvider>,
     );
     const trigger = page.getByRole("button", { name: "Import" });
-    await expect.element(trigger).toBeDisabled();
+    await expect.element(trigger).toBeEnabled();
     await expect.element(trigger).toHaveAttribute("title", reason);
+    await userEvent.click(trigger);
+    await expect.element(page.getByRole("alert")).toHaveTextContent(reason);
   });
 
   it("without onImport on a server grid, a dialog opened from code shows the reason and disables Import", async () => {

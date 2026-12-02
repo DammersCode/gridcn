@@ -184,8 +184,8 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   inputDebounceMs?: number | undefined;
   /**
-   * Most cells that one Delete or one fill covers. A larger one changes nothing: it warns in development, and the live region
-   * reads `labels.grid.tooManyCells`. Default 200,000, the paste cap, also for a value that is not a number >= 0. `Infinity` lifts the cap.
+   * Most cells that one copy, paste, Delete, or fill covers. A larger Delete or fill changes nothing and the live region reads `labels.grid.tooManyCells`; a larger copy or paste keeps the first rows and it reads `labels.grid.clipboardTruncated`.
+   * Each warns in development. Default 200,000, also for a value that is not a number >= 0. `Infinity` lifts the cap.
    */
   maxWriteCells?: number | undefined;
   /**
@@ -855,7 +855,7 @@ export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOption
 import type { DataGridActions, RowActionSkipReason } from "./action-types";
 
 /** What a live region announcement reports: the `kind` of a {@link LiveAnnouncement}. */
-export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells";
+export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells" | "clipboardTruncated";
 
 /** `count` is the moved rows, the checked rows, the view's loaded rows, or the rows a save refused, the rows a blocked history step names, by `kind`; `partial` marks a result count that leaves out unloaded rows, a `rowsChecked` announcement of "all matching" for a result of unknown size (`count` is unused), or a `historyBlocked` step whose rows are not loaded yet (absent: the rows are gone). */
 export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq: number; partial?: true | undefined; /** The group a `groupExpanded`, `groupCollapsed`, or `groupFailed` announcement names, or the row of a `detailOpened` or `detailClosed` announcement. */ label?: string | undefined };

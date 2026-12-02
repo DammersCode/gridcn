@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import type { ColumnDef } from "../types";
 import { createDataGridStore } from "../store/create-store";
 import type { InternalSyncProps } from "../store/types";
-import { MAX_PASTE_CELLS, pasteText, truncatePasteGrid } from "./use-grid-clipboard";
+import { pasteText, truncatePasteGrid } from "./use-grid-clipboard";
 import { parseClipboard, parseClipboardText } from "./parse-clipboard";
 
 afterEach(() => {
@@ -51,11 +52,11 @@ describe("truncatePasteGrid", () => {
 });
 
 describe("pasteText cap", () => {
-  it("caps a 1×20 paste into a 100k-row range at MAX_PASTE_CELLS and warns in dev", () => {
+  it("caps a 1×20 paste into a 100k-row range at DEFAULT_MAX_WRITE_CELLS and warns in dev", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const rowCount = 100_000;
     const columnCount = 20;
-    const expectedRows = Math.floor(MAX_PASTE_CELLS / columnCount);
+    const expectedRows = Math.floor(DEFAULT_MAX_WRITE_CELLS / columnCount);
 
     type WideRow = { [key: string]: string } & { id: string };
     const columns: readonly ColumnDef<WideRow, unknown>[] = Array.from({ length: columnCount }, (_, column) => ({
@@ -88,7 +89,7 @@ describe("pasteText cap", () => {
     expect(next[0]!["c0"]).toBe("p0");
     expect(next[expectedRows - 1]!["c19"]).toBe("p19");
     expect(next[expectedRows]!["c0"]).toBe(`row-${expectedRows}-c0`);
-    expect(warn).toHaveBeenCalledWith(`[data-grid] paste truncated to ${expectedRows} of ${rowCount} rows (MAX_PASTE_CELLS)`);
+    expect(warn).toHaveBeenCalledWith(`[data-grid] paste truncated to ${expectedRows} of ${rowCount} rows: it covers more cells than maxWriteCells (${DEFAULT_MAX_WRITE_CELLS}). Raise maxWriteCells.`);
   });
 });
 
