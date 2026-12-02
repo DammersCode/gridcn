@@ -1,6 +1,9 @@
 import { toSafeText } from "../cell-types/safe-text";
 import type { ExpandedState, GroupKey, GroupPathSegment } from "../group-types";
+import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef } from "./types";
+
+const warnPageOnce = createWarnOnce();
 
 export const GROUP_ID_PREFIX = "__group:";
 /** The most `groupBy` levels that the grid applies. */
@@ -51,8 +54,14 @@ export function normalizeGroupBy(requested: readonly string[] | undefined, colum
   if (!requested || requested.length === 0) return NO_GROUPS;
   const groupable = new Set(columns.filter((c) => c.groupable !== false).map((c) => c.id));
   const kept: string[] = [];
+  const dropped: string[] = [];
   for (const id of requested) {
     if (typeof id === "string" && groupable.has(id) && !kept.includes(id) && kept.length < MAX_GROUP_LEVELS) kept.push(id);
+    else dropped.push(String(id).slice(0, 64));
+  }
+  if (dropped.length > 0) {
+    const message = `groupBy drops ${dropped.map((id) => JSON.stringify(id)).join(", ")}: each id must name a groupable column, once, at most ${MAX_GROUP_LEVELS} levels`;
+    warnPageOnce(message, message);
   }
   if (kept.length === 0) return NO_GROUPS;
   return kept.length === requested.length && kept.every((id, i) => id === requested[i]) ? requested : kept;

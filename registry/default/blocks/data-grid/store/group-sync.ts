@@ -1,9 +1,11 @@
 import type { ExpandedState, PivotSpec } from "../group-types";
+import { createWarnOnce } from "../is-dev";
 import { plainSeed } from "./function-seed";
 import { NO_GROUPS, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps } from "./types";
 
 const MAX_ECHOES = 32;
+const warnPageOnce = createWarnOnce();
 
 export const EXPANDED_CUT_MESSAGE = "expanded holds more than 10,000 group ids, so the grid keeps the first 10,000";
 
@@ -29,6 +31,7 @@ export function requestedGroupByOf(s: Pick<DataGridStoreState, "groupBy" | "requ
 /** The pivot column of an untrusted spec: its first id when that is a string, else none. */
 export function normalizePivot(spec: PivotSpec | undefined): readonly string[] {
   const id: unknown = Array.isArray(spec?.columnIds) ? spec.columnIds[0] : undefined;
+  if (Array.isArray(spec?.columnIds) && spec.columnIds.length > 1) warnPageOnce("pivot ids", "pivot reads only the first column id of columnIds: pass one id");
   return typeof id === "string" ? [id] : NO_GROUPS;
 }
 

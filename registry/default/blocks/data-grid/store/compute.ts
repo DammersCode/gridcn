@@ -38,7 +38,7 @@ import { CompactSelection, forEachMember } from "../selection/compact-selection"
 import { textAccessorFor } from "./text-accessor";
 import { moveGroupBlock, moveWithinGroups, type ColumnGroupModel } from "../columns/column-groups";
 import { withLogicalPin } from "../columns/column-pin";
-import type { createWarnOnce } from "../is-dev";
+import { createWarnOnce } from "../is-dev";
 import { warnLegacyFilterKeys, withLogicalFilter } from "../columns/legacy-filter-keys";
 import { pivotCellAt, pivotTextReader } from "./pivot-view";
 import type {
@@ -346,6 +346,8 @@ export function genFilterId(): string {
   return `f${filterIdCounter}`;
 }
 
+const warnDepthOnce = createWarnOnce();
+
 /**
  * Backfills a missing `filterId` on any {@link FilterNode} that lacks one, at every level
  * (backward-compat: consumers may still pass plain `{columnId, operator, value}` via the controlled
@@ -371,6 +373,7 @@ function fillFilterIds(nodes: readonly FilterNode[], depth: number): FilterNode[
       continue;
     }
     if (depth >= MAX_FILTER_GROUP_DEPTH) {
+      warnDepthOnce("filter depth", `a filter group nests deeper than ${MAX_FILTER_GROUP_DEPTH} levels, so the grid drops it with its rows: flatten the group`);
       changed = true;
       continue;
     }
