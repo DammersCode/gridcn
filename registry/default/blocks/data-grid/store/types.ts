@@ -324,9 +324,9 @@ export type DataGridSyncProps<TData = unknown> = {
   defaultPivot?: PivotSpec | (() => PivotSpec | null | undefined) | undefined;
   /** Fires after `setPivot` changes the pivot, with `{ columnIds: [] }` when it turns off. */
   onPivotChange?: ((next: PivotSpec) => void) | undefined;
-  /** Controlled open groups. A toggle applies at once and emits. Default: every group collapsed. */
+  /** Controlled open groups or tree parents: `mode` sets the default (`"collapsed"`, `"expanded"`, `"depth"` with `depth`, or `"rule"` through `isExpandedByDefault`), and `ids` flip it. A toggle applies at once and emits. Default: every group collapsed. */
   expanded?: ExpandedState | undefined;
-  /** Seeds the open groups once at store creation. A function runs once on the client after mount. */
+  /** Seeds the open groups once at store creation, in any mode of `expanded`. A function runs once on the client after mount. Default: mode `"rule"` with `isExpandedByDefault`, else every group collapsed. */
   defaultExpanded?: ExpandedState | (() => ExpandedState | null | undefined) | undefined;
   /** `"server"` shows the group rows of `groupLayout` and never buckets rows. Default: `"server"` when `groupLayout` is set, else `"client"`. The server hook sets it. */
   groupMode?: "client" | "server" | undefined;
@@ -849,7 +849,7 @@ export type DataGridStoreState = Omit<
 /** `DataGridStoreState` with `data` typed as `readonly TData[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
 export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly TData[] };
 
-export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
+export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 
 export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions, RowActionSkipReason } from "./action-types";
