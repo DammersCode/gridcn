@@ -137,7 +137,7 @@ const cases: Case[] = [
     own: true,
     run: async ({ onError, own }) => {
       function Grid() {
-        const comments = useDataGridComments({ fetchComments: offline, onFetchError: own });
+        const comments = useDataGridComments({ fetchComments: offline, onCommentFetchError: own });
         return <Shell onError={onError} plugins={[comments.plugin]} />;
       }
       render(<Grid />);
