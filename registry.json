@@ -893,6 +893,21 @@
                "target": "components/data-grid/store/tree-ops.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/tree-checks.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/tree-checks.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/checked-rows.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/checked-rows.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/check-actions.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/check-actions.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/tree-announcements.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/tree-announcements.ts"
