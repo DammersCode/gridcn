@@ -16,6 +16,8 @@ const columns = defineColumns<TaskRow>()([
   { id: "end", header: "End", accessorKey: "end", type: "number", width: 70, flex: 1 },
 ] as const);
 
+const seedRows = initialRows();
+
 /**
  * Cross-field validation with `validateRow`: End must stay at or after Start. The rule sees the
  * row AFTER a whole write gesture commits (so a pasted block is judged as one state), and a
@@ -32,7 +34,7 @@ export default function DataGridCrossFieldDemo(): ReactNode {
       </p>
       <div className="h-[280px] overflow-hidden rounded-md border border-border">
         <DataGrid
-          defaultData={initialRows()}
+          defaultData={seedRows}
           columns={columns}
           validateRow={(row) => (row.end < row.start ? { end: "End must be at or after Start" } : null)}
           className="h-full rounded-none border-none"

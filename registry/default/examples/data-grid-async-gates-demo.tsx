@@ -21,7 +21,7 @@ const columns = defineColumns<SkuRow>()([
   { id: "label", header: "Label", accessorKey: "label", type: "text", width: 160, flex: 2 },
 ] as const);
 
-const initialRows = (): SkuRow[] => [
+const seedRows: SkuRow[] = [
   { id: "r1", sku: "CD-100", label: "Cable" },
   { id: "r2", sku: "CD-200", label: "Charger" },
   { id: "r3", sku: "CD-300", label: "Dock" },
@@ -46,7 +46,7 @@ export default function DataGridAsyncGatesDemo(): ReactNode {
 
   return (
     <DataGridProvider
-      defaultData={initialRows()}
+      defaultData={seedRows}
       columns={columns}
       processPaste={async ({ cells, columnIds }) => {
         setStatus("Normalizing the paste on the server...");
