@@ -4,7 +4,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
 import { removeRowFromSelection } from "../selection";
 import { clampIndex } from "./compute";
-import { hiddenCheckedRowsActive, MAX_HIDDEN_CHECKED_ROWS, NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
+import { MAX_HIDDEN_CHECKED_ROWS, NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { treeChecksOf, type TreeChecks } from "./checked-rows";
 import type { CheckPatch } from "./tree-checks";
 import { warnViewIndexIds, type DataWriteContext } from "./data-write";
@@ -26,7 +26,7 @@ export function checkedChange(s: DataGridStoreState, next: CheckNext, resolveRow
   return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after) };
 }
 
-export function viewHoldsUnloadedRows(s: Pick<DataGridStoreState, "viewIndex" | "data">): boolean {
+export function viewHoldsUnloadedRows(s: Pick<DataGridStoreState, "data"> & { viewIndex: readonly number[] }): boolean {
   return s.viewIndex.some((dataIndex) => dataIndex >= 0 && s.data[dataIndex] === undefined);
 }
 
@@ -144,9 +144,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const checks = treeChecksOf(s);
       if (checks) {
         if (!checked) return void applyTree(s, { selection: { ...selection, rows: CompactSelection.empty() }, ...NO_REMEMBERED_ROWS }, { rowRangeGesture: null });
-        // A server tree checks the whole result only while it holds unloaded rows; a client tree only without a filter and a page.
-        const wholeResult = checks.isServer(s) ? viewHoldsUnloadedRows(s) : !checks.paged(s) && s.filterState.length === 0;
-        return void applyTree(s, checks.checkKept(s, wholeResult), { rowRangeGesture: null });
+        return void applyTree(s, checks.headerCheck(s), { rowRangeGesture: null });
       }
       if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s)) {
         get().actions.selectAllMatching();
@@ -169,16 +167,9 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const total = matchingRowTotal(s);
       const checks = treeChecksOf(s);
       if (checks) {
-        const server = checks.isServer(s);
-        const loaded = s.viewIndex.filter((row) => row >= 0 && s.data[row] !== undefined).length;
-        const moreThanKept = server ? (typeof total === "number" ? total > loaded : viewHoldsUnloadedRows(s)) : checks.paged(s);
-        if (!moreThanKept) {
-          if (!server && (s.sortMode === "server" || s.filterMode === "server")) return { ok: false, reason: "needs-total-row-count" };
-          get().actions.setAllRowsChecked(true);
-          return { ok: true };
-        }
-        if (!hiddenCheckedRowsActive(s)) return { ok: false, reason: "needs-across-filters" };
-        const patch = server || s.filterState.length === 0 ? checks.checkKept(s, true) : checks.checkKept(s, false, true);
+        const patch = checks.allMatching(s, total);
+        if (typeof patch === "object" && patch !== null && "ok" in patch) return patch;
+        if (patch === "header") return get().actions.setAllRowsChecked(true), { ok: true };
         applyTree(s, patch, { rowRangeGesture: null });
         return patch === null ? { ok: false, reason: "too-many-checks" } : { ok: true };
       }

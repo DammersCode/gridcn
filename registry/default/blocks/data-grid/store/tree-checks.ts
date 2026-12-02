@@ -3,6 +3,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import type { CheckDecision, TreeChecks } from "./checked-rows";
 import { fullViewOf, pageStartOf } from "./compute";
 import { hiddenCheckedRowsActive, MAX_HIDDEN_CHECKED_ROWS } from "./hidden-checked-rows";
+import { viewHoldsUnloadedRows } from "./check-actions";
 import type { DataGridSelectedRows } from "./selected-rows";
 import { serverTreeBuildOf } from "./server-tree-view";
 import { treeBuildOf, treeLeavesOf } from "./tree-view-dispatch";
@@ -343,6 +344,20 @@ function selectedRows(s: Pick<CheckSource, "data" | "viewIndex" | "getRowId" | "
   return { mode: "tree", all: checks?.all ?? false, checkedIds: lists[0], uncheckedIds: lists[1], exactIds: lists[2], mixedIds: checks?.mixedIds ?? [], count: checks ? checks.count : 0, spec: serverSpecOf(s) };
 }
 
+/** The header box check: a server tree checks the whole result only while it holds unloaded rows, a client tree only without a filter and a page. */
+const headerCheck = (s: CheckSource): CheckPatch => checkKept(s, isServer(s) ? viewHoldsUnloadedRows(s) : !paged(s) && s.filterState.length === 0);
+
+/** `selectAllMatching` on a tree: a refusal, `"header"` when the kept rows are the whole result, else the patch that checks it. */
+function allMatching(s: CheckSource & Pick<DataGridStoreState, "sortMode" | "filterMode">, total: number | null | undefined): CheckPatch | "header" | { ok: false; reason: "needs-total-row-count" | "needs-across-filters" } {
+  const server = isServer(s);
+  const loaded = s.viewIndex.filter((row) => row >= 0 && s.data[row] !== undefined).length;
+  if (!(server ? (typeof total === "number" ? total > loaded : viewHoldsUnloadedRows(s)) : paged(s))) {
+    return !server && (s.sortMode === "server" || s.filterMode === "server") ? { ok: false, reason: "needs-total-row-count" } : "header";
+  }
+  if (!remembersOf(s)) return { ok: false, reason: "needs-across-filters" };
+  return server || s.filterState.length === 0 ? checkKept(s, true) : checkKept(s, false, true);
+}
+
 /** Whether the tree is a server tree, which holds only the rows the server sent. */
 const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuildOf(fullViewOf(s.viewIndex)) !== undefined;
 
@@ -350,4 +365,4 @@ const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuild
 const paged = (s: Pick<CheckSource, "viewIndex">) => fullViewOf(s.viewIndex) !== s.viewIndex;
 
 /** The check rule of `checkSubtree`: a checked parent covers its descendants, also under a closed parent. */
-export const treeChecks = { click, range, checkKept, dropShown, fromIds, freeze, carry, selectedRows, isServer, paged };
+export const treeChecks = { click, range, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
