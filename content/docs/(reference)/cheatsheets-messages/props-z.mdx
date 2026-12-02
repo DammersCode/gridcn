@@ -23,6 +23,7 @@ Props of DataGrid, DataGridProvider.
 | `autosizeOnMount` | Fits the column widths once after mount, when the view first has rows. | [Column sizing](/docs/columns/column-sizing) |
 | `cellTypes` | Custom cell types keyed by `ColumnDef.type`. Built-in types that you do not name keep working. | [CellType contract](/docs/contracts/cell-type-contract) |
 | `checkedRowsLifetime` | How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`. | [Checked rows](/docs/selection-shortcuts/checked-rows) |
+| `checkSubtree` | Whether a checked tree parent checks its descendants, also under a closed parent. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `columnGroups` | Shared headers above runs of columns, by column id. Groups nest. | [Column headers and groups](/docs/columns/column-headers-groups) |
 | `columnLayout` | The layout that your code controls. | [Column and viewport events](/docs/events-state/column-viewport-events#prop-columnlayout) |
 | `columns` | The column definitions of the grid. | [Define columns](/docs/learning-path/define-columns) |

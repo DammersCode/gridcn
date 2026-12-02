@@ -7,7 +7,7 @@ type: reference
 
 {/* Generated from research/parity-matrix.json by scripts/verify-parity.mjs. Do not edit. */}
 
-A grid feature can behave differently on a local array, on server pages and on scrolled server rows. The table below sets every feature against every data mode. A gap cell is a known gap, and the notes below the table describe it.
+A grid feature can behave differently on a local array, on server pages and on scrolled server rows. The table below sets every feature against every data mode. A gap cell is a known gap, and the notes below the table describe it. A not verified cell has no test or docs file that covers the mode.
 
 ## Data modes
 
@@ -22,7 +22,7 @@ A grid feature can behave differently on a local array, on server pages and on s
 
 ## Matrix
 
-<ParityLegend statuses={["supported","gap","n/a"]} />
+<ParityLegend statuses={["supported","gap","n/a","unverified"]} />
 
 <div className="max-w-full overflow-x-auto">
 {/* lint-ok: generated matrix */}
@@ -146,6 +146,17 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+    </tr>
+    <tr id="parity-check-subtree">
+      <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal">Tree subtree selection</th>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="unverified" note={"The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."} /></td>
+      <td className="text-center"><ParityCell status="unverified" note={"The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."} /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
@@ -773,6 +784,10 @@ On the server, `query.selection` counts the rows of a `DataGridSelectedRows` val
 ### Row count
 
 A development warning names `totalRowCount` above the loaded rows under a client sort or filter. It never fires when `sortMode` and `filterMode` are both server.
+
+### Tree subtree selection
+
+**PS, Z**: Not verified: The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet. A unit test covers parseTreeSelection.
 
 ### Pivot
 

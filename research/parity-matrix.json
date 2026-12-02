@@ -704,6 +704,59 @@
       }
     },
     {
+      "id": "check-subtree",
+      "feature": "Tree subtree selection",
+      "options": [
+        "checkSubtree"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "unverified",
+          "note": "The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."
+        },
+        "Z": {
+          "status": "unverified",
+          "note": "The server tree evaluates checkSubtree on its held rows and sends mode tree. No hook-level test runs it yet; a unit test covers parseTreeSelection."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        }
+      }
+    },
+    {
       "id": "row-heights",
       "feature": "Variable row heights",
       "options": [

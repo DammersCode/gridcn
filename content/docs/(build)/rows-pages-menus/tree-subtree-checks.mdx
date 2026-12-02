@@ -1,0 +1,53 @@
+---
+title: Check tree subtrees
+description: Make a checked tree parent check its descendants, also under a closed parent, with checkSubtree.
+icon: ListChecks
+type: task
+aliases: ["checkSubtree", "check children", "cascade checks", "subtree selection", "mixed checkbox"]
+---
+
+On a tree, a checked parent covers only itself by default. Set `checkSubtree` to make a checked parent check its descendants, also the rows under a closed parent:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { treeData } from "@/components/data-grid/tree-data";
+
+type Task = { id: string; parentId: string | null; name: string };
+const columns = defineColumns<Task>()([
+  { id: "name", header: "Name", accessorKey: "name" },
+]);
+const rows: Task[] = [
+  { id: "1", parentId: null, name: "Launch" },
+  { id: "2", parentId: "1", name: "Write the docs" },
+];
+export function TaskTree() {
+  return (
+    <DataGrid aria-label="Tasks"
+      defaultData={rows}
+      columns={columns}
+      getRowId={(row) => row.id}
+      tree={treeData}
+      getParentId={(row) => row.parentId}
+      rowMarkers="checkbox"
+      checkSubtree
+    />
+  );
+}
+```
+
+
+
+
+- A parent shows a mixed box while some of its descendants are checked and some are not. A mixed parent is not a checked row.
+- Delete, duplicate, copy, cut, clear, export, `getSelectedRows()`, and `onSelectionChange` take every checked row, closed rows included. `onBeforeDeleteRows` gets the full list.
+- A check covers the rows that matched when you made it. If you check a parent under a filter, its hidden children stay unchecked.
+- A server tree sends mode `"tree"` from `getSelectedRows()`. Read it with `parseTreeSelection`.
+- Move stays off in a tree.
+
+<Callout type="warn">If you delete a checked parent, its filter-hidden unchecked children become top-level rows. `onBeforeDeleteRows` does not count them.</Callout>
+
+## Related
+
+- [Tree data](/docs/rows-pages-menus/tree-data)
+- [Checked rows](/docs/selection-shortcuts/checked-rows)
+- [Query selected rows](/docs/rows-live-data/query-selected-rows)
