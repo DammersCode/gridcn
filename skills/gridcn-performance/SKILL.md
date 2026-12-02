@@ -100,6 +100,11 @@ Grep for a feed/interval/subscription that calls `setData(wholeArrayRebuilt)` or
 - `expanded` holds at most 10,000 open groups. Opening everything with `expandAll` on a large array renders every row.
 - The grouped scroll and re-layout budgets, and the group queries of the query layer, have no performance measurement. Measure a grouped grid before you ship it.
 
+## 8. Row heights and detail rows
+
+- `getRowHeight` depends only on the row and its data index. A height that depends on a value outside the row needs `refreshRowHeights()` after that value changes. A new `getRowHeight` function whose result differs for a sampled row makes the grid read every row again, so keep its identity stable.
+- Define `renderDetail`, `hasDetail`, and `detailHeight` outside the component, or memoize them. A new `renderDetail` function renders every open detail row again.
+
 ## Done when
 
 Zero `[data-grid`-prefixed warnings appear in the dev console while scrolling and editing, every checklist item above is either fixed or confirmed not applicable, and the React DevTools Profiler recording from step 2 of section 0 now shows at most about two rows of cells (the entering row plus one row of slack) re-rendering per scroll tick or keystroke.
@@ -110,6 +115,8 @@ Zero `[data-grid`-prefixed warnings appear in the dev console while scrolling an
 - `https://gridcn.vercel.app/docs/performance/virtualization.md` — bounded-height requirement, virtualization model.
 - `https://gridcn.vercel.app/docs/plugins/plugin-shape.md` — plugin identity rules (entry-wise list comparison, one plugin per grid).
 - `https://gridcn.vercel.app/docs/recipes-custom-code/write-cell-type.md` — formatter caching, allocation-free `Cell`.
+- `https://gridcn.vercel.app/docs/theme-style-language/variable-row-heights.md` — `getRowHeight` rules and `refreshRowHeights`.
+- `https://gridcn.vercel.app/docs/rows-pages-menus/master-detail.md` — `renderDetail` and `detailHeight` identity.
 - `https://gridcn.vercel.app/docs/rows-live-data/stream-updates.md` — `updateCells`/`updateRows`, `skipValidation`.
 
 ## Do not
