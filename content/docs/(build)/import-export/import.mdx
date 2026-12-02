@@ -1,6 +1,6 @@
 ---
 title: Import
-icon: Download
+icon: Upload
 description: Read a CSV or Excel file into grid rows with a dialog that maps the file's columns to grid columns and checks every cell.
 type: feature
 aliases: ["csv import", "xlsx import", "csv upload"]
@@ -14,24 +14,38 @@ Import reads a CSV, TSV, XLSX, or XLS file into rows. `DataGridImportButton` ope
 
 ## Import a file [#import]
 
-Render this component inside the grid's provider. `./orders` stands for your own module, and `Order` is your row type, here `{ id: string; customer: string; total: number }`. The button appends the rows as one undoable change:
+Place `DataGridImportButton` inside the provider. `./orders` stands for your own module: `Order` is your row type, here `{ id: string; customer: string; total: number }`, and `columns` and `orders` are its `defineColumns` array and rows. The button appends the rows as one undoable change:
 
 ```tsx
 "use client";
 
+import {
+  DataGridBody,
+  DataGridHeader,
+  DataGridProvider,
+  DataGridRoot,
+} from "@/components/data-grid/data-grid";
 import { DataGridImportButton } from "@/components/data-grid-io/data-grid-io";
-import type { Order } from "./orders";
+import { columns, orders, type Order } from "./orders";
 
 function createImportedRow(): Order {
   return { id: crypto.randomUUID(), customer: "", total: 0 };
 }
 
-export function ImportOrders() {
-  return <DataGridImportButton createRow={createImportedRow} />;
+export function OrdersGrid() {
+  return (
+    <DataGridProvider defaultData={orders} columns={columns}>
+      <DataGridImportButton createRow={createImportedRow} />
+      <DataGridRoot className="h-80">
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
+    </DataGridProvider>
+  );
 }
 ```
 
-`createRow(index)` builds the base row, with defaults for columns that the file lacks.
+`createRow(index)` builds the base row of import row `index`, counted from 0, with defaults for columns that the file lacks.
 
 `createRow` can return a promise. A rejection imports nothing. Cancel stops a pending import. If `createRow` or `processImportRows` throws or rejects, the dialog shows `labels.io.importBuildFailed`, and the error goes to `reportError`.
 
