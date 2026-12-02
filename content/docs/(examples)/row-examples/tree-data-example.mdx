@@ -50,6 +50,10 @@ export function Files({ rows }: { rows: FileRow[] }) {
 }
 ```
 
+## Choose which parents start open [#start-open]
+
+`defaultExpanded` also takes a depth or a rule. `{ mode: "depth", depth: 2, ids: [] }` opens the levels up to 2. With `{ mode: "rule", ids: [] }`, the function `isExpandedByDefault` decides for each parent. See [Open rows by default](/docs/rows-pages-menus/tree-data#open-rows).
+
 ## Related
 
 - [Tree data](/docs/rows-pages-menus/tree-data): server trees, paging, keys, and screen readers

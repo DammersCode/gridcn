@@ -104,6 +104,7 @@ Grep for a feed/interval/subscription that calls `setData(wholeArrayRebuilt)` or
 
 - `getRowHeight` depends only on the row and its data index. A height that depends on a value outside the row needs `refreshRowHeights()` after that value changes. A new `getRowHeight` function whose result differs for a sampled row makes the grid read every row again, so keep its identity stable.
 - Define `renderDetail`, `hasDetail`, and `detailHeight` outside the component, or memoize them. A new `renderDetail` function renders every open detail row again.
+- Leave `enableScrollScaling` on (the default) for a grid whose rows need more than 15,000,000 px, such as 1,000,000 rows at 36 px. With `false`, the browser height limit cuts the rows past it.
 
 ## Done when
 

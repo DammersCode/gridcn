@@ -61,7 +61,9 @@ A grid takes at most four group levels. An unknown column, a `groupable: false` 
 | `isExpandedByDefault` | `({ rowId, row, level }) => boolean` | None |
 | `renderGroupLabel` | `(ctx) => ReactNode` | `labels.grouping.rowLabel`: `column: key (count)` |
 
-`ExpandedState` is `{ mode, ids }`. The mode sets which groups are open by default. `"collapsed"` opens none and `"expanded"` all. `{ mode: "depth", depth }` opens the groups at `aria-level` `depth` or less. `"rule"` opens the groups for which `isExpandedByDefault` returns `true`. For a group row, `row` is `undefined`. `ids` lists the groups that differ from the default. Read the group ids from `onExpandedChange`. The [tree data page](/docs/rows-pages-menus/tree-data#open-rows) describes the modes in full. Pass a stable `renderGroupLabel`.
+`ExpandedState` is `{ mode, ids }`. The mode sets which groups are open by default. `"collapsed"` opens none and `"expanded"` all. `{ mode: "depth", depth }` opens the groups at `aria-level` `depth` or less. `"rule"` opens the groups for which `isExpandedByDefault` returns `true`. For a group row, `row` is `undefined`.
+
+`ids` lists the groups that differ from the default. Read the group ids from `onExpandedChange`. The [tree data page](/docs/rows-pages-menus/tree-data#open-rows) describes the modes in full. Pass a stable `renderGroupLabel`.
 
 The actions `setGroupBy`, `toggleGroupBy`, `setExpanded`, `toggleGroup`, `expandAll`, and `collapseAll` change the groups. `expandAll`, `collapseAll`, and `expandToDepth` return a result. When the server lays out the groups, `expandAll` does nothing and returns `{ ok: false, reason: "server-groups" }`. The other five actions also work there.
 
