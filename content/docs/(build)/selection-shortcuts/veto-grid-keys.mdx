@@ -59,7 +59,7 @@ The hook has the type `OnCellKeyDown<TData>`, and its ctx has the type `DataGrid
 - After a `false`, the grid calls no `preventDefault`. Call it yourself to keep the browser action off, such as the scroll of <kbd>Space</kbd>.
 - During an edit session the hook sees each key that the editor lets through. A key that an editor in a popup handles itself never reaches it.
 - An IME composition key never reaches it.
-- A throw goes to `reportError` once for each grid and column, and the grid acts on the key.
+- A throw or a rejected promise goes to `reportError` once for each grid and column, and the grid acts on the key.
 - The grid reads only a value that the hook returns synchronously. A promise logs one development warning.
 
 The `when` of a [command](/docs/selection-shortcuts/shortcut-remapping#custom-commands) decides whether that command applies. `onCellKeyDown` decides for every key, also for keys without a binding.

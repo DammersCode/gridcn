@@ -15,7 +15,7 @@ import { commandCtxOf, dispatchGridAction } from "./dispatch-grid-action";
 import { BUILTIN_ACTIONS } from "../keyboard/default-keymap";
 import type { InteractionLayout } from "./pointer-geometry";
 import type { DataGridKeyDownCtx, OnCellKeyDown } from "../store/key-props";
-import { callOnce } from "../store/write-ack";
+import { callOnce, reportOnce } from "../store/write-ack";
 import { isThenable } from "../store/async-gate";
 import { createWarnOnce } from "../is-dev";
 import { getInternalActions } from "../store/internal-actions";
@@ -59,7 +59,10 @@ function keyDownVetoed(storeApi: StoreApi<DataGridStoreState>, event: KeyboardEv
   const ctx: DataGridKeyDownCtx = { event, action, cell: onCell ? cell : null, column, row: onCell ? row : undefined, editing: state.editing !== null, api };
   const answer = (hook: OnCellKeyDown | undefined, name: string) => {
     const result = hook && callOnce(storeApi, name, () => hook(ctx), () => undefined);
-    if (isThenable(result)) warnOnce(name, `${name} returned a promise, so the grid acts on the key; return false synchronously to stop it`);
+    if (isThenable(result)) {
+      warnOnce(name, `${name} returned a promise, so the grid acts on the key; return false synchronously to stop it`);
+      result.then(undefined, (error: unknown) => reportOnce(storeApi, name, error));
+    }
     return result;
   };
   return (column !== null && answer(column.onCellKeyDown, `the onCellKeyDown of column "${column.id}"`) === false) || answer(gridHook, "onCellKeyDown") === false;

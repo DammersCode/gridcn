@@ -157,6 +157,21 @@ describe("onCellKeyDown", () => {
     });
   });
 
+  it("reports a rejection of an async hook once per grid and column", async () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const columns = [{ ...base[0]!, onCellKeyDown: (async () => { throw new Error("column"); }) as unknown as OnCellKeyDown<Row> }, base[1]!];
+    const grid = mount({ columns, onCellKeyDown: (async () => { throw new Error("grid"); }) as unknown as OnCellKeyDown<Row> });
+    grid.at(0);
+    grid.press({ key: "ArrowDown" });
+    grid.press({ key: "ArrowUp" });
+    await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(report.mock.calls.map(([error]) => (error as Error).message).sort()).toEqual(["column", "grid"]);
+    warn.mockRestore();
+  });
+
   it("warns once in development when a hook returns a promise, and the grid acts on the key", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const grid = mount({ onCellKeyDown: (async () => false) as unknown as OnCellKeyDown<Row> });
