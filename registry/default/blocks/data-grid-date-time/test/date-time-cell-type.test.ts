@@ -19,6 +19,25 @@ const searchText = (value: string | null, options?: DateTimeOptions) => dateTime
 const display = (value: unknown, options?: DateTimeOptions) => dateTimeCellType.toDisplayText!(value as string, options);
 const types = { dateTime: dateTimeCellType } as unknown as Record<string, CellType>;
 
+describe("dateTime min and max", () => {
+  const range: DateTimeOptions = { timeZone: "Europe/Berlin", min: "2026-11-27 08:00", max: "2026-11-27 18:00" };
+
+  it("accepts text inside the range and at the bounds", () => {
+    expect(fromText("2026-11-27 08:00", range)).toBe("2026-11-27T07:00:00.000Z");
+    expect(fromText("2026-11-27 12:00", range)).toBe("2026-11-27T11:00:00.000Z");
+    expect(fromText("2026-11-27 18:00", range)).toBe("2026-11-27T17:00:00.000Z");
+  });
+
+  it("refuses text before min or after max", () => {
+    expect(() => fromText("2026-11-27 07:59", range)).toThrow();
+    expect(() => fromText("2026-11-27 18:01", range)).toThrow();
+  });
+
+  it("ignores a bound that does not read", () => {
+    expect(fromText("2026-11-27 12:00", { ...range, min: "soon" })).toBe("2026-11-27T11:00:00.000Z");
+  });
+});
+
 describe("dateTime fromText", () => {
   it.each([
     ["2026-11-27T13:30:00Z", undefined, "2026-11-27T13:30:00.000Z"],

@@ -12,6 +12,9 @@ export type DateTimeOptions = {
   timeZone?: string | undefined;
   /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
   displayFormat?: Intl.DateTimeFormatOptions | undefined;
+  /** The earliest text the cell accepts, read as typed text is (zone-less text is wall time in `timeZone`); `max`, the latest, has the same form. Typed, pasted, filled, and imported text outside them is refused. A bound that does not read is ignored. */
+  min?: string | undefined;
+  max?: string | undefined;
   /** Language of `displayFormat`. Default: the grid `locale`, which defaults to `"en-US"`. */
   locale?: string | undefined;
   labels?: { [K in keyof DateTimeLabels]?: DateTimeLabels[K] | undefined } | undefined;
@@ -101,6 +104,16 @@ export function wallText(value: unknown, options: DateTimeOptions | undefined): 
   return `${dayOfWall(wall)} ${pad(wall.hour)}:${pad(wall.minute)}${seconds}${fraction}`;
 }
 
+function boundMs(bound: string | undefined, options: DateTimeOptions | undefined): number | null {
+  if (bound === undefined) return null;
+  try {
+    const ms = instantMsOf(parseDateTime(bound, { ...options, min: undefined, max: undefined, valueType: "string" }));
+    return Number.isNaN(ms) ? null : ms;
+  } catch {
+    return null;
+  }
+}
+
 /** Parses typed, pasted, filled, and imported text to the canonical instant, a `Date` under `valueType: "date"`: zone-less text is wall time in the column zone, a date alone is the start of that day there. A wall time that occurs twice is the earlier instant, or the side with the offset of `prefer`. */
 export function parseDateTime(text: string, options: DateTimeOptions | undefined, prefer?: number): string | Date | null {
   const trimmed = text.trim();
@@ -117,6 +130,7 @@ export function parseDateTime(text: string, options: DateTimeOptions | undefined
   }
   const canonical = canonicalInstant(ms);
   if (canonical === null) throw new UnparseableTextError("outside the years 0000 to 9999");
+  if (ms < (boundMs(options?.min, options) ?? -Infinity) || ms > (boundMs(options?.max, options) ?? Infinity)) throw new UnparseableTextError("outside min and max");
   return options?.valueType === "date" ? new Date(ms) : canonical;
 }
 
