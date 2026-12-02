@@ -5,9 +5,8 @@ const warnedRefusals = new Set<string>();
 
 function warnRefusalOnce(code: string, body: unknown): void {
   const path = (body as { path?: readonly (string | number)[] } | null)?.path?.join(".") ?? "";
-  const key = `${code} ${path}`;
-  if (warnedRefusals.has(key)) return;
-  warnedRefusals.add(key);
+  if (warnedRefusals.has(code)) return;
+  warnedRefusals.add(code);
   console.warn(`gridcn query layer: handleGridRequest answered ${code}${path ? ` at ${path}` : ""}. The client sees the code only; set onError to log the cause.`);
 }
 
