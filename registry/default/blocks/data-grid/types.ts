@@ -667,10 +667,13 @@ export interface GridCellTypes {
   number: {
     value: number | null;
     options: {
+      /** The smallest value; a typed, pasted, or filled number below it is clamped to it. */
       min?: number | undefined;
+      /** The largest value; a typed, pasted, or filled number above it is clamped to it. */
       max?: number | undefined;
       /** Step applied by ArrowUp/ArrowDown in the editor; default 1. With `decimals`, the step is at least `10 ** -decimals`. */
       step?: number | undefined;
+      /** Fraction digits kept; the value rounds to them in the editor and on paste. */
       decimals?: number | undefined;
       /** Locale format of the shown value (currency, percent, compact); `toText`, copy, and export write the raw value. The grid reads one object once: pass a new object to change the format, never mutate it. */
       format?: Intl.NumberFormatOptions | undefined;
@@ -680,7 +683,7 @@ export interface GridCellTypes {
       editAsPercent?: boolean | undefined;
     };
   };
-  checkbox: { value: boolean; options: object };
+  checkbox: { value: boolean; options: Record<string, never> };
   select: {
     value: string | null;
     options: {
@@ -727,6 +730,7 @@ export interface GridCellTypes {
     options: {
       /** The editor textarea's `maxLength`; default 100,000. Editor, paste, fill, and import all enforce it. */
       maxLength?: number | undefined;
+      /** Text the empty editor shows. */
       placeholder?: string | undefined;
     };
   };
