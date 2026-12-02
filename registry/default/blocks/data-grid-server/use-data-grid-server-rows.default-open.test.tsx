@@ -72,6 +72,30 @@ describe("a server tree opened by depth or by rule", () => {
   });
 });
 
+describe("a server tree after a change of mode or depth", () => {
+  it("asks again for a failed list whose parent the new depth opens", async () => {
+    const server = fakeTreeServer(treeRowsOf(4), { hold: (request) => request.tree?.parentId === "r2" });
+    const t = mountTree(server, { defaultExpanded: { mode: "collapsed", ids: ["r2"] } });
+    t.show(0, 10);
+    await waitFor(() => expect(server.parked).toHaveLength(1));
+    act(() => server.release(new Error("down")));
+    await waitFor(() => expect(t.result.current.error).toBeInstanceOf(Error));
+    act(() => t.view().onExpandedChange!(depth(1)));
+    await waitFor(() => expect(server.parked).toHaveLength(1));
+  });
+
+  it("keeps the loaded empty list of a parent that the new depth still opens", async () => {
+    const server = fakeTreeServer(treeRowsOf(4));
+    const t = mountTree(server, { defaultExpanded: depth(1), hasChildren: (row: TreeRow) => (row.id === "r1" ? true : server.hasChildren(row)) });
+    t.show(0, 10);
+    await waitFor(() => expect(server.parentsOf(server.calls)).toContain("r1"));
+    await waitFor(() => expect(t.result.current.loading).toBe(false));
+    act(() => t.view().onExpandedChange!(depth(2)));
+    await waitFor(() => expect(t.result.current.loading).toBe(false));
+    expect(server.parentsOf(server.calls).filter((parent) => parent === "r1")).toHaveLength(1);
+  });
+});
+
 describe("server groups opened by depth", () => {
   it("asks only for the group lists in the window, the same count for 4 and 400 regions", async () => {
     const requestsFor = async (regions: number) => {

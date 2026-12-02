@@ -667,10 +667,13 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (shownPage.current !== pages?.page && shownRows.current > 0 && live.current.options.enableHold !== false) getEngine().holding = true;
     shownPage.current = pages?.page;
     getEngine().closing = null;
+    // The layout records the default of each laid parent, which the readers below need after a change of mode or depth.
+    apiRef.current.publish();
+    const failures = getEngine().failed.size;
     clearOpenFailures(getEngine().failed, live.current.isOpen);
     const { store: shown, flight } = getEngine();
     if (shown?.tree) dropClosedEmptyLists(shown, (listId) => [...flight.values()].some((entry) => entry.list.id === listId));
-    apiRef.current.publish();
+    if (getEngine().failed.size !== failures) apiRef.current.publish();
     apiRef.current.pumpSoon(true);
   }, [expanded, pages?.page, getEngine]);
 
