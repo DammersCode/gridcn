@@ -47,6 +47,7 @@ The grid posts the spec and the range to the route. `fetchRows` returns the JSON
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import {
   useDataGridServerRows,
 } from "@/components/data-grid-server/data-grid-server";
@@ -68,7 +69,12 @@ export function UsersGrid() {
       return response.json();
     },
   });
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return (
+    <>
+      <DataGrid {...server.gridProps} columns={columns} />
+      <DataGridPaginationBar {...server.pager} />
+    </>
+  );
 }
 ```
 
@@ -85,6 +91,7 @@ import {
   DataGridProvider,
   DataGridRoot,
 } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import {
   DataGridUrlState,
   useDataGridUrlPagination,
@@ -103,6 +110,7 @@ return (
     <DataGridRoot {...server.rootProps} className="h-96">
       <DataGridHeader />
       <DataGridBody />
+      <DataGridPaginationBar {...server.pager} />
     </DataGridRoot>
   </DataGridProvider>
 );
