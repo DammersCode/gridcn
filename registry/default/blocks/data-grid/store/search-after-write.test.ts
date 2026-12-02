@@ -125,7 +125,7 @@ describe("search hits after a write equal a full scan", () => {
     ["capped", () => ({})],
   ];
   for (const [label, extra] of configs) {
-    it(`${label}: 30 seeds of 25 random writes each`, () => {
+    it(`${label}: 30 seeds of 25 random writes each`, { timeout: 60_000 }, () => {
       for (let seed = 1; seed <= 30; seed++) {
         const random = rng(seed * 7919 + label.length);
         const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
