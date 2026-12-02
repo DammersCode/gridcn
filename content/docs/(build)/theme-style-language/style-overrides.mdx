@@ -16,13 +16,13 @@ The built-in classes are Tailwind utilities in the `utilities` cascade layer. A 
 
 ```css
 /* selection range: another fill and border */
-[data-grid-selection-overlay] {
+:is([role="grid"], [role="treegrid"]) [data-grid-selection-overlay] {
   background-color: color-mix(in oklch, var(--color-accent) 20%, transparent);
   border-color: var(--color-accent);
 }
 
 /* active cell: a dashed outline instead of the ring */
-[data-grid-active-cell-overlay] {
+:is([role="grid"], [role="treegrid"]) [data-grid-active-cell-overlay] {
   box-shadow: none;
   outline: 2px dashed var(--color-ring);
   outline-offset: -2px;
