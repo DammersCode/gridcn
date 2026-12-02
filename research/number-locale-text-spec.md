@@ -20,7 +20,7 @@ Text the grid builds without `toText` reads with the options minus `format` and 
 - import text that is not the file's own (the stored number behind formatted workbook text),
 - a find and replace that keeps part of the cell text (already so).
 
-The editor seed is `toText`, and an arrow step writes its draft through the same trailing-zero rule.
+The editor seed is the plain number, so the editor reads its draft in the locale-free grammar first and in the locale only when that refuses it. Typed `1.234` stays 1.234 there, while a paste reads 1234.
 
 ## Modes
 

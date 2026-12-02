@@ -36,6 +36,20 @@ describe("number editor", () => {
     await expect.poll(() => changes.at(-1)?.[0]?.amount).toBe(12.5);
   });
 
+  it("reads an edited seed in the plain grammar on a de-DE column, and other text in the locale", async () => {
+    const changes: (readonly Row[])[] = [];
+    const german = defineColumns<Row>()([{ id: "amount", header: "Amount", accessorKey: "amount", type: "number", options: { locale: "de-DE" }, width: 140 }] as const);
+    const input = await startEdit([{ id: "r0", amount: 12.5 }], (rows) => changes.push(rows), german as unknown as typeof columns);
+    expect(input.value).toBe("12.5");
+    await userEvent.keyboard("55{Enter}");
+    await expect.poll(() => changes.at(-1)?.[0]?.amount).toBe(12.555);
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => cellOf().querySelector("input")).not.toBeNull();
+    cellOf().querySelector("input")!.select();
+    await userEvent.keyboard("1.234,5{Enter}");
+    await expect.poll(() => changes.at(-1)?.[0]?.amount).toBe(1234.5);
+  });
+
   it("shows unreadable typed text as the cell error and keeps the editor open", async () => {
     const changes: (readonly Row[])[] = [];
     const input = await startEdit([{ id: "r0", amount: 1 }], (rows) => changes.push(rows));

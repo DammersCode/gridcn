@@ -9,7 +9,7 @@ function formatFileSize(bytes: number, locale: string): string {
     value /= 1024;
     unit += 1;
   }
-  return `${value.toLocaleString(locale, { maximumFractionDigits: unit > 0 && value < 10 ? 1 : 0 })} ${units[unit]}`;
+  return `${value.toLocaleString(locale, { maximumFractionDigits: unit && value < 10 ? 1 : 0 })} ${units[unit]}`;
 }
 
 /** The default labels in English; every number in a label is formatted with `locale`. */
@@ -240,7 +240,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       empty: "(empty)",
       groupName: (column, label) => `${column}: ${label}`,
       rowLabel: (column, label, count) => `${column}: ${label} (${fmt(count)})`,
-      expanded: (label, count) => `${label} expanded, ${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"}`,
+      expanded: (label, count) => `${label} expanded, ${fmt(count)} ${count === 1 ? "row" : "rows"}`,
       expandedUncounted: (label) => `${label} expanded`,
       collapsed: (label) => `${label} collapsed`,
       loadFailed: (label) => `${label} failed to load`,
@@ -290,12 +290,12 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       calendarPreviousMonth: "Go to the previous month",
       calendarNextMonth: "Go to the next month",
       calendarDay: (day, { today, selected }) => `${today ? "Today, " : ""}${day}${selected ? ", selected" : ""}`,
-      rowsChecked: (count) => `${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"} checked`,
+      rowsChecked: (count) => `${fmt(count)} ${count === 1 ? "row" : "rows"} checked`,
       allMatchingChecked: "All matching rows checked",
-      resultsCount: (count) => `${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"}`,
-      resultsCountLoaded: (count) => `${count.toLocaleString(locale)} loaded ${count === 1 ? "row" : "rows"}`,
+      resultsCount: (count) => `${fmt(count)} ${count === 1 ? "row" : "rows"}`,
+      resultsCountLoaded: (count) => `${fmt(count)} loaded ${count === 1 ? "row" : "rows"}`,
       viewStale: "Some rows changed and may no longer match the sort or filter.",
-      saveRejected: (count) => `${count.toLocaleString(locale)} ${count === 1 ? "row" : "rows"} not saved`,
+      saveRejected: (count) => `${fmt(count)} ${count === 1 ? "row" : "rows"} not saved`,
       historyRowsNotLoaded: "Undo or redo needs rows that are not loaded yet",
       historyRowsGone: "Undo or redo skipped: the rows no longer exist",
       tooManyCells: "Too many cells. Nothing changed. Select fewer cells.",
@@ -309,7 +309,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       exportCancel: "Cancel export",
       exportCancelled: "Export cancelled",
       exportFailed: "Export failed",
-      exportDone: (rowCount, truncated) => `${rowCount.toLocaleString(locale)} ${rowCount === 1 ? "row" : "rows"} exported${truncated ? ", file is incomplete: a limit stopped the export" : ""}`,
+      exportDone: (rowCount, truncated) => `${fmt(rowCount)} ${rowCount === 1 ? "row" : "rows"} exported${truncated ? ", file is incomplete: a limit stopped the export" : ""}`,
       importButton: "Import",
       importDialogTitle: "Import file",
       importDialogDescription: "Choose a CSV or Excel file, then map its columns to the grid.",
@@ -385,12 +385,12 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       avg: "Avg",
       min: "Min",
       max: "Max",
-      approximate: (count) => `From the first ${count.toLocaleString(locale)} cells`,
-      hiddenChecked: (count) => `(+${count.toLocaleString(locale)} hidden)`,
-      hiddenCheckedOnly: (count) => `${count.toLocaleString(locale)} hidden checked ${count === 1 ? "row" : "rows"}`,
-      pageSelected: (count) => `All ${count.toLocaleString(locale)} on this page are selected.`,
-      selectAllMatching: (total) => (total === null ? "Select all matching" : `Select all ${total.toLocaleString(locale)} matching`),
-      allSelected: (count) => (count === null ? "All matching rows are selected." : `All ${count.toLocaleString(locale)} selected.`),
+      approximate: (count) => `From the first ${fmt(count)} cells`,
+      hiddenChecked: (count) => `(+${fmt(count)} hidden)`,
+      hiddenCheckedOnly: (count) => `${fmt(count)} hidden checked ${count === 1 ? "row" : "rows"}`,
+      pageSelected: (count) => `All ${fmt(count)} on this page are selected.`,
+      selectAllMatching: (total) => (total === null ? "Select all matching" : `Select all ${fmt(total)} matching`),
+      allSelected: (count) => (count === null ? "All matching rows are selected." : `All ${fmt(count)} selected.`),
       clearSelection: "Clear selection",
     },
     views: {
@@ -458,7 +458,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       validating: "Validating…",
       scopeLoadedRows: "Searches loaded rows only",
       scopeResult: "Searches every row of the result",
-      resultRows: (total) => `${total.toLocaleString(locale)} ${total === 1 ? "row" : "rows"} match`,
+      resultRows: (total) => `${fmt(total)} ${total === 1 ? "row" : "rows"} match`,
       replaceLoadedRows: "Replace all changes loaded rows only",
       replaceCancelled: "Replace cancelled",
     },

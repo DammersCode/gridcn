@@ -260,9 +260,18 @@ function NumberCell({ value, options }: CellRenderProps<unknown, number | null, 
   return <CellSpan text={displayText(numberCellType, value, options)} />;
 }
 
+/** The editor seed is plain number text, so a draft reads in the plain grammar first and in the column locale when that refuses it: an edited `12.555` stays 12.555 on a de-DE column. */
+function fromDraft(draft: string, options?: NumberOptions): number | null {
+  try {
+    return numberCellType.fromText(draft, { ...options, format: undefined, locale: undefined });
+  } catch {
+    return numberCellType.fromText(draft, options);
+  }
+}
+
 function parseDraft(draft: string, options?: NumberOptions): number | null {
   try {
-    return numberCellType.fromText(draft, options);
+    return fromDraft(draft, options);
   } catch {
     return null;
   }
@@ -343,7 +352,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptio
   const toDraft = (draftValue: number | null) => (percent ? percentDraftOf(numberCellType.toText(draftValue, options)) : numberCellType.toText(draftValue, options));
   const { bindings, setDraft } = useCellEditorDraft(props, {
     toDraft,
-    toValue: (draft) => (percent ? fromPercentDraft(draft, options) : numberCellType.fromText(draft, options)),
+    toValue: (draft) => (percent ? fromPercentDraft(draft, options) : fromDraft(draft, options)),
   });
   const { ref, onKeyDown, ...rest } = bindings;
   const stepOptions = percent && options ? percentStepOptions(options) : options;
@@ -371,7 +380,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptio
         const base = stepBase(rest.value);
         if (base === null) return;
         e.preventDefault();
-        setDraft(unambiguous(String(steppedValue(base, e.key === "ArrowUp", stepOptions)), stepOptions));
+        setDraft(String(steppedValue(base, e.key === "ArrowUp", stepOptions)));
       }}
       className={cn(CELL_INPUT_CLASS, "[text-align:inherit] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
     />
