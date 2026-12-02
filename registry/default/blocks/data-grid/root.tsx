@@ -140,7 +140,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const gatesPending = useDataGridStore((s) => (s.gatesPending.size === 0 ? "" : Array.from(s.gatesPending).join(" ")));
   const hierarchical = useDataGridStore((s) => viewShapeOf(s) !== null);
   const serverFiltered = useDataGridStore((s) => s.filterMode === "server" && (s.filterState.length > 0 || s.searchText !== ""));
-  const hasError = error !== undefined && error !== null;
+  const hasError = error != null && error !== false;
   // labels.grid.emptyState is the translatable default; the emptyState prop (node or function) still wins when provided.
   const gridLabels = useDataGridLabels().grid;
   const pivotNoteId = usePivotNoteId();

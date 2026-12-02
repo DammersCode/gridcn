@@ -9,6 +9,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed `error={false}`, such as `error={query.isError}` while the query has no error: it showed the error state. A `false` value now means no error, as `undefined` and `null` do.
+- Fixed a `density` string that is not a preset, such as one read from storage: the row and header height became `undefined` and broke the layout. It takes the default heights.
 - **Breaking:** removed `labels.contextMenu.deleteRow` and `duplicateRow`. The context menu never read them; it reads `deleteRows(count)` and `duplicateRows(count)`. The German sample of the labels guide set `deleteRow` and changed nothing, and now sets `deleteRows`.
 - Fixed the announcement of tree parents that failed to load in a grid with another `locale`: it joined the names with `, ` and appended the import label `io.checkAndMore`. It joins them with `Intl.ListFormat` in the grid `locale`, and the new label `labels.grouping.loadFailedMore(names, count)` names the rest.
 - Added `labels.keybindings.keys`, the shown names of keys such as `Ctrl`, `Shift`, `Space`, `Enter`, `Delete`, and `PageDown`, by their English name. The shortcuts dialog, the context menu, and the clipboard hints of the context menu read it, so a German grid can show `Strg` and `Entf`. `formatShortcut` takes the map as its third argument. A key the map leaves out shows its English name, and the macOS glyphs and the arrows stay.
