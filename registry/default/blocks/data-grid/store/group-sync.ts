@@ -98,12 +98,11 @@ export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defa
  */
 export function syncGroupState(
   s: Pick<DataGridStoreState, "groupBy" | "expanded" | "requestedGroupBy">,
-  props: Pick<InternalSyncProps, "groupBy" | "expanded" | "isExpandedByDefault">,
+  props: Pick<InternalSyncProps, "groupBy" | "expanded">,
   columns: readonly AnyColumnDef[],
   memory: GroupSyncMemory,
   onCut: () => void,
 ): GroupSyncInputsResult {
-  memory.rule = props.isExpandedByDefault as ExpandedRule | undefined;
   let groupBy = s.groupBy;
   let requestedGroupBy = s.requestedGroupBy;
   if (props.groupBy === undefined) memory.groupByEcho.length = 0;

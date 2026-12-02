@@ -46,7 +46,7 @@ import {
 } from "./compute";
 import { resolveSelectionConfig } from "./selection-config";
 import { expandedTest, sameGroupBy } from "./group-state";
-import type { ServerPivotLayout } from "../group-types";
+import type { ExpandedRule, ServerPivotLayout } from "../group-types";
 import { EXPANDED_CUT_MESSAGE, syncGroupState, syncPivotState, type GroupSyncMemory } from "./group-sync";
 import { groupModeOf, groupingOf, heldSetOf, warnerOf } from "./group-view";
 import { parentIdOf, reflattenTreeView } from "./feature-slots";
@@ -207,6 +207,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout, rowHeights } = deps;
   return {
     syncConfig(props: InternalSyncProps): void {
+      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined;
       if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, warnStoreOnce);
       if (props.commands && !memory.warnedCommandShadow && process.env.NODE_ENV !== "production") {
         const shadowed = Object.keys(props.commands).filter((name) => (BUILTIN_ACTIONS as readonly string[]).includes(name));

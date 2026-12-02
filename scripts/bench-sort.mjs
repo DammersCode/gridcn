@@ -357,8 +357,8 @@ if (opts.grouped) {
     const grouped = timeOf(() => run(true));
     const tree = current.groupLayoutOfView(run(true)).tree;
     const firstGroup = current.groupLayoutOfView(run(true)).rows[0].id;
-    const toggle = timeOf(() => current.flattenGroupTree(tree, { mode: "collapsed", ids: [firstGroup] }));
-    const expandAll = timeOf(() => current.flattenGroupTree(tree, { mode: "expanded", ids: [] }));
+    const toggle = timeOf(() => current.flattenGroupTree(tree, (id) => id === firstGroup));
+    const expandAll = timeOf(() => current.flattenGroupTree(tree, () => true));
     const budget = flat.medianMs * 1.5 + 20;
     const row = { rows: rowCount, case: "group build: 40 x 25 groups, 3 aggregates, sort on dscore", flat, grouped, toggle, expandAll, budgetMs: budget, ok: grouped.medianMs <= budget && toggle.medianMs <= 8 };
     results.push(row);

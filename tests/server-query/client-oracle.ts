@@ -30,7 +30,7 @@ function oracleTree(filters: FilterTree, groupBy: readonly string[], options: { 
   const accessor = rowAccessorFor(GROUP_COLUMNS as never, FIXTURE_ROWS, undefined);
   const keep = makeFilterPredicate(accessor, filters as never);
   const leaves = FIXTURE_ROWS.flatMap((_, index) => (keep(index) ? [index] : []));
-  const view = buildGroupView({ leaves, accessor, groupBy, directions: options.directions, aggregates: options.aggregates }, { mode: "collapsed", ids: [] });
+  const view = buildGroupView({ leaves, accessor, groupBy, directions: options.directions, aggregates: options.aggregates }, () => false);
   return view!.layout.tree as GroupTree;
 }
 

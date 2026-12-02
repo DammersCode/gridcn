@@ -1,6 +1,8 @@
+import { act, render } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGridBody, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
+import { useDataGridStoreApi } from ".";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { createDataGridStore } from "./create-store";
@@ -116,6 +118,25 @@ describe("isExpandedByDefault", () => {
     expect(next).not.toHaveBeenCalled();
     actions.toggleGroup("b");
     expect(next).toHaveBeenCalled();
+  });
+
+  it("calls the rule of the latest render through the provider when only the function changed", () => {
+    let api: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      api = useDataGridStoreApi();
+      return null;
+    }
+    const tree = (rule: (ctx: { row: unknown }) => boolean) => (
+      <DataGridProvider columns={columns} defaultData={seed()} getRowId={(row: Row) => row.id} tree={treeData} getParentId={(row: Row) => row.parent} isExpandedByDefault={rule}>
+        <Probe />
+      </DataGridProvider>
+    );
+    const view = render(tree(startsWithA));
+    const latest = vi.fn(() => false);
+    view.rerender(tree(latest));
+    act(() => api!.getState().actions.toggleGroup("b"));
+    expect(latest).toHaveBeenCalled();
+    view.unmount();
   });
 
   it("keeps a row closed when the rule throws, and reports once", () => {
