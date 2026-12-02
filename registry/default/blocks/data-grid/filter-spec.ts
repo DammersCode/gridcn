@@ -35,10 +35,10 @@ export type CustomFilterOperator = {
   /** Value shape of the filter row; default `"single"`. */
   input?: FilterOperatorInput | undefined;
   /**
-   * Local evaluator over the cell text. A throw fails the row. Without it a client-side filter does not
-   * narrow rows and warns once in development.
+   * Local evaluator over the cell text (not the raw value that `filter.match` gets), with the column's `options`.
+   * A throw fails the row. Without it a client-side filter does not narrow rows and warns once in development.
    */
-  match?: ((text: string, filter: FilterSpec) => boolean) | undefined;
+  match?: ((text: string, filter: FilterSpec, options?: unknown) => boolean) | undefined;
 };
 
 /** How a {@link FilterGroup} combines its children: `"and"` requires every child to match, `"or"` requires any one. */

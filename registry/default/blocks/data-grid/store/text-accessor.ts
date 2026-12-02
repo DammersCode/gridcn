@@ -110,7 +110,8 @@ export function textAccessorFor(
       const column = byId.get(columnId);
       if (!column) return undefined;
       const cellType = column.type ? cellTypes?.[column.type] : undefined;
-      return resolveCustomFilterOperators(column, cellType).get(operator)?.match;
+      const match = resolveCustomFilterOperators(column, cellType).get(operator)?.match;
+      return match && ((text, filter) => match(text, filter, column.options));
     },
   };
 
