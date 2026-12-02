@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
@@ -766,5 +767,48 @@ describe("multiSelect opened by typing", () => {
     await userEvent.keyboard("b");
     await expect.poll(() => combobox()?.value).toBe("b");
     expect(combobox()!.getAttribute("aria-activedescendant")).toBe(option("B").id);
+  });
+});
+
+function AppOwnedChoices({ onDataChange }: { onDataChange: (rows: readonly Row[]) => void }) {
+  const [choices, setChoices] = useState<MultiSelectChoice[]>(["Bug", "Docs"]);
+  const appColumns = useMemo(
+    () =>
+      [
+        columns[0]!,
+        {
+          ...columns[1]!,
+          options: {
+            choices,
+            onCreateChoice: ({ text }: { text: string }) => {
+              setChoices((current) => [...current, { value: text.toLowerCase(), label: text }]);
+              return { value: text.toLowerCase(), label: text };
+            },
+          },
+        } as ColumnDef<Row, unknown>,
+      ] as const,
+    [choices],
+  );
+  return (
+    <div style={{ width: 420, height: 300 }}>
+      <DataGrid data={rows} columns={appColumns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} />
+    </div>
+  );
+}
+
+describe("multiSelect create with app-owned choices", () => {
+  it("stays open with its draft when the app adds the created choice to choices", async () => {
+    const onDataChange = vi.fn();
+    await render(<AppOwnedChoices onDataChange={onDataChange} />);
+    await openEditor(1);
+    await userEvent.click(option("Bug"));
+    await userEvent.keyboard("Ops{Enter}");
+    await expect.poll(() => option("Ops")?.getAttribute("aria-selected")).toBe("true");
+    expect(combobox()).not.toBeNull();
+    expect(optionTexts()).toEqual(["Bug", "Docs", "Ops", "ui"]);
+    expect(option("Bug").getAttribute("aria-selected")).toBe("true");
+    await userEvent.keyboard("{Tab}");
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
+    expect(written(onDataChange, 1)).toEqual(["Bug", "ops", "ui"]);
   });
 });
