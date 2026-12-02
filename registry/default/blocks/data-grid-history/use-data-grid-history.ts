@@ -177,7 +177,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
   const warnNotMounted = useCallback((method: string) => {
     if (warnedNotMounted.current || process.env.NODE_ENV === "production") return;
     warnedNotMounted.current = true;
-    console.warn(`[data-grid-history] ${method}() ran before the history plugin mounted, so it did nothing. Pass "plugin" (or "plugins" from useDataGridState) to the grid, and keep it in a plugins prop that you set after a spread.`);
+    console.warn(`[data-grid-history] ${method}() ran before the history plugin mounted, so it did nothing. Pass "plugin" in the plugins prop of the grid, or spread useDataGridState onto the grid.`);
   }, []);
 
   useEffect(() => {
