@@ -64,10 +64,7 @@ function Playlist() {
       {...grid}
       columns={columns}
       rowMarkers="reorder-checkbox"
-      onDataChange={(next, change) => {
-        grid.onDataChange(next, change);
-        console.log(change.source, change.ops);
-      }}
+      onDataChange={(_next, change) => console.log(change.source, change.ops)}
     >
       <MoveDownButton />
       <Button disabled={!grid.history.canUndo} onClick={grid.history.undo}>
@@ -81,6 +78,8 @@ function Playlist() {
   );
 }
 ```
+
+The `onDataChange` prop after the spread runs after the handler of the hook, so the hook still keeps the new order.
 
 ## Drag and code compared [#marker-drag-vs-programmatic]
 
