@@ -322,7 +322,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   Editor: FC<CellEditorProps<TData, TValue, TOptions>>;
   /** Serialize for clipboard/export; quick search uses it when the type declares no `toSearchText`. Filter never uses it — it matches the raw value. */
   toText(value: TValue, options?: TOptions): string;
-  /** Optional display-only rendering (e.g. locale-formatted dates); the cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
+  /** Optional display-only rendering (e.g. locale-formatted dates); the grid calls it without `this`, so do not use `this` in it or in `toText`. The cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
   toDisplayText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * For a cell that shows `ChoiceChip`s on one line: the labels of its chips and, when the cell hides values, the widest `+N` text it can
