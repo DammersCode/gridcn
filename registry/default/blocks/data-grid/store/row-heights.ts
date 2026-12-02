@@ -115,10 +115,20 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     }
     stale = false;
     readFrom = s.data;
-    if (!changed && prev && prev.uniform === null && view === builtView) return { rowGeometry: prev, renamed: details.renamed };
-    const shownDetail = (viewRow: number) => (view[viewRow]! >= 0 ? (open!.px.get(view[viewRow]!) ?? 0) : 0);
+    // builtView also marks a uniform layout whose open rows the view hides.
+    if (!changed && prev && view === builtView) return { rowGeometry: prev, renamed: details.renamed };
+    // A typed array, not the Map: per-row Map reads made a toggle about 3x slower at 1M rows. Detail px are whole numbers up to 10,000.
+    const detailPx = open ? new Uint16Array(s.data.length) : null;
+    if (open) for (const [index, px] of open.px) detailPx![index] = px;
+    const shownDetail = (viewRow: number) => (view[viewRow]! >= 0 ? detailPx![view[viewRow]!]! : 0);
+    let shows = fn !== undefined;
+    for (let viewRow = 0; !shows && viewRow < view.length; viewRow++) shows = shownDetail(viewRow) > 0;
     // Open rows that the view leaves out keep the uniform layout, and no prefix is built for them.
-    if (!fn && !view.some((_, viewRow) => shownDetail(viewRow) > 0)) return uniform();
+    if (!shows) {
+      const result = uniform();
+      builtView = view;
+      return result;
+    }
     builtView = view;
     const cache = heights;
     // The cache holds floored heights; group rows and holes take `rowHeight` as it is in uniform mode.
