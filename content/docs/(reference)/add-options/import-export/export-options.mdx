@@ -67,7 +67,7 @@ export function ExportSelectionButton() {
 }
 ```
 
-Render the button inside `DataGridProvider`.
+Render the button inside `DataGridProvider`. A press outside the grid clears the cell range before the click handler runs. Add the `data-grid-keep-selection` attribute to the button so that `scope: "selection"` still sees a cell range.
 
 ## ExportGridOptions [#exportgridoptions]
 
