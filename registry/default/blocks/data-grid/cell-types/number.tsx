@@ -348,8 +348,8 @@ function steppedValue(base: number, up: boolean, stepOptions?: NumberOptions): n
 function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptions>) {
   const { value, options, pending } = props;
   const percent = options?.editAsPercent === true;
-  // seed with `toText` so `decimals` rounding matches; `format` stays display-only
-  const toDraft = (draftValue: number | null) => (percent ? percentDraftOf(numberCellType.toText(draftValue, options)) : numberCellType.toText(draftValue, options));
+  // seed with the plain text so `decimals` rounding matches and no copy-only trailing zero shows; `format` stays display-only
+  const toDraft = (draftValue: number | null) => (percent ? percentDraftOf(plainText(draftValue, options)) : plainText(draftValue, options));
   const { bindings, setDraft } = useCellEditorDraft(props, {
     toDraft,
     toValue: (draft) => (percent ? fromPercentDraft(draft, options) : fromDraft(draft, options)),
