@@ -157,6 +157,20 @@ export const POST = (req: Request) =>
   handleGridRequest(req, salesQuery.filterValues);
 ```
 
+Route `salesQuery.aggregates` the same way. The grid posts `{ spec, columnIds }`, the body that `fetchAggregates` receives. A body that holds `filters` or `searchText` outside `spec` fails with `invalid-request`. Post both from the client:
+
+```tsx fragment="the two props of the server grid, inside a component"
+const post = async (url: string, body: unknown, signal: AbortSignal) =>
+  (await fetch(url, { method: "POST", body: JSON.stringify(body), signal })).json();
+
+const filterValues = ({ columnId, query, filters, signal }) =>
+  post("/api/sales/values", { columnId, query, filters }, signal);
+const totals = serverAggregateRow({
+  fetchAggregates: ({ spec, columnIds, signal }) =>
+    post("/api/sales/totals", { spec, columnIds }, signal),
+});
+```
+
 ### Custom operators [#custom-operators]
 
 Declare the operator in the column map. Give the factory a handler with the same id. The handler returns a fragment of the ORM and must bind the value through the ORM:

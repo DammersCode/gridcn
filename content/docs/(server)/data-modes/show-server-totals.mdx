@@ -50,10 +50,8 @@ async function post(url: string, body: unknown, signal: AbortSignal) {
 
 const TOTALS = serverAggregateRow({
   cells: { id: "__totals__", customer: "Total" },
-  fetchAggregates: ({ spec, signal }) => {
-    const { filters, searchText } = spec;
-    return post("/api/orders/totals", { filters, searchText }, signal);
-  },
+  fetchAggregates: ({ spec, columnIds, signal }) =>
+    post("/api/orders/totals", { spec, columnIds }, signal),
 });
 
 export function OrdersGrid() {
@@ -78,7 +76,7 @@ export function OrdersGrid() {
 }
 ```
 
-The server answers `{ "total": 1234.5 }`: one value for each requested column id, computed over the whole result that `filters` and `searchText` select. The band dims while the values load, go stale, or fail. See [Show the status](#status). Pass `status` to `useDataGridPinnedRows` to set the band status yourself.
+The route reads `spec` and `columnIds` and answers `{ "total": 1234.5 }`: one value for each requested column id, computed over the whole result that `spec.filters` and `spec.searchText` select. The [query layer](/docs/data-modes/query-layer#values-and-totals) answers this body with `aggregates`. The band dims while the values load, go stale, or fail. See [Show the status](#status). Pass `status` to `useDataGridPinnedRows` to set the band status yourself.
 
 ## Read the result yourself [#read-the-result]
 
@@ -91,8 +89,8 @@ export function OrdersGrid() {
   const { plugin, serverAggregates } = useDataGridPinnedRows({
     bottomRows: [
       serverAggregateRow({
-        fetchAggregates: ({ spec: { filters, searchText }, signal }) =>
-          post("/api/orders/totals", { filters, searchText }, signal),
+        fetchAggregates: ({ spec, columnIds, signal }) =>
+          post("/api/orders/totals", { spec, columnIds }, signal),
       }),
     ],
   });
