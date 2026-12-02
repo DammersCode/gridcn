@@ -1,7 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ServerPivotLayout } from "../group-types";
 import {
-  viewIndex,
   type CellRef,
   type ColumnLayout,
   type CompactSelectionLike,
@@ -15,7 +14,7 @@ import {
 import { validateKeymap, validateSharedBindings } from "../keyboard";
 import { readColumnPin } from "../columns/column-pin";
 import { CompactSelection } from "../selection/compact-selection";
-import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
+import { type RowRangeGesture } from "../selection/row-range-gesture";
 import { getCellValue } from "../columns/column-helpers";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
 import { clampColumnWidth, resolveColumnWidth, savedColumnWidth } from "../columns/resolve-column-width";
@@ -27,7 +26,6 @@ import {
   extendSelection,
   isSelectionEmpty,
   pushRange,
-  removeRowFromSelection,
   selectAllProgression,
   selectCell as selectCellPure,
   selectColumn as selectColumnPure,
@@ -81,7 +79,6 @@ import { resolveSelectionConfig } from "./selection-config";
 import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, warnDev } from "../is-dev";
 import {
-  NO_HIDDEN_CHECKED_ROWS,
   NO_REMEMBERED_ROWS,
   keepsCheckedRows,
 } from "./hidden-checked-rows";
@@ -99,7 +96,6 @@ import {
   emitFromListener,
   resetDeferredRows,
   resolveRefOrWarn,
-  warnViewIndexIds,
 } from "./data-write";
 import { NO_STALE_ROWS, clearStaleRows } from "./server-stale";
 import { registerInternalActions } from "./internal-actions";
@@ -124,7 +120,7 @@ import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
-import { checkedTotal } from "./selected-rows";
+import { checkedChange, createCheckActions } from "./check-actions";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
@@ -134,28 +130,12 @@ import { groupModeOf, groupingOf, heldSetOf, warnerOf, withGroupLayout } from ".
 import { leafViewOf } from "./group-readers";
 import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
-import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
 import { resolveMaxWriteCells } from "./write-cap";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** The announcement for a selection change, or nothing when the checked total stays equal or is unknown. */
-function checkedChange(
-  s: DataGridStoreState,
-  next: Pick<DataGridStoreState, "selection"> & Partial<Pick<DataGridStoreState, "hiddenCheckedRowIds" | "allMatching">>,
-  resolveRowIds: () => ReadonlyMap<string, number>,
-): Pick<DataGridStoreState, "liveAnnouncement"> | Record<string, never> {
-  const after = checkedTotal({ ...s, ...next }, resolveRowIds);
-  if (after === null || after === checkedTotal(s, resolveRowIds)) return {};
-  return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after) };
-}
-
 /** Longest wait between two "view stale" announcements of one grid. */
 const VIEW_STALE_ANNOUNCEMENT_INTERVAL_MS = 30_000;
-
-function viewHoldsUnloadedRows(s: Pick<DataGridStoreState, "viewIndex" | "data">): boolean {
-  return s.viewIndex.some((dataIndex) => dataIndex >= 0 && s.data[dataIndex] === undefined);
-}
 
 /** A source column or, under pivot, a generated column: the columns a width action sizes. */
 const sizedColumnOf = (s: Pick<DataGridStoreState, "columns" | "pivot">, id: string): AnyColumnDef | undefined =>
@@ -1099,30 +1079,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             : rowGestureAt(s, written, index, additive ? CompactSelection.adopt(selection.rows) : CompactSelection.empty(), additive ? next.rows.hasIndex(index) : true),
         });
       },
-      checkRowRange(target, opts = {}) {
-        const s = get();
-        const { selection, viewIndex, enableRowSelection, enableRangeSelection } = s;
-        if (!enableRowSelection || s.pivot || viewIndex.length === 0) return;
-        const clamped = clampIndex(target, viewIndex.length - 1);
-        // Without range selection a Shift click only selects the row it hits.
-        if (!enableRangeSelection) {
-          get().actions.selectRow(clamped);
-          return;
-        }
-        const live = isRowRangeLive(s.rowRangeGesture, selection, viewIndex);
-        let gesture = live ? s.rowRangeGesture! : restartRowGesture(s, clamped);
-        const channel = selection.rows instanceof CompactSelection ? selection.rows : null;
-        if (live && opts.commit && channel) gesture = { ...gesture, base: channel };
-        const computed = applyRowRange(gesture, clamped);
-        const rows = channel && computed.equals(channel) ? selection.rows : computed;
-        const rowRangeGesture = { ...gesture, rows, current: null, edge: clamped };
-        if (rows === selection.rows && selection.current === null) {
-          if (!live || opts.commit || gesture.edge !== clamped) set({ rowRangeGesture });
-          return;
-        }
-        const nextSelection = { ...selection, current: null, rows };
-        set({ selection: nextSelection, ...announceChecked(s, { selection: nextSelection }), rowRangeGesture });
-      },
+      ...createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }),
       selectColumn(index, opts = {}) {
         const s = get();
         const { lastHighlightedCol, selection, enableColumnSelection, enableMultiRange, enableRangeSelection } = s;
@@ -1170,67 +1127,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           ...(s.hiddenCheckedRowIds.size > 0 || s.allMatching ? NO_REMEMBERED_ROWS : {}),
           selectAllStage: { stage: result.stage, selection: result.selection, activeCell: active },
         });
-      },
-      setRowChecked(rowId, checked) {
-        const s = get();
-        warnViewIndexIds(dataWrite, [rowId], "setRowChecked");
-        const dataRowIndex = rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
-        const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
-        if (viewRow >= 0) get().actions.setRowCheckedAt(viewIndex(viewRow), checked);
-      },
-      setRowCheckedAt(index, checked) {
-        const s = get();
-        const { selection, enableRowSelection, enableMultiRange } = s;
-        if (!enableRowSelection || (checked && s.pivot) || !(index >= 0 && index < s.viewIndex.length)) return;
-        const base = CompactSelection.adopt(selection.rows);
-        const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
-        set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });
-      },
-      setAllRowsChecked(checked) {
-        const s = get();
-        const { selection, viewIndex, enableRowSelection } = s;
-        if (!enableRowSelection || (checked && s.pivot)) return;
-        if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s)) {
-          get().actions.selectAllMatching();
-          return;
-        }
-        const rows = checked ? CompactSelection.fromSingleSelection([0, viewIndex.length]) : CompactSelection.empty();
-        const next = { ...selection, rows };
-        set({
-          selection: next,
-          ...announceChecked(s, { selection: next, ...(checked ? {} : NO_REMEMBERED_ROWS) }),
-          rowRangeGesture: null,
-          ...(checked ? {} : NO_REMEMBERED_ROWS),
-        });
-      },
-      selectAllMatching() {
-        const s = get();
-        if (s.pivot) {
-          if (process.env.NODE_ENV !== "production") warnStoreOnce("pivot checks", "selectAllMatching() does nothing under pivot: pivot rows cannot be checked");
-          return { ok: false, reason: "disabled" };
-        }
-        if (!s.enableRowSelection) return { ok: false, reason: "disabled" };
-        // The held rows belong to the previous spec: a check of the current one waits for its count.
-        if (s.serverHeld) return { ok: false, reason: "server-held" };
-        const total = matchingRowTotal(s);
-        if (total === undefined) {
-          if (s.sortMode === "server" || s.filterMode === "server" || viewHoldsUnloadedRows(s)) return { ok: false, reason: "needs-total-row-count" };
-          get().actions.setAllRowsChecked(true);
-          return { ok: true };
-        }
-        if (s.checkedRowsLifetime !== "across-filters") return { ok: false, reason: "needs-across-filters" };
-        const next = { ...s.selection, rows: CompactSelection.fromSingleSelection([0, s.viewIndex.length]) };
-        set({
-          selection: next,
-          liveAnnouncement:
-            typeof total === "number"
-              ? nextAnnouncement(s.liveAnnouncement, "rowsChecked", total)
-              : nextAnnouncement(s.liveAnnouncement, "rowsChecked", s.viewIndex.length, true),
-          rowRangeGesture: null,
-          hiddenCheckedRowIds: NO_HIDDEN_CHECKED_ROWS,
-          allMatching: true,
-        });
-        return { ok: true };
       },
       clearSelection() {
         const s = get();
