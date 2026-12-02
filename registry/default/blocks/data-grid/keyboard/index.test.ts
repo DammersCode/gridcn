@@ -73,13 +73,17 @@ describe("parseBinding", () => {
   });
 });
 
-describe("matchKeymap - non-Latin layouts", () => {
+describe("matchKeymap - non-ASCII letters", () => {
   it("fires mod+a on a Cyrillic layout, where Ctrl+A reports the letter ф", () => {
     expect(matchKeymap(makeEvent({ key: "ф", code: "KeyA", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("selectAll");
   });
 
   it("does not fall back on AZERTY, where the key is a Latin letter", () => {
     expect(matchKeymap(makeEvent({ key: "q", code: "KeyA", ctrlKey: true }), DEFAULT_KEYMAP, false)).not.toBe("selectAll");
+  });
+
+  it("falls back on a Latin layout key that types a non-ASCII letter, such as é on BÉPO", () => {
+    expect(matchKeymap(makeEvent({ key: "é", code: "KeyW", ctrlKey: true }), { selectAll: ["mod+w"] }, false)).toBe("selectAll");
   });
 
   it("does not fall back without Ctrl or Cmd, so typing ф stays typing", () => {

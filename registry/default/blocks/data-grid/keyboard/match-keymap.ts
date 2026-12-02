@@ -38,7 +38,7 @@ export type KeymapEvent = {
   altKey: boolean;
   /** Windows reports AltGr as Ctrl+Alt; `getModifierState("AltGraph")` tells it apart from a real Ctrl+Alt chord. */
   altGraph?: boolean | undefined;
-  /** Physical key (`KeyA`); a Ctrl or Cmd letter binding falls back to it when `key` is a non-Latin letter. */
+  /** Physical key (`KeyA`); a Ctrl or Cmd letter binding falls back to it when `key` is a non-ASCII letter and Alt is up. */
   code?: string | undefined;
 };
 
@@ -46,7 +46,7 @@ function keysEqual(event: KeymapEvent, bindingKey: string): boolean {
   const eventKey = event.key;
   if (eventKey.length === 1 && bindingKey.length === 1) {
     if (eventKey.toLowerCase() === bindingKey.toLowerCase()) return true;
-    // a Cyrillic, Greek, or Hebrew layout reports its own letter under Ctrl or Cmd; Latin layouts such as AZERTY never fall back
+    // a key typing a non-ASCII letter (Cyrillic, Greek, Hebrew, also Turkish F ğ, BÉPO é) matches by place; all-ASCII layouts such as AZERTY never fall back
     return (event.ctrlKey || event.metaKey) && !event.altKey && /^[a-z]$/i.test(bindingKey) && eventKey.charCodeAt(0) > 0x7f && event.code === `Key${bindingKey.toUpperCase()}`;
   }
   return eventKey === bindingKey;
