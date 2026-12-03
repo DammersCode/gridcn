@@ -5,12 +5,13 @@ import type { ColumnLayout } from "../column-layout-types";
 import type { InternalSyncProps } from "./types";
 
 describe("the column layout echo queue", () => {
-  it("forgets the oldest emitted layouts when the app never feeds them back", () => {
+  it("forgets the oldest emitted layouts when a controlled app never feeds them back", () => {
     const emitted: Partial<ColumnLayout>[] = [];
     const props = {
       defaultData: [{ id: "1" }],
       columns: [{ id: "a", header: "A", accessorKey: "a" }],
       getRowId: (r: unknown) => (r as { id: string }).id,
+      columnLayout: {},
       onColumnLayoutChange: (layout: Partial<ColumnLayout>) => emitted.push(layout),
     } as unknown as InternalSyncProps;
     const store = createDataGridStore(props);

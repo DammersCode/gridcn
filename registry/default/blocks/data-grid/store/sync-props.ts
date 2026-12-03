@@ -173,6 +173,8 @@ export type SyncMemory = {
   /** The pointer press that drives the selection: `pressed` after its first change, `changed` after a later one. */
   selectionPress: { pressed: boolean; changed: boolean } | null;
   layoutEchoQueue: Partial<ColumnLayout>[];
+  /** True while the `columnLayout` prop is an object; only then a fired layout is queued for its echo. */
+  layoutControlled: boolean;
   group: GroupSyncMemory;
 };
 
@@ -481,7 +483,8 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         // Controlled columnLayout (decision 8): the same echo/structural-equal rule as selection,
         // merged over the incoming column state; a new `columns` array re-applies the controlled
         // parts over the new defs (normalize re-seeds def-hidden and ignores pins on `pinnable: false` columns).
-        if (!isColumnLayoutObject(props.columnLayout)) memory.layoutEchoQueue = [];
+        memory.layoutControlled = isColumnLayoutObject(props.columnLayout);
+        if (!memory.layoutControlled) memory.layoutEchoQueue = [];
         let layoutApply: Partial<DataGridStoreState> | null = null;
         if (isColumnLayoutObject(props.columnLayout)) {
           const echoIndex = memory.layoutEchoQueue.indexOf(props.columnLayout);
