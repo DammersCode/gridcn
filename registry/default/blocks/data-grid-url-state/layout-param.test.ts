@@ -7,7 +7,7 @@ import {
   serializeLayoutPart,
   type UrlLayoutPart,
 } from "./layout-param";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const layout: ColumnLayout = {
   widths: { name: 240, "a,b": 80 },
@@ -103,10 +103,7 @@ describe("layout param codec", () => {
 });
 
 describe("layout param performance", () => {
-  const CI_FACTOR = ciFactor(2);
-  const BUDGET_MS = 10;
-
-  // Three maximum-size parses per run; ~5x the measured 0.8-1.7 ms (x CI_FACTOR on CI).
+  // Three maximum-size parses per run; the budget scales with a plain split-and-scan of the same strings.
   it("parses maximum-size params in linear time", () => {
     const widthsRaw = Array.from({ length: MAX_URL_LAYOUT_COLUMNS }, (_, i) => `c${i}:1${String(i % 100).padStart(2, "0")}`).join(",");
     const orderRaw = Array.from({ length: MAX_URL_LAYOUT_COLUMNS }, (_, i) => `c${i}`).join(",");
@@ -116,12 +113,19 @@ describe("layout param performance", () => {
       parseLayoutPart("order", orderRaw);
       parseLayoutPart("hidden", hostile);
     };
+    const plain = bestMs(() => {
+      let sum = 0;
+      for (const part of widthsRaw.split(",")) sum += Number(part.split(":")[1]);
+      sum += orderRaw.split(",").length;
+      for (let i = 0; i < hostile.length; i++) if (hostile.charCodeAt(i) === 37) sum++;
+      return sum;
+    }, 50);
     for (let i = 0; i < 20; i++) parseAll();
     const runs = 50;
     const start = performance.now();
     for (let i = 0; i < runs; i++) parseAll();
     const perRun = (performance.now() - start) / runs;
-    expect(perRun).toBeLessThan(BUDGET_MS * CI_FACTOR);
+    expect(perRun).toBeLessThan(budget({ floor: 5, cap: 10, k: 20, reference: plain }));
   });
 
   it("treats an unknown part as empty instead of throwing", () => {

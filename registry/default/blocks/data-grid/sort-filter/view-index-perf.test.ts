@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilterNode, FilterSpec, SortSpec } from "../types";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 /**
  * Dedicated unit perf test for the view-index pipeline: proves matches-filter + buildViewIndex
@@ -12,10 +12,6 @@ import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.t
  */
 
 const ROW_COUNT = 100_000;
-
-// Shared GitHub Actions runners are several × slower than a dev machine; the heavy ceilings
-// guard the order of magnitude, not machine jitter.
-const CI_FACTOR = ciFactor(2);
 
 type Row = { id: string; name: string; email: string; age: number; score: number; joined: string };
 
@@ -61,6 +57,15 @@ function measure(fn: () => void, iterations: number, warmup = 3): number {
 describe("view-index pipeline perf (100k rows)", () => {
   const rows = makeRows(ROW_COUNT);
   const accessor = accessorFor(rows);
+  const plainScan = () =>
+    bestMs(() => {
+      let hits = 0;
+      for (let i = 0; i < ROW_COUNT; i++) if (accessor.getText(i, "name").includes("needle")) hits++;
+      return hits;
+    });
+  const plainSort = () => bestMs(() => Array.from({ length: ROW_COUNT }, (_, i) => (i * 7919) % 1009).sort((a, b) => a - b), 3);
+  const filterBudget = (floor: number, cap: number) => budget({ floor, cap, k: 30, reference: plainScan() });
+  const sortBudget = (floor: number, cap: number, withFilter = false) => budget({ floor, cap, k: 20, reference: plainSort() + (withFilter ? plainScan() : 0) });
 
   it("(a) single text filter (contains)", () => {
     const filters: FilterSpec[] = [{ columnId: "name", operator: "contains", value: "needle" }];
@@ -68,7 +73,7 @@ describe("view-index pipeline perf (100k rows)", () => {
     console.log(`view-index (a) single text filter: ${ms.toFixed(2)}ms`);
     // Single filter pass is one O(n) `.filter` call plus per-row substring search — generous vs.
     // measured (~5-15ms locally); catches an accidental O(n^2) (e.g. a nested scan), not machine jitter.
-    expect(ms).toBeLessThan(200);
+    expect(ms).toBeLessThan(filterBudget(50, 200));
   });
 
   it("(b) 3 filters with AND", () => {
@@ -81,7 +86,7 @@ describe("view-index pipeline perf (100k rows)", () => {
     console.log(`view-index (b) 3 filters AND: ${ms.toFixed(2)}ms`);
     // AND narrows via sequential `.filter` re-scans of a shrinking array — still O(n) total work
     // bounded by 3x the single-filter pass; ceiling scales accordingly.
-    expect(ms).toBeLessThan(400);
+    expect(ms).toBeLessThan(filterBudget(100, 400));
   });
 
   it("(c) 3 filters in an or group", () => {
@@ -98,7 +103,7 @@ describe("view-index pipeline perf (100k rows)", () => {
     const ms = measure(() => buildViewIndex(ROW_COUNT, accessor, { sorts: [], filters }), 10);
     console.log(`view-index (c) 3 filters or group: ${ms.toFixed(2)}ms`);
     // One O(n) pass with `.some` short-circuiting per row; ceiling generous for CI load.
-    expect(ms).toBeLessThan(300);
+    expect(ms).toBeLessThan(filterBudget(75, 300));
   });
 
   it("(c2) a set row plus an or group of 2", () => {
@@ -114,7 +119,7 @@ describe("view-index pipeline perf (100k rows)", () => {
     ];
     const ms = measure(() => buildViewIndex(ROW_COUNT, accessor, { sorts: [], filters }), 10);
     console.log(`view-index (c2) set row + or group of 2: ${ms.toFixed(2)}ms`);
-    expect(ms).toBeLessThan(300);
+    expect(ms).toBeLessThan(filterBudget(75, 300));
   });
 
   it("(d) isBetween on number and date columns", () => {
@@ -126,7 +131,7 @@ describe("view-index pipeline perf (100k rows)", () => {
     console.log(`view-index (d) isBetween number+date: ${ms.toFixed(2)}ms`);
     // Two comparison filters, each doing two per-row bound comparisons (min/max) — roughly double
     // a single comparison filter's per-row cost; still one O(n) pass per filter.
-    expect(ms).toBeLessThan(400);
+    expect(ms).toBeLessThan(filterBudget(100, 400));
   });
 
   it("(d2) isAnyOf and isNoneOf on number and date columns", () => {
@@ -136,7 +141,7 @@ describe("view-index pipeline perf (100k rows)", () => {
     ];
     const ms = measure(() => buildViewIndex(ROW_COUNT, accessor, { sorts: [], filters }), 10);
     console.log(`view-index (d2) isAnyOf/isNoneOf number+date: ${ms.toFixed(2)}ms`);
-    expect(ms).toBeLessThan(400 * CI_FACTOR);
+    expect(ms).toBeLessThan(filterBudget(100, 400));
   });
 
   it("(e) 3-column sort", () => {
@@ -150,7 +155,7 @@ describe("view-index pipeline perf (100k rows)", () => {
     // O(n) key-decoration per sort column (3x) + one O(n log n) comparator-composed sort — the
     // dominant cost; an accidental per-comparison getText call (O(n log n) calls instead of O(n))
     // would blow well past this on 100k rows (observed 1112ms on a loaded CI runner).
-    expect(ms).toBeLessThan(1000 * CI_FACTOR);
+    expect(ms).toBeLessThan(sortBudget(400, 1000));
   }, 30_000);
 
   it("(f) filter + sort combined", () => {
@@ -166,6 +171,6 @@ describe("view-index pipeline perf (100k rows)", () => {
     console.log(`view-index (f) filter+sort combined: ${ms.toFixed(2)}ms`);
     // Filter narrows the array before sort operates on it, so the sort's O(n log n) runs on a
     // smaller n — combined cost should track close to (b)+(e), not their product.
-    expect(ms).toBeLessThan(700 * CI_FACTOR);
+    expect(ms).toBeLessThan(sortBudget(200, 700, true));
   }, 30_000);
 });

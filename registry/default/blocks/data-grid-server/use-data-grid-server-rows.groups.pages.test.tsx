@@ -24,7 +24,10 @@ function mount(server: ReturnType<typeof fakeServer>, extra: Record<string, unkn
 type Grouped = { current: { gridProps: { groupLayout?: { rows: readonly { path: readonly { key: unknown }[] }[] } } } };
 const keysOf = (result: Grouped) => result.current.gridProps.groupLayout?.rows.map((slot) => slot.path.at(-1)!.key);
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("grouped pages source", () => {
   it("fetches the top level as one page of groups and counts pages by groups", async () => {
@@ -147,25 +150,29 @@ describe("grouped pages source", () => {
   });
 
   it("shows an initialAnswer of groups without a request", async () => {
+    vi.useFakeTimers();
     const server = fakeServer(rowsOf(REGIONS));
     const initialAnswer = { groups: [{ key: "A", childCount: 7, totalRowCount: 7 }, { key: "B", childCount: 3, totalRowCount: 3 }], groupCount: 5, totalRowCount: 21 };
     const { result } = mount(server, { initialAnswer });
     expect(keysOf(result)).toEqual(["A", "B"]);
     expect(result.current.pager.totalRowCount).toBe(5);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
     expect(server.calls).toHaveLength(0);
+    vi.useRealTimers();
     act(() => result.current.pager.onPageChange(2));
     await waitFor(() => expect(keysOf(result)).toEqual(["C", "D"]));
   });
 
   it("shows an initialAnswer of groups in scroll mode without a request", async () => {
+    vi.useFakeTimers();
     const server = fakeServer(rowsOf(REGIONS));
     const initialAnswer = { groups: [{ key: "A", childCount: 7, totalRowCount: 7 }, { key: "B", childCount: 3, totalRowCount: 3 }], groupCount: 2, totalRowCount: 10 };
     const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] }, initialAnswer }));
     expect(keysOf(result)).toEqual(["A", "B"]);
     expect(result.current.totalRowCount).toBe(10);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
     expect(server.calls).toHaveLength(0);
+    vi.useRealTimers();
   });
 
   it("starts over on a search change and keeps the open groups", async () => {

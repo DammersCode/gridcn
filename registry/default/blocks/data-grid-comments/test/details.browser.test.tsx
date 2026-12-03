@@ -45,6 +45,9 @@ function Harness({ options = {}, data = rows, readOnly = false, labels }: { opti
 
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
+const frames = async (count: number): Promise<void> => {
+  for (let i = 0; i < count; i++) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+};
 const announcer = (): string => document.querySelector("[data-grid-comments-announcer]")?.textContent ?? "";
 
 afterEach(async () => {
@@ -93,7 +96,7 @@ describe("comments: escape, announcer, hints", () => {
     await expect.poll(() => markers().length).toBe(1);
     api?.actions.selectCell({ rowId: "r1", columnId: "name" });
     await page.getByRole("button", { name: "outside" }).click();
-    await new Promise((r) => setTimeout(r, 500));
+    await frames(40);
     expect(announcer()).toBe("");
   });
 

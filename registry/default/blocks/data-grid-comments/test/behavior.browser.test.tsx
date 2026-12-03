@@ -340,10 +340,9 @@ describe("comments: imperative API", () => {
   it("openComments returns false for an unknown row and a hidden column, true for a rendered cell", async () => {
     await render(<Harness />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(handle?.openComments({ rowId: "nope", columnId: "name" })).toBe(false);
-    expect(handle?.openComments({ rowId: "r1", columnId: "nope" })).toBe(false);
-    expect(handle?.openComments({ rowId: "r1", columnId: "name" })).toBe(true);
+    await expect.poll(() => handle?.openComments({ rowId: "nope", columnId: "name" })).toBe(false);
+    await expect.poll(() => handle?.openComments({ rowId: "r1", columnId: "nope" })).toBe(false);
+    await expect.poll(() => handle?.openComments({ rowId: "r1", columnId: "name" })).toBe(true);
     await expect.poll(() => popup()).not.toBeNull();
     handle?.closeComments();
     await expect.poll(() => popup()).toBeNull();

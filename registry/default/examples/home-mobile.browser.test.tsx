@@ -61,7 +61,13 @@ describe("home page at a 375x667 viewport (iPhone 8)", () => {
     await render(<HomeRoute />);
     const h1Locator = page.getByRole("heading", { name: /data grid you own/, level: 1 });
     await expect.element(h1Locator).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 400));
+    let last = "";
+    for (let stable = 0; stable < 5; ) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const now = `${document.querySelectorAll("h2").length}:${document.documentElement.scrollWidth}:${document.documentElement.scrollHeight}`;
+      stable = now === last ? stable + 1 : 0;
+      last = now;
+    }
     const h1 = h1Locator.element() as HTMLElement;
 
     // all eight content sections rendered: without them the scrollWidth check below is vacuous

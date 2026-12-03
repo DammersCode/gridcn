@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { StrictMode, startTransition, useDeferredValue, useLayoutEffect, useState, type ReactNode } from "react";
 import { DataGridProvider, useDataGridRow, useDataGridStore, useDataGridStoreApi, useDataGridStoreProps } from "../store";
@@ -14,7 +14,18 @@ const columns = [
 ] as const;
 const makeRows = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, a: 0, b: 0, c: 0 }));
 const getRowId = (r: Row) => r.id;
-const settle = (ms = 50) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+let activity = 0;
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+/** Resolves once no render or commit has happened for six animation frames. */
+async function settle(): Promise<void> {
+  let quiet = 0;
+  let seen = activity;
+  while (quiet < 6) {
+    await frame();
+    if (activity === seen) quiet += 1;
+    else [quiet, seen] = [0, activity];
+  }
+}
 const busy = (ms: number) => {
   const end = performance.now() + ms;
   while (performance.now() < end);
@@ -62,18 +73,24 @@ function Capture({ probe, shown, renderCostMs = 0 }: { probe: Probe; shown: Rows
   const store = useDataGridStoreApi() as unknown as StoreApi;
   probe.store = store;
   // Runs inside a render, so a queued microtask lands at the first yield of a time-sliced render.
+  activity += 1;
   probe.onRender?.(shown);
   if (renderCostMs > 0) busy(renderCostMs);
-  useLayoutEffect(() => probe.onCommit?.(shown, store));
+  useLayoutEffect(() => {
+    activity += 1;
+    probe.onCommit?.(shown, store);
+  });
   return null;
 }
 function RowSubscriber({ row }: { row: number }): null {
   // row is fixed per mount, so the hook order is stable.
+  activity += 1;
   if (row >= 0) useDataGridRow(row);
   else useDataGridStore(() => 1);
   return null;
 }
 function Slow(): null {
+  activity += 1;
   busy(6);
   return null;
 }
@@ -121,7 +138,7 @@ async function microtaskSequence(probe: Probe) {
     else if (step === 2 && rowOf(shown, "r0")?.b === 2) { step = 3; queueMicrotask(() => write(store, "r0", "c", 3)); }
   };
   write(probe.store!, "r0", "a", 1);
-  await settle(300);
+  await settle();
   return { step, ...r0(probe) };
 }
 const allThree = { step: 3, consumer: { a: 1, b: 2, c: 3 }, grid: { a: 1, b: 2, c: 3 } };
@@ -136,7 +153,7 @@ describe("controlled data: writes between a render and its sync keep every patch
         else if (step === 2 && rowOf(shown, "r0")?.b === 2) { step = 3; write(store, "r0", "c", 3); }
       };
       write(probe.store!, "r0", "a", 1);
-      await settle(200);
+      await settle();
       expect({ step, ...r0(probe) }).toMatchObject(allThree);
     });
 
@@ -158,7 +175,7 @@ describe("controlled data: writes between a render and its sync keep every patch
         tick();
       });
       const lost = () => (probe.data as Row[]).filter((r, i) => r.a !== i + 1).map((r) => r.id);
-      for (let t = 0; t < 150 && lost().length > 0; t++) await settle(20);
+      await vi.waitFor(() => expect(lost()).toEqual([]), { timeout: 3000 });
       expect(lost()).toEqual([]);
     });
   }
@@ -181,7 +198,7 @@ describe("controlled data: writes between a render and its sync keep every patch
         if (step === 2 && rowOf(shown, "r0")?.a === 1) { step = 3; queueMicrotask(() => write(store, "r0", "c", 3)); }
       };
       write(probe.store!, "r0", "a", 1);
-      await settle(300);
+      await settle();
       expect({ step, ...r0(probe) }).toMatchObject(allThree);
     });
   }
@@ -220,7 +237,7 @@ describe("controlled data: writes between a render and its sync keep every patch
       }
     };
     write(probe.store!, "r0", "a", 1);
-    await settle(300);
+    await settle();
     expect({ urgentCommitSeen, gridAtUrgentCommit, ...r0(probe), shownIsProp: probe.store!.getState().data === probe.shown }).toMatchObject({
       urgentCommitSeen: true,
       gridAtUrgentCommit: { a: 1 },
@@ -253,8 +270,8 @@ describe("controlled data: a deterministic 40-write stream", () => {
       };
     }
     write(probe.store!, "r0", "a", 1);
-    for (let t = 0; t < 100 && next < n; t++) await settle(20);
-    await settle(100);
+    await vi.waitFor(() => expect(next).toBe(n), { timeout: 2000 });
+    await settle();
     return { next, urgent, lost: (probe.data as Row[]).filter((r, i) => r.a !== i + 1).length, gridLost: (probe.store!.getState().data as Row[]).filter((r, i) => r.a !== i + 1).length };
   }
 
@@ -286,7 +303,7 @@ describe("controlled data: arrays the app does not take", () => {
       const probe = await mount({ transition, accept: (next) => next.every((r) => r.b >= 0) });
       write(probe.store!, "r0", "a", 1);
       write(probe.store!, "r0", "b", -1);
-      await settle(200);
+      await settle();
       expect(r0(probe)).toMatchObject({ consumer: { a: 1, b: 0 }, grid: { a: 1, b: -1 } });
     });
 
@@ -311,7 +328,7 @@ describe("controlled data: arrays the app does not take", () => {
         if (!fired && rowOf(shown, "r0")?.a === 1) { fired = true; queueMicrotask(() => write(probe.store!, "r0", "b", -1)); }
       };
       write(probe.store!, "r0", "a", 1);
-      await settle(300);
+      await settle();
       expect({ fired, ...r0(probe) }).toMatchObject({ fired: true, consumer: { a: 1, b: 0 }, grid: { a: 1, b: -1 } });
     });
 
@@ -319,7 +336,7 @@ describe("controlled data: arrays the app does not take", () => {
       const probe = await mount({ transition, receive: (next, _change, set) => set((current) => (next.every((r) => r.b >= 0) ? next : [...current])) });
       write(probe.store!, "r0", "a", 1);
       write(probe.store!, "r0", "b", -1);
-      await settle(200);
+      await settle();
       expect(r0(probe)).toMatchObject({ consumer: { a: 1, b: 0 }, grid: { a: 1, b: 0 } });
     });
   }
@@ -337,7 +354,7 @@ describe("controlled data: arrays the app does not take", () => {
     };
     write(probe.store!, "r0", "b", 2);
     probe.setSearch!("x");
-    await settle(200);
+    await settle();
     expect({ gridAtUrgentCommit, ...r0(probe) }).toMatchObject({ gridAtUrgentCommit: { a: 1, b: 0 }, consumer: { a: 1, b: 0, c: 3 }, grid: { a: 1, b: 0, c: 3 } });
   });
 

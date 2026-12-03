@@ -26,10 +26,20 @@ function mockDataChangeFn() {
   return vi.fn<(next: readonly Row[], change: DataChange<Row>) => void>();
 }
 
-/** Resolves after `ms`, so a test can observe the window where the batch is held but not yet applied. */
-function delay(ms: number): Promise<void> {
+/** Simulated schema latency, so a test can observe the window where the batch is held but not yet applied. */
+function latency(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+async function frames(count: number): Promise<void> {
+  for (let i = 0; i < count; i++) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+}
+
+let validations = 0;
 
 /**
  * Async Standard Schema over the name column: uppercases what it accepts, rejects "bad". The delay
@@ -42,7 +52,8 @@ function asyncNameSchema(ms = 30) {
       version: 1,
       vendor: "mock",
       validate: async (value: unknown) => {
-        await delay(ms);
+        await latency(ms);
+        validations += 1;
         return value === "bad" ? { issues: [{ message: "not allowed" }] } : { value: String(value).toUpperCase() };
       },
     },
@@ -81,7 +92,7 @@ describe("async Standard Schema on paste", () => {
     dispatchPaste("alpha\nbeta");
 
     // held: the schema has not resolved, so nothing is committed yet
-    await delay(5);
+    await flushMicrotasks();
     expect(onDataChange).not.toHaveBeenCalled();
 
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
@@ -101,11 +112,11 @@ describe("async Standard Schema on paste", () => {
     await userEvent.click(gridCells()[1]!);
 
     dispatchPaste("first");
-    await delay(5);
+    await flushMicrotasks();
     dispatchPaste("second");
 
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
-    await delay(60); // give the superseded batch every chance to land late — it must not
+    await frames(5); // the superseded batch gets every chance to land late; it must not
     expect(onDataChange).toHaveBeenCalledTimes(1);
     expect(onDataChange.mock.calls[0]![0][0]!.name).toBe("SECOND");
   });
@@ -186,7 +197,7 @@ describe("async Standard Schema on streaming updateCells", () => {
       { rowId: "row-1", columnId: "name", value: "bad" },
     ], { source: "stream" });
 
-    await delay(5);
+    await flushMicrotasks();
     expect(onDataChange).not.toHaveBeenCalled();
 
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
@@ -248,10 +259,12 @@ describe("restarting an edit session on the same cell", () => {
     await userEvent.dblClick(gridCells()[1]!);
     await userEvent.clear(editorInput()!);
     await userEvent.type(editorInput()!, "alpha");
+    const before = validations;
     await userEvent.keyboard("{Enter}"); // the schema holds the commit for ~30 ms
 
     getStore().getState().actions.startEditing({ rowId: "row-0", columnId: "name" });
-    await delay(80);
+    await vi.waitFor(() => expect(validations).toBeGreaterThan(before));
+    await frames(2);
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(getStore().getState().editing).toMatchObject({ rowId: "row-0", columnId: "name" });

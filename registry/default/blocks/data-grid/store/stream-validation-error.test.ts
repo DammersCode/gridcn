@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "./create-store";
 import type { InternalSyncProps } from "./types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; price: number };
 
@@ -146,9 +146,6 @@ describe("onValidationError for updateCells", () => {
 });
 
 describe("onValidationError cost on a streaming tick", () => {
-  // Shared CI runners are several times slower; the ceiling guards the order of magnitude.
-  const CI_FACTOR = ciFactor(3);
-
   it("resolves view rows only for the rejected cells (100k sorted rows)", () => {
     const data = Array.from({ length: 100_000 }, (_, i) => ({ id: `r${i}`, name: `n${i}`, price: i }));
     const store = createDataGridStore({
@@ -170,6 +167,6 @@ describe("onValidationError cost on a streaming tick", () => {
       ], { source: "stream" });
     }
     const perTick = (performance.now() - start) / ticks;
-    expect(perTick).toBeLessThan(2 * CI_FACTOR);
+    expect(perTick).toBeLessThan(budget({ floor: 2, cap: 6, k: 0.5, reference: plainLoopMs(), ciFactor: 1 }));
   });
 });

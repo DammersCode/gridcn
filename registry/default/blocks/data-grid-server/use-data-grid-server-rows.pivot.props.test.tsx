@@ -1,17 +1,21 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PivotSpec, ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { fakeServer, rowsOf, type Row } from "./group-fake-server.test-helper";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
 
 const COUNT: ServerAggregate = { columnId: "qty", reducer: "count" };
 const GROUPED = { groupBy: ["region"], aggregates: [COUNT] };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = () => vi.advanceTimersByTimeAsync(1000);
 type Grid = { pivot?: PivotSpec; onPivotChange?: (next: PivotSpec) => void; groupLayout?: { pivot?: unknown } };
 const gridOf = (result: { current: { gridProps: unknown } }) => result.current.gridProps as Grid;
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe.each(["pages", "scroll"] as const)("the pivot props of a grouped server source (%s mode)", (mode) => {
   const mount = (server: { fetchRows: unknown }, extra: Record<string, unknown> = {}) =>

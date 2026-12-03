@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataGridProvider, defineColumns, useDataGridSortState, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridSortList } from "./data-grid-sort-list";
 
@@ -8,7 +8,9 @@ vi.mock("./sortable", () => {
   throw new Error("chunk offline");
 });
 
+beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -29,7 +31,7 @@ function SortProbe() {
   return null;
 }
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
 
 describe("DataGridSortList when its drag code fails to load", () => {
   it("reports once for two sort buttons, keeps the rows usable, and loads again on the next open", async () => {
