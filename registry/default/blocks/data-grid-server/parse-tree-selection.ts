@@ -18,6 +18,17 @@ function rowId(value: unknown, path: string): string {
   return value;
 }
 
+/** The spec checked by {@link parseServerSpec}, its error paths under `selection.spec`. */
+function specOf(value: unknown, options: ParseServerSpecOptions) {
+  try {
+    return parseServerSpec(value, options);
+  } catch (error) {
+    if (!(error instanceof ServerSpecError)) throw error;
+    const path = error.path === "spec" ? "selection.spec" : `selection.spec.${error.path}`;
+    throw new ServerSpecError(path, error.message.slice(error.path.length + 2));
+  }
+}
+
 /**
  * Reads the `selection` of a request whose selection is in mode `"tree"`, or throws {@link ServerSpecError}. `all` is a boolean;
  * each id is a non-empty string of at most 1,024 characters; the four id lists hold at most 100,000 ids together; `spec` passes
@@ -40,5 +51,5 @@ export function parseTreeSelection(input: unknown, options: ParseServerSpecOptio
   }
   if (total > MAX_TREE_SELECTION_IDS) throw new ServerSpecError("selection", `holds more than ${MAX_TREE_SELECTION_IDS} ids`);
   const listOf = (name: (typeof LISTS)[number]) => (selection[name] as unknown[]).map((id, index) => rowId(id, `selection.${name}[${index}]`));
-  return { all, checkedIds: listOf("checkedIds"), uncheckedIds: listOf("uncheckedIds"), exactIds: listOf("exactIds"), mixedIds: listOf("mixedIds"), spec: parseServerSpec(selection["spec"], options) };
+  return { all, checkedIds: listOf("checkedIds"), uncheckedIds: listOf("uncheckedIds"), exactIds: listOf("exactIds"), mixedIds: listOf("mixedIds"), spec: specOf(selection["spec"], options) };
 }

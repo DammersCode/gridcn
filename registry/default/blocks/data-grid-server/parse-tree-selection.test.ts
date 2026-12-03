@@ -54,10 +54,10 @@ describe("parseTreeSelection: bounds", () => {
     expect(pathOf(body({ checkedIds: half, uncheckedIds: half, mixedIds: [7] }))).toBe("selection");
   });
 
-  it("checks the spec with the caller's column rules", () => {
-    expect(pathOf(body({ spec: null }))).toBe("spec");
-    expect(pathOf(body({ spec: { filters: [{ columnId: "secret", operator: "equals", value: "a" }] } }))).toBe("filters[0].columnId");
-    expect(pathOf(body({ spec: { sorts: [{ columnId: "n", direction: "asc" }] } }), { columns: { n: { sortable: false } } })).toBe("sorts[0].columnId");
+  it("checks the spec with the caller's column rules and reports its paths under selection.spec", () => {
+    expect(pathOf(body({ spec: null }))).toBe("selection.spec");
+    expect(pathOf(body({ spec: { filters: [{ columnId: "secret", operator: "equals", value: "a" }] } }))).toBe("selection.spec.filters[0].columnId");
+    expect(pathOf(body({ spec: { sorts: [{ columnId: "n", direction: "asc" }] } }), { columns: { n: { sortable: false } } })).toBe("selection.spec.sorts[0].columnId");
   });
 });
 
