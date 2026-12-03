@@ -46,7 +46,7 @@ Props of DataGrid, DataGridProvider.
 | `defaultSortState` | The sort, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsortstate) |
 | `detail` | The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `detailExpanded` | Controlled open detail rows by row id. Mode `"expanded"` opens every row except `ids`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `detailHeight` | Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]. A result that is not a finite number >= 1 takes 240. | [Detail rows](/docs/rows-pages-menus/master-detail#height) |
+| `detailHeight` | Px of an open detail row, `"auto"` to measure its content, or a function of its row. | [Detail rows](/docs/rows-pages-menus/master-detail#height) |
 | `detailToggleColumn` | The column whose cells show the detail toggle. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `duplicateRow` | Builds the new row for `duplicateRows` from the source row and its new data index. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `enableColumnPinning` | Turns on pinning grid-wide. Default `true`. `false` makes `setColumnPin` do nothing. | [Column order and pinning](/docs/columns/column-order-pinning) |

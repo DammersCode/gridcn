@@ -68,6 +68,8 @@ export function createNoDetailRows(): ReturnType<typeof createDetailRows> {
     rename: noop,
     hasDetail: () => false,
     detailAt: () => null,
+    isAuto: () => false,
+    measure: () => false,
     sync: (current) => current,
     actions: () => ({ setDetailExpanded: noop, toggleDetail: noop }),
   };

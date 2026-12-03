@@ -43,6 +43,8 @@ export type RowHeightsInternalActions = {
   _setRowHeight(px: number): void;
   /** @internal The detail row that `viewRow` can open: its row id, open state, and px; null for a hole, a group row, or a row without a detail row. */
   _detailAt(viewRow: number): DetailAt | null;
+  _detailIsAuto(row: unknown, dataIndex: number): boolean;
+  _measureDetails(reports: ReadonlyMap<string, number>): void;
   /** @internal Whether a data row can open a detail row by the latest `hasDetail`; false for `undefined`. Cheaper than `_detailAt` for a selector. */
   _hasDetail(s: Pick<DataGridStoreState, "viewIndex" | "data">, viewRow: number): boolean;
 };
@@ -228,6 +230,10 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
           set(applyGeometry);
         },
         _detailAt: (viewRow) => detail.detailAt(get(), viewRow),
+        _detailIsAuto: detail.isAuto,
+        _measureDetails(reports) {
+          if (detail.measure(reports)) set(applyGeometry);
+        },
         _hasDetail: detail.hasDetail,
       };
     },

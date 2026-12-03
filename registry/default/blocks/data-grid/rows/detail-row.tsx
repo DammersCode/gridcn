@@ -11,7 +11,8 @@ import { isFromEditorInput } from "../interaction/event-ownership";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
 import { apiHandleOf } from "../store/api";
-import { takeDetailFocusRequest } from "../store/detail-rows";
+import { getInternalActions } from "../store/internal-actions";
+import { reportDetailHeight, takeDetailFocusRequest } from "../store/detail-rows";
 import { viewRowOfDataIndex } from "../store/row-index";
 import { dataIndexAt } from "../store/view-rows";
 import { isExpanded } from "../store/group-state";
@@ -22,6 +23,8 @@ import { RenderBoundary } from "./render-boundary";
 
 // An outline, so the ring stays put while the panel content scrolls.
 const FOCUS_RING = "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight]";
+
+const PANEL_BORDER_PX = 1;
 
 type DetailRenderer = NonNullable<DataGridStoreState["renderDetail"]>;
 
@@ -113,6 +116,17 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     },
     [storeApi, actions, viewRowIndex, close],
   );
+  const auto = row !== undefined && getInternalActions(storeApi)._detailIsAuto(row, dataRowIndex);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!auto || !content) return;
+    const report = () => reportDetailHeight(storeApi, rowId, content.offsetHeight + PANEL_BORDER_PX);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [auto, storeApi, rowId]);
   const focusedRef = useRef(false);
   const gridRootRef = useRef<HTMLElement | null>(null);
   const onFocus = useCallback(
@@ -159,12 +173,18 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       <div ref={cellRef} id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 outline-none">
         <div
           data-grid-detail-panel=""
-          className={cn("relative h-full overflow-auto border-b border-border bg-background", FOCUS_RING)}
+          className={cn("relative h-full border-b border-border bg-background", auto ? "overflow-x-auto overflow-y-hidden" : "overflow-auto", FOCUS_RING)}
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
           <RenderBoundary scope={storeApi.getState().dataWrite} slot="renderDetail" row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>}>
-            <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
+            {auto ? (
+              <div ref={contentRef} className="flow-root">
+                <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
+              </div>
+            ) : (
+              <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
+            )}
           </RenderBoundary>
         </div>
       </div>
