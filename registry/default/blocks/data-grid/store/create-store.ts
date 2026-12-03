@@ -1070,8 +1070,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const written = unchanged && next.columns.equals(selection.columns) && next.current === selection.current ? selection : { ...next, rows };
         // A plain number click checks only this row, so it cannot leave every unloaded row selected.
         const endsAllMatching = s.allMatching && !additive && !extendFromLast;
-        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
-        if (tree === null) return;
+        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined); if (tree === null) return;
         set({
           ...tree,
           selection: tree ? { ...written, rows: tree.selection.rows } : written,
@@ -1150,8 +1149,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           return;
         }
         const resolved = resolveSelectionState(s, rowIndexCache, next, warnedControlledSelection);
-        const tree = treeChecksOf(s)?.fromIds({ ...s, selection: resolved.grid }, new Set(next.rowIds ?? []));
-        if (tree !== undefined) return void (tree && set({ ...tree, ...(resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : {}) }));
+        const tree = treeChecksOf(s)?.fromIds({ ...s, selection: resolved.grid }, new Set(next.rowIds ?? [])); if (tree !== undefined) return void (tree && set({ ...tree, ...(resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : {}) }));
         if (resolved.grid === s.selection) return;
         set({
           selection: resolved.grid,
