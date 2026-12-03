@@ -144,6 +144,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const { open, onOpenChange, createRow, onImport, onImportError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport } = props;
   const maxFileBytes = resolveImportLimits(importLimits).maxFileBytes;
   const labels = useDataGridLabels();
+  const locale = useDataGridSelector((s) => s.locale);
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
   const commitWithFlags = useDataGridFlaggedCommit();
@@ -426,7 +427,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                       const column = allColumns.find((candidate) => candidate.id === refusal.columnId);
                       return (
                         <TableRow key={index} className="hover:bg-transparent">
-                          <TableCell className="p-1.5">{refusal.rowIndex + 1}</TableCell>
+                          <TableCell className="p-1.5">{(refusal.rowIndex + 1).toLocaleString(locale)}</TableCell>
                           <TableCell className="p-1.5">{column ? columnLabelText(column) : ""}</TableCell>
                           <TableCell className="whitespace-normal p-1.5 text-muted-foreground">{refusal.message ?? ""}</TableCell>
                         </TableRow>

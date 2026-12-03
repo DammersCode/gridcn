@@ -433,7 +433,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       renamed: (name) => `Renamed to ${name}`,
       deleted: (name) => `Deleted view ${name}`,
       applied: (name) => `Applied view ${name}`,
-      imported: (name, dropped) => (dropped > 0 ? `Imported view ${name}. Left out because they do not fit this grid: ${dropped}.` : `Imported view ${name}`),
+      imported: (name, dropped) => (dropped > 0 ? `Imported view ${name}. Left out because they do not fit this grid: ${fmt(dropped)}.` : `Imported view ${name}`),
       exported: "Exported the active view as JSON below",
       exportTooLarge: "This view is too large to export as text.",
       importFailed: (reason) =>

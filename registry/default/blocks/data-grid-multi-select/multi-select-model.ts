@@ -10,6 +10,8 @@ export type MultiSelectOptions = {
   choices: GridCellTypes["select"]["options"]["choices"];
   /** The most chips a cell shows, at most 20. Without it, the cell shows every chip that fits whole, then "+N". */
   maxChips?: number | undefined;
+  /** Language of the separator between labels in the display text. Default: the grid `locale`, which defaults to `"en-US"`. */
+  locale?: string | undefined;
   labels?: { [K in keyof MultiSelectLabels]?: MultiSelectLabels[K] | undefined } | undefined;
   /**
    * Lets the user create a choice from search text that matches no label or value. Return the new choice, or `null` to create nothing. The editor
@@ -39,7 +41,18 @@ export const DEFAULT_LABELS: MultiSelectLabels = {
 /** The defaults, then the grid's `labels.multiSelect`, then the column's `options.labels`; the checked count reads in the grid locale. */
 export function resolveMultiSelectLabels(grid: { locale: string; labels: { multiSelect?: Partial<MultiSelectLabels> | undefined } }, column: MultiSelectOptions["labels"]): MultiSelectLabels {
   const selectedCount = (count: number) => `${count.toLocaleString(grid.locale)} selected`;
-  return mergeLabelLayers<MultiSelectLabels>(DEFAULT_LABELS, { selectedCount }, grid.labels.multiSelect, column);
+  const moreCount = (count: number) => `+${count.toLocaleString(grid.locale)}`;
+  return mergeLabelLayers<MultiSelectLabels>(DEFAULT_LABELS, { selectedCount, moreCount }, grid.labels.multiSelect, column);
+}
+
+const listFormats = new Map<string, Intl.ListFormat>();
+
+/** The labels as one list in the separator of the column locale: `a, b` in English, `a、b` in Japanese. */
+export function joinLabels(labels: readonly string[], options: MultiSelectOptions | undefined): string {
+  const locale = options?.locale ?? "en-US";
+  let format = listFormats.get(locale);
+  if (!format) listFormats.set(locale, (format = new Intl.ListFormat(locale, { type: "unit" })));
+  return format.format(labels);
 }
 
 export const EMPTY_VALUE: MultiSelectValue = Object.freeze([]);

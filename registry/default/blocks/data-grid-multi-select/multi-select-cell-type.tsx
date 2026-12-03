@@ -4,7 +4,7 @@ import type { CellType, FilterSpec } from "@/registry/default/blocks/data-grid/d
 import { compareSelect, toSafeText } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
 import { MultiSelectEditor } from "./multi-select-editor";
-import { EMPTY_VALUE, isKnown, labelOf, readValues, textToValues, valuesToText, type MultiSelectOptions, type MultiSelectValue, chipsOfValue } from "./multi-select-model";
+import { EMPTY_VALUE, isKnown, joinLabels, labelOf, readValues, textToValues, valuesToText, type MultiSelectOptions, type MultiSelectValue, chipsOfValue } from "./multi-select-model";
 
 const filterLists = new WeakMap<FilterSpec, ReadonlySet<string> | null>();
 
@@ -44,12 +44,16 @@ function compareValues(a: unknown, b: unknown, options: MultiSelectOptions | und
  * quotes; `fromText` reads that text back and rejects a cell with an unknown entry. The display text, such as a group row or a print, shows every label.
  * Sort compares the lists entry by entry with the `select` sort. The filter operators are `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`.
  */
+// the core gives a cell type with this key the grid locale as `options.locale` when the column sets none
+const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
+
 export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelectOptions> = {
+  [FOLLOWS_GRID_LOCALE]: true,
   Cell: MultiSelectChips,
   chips: chipsOfValue,
   Editor: MultiSelectEditor,
   toText: valuesToText,
-  toDisplayText: (value, options) => readValues(value).map((entry) => labelOf(entry, options)).join(", "),
+  toDisplayText: (value, options) => joinLabels(readValues(value).map((entry) => labelOf(entry, options)), options),
   toSearchText: valuesToText,
   fromText: textToValues,
   clearValue: () => EMPTY_VALUE,

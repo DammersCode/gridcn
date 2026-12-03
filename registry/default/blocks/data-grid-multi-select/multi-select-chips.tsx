@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { cn } from "@/lib/utils";
 import { useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS, ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { chipTextsOf, choiceOf, DEFAULT_LABELS, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
+import { chipTextsOf, choiceOf, DEFAULT_LABELS, joinLabels, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
 import { countFittingChips, measureChips, observeSize, predictFit, rememberMeasures, sizeOf, type Fit } from "./multi-select-chip-fit";
 
 const subscribeNothing = () => () => {};
@@ -33,7 +33,7 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   const measuring = fit?.key !== key || (size !== null && size !== fit.size);
   const shown = measuring ? candidates : candidates.slice(0, fit.count);
   const hidden = values.slice(shown.length);
-  const hiddenLabels = hidden.map((entry) => labelOf(entry, options)).join(", ");
+  const hiddenLabels = joinLabels(hidden.map((entry) => labelOf(entry, options)), options);
 
   const hasValues = values.length > 0;
   useLayoutEffect(() => {
