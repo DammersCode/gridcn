@@ -19,6 +19,7 @@ The `data-grid` module exports these types next to the components and hooks. Imp
 | `ViewIndex` | A branded `number` | A row position in the current view. `viewIndex(index)` and `viewIndexes(list)` mark a number as a view row position. The `At` actions also take plain numbers. A number passed to an id action warns in development and does nothing. |
 | `CellErrorTarget` | `{ rowId, columnId }` | A cell that `clearCellErrors` names. |
 | `CellErrorEntry` | `CellErrorTarget & { message }` | A cell and its error message for `setCellErrors`. |
+| `DetailCellMeta` | `{ col, has, open }` | What the detail toggle cell of one row shows. `col` is the visible column of the toggle, `has` is false when a spacer takes its place, and `open` is true while the detail is open. `DataGridCellProps.detail` has this type. |
 
 [Data grid props](/docs/components-props/data-grid-props#imperative-handle) lists the handle members that take a `CellRef`, such as `scrollTo`. This sample keeps a `CellRef` across a sort and deletes the top two view rows through `viewIndexes`:
 
