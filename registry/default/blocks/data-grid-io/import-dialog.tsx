@@ -373,9 +373,6 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className={cn("max-h-[80vh] min-w-0 overflow-y-auto sm:max-w-2xl", className)}>
-        <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.io.close} />}>
-          <X />
-        </DialogClose>
         <DialogHeader>
           <DialogTitle>{checkStep ? labels.io.checkStepTitle : labels.io.importDialogTitle}</DialogTitle>
           <DialogDescription>{labels.io.importDialogDescription}</DialogDescription>
@@ -589,6 +586,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             </Fragment>
           )}
         </DialogFooter>
+        <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.io.close} />}>
+          <X />
+        </DialogClose>
       </DialogContent>
     </Dialog>
   );

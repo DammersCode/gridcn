@@ -108,9 +108,6 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
     <Dialog open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen}>
       {trigger && <DialogTrigger render={trigger} />}
       <DialogContent showCloseButton={false} className={cn("max-h-[80vh] max-w-lg overflow-y-auto sm:max-w-lg", className)} data-slot="data-grid-keybindings-dialog">
-        <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.keybindings.close} />}>
-          <XIcon />
-        </DialogClose>
         <DialogHeader>
           <DialogTitle>{labels.keybindings.title}</DialogTitle>
           <DialogDescription>{labels.keybindings.description}</DialogDescription>
@@ -134,6 +131,9 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
             </section>
           ))}
         </div>
+        <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.keybindings.close} />}>
+          <XIcon />
+        </DialogClose>
       </DialogContent>
     </Dialog>
   );
