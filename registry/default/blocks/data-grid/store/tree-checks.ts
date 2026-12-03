@@ -260,6 +260,7 @@ function checkKept(s: CheckSource, wholeResult: boolean, everyPage = false): Che
   return write(s, (m, _own, desired, touched) => {
     if (wholeResult) return true;
     for (const root of keptRoots(m, everyPage ? m.inT : m.inK)) setSubtree(m, desired, touched, root, true);
+    return false;
   });
 }
 
