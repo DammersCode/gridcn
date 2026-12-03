@@ -347,6 +347,10 @@ export type DataGridGridLabels = {
   historyRowsGone: string;
   /** Live-region text when a Delete or a fill covers more cells than `maxWriteCells` and changes nothing. */
   tooManyCells: string;
+  /** Live-region text after a key moves a column; `position` is its new 1-based place among the visible columns. */
+  columnMoved: (label: string, position: number) => string;
+  /** Live-region text after a key resizes a column; `width` is the new width in px. */
+  columnResized: (label: string, width: number) => string;
   /** Live-region text when a copy or a paste covers more cells than `maxWriteCells` and keeps only the first rows. */
   clipboardTruncated: string;
   /** Live-region text when a checked server tree row has unloaded descendants: copy and export take the loaded rows, and cut and clear change nothing. */

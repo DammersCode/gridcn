@@ -98,6 +98,16 @@ describe("column keys obey the grid flags", () => {
   });
 });
 
+describe("column keys announce through the live region", () => {
+  it("a move names the column and its new position, and a resize names the new width", () => {
+    const store = mount();
+    press(store, "moveColumnTowardEnd");
+    expect(store.getState().liveAnnouncement).toMatchObject({ kind: "columnMoved", count: 2, label: "A" });
+    press(store, "widenColumn");
+    expect(store.getState().liveAnnouncement).toMatchObject({ kind: "columnResized", count: 116, label: "A" });
+  });
+});
+
 describe("addSort", () => {
   it("adds the active column as a further sort level", () => {
     const store = mount();
