@@ -6,6 +6,7 @@ import { allRowsSelectedState } from "./hooks";
 import { readSelectedRows } from "./selected-rows";
 import { deriveRowIds } from "./selection-state";
 import { getInternalActions } from "./internal-actions";
+import { rowOperationTargets } from "./row-operation-targets";
 import { checkedRowsView } from "./checked-rows";
 import { copyScopeCellIds, resolveCopyScope, serializeCopyScope } from "../clipboard/use-grid-clipboard";
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
@@ -443,5 +444,23 @@ describe("checkSubtree controlled selection", () => {
     expect(grid.selected()).toEqual(["b1"]);
     getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { rowIds: ["a2", "c"], columnIds: [] } } as never);
     expect(grid.selected()).toEqual(["a2", "c"]);
+  });
+});
+
+describe("checkSubtree announcements and caches", () => {
+  it("the announcement counts the collapsed descendants", () => {
+    const grid = make();
+    grid.actions.setRowChecked("a", true);
+    expect(grid.state().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 4 });
+  });
+
+  it("SelectionState.rowIds and the menu targets change after a decision under a closed parent", () => {
+    const grid = make();
+    grid.actions.setRowChecked("a", true);
+    const before = grid.state().treeChecks;
+    grid.actions.setRowChecked("a2", false);
+    expect(grid.state().treeChecks).not.toBe(before);
+    expect(deriveRowIds(grid.state())).toEqual(["a1", "a1x"]);
+    expect(rowOperationTargets(grid.state(), null).rowIds).toEqual(["a1", "a1x"]);
   });
 });
