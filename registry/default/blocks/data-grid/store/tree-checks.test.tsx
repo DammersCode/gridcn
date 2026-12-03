@@ -662,3 +662,14 @@ describe("checkSubtree details.getRowIds", () => {
     expect(getSelectedRowIds(grid.state())).toEqual(["b", "b1", "c"]);
   });
 });
+
+describe("duplicateRows by id on a plain grid", () => {
+  it("duplicateRows(ids) copies a filter-hidden row and moves no view row", () => {
+    const grid = make({ checkSubtree: false, getParentId: undefined, tree: undefined, duplicateRow: (row: Row) => ({ ...row, id: `${row.id}-copy` }) } as never);
+    grid.actions.setFilters(hide("Beta"));
+    grid.actions.setActiveCellAt({ row: 0, col: 0 });
+    grid.actions.duplicateRows(["b"]);
+    expect((grid.state().data as Row[]).map((row) => row.id)).toContain("b-copy");
+    expect(grid.state().activeCell).toEqual({ row: 0, col: 0 });
+  });
+});

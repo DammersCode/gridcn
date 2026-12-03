@@ -601,7 +601,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return;
     }
     // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
-    const copied = dataRowIndexes.filter((dataRow) => copies.get(dataRow) !== undefined).map((dataRow) => viewRowOfDataIndex(s.viewIndex, dataRow));
+    // A source outside the view (filtered out, another page) shifts no view row.
+    const copied = dataRowIndexes.filter((dataRow) => copies.get(dataRow) !== undefined).map((dataRow) => viewRowOfDataIndex(s.viewIndex, dataRow)).filter((viewRow) => viewRow >= 0);
     const uniqueAscendingViewRows = Array.from(new Set(copied)).sort((a, b) => a - b);
     let selection = s.selection;
     let activeCell = s.activeCell;
