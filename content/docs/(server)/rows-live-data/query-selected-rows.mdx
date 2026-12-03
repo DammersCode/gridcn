@@ -93,15 +93,17 @@ The selection holds each row for which all three rules hold:
 - The row is not in `mixedIds`.
 - The row is in `checkedIds` or `exactIds`, or `spec` keeps it: it matches the filters and the search, or holds a match.
 
-This PostgreSQL query selects the rows of a `files` table. Pass `all` as `$1`, the four lists as `$2` to `$5`, and the search text of `spec` as `$6`:
+This PostgreSQL query selects the rows of a `files` table. Pass `all` as `$1`, the four lists as `$2` to `$5`, the search text of `spec` as `$6`, and the tenant id as `$7`. `parseTreeSelection` applies no `rowScope`, so give the walk the tenant filter of the top-level query, as the sample does:
 
 ```sql
 with recursive walk(id, inherited) as (
-  select id, $1::boolean from files where parent_id is null
+  select id, $1::boolean from files
+  where parent_id is null and tenant_id = $7
   union all
   select f.id, w.id = any($2)
     or (w.inherited and not w.id = any($3) and not w.id = any($4))
   from files f join walk w on f.parent_id = w.id
+  where f.tenant_id = $7
 ),
 kept(id) as (
   -- the filters and the search of spec

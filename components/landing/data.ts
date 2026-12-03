@@ -3,7 +3,7 @@ export const SUBLINE = "Range selection, paste from Excel, a fill handle and und
 
 export const perfStats = [
   {
-    value: "200 ms limit",
+    value: "700 ms floor",
     title: "Long-task budget of the fast-scroll test",
     detail: "The tests scroll 100,000 rows in real Chromium and fail when frame rate, long tasks or blank rows cross a limit.",
     source: "Benchmark results: thresholds",
@@ -50,7 +50,7 @@ export const faq = [
   },
   {
     question: "How many rows can it hold?",
-    answer: "The tests scroll 100,000 rows. Past that, the browser's height limit decides.",
+    answer: "The tests scroll 100,000 rows, and 1,000,000 with scroll scaling, which keeps every row in reach.",
     links: [{ text: "Row limits", href: "/docs/performance/row-limits" }],
   },
   {

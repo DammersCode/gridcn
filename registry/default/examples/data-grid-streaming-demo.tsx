@@ -37,7 +37,7 @@ function initialRows(): Ticker[] {
 
 const getRowId = (row: Ticker) => row.id;
 
-/** Pushes a batch of price/change patches four times per second while `running` is true. */
+/** Pushes a batch of change/volume patches four times per second while `running` is true. */
 function TickerFeed({ running, autoSort }: { running: boolean; autoSort: boolean }): ReactNode {
   const actions = useDataGridActions();
   const actionsRef = useRef(actions);
