@@ -1,6 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import axe from "axe-core";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridToolbar, DataGridColumnsMenu } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { DataGridSortList } from "./data-grid-sort-list";
@@ -73,6 +74,24 @@ describe("DataGridSortList", () => {
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => document.querySelectorAll("[data-grid-sort-row]").length).toBe(1);
     expect(document.activeElement?.closest("[data-grid-sort-list]")).not.toBeNull();
+  });
+
+  it("the open direction list sits inside a region for axe", async () => {
+    await render(
+      <main>
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+          <DataGridToolbar>
+            <DataGridSortList />
+          </DataGridToolbar>
+        </DataGridProvider>
+      </main>,
+    );
+    await page.getByRole("button", { name: "Sorts" }).click();
+    await page.getByRole("button", { name: "Add sort" }).click();
+    await page.getByRole("combobox", { name: "Sort direction" }).click();
+    await expect.element(page.getByRole("option", { name: "Descending" })).toBeVisible();
+    const results = await axe.run(document.body, { runOnly: ["region"] });
+    expect(results.violations.map((v) => `${v.id}:${v.nodes.length}`)).toEqual([]);
   });
 
   it("adding a sort orders the visible rows ascending by default", async () => {

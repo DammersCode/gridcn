@@ -576,6 +576,22 @@ describe("useFillHandle staleness guard — async fill held against a real store
     expect(sources).toEqual([2, 1]);
   });
 
+  it("a series fill to the right reads the first two columns as its seed", () => {
+    const widths: number[] = [];
+    const wide: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+      { id: "q2", header: "Q2", accessorKey: "qty", type: "number" },
+      { id: "q3", header: "Q3", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(wide), ({ source, cells }) => (widths.push(source.width), cells));
+    act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
+    act(() => result.current.actions.extendToAt({ col: 3, row: 0 }));
+    act(() => result.current.fill.fillRight(true));
+    act(() => result.current.fill.fillRight());
+    expect(widths).toEqual([2, 1]);
+  });
+
   it("a synchronous throw of processFill cancels the fill like a rejection, reports once, and the next fill works", () => {
     const onDataChange = vi.fn();
     const reportError = vi.fn();
