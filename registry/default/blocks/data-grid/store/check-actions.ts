@@ -52,15 +52,6 @@ export function keepTreeChecks(s: DataGridStoreState, patch: Partial<DataGridSto
   return patch.selection && patch.selection.rows !== s.selection.rows && patch.selection.rows.length === 0 ? { ...patch, treeChecks: null } : patch;
 }
 
-/** The check rule of a `checkSubtree` tree after a row number click: a plain click checks only `index` with its subtree, Ctrl toggles it, Shift checks the range from `from`. */
-export function treeRowClick(s: DataGridStoreState, index: number, additive: boolean | undefined, from: number | undefined): CheckPatch {
-  const checks = treeChecksOf(s);
-  const row = dataIndexAt(s, index);
-  if (!checks || row === undefined) return undefined;
-  if (from !== undefined) return checks.range(s, from, index, true, null);
-  return checks.click(s, row, additive ? !s.selection.rows.hasIndex(index) : true, !additive);
-}
-
 type CheckActions = Pick<DataGridActions, "checkRowRange" | "setRowChecked" | "setRowCheckedAt" | "setAllRowsChecked" | "selectAllMatching">;
 
 /** The actions that check and uncheck rows through the row markers, the header box, and "select all matching". */

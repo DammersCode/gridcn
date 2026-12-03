@@ -120,7 +120,7 @@ import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
-import { checkedChange, createCheckActions, keepTreeChecks, treeRowClick } from "./check-actions";
+import { checkedChange, createCheckActions, keepTreeChecks } from "./check-actions";
 import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
@@ -1070,7 +1070,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const written = unchanged && next.columns.equals(selection.columns) && next.current === selection.current ? selection : { ...next, rows };
         // A plain number click checks only this row, so it cannot leave every unloaded row selected.
         const endsAllMatching = s.allMatching && !additive && !extendFromLast;
-        const tree = treeRowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
+        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
         if (tree === null) return;
         set({
           ...tree,

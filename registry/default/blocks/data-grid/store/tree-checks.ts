@@ -344,6 +344,14 @@ function selectedRows(s: Pick<CheckSource, "data" | "viewIndex" | "getRowId" | "
   return { mode: "tree", all: checks?.all ?? false, checkedIds: lists[0], uncheckedIds: lists[1], exactIds: lists[2], mixedIds: checks?.mixedIds ?? [], count: checks ? checks.count : 0, spec: serverSpecOf(s) };
 }
 
+/** A row number click: a plain click checks only `index` with its subtree, Ctrl toggles it, Shift checks the range from `from`. */
+function rowClick(s: CheckSource, index: number, additive: boolean | undefined, from: number | undefined): CheckPatch {
+  const row = dataIndexOf(s.viewIndex, index);
+  if (row === undefined) return undefined;
+  if (from !== undefined) return range(s, from, index, true, null);
+  return click(s, row, additive ? !s.selection.rows.hasIndex(index) : true, !additive);
+}
+
 /** The header box check: a server tree checks the whole result only while it holds unloaded rows, a client tree only without a filter and a page. */
 const headerCheck = (s: CheckSource): CheckPatch => checkKept(s, isServer(s) ? viewHoldsUnloadedRows(s) : !paged(s) && s.filterState.length === 0);
 
@@ -365,4 +373,4 @@ const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuild
 const paged = (s: Pick<CheckSource, "viewIndex">) => fullViewOf(s.viewIndex) !== s.viewIndex;
 
 /** The check rule of `checkSubtree`: a checked parent covers its descendants, also under a closed parent. */
-export const treeChecks = { click, range, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
+export const treeChecks = { click, range, rowClick, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
