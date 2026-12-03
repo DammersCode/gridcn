@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the comments live region chord: it reads the key names of `labels.keybindings.keys` and the Apple glyphs, as the shortcut dialog does. It read "Shift+F2" and "Mod" in every language.
 - Fixed the checkbox text in a group heading, a tree label, a header filter list, and a display export: it shows `labels.toolbar.filterValueTrue` and `filterValueFalse`, not "true" and "false". The clipboard and the default export keep "true" and "false".
 - Added `labels.keybindings.close`, the name of the X button of the shortcuts dialog, and the import dialog uses `labels.io.close` for its X button. Both read "Close" before, from the dialog component, whatever the grid labels said.
 - Fixed the message of an import cell that no `fromText` could read: `rejected` and `flagged` of `onImport` carry `labels.grid.editorTextRejected` in place of the English text "The text could not be parsed". `buildImportedRows` takes it as the option `unreadableMessage`.

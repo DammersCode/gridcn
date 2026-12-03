@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
@@ -26,13 +26,13 @@ function Probe() {
   return null;
 }
 
-function Harness({ options = {}, data = rows, readOnly = false }: { options?: UseDataGridCommentsOptions; data?: Row[]; readOnly?: boolean }) {
+function Harness({ options = {}, data = rows, readOnly = false, labels }: { options?: UseDataGridCommentsOptions; data?: Row[]; readOnly?: boolean; labels?: DeepPartialLabels }) {
   const comments = useDataGridComments({ currentUser: alice, ...options });
   handle = comments;
   const [initial] = useState(data);
   return (
     <div style={{ height: 300 }}>
-      <DataGridProvider defaultData={initial} columns={columns} getRowId={(r) => r.id} plugins={[comments.plugin]} readOnly={readOnly}>
+      <DataGridProvider defaultData={initial} columns={columns} getRowId={(r) => r.id} plugins={[comments.plugin]} readOnly={readOnly} labels={labels}>
         <Probe />
         <DataGridRoot className="h-[300px]">
           <DataGridHeader />
@@ -73,6 +73,14 @@ describe("comments: escape, announcer, hints", () => {
     expect(announcer()).toBe("");
     await userEvent.keyboard("{ArrowDown}");
     await expect.poll(announcer, { timeout: 2000 }).toBe("2 comments, 1 unresolved. Press Shift+F2 to open.");
+  });
+
+  it("the announcer names the chord with labels.keybindings.keys", async () => {
+    await render(<Harness labels={{ keybindings: { keys: { Shift: "Umschalt" } } }} options={{ defaultComments: [comment()] }} />);
+    await expect.poll(() => markers().length).toBe(1);
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(announcer, { timeout: 2000 }).toContain("Press Umschalt+F2 to open.");
   });
 
   it("the announcer stays silent while focus is outside the grid", async () => {
