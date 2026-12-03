@@ -627,8 +627,12 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
     const parentSource = parentId == null ? undefined : sourceById.get(parentId);
     const call = (parentCopyId: string | null | undefined) => {
       const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
-      if (process.env.NODE_ENV !== "production" && getParentId && !isThenable(copy) && (parentIdOf(getParentId, copy, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
-      return copy;
+      if (process.env.NODE_ENV === "production" || !getParentId) return copy;
+      const check = (row: unknown) => {
+        if ((parentIdOf(getParentId, row, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
+        return row;
+      };
+      return isThenable(copy) ? Promise.resolve(copy).then(check) : check(copy);
     };
     let copy: unknown;
     if (parentSource === undefined) copy = call(parentId);

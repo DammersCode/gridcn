@@ -673,3 +673,14 @@ describe("duplicateRows by id on a plain grid", () => {
     expect(grid.state().activeCell).toEqual({ row: 0, col: 0 });
   });
 });
+
+describe("checkSubtree async duplicate warnings", () => {
+  it("an async copy whose parent id differs from ctx.parentId warns once per grid", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = make({ duplicateRow: async (row: Row) => ({ ...row, id: `${row.id}-copy` }) } as never);
+    grid.actions.setRowChecked("a1", true);
+    grid.actions.duplicateRows(grid.state().treeChecks!.checkedIds);
+    await vi.waitFor(() => expect((grid.state().data as Row[]).some((row) => row.id === "a1x-copy")).toBe(true));
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("differs from ctx.parentId"))).toHaveLength(1);
+  });
+});
