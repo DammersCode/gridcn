@@ -2,6 +2,10 @@ import { CompactSelection } from "../selection/compact-selection";
 import { fullViewOf } from "./compute";
 import { treeFeatureOf } from "./feature-slots";
 import type { DataGridStoreState } from "./types";
+import { nextAnnouncement } from "./announcements";
+import { warnerOf } from "./group-view";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** A check decision: 0 unchecked, 1 checked, 2 exact (checks the row itself, acts as unchecked below it). */
 export type CheckDecision = 0 | 1 | 2;
@@ -53,6 +57,16 @@ export function checkedRowsView<S extends Pick<DataGridStoreState, "treeChecks" 
 export function freezeForSpec(s: DataGridStoreState): DataGridStoreState {
   const patch = s.treeChecks && (s.filterMode === "server" || s.groupMode === "server") ? treeChecksOf(s)?.freeze(s) : undefined;
   return patch ? { ...s, ...patch } : s;
+}
+
+/**
+ * Whether the checked rows hold unloaded rows: a checked server tree row with unloaded descendants and no cell range.
+ * Reads then take the loaded rows; a write sets the patch it returns: it changes nothing and announces `labels.grid.checkedRowsUnloaded`.
+ */
+export function checkedRowsUnloaded(s: DataGridStoreState, write: boolean): Pick<DataGridStoreState, "liveAnnouncement"> | null {
+  if (s.selection.current || s.treeChecks?.count !== null) return null;
+  if (write && process.env.NODE_ENV !== "production") warnerOf(s.dataWrite)("unloaded checks", "cut and clear change nothing while a checked server tree row has unloaded descendants; open those rows first, or act on getSelectedRows() on your server");
+  return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "checkedRowsUnloaded", 0) };
 }
 
 export const rememberedCount = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): number => s.treeChecks?.remembered.length ?? s.hiddenCheckedRowIds.size;

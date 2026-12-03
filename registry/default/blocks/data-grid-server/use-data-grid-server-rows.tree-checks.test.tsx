@@ -2,6 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "@/registry/default/blocks/data-grid/store/create-store";
 import { getInternalActions } from "@/registry/default/blocks/data-grid/store/internal-actions";
+import { checkedRowsView } from "@/registry/default/blocks/data-grid/store/checked-rows";
+import { copyCells, resolveCopyScope } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
 import { readSelectedRows } from "@/registry/default/blocks/data-grid/store/selected-rows";
 import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/store/types";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
@@ -55,4 +57,18 @@ describe("checkSubtree on a server tree", () => {
     expect(t.selected()).toMatchObject({ mode: "tree", checkedIds: ["r0"], exactIds: [] });
   });
 
+it("server tree cut refuses, and copy announces the left-out rows", async () => {
+    const t = mount();
+    await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
+    const store = t.grid();
+    store.getState().actions.setRowChecked("r0", true);
+    const before = store.getState().data;
+    store.getState().actions.deleteSelection();
+    expect(store.getState().data).toBe(before);
+    expect(store.getState().liveAnnouncement?.kind).toBe("checkedRowsUnloaded");
+    store.setState({ liveAnnouncement: null });
+    const s = checkedRowsView(store.getState());
+    expect(copyCells(store, s, resolveCopyScope(s)!).map((cells) => cells[0])).toEqual(["root 0"]);
+    expect(store.getState().liveAnnouncement?.kind).toBe("checkedRowsUnloaded");
+  });
 });

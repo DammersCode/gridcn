@@ -69,6 +69,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 | Detail row opened or closed | `labels.detail.opened` or `closed` | A `toggleDetail` opens or closes a detail row, for example a press on its toggle or a call of `close()`. It reads the text of the toggle column, for example "Detail of SO-10001 opened". |
 | Too many cells | `labels.grid.tooManyCells` | A <kbd>Delete</kbd> or a fill covers more than `maxWriteCells` cells and changes nothing. |
 | Clipboard truncated | `labels.grid.clipboardTruncated` | A copy or a paste covers more than `maxWriteCells` cells and keeps the first rows. |
+| Checked rows not loaded | `labels.grid.checkedRowsUnloaded` | Under `checkSubtree`, a checked server tree row has unloaded descendants. Copy takes the loaded rows, and cut and clear change nothing. |
 | Too many open rows | `labels.grouping.tooManyOpen` | A group, a tree parent, or a detail row stays closed, because 10,000 are open. |
 | Load result | `labels.grid.resultsCount`, `resultsCountLoaded`, or `noResults` | A load ends with `announceResults` on. The server spec or count changed, the load before failed, or a load from zero rows changed the count. |
 
@@ -105,7 +106,7 @@ Add-ons bring their own live regions:
 
 `useDataGridLiveAnnouncement()` returns the current announcement as a `LiveAnnouncement`, `{ kind, count, seq, partial?, label? }`, or `null` before the first one. Use it to mirror the message in your own UI.
 
-`kind` is a `LiveAnnouncementKind`: `"rowMove"`, `"rowsChecked"`, `"results"`, `"viewStale"`, `"saveRejected"`, `"historyBlocked"`, `"groupExpanded"`, `"groupCollapsed"`, `"groupFailed"`, `"groupTooManyOpen"`, `"detailOpened"`, `"detailClosed"`, `"tooManyCells"`, or `"clipboardTruncated"`.
+`kind` is a `LiveAnnouncementKind`: `"rowMove"`, `"rowsChecked"`, `"results"`, `"viewStale"`, `"saveRejected"`, `"historyBlocked"`, `"groupExpanded"`, `"groupCollapsed"`, `"groupFailed"`, `"groupTooManyOpen"`, `"detailOpened"`, `"detailClosed"`, `"tooManyCells"`, `"clipboardTruncated"`, or `"checkedRowsUnloaded"`.
 
 A plugin sets the announcement with `useDataGridAnnounce()` from `data-grid-sdk`. The hook returns `(kind, count, partial?) => void`. It takes every kind except `"detailOpened"` and `"detailClosed"`, because these need a row label that only the grid sends. `partial` marks a count over the loaded rows only.
 

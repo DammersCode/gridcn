@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import { serializeCells } from "./serialize-cells";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridStoreState } from "../store";
 import { rowIdAtViewRow } from "../store/compute";
-import { checkedRowsView } from "../store/checked-rows";
+import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { useBulkGeneration } from "../validation/bulk-generation";
 import { copyCells, copyScopeCellIds, pasteGuards, pasteText, resolveCopyScope } from "./use-grid-clipboard";
 
@@ -129,6 +129,8 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
     const s = checkedRowsView(storeApi.getState());
     // the open editor would commit its draft over the cleared cell
     if (s.editing) return "refused";
+    const unloaded = checkedRowsUnloaded(s, true);
+    if (unloaded) return storeApi.setState(unloaded), "refused";
     const scope = resolveCopyScope(s);
     if (!scope) return "no-selection";
     const { text, html } = serializeCells(copyCells(storeApi, s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });

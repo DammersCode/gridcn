@@ -300,6 +300,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       historyRowsGone: "Undo or redo skipped: the rows no longer exist",
       tooManyCells: "Too many cells. Nothing changed. Select fewer cells.",
       clipboardTruncated: "Too many cells. Only the first rows were copied or pasted.",
+      checkedRowsUnloaded: "Some checked rows are not loaded. Copy takes only the loaded rows. Cut and clear change nothing.",
     },
     io: {
       exportButtonAriaLabel: "Export",
