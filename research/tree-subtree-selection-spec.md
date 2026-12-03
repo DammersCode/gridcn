@@ -397,7 +397,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
 - **Breaking**: no.
 
 ### R13 Context menu checks (`data-grid-context-menu/selection-queries.ts`), overlays, `body.tsx`, row and marker hooks
-- **Now**: these read `selection.rows` for view rows (`data-grid-context-menu/selection-queries.ts:5`, `overlays.tsx:365`, `body.tsx:306`). The marker cell shows the channel and calls `setRowChecked` (`rows/marker-cell.tsx:136-143`). Space reads the channel for the current check (`interaction/dispatch-grid-action.ts:312`).
+- **Now**: these read `selection.rows` for view rows (`data-grid-context-menu/selection-queries.ts:5`, `overlays.tsx:365`, `body.tsx:306`). The marker cell shows the channel and calls `setRowChecked` (`rows/marker-cell.tsx:136-143`). The `toggleRow` key (Ctrl+Shift+Space) reads the channel for the current check (`interaction/dispatch-grid-action.ts:312`).
 - **New**: unchanged. They read the derived view channel, which holds the view rows of C. A mixed row is not in the channel, so the `toggleRow` key (Ctrl+Shift+Space) checks it (§1 click rule). The marker cell additionally reads the mixed channel: Base UI `indeterminate`, which gives `aria-checked="mixed"`.
 - **Test**: a browser test, `rows/marker-cell-tree-checks.browser.test.tsx`: "a parent with one unchecked child shows aria-checked=mixed; a click on it checks the subtree", with axe, and "Ctrl+Shift+Space on a mixed row checks its subtree".
 - **Core**: ~50 B (marker).
