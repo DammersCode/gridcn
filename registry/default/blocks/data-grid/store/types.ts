@@ -563,10 +563,11 @@ export type ClipboardPasteCtx<TData> = ClipboardProcessCtx<TData> & GateContext 
 export type AnyCellType = CellType<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Row id used when `getRowId` is omitted: the row's `id` field. */
-export function defaultGetRowId(row: unknown): string {
+export function defaultGetRowId(row: unknown, index?: number): string {
   const id = (row as { id?: unknown } | null | undefined)?.id;
   if (typeof id === "string" || typeof id === "number") return String(id);
-  throw new Error("[data-grid] a row has no string or number `id` field. Pass `getRowId` to identify rows.");
+  const keys = row !== null && typeof row === "object" ? Object.keys(row).join(", ") : typeof row;
+  throw new Error(`[data-grid] row at data index ${index ?? "?"} has no string or number \`id\` field (keys: ${keys}). Pass \`getRowId\` to identify rows.`);
 }
 
 export function toInternalSyncProps<TData>(props: DataGridSyncProps<TData>): InternalSyncProps {

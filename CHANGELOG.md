@@ -9,6 +9,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Changed the error of the default row id: it names the data index of the row and the keys of the row, never its values, so a missing `id` in 10,000 rows is easy to find.
+
 - The `select` editor loads on the first edit of a `select` cell, in a chunk of its own, so the first load of the grid no longer carries the select popup. A failed load ends that edit and goes to `reportError`, and the next edit loads the chunk again.
 - Fixed the `multiSelect` editor reordering a stored list: a check sorted the whole list into choice order and dropped repeated values, so a check and an uncheck of the same choice wrote a changed list. The editor now adds the checked value at its choice position and leaves the other values as they are.
 - Added `onCreateChoice` to the options of the `multiSelect` cell type: when the search text matches no label or value, the editor list ends with a "Create" option, and <kbd>Enter</kbd> or a click calls the function. It returns the new choice or `null`, also from a promise, and the editor checks the choice and shows it until `choices` holds it. A promise marks the search box busy, and its `signal` aborts when the editor closes. Paste, fill, and import never create a choice. New labels `create` and `removed`, and new types `MultiSelectChoice` and `MultiSelectCreateContext`.
