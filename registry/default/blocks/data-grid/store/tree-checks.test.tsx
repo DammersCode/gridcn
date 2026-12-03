@@ -644,3 +644,11 @@ describe("checkSubtree controlled syncs", () => {
     expect(grid.state().treeChecks?.remembered ?? []).toEqual([]);
   });
 });
+
+describe("checkSubtree row number announcements", () => {
+  it("a row number click on a closed parent announces its subtree", () => {
+    const grid = make();
+    grid.actions.selectRow(0);
+    expect(grid.state().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 4 });
+  });
+});

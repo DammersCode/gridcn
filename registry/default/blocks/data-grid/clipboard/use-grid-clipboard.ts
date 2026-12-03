@@ -739,11 +739,11 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
     (event: ClipboardEvent, root: Element) => {
       const s = checkedRowsView(storeApi.getState());
       if (s.editing || !ownsClipboardEvent(event, root)) return;
+      const unloaded = checkedRowsUnloaded(s, true);
+      if (unloaded) return void storeApi.setState(unloaded);
       const scope = resolveCopyScope(s);
       if (!scope) return;
       event.preventDefault();
-      const unloaded = checkedRowsUnloaded(s, true);
-      if (unloaded) return void storeApi.setState(unloaded);
       writeClipboardEvent(event, copyCells(storeApi, s, scope), sanitizeFormulas ?? s.sanitizeClipboardFormulas);
       if (s.readOnly) return;
       const { rowIds, columnIds } = copyScopeCellIds(s, scope);

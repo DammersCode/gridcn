@@ -43,6 +43,12 @@ type Deps = {
 
 const checkTotal = (checks: TreeChecks | null) => (checks ? (checks.count ?? checks.checked.length) : 0);
 
+/** The announcement for a new check rule: the checked total, approximate while a checked server tree row has unloaded descendants; nothing when the total stays equal. */
+export function treeAnnouncement(s: DataGridStoreState, checks: TreeChecks | null): Pick<DataGridStoreState, "liveAnnouncement"> | Record<string, never> {
+  const after = checkTotal(checks);
+  return after === checkTotal(s.treeChecks) ? {} : { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after, checks?.count === null) };
+}
+
 /** Keeps the row channel derived from the check rule: a write that moves the rows carries the rule, and a cell gesture under until-click resets it. */
 export function keepTreeChecks(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
   if (!s.treeChecks || "treeChecks" in patch) return patch;
@@ -63,9 +69,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
   const applyTree = (s: DataGridStoreState, patch: CheckPatch, extra: Partial<DataGridStoreState> = {}): boolean => {
     if (patch === undefined) return false;
     if (patch === null) return true;
-    const after = checkTotal(patch.treeChecks);
-    const announcement = after === checkTotal(s.treeChecks) ? {} : { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after, patch.treeChecks?.count === null) };
-    set({ ...patch, ...announcement, ...extra });
+    set({ ...patch, ...treeAnnouncement(s, patch.treeChecks), ...extra });
     return true;
   };
   return {
