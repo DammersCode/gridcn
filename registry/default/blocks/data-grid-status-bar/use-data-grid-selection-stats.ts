@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  CompactSelection,
   getCellValue,
   useDataGridCellTypes,
   useDataGridSelection,
@@ -28,6 +27,7 @@ export function useDataGridSelectionStats(): SelectionStats {
   const shownSelection = useDataGridSelection();
   const shownViewIndex = useDataGridViewIndex();
   const checked = useDataGridSelector((s) => s.treeChecks?.checked);
+  const unloaded = useDataGridSelector((s) => s.treeChecks?.count === null);
   const visibleColumns = useDataGridVisibleColumns();
   const cellTypes = useDataGridCellTypes();
   const data = useDataGridSelector((s) => s.data);
@@ -35,12 +35,13 @@ export function useDataGridSelectionStats(): SelectionStats {
   const [stats, setStats] = useState(EMPTY_SELECTION_STATS);
 
   useEffect(() => {
-    // Under checkSubtree the checked part walks the checked rows in tree order, collapsed rows included.
-    const tree = checked?.length && !shownSelection.current;
-    const selection = tree ? { ...shownSelection, rows: CompactSelection.fromSingleSelection([0, checked.length]) } : shownSelection;
-    const viewIndex = tree ? checked : shownViewIndex;
     const columns = visibleColumns as readonly AnyColumnDef[];
-    const rects = selectionRects(selection, viewIndex.length, columns.length);
+    const rects = selectionRects(shownSelection, shownViewIndex.length, columns.length);
+    // Under checkSubtree the checked rows that have no view row (under a closed parent) follow the view as extra rows.
+    const shown = checked?.length ? new Set(shownViewIndex) : null;
+    const extra = shown ? checked!.filter((dataRow) => !shown.has(dataRow)) : [];
+    const viewIndex = extra.length > 0 ? [...shownViewIndex, ...extra] : shownViewIndex;
+    if (extra.length > 0) rects.push({ x: 0, y: shownViewIndex.length, width: columns.length, height: extra.length });
     let area = 0;
     for (const rect of rects) area += rect.width * rect.height;
     if (area === 0) {
@@ -48,8 +49,7 @@ export function useDataGridSelectionStats(): SelectionStats {
       return;
     }
     const compute = () => {
-      setStats(
-        computeSelectionStats({
+      const result = computeSelectionStats({
           rects,
           rowCount: viewIndex.length,
           colCount: columns.length,
@@ -66,8 +66,9 @@ export function useDataGridSelectionStats(): SelectionStats {
             return cellType.isEmpty(value);
           },
           columnIdAt: (viewCol) => columns[viewCol]!.id,
-        }),
-      );
+        });
+      // A checked server tree row with unloaded descendants leaves rows out of the walk.
+      setStats(unloaded && checked?.length ? { ...result, approximate: true } : result);
     };
     // Rect area is an upper bound on the union, so overlapping selections can defer to
     // the timer with a small real walk; an exact union count would cost the walk itself.
@@ -77,7 +78,7 @@ export function useDataGridSelectionStats(): SelectionStats {
     }
     const timer = window.setTimeout(compute, SELECTION_STATS_SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [shownSelection, shownViewIndex, checked, visibleColumns, cellTypes, data, groupLayout]);
+  }, [shownSelection, shownViewIndex, checked, unloaded, visibleColumns, cellTypes, data, groupLayout]);
 
   return stats;
 }
