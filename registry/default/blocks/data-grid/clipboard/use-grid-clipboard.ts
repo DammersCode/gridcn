@@ -368,6 +368,13 @@ function stillPastable(
   return null;
 }
 
+/** The rows a paste built with `createRow`, and the check that a later state still fits them: the same missing count, in an unordered view. */
+type PasteGrowth = { rows: readonly unknown[]; refit: (now: DataGridStoreState) => DataGridStoreState | null };
+
+/** The candidates on rows that `s` already has; the rows a paste added have no id there. */
+const existingCandidates = <T extends { viewRowIndex: number }>(s: DataGridStoreState, candidates: readonly T[], added = 0): T[] =>
+  candidates.filter((candidate) => candidate.viewRowIndex < s.viewIndex.length - added);
+
 /** The part of a paste after `processPaste`: cap, parse cells, validate, one `applyCellUpdates`. */
 function runPaste(
   s: DataGridStoreState,
@@ -379,7 +386,7 @@ function runPaste(
   storeApi?: PasteStore,
   gateToken?: number,
   warmed = false,
-  appended?: readonly unknown[] | null,
+  appended?: readonly unknown[],
 ): boolean {
   if (finalCells === false) return false;
 
@@ -400,16 +407,9 @@ function runPaste(
   if (missing > 0) return growForPaste(s, actions, cappedCells, target, missing, latch, guard, storeApi, gateToken);
 
   const run = new GateRun("processCellFromClipboard", (now) => now.readOnly || now.editing !== null);
-  const grown = appended?.length ? withAppendedRows(s, appended) : s;
+  const grow = appended?.length ? { rows: appended, refit: (now: DataGridStoreState) => (rowsMissingForPaste(now, cappedCells, target) === appended.length ? withAppendedRows(now, appended) : null) } : undefined;
+  const grown = grow ? withAppendedRows(s, grow.rows) : s;
   const { candidates, pending } = collectPasteCandidates(grown, cappedCells, target, latch.warnOnce, run);
-  if (grown !== s) {
-    const resolution = pending === 0 ? resolveBulkWrites(candidates, grown) : null;
-    if (resolution && !(resolution instanceof Promise) && resolution.writes.length > 0) {
-      actions.applyCellUpdates(resolution.writes, "paste", resolution.rejected, resolution.warnings, appended!);
-      return true;
-    }
-    return runPaste(s, actions, finalCells, target, latch, guard, storeApi, gateToken, true, null);
-  }
   if (pending > 0) {
     const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
     latch.gate = "processCellFromClipboard";
@@ -424,14 +424,15 @@ function runPaste(
       return !run.aborted;
     };
     const token = gateToken ?? guard?.begin();
-    const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
+    const snapshot = snapshotBulkBatch(s, candidateRowIds(s, existingCandidates(s, candidates)));
     void settleCandidateValues(candidates).then(
       (settled) => {
         if (!finish()) return;
         const current = storeApi?.getState() ?? s;
         if (current.readOnly || current.editing) return;
         if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return;
-        applyResolution(current, actions, settled, guard, storeApi, token, true);
+        const base = grow ? grow.refit(current) : current;
+        if (base) applyResolution(base, actions, settled, guard, storeApi, token, true, grow);
       },
       (error: unknown) => {
         if (!finish()) return;
@@ -440,7 +441,7 @@ function runPaste(
     ).catch(pasteThrew);
     return true;
   }
-  return applyResolution(s, actions, candidates, guard, storeApi, gateToken, false);
+  return applyResolution(grown, actions, candidates, guard, storeApi, gateToken, false, grow);
 }
 
 /** The rows a paste needs past the last row: only when `createRow` may add them, the view is the data in order, and the paste starts from one cell. */
@@ -486,7 +487,7 @@ function growForPaste(
       if (!finish()) return;
       const current = storeApi?.getState() ?? s;
       const now = current.data.length === s.data.length ? stillPastable(current, anchor, target, guard, token, snapshot) : null;
-      if (now) runPaste(current, actions, cells, now, latch, guard, storeApi, token, true, resolved);
+      if (now && rowsMissingForPaste(current, cells, now) === resolved.length) runPaste(current, actions, cells, now, latch, guard, storeApi, token, true, resolved);
     },
     (error: unknown) => {
       if (finish()) reportCallbackError("createRow rejected, so the paste is cancelled:", error);
@@ -554,16 +555,21 @@ function applyResolution(
   storeApi: PasteStore | undefined,
   heldToken: number | undefined,
   afterAwait: boolean,
+  grow?: PasteGrowth,
 ): boolean {
   const resolution = resolveBulkWrites(afterAwait ? reresolveBulkWrites(s, candidates) : candidates, s);
+  const write = (updates: Parameters<DataGridActions["applyCellUpdates"]>[0], rejected: Parameters<DataGridActions["applyCellUpdates"]>[2], warnings: Parameters<DataGridActions["applyCellUpdates"]>[3]) => {
+    if (grow && updates.length > 0) actions.applyCellUpdates(updates, "paste", rejected, warnings, grow.rows);
+    else actions.applyCellUpdates(updates, "paste", rejected, warnings);
+  };
   if (!(resolution instanceof Promise)) {
     // rejected cells are reported by the write itself (same source, after the write's emit)
-    actions.applyCellUpdates(resolution.writes, "paste", resolution.rejected, resolution.warnings);
+    write(resolution.writes, resolution.rejected, resolution.warnings);
     return true;
   }
 
   const token = heldToken ?? guard?.begin();
-  const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
+  const snapshot = snapshotBulkBatch(s, candidateRowIds(s, grow ? existingCandidates(s, candidates, grow.rows.length) : candidates));
   const latch = pasteLatchOf(actions);
   const run = holdValidateGate(storeApi, (now) => now.readOnly);
   latch.gate = "validate";
@@ -581,7 +587,8 @@ function applyResolution(
       const current = storeApi?.getState() ?? s;
       if (current.readOnly) return;
       if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return;
-      actions.applyCellUpdates(reresolveBulkWrites(current, resolved.writes), "paste", resolved.rejected, resolved.warnings);
+      const base = grow ? grow.refit(current) : current;
+      if (base) write(reresolveBulkWrites(base, resolved.writes), resolved.rejected, resolved.warnings);
     },
     () => void finish(),
   ).catch(pasteThrew);

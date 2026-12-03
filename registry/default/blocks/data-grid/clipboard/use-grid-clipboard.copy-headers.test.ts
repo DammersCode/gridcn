@@ -45,4 +45,11 @@ describe("copyHeaders", () => {
     const rows = copied(true, (store) => store.getState().actions.selectCellAt({ col: 1, row: 0 }));
     expect(serializeCells(rows, { sanitizeFormulas: true }).text).toBe("'=Qty\n1");
   });
+
+  it("puts the headers in the first row of the HTML table", () => {
+    const rows = copied(true, (store) => store.getState().actions.selectCellAt({ col: 1, row: 0 }));
+    const { html } = serializeCells(rows, { sanitizeFormulas: true });
+    expect(html).toContain("'=Qty");
+    expect(html.indexOf("'=Qty")).toBeLessThan(html.indexOf(">1<"));
+  });
 });

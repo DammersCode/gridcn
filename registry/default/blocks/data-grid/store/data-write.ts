@@ -1136,7 +1136,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     applyCellUpdates(updates, source, rejected, warnings, appended) {
       const s = get();
       if (s.readOnly || (s.serverHeld && HELD_GESTURE_SOURCES.has(source))) return;
-      if (rejected === undefined && warnings === undefined && updates.length > 0) return holdBulkWrites({ run: null, generation: 0 }, s, updates, (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
+      if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites({ run: null, generation: 0 }, s, updates, (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
       // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
       if (updates.length === 0) return rejected ? emitBulkRejections(source, rejected) : undefined;
       const grown = appended?.length ? withAppendedRows(s, appended) : null;

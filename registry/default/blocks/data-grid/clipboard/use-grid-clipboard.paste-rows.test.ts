@@ -4,6 +4,7 @@ import { createDataGridStore } from "../store/create-store";
 import type { InternalSyncProps } from "../store/types";
 import { invertChange } from "../interaction/history";
 import { pasteText } from "./use-grid-clipboard";
+import { textCellType } from "../cell-types/text";
 
 type Row = { id: string; a: string; b: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [
@@ -95,5 +96,56 @@ describe("paste past the last row", () => {
     pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
     expect(created).toEqual([]);
     expect(store.getState().data).toHaveLength(3);
+  });
+
+  it("does nothing when createRow throws", () => {
+    const { store, changes } = setup({ createRow: () => { throw new Error("no"); } } as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    expect(store.getState().data).toHaveLength(3);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("does nothing when createRow rejects", async () => {
+    const { store, changes } = setup({ createRow: () => Promise.reject(new Error("no")) } as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.getState().data).toHaveLength(3);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("drops the paste when the grid turns read-only while createRow is pending", async () => {
+    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) } as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    store.setState({ readOnly: true });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.getState().data).toHaveLength(3);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("drops the paste when a row arrives while createRow is pending", async () => {
+    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) } as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny\nz", undefined, store);
+    store.setState({ data: [...store.getState().data, { id: "late", a: "", b: "" }] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.getState().data).toHaveLength(4);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("adds the rows once and calls the column hook once when the hook is async", async () => {
+    const calls: string[] = [];
+    const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ ...columns[0]!, type: "async" }, columns[1]!];
+    const asyncType = { ...textCellType, fromText: async (text: string) => (calls.push(text), text) };
+    const { store, changes, created } = setup({ columns: asyncColumns, cellTypes: { text: textCellType, async: asyncType } } as unknown as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.getState().data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "x", "y"]);
+    expect(created).toHaveLength(1);
+    expect(calls).toEqual(["x", "y"]);
+    expect(changes).toHaveLength(1);
   });
 });
