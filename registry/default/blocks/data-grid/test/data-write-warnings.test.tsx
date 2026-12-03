@@ -31,6 +31,7 @@ describe("data write development warnings", () => {
     act(() => result.current.setActiveCell({ rowId: "gone", columnId: "name" }));
     act(() => result.current.setActiveCell({ rowId: "also-gone", columnId: "name" }));
     expect(warnings(warn, "does not resolve")).toHaveLength(1);
+    expect(String(warnings(warn, "does not resolve")[0]![0])).toContain("under a closed tree parent");
   });
 
   it("warns once per grid for a number row id", () => {

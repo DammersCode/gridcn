@@ -68,7 +68,7 @@ These actions of `useDataGridActions` change the tree:
 - `setExpanded(next)` sets the whole expanded state.
 - `expandAll()` and `collapseAll()` open or close every parent.
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
-- `reveal(rowId)` opens every parent of the row, so the row enters the view.
+- `reveal(rowId)` opens every parent of the row, so the row enters the view. Call it before `scrollTo({ rowId })` or an action on a row under a closed parent.
 
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still opens and closes parents.
 
