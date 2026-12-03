@@ -1,3 +1,4 @@
+import { slot } from "./slot";
 import { createTextMatcher, type SearchMatch } from "../sort-filter/find-search-matches";
 import { searchTextReader } from "../sort-filter/build-view-index";
 import type { DataOp } from "../types";
@@ -61,7 +62,7 @@ function incrementalSearch(s: DataGridStoreState, nextData: readonly unknown[], 
   const read = searchTextReader(textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite));
   const fresh: SearchMatch[] = [];
   for (const row of rescanned) {
-    const dataIndex = view[row]!;
+    const dataIndex = slot(view, row);
     for (const column of s.visibleColumns) if (isMatch(read(dataIndex, column.id))) fresh.push({ row, columnId: column.id, rowId: s.getRowId(nextData[dataIndex], dataIndex) });
   }
   const rescannedSet = new Set(rescanned);
@@ -104,12 +105,12 @@ function viewRowsOf(view: readonly number[], dataRows: readonly number[]): numbe
     return rows.sort((a, b) => a - b);
   }
   const wanted = new Set(dataRows);
-  for (let row = 0; row < view.length; row++) if (wanted.has(view[row]!)) rows.push(row);
+  for (let row = 0; row < view.length; row++) if (wanted.has(slot(view, row))) rows.push(row);
   return rows;
 }
 
 function sameHits(a: readonly SearchMatch[], b: readonly SearchMatch[]): boolean {
-  return a.length === b.length && a.every((m, i) => m.row === b[i]!.row && m.columnId === b[i]!.columnId && m.rowId === b[i]!.rowId);
+  return a.length === b.length && a.every((m, i) => m.row === slot(b, i).row && m.columnId === slot(b, i).columnId && m.rowId === slot(b, i).rowId);
 }
 
 /** Merges two hit lists in view order; their rows never overlap. */
@@ -117,6 +118,6 @@ function mergeByRow(a: readonly SearchMatch[], b: readonly SearchMatch[]): Searc
   const out: SearchMatch[] = [];
   let i = 0;
   let j = 0;
-  while (i < a.length || j < b.length) out.push(j >= b.length || (i < a.length && a[i]!.row < b[j]!.row) ? a[i++]! : b[j++]!);
+  while (i < a.length || j < b.length) out.push(j >= b.length || (i < a.length && slot(a, i).row < slot(b, j).row) ? slot(a, i++) : slot(b, j++));
   return out;
 }

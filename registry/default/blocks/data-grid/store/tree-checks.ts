@@ -1,3 +1,4 @@
+import { slot } from "./slot";
 import { serverSpecOf } from "../server-spec";
 import { CompactSelection } from "../selection/compact-selection";
 import type { CheckDecision, TreeChecks } from "./checked-rows";
@@ -25,9 +26,6 @@ export type CheckSource = { viewIndex: readonly number[] } & Pick<
 export type CheckPatch = Pick<DataGridStoreState, "treeChecks" | "selection"> | null | undefined;
 
 const EMPTY_RULE: Rule = { all: false, decisions: new Map(), paths: new Map() };
-
-// an index inside the model arrays always holds a value
-const slot = <T>(array: ArrayLike<T>, index: number): T => array[index]!;
 const NONE: readonly never[] = [];
 
 type Model = {
