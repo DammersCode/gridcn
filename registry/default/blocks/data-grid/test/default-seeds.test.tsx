@@ -78,6 +78,6 @@ describe("getRowId default", () => {
 
   it("throws for a row without an id", () => {
     const { state } = mount({});
-    expect(() => state().getRowId({ name: "x" }, 0)).toThrow(/getRowId/);
+    expect(() => state().getRowId({ name: "x" }, 4)).toThrow(/data index 4.*keys: name.*getRowId/);
   });
 });
