@@ -10,15 +10,11 @@ Each row is one **Breaking:** entry of the [changelog](https://github.com/Dammer
 
 ## Import [#import]
 
-An import passes fewer options to `fromText` for some cells:
-
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
 | <span id="import-format-options" />`fromText` on a column with a currency or percent `format`, for a cell that is not the file's own text | Gets all column options | Gets the options without `format` and `locale` | In a custom type, read the locale from your own option, such as `options.parseLocale`. Or keep the rows that your hook does not change. |
 
 ## Async schemas and promises [#async-schemas]
-
-A direct write waits for an async Standard Schema. A promise where the grid needs a plain value throws, or gets a fallback:
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
@@ -46,6 +42,7 @@ A direct write waits for an async Standard Schema. A promise where the grid need
 | <span id="untouched-editor-close" />Enter, Tab, or a click outside the `text`, `number`, `url`, or `longText` editor, or an editor built on `useCellEditor`, before the user changes the value. Enter in the `date` editor. `commit()` of a custom editor without an earlier `onChange`. | The grid validates and writes the opening value as the editor reads it back, such as `""` over `null` or a number rounded to `decimals`. A `validate` that refuses the stored value keeps the editor open. | The edit ends and the active cell moves. No column `validate`, no `validateRow`, and no `validationMode: "warn"` flag runs, and nothing writes. `onEditEnd` reports `commit`. | Write stored values in their normal form with `updateCells`. In a custom editor, call `onChange` only after a change by the user. |
 | <span id="select-copy-value" />Copy, fill, and export text of a `select` cell whose label reads as another choice, such as a duplicate or empty label | The label, so a paste back writes the other choice | The value. Other cells and the display keep the label. | Copy or export such cells again. |
 | <span id="fill-number-decimals" />Fill source text of a `number` column with `decimals`, for the series, `detectSeries`, the `cells` of `processFill`, and a fill right into another column | The stored number rounded to `decimals`, so `1.4` and `2.8` under `decimals: 0` continue as `5` and `7` | The stored number: an integer as it is, another number at 15 significant digits. The series continues as `4` and `6`. Each written value still rounds to `decimals`. | In `detectSeries` and `processFill`, round the text yourself where you need the shown digits. |
+| <span id="fill-year-first-dates" />A fill from `2024/01/01, 2024/01/02`, `14:30, 14:31` alone or after a date, or ISO date-times | Counts on, as `2024/01/03` and `14:32`, also to `2024/01/32` and `10:60` | Copies them, as ISO dates | Pass a [`detectSeries`](/docs/clipboard-undo/fill-handle#custom-series-detection) that counts real dates. |
 | <span id="update-cells-prewrite-row" />A function `validate` for a cell of `updateCells` or `updateRows` that sets more than one cell of a row | A cell after the first of a row gets the row with the earlier cells written, and `validateMany` passes it | Every cell gets the row before the write, as in a paste, and `validateMany` answers for every cell | To compare two fields of a row, use `validateRow`. It flags the cells of the written row, and the values still commit. |
 | <span id="move-client-groups" />A row move, by API, drag, or key, on a grid with a client `groupBy` | Moves other rows than the ones shown, and sends that move to `onDataChange` and `onSave` | Does nothing, reason `"view-ordered"` | Clear `groupBy` before a move. |
 | <span id="sqlite-set-values-zone" />`valueKey`, and `valuesFilter` with a query, of the SQL renderer of `data-grid-server-query-sdk` on SQLite, for a time column with a `timeZone` other than `"UTC"` | Reads UTC days | Throws `QueryError("unsupported")` | Pass `timeZone: "UTC"`, or build the day keys in your executor. |
@@ -53,8 +50,6 @@ A direct write waits for an async Standard Schema. A promise where the grid need
 | <span id="decimal-text-digits" />A cell, group key, or pivot key of a `decimal` column without `scale` that the database answers as text with more than 15 significant digits | A number rounded to 17 digits, so its group opened with no rows | The text with every digit, as for an `int8` past 2^53 | Read such a value as text, or set `scale` on the column. |
 
 ## Errors in your code [#app-errors]
-
-A throw or a rejection in your app reaches `reportError`. A bad query limit throws:
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|

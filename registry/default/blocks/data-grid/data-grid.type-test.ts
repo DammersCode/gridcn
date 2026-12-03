@@ -653,3 +653,15 @@ import type { SelectAllMatchingResult as SelectAllMatching } from "./store/types
 assertEqual<"ids" | "allMatching" | "tree", SelectedRowsValue["mode"]>(true);
 assertEqual<{ all: boolean; checkedIds: readonly string[]; uncheckedIds: readonly string[]; exactIds: readonly string[]; mixedIds: readonly string[]; count: number | null }, Omit<Extract<SelectedRowsValue, { mode: "tree" }>, "mode" | "spec">>(true);
 assertEqual<"disabled" | "needs-across-filters" | "needs-total-row-count" | "server-held" | "too-many-checks", Extract<SelectAllMatching, { ok: false }>["reason"]>(true);
+
+// --- buildGroupView takes the open test that expandedTest returns ------------------------------
+import { buildGroupView, COLLAPSED, expandedTest, type OpenTest } from "./data-grid-sdk";
+export function groupViewOf(input: Parameters<typeof buildGroupView>[0]) {
+  const isOpen: OpenTest = expandedTest(COLLAPSED);
+  assertEqual<boolean, ReturnType<OpenTest>>(true);
+  // @ts-expect-error - the 2.1 form passed ExpandedState; pass expandedTest(expanded)
+  buildGroupView(input, COLLAPSED);
+  // @ts-expect-error - the test takes the 1-based level of the row
+  isOpen("__group:a");
+  return buildGroupView(input, isOpen);
+}

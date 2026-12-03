@@ -18,6 +18,7 @@ Each row is one **Breaking:** entry of the [changelog](https://github.com/Dammer
 | <span id="read-state-internal-slots" />`DataGridReadState`, the type of `api.store.getState()` | Has the `*Controlled` flags, `selectionPointer`, `rowRangeGesture`, and the other internal slots | Leaves them out | Read `selectionPointer` from `OverlayPluginCtx`. Read the controlled props from your own state. |
 | <span id="parse-with-hook-options" />`parseWithHook` of `data-grid-sdk` | `parseWithHook(name, run, validate, warnOnce)`, and a throw warns in development | `parseWithHook(name, run, validate, { scope, aborted? })`, and the first throw per `scope` goes to `reportError` | Pass an object that lives as long as the batch as `scope`, such as the hook itself. |
 | <span id="gate-run-read-only" />`GateRun` of `data-grid-sdk` | `run.aborted` and `run.watch` are writable | Both are read-only | Call `gates.abortRun(run)` to abort a run, and pass the watch as `gates.hold(run, watch)`. |
+| <span id="build-group-view-open-test" />`buildGroupView` and `expandedTest` of `data-grid-sdk` | `buildGroupView(input, expanded)`, and the test of `expandedTest(expanded)` takes `(id)` | `buildGroupView(input, isOpen)`, where `isOpen` is an `OpenTest` that takes `(id, level, row?)` | Call `buildGroupView(input, expandedTest(expanded))`. Pass the 1-based level of the row to the test. Update `data-grid-server` with the core. |
 
 ## Read the row geometry [#read-row-geometry]
 
