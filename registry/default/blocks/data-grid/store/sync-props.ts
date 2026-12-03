@@ -544,8 +544,9 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
             const tree = treeChecksOf(treeState)?.fromIds(treeState, new Set(props.selection.rowIds ?? []));
             const activeCell = resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : null;
             // An exact echo keeps the rule that followView carries into this sync's view, and the cell range and columns of the value.
-            if (tree && tree.treeChecks === s.treeChecks) echo = resolved.grid;
-            if (tree !== undefined) selectionApply = tree && !echo ? { ...tree, ...activeCell } : activeCell;
+            const same = tree?.treeChecks === s.treeChecks;
+            if (tree && same && resolved.grid !== s.selection) echo = resolved.grid;
+            if (tree !== undefined) selectionApply = tree && !same ? { ...tree, ...activeCell } : activeCell;
             else if (resolved.grid !== s.selection) {
               selectionApply = {
                 selection: resolved.grid,
@@ -584,7 +585,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           s.pivotControlled !== (props.pivot !== undefined) ||
           s.detailExpanded !== nextDetailExpanded ||
           s.detailExpandedControlled !== (props.detailExpanded !== undefined);
-        if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && !heightsStale && layoutApply === null && selectionApply === null && !flagsChanged) return s;
+        if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && !heightsStale && layoutApply === null && selectionApply === null && echo === null && !flagsChanged) return s;
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
         const specChanged = nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;

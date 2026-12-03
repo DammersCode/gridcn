@@ -467,7 +467,7 @@ describe("checkSubtree announcements and caches", () => {
 });
 
 describe("checkSubtree keys", () => {
-  it("Space on a mixed row checks its subtree", () => {
+  it("Ctrl+Shift+Space (toggleRow) on a mixed row checks its subtree", () => {
     const grid = make();
     grid.actions.setRowChecked("a", true);
     grid.actions.setRowChecked("a2", false);
@@ -695,6 +695,19 @@ describe("checkSubtree second inspection", () => {
     getInternalActions(grid.store)._syncProps({ ...grid.init, selection: value } as never);
     expect(grid.state().treeChecks).toBe(before);
     expect(grid.state().selection.current?.range).toMatchObject({ y: grid.view().indexOf("c"), height: 1 });
+    expect(grid.channel()).toEqual(["b", "b1"]);
+  });
+
+  it("an echoed controlled selection that changes only its columns or removes its range applies, in a selection-only sync", () => {
+    const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "until-cleared", enableColumnSelection: true });
+    grid.actions.setRowChecked("b", true);
+    const ranged = { anchor: { rowId: "c", columnId: "name" }, range: { start: { rowId: "c", columnId: "name" }, end: { rowId: "c", columnId: "name" } }, rangeStack: [], rowIds: ["b", "b1"], columnIds: [] };
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: ranged } as never);
+    expect(grid.state().selection.current).not.toBeNull();
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { ...ranged, anchor: null, range: null } } as never);
+    expect(grid.state().selection.current).toBeNull();
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { ...ranged, anchor: null, range: null, columnIds: ["name"] } } as never);
+    expect(grid.state().selection.columns.length).toBe(1);
     expect(grid.channel()).toEqual(["b", "b1"]);
   });
 
