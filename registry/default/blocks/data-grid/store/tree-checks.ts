@@ -106,6 +106,11 @@ function ownStates(m: Model, rule: Rule, dec: Int8Array): Uint8Array {
   return own as unknown as Uint8Array;
 }
 
+function decidedOf(rule: Rule): boolean {
+  for (const kind of rule.decisions.values()) if (kind) return true;
+  return false;
+}
+
 function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: boolean): TreeChecks {
   const dec = decisionsOf(m, rule);
   const own = ownStates(m, rule, dec);
@@ -151,7 +156,7 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
     remembered,
     mixedIds,
     allKept: allKept && checked.length > 0,
-    decided: [...rule.decisions.values()].some(Boolean),
+    decided: decidedOf(rule),
     count: unloaded || (m.server && rule.all) ? null : checked.length + remembered.length,
   };
 }
@@ -210,12 +215,12 @@ function rowsOf(checks: TreeChecks | null, view: readonly number[], m: Model): C
 
 type Gesture = (m: Model, own: Uint8Array, desired: Uint8Array, touched: Uint8Array) => boolean | void;
 
-/** Runs `gesture` on the own states of `base` (the current rule by default); a gesture that returns `true` sets `all` and clears every decision. */
-/** The cap warning, once per grid: a gesture past the cap changes nothing, and a rebuild past it clears every check. */
+/** The cap warning, once per grid and case: a gesture past the cap changes nothing, and a rebuild past it clears every check. */
 function warnCap(s: Pick<CheckSource, "dataWrite">, cleared: boolean): void {
-  if (process.env.NODE_ENV !== "production") warnerOf(s.dataWrite)("check cap", cleared ? `checked rows are capped at ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so every check is cleared` : `a check would pass ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so the grid ignores it`);
+  if (process.env.NODE_ENV !== "production") warnerOf(s.dataWrite)(cleared ? "check cap cleared" : "check cap", cleared ? `checked rows are capped at ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so every check is cleared` : `a check would pass ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so the grid ignores it`);
 }
 
+/** Runs `gesture` on the own states of `base` (the current rule by default); a gesture that returns `true` sets `all` and clears every decision. */
 function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks, cleared = false): CheckPatch {
   const m = modelOf(s.data, s.viewIndex, s.getRowId);
   if (!m) return undefined;
@@ -407,8 +412,9 @@ function keep(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partia
   const next = { ...s, ...patch };
   const carried = next.data !== s.data || next.viewIndex !== s.viewIndex ? carry(s, next) : undefined;
   if (carried) return { ...patch, treeChecks: carried.treeChecks, selection: { ...next.selection, rows: carried.selection.rows } };
-  // Under until-click a cell or column gesture clears the checks; the row channel alone cannot show it while only collapsed rows are checked.
-  return patch.selection && patch.selection !== s.selection && patch.selection.rows.length === 0 && !keepsCheckedRows(s) ? { ...patch, treeChecks: null } : undefined;
+  // Under until-click a cell or column gesture (a range or a column) clears the checks; the row channel alone cannot show it while only collapsed rows are checked.
+  const picked = patch.selection;
+  return picked && picked !== s.selection && picked.rows.length === 0 && (picked.current !== null || picked.columns.length > 0) && !keepsCheckedRows(s) ? { ...patch, treeChecks: null } : undefined;
 }
 
 /** Whether the tree is a server tree, which holds only the rows the server sent. */

@@ -629,7 +629,7 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
       const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
       if (process.env.NODE_ENV === "production" || !getParentId) return copy;
       const check = (row: unknown) => {
-        if ((parentIdOf(getParentId, row, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
+        if (row !== undefined && (parentIdOf(getParentId, row, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
         return row;
       };
       return isThenable(copy) ? Promise.resolve(copy).then(check) : check(copy);

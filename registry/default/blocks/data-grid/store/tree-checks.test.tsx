@@ -584,7 +584,7 @@ describe("checkSubtree cap", () => {
     expect(capWarnings(warn)).toBe(1);
   });
 
-  it("a freeze past the cap clears every check with the cap warning, once per grid", async () => {
+  it("a freeze past the cap clears every check with the cap warning, once per grid, apart from the ignored-check warning", async () => {
     const max = await capped();
     const rows: Row[] = [];
     for (let i = 0; i <= max; i++) rows.push({ id: `r${i}`, parent: null, name: "Keep" });
@@ -596,7 +596,8 @@ describe("checkSubtree cap", () => {
     grid.actions.setAllRowsChecked(true);
     grid.actions.setFilters(hide("Yyy"));
     expect(grid.state().treeChecks).toBeNull();
-    expect(capWarnings(warn)).toBe(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("every check is cleared"))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("so the grid ignores it"))).toHaveLength(1);
   });
 });
 
@@ -682,5 +683,45 @@ describe("checkSubtree async duplicate warnings", () => {
     grid.actions.duplicateRows(grid.state().treeChecks!.checkedIds);
     await vi.waitFor(() => expect((grid.state().data as Row[]).some((row) => row.id === "a1x-copy")).toBe(true));
     expect(warn.mock.calls.filter(([message]) => String(message).includes("differs from ctx.parentId"))).toHaveLength(1);
+  });
+});
+
+describe("checkSubtree second inspection", () => {
+  it("an echoed controlled selection keeps its cell range", () => {
+    const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "until-cleared" });
+    grid.actions.setRowChecked("b", true);
+    const value = { anchor: { rowId: "c", columnId: "name" }, range: { start: { rowId: "c", columnId: "name" }, end: { rowId: "c", columnId: "name" } }, rangeStack: [], rowIds: ["b", "b1"], columnIds: [] };
+    const before = grid.state().treeChecks;
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: value } as never);
+    expect(grid.state().treeChecks).toBe(before);
+    expect(grid.state().selection.current?.range).toMatchObject({ y: grid.view().indexOf("c"), height: 1 });
+    expect(grid.channel()).toEqual(["b", "b1"]);
+  });
+
+  it("clearCellSelection keeps a decision under a closed parent under until-click", () => {
+    const grid = make({ checkedRowsLifetime: "until-click" });
+    grid.actions.setRowChecked("b1", true);
+    grid.actions.clearCellSelection();
+    expect(grid.selected()).toEqual(["b1"]);
+  });
+
+  it("an async duplicateRow that resolves undefined gives no parent warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const grid = make({ duplicateRow: async () => undefined } as never);
+    grid.actions.setRowChecked("a1", true);
+    grid.actions.duplicateRows(grid.state().treeChecks!.checkedIds);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const messages = [...warn.mock.calls, ...error.mock.calls].map(([message]) => String(message));
+    expect(messages.filter((message) => message.includes("ctx.parentId") || message.includes("getParentId threw"))).toEqual([]);
+  });
+
+  it("a mode-only sync to filterMode=server drops the checks remembered on another page", () => {
+    const grid = make({ defaultPageSize: 1, checkedRowsLifetime: "across-filters" });
+    grid.actions.setRowChecked("a", true);
+    grid.actions.setPage(2);
+    expect(grid.state().treeChecks?.remembered).toEqual(["a", "a1", "a1x", "a2"]);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, filterMode: "server" });
+    expect(grid.state().treeChecks?.remembered ?? []).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ export type RowOperationTargets =
       rows: number[];
       /**
        * The ids the action takes: under `checkSubtree` every checked row in tree order, collapsed rows included; else the ids of the loaded
-       * rows of `rows`. Present only when the source passes `treeChecks`, or `data`, `viewIndex`, and `getRowId`; without it, act on `rows`.
+       * rows of `rows`. Present when the source passes `data`, `viewIndex`, and `getRowId`, or `treeChecks` that check a row; without it, act on `rows`.
        */
       rowIds?: readonly string[] | undefined;
       reason?: undefined;

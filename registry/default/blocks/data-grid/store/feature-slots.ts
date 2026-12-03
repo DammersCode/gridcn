@@ -35,7 +35,7 @@ export type DetailFeature = {
 
 type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeColumn" | "checkSubtree" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
 
-const usedProps = (props: Partial<FeatureProps>, keys: readonly (keyof FeatureProps)[]): string => keys.filter((key) => props[key] !== undefined).join(", ");
+const usedProps = (props: Partial<FeatureProps>, keys: readonly (keyof FeatureProps)[]): string => keys.filter((key) => props[key] !== undefined && props[key] !== false).join(", ");
 
 /** `props` without the props of a feature the grid did not get, so such a grid never applies half of a feature. */
 export function withoutMissingFeatures<Props extends Partial<FeatureProps>>(props: Props, features: Pick<InternalSyncProps, "tree" | "detail">, warnOnce: (key: string, message: () => string) => void): Props {

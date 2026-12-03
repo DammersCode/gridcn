@@ -523,6 +523,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const finalColumns = layoutApply?.columns ?? nextColumns;
         const finalVisibleColumns = layoutApply?.visibleColumns ?? nextVisibleColumns;
         let selectionApply: Partial<DataGridStoreState> | null = null;
+        let echo: DataGridStoreState["selection"] | null = null;
         if (props.selection !== undefined) {
           const echoIndex = memory.selectionEchoQueue.indexOf(props.selection);
           if (echoIndex !== -1) {
@@ -539,11 +540,12 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
               warnedControlledSelection,
             );
             memory.lastKnownSelection = resolved.selection;
-            const treeState = { ...s, data: nextData, viewIndex: nextViewIndex, getRowId: nextGetRowId, selection: resolved.grid };
+            const treeState = { ...s, sortMode: nextSortMode, filterMode: nextFilterMode, data: nextData, viewIndex: nextViewIndex, getRowId: nextGetRowId, selection: resolved.grid };
             const tree = treeChecksOf(treeState)?.fromIds(treeState, new Set(props.selection.rowIds ?? []));
             const activeCell = resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : null;
-            // An exact echo keeps the rule that followView carried into this sync's view.
-            if (tree !== undefined) selectionApply = tree && tree.treeChecks !== s.treeChecks ? { ...tree, ...activeCell } : activeCell;
+            // An exact echo keeps the rule that followView carries into this sync's view, and the cell range and columns of the value.
+            if (tree && tree.treeChecks === s.treeChecks) echo = resolved.grid;
+            if (tree !== undefined) selectionApply = tree && !echo ? { ...tree, ...activeCell } : activeCell;
             else if (resolved.grid !== s.selection) {
               selectionApply = {
                 selection: resolved.grid,
@@ -587,12 +589,13 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         // moved), so the remap runs whenever a layout apply is in flight.
         const specChanged = nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
         // A checkSubtree rule follows the modes of this sync: a mode that stops remembering hidden rows drops their checks.
-        const modal = s.treeChecks ? { ...s, sortMode: nextSortMode, filterMode: nextFilterMode } : s;
+        const modal = s.treeChecks && (nextSortMode !== s.sortMode || nextFilterMode !== s.filterMode) ? { ...s, sortMode: nextSortMode, filterMode: nextFilterMode } : s;
         const frozen = specChanged ? freezeForSpec(modal) : modal;
         const followed =
           unchanged && layoutApply === null
-            ? frozen === modal ? {} : { treeChecks: frozen.treeChecks, selection: frozen.selection }
+            ? frozen === s ? {} : (treeChecksOf(frozen)?.carry(frozen, frozen) ?? { treeChecks: frozen.treeChecks, selection: frozen.selection })
             : followView(frozen, nextViewIndex, finalVisibleColumns, nextData, nextGetRowId, !foreignData);
+        if (echo) selectionApply = { ...selectionApply, selection: { ...echo, rows: (followed.selection ?? s.selection).rows } };
         // Only the recompute slice is written here: the config slice (callbacks, enable* flags,
         // readOnly, keymap, …) is owned by _syncConfig, so a data/sort/filter sync never rewrites it.
         return {
