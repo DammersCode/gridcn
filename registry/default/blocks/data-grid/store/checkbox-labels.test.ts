@@ -21,4 +21,13 @@ describe("checkbox display text follows the labels", () => {
     expect(store.getState().cellTypes["checkbox"]!.toDisplayText!(true)).toBe("Oui");
     expect(createDataGridStore(props()).getState().cellTypes["checkbox"]!.toDisplayText!(false)).toBe("false");
   });
+
+  it("keeps the same cellTypes object when an inline labels literal repeats the same texts", () => {
+    const store = createDataGridStore(props(labelsOf("Ja", "Nein")));
+    getInternalActions(store)._syncConfig(props(labelsOf("Ja", "Nein")));
+    const before = store.getState().cellTypes;
+    getInternalActions(store)._syncConfig(props(labelsOf("Ja", "Nein")));
+    getInternalActions(store)._syncProps(props(labelsOf("Ja", "Nein")));
+    expect(store.getState().cellTypes).toBe(before);
+  });
 });

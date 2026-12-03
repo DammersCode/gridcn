@@ -90,15 +90,18 @@ export function resolveCellTypes(provided: Record<string, CellType | null> | und
   return out;
 }
 
-const checkboxBases = new WeakMap<CellType, CellType>();
+const checkboxBases = new WeakMap<CellType, { base: CellType; yes: string; no: string }>();
 
-/** `cellTypes` with the built-in `checkbox` showing `labels.toolbar.filterValueTrue` and `filterValueFalse` in grouping, tree labels, filter values, and display export; its `toText` stays `true` and `false` for the clipboard. */
+/** `cellTypes` with the built-in `checkbox` showing `labels.toolbar.filterValueTrue` and `filterValueFalse` in grouping, tree labels, filter values, and display export; its `toText` stays `true` and `false` for the clipboard. The same object when the texts did not change. */
 export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: DataGridStoreState["labels"]): Record<string, CellType> {
-  const base = checkboxBases.get(cellTypes["checkbox"] as CellType) ?? cellTypes["checkbox"];
+  const current = cellTypes["checkbox"] as CellType;
+  const known = checkboxBases.get(current);
+  const base = known?.base ?? current;
   if (base !== (defaultCellTypes["checkbox"] as unknown as CellType)) return cellTypes;
-  const { filterValueTrue, filterValueFalse } = labels.toolbar;
-  const checkbox: CellType = { ...base, toDisplayText: (value) => (value ? filterValueTrue : filterValueFalse) };
-  checkboxBases.set(checkbox, base);
+  const { filterValueTrue: yes, filterValueFalse: no } = labels.toolbar;
+  if (known?.yes === yes && known.no === no) return cellTypes;
+  const checkbox: CellType = { ...base, toDisplayText: (value) => (value ? yes : no) };
+  checkboxBases.set(checkbox, { base, yes, no });
   return { ...cellTypes, checkbox };
 }
 
