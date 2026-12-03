@@ -89,6 +89,17 @@ export function resolveCellTypes(provided: Record<string, CellType | null> | und
   return out;
 }
 
+const checkboxBases = new WeakMap<CellType, CellType>();
+
+/** `cellTypes` with the built-in `checkbox` showing `labels.toolbar.filterValueTrue` and `filterValueFalse` in grouping, tree labels, filter values, and display export; its `toText` stays `true` and `false` for the clipboard. */
+export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: DataGridStoreState["labels"]): Record<string, CellType> {
+  const base = checkboxBases.get(cellTypes.checkbox as CellType) ?? cellTypes.checkbox;
+  if (base !== (defaultCellTypes.checkbox as unknown as CellType)) return cellTypes;
+  const { filterValueTrue, filterValueFalse } = labels.toolbar;
+  const checkbox: CellType = { ...base, toDisplayText: (value) => (value ? filterValueTrue : filterValueFalse) };
+  checkboxBases.set(checkbox, base);
+  return { ...cellTypes, checkbox };
+}
 
 /** A filter tree compared by content: the generated `filterId`s change with every controlled re-creation of the same filters, and the grid sets `matchCase` from the column. */
 export function filterSpecKey(filters: readonly unknown[]): string {
@@ -295,6 +306,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           fetchFilterValues: props.fetchFilterValues,
           locale: props.locale ?? DEFAULT_LOCALE,
           labels,
+          ...(labels === s.labels ? null : { cellTypes: withCheckboxLabels(s.cellTypes, labels) }),
           ...(pivot === s.pivot ? null : { pivot, visibleColumns: computeVisibleColumns(s.columns, s.columnOrder, s.hiddenColumns, pivot, s.groupBy) }),
           plugins: nextPlugins ?? s.plugins,
           commands: commandsUpdated ? nextCommands : s.commands,
@@ -346,7 +358,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
       set((s) => {
         // Widens each typed CellType to the untyped registry shape.
         const propsCellTypes = props.cellTypes as unknown as ProvidedCellTypes;
-        const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : resolveCellTypes(propsCellTypes);
+        const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : withCheckboxLabels(resolveCellTypes(propsCellTypes), s.labels);
         memory.lastPropsCellTypes = propsCellTypes;
         // A defined controlled prop is the source of truth; otherwise the store keeps its own state.
         const nextSortState = props.sortState === undefined || sortSpecKey(props.sortState) === sortSpecKey(s.sortState) ? s.sortState : props.sortState;
