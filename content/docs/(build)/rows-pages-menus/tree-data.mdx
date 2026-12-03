@@ -84,7 +84,7 @@ A filter keeps each matching row and its parents. While a filter is active, thes
 
 Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, the clipboard, and the fill handle work on the rows in view only.
 
-`reorderRows` does nothing in a tree and warns once in development: the parent ids set the order. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. A new row whose parent id is `ctx.parentId` lands after the anchor and its subtree. One whose parent id is `ctx.anchorRowId` lands as its first child.
+`reorderRows` does nothing in a tree and warns once in development: the parent ids set the nesting, and the order in `data` sets the order among siblings. To move a sibling, reorder `data`. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. A new row whose parent id is `ctx.parentId` lands after the anchor and its subtree for `"below"`, and before the anchor for `"above"`. One whose parent id is `ctx.anchorRowId` lands as its first child.
 
 ### Search a tree [#search]
 
