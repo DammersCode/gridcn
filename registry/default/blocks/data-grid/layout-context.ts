@@ -2,7 +2,7 @@ import { createContext, use, useMemo, type CSSProperties, type ReactElement, typ
 import type { GroupLabelCtx } from "./group-types";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
 import { useDataGridColumnWidths, useDataGridRowMarkers, type AnyColumnDef } from "./store";
-import { resolveColumnWidth, distributeFlexWidths, flexShares } from "./columns/resolve-column-width";
+import { resolveColumnWidth, columnMaxWidth, distributeFlexWidths, flexShares } from "./columns/resolve-column-width";
 import { encodeTemplate } from "./columns/column-format-helpers";
 import { pinLeftOffsets, pinRightOffsets } from "./columns/pin-offsets";
 import type { ColumnGroupModel, HeaderSegment } from "./columns/column-groups";
@@ -95,7 +95,7 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
     const baseWidths = columns.map((column, i) => resolveColumnWidth(column, overrides[i]));
     // Manual resize (a live override) fixes the column and removes it from flex distribution.
     const flexes = columns.map((column, i) => (overrides[i] === undefined ? column.flex : undefined));
-    const maxWidths = columns.map((column) => column.maxWidth ?? Number.POSITIVE_INFINITY);
+    const maxWidths = columns.map(columnMaxWidth);
     const widths = distributeFlexWidths(baseWidths, flexes, maxWidths, Math.max(0, availableWidth - mWidth));
     const pins = columns.map((c) => c.pin);
     const lefts = trackLefts(widths).map((l) => l + mWidth);

@@ -5,6 +5,12 @@ export const MIN_COLUMN_WIDTH = 32;
 
 const isFlex = (flex: number | undefined): flex is number => flex !== undefined && flex > 0 && flex !== Infinity;
 
+/** A width that is a finite number >= 0, else `fallback`: the one rule for `width`, `minWidth` and `maxWidth`. */
+const usableWidth = (width: number | undefined, fallback: number): number => (width !== undefined && Number.isFinite(width) && width >= 0 ? width : fallback);
+
+/** The `maxWidth` of a column, `Infinity` when it is unset or not a finite number >= 0. */
+export const columnMaxWidth = (column: AnyColumnDef): number => usableWidth(column.maxWidth, Number.POSITIVE_INFINITY);
+
 /** The saved width of a column; an own-key read, so a column id such as `__proto__` never reads `Object.prototype`. */
 export function savedColumnWidth(widths: Record<string, number>, columnId: string): number | undefined {
   return Object.hasOwn(widths, columnId) ? widths[columnId] : undefined;
@@ -16,11 +22,8 @@ export function savedColumnWidth(widths: Record<string, number>, columnId: strin
  * through {@link clampColumnWidth}, which adds the 32px floor on top of `minWidth`.
  */
 export function resolveColumnWidth(column: AnyColumnDef, override: number | undefined): number {
-  const given = override ?? column.width;
-  const base = given !== undefined && Number.isFinite(given) ? given : 150;
-  const min = column.minWidth || 0;
-  const max = column.maxWidth || Number.POSITIVE_INFINITY;
-  return Math.min(Math.max(base, min), max);
+  const base = usableWidth(override ?? column.width, 150);
+  return Math.min(Math.max(base, usableWidth(column.minWidth, 0)), columnMaxWidth(column));
 }
 
 /** Clamps `width` into the column's legal range `[max(MIN_COLUMN_WIDTH, minWidth), maxWidth]` — the one clamp the resize gesture and the store actions share. */
