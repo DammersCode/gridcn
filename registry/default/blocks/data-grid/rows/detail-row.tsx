@@ -13,6 +13,7 @@ import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portale
 import { apiHandleOf } from "../store/api";
 import { takeDetailFocusRequest } from "../store/detail-rows";
 import { viewRowOfDataIndex } from "../store/row-index";
+import { dataIndexAt } from "../store/view-rows";
 import { isExpanded } from "../store/group-state";
 import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
@@ -42,11 +43,11 @@ export type DataGridDetailRowProps = {
   onFocusWithin?: ((rowId: string, focused: boolean) => void) | undefined;
 };
 
-type DetailContentProps = { renderDetail: DetailRenderer; row: unknown; rowId: string; viewRowIndex: number; close: () => void };
+type DetailContentProps = { renderDetail: DetailRenderer; row: unknown; rowId: string; viewRowIndex: number; dataRowIndex: number; close: () => void };
 
 /** The consumer content; memoized so a scroll, a line change, or a selection change never calls `renderDetail` again. */
-const DetailContent = memo(function DetailContent({ renderDetail, row, rowId, viewRowIndex, close }: DetailContentProps): ReactNode {
-  return renderDetail({ row, rowId, viewRowIndex, close });
+const DetailContent = memo(function DetailContent({ renderDetail, row, rowId, viewRowIndex, dataRowIndex, close }: DetailContentProps): ReactNode {
+  return renderDetail({ row, rowId, viewRowIndex, dataRowIndex, close });
 });
 
 /** After a focused detail row unmounted: focus moves to the cell of its row, or to the grid root when the row left the view; never while the grid unmounts or focus went elsewhere. */
@@ -70,6 +71,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const storeApi = useDataGridStoreApi();
   const actions = useDataGridActions();
   const row = useDataGridRow(viewRowIndex);
+  const dataRowIndex = useDataGridSelector((s) => dataIndexAt(s, viewRowIndex) ?? viewRowIndex);
   const cellRef = useRef<HTMLDivElement | null>(null);
   const label = useDataGridSelector((s) => s.labels.detail.panel(treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, row)));
   const errorLabel = useDataGridSelector((s) => s.labels.detail.error);
@@ -160,7 +162,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
           <RenderBoundary scope={storeApi.getState().dataWrite} slot="renderDetail" row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>}>
-            <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} close={close} />
+            <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
           </RenderBoundary>
         </div>
       </div>

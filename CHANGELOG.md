@@ -287,6 +287,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the `date` editor when its calendar code failed to load: the editor broke on that open and on every later open. The editor keeps its input, the failure goes to `reportError`, and the next open of the calendar loads it again.
 - Fixed `deleteRows`, `duplicateRows`, and their `At` forms on a large selection: they moved the rest of the rows once per row, so 50,000 of 100,000 rows took about half a second, and the time grew with the square of the rows. Fixed `insertRows` with more than about 100,000 rows, and a write with as many `validationMode: "warn"` failures: they threw a `RangeError`.
 - Fixed a `rowHeight` of `NaN`, `0`, a negative number, or `Infinity`: the rows had no usable height and the scroll height was `NaN`. Such a value takes the `density` height, and a development warning names it.
+- Added `dataRowIndex` to the `renderDetail` ctx: the index of the row in `data`, as `hasDetail` and `detailHeight` get it. It stays when a sort moves the row; `viewRowIndex` does not.
 
 ## 2.1.0 - 2026-11-23
 

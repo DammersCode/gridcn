@@ -55,7 +55,7 @@ export function Orders({ orders }: { orders: Order[] }) {
 }
 ```
 
-`renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, and `close()`. `viewRowIndex` is the [view index](/docs/concepts/state-view-index) of the data row: its position in the sorted and filtered rows. A new `renderDetail` function renders every open detail row again. A throw shows `labels.detail.error` in that row.
+`renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, `dataRowIndex`, and `close()`. `viewRowIndex` is the [view index](/docs/concepts/state-view-index) of the data row: its position in the sorted and filtered rows. `dataRowIndex` is the index of the row in `data`, as `hasDetail` and `detailHeight` get it. A new `renderDetail` function renders every open detail row again. A throw shows `labels.detail.error` in that row.
 
 The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. A new `hasDetail` function applies to every toggle and open row at once, at one check per rendered row. Define both functions outside the component, or memoize them. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
 
@@ -72,7 +72,7 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 | Prop | Type | Default |
 |---|---|---|
 | `detail` | `detailRows` | None |
-| `renderDetail` | `(ctx: { row, rowId, viewRowIndex, close }) => ReactNode` | None: no detail rows |
+| `renderDetail` | `(ctx: { row, rowId, viewRowIndex, dataRowIndex, close }) => ReactNode` | None: no detail rows |
 | `detailHeight` | `number \| (row, dataRowIndex) => number` | `240` |
 | `hasDetail` | `(row, dataRowIndex) => boolean` | Every loaded data row |
 | `detailToggleColumn` | `string` (a column id) | The first visible column |
