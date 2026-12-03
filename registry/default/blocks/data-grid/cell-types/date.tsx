@@ -72,6 +72,80 @@ function inputNamesDate(input: string, year: number, month: number, day: number)
   return take((n) => n === month) || namedMonths.has(MONTH_NAME_PREFIXES[month - 1]!);
 }
 
+type DatePart = "year" | "month" | "day";
+const partOrders = new Map<string, DatePart[]>();
+const monthNameTables = new Map<string, Map<string, number>>();
+const NUMERIC_DATE_RE = /^(\d{1,4})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,4})\.?$/;
+const DEFAULT_READ_LOCALE = "en-US";
+const GRID_LOCALE = Symbol.for("gridcn.grid-locale");
+
+function datePartOrder(locale: string): DatePart[] {
+  let order = partOrders.get(locale);
+  if (!order) {
+    try {
+      const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(2006, 10, 3));
+      order = parts.map((part) => part.type).filter((type): type is DatePart => type === "year" || type === "month" || type === "day");
+    } catch {
+      order = [];
+    }
+    if (order.length !== 3) order = ["month", "day", "year"];
+    partOrders.set(locale, order);
+  }
+  return order;
+}
+
+function monthNames(locale: string): Map<string, number> {
+  let table = monthNameTables.get(locale);
+  if (!table) {
+    table = new Map();
+    try {
+      for (const options of [{ month: "long" }, { month: "short" }, { day: "numeric", month: "long" }, { day: "numeric", month: "short" }] as const) {
+        const formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+        for (let month = 0; month < 12; month++) {
+          const name = formatter.formatToParts(new Date(Date.UTC(2006, month, 15))).find((part) => part.type === "month")?.value;
+          if (name) table.set(name.toLowerCase().replace(/\.$/, ""), month + 1);
+        }
+      }
+    } catch {
+      // an invalid locale reads no month names; the Date fallback still applies
+    }
+    monthNameTables.set(locale, table);
+  }
+  return table;
+}
+
+const expandYear = (text: string): number | null => (text.length === 4 ? Number(text) : text.length <= 2 ? Number(text) + (Number(text) < 50 ? 2000 : 1900) : null);
+
+function isoFromParts(year: number | null, month: number, day: number): string | null {
+  if (year === null) return null;
+  const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return isRealIsoDate(iso) ? iso : null;
+}
+
+/** Reads numeric `d.m.y`-style text in the locale's part order, or a day, a month name of the locale, and a year. `undefined`: not this shape, so the caller falls back to `Date`; `null`: this shape, but not a real day. */
+function readLocaleDate(written: string, locale: string): string | null | undefined {
+  const numeric = NUMERIC_DATE_RE.exec(written);
+  if (numeric) {
+    const [first, second, third] = [numeric[1]!, numeric[2]!, numeric[3]!];
+    const order = datePartOrder(locale);
+    if (first.length === 4) {
+      const [month, day] = order.filter((part) => part !== "year");
+      return isoFromParts(Number(first), Number(month === "month" ? second : third), Number(month === "month" ? third : second));
+    }
+    if (order[0] === "year") return null;
+    const values = Object.fromEntries(order.map((part, index) => [part, [first, second, third][index]!])) as Record<DatePart, string>;
+    return isoFromParts(expandYear(values.year), Number(values.month), Number(values.day));
+  }
+  const words = written.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const table = monthNames(locale);
+  const named = words.map((word) => table.get(word)).filter((month): month is number => month !== undefined);
+  const numbers = written.match(/\d+/g) ?? [];
+  if (named.length !== 1 || numbers.length !== 2) return undefined;
+  const yearText = numbers.find((number) => number.length === 4);
+  const dayText = numbers.find((number) => number.length <= 2);
+  return yearText && dayText ? isoFromParts(Number(yearText), named[0]!, Number(dayText)) : undefined;
+}
+
 // anchored time grammar: hh:mm[:ss[.f]] [AM|PM] [Z | [GMT|UTC]+hh[:]mm] [(zone name)]; the lookbehind keeps whitespace runs linear
 const TIME_PART_RE = /(?:[Tt]|(?<![\s,]),?\s+)\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s*[AaPp][Mm])?(?:\s*(?:[Zz]|(?:GMT|UTC)?[+-]\d{2}:?\d{2}))?(?:\s*\([^()]*\))?$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -89,16 +163,19 @@ function toIsoDatePart(input: string, options?: GridCellTypes["date"]["options"]
     isoDate = trimmed;
   } else {
     if (ISO_DATE_RE.test(written) && !isRealIsoDate(written)) return null;
-    const parsed = new Date(trimmed);
-    if (Number.isNaN(parsed.getTime())) return null;
-    const writtenDate = new Date(written);
-    if (Number.isNaN(writtenDate.getTime())) return null;
-    if (!inputNamesDate(written, writtenDate.getFullYear(), writtenDate.getMonth() + 1, writtenDate.getDate())) return null;
-    // use local getters, not toISOString(), so a locale-parsed date (local midnight) doesn't shift a day across UTC
-    const year = String(parsed.getFullYear()).padStart(4, "0");
-    const month = String(parsed.getMonth() + 1).padStart(2, "0");
-    const day = String(parsed.getDate()).padStart(2, "0");
-    isoDate = `${year}-${month}-${day}`;
+    const localeRead = ISO_DATE_RE.test(written) ? undefined : readLocaleDate(written, options?.locale ?? DEFAULT_READ_LOCALE);
+    if (localeRead === null) return null;
+    if (localeRead !== undefined) {
+      isoDate = localeRead;
+    } else {
+      const parsed = new Date(trimmed);
+      if (Number.isNaN(parsed.getTime())) return null;
+      const writtenDate = new Date(written);
+      if (Number.isNaN(writtenDate.getTime())) return null;
+      if (!inputNamesDate(written, writtenDate.getFullYear(), writtenDate.getMonth() + 1, writtenDate.getDate())) return null;
+      // use local getters, not toISOString(), so a locale-parsed date (local midnight) doesn't shift a day across UTC
+      isoDate = localDateToIsoDatePart(parsed);
+    }
   }
   if (options?.min !== undefined && isoDate < options.min) return null;
   if (options?.max !== undefined && isoDate > options.max) return null;
@@ -139,7 +216,7 @@ function getDateFormatter(locale: string, format: Intl.DateTimeFormatOptions): I
 function formatDateDisplay(value: string | null, options?: GridCellTypes["date"]["options"]): string {
   const text = toSafeText(value);
   // a locale alone implies the medium date style
-  const displayFormat = options?.displayFormat ?? (options?.locale ? IMPLIED_DATE_FORMAT : undefined);
+  const displayFormat = options?.displayFormat ?? (options?.locale && !(options as Record<symbol, unknown>)[GRID_LOCALE] ? IMPLIED_DATE_FORMAT : undefined);
   if (!displayFormat) return text;
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!parts) return text;
