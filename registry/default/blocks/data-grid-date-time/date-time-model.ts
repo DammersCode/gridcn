@@ -1,5 +1,5 @@
 import { toSafeText, UnparseableTextError, type DataGridDateTimeLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { instantOfWall, pad, startOfDay, wallMs, wallPartsOf, type WallTime } from "./zoned-time";
+import { dayParts, instantOfWall, midnight, pad, startOfDay, wallMs, wallPartsOf, type WallTime } from "./zoned-time";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -111,8 +111,8 @@ function boundMs(bound: string | undefined, options: DateTimeOptions | undefined
     const read = readDateTimeText(bound.trim());
     // a date-only max keeps the whole day, as the max of a date column does
     if (isMax && read?.kind === "day") {
-      const [year = 0, month = 1, day = 1] = read.day.split("-").map(Number);
-      return startOfDay(new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10), zoneOf(options)) - 1;
+      const [year, month, day] = dayParts(read.day);
+      return instantOfWall(midnight(year, month, day + 1), zoneOf(options)) - 1;
     }
     const ms = instantMsOf(parseDateTime(bound, { ...options, min: undefined, max: undefined, valueType: "string" }));
     return Number.isNaN(ms) ? null : ms;

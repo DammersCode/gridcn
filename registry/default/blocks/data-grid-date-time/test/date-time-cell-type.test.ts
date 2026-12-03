@@ -40,6 +40,12 @@ describe("dateTime min and max", () => {
     expect(() => fromText("2027-01-01 00:00", day)).toThrow();
   });
 
+  it("keeps the whole day for a date-only max in years 0050 and 9999", () => {
+    expect(fromText("0050-06-30 12:00", { max: "0050-06-30" })).toBe("0050-06-30T12:00:00.000Z");
+    expect(() => fromText("0050-07-01 00:00", { max: "0050-06-30" })).toThrow();
+    expect(fromText("9999-12-31 23:00", { max: "9999-12-31" })).toBe("9999-12-31T23:00:00.000Z");
+  });
+
   it("ignores a bound that does not read", () => {
     expect(fromText("2026-11-27 12:00", { ...range, min: "soon" })).toBe("2026-11-27T11:00:00.000Z");
   });
