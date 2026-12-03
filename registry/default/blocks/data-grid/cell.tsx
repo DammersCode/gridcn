@@ -60,7 +60,7 @@ export type DataGridCellProps = {
   gridReadOnly?: boolean | undefined;
   /** 1-based `gridColumnStart` offset added to `viewColumnIndex`; 2 when a marker column occupies track 1, else 1. Presentation-only — never affects `coord`/`aria-colindex`. */
   gridColOffset?: number | undefined;
-  /** Forwarded from row.tsx (a stable function) rather than read from context here, so this memoized cell's props stay shallow-equal across ticks. */
+  /** Forwarded from row.tsx (a stable function) rather than read from context here, so this memoized cell's props stay shallow-equal across ticks. Call it with `classNameRevision` as the second argument: the compiler then re-reads the class when a new hook returns other classes. */
   getCellClassName?: CellClassNameReader | undefined;
   /** Changes when the class hooks return different classes; re-renders this memoized cell. */
   classNameRevision?: number | undefined;
@@ -176,6 +176,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     gridReadOnly,
     gridColOffset = 1,
     getCellClassName,
+    classNameRevision,
     pinnedRow: isPinnedRow,
     isActive = false,
     isSelected = false,
@@ -297,7 +298,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   // Grid-level hook first, then the column's own override — later cn() args win on conflicting
   // utilities, so a per-column override can still beat a grid-wide default.
   const classNameCtx = { value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex };
-  const gridCellClassName = row === undefined ? undefined : getCellClassName?.(classNameCtx);
+  const gridCellClassName = row === undefined ? undefined : getCellClassName?.(classNameCtx, classNameRevision ?? 0);
   const { cellClassName } = column;
   const columnCellClassName =
     typeof cellClassName !== "function"
