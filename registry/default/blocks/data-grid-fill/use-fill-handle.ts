@@ -273,9 +273,9 @@ export function buildFillWrites(
 export type FillHandleHandlers = {
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   /** mod+D: fills the selection's top row downward across the rest of the range (no-op when height <= 1). */
-  fillDown: () => void;
+  fillDown: (series?: boolean) => void;
   /** mod+R: fills the selection's left column rightward across the rest of the range (no-op when width <= 1). */
-  fillRight: () => void;
+  fillRight: (series?: boolean) => void;
   /** Escape: discards an in-progress drag without applying any writes; no-op when no drag is active. */
   cancelFillDrag: () => void;
 };
@@ -546,21 +546,24 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     [beginDrag, disabled, scrollRef, storeApi],
   );
 
-  const fillDown = useCallback(() => {
+  const fillDown = useCallback((series = false) => {
     if (disabled) return;
     const range = storeApi.getState().selection.current?.range;
     if (!range || range.height <= 1) return;
-    const source: GridRect = { x: range.x, y: range.y, width: range.width, height: 1 };
-    const strip: GridRect = { x: range.x, y: range.y + 1, width: range.width, height: range.height - 1 };
+    // a series seed is the first two rows, so a third row and below take the next values
+    const seed = series && range.height > 2 ? 2 : 1;
+    const source: GridRect = { x: range.x, y: range.y, width: range.width, height: seed };
+    const strip: GridRect = { x: range.x, y: range.y + seed, width: range.width, height: range.height - seed };
     runFill(source, strip);
   }, [disabled, runFill, storeApi]);
 
-  const fillRight = useCallback(() => {
+  const fillRight = useCallback((series = false) => {
     if (disabled) return;
     const range = storeApi.getState().selection.current?.range;
     if (!range || range.width <= 1) return;
-    const source: GridRect = { x: range.x, y: range.y, width: 1, height: range.height };
-    const strip: GridRect = { x: range.x + 1, y: range.y, width: range.width - 1, height: range.height };
+    const seed = series && range.width > 2 ? 2 : 1;
+    const source: GridRect = { x: range.x, y: range.y, width: seed, height: range.height };
+    const strip: GridRect = { x: range.x + seed, y: range.y, width: range.width - seed, height: range.height };
     runFill(source, strip);
   }, [disabled, runFill, storeApi]);
 

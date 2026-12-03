@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useMemo, type ReactElement, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import {
   Dialog,
   DialogClose,
@@ -17,11 +17,15 @@ import { useDataGridKeymap, useDataGridLabels, type DataGridLabels, type GridAct
 import { KEYBINDING_CATEGORIES, categoryForAction, categoryLabel, type KeybindingCategory } from "./action-groups";
 import { labelForAction } from "./action-labels";
 import { BindingChips } from "./binding-label";
-import { useDataGridCommands, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, useDataGridCommands, useDataGridInstanceId, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 const INSERT_ROW_ACTIONS: ReadonlySet<string> = new Set(["insertRowAbove", "insertRowBelow"]);
 
-type WiredRowFactories = { createRow: boolean; duplicateRow: boolean; renderDetail: boolean; rowDelete: boolean; rowReorder: boolean };
+type WiredRowFactories = { createRow: boolean; duplicateRow: boolean; renderDetail: boolean; rowDelete: boolean; rowReorder: boolean; columnResize: boolean; columnReorder: boolean; sortable: boolean; cellMenu: boolean };
+
+const COLUMN_MOVE_ACTIONS: ReadonlySet<string> = new Set(["moveColumnTowardStart", "moveColumnTowardEnd"]);
+const COLUMN_SIZE_ACTIONS: ReadonlySet<string> = new Set(["widenColumn", "narrowColumn"]);
+const contextMenuAroundGrid = (instanceId: string) => `[data-slot="context-menu-trigger"] [${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`;
 
 function isWired(action: string, commands: Record<string, GridCommand> | null, factories: WiredRowFactories): boolean {
   if (commands?.[action]) return true;
@@ -29,6 +33,10 @@ function isWired(action: string, commands: Record<string, GridCommand> | null, f
   if (action === "toggleDetail") return factories.renderDetail;
   if (action === "deleteRows") return factories.rowDelete;
   if (action === "moveRowsUp" || action === "moveRowsDown") return factories.rowReorder;
+  if (COLUMN_MOVE_ACTIONS.has(action)) return factories.columnReorder;
+  if (COLUMN_SIZE_ACTIONS.has(action)) return factories.columnResize;
+  if (action === "addSort") return factories.sortable;
+  if (action === "openCellMenu") return factories.cellMenu;
   return action !== "duplicateRow" || factories.duplicateRow;
 }
 
@@ -102,7 +110,16 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
   const renderDetail = useDataGridSelector((s) => s.renderDetail != null);
   const rowDelete = useDataGridSelector((s) => s.enableRowDelete);
   const rowReorder = useDataGridSelector((s) => s.rowMarkers === "reorder" || s.rowMarkers.startsWith("reorder-"));
-  const groups = useMemo(() => groupKeymap(keymap, labels, commands, { createRow, duplicateRow, renderDetail, rowDelete, rowReorder }), [keymap, labels, commands, createRow, duplicateRow, renderDetail, rowDelete, rowReorder]);
+  const columnResize = useDataGridSelector((s) => s.enableColumnResize);
+  const columnReorder = useDataGridSelector((s) => s.enableColumnReorder);
+  const sortable = useDataGridSelector((s) => s.visibleColumns.some((column) => column.sortable !== false));
+  // the context menu wraps the grid in a trigger, and it leaves no store state: read the page when the dialog opens
+  const [cellMenu, setCellMenu] = useState(false);
+  const instanceId = useDataGridInstanceId();
+  useEffect(() => {
+    if (open !== false) setCellMenu(document.querySelector(contextMenuAroundGrid(instanceId)) !== null);
+  }, [open, instanceId]);
+  const groups = useMemo(() => groupKeymap(keymap, labels, commands, { createRow, duplicateRow, renderDetail, rowDelete, rowReorder, columnResize, columnReorder, sortable, cellMenu }), [keymap, labels, commands, createRow, duplicateRow, renderDetail, rowDelete, rowReorder, columnResize, columnReorder, sortable, cellMenu]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen}>

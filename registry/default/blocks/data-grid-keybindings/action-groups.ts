@@ -66,6 +66,7 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
   cancel: "selection",
   openColumnMenu: "selection",
   openColumnFilter: "selection",
+  addSort: "selection",
   openFind: "selection",
   focusSearch: "selection",
   openFindReplace: "selection",
@@ -93,6 +94,8 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
 
   fillDown: "clipboardFill",
   fillRight: "clipboardFill",
+  fillSeriesDown: "clipboardFill",
+  fillSeriesRight: "clipboardFill",
 
   undo: "history",
   redo: "history",

@@ -25,9 +25,9 @@ export type FillStoreState = {
   onPointerDown: FillHandleHandlers["onPointerDown"] | null;
   setOnPointerDown(handler: FillHandleHandlers["onPointerDown"] | null): void;
   /** The mod+D/mod+R fill runs, registered by the plugin's `Mount`; `null` before it mounts. */
-  fillDown: (() => void) | null;
-  fillRight: (() => void) | null;
-  setFillShortcuts(shortcuts: { fillDown: () => void; fillRight: () => void } | null): void;
+  fillDown: ((series?: boolean) => void) | null;
+  fillRight: ((series?: boolean) => void) | null;
+  setFillShortcuts(shortcuts: { fillDown: (series?: boolean) => void; fillRight: (series?: boolean) => void } | null): void;
 };
 
 export type FillStoreApi = StoreApi<FillStoreState>;

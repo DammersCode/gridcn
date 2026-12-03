@@ -675,6 +675,26 @@ describe("DataGridContextMenu — menu resolvers", () => {
   });
 });
 
+describe("Shift+F10", () => {
+  it("opens the cell menu from a cell", async () => {
+    await renderGrid();
+    await userEvent.click(gridCell("Alice", "name"));
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(menuItem("Copy")).toBeDefined());
+  });
+
+  it("opens the header menu from a focused column header", async () => {
+    await renderGrid();
+    await userEvent.click(gridCell("Alice", "name"));
+    const header = document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="email"]')!;
+    header.setAttribute("tabindex", "-1");
+    header.focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(menuItem("Hide column")).toBeDefined());
+    expect(menuItem("Copy")).toBeUndefined();
+  });
+});
+
 describe("focus after the cell menu", () => {
   it("Escape on a keyboard-opened cell menu returns focus to the active cell", async () => {
     await renderGrid({ keymap: { openCellMenu: ["ctrl+Enter"] } });

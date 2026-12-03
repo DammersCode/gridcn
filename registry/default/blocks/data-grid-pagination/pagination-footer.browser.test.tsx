@@ -2,6 +2,7 @@ import { page } from "vitest/browser";
 import { Component, useState, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import axe from "axe-core";
 import { DataGrid, DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridPagination } from "./use-data-grid-pagination";
 import { useDataGridServerPager } from "./use-data-grid-server-pager";
@@ -106,6 +107,18 @@ describe("DataGridPaginationBar: default layout", () => {
   it("the page-size trigger shows the label without opening, not the raw value", async () => {
     await render(<PaginatedGrid />);
     await expect.element(page.getByRole("combobox", { name: "Rows per page" })).toHaveTextContent("25 / page");
+  });
+
+  it("the open page-size list sits inside a region for axe", async () => {
+    await render(
+      <main>
+        <PaginatedGrid />
+      </main>,
+    );
+    await page.getByRole("combobox", { name: "Rows per page" }).click();
+    await expect.element(page.getByRole("option", { name: "50 / page" })).toBeVisible();
+    const results = await axe.run(document.body, { runOnly: ["region"] });
+    expect(results.violations.map((v) => `${v.id}:${v.nodes.length}`)).toEqual([]);
   });
 
   it("changing the page-size select re-slices the grid and resets the visible range", async () => {

@@ -1,6 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import axe from "axe-core";
 import { DataGrid, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
 
@@ -13,6 +14,23 @@ const columns = defineColumns<Row>()([{ id: "status", header: "Status", accessor
 const cellOf = () => document.querySelector<HTMLElement>('[role="gridcell"][data-column-id="status"]')!;
 
 describe("select editor", () => {
+  it("an open list passes axe with the region rule on, names its dialog, marks the selection, and returns focus to the cell", async () => {
+    const plain = defineColumns<Row>()([{ id: "status", header: "Status", accessorKey: "status", type: "select", width: 200, options: { choices: ["Open", "Done"] } }] as const);
+    await render(
+      <main>
+        <DataGrid defaultData={[{ id: "r0", status: "Open" }]} columns={plain} getRowId={(r) => r.id} aria-label="Tasks" className="h-[320px] w-[420px]" />
+      </main>,
+    );
+    await userEvent.dblClick(cellOf());
+    await expect.element(page.getByRole("option", { name: "Done" })).toBeVisible();
+    const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations.map((v) => `${v.id}:${v.nodes.length}`)).toEqual([]);
+    expect(document.querySelector('[role="dialog"]')?.getAttribute("aria-label")).toBe("Status");
+    expect(document.querySelector('[role="option"][aria-selected="true"]')?.textContent).toBe("Open");
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect.poll(() => document.activeElement).toBe(cellOf());
+  });
+
   it("closes on Escape while an async validation of a pick is pending and writes nothing", async () => {
     const changes: (readonly Row[])[] = [];
     const apiRef: { current: DataGridApi<Row> | null } = { current: null };

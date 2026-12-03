@@ -35,7 +35,7 @@ function MoveEmailFirst() {
 
 Render the button inside `DataGridProvider`. `setColumnOrder` returns `{ ok: true }`, or `{ ok: false, reason }` when the order stays. `canSetColumnOrder` takes the same arguments and returns the same result without the move, for the `disabled` state of a button.
 
-Two `keymap` actions move the active column, and both are unbound by default. This chord pair has no default binding in the grid:
+Two `keymap` actions move the active column. They default to <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd>. This code binds Ctrl+Alt chords instead:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -54,8 +54,8 @@ export function MovableColumnsGrid() {
       defaultData={rows}
       columns={columns}
       keymap={{
-        moveColumnTowardStart: ["shift+alt+ArrowLeft"],
-        moveColumnTowardEnd: ["shift+alt+ArrowRight"],
+        moveColumnTowardStart: ["mod+alt+ArrowLeft"],
+        moveColumnTowardEnd: ["mod+alt+ArrowRight"],
       }}
     />
   );

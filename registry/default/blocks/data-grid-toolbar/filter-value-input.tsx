@@ -274,7 +274,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
         <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel}>
           <SelectValue placeholder={labels.toolbar.filterValuePlaceholder} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterValueAriaLabel}>
           {booleanItems.map((item) => (
             <SelectItem key={item.value} value={item.value}>
               {item.label}
@@ -292,7 +292,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
         <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel}>
           <SelectValue placeholder={labels.toolbar.filterValuePlaceholder} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterValueAriaLabel}>
           {choices.map((choice) => (
             <SelectItem key={choice.value} value={choice.value}>
               {choice.label}

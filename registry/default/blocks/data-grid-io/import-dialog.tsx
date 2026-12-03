@@ -453,7 +453,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                       <SelectTrigger className="w-36" size="sm" aria-label={labels.io.delimiter}>
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent role="dialog" aria-label={labels.io.delimiter}>
                         {delimiterItems.map((item) => (
                           <SelectItem key={item.value} value={item.value}>
                             {item.label}
@@ -470,7 +470,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                       <SelectTrigger className="w-40" size="sm" aria-label={labels.io.sheet}>
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent role="dialog" aria-label={labels.io.sheet}>
                         {preview.sheetNames.map((name) => (
                           <SelectItem key={name} value={name} title={name}>
                             {name}
@@ -513,7 +513,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                                   <SelectTrigger className="w-full" size="sm" aria-label={labels.io.mapColumnAriaLabel(header)}>
                                     <SelectValue />
                                   </SelectTrigger>
-                                  <SelectContent>
+                                  <SelectContent role="dialog" aria-label={labels.io.mapColumnAriaLabel(header)}>
                                     {mappingItems.map((item) => (
                                       <SelectItem key={item.value} value={item.value} disabled={takenElsewhere.has(item.value)}>
                                         {item.label}

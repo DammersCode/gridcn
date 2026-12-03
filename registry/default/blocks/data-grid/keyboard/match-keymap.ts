@@ -38,6 +38,8 @@ export type KeymapEvent = {
   altKey: boolean;
   /** Windows reports AltGr as Ctrl+Alt; `getModifierState("AltGraph")` tells it apart from a real Ctrl+Alt chord. */
   altGraph?: boolean | undefined;
+  /** A raw `KeyboardEvent` carries AltGr here instead of in `altGraph`. */
+  getModifierState?: ((key: string) => boolean) | undefined;
   /** Physical key (`KeyA`); a Ctrl or Cmd letter binding falls back to it when `key` is a non-ASCII letter and Alt is up. */
   code?: string | undefined;
 };
@@ -61,6 +63,8 @@ function matchesBinding(event: KeymapEvent, binding: ParsedBinding, isMac: boole
   if (!keysEqual(event, binding.key)) return false;
   if (event.shiftKey !== binding.shift && !isShiftAgnosticKey(binding)) return false;
   if (event.altKey !== binding.alt) return false;
+  // Windows reports AltGr as Ctrl+Alt, so a Ctrl+Alt binding must not fire while the layout's AltGr is held
+  if ((event.altGraph ?? event.getModifierState?.("AltGraph")) && binding.alt && (binding.ctrl || (binding.mod && !isMac))) return false;
 
   // literal ctrl: bypasses mod/Cmd resolution entirely, e.g. Ctrl+Space must stay Ctrl on mac
   if (binding.ctrl) {

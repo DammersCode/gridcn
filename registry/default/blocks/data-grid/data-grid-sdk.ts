@@ -180,7 +180,7 @@ export function useOptionalDataGridGateTracker(): GateTracker | null {
 }
 
 /** Returns a stable function that sets the grid's live-region announcement; `partial` marks a count over loaded rows only. The detail kinds need a row label, so only the grid sends them. */
-export function useDataGridAnnounce(): (kind: Exclude<LiveAnnouncementKind, "detailOpened" | "detailClosed">, count: number, partial?: boolean) => void {
+export function useDataGridAnnounce(): (kind: Exclude<LiveAnnouncementKind, "detailOpened" | "detailClosed" | "columnMoved" | "columnResized">, count: number, partial?: boolean) => void {
   const store = useDataGridStoreApiRaw();
   return useCallback(
     (kind, count, partial) => store.setState((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, kind, count, partial) })),

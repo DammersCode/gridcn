@@ -62,7 +62,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## Sort from the headers [#sorting]
 
-By default, a header click selects the column (`headerClickBehavior="select"`). With `totalRowCount`, the default is `"sort"`. With `"sort"`, a plain click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place.
+By default, a header click selects the column (`headerClickBehavior="select"`). With `totalRowCount`, the default is `"sort"`. With `"sort"`, a plain click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place. <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> (`addSort`) does the same from the keyboard for the active column.
 
 A header shows a sort arrow on every sorted column, whatever `headerClickBehavior` says. A sort from the sort list, the URL, or code shows the arrow too.
 

@@ -52,6 +52,18 @@ export function useDataGridFill(options: UseDataGridFillOptions = {}): UseDataGr
             if (!ctx.readOnly) fillStore.getState().fillRight?.();
           },
         },
+        fillSeriesDown: {
+          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).height > 1),
+          run: (ctx) => {
+            if (!ctx.readOnly) fillStore.getState().fillDown?.(true);
+          },
+        },
+        fillSeriesRight: {
+          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).width > 1),
+          run: (ctx) => {
+            if (!ctx.readOnly) fillStore.getState().fillRight?.(true);
+          },
+        },
       },
       keymap: FILL_KEYMAP,
     }),

@@ -336,7 +336,7 @@ function SortRow(props: SortRowProps): ReactNode {
               correct on first render (no open required), same rationale as the filter menu's group select. */}
           <SelectValue className="truncate">{(value: string) => { const c = availableColumns.find((col) => col.id === value); return c ? columnLabelText(c) : value; }}</SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.sort.columnAriaLabel}>
           {availableColumns.map((c) => (
             <SelectItem key={c.id} value={c.id}>
               {columnLabelText(c)}
@@ -355,7 +355,7 @@ function SortRow(props: SortRowProps): ReactNode {
           {/* explicit label lookup, same rationale as the column select above. */}
           <SelectValue className="truncate">{(value: SortSpec["direction"]) => (value === "desc" ? labels.sort.descending : labels.sort.ascending)}</SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.sort.directionAriaLabel}>
           <SelectItem value="asc">{labels.sort.ascending}</SelectItem>
           <SelectItem value="desc">{labels.sort.descending}</SelectItem>
         </SelectContent>

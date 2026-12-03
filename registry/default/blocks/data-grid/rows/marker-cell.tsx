@@ -40,7 +40,7 @@ export type DataGridMarkerCellProps = {
   isReorderDragging: boolean;
   /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
   cellErrorScope?: object | undefined;
-  /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. */
+  /** The number the row shows; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. The checkbox name always uses `viewRowIndex + 1`. */
   rowNumber?: number | undefined;
 };
 
@@ -147,7 +147,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
           }}
           // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed (see use-grid-interaction.ts).
           onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
-          aria-label={labels.markers.selectRow(rowNumber)}
+          aria-label={labels.markers.selectRow(viewRowIndex + 1)}
         />
       )}
       {showNumber && (

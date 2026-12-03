@@ -129,6 +129,14 @@ describe("DataGridFilterMenu row grouping", () => {
     expect(order[3]).toBe("Reorder filter");
   });
 
+  it("keeps an open operator list inside a region for axe", async () => {
+    await openWithOneRow();
+    await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label*="perator" i]')!);
+    await expect.poll(() => document.querySelector('[data-slot="select-content"]')).not.toBeNull();
+    const results = await axe.run(document.body, { runOnly: ["region"] });
+    expect(violationsOutsideFocusGuards(results)).toEqual([]);
+  });
+
   it("has no axe violations and does not overflow at a narrow viewport", async () => {
     await openWithOneRow();
     const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });

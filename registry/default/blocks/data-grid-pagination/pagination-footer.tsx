@@ -135,14 +135,15 @@ export function DataGridPaginationPageSize(): ReactNode {
   const { controls, labels } = usePaginationBarContext("DataGridPaginationPageSize");
   const { pageSize, pageSizeOptions, onPageSizeChange, unit } = controls;
   if (pageSizeOptions.length === 0) return null;
+  const pageSizeLabel = unit === "groups" ? labels.pageSizeGroupsAriaLabel : unit === "roots" ? labels.pageSizeRootsAriaLabel : labels.pageSizeAriaLabel;
 
   return (
     <Select value={String(pageSize)} onValueChange={(value) => onPageSizeChange(Number(value))}>
-      <SelectTrigger className="h-8 w-fit" aria-label={unit === "groups" ? labels.pageSizeGroupsAriaLabel : unit === "roots" ? labels.pageSizeRootsAriaLabel : labels.pageSizeAriaLabel}>
+      <SelectTrigger className="h-8 w-fit" aria-label={pageSizeLabel}>
         {/* explicit label lookup: SelectValue only resolves a mounted SelectItem's label, which the popup content isn't until first opened. */}
         <SelectValue>{(value: string) => labels.pageSizeOption(Number(value))}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent role="dialog" aria-label={pageSizeLabel}>
         {pageSizeOptions.map((size) => (
           <SelectItem key={size} value={String(size)}>
             {labels.pageSizeOption(size)}

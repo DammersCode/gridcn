@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/context-menu";
 import { DataGridKeybindingsDialog } from "./keybindings-dialog";
 import { ACTION_CATEGORY } from "./action-groups";
 import { DEFAULT_KEYMAP } from "@/registry/default/blocks/data-grid/keyboard";
@@ -37,6 +38,46 @@ describe("DataGridKeybindingsDialog", () => {
     expect(listedActions({ rowMarkers: "reorder" })).toEqual(expect.arrayContaining(["deleteRows", "moveRowsUp", "moveRowsDown"]));
   });
 
+  it("leaves out column keys the grid turns off, and the cell menu key without a context menu", () => {
+    const on = listedActions();
+    expect(on).toEqual(expect.arrayContaining(["widenColumn", "narrowColumn", "moveColumnTowardStart", "moveColumnTowardEnd", "addSort"]));
+    expect(on).not.toContain("openCellMenu");
+    const off = listedActions({ enableColumnResize: false, enableColumnReorder: false });
+    for (const action of ["widenColumn", "narrowColumn", "moveColumnTowardStart", "moveColumnTowardEnd"]) expect(off).not.toContain(action);
+    expect(listedActions({ columns: [{ id: "name", header: "Name", accessorKey: "name", sortable: false }] })).not.toContain("addSort");
+  });
+
+  it("lists the cell menu key when a context menu wraps the grid", () => {
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+        <DataGridKeybindingsDialog defaultOpen />
+        <DataGridContextMenu>
+          <DataGridRoot />
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    const listed = Array.from(screen.getByRole("dialog").querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"));
+    expect(listed).toContain("openCellMenu");
+  });
+
+  it("leaves out the cell menu key for a grid without a menu when another grid on the page has one", () => {
+    render(
+      <>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+          <DataGridContextMenu>
+            <DataGridRoot />
+          </DataGridContextMenu>
+        </DataGridProvider>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+          <DataGridKeybindingsDialog defaultOpen />
+          <DataGridRoot />
+        </DataGridProvider>
+      </>,
+    );
+    const listed = Array.from(screen.getByRole("dialog").querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"));
+    expect(listed).not.toContain("openCellMenu");
+  });
+
   it("lists row actions once the grid has the factories", () => {
     const actions = listedActions({ createRow: () => ({ id: "n", name: "" }), duplicateRow: (row: Row) => ({ ...row, id: "d" }) });
     expect(actions).toEqual(expect.arrayContaining(["insertRowBelow", "insertRowAbove", "duplicateRow"]));
@@ -67,7 +108,7 @@ describe("DataGridKeybindingsDialog", () => {
     const actions = listedActions();
     expect(actions).toEqual(expect.arrayContaining(["nativeCopy", "nativeCut", "nativePaste"]));
     const clipboardActions = Object.entries(ACTION_CATEGORY).filter(([, category]) => category === "clipboardFill").map(([action]) => action);
-    expect(clipboardActions.sort()).toEqual(["fillDown", "fillRight"]);
+    expect(clipboardActions.sort()).toEqual(["fillDown", "fillRight", "fillSeriesDown", "fillSeriesRight"]);
     for (const action of clipboardActions) expect(actions).not.toContain(action);
     expect(Object.keys(DEFAULT_KEYMAP).filter((action) => !(action in ACTION_CATEGORY))).toEqual([]);
   });

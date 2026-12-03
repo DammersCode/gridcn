@@ -67,6 +67,7 @@ export type GlobalShortcutEvent = {
   isComposing: boolean;
   keyCode: number;
   defaultPrevented: boolean;
+  getModifierState?: ((key: string) => boolean) | undefined;
 };
 
 /** DOM-derived facts the hook computes per event; keeps the gate pure. */

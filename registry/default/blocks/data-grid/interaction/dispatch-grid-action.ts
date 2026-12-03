@@ -20,6 +20,8 @@ import { rowOperationTargets } from "../store/row-operation-targets";
 import { isReorderMarkerMode } from "../rows/marker-width";
 import { dataIndexAt, groupIndexAt } from "../store/view-rows";
 import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
+import { columnLabelText } from "../columns/column-format-helpers";
+import { nextAnnouncement } from "../store/announcements";
 import { treeRowHeldOpen } from "../store/feature-slots";
 import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
@@ -102,6 +104,9 @@ export function dispatchGridAction(args: {
     // during an edit the editor owns the built-in keys, so a declined command falls through to nothing
     if (state.editing) return;
   }
+
+  const announceColumn = (kind: "columnMoved" | "columnResized", count: number, column: Parameters<typeof columnLabelText>[0]) =>
+    storeApi.setState((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, kind, count, false, columnLabelText(column)) }));
 
   const runRowOperation = (name: RowActionName, run: (rows: number[], rowIds: readonly string[]) => void, { checkedWins = false } = {}) => {
     // a move keeps acting on the checked rows alone, also while a cell click would clear them (until-click)
@@ -326,6 +331,12 @@ export function dispatchGridAction(args: {
       if (column && column.sortable !== false && !isPivotColumn(column)) actions.toggleSort(column.id);
       break;
     }
+    case "addSort": {
+      preventDefault();
+      const column = state.visibleColumns[targetColumnIndex()];
+      if (column && column.sortable !== false && !isPivotColumn(column)) actions.toggleSort(column.id, { additive: true });
+      break;
+    }
     case "openColumnFilter":
       openActiveColumnTrigger("headerFilterTrigger", "column filter trigger", "renderHeaderFilter", (column) => offersSetFilter(column, state.cellTypes[column.type ?? "text"]));
       break;
@@ -401,23 +412,27 @@ export function dispatchGridAction(args: {
     }
     case "moveColumnTowardStart":
     case "moveColumnTowardEnd": {
+      if (!state.enableColumnReorder) break;
       preventDefault();
       const index = targetColumnIndex();
       const step = action === "moveColumnTowardStart" ? -1 : 1;
       const column = state.visibleColumns[index];
       const neighbor = state.visibleColumns[index + step];
       if (!column || !neighbor || !actions.setColumnOrder(column.id, neighbor.id, step === -1 ? "before" : "after").ok) break;
+      announceColumn("columnMoved", storeApi.getState().visibleColumns.findIndex((candidate) => candidate.id === column.id) + 1, column);
       const active = storeApi.getState().activeCell;
       if (active) scrollCellIntoView(active);
       break;
     }
     case "widenColumn":
     case "narrowColumn": {
+      if (!state.enableColumnResize) break;
       preventDefault();
       const column = state.visibleColumns[targetColumnIndex()];
       if (!column || column.resizable === false) break;
       const width = shownColumnWidth(scrollRef.current, column, state.columnWidths);
       actions.setColumnWidth(column.id, width + (action === "widenColumn" ? COLUMN_WIDTH_STEP : -COLUMN_WIDTH_STEP));
+      announceColumn("columnResized", storeApi.getState().columnWidths[column.id] ?? width, column);
       break;
     }
     case "toggleGroupRow":
@@ -447,13 +462,17 @@ export function dispatchGridAction(args: {
       break;
     }
     case "openCellMenu": {
-      preventDefault();
-      if (!state.activeCell) break;
-      scrollCellIntoView(state.activeCell);
-      const cell = scrollRef.current?.querySelector(gridAttrSelector("active"));
-      if (!cell) break;
-      const rect = cell.getBoundingClientRect();
-      cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+      if (headerColumnId === undefined) {
+        if (!state.activeCell) break;
+        scrollCellIntoView(state.activeCell);
+      }
+      const surface = headerColumnId === undefined ? scrollRef.current?.querySelector(gridAttrSelector("active")) : scrollRef.current?.querySelector(`[role='columnheader'][data-column-id="${CSS.escape(headerColumnId)}"]`);
+      if (!surface) break;
+      const rect = surface.getBoundingClientRect();
+      const menuEvent = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+      surface.dispatchEvent(menuEvent);
+      // with no menu the browser keeps the key, unless a cell consumer already ran from the synthetic event: the native one would run it twice
+      if (menuEvent.defaultPrevented || (headerColumnId === undefined && state.onCellContextMenu)) preventDefault();
       break;
     }
     case "openLink": {
