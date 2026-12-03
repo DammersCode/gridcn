@@ -85,7 +85,7 @@ describe("long tasks during rAF-paced fling scroll", () => {
   // uniformly slow machine, while a single over-50ms main-thread task is jank regardless of the
   // average. Reference machine (headless Chromium, real stylesheet, 240px/frame fling, 240 frames):
   // 0 long tasks, 0ms. The 2026-10-14 checkbox regression measured 89 long tasks / ~2400ms on the
-  // same class of scroll — this budget (200ms, ~4 long tasks) catches that collapse with margin for
+  // same class of scroll — this budget (700-1000ms) catches that collapse with margin for
   // a loaded runner. Like the FPS test, the window is rAF-paced so dropped frames (not a tight
   // synchronous loop, which is one long task by construction) are what the observer sees.
   it("keeps long-task time within budget", { timeout: 120_000 }, async () => {
