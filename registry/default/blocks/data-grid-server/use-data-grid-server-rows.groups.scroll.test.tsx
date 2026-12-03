@@ -6,6 +6,7 @@ import { groupIdOf, type ExpandedState } from "@/registry/default/blocks/data-gr
 import type { ServerRowsAnswer, ServerRowsRequest } from "./read-answer";
 import type { ServerGroupRow, ServerGroupsAnswer } from "./read-groups-answer";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 type Row = { id: string; region: string; city: string; qty: number };
 type Answer = ServerRowsAnswer<Row, never> | ServerGroupsAnswer;
@@ -40,7 +41,7 @@ function fakeServer(rows: readonly Row[], answerFor?: (request: ServerRowsReques
 }
 
 const strict = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = () => drain();
 const idOf = (region: string) => groupIdOf([{ columnId: "region", key: region }]);
 const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
 const REGIONS = { A: 120, B: 60, C: 10 };

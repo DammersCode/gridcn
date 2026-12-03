@@ -5,6 +5,7 @@ import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type UseDataGridServerRowsResult, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 type Row = { id: string; name: string };
 type Fetch = (request: ServerRowsRequest<number>) => Promise<ServerRowsAnswer<Row, number>>;
@@ -244,7 +245,7 @@ describe("pages mode after a row operation settles", () => {
       );
     }
     render(<Harness />);
-    const wait = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    const wait = () => drain();
     return { fetchRows, saves, wait, state: () => store.getState(), ready: () => waitFor(() => expect(server.loading).toBe(false)) };
   }
 
@@ -379,7 +380,7 @@ describe("scroll mode after a row operation settles", () => {
       );
     }
     render(<Harness />);
-    const wait = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    const wait = () => drain();
     return { fetchRows, saves, wait, state: () => store.getState(), ready: () => waitFor(() => expect(server.loading).toBe(false)) };
   }
 

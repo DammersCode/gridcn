@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { defineColumns, DataGrid } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { frames } from "./frame-wait.test-helper";
 import type { DataChange } from "../types";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply (same convention as column-ux.browser.test.tsx)
@@ -587,7 +588,7 @@ describe("row reorder (marker drag)", () => {
     await expect.poll(() => grid.scrollTop, { timeout: 15_000 }).toBeGreaterThan(scrollTopBefore);
     // hold a moment longer so the window and the re-hit boundary track the scrolled content —
     // releasing on the very first scrolled frame would drop on a stale (or null) overRow
-    await new Promise((r) => setTimeout(r, 500));
+    await frames(30);
 
     // the indicator tracked the scrolling content, so the release drops well past the start row
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));

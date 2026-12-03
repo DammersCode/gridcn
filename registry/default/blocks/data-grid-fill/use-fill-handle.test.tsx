@@ -661,7 +661,7 @@ describe("useFillHandle staleness guard — async fill held against a real store
     act(() => result.current.fill.fillDown());
     held.release(2);
     await settle();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => setImmediate(resolve));
     process.off("unhandledRejection", onUnhandled);
     vi.unstubAllGlobals();
     expect({ unhandled, reported: reportError.mock.calls.length, changes: onDataChange.mock.calls.length, pending: [...result.current.storeApi.getState().gatesPending] }).toEqual({ unhandled: [], reported: 1, changes: 0, pending: [] });

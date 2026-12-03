@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DataGrid } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest, type ServerRowsRequest } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 type Row = { id: string; name: string };
 const rowsOf = (from: number, count: number): Row[] => Array.from({ length: count }, (_, i) => ({ id: `r${from + i}`, name: `Name ${from + i}` }));
@@ -40,7 +41,7 @@ describe("defaultSpec as a function, pages mode", () => {
     const fetchRows = pagesFetch();
     const { result } = renderHook(() => useDataGridServerRows<Row>({ fetchRows, defaultPageSize: 10, defaultSpec: () => saved }), { wrapper: strict });
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await drain();
     expect(fetchRows.mock.calls.filter(([request]) => request.spec.searchText === "ann")).toHaveLength(1);
     expect(fetchRows.mock.calls.every(([request]) => request.spec.searchText === "ann")).toBe(true);
   });
@@ -61,7 +62,7 @@ describe("defaultSpec as a function, pages mode", () => {
     const answer: ServerRowsAnswer<Row, never> = { rows: rowsOf(0, 10), totalRowCount: 40 };
     const same = pagesFetch();
     const first = renderHook(() => useDataGridServerRows<Row>({ fetchRows: same, defaultPageSize: 10, initialAnswer: answer, defaultSpec: () => undefined }));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await drain();
     expect(first.result.current.status).toBe("ready");
     expect(same).not.toHaveBeenCalled();
     const other = pagesFetch();
