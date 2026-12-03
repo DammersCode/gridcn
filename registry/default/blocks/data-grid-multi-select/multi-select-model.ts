@@ -1,4 +1,4 @@
-import type { GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
+import type { AnyColumnDef, GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
 import { mergeLabelLayers, resolveSelectChoices, toSafeText, UnparseableTextError, type DataGridMultiSelectLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Text the editor and the cell show; each field falls back to English. */
@@ -11,7 +11,18 @@ export type MultiSelectOptions = {
   /** The most chips a cell shows, at most 20. Without it, the cell shows every chip that fits whole, then "+N". */
   maxChips?: number | undefined;
   labels?: { [K in keyof MultiSelectLabels]?: MultiSelectLabels[K] | undefined } | undefined;
+  /**
+   * Lets the user create a choice from search text that matches no label or value. Return the new choice, or `null` to create nothing. The editor
+   * keeps the choice until `choices` holds its value, so add it to `choices`. Paste, fill, and import never call it.
+   */
+  onCreateChoice?: ((ctx: MultiSelectCreateContext) => MultiSelectChoice | null | Promise<MultiSelectChoice | null>) | undefined;
 };
+
+/** One entry of `choices`: a string is its own value and label. */
+export type MultiSelectChoice = MultiSelectOptions["choices"][number];
+
+/** What `onCreateChoice` receives: the trimmed search text, the column, and a signal that aborts when the editor closes. */
+export type MultiSelectCreateContext = { text: string; column: AnyColumnDef; signal: AbortSignal };
 
 /** A `multiSelect` cell stores the checked choice values in choice order; `[]` is empty. */
 export type MultiSelectValue = readonly string[];
@@ -21,6 +32,8 @@ export const DEFAULT_LABELS: MultiSelectLabels = {
   noResults: "No matches",
   selectedCount: (count) => `${count} selected`,
   moreCount: (count) => `+${count}`,
+  create: (text) => `Create “${text}”`,
+  removed: (label) => `Removed ${label}`,
 };
 
 /** The defaults, then the grid's `labels.multiSelect`, then the column's `options.labels`; the checked count reads in the grid locale. */
@@ -41,6 +54,12 @@ type ChoiceIndex = { order: Map<string, number>; byValue: Map<string, Choice>; b
 const indexes = new WeakMap<readonly Choice[], ChoiceIndex>();
 
 export const choicesOf = (options: MultiSelectOptions | undefined): readonly Choice[] => resolveSelectChoices(options?.choices);
+
+/** `options` with the `extra` choices whose value `choices` lacks appended, so the app's own choice wins; `options` itself when none is added. */
+export function withChoices<T extends MultiSelectOptions | undefined>(options: T, extra: readonly Choice[]): T {
+  const added = extra.filter((choice) => !isKnown(choice.value, options));
+  return added.length === 0 ? options : ({ ...options, choices: [...choicesOf(options), ...added] } as T);
+}
 
 function choiceIndexOf(options: MultiSelectOptions | undefined): ChoiceIndex {
   const choices = choicesOf(options);
@@ -104,6 +123,15 @@ export function canonicalValues(values: readonly string[], options: MultiSelectO
   const unique = [...new Set(values)];
   const rank = (value: string) => order.get(value) ?? Number.MAX_SAFE_INTEGER;
   return unique.map((value, i) => [value, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([value]) => value);
+}
+
+/** `values` with `value` added once before the first value that comes after it in choice order; the other values keep their order and repeats. */
+export function withValue(values: readonly string[], value: string, options: MultiSelectOptions | undefined): MultiSelectValue {
+  if (values.includes(value)) return values;
+  const { order } = choiceIndexOf(options);
+  const rank = (entry: string) => order.get(entry) ?? Number.MAX_SAFE_INTEGER;
+  const at = values.findIndex((entry) => rank(entry) > rank(value));
+  return at === -1 ? [...values, value] : [...values.slice(0, at), value, ...values.slice(at)];
 }
 
 const needsQuotes = (text: string) => text === "" || text.includes(",") || text.includes('"') || text !== text.trim();

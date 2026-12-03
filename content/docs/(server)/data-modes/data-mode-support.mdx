@@ -955,7 +955,7 @@ Mode-neutral: the editor fetches options, not rows. A text filter operator sends
 
 ### Multi-select cell
 
-- Client match, sort, and header filter on local data, client pagination, and controlled filterState and sortState. The server modes need the app's own backend.
+- Client match, sort, and header filter on local data, client pagination, and controlled filterState and sortState. The server modes need the app's own backend. onCreateChoice and Backspace removal act in the editor only, so they work the same in every mode. A created choice reaches the server as a value in onDataChange.
 - **PS, Z, SS, FS**: Gap (MS): The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler.
 
 ### Server query layer (ORM adapters)

@@ -32,7 +32,7 @@ function make(extra: UseDataGridCommentsOptions = {}, config: { initial?: CellCo
   const options: UseDataGridCommentsOptions = {
     currentUser: alice,
     onCommentsChange: (_next, ctx) => changes.push(ctx),
-    onLocalChange: (change) => local.push(change),
+    onCommentLocalChange: (change) => local.push(change),
     onCommentRejected: (ctx) => rejected.push(ctx),
     ...extra,
   };
@@ -44,7 +44,7 @@ function make(extra: UseDataGridCommentsOptions = {}, config: { initial?: CellCo
 const live = (h: Harness, id = "c1") => h.engine.store.core.confirmed.get(id);
 
 describe("local writes without onCommentSave", () => {
-  it("creates, confirms at once, and fires onCommentsChange(ack) and onLocalChange once", async () => {
+  it("creates, confirms at once, and fires onCommentsChange(ack) and onCommentLocalChange once", async () => {
     const h = make();
     const result = await h.engine.create({ rowId: "r1", columnId: "name", text: "  hi  " });
     expect(result.ok).toBe(true);
@@ -186,7 +186,7 @@ describe("local writes without onCommentSave", () => {
       expect(h.engine.store.core.pending.has("c1")).toBe(false);
     });
 
-    it("still fires onCommentsChange and onLocalChange for a save that succeeds after dispose(), as in 2.1", async () => {
+    it("still fires onCommentsChange and onCommentLocalChange for a save that succeeds after dispose(), as in 2.1", async () => {
       let accept!: () => void;
       const h = mount(() => new Promise<void>((resolve) => (accept = resolve)), vi.fn());
       const edit = await h.engine.edit("c1", "mine");
@@ -546,7 +546,7 @@ describe("controlled mode", () => {
     expect(last.find((c) => c.id === "c2")?.text).toBe("changed");
   });
 
-  it("a lagging prop (same content) changes nothing; a prop echo of a pending write fires onLocalChange once", async () => {
+  it("a lagging prop (same content) changes nothing; a prop echo of a pending write fires onCommentLocalChange once", async () => {
     let release: () => void = () => {};
     const h = make({ onCommentSave: () => new Promise<void>((r) => { release = r; }) }, { initial: [record()], controlled: true });
     const result = await h.engine.edit("c1", "mine");
@@ -581,7 +581,7 @@ describe("fetchComments", () => {
     expect(h.engine.store.core.tombstones.has("stale-one")).toBe(false);
   });
 
-  it("reports a failed request through onFetchError and retries on the next render with a 2 s gap", async () => {
+  it("reports a failed request through onCommentFetchError and retries on the next render with a 2 s gap", async () => {
     vi.useFakeTimers();
     const errors: unknown[] = [];
     let calls = 0;
@@ -591,7 +591,7 @@ describe("fetchComments", () => {
         if (calls === 1) throw new Error("down");
         return [];
       },
-      onFetchError: (ctx) => errors.push(ctx),
+      onCommentFetchError: (ctx) => errors.push(ctx),
     });
     h.engine.noteRowsRendered(["r1"]);
     await vi.advanceTimersByTimeAsync(200);
@@ -607,7 +607,7 @@ describe("fetchComments", () => {
     const errors: { reason: string }[] = [];
     const h = make({
       fetchComments: async () => Array.from({ length: 10_001 }, (_, i) => record({ id: `x${i}` })),
-      onFetchError: (ctx) => errors.push(ctx),
+      onCommentFetchError: (ctx) => errors.push(ctx),
     });
     h.engine.noteRowsRendered(["r1"]);
     await vi.advanceTimersByTimeAsync(200);
@@ -671,7 +671,7 @@ describe("callbacks", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const h = make({
       onCommentsChange: () => { throw new Error("boom"); },
-      onLocalChange: () => calls.push("local"),
+      onCommentLocalChange: () => calls.push("local"),
     });
     await h.engine.create({ rowId: "r1", columnId: "name", text: "x" });
     expect(calls).toEqual(["local"]);
@@ -715,13 +715,13 @@ describe("review fixes", () => {
 
   it("reports no timeout for a fetch that scrolling away aborted", async () => {
     vi.useFakeTimers();
-    const onFetchError = vi.fn();
-    const h = make({ fetchComments: () => new Promise<CellComment[]>(() => {}), onFetchError });
+    const onCommentFetchError = vi.fn();
+    const h = make({ fetchComments: () => new Promise<CellComment[]>(() => {}), onCommentFetchError });
     h.engine.noteRowsRendered(["r1"]);
     await vi.advanceTimersByTimeAsync(200);
     h.engine.noteRowsRendered(["r2"]);
     await vi.advanceTimersByTimeAsync(31_000);
-    expect(onFetchError.mock.calls.filter(([ctx]) => (ctx as { rowIds: string[] }).rowIds.includes("r1"))).toEqual([]);
+    expect(onCommentFetchError.mock.calls.filter(([ctx]) => (ctx as { rowIds: string[] }).rowIds.includes("r1"))).toEqual([]);
   });
 
   it("an edited retry keeps the conflict's base version, so a newer remote edit is not overwritten silently", async () => {
@@ -811,9 +811,9 @@ describe("stale rejection warning", () => {
 });
 
 describe("consumer callbacks", () => {
-  it("sends a rejecting onLocalChange to console.error, like its throw", async () => {
+  it("sends a rejecting onCommentLocalChange to console.error, like its throw", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const h = make({ onLocalChange: () => Promise.reject(new Error("consumer bug")) });
+    const h = make({ onCommentLocalChange: () => Promise.reject(new Error("consumer bug")) });
     await h.engine.create({ rowId: "r1", columnId: "name", text: "hi" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(error).toHaveBeenCalledWith("[data-grid] a comments callback threw:", expect.objectContaining({ message: "consumer bug" }));

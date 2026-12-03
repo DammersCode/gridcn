@@ -44,7 +44,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
       plugins={[findReplace.plugin]}
     >
       <button onClick={() => findReplace.open()}>Find</button>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

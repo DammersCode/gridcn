@@ -108,7 +108,7 @@ A plugin that works on tree rows, such as a menu item that opens a parent, reads
 - `useDataGridTreeCellMeta(viewRow)` returns the `TreeCellMeta` of one view row, or `null` outside a tree view.
 - `TreeCellMeta` holds the tree column index `col`, the `level`, and `expanded`, which is `null` on a row without children. `held` is true while a filter or a search holds the parent open. `status` is the load state of a server parent.
 - `treeRowLabel(state, row)` returns the name of a row in the tree column. The grid passes the same text to `labels.grouping.expand` and `labels.grouping.collapse`.
-- `ServerTreeLayout` is the tree layout that `useDataGridServerRows` hands the grid. Its typed arrays hold one entry per view row: the level, the position, the set size, and the child count.
+- `ServerTreeLayout` is the tree layout that `useDataGridServerRows` hands the grid.
 
 ## Identity
 

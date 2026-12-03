@@ -37,7 +37,7 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.contextMenu.deleteRows(3)).toBe("Delete rows");
     expect(DEFAULT_LABELS.contextMenu.columnMenuAriaLabel("Name")).toBe("Name column menu");
     expect(DEFAULT_LABELS.markers.selectRow(4)).toBe("Select row 4");
-    expect(DEFAULT_LABELS.statusBar.hiddenChecked(3)).toBe("(+3 hidden)");
+    expect(DEFAULT_LABELS.statusBar.hiddenChecked(3)).toBe("(plus 3 hidden checked rows)");
     expect(DEFAULT_LABELS.statusBar.hiddenCheckedOnly(3)).toBe("3 hidden checked rows");
     expect(DEFAULT_LABELS.statusBar.hiddenCheckedOnly(1)).toBe("1 hidden checked row");
     expect(DEFAULT_LABELS.toolbar.filterValueAnyOfSummary(0)).toBe("Any value");

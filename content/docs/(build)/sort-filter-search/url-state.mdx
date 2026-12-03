@@ -53,7 +53,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
         <DataGridSearch />
         <DataGridFilterMenu />
       </DataGridToolbar>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -155,7 +155,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 
   return (
     <DataGridProvider data={rows} columns={columns} {...pagination}>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

@@ -119,7 +119,6 @@ export function DataGridStatusBar({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      title={stats.approximate ? mergedLabels.approximate(MAX_STATUS_CELLS) : undefined}
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border bg-background px-2 py-1.5 text-xs text-muted-foreground", className)}
     >
       {(showStats ? aggregates : []).map((aggregate) => {
@@ -129,12 +128,17 @@ export function DataGridStatusBar({
           <span key={aggregate}>
             <span className="text-muted-foreground">{mergedLabels[aggregate]}</span>{" "}
             <span className="tabular-nums text-foreground">
-              {stats.approximate ? "≈" : ""}
+              {stats.approximate && (
+                <span aria-hidden="true" title={mergedLabels.approximate(MAX_STATUS_CELLS)}>
+                  ≈
+                </span>
+              )}
               {format(value, aggregate)}
             </span>
           </span>
         );
       })}
+      {stats.approximate && <span className="sr-only">{mergedLabels.approximate(MAX_STATUS_CELLS)}</span>}
       {hiddenChecked > 0 && <span>{showStats ? mergedLabels.hiddenChecked(hiddenChecked) : mergedLabels.hiddenCheckedOnly(hiddenChecked)}</span>}
       {escalate && (
         <span data-grid-select-all-banner="" className="flex items-center gap-1">

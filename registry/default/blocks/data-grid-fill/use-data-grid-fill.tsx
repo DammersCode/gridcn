@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useStore } from "zustand";
-import { useDataGridEditing, useDataGridReadOnly, useDataGridSelection, type DataGridPlugin, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridEditing, useDataGridReadOnly, useDataGridSelection, type DataGridPlugin, type GridCommandCtx, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
 import { createFillStore, useFillOnPointerDown, useFillPreview, type FillStoreApi } from "./fill-store";
 import { renderFillOverlay } from "./fill-overlay";
 import { FillMount } from "./fill-mount";
@@ -18,6 +18,8 @@ export type UseDataGridFillResult = {
   /** One entry of the grid's `plugins` prop — the plugin's `Overlay` paints the fill preview/handle, its `Mount` runs the pointer engine inside `DataGridRoot`, and its `fillDown`/`fillRight` commands back mod+D/mod+R. Stable for the component's lifetime. An inline `plugins={[plugin]}` is fine: re-resolution is gated on entry identity (name + member references), not on the array's. */
   plugin: DataGridPlugin<unknown>;
 };
+
+const selectedRange = (ctx: GridCommandCtx) => ctx.api.store.getState().selection.current?.range ?? { width: 0, height: 0 };
 
 /**
  * The fill handle, as a single hook. Owns its own store — a plain Zustand vanilla store local to
@@ -39,13 +41,13 @@ export function useDataGridFill(options: UseDataGridFillOptions = {}): UseDataGr
       Mount: createFillMount(fillStore),
       commands: {
         fillDown: {
-          when: () => fillStore.getState().options.disabled !== true,
+          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).height > 1),
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillDown?.();
           },
         },
         fillRight: {
-          when: () => fillStore.getState().options.disabled !== true,
+          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).width > 1),
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillRight?.();
           },

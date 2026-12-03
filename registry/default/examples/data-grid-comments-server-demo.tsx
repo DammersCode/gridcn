@@ -63,7 +63,7 @@ export default function DataGridCommentsServerDemo() {
       return server.apply(change).ack;
     },
     onCommentRejected: ({ reason, message }) => setLog(`Write reverted: ${reason}${message ? ` (${message})` : ""}`),
-    onLocalChange: (change) => setLog(`Saved ${change.kind === "upsert" ? "comment" : "delete"} at version ${change.kind === "upsert" ? change.comment.version : change.version}`),
+    onCommentLocalChange: (change) => setLog(`Saved ${change.kind === "upsert" ? "comment" : "delete"} at version ${change.kind === "upsert" ? change.comment.version : change.version}`),
   });
 
   const peerAdds = (): void => {

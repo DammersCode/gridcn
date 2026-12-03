@@ -9,9 +9,8 @@ import { BROWSER_HEIGHT_CAP_PX, exceedsBrowserCap, type RowGeometry } from "./vi
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** A warning line per toggle column prop that names no column while its toggle shows; a hidden column is no misuse, as the user can show it. Empty outside development. */
+/** A warning line per toggle column prop that names no column while its toggle shows; a hidden column is no misuse, as the user can show it. Only reached in development. */
 function missingToggleColumns(s: DataGridStoreState): string {
-  if (process.env.NODE_ENV === "production") return "";
   const known = (id: string | undefined) => id === undefined || s.columns.some((column) => column.id === id);
   const lines: string[] = [];
   if (s.groupLayout === null && viewShapeOf(s) !== null && !known(s.treeColumn)) lines.push(`treeColumn "${s.treeColumn}" names no column, so the tree toggle shows in the first visible column. Pass the id of a column.`);
@@ -19,7 +18,7 @@ function missingToggleColumns(s: DataGridStoreState): string {
   return lines.join("\n");
 }
 
-export function useToggleColumnWarning(): void {
+function useToggleColumnWarningInDev(): void {
   const missing = useDataGridStore(missingToggleColumns);
   const warned = useRef(new Set<string>());
   useEffect(() => {
@@ -32,28 +31,28 @@ export function useToggleColumnWarning(): void {
   }, [missing]);
 }
 
-export function useRowHeightWarning(rowHeight: number | undefined, densityHeight: number): void {
+function useRowHeightWarningInDev(rowHeight: number | undefined, densityHeight: number): void {
   const warned = useRef(false);
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" || warned.current || rowHeight === undefined || isUsableRowHeight(rowHeight)) return;
+    if (warned.current || rowHeight === undefined || isUsableRowHeight(rowHeight)) return;
     warned.current = true;
     warnDev(`rowHeight ${rowHeight} is not a finite number >= 1, so the rows take the density height of ${densityHeight}px. Pass a finite number >= 1.`);
   }, [rowHeight, densityHeight]);
 }
 
-export function useDensityWarning(density: DensityMode | undefined): void {
+function useDensityWarningInDev(density: DensityMode | undefined): void {
   const warned = useRef(false);
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" || warned.current || density === undefined || isDensityMode(density)) return;
+    if (warned.current || density === undefined || isDensityMode(density)) return;
     warned.current = true;
     warnDev(`density "${String(density)}" is not "compact", "default", or "comfortable", so the grid uses the default heights.`);
   }, [density]);
 }
 
-export function useUnnamedGridWarning(ariaLabel: string | undefined, ariaLabelledBy: string | undefined): void {
+function useUnnamedGridWarningInDev(ariaLabel: string | undefined, ariaLabelledBy: string | undefined): void {
   const warned = useRef(false);
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" || warned.current || ariaLabel || ariaLabelledBy) return;
+    if (warned.current || ariaLabel || ariaLabelledBy) return;
     warned.current = true;
     console.warn("[data-grid] The grid has only the default accessible name. Set aria-label or aria-labelledby on the grid.");
   }, [ariaLabel, ariaLabelledBy]);
@@ -91,10 +90,10 @@ function warnHeightLimit(rowCount: number, rowHeight: number, rowGeometry: RowGe
 }
 
 /** Warns once when rows are out of reach with `enableScrollScaling={false}`, or, while scaled, when the scrollbar skips rows. */
-export function useHeightLimitWarning(enableScrollScaling: boolean, rowCount: number, rowHeight: number, rowGeometry: RowGeometry): void {
+function useHeightLimitWarningInDev(enableScrollScaling: boolean, rowCount: number, rowHeight: number, rowGeometry: RowGeometry): void {
   const warned = useRef(false);
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" || warned.current) return;
+    if (warned.current) return;
     if (!enableScrollScaling) warned.current = warnHeightLimit(rowCount, rowHeight, rowGeometry);
     // The scaled range is about 15 million px, so past that many rows one scrollbar px spans more than one row.
     else if (rowCount > BROWSER_HEIGHT_CAP_PX) {
@@ -103,3 +102,11 @@ export function useHeightLimitWarning(enableScrollScaling: boolean, rowCount: nu
     }
   }, [enableScrollScaling, rowCount, rowHeight, rowGeometry]);
 }
+
+const off = () => {};
+// a production bundle folds each to `off`, so it drops the hook calls along with the checks; a build with no `process` gets `off` too
+export const useToggleColumnWarning: typeof useToggleColumnWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useToggleColumnWarningInDev : off;
+export const useRowHeightWarning: typeof useRowHeightWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useRowHeightWarningInDev : off;
+export const useDensityWarning: typeof useDensityWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useDensityWarningInDev : off;
+export const useUnnamedGridWarning: typeof useUnnamedGridWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useUnnamedGridWarningInDev : off;
+export const useHeightLimitWarning: typeof useHeightLimitWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useHeightLimitWarningInDev : off;

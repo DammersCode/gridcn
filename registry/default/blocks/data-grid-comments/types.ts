@@ -91,7 +91,7 @@ export type CommentCreateGateCtx = { rowId: string; columnId: string; user?: Com
 /** Context of `fetchComments`. */
 export type CommentFetchCtx = { rowIds: readonly string[]; signal: AbortSignal };
 
-/** Context of `onFetchError`. */
+/** Context of `onCommentFetchError`. */
 export type CommentFetchErrorCtx = { reason: "error" | "limit"; rowIds: readonly string[]; error?: unknown };
 
 /** Context of `onOrphanedComments`: comments whose rows were deleted. They stay in the store. */
@@ -149,7 +149,7 @@ export type UseDataGridCommentsOptions = {
   /** Called once per refused or reverted write. Without it, the grid's `onError` receives a reverted save as `comments-save-failed`. */
   onCommentRejected?: ((ctx: CommentRejectedCtx) => void) | undefined;
   /** Broadcast seam: fires once per confirmed local write. It cannot refuse. */
-  onLocalChange?: ((change: CommentChange) => void) | undefined;
+  onCommentLocalChange?: ((change: CommentChange) => void) | undefined;
   /** Gate for creating a comment. Default: anyone. */
   canCreate?: ((ctx: CommentCreateGateCtx) => boolean | Promise<boolean>) | undefined;
   /** Gate for editing. Default: the author, or anyone when the comment has no author. */
@@ -161,7 +161,7 @@ export type UseDataGridCommentsOptions = {
   /** Loads the comments of the rendered rows. */
   fetchComments?: ((ctx: CommentFetchCtx) => Promise<readonly CellComment[]>) | undefined;
   /** Called for a failed fetch request or for records dropped for a bound. Without it, the grid's `onError` receives a failed request as `comments-load-failed`. */
-  onFetchError?: ((ctx: CommentFetchErrorCtx) => void) | undefined;
+  onCommentFetchError?: ((ctx: CommentFetchErrorCtx) => void) | undefined;
   /** Called when rows with comments are deleted. */
   onOrphanedComments?: ((ctx: OrphanedCommentsCtx) => void) | undefined;
   /** Default: `crypto.randomUUID` with a fallback outside secure contexts. */
