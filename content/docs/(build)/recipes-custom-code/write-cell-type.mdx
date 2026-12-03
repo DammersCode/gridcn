@@ -63,6 +63,7 @@ The sample does all six steps:
 "use client";
 
 import {
+  CELL_INPUT_CLASS,
   DataGrid,
   defineCellType,
   defineColumns,
@@ -122,7 +123,8 @@ function Editor(props: CellEditorProps<unknown, Value, Options>) {
   const { ref, ...bindings } = useCellEditor(props, {
     toDraft: (value) => (value === null ? "" : String(value)),
   });
-  return <Input ref={ref} {...bindings} className="h-full text-end" />;
+  const cls = `${CELL_INPUT_CLASS} text-end`;
+  return <Input ref={ref} {...bindings} className={cls} />;
 }
 
 export const moneyCellType = defineCellType("money", {
@@ -178,8 +180,8 @@ The Price column shows `€1,234.56` for the value `1234.56`. A paste of `$1,234
 
 ## Related
 
-- [Cell type model](/docs/concepts/cell-type-model): how the grid uses each member of a cell type.
+- [Cell type model](/docs/concepts/cell-type-model): how the grid uses each member.
 - [Cell type contract](/docs/contracts/cell-type-contract): every member, option, and editor rule.
-- [Built-in cell types](/docs/cell-types/built-cell-types): the types that ship with the grid.
-- [Custom cell type example](/docs/basic-examples/custom-cell-type-example): the currency type as a live demo.
-- [Plan a cell type](/docs/custom-code-path/plan-cell-type): choose the members before you write one.
+- [Built-in cell types](/docs/cell-types/built-cell-types): the types that ship.
+- [Custom cell type example](/docs/basic-examples/custom-cell-type-example): a live currency type.
+- [Plan a cell type](/docs/custom-code-path/plan-cell-type): choose the members first.

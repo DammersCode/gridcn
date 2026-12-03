@@ -19,6 +19,38 @@ const searchText = (value: string | null, options?: DateTimeOptions) => dateTime
 const display = (value: unknown, options?: DateTimeOptions) => dateTimeCellType.toDisplayText!(value as string, options);
 const types = { dateTime: dateTimeCellType } as unknown as Record<string, CellType>;
 
+describe("dateTime min and max", () => {
+  const range: DateTimeOptions = { timeZone: "Europe/Berlin", min: "2026-11-27 08:00", max: "2026-11-27 18:00" };
+
+  it("accepts text inside the range and at the bounds", () => {
+    expect(fromText("2026-11-27 08:00", range)).toBe("2026-11-27T07:00:00.000Z");
+    expect(fromText("2026-11-27 12:00", range)).toBe("2026-11-27T11:00:00.000Z");
+    expect(fromText("2026-11-27 18:00", range)).toBe("2026-11-27T17:00:00.000Z");
+  });
+
+  it("refuses text before min or after max", () => {
+    expect(() => fromText("2026-11-27 07:59", range)).toThrow();
+    expect(() => fromText("2026-11-27 18:01", range)).toThrow();
+  });
+
+  it("reads a date-only max as the whole day, as a date column does", () => {
+    const day: DateTimeOptions = { timeZone: "Europe/Berlin", max: "2026-12-31" };
+    expect(fromText("2026-12-31 10:00", day)).toBe("2026-12-31T09:00:00.000Z");
+    expect(fromText("2026-12-31 23:59", day)).toBe("2026-12-31T22:59:00.000Z");
+    expect(() => fromText("2027-01-01 00:00", day)).toThrow();
+  });
+
+  it("keeps the whole day for a date-only max in years 0050 and 9999", () => {
+    expect(fromText("0050-06-30 12:00", { max: "0050-06-30" })).toBe("0050-06-30T12:00:00.000Z");
+    expect(() => fromText("0050-07-01 00:00", { max: "0050-06-30" })).toThrow();
+    expect(fromText("9999-12-31 23:00", { max: "9999-12-31" })).toBe("9999-12-31T23:00:00.000Z");
+  });
+
+  it("ignores a bound that does not read", () => {
+    expect(fromText("2026-11-27 12:00", { ...range, min: "soon" })).toBe("2026-11-27T11:00:00.000Z");
+  });
+});
+
 describe("dateTime fromText", () => {
   it.each([
     ["2026-11-27T13:30:00Z", undefined, "2026-11-27T13:30:00.000Z"],

@@ -25,6 +25,7 @@ This type stores a rating from 0 to the `max` option, or `null`:
 "use client";
 
 import {
+  CELL_INPUT_CLASS,
   defineCellType,
   rejectText,
   useCellEditor,
@@ -59,7 +60,8 @@ function Editor(props: CellEditorProps<unknown, Value, Options>) {
     toDraft: (value) => (value === null ? "" : String(value)),
     toValue: (draft) => ratingCellType.fromText(draft, props.options),
   });
-  return <Input ref={ref} {...bindings} className="h-full text-end" />;
+  const cls = `${CELL_INPUT_CLASS} text-end`;
+  return <Input ref={ref} {...bindings} className={cls} />;
 }
 
 export const ratingCellType = defineCellType("rating", {

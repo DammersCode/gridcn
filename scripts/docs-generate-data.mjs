@@ -455,6 +455,8 @@ export const HOOK_GROUPS = [
       ["useCellEditor", "Gives a text editor its draft state and key bindings.", "/docs/contracts/cell-type-contract"],
       ["useCommitGuard", "Guards a one-shot commit against Enter then blur.", "/docs/contracts/cell-type-contract"],
       ["useSeedFocus", "Focuses an editor input with the caret at the end.", "/docs/contracts/cell-type-contract"],
+      ["useRejectDraft", "Shows a draft that the cell type refused.", "/docs/contracts/cell-type-contract"],
+      ["useCellTextInsets", "Measures the cell text, to place a popover editor over it.", "/docs/contracts/cell-type-contract"],
     ],
   },
   {

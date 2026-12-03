@@ -2,6 +2,7 @@
 
 exports[`lists the runtime names of the \`data-grid\` barrel so an addition is a visible diff 1`] = `
 [
+  "CELL_INPUT_CLASS",
   "CellSpan",
   "CompactSelection",
   "DEFAULT_KEYMAP",
@@ -46,6 +47,7 @@ exports[`lists the runtime names of the \`data-grid\` barrel so an addition is a
   "unique",
   "urlCellType",
   "useCellEditor",
+  "useCellTextInsets",
   "useCommitGuard",
   "useDataGridActions",
   "useDataGridActiveCell",
@@ -86,6 +88,7 @@ exports[`lists the runtime names of the \`data-grid\` barrel so an addition is a
   "useDataGridViewIndex",
   "useDataGridViewStale",
   "useDataGridVisibleColumns",
+  "useRejectDraft",
   "useSeedFocus",
   "useShortcutLabel",
   "viewIndex",
