@@ -19,6 +19,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -106,9 +107,10 @@ describe("a grouped server source after a save", () => {
     await waitFor(() => expect(t.slots()).toHaveLength(2));
     await t.openGroup("A");
     const before = t.server.calls.length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "city", value: "elsewhere" }], "edit"));
-    await waitFor(() => expect(t.saved).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(t.saved).toHaveLength(1);
     expect(t.server.calls.length).toBe(before);
     expect(t.hook().gridProps.data[1]?.city).toBe("elsewhere");
   });
@@ -145,9 +147,10 @@ describe("a grouped server source after a save", () => {
     await waitFor(() => expect(t.slots()).toHaveLength(2));
     await t.openGroup("A");
     const requests = t.server.calls.length;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "region", value: "B" }], "edit"));
-    await waitFor(() => expect(t.saved).toHaveLength(1));
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(t.saved).toHaveLength(1);
     expect(t.server.calls.length).toBe(requests);
   });
 });

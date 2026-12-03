@@ -11,9 +11,8 @@ import {
   type DataGridSyncProps,
 } from "../store";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
-const CI_FACTOR = ciFactor(2);
 
 type Row = { id: string; name: string };
 
@@ -199,7 +198,7 @@ describe("batch reorder cost at 100,000 rows", () => {
     const ms = performance.now() - start;
     expect(onDataChange).toHaveBeenCalledTimes(1);
     expect(onDataChange.mock.calls[0]![1].ops).toHaveLength(1000);
-    expect(ms).toBeLessThan(100 * CI_FACTOR);
+    expect(ms).toBeLessThan(budget({ floor: 25, cap: 100, k: 10, reference: plainLoopMs() }));
   });
 });
 

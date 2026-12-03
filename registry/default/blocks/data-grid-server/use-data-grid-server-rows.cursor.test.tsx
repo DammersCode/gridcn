@@ -123,7 +123,7 @@ describe("cursor pages, races", () => {
     act(() => hook.result.current.pager.onPageChange(1));
     await waitFor(() => expect(hook.result.current.loading).toBe(false));
     resolvers[2]?.();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await act(() => new Promise((resolve) => setImmediate(resolve)));
     expect(hook.result.current.gridProps.data).toEqual([{ id: "p1" }]);
   });
 

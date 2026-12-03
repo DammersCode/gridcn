@@ -768,10 +768,11 @@ describe("mouse-selection hardening matrix (regression: drag-select must never e
     });
     try {
       const origin = gridCells()[0]!;
-      const gridRect = document.querySelector<HTMLElement>('[role="grid"]')!.getBoundingClientRect();
+      const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+      const gridRect = grid.getBoundingClientRect();
       await origin.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 4242 }));
       document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 4242, clientX: gridRect.left + 20, clientY: gridRect.bottom - 2 }));
-      await new Promise((r) => setTimeout(r, 200));
+      await vi.waitFor(() => expect(grid.scrollTop).toBeGreaterThan(0));
       document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 4242 }));
 
       const handoff = captureTargets.at(-1)!;

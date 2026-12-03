@@ -26,7 +26,9 @@ function FilterProbe() {
   return null;
 }
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+const flush = async () => {
+  for (let pass = 0; pass < 10; pass++) await act(async () => {});
+};
 
 describe("DataGridFilterMenu when its drag code fails to load", () => {
   it("reports once for two menus, keeps the rows usable, and loads again on the next open", async () => {
@@ -40,7 +42,7 @@ describe("DataGridFilterMenu when its drag code fails to load", () => {
       </DataGridProvider>,
     );
     await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(1));
-    await settle();
+    await flush();
     expect(report).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getAllByRole("button", { name: "Filters" })[0]!);

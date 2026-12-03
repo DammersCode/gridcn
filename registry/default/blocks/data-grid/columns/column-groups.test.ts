@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createElement, type ReactNode } from "react";
 import type { ColumnGroupDef } from "../types";
 import { MAX_GROUP_DEPTH, buildColumnGroupModel, columnGroupModelsEqual, computeHeaderRows, groupPathOf, moveGroupBlock, moveWithinGroups, repairGroupOrder } from "./column-groups";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
-const CI_FACTOR = ciFactor(2);
 const ids = (...list: string[]) => list;
 const col = (id: string, pin?: "start" | "end") => ({ id, pin });
 
@@ -244,6 +243,6 @@ describe("computeHeaderRows", () => {
     for (let i = 0; i < 20; i++) computeHeaderRows(visible, model);
     const perCall = (performance.now() - start) / 20;
     expect(model!.depth).toBe(3);
-    expect(perCall).toBeLessThan(1 * CI_FACTOR);
+    expect(perCall).toBeLessThan(budget({ floor: 0.5, cap: 1, k: 0.15, reference: plainLoopMs() }));
   });
 });

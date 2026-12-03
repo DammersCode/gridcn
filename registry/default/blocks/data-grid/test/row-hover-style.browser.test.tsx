@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "../data-grid";
 import "@/app/global.css";
@@ -58,10 +58,12 @@ describe("row hover tint stays cheap while scrolling", () => {
   });
 });
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 const hoverAndSettle = async (target: Element) => {
   await userEvent.hover(target);
-  await wait(200);
+  await frames(4);
 };
 const rowAt = (grid: HTMLElement, index: number) => grid.querySelector<HTMLElement>(`[role="row"][data-grid-row-index="${index}"]`)!;
 const hoveredRows = (grid: HTMLElement) => [...grid.querySelectorAll<HTMLElement>("[data-hovered]")];
@@ -115,10 +117,11 @@ describe("row hover tint follows the pointer through an attribute", () => {
     const { x, y, width, height } = rowAt(grid, 2).getBoundingClientRect();
 
     setDescending(true);
-    await wait(100);
+    await vi.waitFor(() => {
+      expect(hoveredRows(grid)).toHaveLength(1);
+      expect(hoveredRows(grid)[0]).not.toBe(before);
+    });
     const after = hoveredRows(grid);
-    expect(after).toHaveLength(1);
-    expect(after[0]).not.toBe(before);
     expect(after[0]!.contains(document.elementFromPoint(x + width / 2, y + height / 2))).toBe(true);
   });
 
