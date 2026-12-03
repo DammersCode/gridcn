@@ -23,6 +23,7 @@ import { exportText } from "../cell-types/display-text";
 import { toSafeText } from "../cell-types/safe-text";
 import { resolveColumnValidate } from "../cell-types/capabilities";
 import { resolveColumnTexts } from "./resolve-texts";
+import { pasteTargetIds } from "./paste-target-ids";
 import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type ParsedCellText } from "../cell-types/safe-from-text";
 import { candidateRowIds, reresolveBulkWrites, snapshotBulkBatch, useBulkGeneration, type BulkGeneration } from "../validation/bulk-generation";
 import { dataIndexAt } from "../store/view-rows";
@@ -405,7 +406,7 @@ function applyParsedPaste(
   const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
-    gated = s.processPaste ? s.processPaste({ cells: tiled, target, signal: run.signal }) : tiled;
+    gated = s.processPaste ? s.processPaste({ cells: tiled, target, signal: run.signal, ...pasteTargetIds(s, target, tiled) }) : tiled;
   } catch (error) {
     run.cancel();
     reportCallbackError("processPaste threw, so the paste is cancelled:", error);

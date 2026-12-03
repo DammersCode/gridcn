@@ -103,6 +103,7 @@ describe("async formatCell", () => {
   it("makes buildCsv throw a TypeError that names exportGrid", () => {
     const options = { formatCell: () => Promise.resolve("x") } as never;
     expect(() => buildCsv(makeState(["a"]), options)).toThrow(/TypeError|exportGrid/);
+    expect(() => buildCsv(makeState(["a"]), options)).toThrow("use exportGrid, which awaits it");
     expect(() => buildCsv(makeState(["a"]), options)).toThrow(TypeError);
   });
 

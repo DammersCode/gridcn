@@ -10,6 +10,8 @@ import { buildDefaultLabels } from "./label-defaults";
 
 /** Toolbar add-on strings: quick-search, filter menu, columns menu. */
 export type DataGridToolbarLabels = {
+  /** Accessible name of the toolbar frame when it gets no `aria-label`. */
+  toolbarAriaLabel: string;
   searchPlaceholder: string;
   searchAriaLabel: string;
   searchPreviousMatch: string;
@@ -477,7 +479,7 @@ export type DataGridStatusBarLabels = {
   avg: string;
   min: string;
   max: string;
-  /** `title` while the walk stopped at the cell cap; `count` is the cap. */
+  /** The tooltip on the ≈ sign and the screen reader note while the walk stopped at the cell cap; `count` is the cap. */
   approximate: (count: number) => string;
   /** Item beside the selection stats; `count` is the number of hidden checked rows (`checkedRowsLifetime="across-filters"`). */
   hiddenChecked: (count: number) => string;
@@ -588,6 +590,10 @@ export type DataGridMultiSelectLabels = {
   selectedCount: (count: number) => string;
   /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. Autosize reserves the width of the column's own `moreCount`. */
   moreCount: (count: number) => string;
+  /** The last option while the search text matches no label or value and the column has `onCreateChoice`; receives the trimmed search text. */
+  create: (text: string) => string;
+  /** Read after Backspace on an empty search removes the last value; receives its label. */
+  removed: (label: string) => string;
 };
 
 /** Text of the `dateTime` editor. */

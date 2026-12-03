@@ -19,6 +19,8 @@ export const LLMS_TASKS: LlmsTask[] = [
   { intent: "Group rows by a column", slug: ["rows-pages-menus", "row-grouping"], label: "Row grouping" },
   { intent: "Pivot row values into columns", slug: ["rows-pages-menus", "pivot"], label: "Pivot" },
   { intent: "Add comments to cells", slug: ["rows-pages-menus", "add-comments"], label: "Add comments to cells" },
+  { intent: "Open tree levels or groups by default", slug: ["rows-pages-menus", "tree-data"], anchor: "open-rows", label: "Open rows by default" },
+  { intent: "Reach every row of a grid with millions of rows", slug: ["performance", "scroll-scaling"], label: "Scroll scaling" },
   { intent: "Find a callback or event", slug: ["cheatsheets-messages", "events-z"], label: "Events A to Z" },
 ];
 

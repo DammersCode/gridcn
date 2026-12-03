@@ -67,15 +67,53 @@ Press <kbd>Enter</kbd>, <kbd>F2</kbd>, or <kbd>Space</kbd>, or double-click the 
 
 | Key | Action |
 | --- | --- |
-| Type | Show the choices whose label holds the text, and highlight the first one. |
+| Type | Show the choices whose label holds the text or whose value is the text. Highlight the exact match, or else the first one. |
 | <kbd>ArrowDown</kbd>, <kbd>ArrowUp</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move the highlight. |
 | <kbd>Enter</kbd> on a highlighted choice | Check or uncheck the choice. Then clear the search and the highlight. |
 | <kbd>Enter</kbd> with no highlight | Save the list and move down one row. |
+| <kbd>Backspace</kbd> in an empty search box | Uncheck the last value. A live region reads "Removed" and its label. |
 | <kbd>Tab</kbd>, <kbd>Shift+Tab</kbd> | Save the list. The focus returns to the cell. |
 | <kbd>Escape</kbd> | Close the editor and keep the old list. |
 | <kbd>Delete</kbd> (cell not in edit) | Clear the cell. |
 
-A click on a choice checks or unchecks it, and the editor stays open. A click outside the editor saves the list. During an IME composition, <kbd>Enter</kbd> and <kbd>Escape</kbd> act on the composition, not on the cell. A list that did not change writes nothing.
+A click on a choice checks or unchecks it, and the editor stays open. A click outside the editor saves the list. During an IME composition, <kbd>Enter</kbd>, <kbd>Escape</kbd>, and <kbd>Backspace</kbd> act on the composition, not on the cell. The editor adds or removes only the values that you change, and the other values keep their stored order. A list that did not change writes nothing.
+
+### Create a choice [#create]
+
+With `onCreateChoice`, search text that matches no label or value adds a "Create" option at the end of the list. <kbd>Enter</kbd> or a click calls your function. Return the new choice, or `null`. The editor checks the choice. Add it to `choices`, which your app owns:
+
+```tsx
+import { useMemo, useState } from "react";
+import { defineColumns } from "@/components/data-grid/data-grid";
+import type { MultiSelectChoice } from "@/components/data-grid-multi-select/data-grid-multi-select";
+
+type Ticket = { labels: string[] };
+
+function useTicketColumns() {
+  const [choices, setChoices] = useState<MultiSelectChoice[]>(["Bug"]);
+  return useMemo(
+    () =>
+      defineColumns<Ticket>()([
+        {
+          id: "labels",
+          header: "Labels",
+          accessorKey: "labels",
+          type: "multiSelect",
+          options: {
+            choices,
+            onCreateChoice: ({ text }) => {
+              setChoices((current) => [...current, text]);
+              return text;
+            },
+          },
+        },
+      ]),
+    [choices],
+  );
+}
+```
+
+A promise marks the search box busy, and `signal` aborts when the editor closes. Paste, fill, and import never create a choice.
 
 ## Options
 
@@ -85,7 +123,8 @@ A click on a choice checks or unchecks it, and the editor stays open. A click ou
 | --- | --- | --- |
 | `choices` | The choices, as strings or `{ value, label, color }` objects. | required |
 | `maxChips` | Most chips, also in a wide column. | 20 (the most a cell renders) |
-| `labels` | Text for `search`, `noResults`, `selectedCount`, and `moreCount`. | English |
+| `labels` | Text for `search`, `noResults`, `selectedCount`, `moreCount`, `create`, and `removed`. | English |
+| `onCreateChoice` | Creates a choice from the search text. | none |
 
 [Multi-select options](/docs/add-options/cell-types/multi-select-options) lists every option and the label defaults.
 
@@ -116,8 +155,9 @@ Local data, client pagination, and controlled `filterState` and `sortState` work
 ## Types [#types]
 
 - `MultiSelectValue` is `readonly string[]`.
-- `MultiSelectOptions` holds `choices`, `maxChips`, and `labels`.
-- `MultiSelectLabels` holds the strings of the editor and the `+N` indicator: `search`, `noResults`, `selectedCount`, and `moreCount`.
+- `MultiSelectOptions` holds `choices`, `maxChips`, `labels`, and `onCreateChoice`.
+- `MultiSelectChoice` is one entry of `choices`. `MultiSelectCreateContext` is what `onCreateChoice` receives.
+- `MultiSelectLabels` holds the strings of the editor and the `+N` indicator: `search`, `noResults`, `selectedCount`, `moreCount`, `create`, and `removed`.
 
 Type the column with `defineColumns`. `accessorKey` takes a `MultiSelectValue` field, and `options` takes `MultiSelectOptions`.
 

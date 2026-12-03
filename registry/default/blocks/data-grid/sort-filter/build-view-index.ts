@@ -1,7 +1,7 @@
 import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../types";
 import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
-import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type ScopedFilterMatcherOptions } from "./matches-filter";
+import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type FilterMatcherOptions, type ScopedFilterMatcherOptions } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -109,6 +109,31 @@ export function makeFilterNodeTest(accessor: CellAccessor, node: FilterNode): (r
   if (tests.length === 0) return () => true;
   const match = tests.length === 1 ? tests[0]! : node.join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
   return node.not === true ? (row) => !match(row) : match;
+}
+
+/** What {@link createFilterTreeMatcher} reads: the cell text of a row, and the matcher options of a column. */
+export type FilterTreeMatcherOptions<T> = {
+  getText: (row: T, columnId: string) => string;
+  optionsOf?: ((columnId: string) => FilterMatcherOptions | undefined) | undefined;
+};
+
+/**
+ * One test over a whole `FilterNode[]` tree for rows you hold, built through {@link makeFilterNodeTest}.
+ * The roots combine with `"and"`; a top-level `filterJoin: "or"` must be passed as one `{ join: "or", filters }` group.
+ */
+export function createFilterTreeMatcher<T>(filters: readonly FilterNode[], { getText, optionsOf }: FilterTreeMatcherOptions<T>): (row: T) => boolean {
+  let current: T;
+  const accessor: CellAccessor = {
+    getText: (_, columnId) => getText(current, columnId),
+    filterCompare: (columnId) => optionsOf?.(columnId)?.compare,
+    customFilterMatch: (columnId) => optionsOf?.(columnId)?.custom,
+    filterMatchCase: (columnId) => optionsOf?.(columnId)?.matchCase === true,
+  };
+  const test = makeFilterNodeTest(accessor, { join: "and", filters: filters as FilterNode[] });
+  return (row) => {
+    current = row;
+    return test(0);
+  };
 }
 
 /** The accessor's quick-search reader: `getSearchText` when present, else `getText`. */

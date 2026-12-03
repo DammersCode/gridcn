@@ -162,21 +162,23 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="normalizetext-usedatagridcomments" />`normalizeText` | Applied to local text before the bounds are checked. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="onchange-datagridaggregatereporter" />`onChange` | Called with the aggregated row whenever it changes, feed it into a `useState` that becomes a pinned band's `topRows`/`bottomRows` entry. | `DataGridAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#datagridaggregatereporterprops) |
 | <span id="onchange-datagridserveraggregatereporter" />`onChange` | Called with the aggregated row whenever it changes, feed it into a `useState` that becomes a pinned band's `topRows`/`bottomRows` entry. | `DataGridServerAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridserveraggregateoptions) |
+| <span id="oncommentfetcherror-usedatagridcomments" />`onCommentFetchError` | Called for a failed fetch request or for records dropped for a bound. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| <span id="oncommentlocalchange-usedatagridcomments" />`onCommentLocalChange` | Broadcast seam: fires once per confirmed local write. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="oncommentrejected-usedatagridcomments" />`onCommentRejected` | Called once per refused or reverted write. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="oncommentsave-usedatagridcomments" />`onCommentSave` | Saves one write. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="oncommentschange-usedatagridcomments" />`onCommentsChange` | State channel: one call per store write, `next` holds confirmed records only. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| <span id="oncreatechoice-multiselect-cell-type" />`onCreateChoice` | Creates a choice from search text that matches no label or value. | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/cell-types/multi-select-options#multiselectoptions) |
 | <span id="ondatachange-usedatagridserverrows" />`onDataChange` | Fires after the hook keeps an edit, insert, delete, or revert. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="onerror-datagridexportbutton" />`onError` | Receives the rejection when an export fails. | `DataGridExportButton` | [Export options](/docs/add-options/import-export/export-options) |
+| <span id="onerror-datagridprintbutton" />`onError` | Receives the rejection when a print fails. | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | <span id="onerror-serveraggregaterow" />`onError` | Called once per failed request. | `serverAggregateRow` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#serveraggregaterow) |
 | <span id="onerror-usedatagridserveraggregate" />`onError` | Called once per failed request. | `useDataGridServerAggregate`, `DataGridServerAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridserveraggregateoptions) |
 | <span id="onerror-usedatagridserverrows" />`onError` | Fires after a request fails. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="onerror-usedatagridviews" />`onError` | Called with a load or save failure. | `useDataGridViews`, `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
 | <span id="onexcessrects-usedatagridpresence" />`onExcessRects` | Fires when a range highlight has more rectangles than the cap, with the number kept and the total. | `useDataGridPresence` | [Presence options](/docs/add-options/server/presence-options) |
-| <span id="onfetcherror-usedatagridcomments" />`onFetchError` | Called for a failed fetch request or for records dropped for a bound. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="onimport-datagridimportbutton" />`onImport` | Called with the fully-built rows on confirm. The consumer decides how to merge. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | <span id="onimporterror-datagridimportbutton" />`onImportError` | Called once when `onImport` rejects, with the rejection. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | <span id="onloaded-usedatagridserverrows" />`onLoaded` | Fires after the rows of a request land, with the range they cover. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
-| <span id="onlocalchange-usedatagridcomments" />`onLocalChange` | Broadcast seam: fires once per confirmed local write. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="only-planreplace" />`only` | Limits the plan to one cell. | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | <span id="onopenchange-datagridimportdialog" />`onOpenChange` | Fires with the new open state when the dialog opens or closes. | `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | <span id="onopenchange-datagridkeybindingsdialog" />`onOpenChange` | Fires with the new open state after the dialog opens or closes. | `DataGridKeybindingsDialog` | [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options) |
@@ -286,6 +288,7 @@ Options of the sort, filter, search, saved views, and URL add-ons.
 | `allColumns` | `DataGridSortList`, `DataGridFilterMenu` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options#allcolumns) |
 | `debounceMs`, `placeholder`, `className` | `DataGridSearch` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridsearch) |
 | `className` | `DataGridFilterMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options) |
+| aria-label | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
 | `className`, `children` | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
 | `className` | `DataGridColumnsMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridcolumnsmenu) |
 | `className` | `DataGridSortList` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options) |
@@ -314,7 +317,7 @@ Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` colum
 | Options | Used by | Page |
 | --- | --- | --- |
 | `fetchOptions`, `debounceMs`, `minQueryLength`, `maxResults`, `unresolvedPaste`, `labels`, `resolveLabels`, `labelCacheKey` | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
-| `choices`, `maxChips`, `labels` | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/cell-types/multi-select-options#multiselectoptions) |
+| `choices`, `maxChips`, `labels`, `onCreateChoice` | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/cell-types/multi-select-options#multiselectoptions) |
 | `timeZone`, `displayFormat`, `locale`, `labels` | `dateTime` (cell type) | [Date-time options](/docs/add-options/cell-types/date-time-options#datetimeoptions) |
 
 ### Import, export, and print
@@ -328,7 +331,7 @@ Options of the file add-ons.
 | `columns`, `formatCell`, `output`, `headers` | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#shape-output) |
 | `source`, `maxBytes`, `signal`, `onProgress` | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
 | `scope`, `title`, `includeHeaders`, `orientation`, `maxRows`, `paperSize`, `direction`, `source`, `headers`, `css`, `signal` | `printGrid` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
-| `options`, `className` | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
+| `options`, `onError`, `className` | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | `className` | `DataGridImportButton` | [Import options](/docs/add-options/import-export/import-options) |
 | `open`, `onOpenChange`, `className` | `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | `csvDelimiter`, `sheetName`, `csvEncoding`, `signal`, `valueMode` | `parseImportFile` | [Import options](/docs/add-options/import-export/import-options#parseimportfile) |
@@ -379,8 +382,8 @@ Options of the server rows, presence, and comments add-ons.
 | `page`, `defaultPage`, `pageSize`, `defaultPageSize`, `pageSizeOptions`, `onPageChange`, `onPageSizeChange`, `prefetchNextPage` | `useDataGridServerRows` (pages mode) | [Server rows options](/docs/add-options/server/server-rows-options#server-mode) |
 | `source`, `blockSize`, `overscan`, `loadDelayMs`, `maxConcurrentFetches`, `maxLoadedRows`, `plugins`, `onRenderedRowsChange` | `useDataGridServerRows` (scroll mode) | [Server rows options](/docs/add-options/server/server-rows-options#usedatagridserverrowsscrolloptions) |
 | `maxRects`, `onExcessRects` | `useDataGridPresence` | [Presence options](/docs/add-options/server/presence-options) |
-| `currentUser`, `comments`, `defaultComments`, `onCommentsChange`, `onCommentSave`, `onCommentRejected`, `onLocalChange`, `canCreate`, `canEdit`, `canDelete`, `canResolve` | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
-| `fetchComments`, `onFetchError`, `onOrphanedComments`, `createId`, `normalizeText`, `maxTextLength`, `maxCommentsPerCell`, `maxComments`, `maxCachedRows`, `allowWhenReadOnly`, `readOnly`, `enableResolve`, `enableEdit`, `enableDelete`, `hideResolved`, `labels`, `className` | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| `currentUser`, `comments`, `defaultComments`, `onCommentsChange`, `onCommentSave`, `onCommentRejected`, `onCommentLocalChange`, `canCreate`, `canEdit`, `canDelete`, `canResolve` | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| `fetchComments`, `onCommentFetchError`, `onOrphanedComments`, `createId`, `normalizeText`, `maxTextLength`, `maxCommentsPerCell`, `maxComments`, `maxCachedRows`, `allowWhenReadOnly`, `readOnly`, `enableResolve`, `enableEdit`, `enableDelete`, `hideResolved`, `labels`, `className` | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 
 ## Related
 

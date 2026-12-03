@@ -10,7 +10,9 @@ import {
   sqlCapabilities,
 } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 
-type Fragment = RawBuilder<unknown>;
+/** The `where` and `order` fragment type of the Kysely adapter, for `ApplyChange<KyselyFragment, Session>`. */
+export type KyselyFragment = RawBuilder<unknown>;
+type Fragment = KyselyFragment;
 type Rows = Record<string, unknown>[];
 
 /** The options of `createKyselyGridQuery`. */

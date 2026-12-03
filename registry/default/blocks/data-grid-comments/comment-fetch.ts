@@ -26,7 +26,7 @@ export type FetchDeps = {
   isDisposed(): boolean;
   warn(key: string, message: string): void;
   callSafely(fn: () => void): void;
-  /** Sends a failed fetch without `onFetchError` to the grid's `onError`. */
+  /** Sends a failed fetch without `onCommentFetchError` to the grid's `onError`. */
   reportFetchError(rowIds: readonly string[], error: unknown): void;
 };
 
@@ -129,7 +129,7 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
     }
     const result = dispatch({ type: "fetchAnswer", requestId, records, rawIds, now: now() });
     if (result.limited) {
-      const handler = optionsOf().onFetchError;
+      const handler = optionsOf().onCommentFetchError;
       if (handler) callSafely(() => handler({ reason: "limit", rowIds }));
     }
     evictIfNeeded();
@@ -159,7 +159,7 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       dispatch({ type: "fetchFail", requestId });
       noteFailure(rowIds, reason);
       store.bumpContent();
-      const handler = optionsOf().onFetchError;
+      const handler = optionsOf().onCommentFetchError;
       if (handler) callSafely(() => handler({ reason, rowIds, error }));
       else deps.reportFetchError(rowIds, error);
       if (!isDisposed()) {

@@ -53,4 +53,11 @@ describe("custom filter operators in the view", () => {
     expect(view).toEqual([0, 1, 2]);
     vi.restoreAllMocks();
   });
+  it("passes the column options to the operator matcher", () => {
+    const seen: unknown[] = [];
+    const match = (_text: string, _filter: unknown, options?: unknown) => (seen.push(options), true);
+    const cols: ColumnDef<Row, unknown>[] = [{ id: "city", header: "City", accessorKey: "city", options: { region: "eu" }, filter: { operators: [{ id: "inRegion", label: "in region", match }] } }];
+    viewOf([{ columnId: "city", operator: "inRegion", value: "eu" }], { cols });
+    expect(seen[0]).toEqual({ region: "eu" });
+  });
 });

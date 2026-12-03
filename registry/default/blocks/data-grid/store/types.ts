@@ -149,11 +149,11 @@ export type DataGridSyncProps<TData = unknown> = {
   processCellFromClipboard?: ((text: string, ctx: ClipboardPasteCtx<TData>) => NonNullable<unknown> | null | undefined | Promise<unknown>) | undefined;
   /**
    * Runs on the parsed paste grid before it's applied; returning `false` (or a promise of `false`)
-   * vetoes the paste entirely. A second paste aborts a pending one with the reason `"superseded"`. A throw or a rejection cancels the
+   * vetoes the paste entirely. `columnIds` and `rowIds` name the columns and the view rows the block covers from `target`, in order; both stop where the grid ends, `rowIds` also at a row that is not loaded, and a group row shows its group id. A second paste aborts a pending one with the reason `"superseded"`. A throw or a rejection cancels the
    * paste. The cell cap applies to the settled grid. `signal` aborts when the grid goes read-only,
    * an edit starts, `gateTimeoutMs` runs out, or the grid unmounts; an aborted result is dropped.
    */
-  processPaste?: ((ctx: { cells: string[][]; target: ViewCoord; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined;
+  processPaste?: ((ctx: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined;
   /**
    * Prefixes formula-like copied cells (leading `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF; plain numbers
    * exempt) with `'` in the clipboard text and HTML, for Ctrl+C/Ctrl+X and the context menu's

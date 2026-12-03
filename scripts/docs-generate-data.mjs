@@ -31,7 +31,7 @@ export const FINDER = [
   {
     id: "select-copy-undo",
     title: "Select, copy, and undo",
-    pages: [["/docs/clipboard-undo/clipboard", "Copy and paste cells, and change how they convert"], ["/docs/clipboard-undo/fill-handle", "Fill cells by dragging"], ["/docs/clipboard-undo/undo-redo", "Undo and redo edits"], ["/docs/selection-shortcuts/status-bar", "Show totals of the selected cells"], ["/docs/selection-shortcuts/checked-rows", "Check rows and run a bulk action on them"], ["/docs/rows-live-data/select-server-rows", "Select every row of a server result"], ["/docs/selection-shortcuts/keyboard-navigation", "Move around the grid with the keyboard"]],
+    pages: [["/docs/clipboard-undo/clipboard", "Copy and paste cells, and change how they convert"], ["/docs/clipboard-undo/fill-handle", "Fill cells by dragging"], ["/docs/clipboard-undo/undo-redo", "Undo and redo edits"], ["/docs/selection-shortcuts/status-bar", "Show totals of the selected cells"], ["/docs/selection-shortcuts/checked-rows", "Check rows and run a bulk action on them"], ["/docs/selection-shortcuts/keyboard-navigation", "Move around the grid with the keyboard"]],
   },
   {
     id: "columns-rows",
@@ -41,7 +41,7 @@ export const FINDER = [
   {
     id: "import-export-style",
     title: "Files, style, accessibility, and speed",
-    pages: [["/docs/import-export/import", "Import a file into the grid"], ["/docs/import-export/export", "Export or print the grid"], ["/docs/theme-style-language/colors-radius", "Colors, dark mode, and radius"], ["/docs/theme-style-language/density-small-screens", "Change row height or fit a phone screen"], ["/docs/theme-style-language/labels-i18n", "Translate the text the grid shows"], ["/docs/theme-style-language/style-overrides", "Color cells, align columns, mark changed rows"], ["/docs/accessibility/screen-reader-support", "Make the grid accessible"], ["/docs/performance/performance-guidance", "Keep a grid with many rows fast"]],
+    pages: [["/docs/import-export/import", "Import a file into the grid"], ["/docs/import-export/export", "Export or print the grid"], ["/docs/theme-style-language/colors-radius", "Colors, dark mode, and radius"], ["/docs/theme-style-language/density-small-screens", "Change row height or fit a phone screen"], ["/docs/theme-style-language/labels-i18n", "Translate the text the grid shows"], ["/docs/theme-style-language/style-overrides", "Color cells, align columns, mark changed rows"], ["/docs/accessibility/screen-reader-support", "Make the grid accessible"], ["/docs/performance/performance-guidance", "Keep a grid with many rows fast"], ["/docs/performance/scroll-scaling", "Reach every row of a grid with millions of rows"]],
   },
 ];
 
@@ -512,6 +512,7 @@ export const OPTION_GROUPS = [
       { names: ["allColumns"], owners: ["DataGridSortList","DataGridFilterMenu"], page: "/docs/add-options/sort-filter-search/sort-list-options#allcolumns" },
       { names: ["debounceMs","placeholder","className"], owners: ["DataGridSearch"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridsearch" },
       { names: ["className"], owners: ["DataGridFilterMenu"], page: "/docs/add-options/sort-filter-search/toolbar-options" },
+      { names: ["aria-label"], owners: ["DataGridToolbar"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar" },
       { names: ["className","children"], owners: ["DataGridToolbar"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar" },
       { names: ["className"], owners: ["DataGridColumnsMenu"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridcolumnsmenu" },
       { names: ["className"], owners: ["DataGridSortList"], page: "/docs/add-options/sort-filter-search/sort-list-options" },
@@ -540,7 +541,7 @@ export const OPTION_GROUPS = [
     intro: "Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` column takes them in its `options` field.",
     rows: [
       { names: ["fetchOptions","debounceMs","minQueryLength","maxResults","unresolvedPaste","labels","resolveLabels","labelCacheKey"], owners: ["lookup cell type"], page: "/docs/add-options/cell-types/lookup-options#lookupoptions" },
-      { names: ["choices","maxChips","labels"], owners: ["multiSelect cell type"], page: "/docs/add-options/cell-types/multi-select-options#multiselectoptions" },
+      { names: ["choices","maxChips","labels","onCreateChoice"], owners: ["multiSelect cell type"], page: "/docs/add-options/cell-types/multi-select-options#multiselectoptions" },
       { names: ["timeZone","displayFormat","locale","labels"], owners: ["dateTime cell type"], page: "/docs/add-options/cell-types/date-time-options#datetimeoptions" },
     ],
   },
@@ -553,7 +554,7 @@ export const OPTION_GROUPS = [
       { names: ["columns","formatCell","output","headers"], owners: ["exportGrid"], page: "/docs/add-options/import-export/export-options#shape-output" },
       { names: ["source","maxBytes","signal","onProgress"], owners: ["exportGrid"], page: "/docs/add-options/import-export/export-options#exportgridoptions" },
       { names: ["scope","title","includeHeaders","orientation","maxRows","paperSize","direction","source","headers","css","signal"], owners: ["printGrid"], page: "/docs/add-options/import-export/export-options#printgridoptions" },
-      { names: ["options","className"], owners: ["DataGridPrintButton"], page: "/docs/add-options/import-export/export-options#printgridoptions" },
+      { names: ["options","onError","className"], owners: ["DataGridPrintButton"], page: "/docs/add-options/import-export/export-options#printgridoptions" },
       { names: ["className"], owners: ["DataGridImportButton"], page: "/docs/add-options/import-export/import-options" },
       { names: ["open","onOpenChange","className"], owners: ["DataGridImportDialog"], page: "/docs/add-options/import-export/import-options#datagridimportdialogprops" },
       { names: ["csvDelimiter","sheetName","csvEncoding","signal","valueMode"], owners: ["parseImportFile"], page: "/docs/add-options/import-export/import-options#parseimportfile" },
@@ -600,8 +601,8 @@ export const OPTION_GROUPS = [
       { names: ["page","defaultPage","pageSize","defaultPageSize","pageSizeOptions","onPageChange","onPageSizeChange","prefetchNextPage"], owners: ["useDataGridServerRows pages mode"], page: "/docs/add-options/server/server-rows-options#server-mode" },
       { names: ["source","blockSize","overscan","loadDelayMs","maxConcurrentFetches","maxLoadedRows","plugins","onRenderedRowsChange"], owners: ["useDataGridServerRows scroll mode"], page: "/docs/add-options/server/server-rows-options#usedatagridserverrowsscrolloptions" },
       { names: ["maxRects","onExcessRects"], owners: ["useDataGridPresence"], page: "/docs/add-options/server/presence-options" },
-      { names: ["currentUser","comments","defaultComments","onCommentsChange","onCommentSave","onCommentRejected","onLocalChange","canCreate","canEdit","canDelete","canResolve"], owners: ["useDataGridComments"], page: "/docs/add-options/server/comments-options" },
-      { names: ["fetchComments","onFetchError","onOrphanedComments","createId","normalizeText","maxTextLength","maxCommentsPerCell","maxComments","maxCachedRows","allowWhenReadOnly","readOnly","enableResolve","enableEdit","enableDelete","hideResolved","labels","className"], owners: ["useDataGridComments"], page: "/docs/add-options/server/comments-options" },
+      { names: ["currentUser","comments","defaultComments","onCommentsChange","onCommentSave","onCommentRejected","onCommentLocalChange","canCreate","canEdit","canDelete","canResolve"], owners: ["useDataGridComments"], page: "/docs/add-options/server/comments-options" },
+      { names: ["fetchComments","onCommentFetchError","onOrphanedComments","createId","normalizeText","maxTextLength","maxCommentsPerCell","maxComments","maxCachedRows","allowWhenReadOnly","readOnly","enableResolve","enableEdit","enableDelete","hideResolved","labels","className"], owners: ["useDataGridComments"], page: "/docs/add-options/server/comments-options" },
     ],
   },
 ];
@@ -666,6 +667,7 @@ export const OPTION_PURPOSE = {
   "useDataGridComments.maxCommentsPerCell": "Most comments on one cell. Default 50. Ceiling 500.",
   "useDataGridComments.maxTextLength": "Most characters in one comment. Default 2,000. Ceiling 20,000.",
   "useDataGridServerRows.enableHold": "Keeps the old rows on screen until the answers land. `false` never starts the hold, and the grid behaves as in 2.0.",
+  "DataGridToolbar.aria-label": "Names the toolbar group; defaults to `labels.toolbar.toolbarAriaLabel`.",
   "DataGridToolbar.className": "Adds a class name to the toolbar bar.",
   "DataGridSearch.className": "Adds a class name to the search box wrapper.",
   "DataGridFilterMenu.className": "Adds a class name to the trigger button.",
@@ -675,6 +677,7 @@ export const OPTION_PURPOSE = {
   "buildImportedRows.processCellFromText": "Parses one cell in place of `cellType.fromText`. Can return a promise, which makes the build asynchronous.",
   "DataGridToolbar.children": "Renders the toolbar controls inside the bar.",
   "DataGridSortList.className": "Adds a class name to the sort list.",
+  "DataGridPrintButton.onError": "Receives the rejection when a print fails.",
   "DataGridPrintButton.className": "Adds a class name to the print button.",
   "DataGridImportDialog.open": "Shows the dialog when `true`.",
   "DataGridImportDialog.onOpenChange": "Fires with the new open state when the dialog opens or closes.",
@@ -703,6 +706,7 @@ export const OPTION_PURPOSE = {
   "multiSelect cell type.choices": "Sets the choices of the column, as strings or `{ value, label, color }` objects.",
   "multiSelect cell type.maxChips": "Sets the most chips that a cell shows. Without it, the cell shows each chip that fits whole, up to 20, then `+N`.",
   "multiSelect cell type.labels": "Overrides the text of the editor and the `+N` text of the cell.",
+  "multiSelect cell type.onCreateChoice": "Creates a choice from search text that matches no label or value.",
   "dateTime cell type.timeZone": "Sets the IANA zone or fixed offset that the cell shows and reads wall time in. Default `\"UTC\"`.",
   "dateTime cell type.displayFormat": "Sets the `Intl.DateTimeFormatOptions` of the shown value. Default `{ dateStyle: \"medium\", timeStyle: \"short\" }`.",
   "dateTime cell type.locale": "Sets the language of `displayFormat` and of the header filter days. Default: the grid `locale`.",

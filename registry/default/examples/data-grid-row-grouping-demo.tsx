@@ -33,6 +33,9 @@ function GroupControls(): ReactNode {
       <Button size="sm" variant="outline" onClick={() => actions.collapseAll()}>
         Collapse all
       </Button>
+      <Button size="sm" variant="outline" onClick={() => actions.expandToDepth(1)}>
+        Open to level 1
+      </Button>
       <Button size="sm" variant="outline" onClick={() => actions.setGroupBy(["region", "dealership"])}>
         Group by region, then dealership
       </Button>

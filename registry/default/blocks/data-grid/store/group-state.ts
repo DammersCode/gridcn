@@ -1,6 +1,7 @@
 import { toSafeText } from "../cell-types/safe-text";
 import type { ExpandedRule, ExpandedState, GroupKey, GroupPathSegment } from "../group-types";
 import type { AnyColumnDef } from "./types";
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export const GROUP_ID_PREFIX = "__group:";
 /** The most `groupBy` levels that the grid applies. */

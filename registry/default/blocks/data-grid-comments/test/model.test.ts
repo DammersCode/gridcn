@@ -78,7 +78,7 @@ async function runScenario(seed: number, scenario: Scenario): Promise<string | n
           const failure = scenario.throws && random() < 0.15 ? (random() < 0.5 ? "before" : "after") : "none";
           jobs.push({ client: index, change: ctx.change, resolve, reject, state: "queued", failure });
         }),
-      onLocalChange: (change: CommentChange) => {
+      onCommentLocalChange: (change: CommentChange) => {
         if (random() < 0.5) for (const peer of clients) if (peer !== client) peer.inbox.push(change);
       },
       onCommentsChange: (next: readonly CellComment[]) => {

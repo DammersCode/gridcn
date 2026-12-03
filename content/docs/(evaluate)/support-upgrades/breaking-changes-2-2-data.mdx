@@ -6,7 +6,7 @@ type: reference
 aliases: ["2.2 data breaking changes", "2.2 error handling changes"]
 ---
 
-Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2) lists the changes to the plugin SDK, keys, views, and column widths.
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2) lists the rest.
 
 ## Import [#import]
 
@@ -54,7 +54,7 @@ A direct write waits for an async Standard Schema. A promise where the grid need
 
 ## Errors in your code [#app-errors]
 
-A throw or a rejection in a function of your app reaches `reportError`, and the grid goes on:
+A throw or a rejection in your app reaches `reportError`. A bad query limit throws:
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
@@ -62,6 +62,7 @@ A throw or a rejection in a function of your app reaches `reportError`, and the 
 | <span id="gate-throw-cancels" />A synchronous throw of `processPaste`, `processFill`, `onBeforeEditStart`, `createRow`, `duplicateRow`, or `mapColumn` | Leaves the event handler or the API call. `mapColumn` fails the file load. | Acts like a rejection and goes to `reportError`. Row actions return `"gate-threw"`. `mapColumn` falls back to the built-in match. | Catch it inside the function. |
 | <span id="command-run-isolated" />A throw or a rejection in the `run` of a command | Leaves `api.runShortcut(action)` and the key handler | Goes to `reportError`. `runShortcut` returns normally. | Catch the error inside `run`. |
 | <span id="cell-render-errors" />A throw of `renderCell`, `Cell`, `Editor`, `accessorFn`, `renderMarker`, `renderGroupLabel`, a class hook, or `readOnly` | Reaches the app's error boundary, which unmounts the grid and its uncontrolled data. A `readOnly` throw ends a paste or fill. | The cell shows `labels.grid.cellRenderError` or its built-in content. An `Editor` throw ends the edit. A `readOnly` throw makes the cell read-only for every write. In a sort, filter, search, or group, an `accessorFn` throw reads as empty, and a filter fails its row. The first throw goes to `reportError`. On the server, a render throw goes to React as in 2.1. | Catch the error in the function. To send render throws to your boundary, pass `enableCellErrorBoundary={false}`. |
+| <span id="query-limits-invalid" />A query-layer `limits` entry that is `NaN`, negative, or `maxPageSize: 0` | The default | A throw | Pass a number. |
 
 ## Related
 

@@ -1,20 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { toSafeText } from "./safe-text";
 import { UnparseableTextError } from "./safe-from-text";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "../types";
+import { lazyPart } from "./lazy-part";
 import { CellSpan } from "./cell-span";
 import { ChoiceChip } from "./choice-chip";
 import { SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
-import { useCommitGuard } from "../interaction/use-commit-guard";
-import { columnLabelText } from "../columns/column-format-helpers";
 import { defaultCompareText } from "../sort-filter/default-compare-text";
 import { sortCollator } from "../sort-filter/sort-collator";
 
@@ -127,73 +119,40 @@ function selectChips(value: unknown, options: GridCellTypes["select"]["options"]
   return choice?.color ? { labels: [choice.label] } : null;
 }
 
-const OPEN_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
+// the select popup loads on the first select edit, not with every grid
+const useSelectEditor = lazyPart(() => import("./select-editor"), "the select editor failed to load:");
 
-/** Opens on mount; picking an option commits immediately (no separate confirm step). */
-function SelectEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount }: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
-  const [open, setOpen] = useState(true);
-  const committed = useCommitGuard();
-  const cancelled = useCommitGuard();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
+/** Opens on mount once loaded; until then the cell shows its label, and Escape or focus leaving the cell ends the edit, as a failed load does. */
+function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
+  const Editor = useSelectEditor();
+  const { cancel } = props;
+  const labelRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
-
-  // A pick closes the list and the grid focuses the cell, so while the edit waits on a validation or holds a rejected pick, this editor reads the cell's keys.
-  useEffect(() => {
-    const cell = open ? null : triggerRef.current?.closest<HTMLElement>('[role="gridcell"]');
+    if (Editor === false) return cancel();
+    const cell = Editor ? null : labelRef.current?.closest<HTMLElement>('[role="gridcell"]');
     if (!cell) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isComposingKey(event)) return;
-      if (event.key === "Escape") {
-        if (!(pending ? cancelled : committed).tryCommit()) return;
-        // the grid must not read a plain Escape as its cancel of the selection; a chord stays for an editing-scoped command
-        if (!event.ctrlKey && !event.metaKey && !event.altKey) event.stopPropagation();
-        cancel();
-      } else if (!pending && OPEN_KEYS.has(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        // the key goes on to the grid, which runs an editing-scoped command bound to it
-        event.preventDefault();
-        setOpen(true);
-      }
+      if (event.key !== "Escape" || isComposingKey(event)) return;
+      // the grid must not read a plain Escape as its cancel of the selection, as in the loaded editor
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) event.stopPropagation();
+      cancel();
+    };
+    // the loaded editor is modal, so a press on another cell or a Tab out ends the edit before it opens
+    const onFocusOut = (event: FocusEvent) => {
+      if (!cell.contains(event.relatedTarget as Node | null)) cancel();
     };
     cell.addEventListener("keydown", onKeyDown);
-    return () => cell.removeEventListener("keydown", onKeyDown);
-  }, [open, pending, cancel, cancelled, committed]);
-
+    cell.addEventListener("focusout", onFocusOut);
+    return () => {
+      cell.removeEventListener("keydown", onKeyDown);
+      cell.removeEventListener("focusout", onFocusOut);
+    };
+  }, [Editor, cancel]);
+  if (Editor) return <Editor {...props} choices={resolveSelectChoices(props.options?.choices)} />;
   return (
-    <Select
-      value={value ?? ""}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        // picking an option also closes the select, firing this with `next: false` after commit already ran
-        if (!next && committed.tryCommit()) cancel();
-      }}
-      onValueChange={(next) => {
-        if (!committed.tryCommit()) return;
-        onChange(next === "" || next == null ? null : next);
-        commit({ dx: 0, dy: 0 });
-      }}
-    >
-      <SelectTrigger
-        ref={triggerRef}
-        aria-label={columnLabelText(column)}
-        className="size-full justify-start rounded-[inherit] border-none p-0 text-sm shadow-none outline-none focus-visible:ring-0 [&_svg]:hidden">
-        <SelectValue placeholder="" />
-      </SelectTrigger>
-      <SelectContent data-grid-cell-editor="">
-        {resolveSelectChoices(options?.choices).map((choice) => (
-          <SelectItem key={choice.value} value={choice.value}>
-            {choice.color && <span aria-hidden className="size-2 shrink-0 self-center rounded-full bg-(--choice-color)" style={{ "--choice-color": choice.color } as CSSProperties} />}
-            {choice.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <span ref={labelRef} aria-busy="true" className="contents">
+      <CellSpan text={labelText(props.value, props.options)} />
+    </span>
   );
 }
 

@@ -68,6 +68,7 @@ export default function DataGridContextMenuDemo(): ReactNode {
         >
           <DataGridContextMenu className="flex h-full flex-col">
             <DataGridRoot
+              aria-label="Context menu demo"
               className="h-full rounded-none border-none"
               renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
             >
