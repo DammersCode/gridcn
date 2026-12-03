@@ -21,21 +21,21 @@ export const keyHook: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
     return ctx.action === "edit" ? false : undefined;
   },
 };
-// @ts-expect-error a hook typed for another row type is refused
 export const keyWrongRow: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
+  // @ts-expect-error a hook typed for another row type is refused
   onCellKeyDown: (ctx: DataGridKeyDownCtx<{ zzz: number }>) =>
     ctx.row?.zzz === 1,
 };
-// @ts-expect-error the hook returns a boolean or nothing
 export const keyString: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
+  // @ts-expect-error the hook returns a boolean or nothing
   onCellKeyDown: () => "stop",
 };
-// @ts-expect-error the veto must be sync
 export const keyAsync: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
+  // @ts-expect-error the veto must be sync
   onCellKeyDown: async () => false,
 };
-// @ts-expect-error an unknown action literal never matches
 export const keyAction: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
+  // @ts-expect-error an unknown action literal never matches
   onCellKeyDown: (ctx) => ctx.action === "no-such-action",
 };
 export const columnKeyHook = defineColumns<Row>()([
@@ -77,8 +77,8 @@ export const rule: Pick<DataGridProps<Row>, "isExpandedByDefault"> = {
     return level === 1 || row?.n === 1;
   },
 };
-// @ts-expect-error the rule returns a boolean
 export const ruleString: Pick<DataGridProps<Row>, "isExpandedByDefault"> = {
+  // @ts-expect-error the rule returns a boolean
   isExpandedByDefault: () => "yes",
 };
 export const ruleCtx = (ctx: ExpandedRuleCtx<Row>) => ctx.row?.name;
@@ -86,8 +86,8 @@ export const ruleCtx = (ctx: ExpandedRuleCtx<Row>) => ctx.row?.name;
 export const scaling: Pick<DataGridProps<Row>, "enableScrollScaling"> = {
   enableScrollScaling: false,
 };
-// @ts-expect-error a boolean only
 export const scalingText: Pick<DataGridProps<Row>, "enableScrollScaling"> = {
+  // @ts-expect-error a boolean only
   enableScrollScaling: "off",
 };
 export const scroll = (el: HTMLElement) => {
