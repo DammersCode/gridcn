@@ -98,7 +98,6 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
     const { rows, viewIndex, data, getRowId, sameRecords, visibleOnly } = next;
     const tree = s.treeChecks ? treeChecksOf({ checkSubtree: s.checkSubtree, viewIndex })?.carry(s, { data, viewIndex, getRowId }) : undefined;
     if (tree) {
-      if (tree.capped && process.env.NODE_ENV !== "production") warnDev(`checked rows are capped at ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so every check is cleared`);
       return { rows: tree.selection.rows, hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching, treeChecks: tree.treeChecks };
     }
     if (!hiddenCheckedRowsActive(s)) return { rows: visibleOnly(), hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching };
@@ -190,7 +189,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       ...(selection === s.selection ? {} : { selection }),
       ...(hiddenCheckedRowIds === s.hiddenCheckedRowIds ? {} : { hiddenCheckedRowIds }),
       ...(allMatching === s.allMatching ? {} : { allMatching }),
-      ...(treeChecks === undefined ? {} : { treeChecks }),
+      ...(treeChecks !== undefined ? { treeChecks } : s.checkSubtree ? { treeChecks: s.treeChecks } : {}),
     };
   };
   return { remapEditing, carryRows, followView };

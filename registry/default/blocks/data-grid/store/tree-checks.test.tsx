@@ -555,3 +555,46 @@ describe("checkSubtree development warnings", () => {
     expect(warned(warn, "differs from ctx.parentId")).toBe(1);
   });
 });
+
+describe("checkSubtree cap", () => {
+  const capped = async () => (await import("./hidden-checked-rows")).MAX_HIDDEN_CHECKED_ROWS;
+  const capWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter(([message]) => /check decisions/.test(String(message))).length;
+
+  it("selectAllMatching on an unpaged client tree under a filter that would pass the cap returns too-many-checks", async () => {
+    const max = await capped();
+    const rows: Row[] = [{ id: "p", parent: null, name: "Keep" }];
+    for (let i = 0; i <= max; i++) rows.push({ id: `h${i}`, parent: "p", name: "Hide" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = make({ defaultData: rows, defaultFilterState: hide("Hide") });
+    expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "too-many-checks" });
+    expect(grid.state().treeChecks).toBeNull();
+    expect(capWarnings(warn)).toBe(1);
+  });
+
+  it("a row number click past the cap changes nothing and warns once", async () => {
+    const max = await capped();
+    const rows: Row[] = [{ id: "p", parent: null, name: "Keep" }];
+    for (let i = 0; i <= max; i++) rows.push({ id: `h${i}`, parent: "p", name: "Hide" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = make({ defaultData: rows, defaultFilterState: hide("Hide") });
+    grid.actions.selectRow(0);
+    grid.actions.selectRow(0);
+    expect(grid.state().treeChecks).toBeNull();
+    expect(capWarnings(warn)).toBe(1);
+  });
+
+  it("a freeze past the cap clears every check with the cap warning, once per grid", async () => {
+    const max = await capped();
+    const rows: Row[] = [];
+    for (let i = 0; i <= max; i++) rows.push({ id: `r${i}`, parent: null, name: "Keep" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = make({ defaultData: rows, filterMode: "server" });
+    grid.actions.setAllRowsChecked(true);
+    grid.actions.setFilters(hide("Zzz"));
+    expect(grid.state().treeChecks).toBeNull();
+    grid.actions.setAllRowsChecked(true);
+    grid.actions.setFilters(hide("Yyy"));
+    expect(grid.state().treeChecks).toBeNull();
+    expect(capWarnings(warn)).toBe(1);
+  });
+});

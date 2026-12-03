@@ -25,6 +25,8 @@ export type TreeChecks = {
   readonly remembered: readonly string[];
   /** Server trees: loaded rows whose own state is checked but that show mixed. */
   readonly mixedIds: readonly string[];
+  /** A `checked` or `exact` decision exists. */
+  readonly decided: boolean;
   /** The checked set covers every kept row. */
   readonly allKept: boolean;
   /** The checked set plus the remembered rows; `null` while a checked server row has unloaded descendants. */

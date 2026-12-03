@@ -765,7 +765,7 @@ export function useDataGridHiddenCheckedCount(): number {
  */
 export function allRowsSelectedState(s: DataGridStoreState): "checked" | "indeterminate" | "unchecked" {
   const checks = s.treeChecks;
-  if (checks) return checks.allKept ? "checked" : checks.checked.length > 0 || checks.remembered.length > 0 || checks.all || [...checks.decisions.values()].some(Boolean) ? "indeterminate" : "unchecked";
+  if (checks) return checks.allKept ? "checked" : checks.checked.length > 0 || checks.remembered.length > 0 || checks.all || checks.decided ? "indeterminate" : "unchecked";
   const rowCount = s.viewIndex.length;
   const { rows } = s.selection;
   if (rowCount === 0 || rows.length === 0) return "unchecked";

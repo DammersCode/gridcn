@@ -9,12 +9,15 @@ import { serverTreeBuildOf } from "./server-tree-view";
 import { treeBuildOf, treeLeavesOf } from "./tree-view-dispatch";
 import type { DataGridStoreState } from "./types";
 import { dataIndexOf } from "./view-rows";
+import { warnerOf } from "./group-view";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type Rule = Pick<TreeChecks, "all" | "decisions" | "paths">;
 
 export type CheckSource = { viewIndex: readonly number[] } & Pick<
   DataGridStoreState,
-  "data" | "getRowId" | "treeChecks" | "selection" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText"
+  "data" | "getRowId" | "treeChecks" | "selection" | "dataWrite" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText"
 >;
 
 /** A store patch, `null` when the rule would pass the decision cap, `undefined` when the view is no tree. */
@@ -147,6 +150,7 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
     remembered,
     mixedIds,
     allKept: allKept && checked.length > 0,
+    decided: [...rule.decisions.values()].some(Boolean),
     count: unloaded || (m.server && rule.all) ? null : checked.length + remembered.length,
   };
 }
@@ -206,7 +210,12 @@ function rowsOf(checks: TreeChecks | null, view: readonly number[], m: Model): C
 type Gesture = (m: Model, own: Uint8Array, desired: Uint8Array, touched: Uint8Array) => boolean | void;
 
 /** Runs `gesture` on the own states of `base` (the current rule by default); a gesture that returns `true` sets `all` and clears every decision. */
-function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks): CheckPatch {
+/** The cap warning, once per grid: a gesture past the cap changes nothing, and a rebuild past it clears every check. */
+function warnCap(s: Pick<CheckSource, "dataWrite">, cleared: boolean): void {
+  if (process.env.NODE_ENV !== "production") warnerOf(s.dataWrite)("check cap", cleared ? `checked rows are capped at ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so every check is cleared` : `a check would pass ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so the grid ignores it`);
+}
+
+function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks, cleared = false): CheckPatch {
   const m = modelOf(s.data, s.viewIndex, s.getRowId);
   if (!m) return undefined;
   const prev = base ?? EMPTY_RULE;
@@ -215,7 +224,9 @@ function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeCheck
   const desired = own.slice();
   const touched = new Uint8Array(m.n);
   if (gesture(m, own, desired, touched)) return patchOf(s, m, { all: true, decisions: new Map(), paths: new Map() });
-  return patchOf(s, m, ruleOf(m, prev, dec, desired, touched, prev.all));
+  const rule = ruleOf(m, prev, dec, desired, touched, prev.all);
+  if (!rule) warnCap(s, cleared);
+  return patchOf(s, m, rule);
 }
 
 const setSubtree = (m: Model, desired: Uint8Array, touched: Uint8Array, row: number, checked: boolean) =>
@@ -305,14 +316,16 @@ function freeze(s: CheckSource): CheckPatch {
     const id = m.id(i);
     if (id !== undefined && own[i]) decisions.set(id, 2);
   }
-  return patchOf(s, m, decisions.size > MAX_HIDDEN_CHECKED_ROWS ? { ...EMPTY_RULE } : { all: false, decisions, paths });
+  if (decisions.size <= MAX_HIDDEN_CHECKED_ROWS) return patchOf(s, m, { all: false, decisions, paths });
+  warnCap(s, true);
+  return patchOf(s, m, EMPTY_RULE);
 }
 
 /**
  * The rule carried into a rebuilt view: a client data swap drops the decisions of rows that are gone, and where the grid
  * remembers no hidden rows a checked row that left the kept rows loses its check. A rule past the cap clears every check.
  */
-function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "getRowId">): (NonNullable<CheckPatch> & { capped?: boolean | undefined }) | undefined {
+function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "getRowId">): NonNullable<CheckPatch> | undefined {
   const rule = s.treeChecks;
   const m = rule && modelOf(next.data, next.viewIndex, next.getRowId);
   if (!m) return undefined;
@@ -325,8 +338,8 @@ function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "g
   if (!m.server && !remembersOf(s)) {
     const patch = write(target, (model, own, desired) => {
       for (let i = 0; i < model.n; i++) if (own[i] && !model.inK[i]) desired[i] = 0;
-    });
-    return patch === null ? { ...patchOf(target, m, EMPTY_RULE)!, capped: true } : patch!;
+    }, carried, true);
+    return patch === null ? patchOf(target, m, EMPTY_RULE)! : patch!;
   }
   return patchOf(target, m, carried)!;
 }

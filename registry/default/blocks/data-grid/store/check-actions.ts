@@ -4,7 +4,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
 import { removeRowFromSelection } from "../selection";
 import { clampIndex } from "./compute";
-import { MAX_HIDDEN_CHECKED_ROWS, NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
+import { NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { treeChecksOf, type TreeChecks } from "./checked-rows";
 import type { CheckPatch } from "./tree-checks";
 import { warnViewIndexIds, type DataWriteContext } from "./data-write";
@@ -58,13 +58,10 @@ type CheckActions = Pick<DataGridActions, "checkRowRange" | "setRowChecked" | "s
 export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce, announceChecked, rowGestureAt, restartRowGesture }: Deps): CheckActions {
   // The rule a live range gesture started from: each step applies the range to it again.
   const gestureBase = new WeakMap<RowRangeGesture, TreeChecks | null>();
-  /** Writes a check rule patch with its announcement; a patch past the cap changes nothing and warns. */
+  /** Writes a check rule patch with its announcement; a patch past the cap (the slot warned) changes nothing. */
   const applyTree = (s: DataGridStoreState, patch: CheckPatch, extra: Partial<DataGridStoreState> = {}): boolean => {
     if (patch === undefined) return false;
-    if (patch === null) {
-      if (process.env.NODE_ENV !== "production") warnOnce("check cap", `a check would pass ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so the grid ignores it`);
-      return true;
-    }
+    if (patch === null) return true;
     const after = checkTotal(patch.treeChecks);
     const announcement = after === checkTotal(s.treeChecks) ? {} : { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after, patch.treeChecks?.count === null) };
     set({ ...patch, ...announcement, ...extra });
@@ -158,9 +155,9 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const total = matchingRowTotal(s);
       const checks = treeChecksOf(s);
       if (checks) {
-        const patch = checks.allMatching(s, total);
-        if (typeof patch === "object" && patch !== null && "ok" in patch) return patch;
-        if (patch === "header") return get().actions.setAllRowsChecked(true), { ok: true };
+        const answer = checks.allMatching(s, total);
+        if (typeof answer === "object" && answer !== null && "ok" in answer) return answer;
+        const patch = answer === "header" ? checks.headerCheck(s) : answer;
         applyTree(s, patch, { rowRangeGesture: null });
         return patch === null ? { ok: false, reason: "too-many-checks" } : { ok: true };
       }
