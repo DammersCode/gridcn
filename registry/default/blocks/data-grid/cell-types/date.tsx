@@ -129,8 +129,8 @@ function readLocaleDate(written: string, locale: string): string | null | undefi
     const [first, second, third] = [numeric[1]!, numeric[2]!, numeric[3]!];
     const order = datePartOrder(locale);
     if (first.length === 4) {
-      const [month, day] = order.filter((part) => part !== "year");
-      return isoFromParts(Number(first), Number(month === "month" ? second : third), Number(month === "month" ? third : second));
+      const monthFirst = order.find((part) => part !== "year") === "month";
+      return isoFromParts(Number(first), Number(monthFirst ? second : third), Number(monthFirst ? third : second));
     }
     if (order[0] === "year") return null;
     const values = Object.fromEntries(order.map((part, index) => [part, [first, second, third][index]!])) as Record<DatePart, string>;
