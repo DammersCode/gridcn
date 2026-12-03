@@ -130,3 +130,16 @@ describe("flexShares", () => {
     expect(flexShares([100, 100], [1, undefined], [Infinity, 200])).toEqual({ shares: [1, 0], cap: Infinity });
   });
 });
+
+describe("a width or flex that is not finite", () => {
+  it("falls back to the default width for NaN", async () => {
+    const { resolveColumnWidth } = await import("./resolve-column-width");
+    expect(resolveColumnWidth({ id: "a", width: Number.NaN } as never, undefined)).toBe(150);
+    expect(resolveColumnWidth({ id: "a", minWidth: Number.NaN, maxWidth: Number.NaN } as never, undefined)).toBe(150);
+  });
+
+  it("ignores an Infinity flex", async () => {
+    const { distributeFlexWidths } = await import("./resolve-column-width");
+    expect(distributeFlexWidths([100, 100], [Number.POSITIVE_INFINITY, undefined], [Infinity, Infinity], 400)).toEqual([100, 100]);
+  });
+});
