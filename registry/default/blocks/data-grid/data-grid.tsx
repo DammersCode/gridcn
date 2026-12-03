@@ -37,7 +37,7 @@ export {
   type RectSegment,
 } from "./overlays";
 export type { RowTrack } from "./virtualization/overlay-runs";
-/** Primitives for custom cell-type editors: seed the input's focus with the caret at the end, and guard a one-shot commit against Enter-then-blur double-commits. `useCellEditor` bundles both plus the draft state and the Enter/Escape/blur bindings a text-input editor needs. */
+/** Primitives for custom cell-type editors: seed the input's focus with the caret at the end, and guard a one-shot commit against Enter-then-blur double-commits. `useCellEditor` bundles both plus the draft state and the Enter/Escape/blur bindings a text-input editor needs. `CELL_INPUT_CLASS` styles an input like the built-in editors, `useRejectDraft` shows a refused draft, and `useCellTextInsets` places a popover editor over the cell text. */
 export { useSeedFocus } from "./interaction/use-seed-focus";
 export { useCommitGuard } from "./interaction/use-commit-guard";
 export { useCellEditor, useRejectDraft, useCellTextInsets, CELL_INPUT_CLASS, type CellEditorCodec, type CellTextInsets } from "./interaction/use-cell-editor";
