@@ -21,9 +21,10 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
       variant="ghost"
       size="icon-xs"
       tabIndex={-1}
-      disabled={disabled}
+      // aria-disabled keeps pointer events, so the title shows on hover.
+      aria-disabled={disabled || undefined}
       // Forced colors drop the box-shadow ring of the Button.
-      className="forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
+      className="aria-disabled:opacity-50 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
       {...data}
       aria-label={label}
       onPointerDown={keepMouseFromCell}
@@ -32,7 +33,7 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
       onClick={(event) => {
         // A key press on the focused toggle clicks with detail 0; it keeps the cursor, so the focus stays on the toggle.
         if (event.detail === 0) event.stopPropagation();
-        onToggle();
+        if (!disabled) onToggle();
       }}
     >
       <ChevronRight className={cn("transition-transform motion-reduce:transition-none", expanded ? "rotate-90" : "rtl:rotate-180")} />
