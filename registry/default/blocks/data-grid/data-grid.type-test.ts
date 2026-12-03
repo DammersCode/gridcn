@@ -646,3 +646,10 @@ export function gateRunIsReadOnly(run: GateRun) {
   // @ts-expect-error - a watch goes to gates.hold(run, watch)
   run.watch = () => true;
 }
+
+// --- checkSubtree: the third selection mode and the select-all cap reason ----------------------
+import type { DataGridSelectedRows as SelectedRowsValue } from "./data-grid";
+import type { SelectAllMatchingResult as SelectAllMatching } from "./store/types";
+assertEqual<"ids" | "allMatching" | "tree", SelectedRowsValue["mode"]>(true);
+assertEqual<{ all: boolean; checkedIds: readonly string[]; uncheckedIds: readonly string[]; exactIds: readonly string[]; mixedIds: readonly string[]; count: number | null }, Omit<Extract<SelectedRowsValue, { mode: "tree" }>, "mode" | "spec">>(true);
+assertEqual<"disabled" | "needs-across-filters" | "needs-total-row-count" | "server-held" | "too-many-checks", Extract<SelectAllMatching, { ok: false }>["reason"]>(true);
