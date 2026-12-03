@@ -176,7 +176,6 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     gridReadOnly,
     gridColOffset = 1,
     getCellClassName,
-    classNameRevision,
     pinnedRow: isPinnedRow,
     isActive = false,
     isSelected = false,
