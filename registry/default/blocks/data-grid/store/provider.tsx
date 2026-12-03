@@ -113,6 +113,7 @@ const CONFIG_KEYS = [
   "rowMarkers",
   "enableRowSelection",
   "enableRowDelete",
+  "enablePasteNewRows",
   "checkedRowsLifetime",
   "totalRowCount",
   "announceResults",

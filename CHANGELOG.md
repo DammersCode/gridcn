@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- **Breaking:** a paste that starts at one cell and runs past the last row adds the missing rows when `createRow` is set. The grid calls `createRow` for each new row, and the whole paste is one `onDataChange` change with the source `"paste"`: insert operations for the new rows, then update operations. One undo removes it. The `ctx` of `createRow` has `source`, `"insert"` or `"paste"`. Set `enablePasteNewRows={false}` for the old behavior, where the rows past the end are dropped. The grid adds no rows under a sort, a filter, groups, a tree, pages, `totalRowCount`, or an async column hook. <!-- row: paste-adds-rows -->
 - Fixed numbers and list separators in default text: the comments counter and announcements, the multi-select `+N`, the import row numbers of the check step, and the dropped count of an imported view read in the grid `locale`. The `multiSelect` display text joins labels with the list separator of the column `locale` (`options.locale`, else the grid `locale`).
 - Fixed the comments live region chord: it reads the key names of `labels.keybindings.keys` and the Apple glyphs, as the shortcut dialog does. It read "Shift+F2" and "Mod" in every language.
 - Fixed the checkbox text in a group heading, a tree label, a header filter list, and a display export: it shows `labels.toolbar.filterValueTrue` and `filterValueFalse`, not "true" and "false". The clipboard and the default export keep "true" and "false".

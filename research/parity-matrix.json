@@ -1618,6 +1618,7 @@
         "createRow",
         "duplicateRow",
         "enableRowDelete",
+        "enablePasteNewRows",
         "onBeforeDeleteRows",
         "gateTimeoutMs",
         "onGateAborted",

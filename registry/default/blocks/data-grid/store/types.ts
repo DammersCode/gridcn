@@ -167,6 +167,8 @@ export type DataGridSyncProps<TData = unknown> = {
   enableRowSelection?: boolean | undefined;
   /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default true. `false` skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
   enableRowDelete?: boolean | undefined;
+  /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. */
+  enablePasteNewRows?: boolean | undefined;
   /**
    * How long the checked rows last. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` when `rowMarkers` shows a checkbox, else `'until-click'`; an explicit value always wins. `useDataGridSelectionConfig` returns the value that applies.
    * - `'until-click'`: a cell or column selection (click, arrows, Shift or Ctrl click, a header click, Ctrl+Space) clears the checked rows.
@@ -269,13 +271,13 @@ export type DataGridSyncProps<TData = unknown> = {
   locale?: string | undefined;
   /**
    * Builds a new row for `insertRow` (`index` is the data index at request time); absent makes `insertRow` a dev-warning no-op (duplicateRows/deleteRows don't need it).
-   * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side.
+   * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side. `ctx.source` is `"paste"` for a row that a paste past the last row adds, else `"insert"`.
    * In a tree, `ctx.parentId` is the anchor's parent id (null when the anchor shows at the top and outside a tree): a new row with that parent lands next to the anchor among its siblings.
    * A promise holds the insert until every row settles; a newer insert aborts a pending one (`"superseded"`)
    * and a throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, the row the insert
    * was anchored to is gone, or the grid unmounts; an aborted result is dropped.
    */
-  createRow?: ((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null }) => TData | Promise<TData>) | undefined;
+  createRow?: ((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" }) => TData | Promise<TData>) | undefined;
   /**
    * Builds a duplicated row's identity for `duplicateRows`: given the
    * source row and its new data index, returns the row to insert (with a distinct id, e.g. a fresh
@@ -587,6 +589,7 @@ export type DataGridStoreState = Omit<
   | "rowMarkers"
   | "enableRowSelection"
   | "enableRowDelete"
+  | "enablePasteNewRows"
   | "checkedRowsLifetime"
   | "totalRowCount"
   | "announceResults"
@@ -625,6 +628,7 @@ export type DataGridStoreState = Omit<
   rowMarkers: RowMarkersMode;
   enableRowSelection: boolean;
   enableRowDelete: boolean;
+  enablePasteNewRows: boolean;
   checkedRowsLifetime: CheckedRowsLifetime;
   announceResults: boolean;
   /** Row ids of checked rows that left the view (a filter, a page change, a window move), or the excluded rows in "all matching"; empty unless `checkedRowsLifetime` is `'across-filters'` and in effect. */

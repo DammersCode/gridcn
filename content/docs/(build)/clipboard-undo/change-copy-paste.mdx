@@ -117,6 +117,18 @@ The grid drops a late result when one of these happens:
 
 If a row operation moved the target row, the paste follows it. The [Async gates example](/docs/validation-examples/async-gates-example) shows the gate.
 
+## Add rows with a paste
+
+Set `createRow` to let a paste grow the grid. When a paste starts at one cell and runs past the last row, the grid calls `createRow` once for each missing row. Then it writes the pasted values into those rows. `ctx.source` is `"paste"` in these calls.
+
+The new rows land after the last row. The paste is one change, so one undo removes the rows and the values. Set `enablePasteNewRows={false}` to drop the rows past the end.
+
+The grid adds no rows in these cases:
+
+- A sort, a filter, groups, a tree, pages, or `totalRowCount` order the view.
+- A column has an async `validate`, `fromText`, or `resolveTexts`.
+- The grid is `readOnly`, or the server hook holds the rows.
+
 ## Result
 
 Copy writes `$1.5` for the price, and a paste of `$1.5` stores `1.5`. A `processPaste` that returns `false` writes nothing.

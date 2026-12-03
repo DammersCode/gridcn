@@ -19,6 +19,7 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
   | "rowMarkers"
   | "enableRowSelection"
   | "enableRowDelete"
+  | "enablePasteNewRows"
   | "checkedRowsLifetime"
   | "totalRowCount"
   | "enableColumnSelection"
@@ -33,6 +34,7 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
     rowMarkers: props.rowMarkers ?? "none",
     enableRowSelection: props.enableRowSelection ?? true,
     enableRowDelete: props.enableRowDelete ?? true,
+    enablePasteNewRows: props.enablePasteNewRows ?? true,
     checkedRowsLifetime: resolveCheckedRowsLifetime(props),
     totalRowCount: typeof props.totalRowCount === "number" && !(Number.isFinite(props.totalRowCount) && props.totalRowCount >= 0) ? null : props.totalRowCount,
     enableColumnSelection: props.enableColumnSelection ?? true,
