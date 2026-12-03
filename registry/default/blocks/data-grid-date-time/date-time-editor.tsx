@@ -41,12 +41,17 @@ function useCalendar(): CalendarComponent | null | false {
 
 const LEADING_DAY = /^\s*(\d{4}-\d{2}-\d{2})([\s\S]*)$/;
 
-/** The local-midnight `Date` of the wall day of an instant in the column zone. */
-function wallDay(instantMs: number, options: DateTimeOptions | undefined): Date {
-  const { year, month, day } = wallPartsOf(instantMs, zoneOf(options));
-  const local = new Date(0, 0, 1);
-  local.setFullYear(year, month - 1, day);
-  return local;
+/** The local-midnight `Date` of the wall day of an instant in the column zone; `undefined` for a zone `Intl` rejects. */
+function wallDay(instantMs: number | null, options: DateTimeOptions | undefined): Date | undefined {
+  if (instantMs === null) return undefined;
+  try {
+    const { year, month, day } = wallPartsOf(instantMs, zoneOf(options));
+    const local = new Date(0, 0, 1);
+    local.setFullYear(year, month - 1, day);
+    return local;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The local-midnight `Date` of the draft's leading day for the calendar; `undefined` without one. */
@@ -193,10 +198,9 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
 
   const selected = calendarDay(text);
   const bounds = boundsOf(options);
-  const disabled = [
-    ...(bounds.min === null ? [] : [{ before: wallDay(bounds.min, options) }]),
-    ...(bounds.max === null ? [] : [{ after: wallDay(bounds.max, options) }]),
-  ];
+  const before = wallDay(bounds.min, options);
+  const after = wallDay(bounds.max, options);
+  const disabled = [...(before ? [{ before }] : []), ...(after ? [{ after }] : [])];
   const Calendar = useCalendar();
 
   return (

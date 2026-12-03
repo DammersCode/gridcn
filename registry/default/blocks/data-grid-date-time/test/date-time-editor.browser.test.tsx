@@ -152,6 +152,14 @@ describe("dateTime editor", () => {
     expect(day("2026-11-20").disabled).toBe(false);
   });
 
+  it("opens the editor on a bad time zone with an instant bound", async () => {
+    const bad = [{ ...columns[0], options: { timeZone: "Not/AZone", min: "2026-01-01T00:00Z" } }] as unknown as typeof columns;
+    await render(<DataGrid defaultData={[{ id: "r0", at: "2026-11-15T13:30:00.000Z" }]} columns={bad} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(inputOf).not.toBeNull();
+  });
+
   it("moves the focus from the input into the calendar with Tab and keeps the edit open", async () => {
     const changes: (readonly Row[])[] = [];
     await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));
