@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import DataGridDemo from "@/registry/default/examples/data-grid-demo";
@@ -18,22 +18,22 @@ describe("overlay paint order", () => {
   // while pinned cells (z-1) and the active ring (z-10) keep their documented layering.
   it("selection overlay is positioned and spans the keyboard-extended range", async () => {
     await render(<DataGridDemo />);
-    await new Promise((r) => setTimeout(r, 300));
+    await vi.waitFor(() => cellAt(3, 0));
 
     await userEvent.click(cellAt(1, 0));
     await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{ArrowRight}{/Shift}");
     await userEvent.unhover(cellAt(1, 0));
-    await new Promise((r) => setTimeout(r, 100));
 
-    const overlay = document.querySelector(gridAttrSelector("selectionOverlay")) as HTMLElement | null;
-    expect(overlay).not.toBeNull();
-    console.log("DIAG className:", overlay!.className, "| computed position:", getComputedStyle(overlay!).position);
-    expect(getComputedStyle(overlay!).position).toBe("absolute");
+    await vi.waitFor(() => {
+      const overlay = document.querySelector(gridAttrSelector("selectionOverlay")) as HTMLElement | null;
+      expect(overlay).not.toBeNull();
+      expect(getComputedStyle(overlay!).position).toBe("absolute");
 
-    const rect = overlay!.getBoundingClientRect();
-    const topCell = cellAt(1, 0).getBoundingClientRect();
-    const bottomCell = cellAt(3, 0).getBoundingClientRect();
-    expect(Math.abs(rect.top - topCell.top)).toBeLessThan(2);
-    expect(Math.abs(rect.bottom - bottomCell.bottom)).toBeLessThan(2);
+      const rect = overlay!.getBoundingClientRect();
+      const topCell = cellAt(1, 0).getBoundingClientRect();
+      const bottomCell = cellAt(3, 0).getBoundingClientRect();
+      expect(Math.abs(rect.top - topCell.top)).toBeLessThan(2);
+      expect(Math.abs(rect.bottom - bottomCell.bottom)).toBeLessThan(2);
+    });
   });
 });

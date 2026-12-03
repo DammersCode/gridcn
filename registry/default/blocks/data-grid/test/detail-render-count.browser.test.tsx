@@ -1,15 +1,25 @@
 import { trackRenders } from "./render-counter.test-helper";
 import { userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { ReactNode } from "react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
-import { cellAt, gridElement, settle } from "./scroll-origin.test-helper";
+import { cellAt, gridElement } from "./scroll-origin.test-helper";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 const frames = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+const mounted = async () => {
+  const cellCount = () => gridElement().querySelectorAll('[role="gridcell"]').length;
+  await vi.waitFor(() => expect(cellCount()).toBeGreaterThan(0));
+  let last = -1;
+  for (let stable = 0; stable < 2; ) {
+    await frames();
+    stable = cellCount() === last ? stable + 1 : 0;
+    last = cellCount();
+  }
+};
 const data = makeRows(500);
 const getRowId = (row: Row) => row.id;
 const columns = Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, header: `Col ${i}`, accessorKey: "name" as const, type: "text" as const, width: 150 }));
@@ -33,7 +43,7 @@ describe("render counts of detail rows", () => {
           <DataGrid ref={apiRef} data={data} columns={columns} getRowId={getRowId} detail={detailRows} renderDetail={renderDetail} className="h-100" />
         </div>,
       );
-      await settle();
+      await mounted();
       const count = tracker.count("DataGridCellImpl");
       await screen.unmount();
       return count;
@@ -52,7 +62,7 @@ describe("render counts of detail rows", () => {
     };
     const apiRef = { current: null as DataGridApi<Row> | null };
     const screen = await render(<Grid apiRef={apiRef} renderDetail={renderDetail} />);
-    await settle();
+    await mounted();
     const api = apiRef.current!;
     api.actions.toggleDetail("row-1");
     await frames();
@@ -92,7 +102,7 @@ describe("render counts of detail rows", () => {
     const renderDetail = ({ rowId }: { rowId: string }) => rowId;
     const toggleOf = (viewRow: number) => cellAt(viewRow, "c0").querySelector("[data-grid-detail-toggle]");
     const screen = await render(<Grid apiRef={apiRef} renderDetail={renderDetail} hasDetail={() => true} />);
-    await settle();
+    await mounted();
     expect(toggleOf(1)).not.toBeNull();
     tracker.reset();
     await screen.rerender(<Grid apiRef={apiRef} renderDetail={renderDetail} hasDetail={() => true} />);

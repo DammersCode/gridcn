@@ -11,15 +11,23 @@ const COLUMN_COUNT = 40;
 const columns: ColumnDef<Row, unknown>[] = Array.from({ length: COLUMN_COUNT }, (_, i) => ({ id: `c${i}`, header: `C${i}`, accessorKey: `c${i}`, type: "text", width: 120 }));
 const rows: Row[] = Array.from({ length: 1000 }, (_, r) => ({ id: `row-${r}`, ...Object.fromEntries(columns.map((column, c) => [column.id, `${r}:${c}`])) }));
 
+const scroller = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-// Past the scrollend commit and the 150 ms idle reset of the velocity estimate.
-const settle = async () => {
-  for (let i = 0; i < 3; i++) await frame();
-  await new Promise((resolve) => setTimeout(resolve, 250));
+const counter = { commits: 0 };
+// 24 quiet frames outlast the 150 ms idle reset of the velocity estimate and the scrollend commit.
+const settle = async (stableFrames = 24, maxFrames = 600) => {
+  let last = "";
+  let stable = 0;
+  for (let n = 0; n < maxFrames && stable < stableFrames; n++) {
+    await frame();
+    const signature = [counter.commits, scroller()?.scrollTop, scroller()?.scrollLeft].join("|");
+    stable = signature === last ? stable + 1 : 0;
+    last = signature;
+  }
 };
 
 async function renderCounted() {
-  const counter = { commits: 0 };
+  counter.commits = 0;
   await render(
     <Profiler id="grid" onRender={() => counter.commits++}>
       <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-90 w-300" />
@@ -29,8 +37,6 @@ async function renderCounted() {
   await settle();
   return counter;
 }
-
-const scroller = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 
 describe("scroll direction and commits", () => {
   it("commits as often per PageUp as per PageDown", async () => {

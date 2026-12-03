@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGridProvider } from "../store";
 import { dateCellType } from "./date";
@@ -13,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+const editorInput = () => document.querySelector("[data-grid-cell-editor] input");
 
 function openEditor() {
   return render(
@@ -29,14 +29,14 @@ describe("date editor when the calendar fails to load", () => {
     vi.stubGlobal("reportError", report);
     const first = openEditor();
     await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(1));
-    await settle();
-    expect(document.querySelector("[data-grid-cell-editor] input")).not.toBeNull();
-    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    await waitFor(() => {
+      expect(editorInput()).not.toBeNull();
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    });
     first.unmount();
 
     openEditor();
     await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(2));
-    await settle();
-    expect(document.querySelector("[data-grid-cell-editor] input")).not.toBeNull();
+    await waitFor(() => expect(editorInput()).not.toBeNull());
   });
 });

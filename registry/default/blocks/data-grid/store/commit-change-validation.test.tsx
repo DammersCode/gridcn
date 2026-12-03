@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; email: string };
 
@@ -187,7 +188,8 @@ describe("commitChange runs validateRow for imports and app changes", () => {
     const elapsed = performance.now() - start;
     expect(validateRow).toHaveBeenCalledTimes(100_000);
     expect(m.state().cellErrors.size).toBe(100);
-    expect(elapsed).toBeLessThan(3000);
+    const plainValidateMs = bestMs(() => rows.map(needsAt));
+    expect(elapsed).toBeLessThan(budget({ floor: 1000, cap: 3000, k: 300, reference: plainValidateMs }));
   });
 
   it("settles an async verdict for each of 20k imported rows without a per-row write", async () => {
@@ -201,7 +203,9 @@ describe("commitChange runs validateRow for imports and app changes", () => {
     await flush();
     stop();
     expect(m.state().cellErrors.size).toBe(200);
-    expect(performance.now() - start).toBeLessThan(3000);
+    const elapsed = performance.now() - start;
+    const plainValidateMs = bestMs(() => rows.map((row) => Promise.resolve(needsAt(row))));
+    expect(elapsed).toBeLessThan(budget({ floor: 1000, cap: 3000, k: 300, reference: plainValidateMs }));
     expect(writes).toBeLessThan(20);
   });
 

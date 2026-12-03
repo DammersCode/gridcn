@@ -982,7 +982,7 @@ describe("DataGridFilterMenu groups", () => {
   const valueInputs = () => [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Filter value"]')];
   const click = async (el: HTMLElement | undefined) => {
     el!.click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
   };
 
   /** Builds "Age > 26 and (Name contains Ali or Name contains Bo)" by clicking. */
@@ -1141,7 +1141,9 @@ describe("DataGridFilterMenu drag landing indicator", () => {
   const rowElements = () => document.querySelectorAll("[data-grid-filter-row]");
   const indicators = () => [...document.querySelectorAll<HTMLElement>("[data-grid-filter-drop-indicator]")];
   const columnLabels = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]')].map((c) => c.textContent);
-  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const frames = async (count: number) => {
+    for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
   const pointer = (type: string, x: number, y: number, target: EventTarget = document) =>
     target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y }));
   const center = (el: Element) => {
@@ -1169,7 +1171,7 @@ describe("DataGridFilterMenu drag landing indicator", () => {
     pointer("pointerdown", start.x, start.y, gripOfRow(from));
     for (let i = 1; i <= 6; i++) {
       pointer("pointermove", start.x, start.y + ((end.y + offset - start.y) * i) / 6);
-      await pause(20);
+      await frames(1);
     }
     return { x: end.x, y: end.y + offset };
   }
@@ -1205,7 +1207,7 @@ describe("DataGridFilterMenu drag landing indicator", () => {
     await expect.poll(() => indicators().length).toBe(0);
     pointer("pointerup", end.x, end.y);
     await expect.poll(columnLabels).toEqual(["Name", "Age"]);
-    await pause(100);
+    await frames(6);
     expect(columnLabels()).toEqual(["Name", "Age"]);
     expect(page.getByRole("button", { name: "Add filter" }).query()).not.toBeNull();
   });
@@ -1245,7 +1247,7 @@ describe("DataGridFilterMenu drag landing indicator", () => {
     pointer("pointerdown", start.x, start.y, gripOfRow(0));
     pointer("pointermove", start.x, start.y + 2);
     await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(3); // the lifted clone proves the drag started
-    await pause(60);
+    await frames(4);
     expect(indicators()).toHaveLength(0);
     pointer("pointerup", start.x, start.y + 2);
   });

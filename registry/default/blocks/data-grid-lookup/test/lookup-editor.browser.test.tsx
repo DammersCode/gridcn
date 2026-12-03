@@ -2,6 +2,7 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { frame } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import { lookupCellType } from "../lookup-cell-type";
 import type { LookupFetchRequest, LookupOption, LookupOptions, LookupValue } from "../lookup-model";
 import "@/app/global.css";
@@ -145,8 +146,10 @@ describe("lookup editor", () => {
     pending[1]?.resolve([{ value: "b1", label: "Fresh" }]);
     await expect.element(page.getByRole("option", { name: "Fresh" })).toBeVisible();
     pending[0]?.resolve([{ value: "a1", label: "Stale" }]);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(document.body.textContent).not.toContain("Stale");
+    for (let i = 0; i < 5; i++) {
+      await frame();
+      expect(document.body.textContent).not.toContain("Stale");
+    }
   });
 
   it("shows an error with Retry", async () => {

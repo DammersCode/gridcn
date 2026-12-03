@@ -20,7 +20,9 @@ const ROWS = (): Row[] => [
   { id: "a6", region: "US", city: "LA", qty: 0 },
 ];
 const strict = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const frames = async (count = 3) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 const BY = ["region", "city", "id"];
 const idOf = (...keys: GroupKey[]) => groupIdOf(keys.map((key, level) => ({ columnId: BY[level]!, key })));
 
@@ -70,7 +72,7 @@ describe("a nested server pivot", () => {
     expect(layoutOf(result).rows.map((slot) => slot.childCount)).toEqual([2, 2, 0, 0, 1, 2]);
     expect(cellsOf(result, "EU/Paris/a1")).toEqual([1, NaN, NaN]);
     expect(cellsOf(result, "EU/Paris/a2")).toEqual([NaN, 1, NaN]);
-    await act(settle);
+    await act(frames);
     expect(server.calls).toHaveLength(3);
     noRowsRequest(server.calls);
   });
@@ -88,7 +90,7 @@ describe("a nested server pivot", () => {
     expect(keysOf(result)).toHaveLength(4);
     act(() => result.current.gridProps.onExpandedChange!({ mode: "expanded", ids: [] }));
     act(() => result.current.gridProps.onRenderedRowsChange({ start: 0, end: 20 }));
-    await act(settle);
+    await act(frames);
     expect(keysOf(result)).toEqual(["EU", "US"]);
     expect(server.calls).toHaveLength(calls);
   });
@@ -108,7 +110,7 @@ describe("a nested server pivot", () => {
     act(() => result.current.refresh());
     await waitFor(() => expect(pending.size).toBe(2));
     act(() => pending.get(JSON.stringify([{ columnId: "region", key: "EU" }]))!());
-    await act(settle);
+    await act(frames);
     expect(layoutOf(result).pivot).toBe(held);
     expect(cellsOf(result, "EU/Paris")).toEqual([1, 1, NaN]);
     server.fetchRows.mockImplementation(original);
@@ -153,7 +155,7 @@ describe("a nested server pivot", () => {
     expect(held!.signal.aborted).toBe(true);
     const calls = server.calls.length;
     late({ groups: [], groupCount: 0, pivotColumns: [] });
-    await settle();
+    await frames();
     expect(server.calls).toHaveLength(calls);
     noRowsRequest(server.calls);
   });
@@ -211,7 +213,7 @@ describe("a nested server pivot", () => {
     act(() => result.current.refresh());
     await waitFor(() => expect(five.calls).toHaveLength(2));
     expect("pivot" in five.calls[1]!.spec).toBe(false);
-    await act(settle);
+    await act(frames);
     const pivotWarnings = warn.mock.calls.filter(([message]) => String(message).includes("spec.pivot"));
     expect(pivotWarnings).toHaveLength(1);
     expect(String(pivotWarnings[0]![0])).toContain("4");

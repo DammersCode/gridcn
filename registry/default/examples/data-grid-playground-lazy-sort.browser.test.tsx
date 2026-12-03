@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import DataGridPlaygroundDemo from "./data-grid-playground-demo";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
@@ -31,17 +31,22 @@ function clickNameHeader(): void {
 async function chooseInSelect(index: number, option: string): Promise<void> {
   const combos = Array.from(document.querySelectorAll<HTMLElement>('[role="combobox"]'));
   await userEvent.click(combos[index]!);
-  await new Promise((r) => setTimeout(r, 200));
-  const target = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((o) => o.textContent === option);
-  await userEvent.click(target!);
-  await new Promise((r) => setTimeout(r, 200));
+  const optionElement = () => Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((o) => o.textContent === option);
+  await vi.waitFor(() => expect(optionElement()).toBeDefined());
+  await userEvent.click(optionElement()!);
+  await vi.waitFor(() => expect(combos[index]).toHaveAttribute("aria-expanded", "false"));
 }
 
-/** The lazy fetch is latency-simulated (300ms); give it room plus a paint. */
-async function settle(ms = 900): Promise<void> {
-  await new Promise((r) => setTimeout(r, ms));
-  await new Promise((r) => requestAnimationFrame(r));
-}
+/** The lazy fetch is latency-simulated (300ms), so the window and the sort label are awaited rather than assumed. */
+const LAZY_TIMEOUT_MS = 10_000;
+const expectLazyState = (sort: string, firstThree: string[]) =>
+  vi.waitFor(
+    () => {
+      expect(serverSortText()).toBe(sort);
+      expect(firstColumnTexts(3)).toEqual(firstThree);
+    },
+    { timeout: LAZY_TIMEOUT_MS },
+  );
 
 describe("playground: lazy + sort is server-side", () => {
   it("sorting in lazy mode reorders from the server, not by re-sorting the loaded window", async () => {
@@ -50,33 +55,26 @@ describe("playground: lazy + sort is server-side", () => {
 
     await chooseInSelect(0, "lazy");
     await chooseInSelect(2, "sort");
-    await settle();
 
     // unsorted: the server serves rows in index order, so the window starts at index 0.
-    expect(firstColumnTexts(3)).toEqual([nameAt(0), nameAt(1), nameAt(2)]);
-    expect(serverSortText()).toBe("Server sort: none");
+    await expectLazyState("Server sort: none", [nameAt(0), nameAt(1), nameAt(2)]);
 
     clickNameHeader();
-    await settle();
-    expect(serverSortText()).toBe("Server sort: name:asc");
+    await vi.waitFor(() => expect(serverSortText()).toBe("Server sort: name:asc"), { timeout: LAZY_TIMEOUT_MS });
 
     clickNameHeader();
-    await settle();
-    expect(serverSortText()).toBe("Server sort: name:desc");
+    await vi.waitFor(() => expect(serverSortText()).toBe("Server sort: name:desc"), { timeout: LAZY_TIMEOUT_MS });
 
     // The decisive assertion: the server sorts all 5k rows by name descending (numeric-aware) and
     // serves the first window of THAT order. A client-side re-sort could only reorder the rows it
     // had already fetched — the low indices — and would show Person 79, 78, ... here instead.
-    expect(firstColumnTexts(3)).toEqual([
-      nameAt(LAZY_TOTAL_COUNT - 1),
-      nameAt(LAZY_TOTAL_COUNT - 2),
-      nameAt(LAZY_TOTAL_COUNT - 3),
-    ]);
+    await vi.waitFor(
+      () => expect(firstColumnTexts(3)).toEqual([nameAt(LAZY_TOTAL_COUNT - 1), nameAt(LAZY_TOTAL_COUNT - 2), nameAt(LAZY_TOTAL_COUNT - 3)]),
+      { timeout: LAZY_TIMEOUT_MS },
+    );
 
     // third click completes the asc -> desc -> none cycle and returns the server to index order.
     clickNameHeader();
-    await settle();
-    expect(serverSortText()).toBe("Server sort: none");
-    expect(firstColumnTexts(3)).toEqual([nameAt(0), nameAt(1), nameAt(2)]);
+    await expectLazyState("Server sort: none", [nameAt(0), nameAt(1), nameAt(2)]);
   });
 });

@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import type { StoreApi } from "zustand/vanilla";
@@ -55,10 +55,8 @@ describe("URL pivot param", () => {
     mount("", onUrlUpdate);
     act(() => api.getState().actions.setGroupBy(["region"]));
     act(() => api.getState().actions.setPivot({ columnIds: ["year"] }));
-    await new Promise((r) => setTimeout(r, 80));
-    expect(updates.at(-1)?.searchParams.get("pivot")).toBe("year");
+    await waitFor(() => expect(updates.at(-1)?.searchParams.get("pivot")).toBe("year"));
     act(() => api.getState().actions.setGroupBy([]));
-    await new Promise((r) => setTimeout(r, 80));
-    expect(updates.at(-1)?.searchParams.get("pivot")).toBeNull();
+    await waitFor(() => expect(updates.at(-1)?.searchParams.get("pivot")).toBeNull());
   });
 });

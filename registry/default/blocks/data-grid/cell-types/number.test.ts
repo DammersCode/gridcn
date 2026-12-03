@@ -4,7 +4,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { GridCellTypes } from "../types";
 import { numberCellType } from "./number";
 import { displayText } from "./display-text";
-import { bestMs, ciFactor } from "../test/perf-budget.test-helper";
+import { bestMs, budget } from "../test/perf-budget.test-helper";
+
+const plainScanMs = (...texts: string[]) =>
+  bestMs(() => {
+    let sum = 0;
+    for (const text of texts) for (let i = 0; i < text.length; i++) sum += text.charCodeAt(i);
+    return sum;
+  });
 
 describe("number display formatting", () => {
   const toDisplayText = numberCellType.toDisplayText!;
@@ -175,9 +182,10 @@ describe("number fromText input validation", () => {
   });
 
   it("rejects a long digit run with a trailing letter in linear time", () => {
-    const start = performance.now();
-    expect(() => fromText(`${"1".repeat(200_000)}x`, undefined)).toThrow();
-    expect(performance.now() - start).toBeLessThan(500);
+    const text = `${"1".repeat(200_000)}x`;
+    const reference = plainScanMs(text);
+    const ms = bestMs(() => expect(() => fromText(text, undefined)).toThrow(), 3);
+    expect(ms, `reference ${reference}`).toBeLessThan(budget({ floor: 50, cap: 500, k: 200, reference, ciFactor: 1 }));
   });
 });
 
@@ -359,12 +367,15 @@ describe("number fromText of the column's own formatted text", () => {
   });
 
   it("refuses a long affixed digit run in linear time", () => {
+    const usdText = `$${"1".repeat(200_000)}`;
+    const percentText = `${"1,".repeat(100_000)}1%`;
+    const reference = plainScanMs(usdText, percentText);
     const ms = bestMs(() => {
-      expect(() => fromText(`$${"1".repeat(200_000)}`, usd)).toThrow();
-      expect(() => fromText(`${"1,".repeat(100_000)}1%`, percentUs)).toThrow();
+      expect(() => fromText(usdText, usd)).toThrow();
+      expect(() => fromText(percentText, percentUs)).toThrow();
     }, 3);
     // Measured about 0.3 ms locally (best of 3); the 64-character bound refuses before any scan.
-    expect(ms).toBeLessThan(500 * ciFactor(2));
+    expect(ms, `reference ${reference}`).toBeLessThan(budget({ floor: 50, cap: 500, k: 200, reference }));
   });
 });
 

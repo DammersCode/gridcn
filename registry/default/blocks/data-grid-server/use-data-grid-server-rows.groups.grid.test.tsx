@@ -70,7 +70,8 @@ describe("a grouped server grid", () => {
     const calls = fetchRows.mock.calls.length;
     act(() => refresh());
     await waitFor(() => expect(fetchRows.mock.calls.length).toBeGreaterThan(calls));
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 40))));
+    await act(async () => void (await Promise.all(fetchRows.mock.results.map((result) => result.value))));
+    await waitFor(() => expect(document.querySelectorAll("[data-grid-group-row]")).toHaveLength(2));
     expect(warn.mock.calls.filter(([message]) => String(message).includes("data array identity changed"))).toEqual([]);
     warn.mockRestore();
   });

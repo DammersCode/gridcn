@@ -72,7 +72,7 @@ describe("async formatCell", () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     await expect(exportGrid(makeState(["a", "b"]), { output: () => undefined, formatCell: ({ value }) => Promise.reject(new Error(String(value))) })).rejects.toThrow("a");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setImmediate(resolve));
     process.off("unhandledRejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
@@ -31,6 +31,11 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+
 function mountEditing() {
   render(
     <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ note: noteType as never }} plugins={[{ name: "capture", Mount: StoreCapture }]} />,
@@ -45,7 +50,7 @@ describe("portaled custom editor without data-grid-cell-editor", () => {
     mountEditing();
     const before = store!.getState().selection;
     fireEvent.pointerDown(screen.getByTestId("portaled-editor"), { button: 0 });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await frames();
     expect(store!.getState().editing).not.toBeNull();
     expect(store!.getState().selection).toBe(before);
   });
@@ -78,7 +83,6 @@ describe("portaled custom editor without data-grid-cell-editor", () => {
     act(() => store!.getState().actions.selectCellAt({ col: 1, row: 1 }));
     expect(store!.getState().selection.current).toBeTruthy();
     fireEvent.pointerDown(document.body, { button: 0 });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(store!.getState().selection.current).toBeFalsy();
+    await waitFor(() => expect(store!.getState().selection.current).toBeFalsy());
   });
 });

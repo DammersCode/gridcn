@@ -4,6 +4,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import { createDataGridStore } from "./create-store";
 import type { InternalSyncProps } from "./types";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Item = { id: string; v: number; t: string };
 
@@ -189,7 +190,7 @@ describe("row range checking", () => {
     expect(toArray).not.toHaveBeenCalled();
     toArray.mockRestore();
     expect(store.getState().selection.rows.length).toBe(51);
-    expect(elapsed).toBeLessThan(50);
+    expect(elapsed).toBeLessThan(budget({ floor: 15, cap: 50, k: 4, reference: plainLoopMs() }));
   });
 
   it("never materializes a channel that is not a CompactSelection", () => {

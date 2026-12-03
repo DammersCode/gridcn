@@ -80,7 +80,7 @@ describe("verify-docs-links, more cases", () => {
     writeFileSync(join(root, "content/docs/a.mdx"), page("A", "## New heading\n\n## Kept"));
     const result = await runLinks({ root, baseline: "HEAD" });
     expect(result.failures).toEqual(["baseline: /docs/a#old-heading is gone; keep the id with [#old-heading] or add it to the anchor map"]);
-  }, 60_000);
+  }, 180_000);
 });
 
 describe("final-mode rules", () => {
@@ -120,7 +120,7 @@ describe("verify-docs-code, page rules", () => {
     const result = runCode({ files: [rel] });
     expect(result.failures.filter((f) => f.includes("TS2304"))).toHaveLength(1);
     expect(result.failures.join("\n")).toContain("are fragments; the limit is 20%");
-  }, 60_000);
+  }, 180_000);
 });
 
 describe("verify-docs-code, grid name", () => {

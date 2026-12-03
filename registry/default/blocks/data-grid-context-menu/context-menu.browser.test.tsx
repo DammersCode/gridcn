@@ -142,6 +142,10 @@ function PinnedGridWithMenu(props: {
   );
 }
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 describe("DataGridContextMenu — cell surface", () => {
   it("right-click on a cell opens the menu with Copy and Delete row", async () => {
     await renderGrid();
@@ -272,8 +276,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const marker = document.querySelector<HTMLElement>(gridAttrSelector("markerCell"))!;
     rightClick(marker);
-    // give the (suppressed) open a tick to prove it never appears, not just that it isn't up yet.
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
     expect(document.querySelectorAll("[data-open]").length).toBe(0);
   });
@@ -283,7 +286,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const marker = document.querySelector<HTMLElement>(gridAttrSelector("markerCell"))!;
     rightClick(marker);
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
   });
 
@@ -295,7 +298,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     grid.dispatchEvent(
       new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: rect.left + 10, clientY: rect.bottom - 10 }),
     );
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
   });
 
@@ -304,7 +307,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const marker = document.querySelector<HTMLElement>(gridAttrSelector("markerCell"))!;
     rightClick(marker);
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
 
     rightClick(gridCell("Alice", "name"));
@@ -333,7 +336,7 @@ describe("DataGridContextMenu — pinned-top rows", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const pinnedCell = document.querySelector<HTMLElement>(gridAttrSelector("pinnedRow"))!;
     rightClick(pinnedCell);
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
   });
 });
@@ -658,11 +661,16 @@ describe("DataGridContextMenu — menu resolvers", () => {
       await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
 
       const second = gridCell("Bob", "name");
-      touchAt("touchstart", second);
-      touchAt("touchmove", second, 9, 9);
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      touchAt("touchend", second);
-      expect(document.querySelector('[role="menu"]')).toBeNull();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        touchAt("touchstart", second);
+        touchAt("touchmove", second, 9, 9);
+        await vi.advanceTimersByTimeAsync(700);
+        touchAt("touchend", second);
+        expect(document.querySelector('[role="menu"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

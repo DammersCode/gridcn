@@ -75,8 +75,6 @@ async function openFilter(columnId: string) {
   await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 250));
-
 describe("DataGridHeaderFilter", () => {
   it("hides the loaded-rows hint for plain client data", async () => {
     await renderGrid();
@@ -457,7 +455,7 @@ describe("DataGridHeaderFilter", () => {
     await userEvent.click(button("Apply"));
     await vi.waitFor(() => expect(onFilterChange).toHaveBeenCalledTimes(1));
     expect(onFilterChange.mock.calls[0]![0]).toEqual([expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Berlin"] })]);
-    await settle();
+    await vi.waitFor(() => expect(popup()).toBeNull());
   });
 });
 

@@ -34,6 +34,10 @@ function Harness({ onDataChange, withHidden, ...options }: UseDataGridFindReplac
   );
 }
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 async function replaceAll(): Promise<void> {
   await page.getByRole("gridcell").first().click();
   await userEvent.keyboard("{Shift>}{Alt>}{Enter}{/Alt}{/Shift}");
@@ -135,9 +139,9 @@ describe("processReplace", () => {
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalled());
     await userEvent.click(page.getByRole("textbox", { name: "Find" }));
     await userEvent.keyboard("s");
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("No results");
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
@@ -152,14 +156,14 @@ describe("processReplace", () => {
     await userEvent.click(page.getByRole("textbox", { name: "Replace with" }));
     await userEvent.keyboard("x");
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
 
     await userEvent.click(page.getByRole("button", { name: "Replace all" }));
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalledTimes(2));
     await userEvent.click(page.getByRole("button", { name: "Match case" }));
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
@@ -174,7 +178,7 @@ describe("processReplace", () => {
     await userEvent.click(page.getByRole("textbox", { name: "Find" }));
     await userEvent.keyboard("s");
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
@@ -200,7 +204,7 @@ describe("processReplace", () => {
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     expect(signal.aborted).toBe(true);
     release({ patches: [], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 });

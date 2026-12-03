@@ -19,6 +19,7 @@ const base: ColumnDef<Row, unknown>[] = [
 ];
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -174,6 +175,7 @@ describe("onCellKeyDown", () => {
   });
 
   it("reports a rejection of an async hook once per grid and column", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const report = vi.fn();
     vi.stubGlobal("reportError", report);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -183,9 +185,10 @@ describe("onCellKeyDown", () => {
     grid.press({ key: "ArrowDown" });
     grid.press({ key: "ArrowUp" });
     await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(2));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.advanceTimersByTimeAsync(100);
     expect(report.mock.calls.map(([error]) => (error as Error).message).sort()).toEqual(["column", "grid"]);
     warn.mockRestore();
+    vi.useRealTimers();
   });
 
   it("warns once in development when a hook returns a promise, and the grid acts on the key", () => {

@@ -261,8 +261,7 @@ describe("touch on a tree or detail toggle", () => {
     const toggle = toggleOf(selector);
     const point = center(toggle);
     touch(toggle, "pointerdown", point);
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(spy.onCellContextMenu).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(spy.onCellContextMenu).toHaveBeenCalledTimes(1), { timeout: 3000 });
     touch(document, "pointerup", point);
     clickAfterRelease(toggle, point);
     await nextFrames();

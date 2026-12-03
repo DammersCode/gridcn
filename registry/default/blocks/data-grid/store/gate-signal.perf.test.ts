@@ -2,10 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { EMPTY_GATES_PENDING } from "./gate-signal";
 import type { InternalSyncProps } from "./types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const ROW_COUNT = 100_000;
-const CI_FACTOR = ciFactor(2);
 
 type Row = { id: string; name: string };
 
@@ -28,6 +27,6 @@ describe("validateRow on the sync path", () => {
     expect(validateRow).toHaveBeenCalledTimes(ROW_COUNT);
     expect(controllers).not.toHaveBeenCalled();
     expect(store.getState().gatesPending).toBe(EMPTY_GATES_PENDING);
-    expect(elapsed).toBeLessThan(4000 * CI_FACTOR);
+    expect(elapsed).toBeLessThan(budget({ floor: 1000, cap: 4000, k: 400, reference: plainLoopMs() }));
   });
 });

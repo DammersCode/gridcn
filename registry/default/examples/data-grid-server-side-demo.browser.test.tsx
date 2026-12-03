@@ -2,7 +2,11 @@ import { page } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import DataGridServerSideDemo from "./data-grid-server-side-demo";
+import { frame } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import "@/app/global.css";
+
+// 1 s at 60 Hz, the reshape delay the sibling test waits out
+const STALE_HOLD_FRAMES = 60;
 
 describe("data-grid-server-side-demo", () => {
   it("loads page 1 from the server, then page 2 on Next", async () => {
@@ -50,8 +54,10 @@ describe("data-grid-server-side-demo", () => {
     await page.getByText("Server pushes", { exact: true }).click();
     await expect.poll(() => document.querySelectorAll('[role="row"][data-row-stale]').length, { timeout: 4000 }).toBeGreaterThan(0);
     await page.getByText("Server pushes", { exact: true }).click();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect(document.querySelectorAll('[role="row"][data-row-stale]').length).toBeGreaterThan(0);
+    for (let i = 0; i < STALE_HOLD_FRAMES; i++) {
+      await frame();
+      expect(document.querySelectorAll('[role="row"][data-row-stale]').length).toBeGreaterThan(0);
+    }
   });
 
   it("removes a row the server deleted", async () => {

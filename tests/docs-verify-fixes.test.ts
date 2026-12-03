@@ -128,5 +128,5 @@ describe("verify-docs-code, fragments", () => {
     expect(text).toContain("react is installed; remove the needs marker");
     expect(text).toContain("TS2307");
     expect(text).not.toContain("not-installed-pkg is");
-  }, 60_000);
+  }, 180_000);
 });

@@ -576,10 +576,12 @@ describe("DataGridImportButton (browser)", () => {
   });
 });
 
-/** Resolves after `ms`, so a test can observe the window where the import batch is held but not applied. */
-function delay(ms: number): Promise<void> {
+/** Simulated schema latency inside the mock, awaited by the code under test. */
+function mockLatency(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+const frames = (count: number) => Array.from({ length: count }).reduce<Promise<unknown>>((chain) => chain.then(() => new Promise((resolve) => requestAnimationFrame(resolve))), Promise.resolve());
 
 // a test sets this to keep the schema pending until it releases it
 let schemaHold: Promise<void> | null = null;
@@ -590,7 +592,7 @@ const asyncAgeSchema = {
     version: 1,
     vendor: "mock",
     validate: async (value: unknown) => {
-      await (schemaHold ?? delay(30));
+      await (schemaHold ?? mockLatency(30));
       return typeof value === "number" && value < 0
         ? { issues: [{ message: "must be non-negative" }] }
         : { value: typeof value === "number" ? value * 2 : value };
@@ -637,7 +639,7 @@ describe("DataGridImportButton with an async schema", () => {
     await userEvent.click(confirm);
 
     // held: the dialog stays open and its confirm button is disabled — the existing pending affordance
-    await delay(5);
+    await frames(3);
     expect(imported).toBeNull();
     await expect.element(confirm).toBeDisabled();
     schemaHold = null;
@@ -798,14 +800,15 @@ describe("DataGridImportDialog at a short viewport", () => {
     await expect.element(page.getByText("Showing 10 of 10 rows")).toBeInTheDocument();
 
     dialog!.scrollTop = dialog!.scrollHeight;
-    await delay(50);
     const cancelButton = page.getByRole("button", { name: "Cancel" }).query() as HTMLElement;
     expect(cancelButton).not.toBeNull();
-    const footerRect = cancelButton.getBoundingClientRect();
-    const dialogRect = dialog!.getBoundingClientRect();
     // scrolled to the bottom, the footer sits inside the visible dialog box.
-    expect(footerRect.bottom).toBeLessThanOrEqual(dialogRect.bottom + 1);
-    expect(footerRect.top).toBeGreaterThanOrEqual(dialogRect.top - 1);
+    await vi.waitFor(() => {
+      const footerRect = cancelButton.getBoundingClientRect();
+      const dialogRect = dialog!.getBoundingClientRect();
+      expect(footerRect.bottom).toBeLessThanOrEqual(dialogRect.bottom + 1);
+      expect(footerRect.top).toBeGreaterThanOrEqual(dialogRect.top - 1);
+    });
   });
 });
 

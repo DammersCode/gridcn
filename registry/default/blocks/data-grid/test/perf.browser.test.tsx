@@ -8,7 +8,7 @@ import { columns, JUMP_FRACTIONS, makeRows, measureJumpSequence, measureScrollFp
 import "@/app/global.css";
 
 const IDLE_LOOP_MS = 3;
-const JUMP_BUDGET = { longestFrameMs: 1000, framesOver50: 20, longTaskTotalMs: 2000 };
+const JUMP_BUDGET = { framesOver50: 20 };
 
 describe("full-window-swap vs near-idle scroll FPS ratio", () => {
   // Tradeoff (2026-07-16): velocity-aware overscan (use-row-window.ts) trades full-swap FPS
@@ -125,8 +125,9 @@ describe("jump sequence scroll", () => {
     const result = await measureJumpSequence(grid, JUMP_FRACTIONS, 250);
 
     await annotate(`jump-sequence ${JSON.stringify({ ...result, longTaskMs: result.longTaskMs.map(Math.round) })}`);
-    expect(result.longestFrameMs).toBeLessThan(JUMP_BUDGET.longestFrameMs);
+    const loopMs = plainLoopMs();
+    expect(result.longestFrameMs).toBeLessThan(budget({ floor: 500, cap: 1000, k: 150 / IDLE_LOOP_MS, reference: loopMs }));
     expect(result.framesOver50).toBeLessThanOrEqual(JUMP_BUDGET.framesOver50);
-    expect(result.longTaskMs.reduce((a, b) => a + b, 0)).toBeLessThan(JUMP_BUDGET.longTaskTotalMs);
+    expect(result.longTaskMs.reduce((a, b) => a + b, 0)).toBeLessThan(budget({ floor: 1000, cap: 2000, k: 300 / IDLE_LOOP_MS, reference: loopMs }));
   });
 });

@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 const idOf = (region: string) => groupIdOf([{ columnId: "region", key: region }]);
-const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 40))));
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
 
 function setup(mode: "scroll" | "pages" = "scroll", rows = rowsOf({ A: 6, B: 4 })) {
   const server = fakeServer(rows);
@@ -153,6 +156,6 @@ describe("a hole inside an open group", () => {
     await waitFor(() => expect(document.querySelectorAll('[role="row"][aria-busy="true"]').length).toBeGreaterThan(0));
     const levels = new Set([...document.querySelectorAll('[role="row"][aria-busy="true"]')].map((row) => row.getAttribute("aria-level")));
     expect(levels).toEqual(new Set(["2"]));
-    await settle();
+    await frames();
   });
 });

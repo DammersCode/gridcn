@@ -7,7 +7,8 @@ import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineCol
 import { StoreProbe } from "@/registry/default/blocks/data-grid/test/store-probe.test-helper";
 import { readSelectedRows } from "@/registry/default/blocks/data-grid/store/selected-rows";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
-import { firstRowHeight, gridElement, mountedRows, originRebased, scrollByTicks } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
+import { budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { firstRowHeight, gridElement, mountedRows, originRebased, scrollByTicks, settle as settleLayout } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
 // real stylesheet — layout/scroll must be real for skeleton/scroll assertions to mean anything
 import "@/app/global.css";
@@ -341,6 +342,9 @@ describe("scroll mode: 100k rows", () => {
     }
     await render(<Grid />);
     await expect.element(page.getByText("Person 0")).toBeInTheDocument();
+    const idleLoopStart = performance.now();
+    for (let i = 0; i < 90; i++) await nextFrame();
+    const idleLoopMs = performance.now() - idleLoopStart;
     commitFrames.length = 0;
 
     const started = performance.now();
@@ -361,7 +365,7 @@ describe("scroll mode: 100k rows", () => {
     const worstWindow = Math.max(0, ...commitFrames.map((f) => commitFrames.filter((g) => g >= f && g < f + 4).length));
     expect(worstWindow).toBeLessThanOrEqual(5);
     expect(commitFrames.length).toBeGreaterThan(0);
-    expect(elapsed).toBeLessThan(8000);
+    expect(elapsed).toBeLessThan(budget({ floor: 5000, cap: 8000, k: 4, reference: idleLoopMs, ciFactor: 1 }));
     expect(fetchRows.mock.calls.length).toBeLessThanOrEqual(8);
   });
 
@@ -431,14 +435,14 @@ describe("scroll mode: after a scroll beyond the origin rebase", () => {
     expectAllRowsAt(headerOffset);
 
     await server.resolveAll();
-    await new Promise((r) => setTimeout(r, 100));
+    await settleLayout();
     await expect.element(page.getByText(/Person 6\d\d/).first()).toBeInTheDocument();
     expect(skeletonCells()).toBe(0);
     expectAllRowsAt(headerOffset);
 
     await scrollByTicks(0, ROW_HEIGHT);
     await server.resolveAll();
-    await new Promise((r) => setTimeout(r, 100));
+    await settleLayout();
     expectAllRowsAt(headerOffset);
   });
 });

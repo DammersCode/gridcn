@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeFillTarget, detectSeries, fillDirection, generateFill, rectRelativeTo, type SeriesDescriptor } from "./fill";
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const bounds = { rowCount: 100, colCount: 100 };
 
@@ -295,7 +296,12 @@ describe("detectSeries", () => {
     const elapsed = performance.now() - start;
     expect(series).not.toBeNull();
     expect(series!.extrapolate(2)).toBe(prefix + "a3");
-    expect(elapsed).toBeLessThan(100);
+    const plainScanMs = bestMs(() => {
+      let sum = 0;
+      for (let i = 0; i < prefix.length; i++) sum += prefix.charCodeAt(i);
+      return sum;
+    });
+    expect(elapsed).toBeLessThan(budget({ floor: 20, cap: 100, k: 400, reference: plainScanMs }));
   });
 });
 

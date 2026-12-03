@@ -117,6 +117,18 @@ describe("skeleton rows for undefined data holes", () => {
   });
 });
 
+/** Resolves once the spy stays silent for 20 frames, which outlasts the 150ms isScrolling debounce whose settle commit may still notify. */
+async function untilQuiet(spy: { mock: { calls: unknown[] } }) {
+  let calls = spy.mock.calls.length;
+  for (let quiet = 0; quiet < 20; quiet++) {
+    await new Promise((r) => requestAnimationFrame(r));
+    if (spy.mock.calls.length !== calls) {
+      calls = spy.mock.calls.length;
+      quiet = -1;
+    }
+  }
+}
+
 describe("onRenderedRowsChange", () => {
   function renderGrid(rowCount: number, onRenderedRowsChange: (range: { start: number; end: number }) => void) {
     const rows: Row[] = [];
@@ -139,7 +151,7 @@ describe("onRenderedRowsChange", () => {
     await renderGrid(10_000, onRenderedRowsChange);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => requestAnimationFrame(r));
 
     // Mount used to commit twice: an initial no-element-yet fallback window (computeWindow's
     // `!element` branch, a fixed 30-row guess) immediately followed by the real window once the
@@ -158,14 +170,14 @@ describe("onRenderedRowsChange", () => {
     await renderGrid(10_000, onRenderedRowsChange);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => requestAnimationFrame(r));
     onRenderedRowsChange.mockClear();
 
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
     grid.scrollTop = 500 * ROW_HEIGHT;
     grid.dispatchEvent(new Event("scroll"));
     await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => requestAnimationFrame(r));
 
     expect(onRenderedRowsChange).toHaveBeenCalled();
     const lastCall = onRenderedRowsChange.mock.calls.at(-1) as [{ start: number; end: number }];
@@ -181,7 +193,7 @@ describe("onRenderedRowsChange", () => {
     await renderGrid(10_000, onRenderedRowsChange);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => requestAnimationFrame(r));
 
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
     // Settle far from the boundary and let the mount's own commit(s) + the scroll's isScrolling
@@ -192,8 +204,7 @@ describe("onRenderedRowsChange", () => {
     // floor()-based row boundary.
     grid.scrollTop = 500 * ROW_HEIGHT + 18;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 200));
+    await untilQuiet(onRenderedRowsChange);
 
     // Warm up: same-direction +1px ticks each still decay use-row-window.ts's velocity estimate a
     // further VELOCITY_DECAY_FACTOR (0.5) toward its floor — `end`'s overscan keeps narrowing tick
@@ -216,7 +227,7 @@ describe("onRenderedRowsChange", () => {
       grid.dispatchEvent(new Event("scroll"));
     }
     await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => requestAnimationFrame(r));
 
     expect(onRenderedRowsChange).not.toHaveBeenCalled();
   });

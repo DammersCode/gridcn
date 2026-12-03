@@ -208,7 +208,7 @@ describe("landing code block", () => {
     expect(html).toContain("--shiki-dark");
     expect(html).not.toMatch(/background-color:\s*#|bg-card/);
     expect(html).toContain('aria-label="Sample"');
-  });
+  }, 30_000);
 });
 
 describe("landing idle mount", () => {

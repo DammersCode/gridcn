@@ -6,6 +6,7 @@ import { holeRowId } from "../data-grid-sdk";
 import { DataGridProvider, useDataGridStoreApi, useDataGridSelectedRows, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { CompactSelection } from "../selection/compact-selection";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { readSelectedRows } from "./selected-rows";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -240,7 +241,8 @@ describe("select all matching", () => {
     act(() => {
       m.state().actions.selectAllMatching();
     });
-    expect(performance.now() - start).toBeLessThan(500);
+    const elapsed = performance.now() - start;
+    expect(elapsed).toBeLessThan(budget({ floor: 150, cap: 500, k: 30, reference: plainLoopMs() }));
     expect(m.state().hiddenCheckedRowIds.size).toBe(0);
     expect(readSelectedRows(m.state())).toMatchObject({ mode: "allMatching", count: 100_000 });
   });

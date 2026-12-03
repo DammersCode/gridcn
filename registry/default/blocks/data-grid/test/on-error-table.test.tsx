@@ -13,7 +13,9 @@ import { useDataGridServerAggregate } from "@/registry/default/blocks/data-grid-
 import { serverAggregateRow } from "@/registry/default/blocks/data-grid-pinned-rows/pinned-row-source";
 import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/use-data-grid-pinned-rows";
 import { useDataGridComments } from "@/registry/default/blocks/data-grid-comments/use-data-grid-comments";
+import { FETCH_DEBOUNCE_MS } from "@/registry/default/blocks/data-grid-comments/comment-fetch";
 import { useServerFilterValues } from "@/registry/default/blocks/data-grid-toolbar/server-filter-values";
+import { drain } from "./drain.test-helper";
 
 // Every code against every handler setup: no handler writes one development warning (a throw or a rejection of
 // onSave goes to reportError instead), the grid's onError alone gets one event, and the callback of the operation wins.
@@ -27,7 +29,7 @@ type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
 const rows = (): Row[] => [{ id: "a", name: "A" }];
 const offline = () => Promise.reject(new Error("offline"));
-const settle = async (ms = 30) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+const settle = () => drain();
 
 type Handlers = { onError?: ((event: GridErrorEvent) => void) | undefined; own?: ((...args: unknown[]) => void) | undefined };
 type Case = { code: string; own: boolean; defaultWarn?: string; reports?: string; run: (handlers: Handlers) => Promise<void> };
@@ -51,14 +53,18 @@ async function editAndSettle(props: Partial<DataGridSyncProps<Row>>, onError: Ha
     commit = () => store.getState().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X");
     return null;
   }
-  render(
-    <Shell onError={onError} props={props}>
-      <Edit />
-    </Shell>,
-  );
-  act(() => commit());
-  for (let i = 0; i < rounds; i++) await settle(5);
-  await settle(40);
+  vi.useFakeTimers();
+  try {
+    render(
+      <Shell onError={onError} props={props}>
+        <Edit />
+      </Shell>,
+    );
+    act(() => commit());
+    await act(() => vi.advanceTimersByTimeAsync(rounds * 5 + 40));
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 const refusingMerges = () => {
@@ -140,8 +146,13 @@ const cases: Case[] = [
         const comments = useDataGridComments({ fetchComments: offline, onCommentFetchError: own });
         return <Shell onError={onError} plugins={[comments.plugin]} />;
       }
-      render(<Grid />);
-      await settle(400);
+      vi.useFakeTimers();
+      try {
+        render(<Grid />);
+        await act(() => vi.advanceTimersByTimeAsync(FETCH_DEBOUNCE_MS));
+      } finally {
+        vi.useRealTimers();
+      }
     },
   },
   {

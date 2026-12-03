@@ -12,12 +12,14 @@ import {
   type ColumnDef,
 } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { frame } from "./frame-wait.test-helper";
 import { useDataGridStoreApi, type DataGridStoreState } from "../store";
 // real stylesheet so Tailwind's ring/tint utilities actually apply
 import "@/app/global.css";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string; age: number };
+const TOOLTIP_DELAY_FRAMES = 60;
 
 function makeRows(count: number): Row[] {
   return Array.from({ length: count }, (_, i) => ({ id: `row-${i}`, name: `Person ${i}`, age: 20 + i }));
@@ -113,8 +115,10 @@ describe("cell-errors: display", () => {
 
     const nameCell = document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="name"]')[0]!;
     await userEvent.hover(nameCell);
-    await new Promise((r) => setTimeout(r, 800)); // past the tooltip's open delay
-    expect(tooltipText()).toBeNull();
+    for (let i = 0; i < TOOLTIP_DELAY_FRAMES; i++) {
+      await frame();
+      expect(tooltipText()).toBeNull();
+    }
     expect(nameCell).not.toHaveAttribute("aria-invalid");
   });
 

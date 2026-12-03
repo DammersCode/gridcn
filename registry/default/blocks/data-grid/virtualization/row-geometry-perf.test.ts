@@ -19,7 +19,7 @@ describe("row geometry at 100k rows", () => {
     const build = () => variableGeometry(ROW_COUNT, heightOf, ROW_HEIGHT);
     plainPrefixOfRows();
     build();
-    const ratio = pairedMedian(plainPrefixOfRows, build, (plainMs, buildMs) => buildMs / plainMs, 11);
+    const ratio = pairedMedian(plainPrefixOfRows, build, (plainMs, buildMs) => buildMs / plainMs, 31);
     annotate(`build / plain prefix ${ratio.toFixed(2)}, budget 4`);
     expect(ratio).toBeLessThan(4);
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -12,6 +12,7 @@ import {
 } from "../data-grid";
 import { StoreProbe } from "./store-probe.test-helper";
 import { type DataGridStoreState } from "../data-grid-sdk";
+import { budget } from "./perf-budget.test-helper";
 // real stylesheet — virtualization/layout must be real for these numbers to mean anything
 import "@/app/global.css";
 
@@ -74,10 +75,12 @@ async function mountGrid(options: { sorted: boolean; data?: Row[] }): Promise<St
       </DataGridProvider>
     </div>,
   );
-  for (let i = 0; i < 200 && !api; i++) await new Promise((r) => setTimeout(r, 10));
+  await vi.waitFor(() => expect(api).not.toBeNull(), { timeout: 2000 });
   if (!api) throw new Error("store api never published");
   return api;
 }
+
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 /** `count` scattered patches into the given column, offset so consecutive ticks write new values. */
 function makePatches(count: number, columnId: string, tick: number): CellPatch[] {
@@ -221,7 +224,7 @@ describe("updateCells: per-tick cost at 100k rows", () => {
     console.log(`[streaming] @100k — 20 cells ${cost20.toFixed(3)} ms, 200 cells ${cost200.toFixed(3)} ms`);
 
     // 10x the cells must cost far less than 10x a full-array rebuild would; the floor is the copy.
-    expect(cost200).toBeLessThan(6);
+    expect(cost200).toBeLessThan(budget({ floor: 3, cap: 6, k: 8, reference: cost20 }));
   });
 
   it("shows no steady-state heap growth over 10k ticks", { timeout: 180_000 }, async () => {
@@ -255,7 +258,12 @@ describe("updateCells: wasted-render bar", () => {
     observer.observe(grid!, { subtree: true, childList: true, characterData: true, attributes: true });
     try {
       api.getState().actions.updateCells([{ rowId: "row-3", columnId: "price", value: 12345 }], { source: "stream" });
-      await new Promise((r) => setTimeout(r, 50));
+      let steady = 0;
+      for (let seen = -1; steady < 3; ) {
+        await frame();
+        steady = records.length === seen ? steady + 1 : 0;
+        seen = records.length;
+      }
     } finally {
       observer.disconnect();
     }
@@ -343,7 +351,7 @@ describe("updateCells: controlled echo path", () => {
     }
 
     await render(<ControlledHarness />);
-    for (let i = 0; i < 200 && !api; i++) await new Promise((r) => setTimeout(r, 10));
+    await vi.waitFor(() => expect(api).not.toBeNull(), { timeout: 2000 });
     if (!api) throw new Error("store api never published");
     const store = api as StoreApi<DataGridStoreState>;
 
@@ -351,7 +359,7 @@ describe("updateCells: controlled echo path", () => {
     const start = performance.now();
     for (let t = 1; t <= 20; t++) {
       store.getState().actions.updateCells(makePatches(20, "price", t), { source: "stream" });
-      await new Promise((r) => setTimeout(r, 5)); // let React flush the controlled round-trip
+      await frame();
     }
     const perTickMs = (performance.now() - start) / 20;
 
@@ -361,7 +369,7 @@ describe("updateCells: controlled echo path", () => {
     // React's instrumentation over a 100k-element array prop dominates everything else (the research
     // doc's "12 ms that wasn't"). The production per-tick number lives in the perf report.
     expect(store.getState().viewIndex).toBe(before);
-    console.log(`[streaming] controlled round-trip ${perTickMs.toFixed(2)} ms/tick (dev build, incl. 5 ms sleep)`);
+    console.log(`[streaming] controlled round-trip ${perTickMs.toFixed(2)} ms/tick (dev build, incl. a frame wait)`);
   });
 });
 
@@ -370,14 +378,14 @@ describe("updateCells: editing is never disturbed", () => {
     const api = await mountGrid({ sorted: false });
     api.getState().actions.selectCellAt({ col: 1, row: 2 });
     api.getState().actions.startEditingAt({ col: 1, row: 2 }, "typed-so-far");
-    await new Promise((r) => setTimeout(r, 60));
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
 
     const editorBefore = document.activeElement;
     const editingBefore = api.getState().editing;
 
     for (let t = 1; t <= 20; t++) {
       api.getState().actions.updateCells(makePatches(20, "price", t), { source: "stream" });
-      await new Promise((r) => setTimeout(r, 5));
+      await frame();
     }
 
     expect(api.getState().editing).toBe(editingBefore);

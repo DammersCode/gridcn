@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { ReactNode } from "react";
+import { frames } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import ActionsDemo from "./data-grid-actions-demo";
 import CellErrorsDemo from "./data-grid-cell-errors-demo";
 import CellTypesDemo from "./data-grid-cell-types-demo";
@@ -136,7 +137,7 @@ async function commitFirstCell(grid: Element): Promise<void> {
   await userEvent.click(page.getByTestId("smoke-first-cell"));
   await userEvent.keyboard("a");
   await userEvent.keyboard("{Enter}");
-  await new Promise((r) => setTimeout(r, 50));
+  await frames(3);
 }
 
 function isLive(el: HTMLElement): boolean {

@@ -5,7 +5,10 @@ import DataGridIOHooksDemo from "./data-grid-io-hooks-demo";
 import "@/app/global.css";
 
 describe("data-grid-io-hooks-demo", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it("uploads the CSV instead of downloading it and shows what the file holds", async () => {
     const download = vi.spyOn(URL, "createObjectURL");
@@ -49,13 +52,14 @@ describe("data-grid-io-hooks-demo", () => {
   });
 
   it("keeps a cancelled upload cancelled and ignores a second export click", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await render(<DataGridIOHooksDemo />);
     await userEvent.click(page.getByRole("switch", { name: "Upload instead of download" }));
     await userEvent.click(page.getByRole("button", { name: "Export CSV" }));
     await expect.element(page.getByRole("button", { name: "Export CSV" })).toBeDisabled();
     await userEvent.click(page.getByRole("button", { name: "Cancel upload" }));
     await expect.element(page.getByText(/^Upload cancelled/)).toBeInTheDocument();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await vi.advanceTimersByTimeAsync(1500);
     expect(document.body.textContent).not.toMatch(/Uploaded: orders/);
   });
 

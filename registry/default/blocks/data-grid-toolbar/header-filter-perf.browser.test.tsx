@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { DataGridHeaderFilter } from "./data-grid-toolbar";
 import "@/app/global.css";
 
@@ -25,6 +26,13 @@ const filters: FilterSpec[] = [
 const makeRows = (cardinality: number): Row[] =>
   Array.from({ length: ROWS }, (_, i) => ({ id: "r" + i, city: "City " + ((i * 7919) % cardinality), age: i % 100, status: i % 5 === 0 ? "closed" : "open" }));
 
+const plainDistinctMs = (rows: Row[]) =>
+  bestMs(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) if (row.age >= 10 && row.status !== "closed") counts.set(row.city, (counts.get(row.city) ?? 0) + 1);
+    return counts.size;
+  });
+
 const firstOption = () => document.querySelector(`${gridAttrSelector("headerFilterPopup")} [role="option"]`);
 
 async function timeToFirstOption(): Promise<number> {
@@ -39,7 +47,7 @@ describe("DataGridHeaderFilter open time", () => {
   it.each([
     [10, 150],
     [10_000, 400],
-  ])("opens to the first option over 100k rows and two other filters at cardinality %i within %i ms", async (cardinality, budgetMs) => {
+  ])("opens to the first option over 100k rows and two other filters at cardinality %i within %i ms", async (cardinality, capMs) => {
     const rows = makeRows(cardinality);
     await render(
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultFilterState={filters}>
@@ -58,6 +66,7 @@ describe("DataGridHeaderFilter open time", () => {
     }
     times.sort((a, b) => a - b);
     const median = times[RUNS >> 1]!;
-    expect(median, `runs ${times.map((t) => t.toFixed(1)).join(", ")}`).toBeLessThan(budgetMs);
+    const reference = plainDistinctMs(rows);
+    expect(median, `runs ${times.map((t) => t.toFixed(1)).join(", ")}; reference ${reference.toFixed(1)}`).toBeLessThan(budget({ floor: capMs / 2, cap: capMs, k: 100, reference, ciFactor: 1 }));
   });
 });

@@ -1,5 +1,5 @@
 import { page } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
@@ -55,7 +55,8 @@ describe("vertical scroll offset", () => {
     const canvas = grid.querySelector<HTMLElement>("[data-grid-rows-canvas]")!;
     const rowHeight = grid.querySelector<HTMLElement>('[role="row"][data-grid-row-index]')!.getBoundingClientRect().height;
     grid.scrollTop = 500 * rowHeight;
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await vi.waitFor(() => expect(canvas.querySelector('[role="row"][data-grid-row-index="500"]')).not.toBeNull());
+    await nextFrames();
 
     const survivors = new Set(canvas.querySelectorAll('[role="row"][data-grid-row-index]'));
     let styleWrites = 0;

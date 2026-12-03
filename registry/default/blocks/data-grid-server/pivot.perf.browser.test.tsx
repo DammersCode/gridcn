@@ -77,14 +77,25 @@ function Grid({ kind, server, onServer }: { kind: Kind; server: Server; onServer
 const treegrid = () => document.querySelector<HTMLElement>('[role="treegrid"]')!;
 const groupRows = () => [...treegrid().querySelectorAll<HTMLElement>('[role="row"][data-grid-group-row]')];
 const cellsOf = (row: Element) => row.querySelectorAll('[role="gridcell"]').length;
-const settle = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Resolves once the scroll position, mounted rows and `server` call count hold still for several consecutive frames. */
+async function settle(server?: Server, stableFrames = 6, maxFrames = 300) {
+  let last = "";
+  let stable = 0;
+  for (let n = 0; n < maxFrames && stable < stableFrames; n++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const signature = [treegrid()?.scrollTop, treegrid()?.scrollLeft, treegrid() ? groupRows().length : 0, server?.calls.length].join("|");
+    stable = signature === last ? stable + 1 : 0;
+    last = signature;
+  }
+}
 
 async function mount(kind: Kind) {
   const server = serverOf(kind);
   let latest!: UseDataGridServerRowsScrollResult<Row>;
   const screen = await render(<Grid kind={kind} server={server} onServer={(result) => (latest = result)} />);
   await vi.waitFor(() => expect(groupRows().length).toBeGreaterThan(5));
-  await settle();
+  await settle(server);
   return { server, screen, latest: () => latest };
 }
 
@@ -103,11 +114,11 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
       grid.scrollTop = (viewRow + BLOCK / 2) * rowHeight;
       await vi.waitFor(() => expect(holds(viewRow)).toBe(true));
     }
-    await settle();
+    await settle(server);
     expect(holds(farBlocks[0]!)).toBe(true);
     const callsBefore = server.calls.length;
     const { count, totalMs } = await measureScrollLongTasks(grid, 240, 240);
-    await settle();
+    await settle(server);
     const landings = server.calls.length - callsBefore;
     await annotate(`perf ${kind} vertical fling: longTasks=${count} total=${Math.round(totalMs)}ms landings=${landings} heldBytes=${heldBytes(latest())}`);
     if (kind === "pivot") expect(totalMs).toBeLessThan(longTaskBudgetMs());
@@ -177,14 +188,14 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     server.fetchRows.mockImplementationOnce((request) => ((held = request), new Promise<Answer>((resolve) => (release = () => resolve(answerOf(kind, request))))));
     grid.scrollTop = (BLOCK - 5) * rowHeight;
     await vi.waitFor(() => expect(held?.start).toBe(BLOCK));
-    await settle();
+    await settle(server);
     const before = groupRows().length;
     const lastLoaded = () => groupRows().find((row) => row.getAttribute("aria-posinset") === String(BLOCK))!;
     const setSizeBefore = lastLoaded().getAttribute("aria-setsize");
     tracker.reset();
     release();
     await vi.waitFor(() => expect(groupRows().length).toBeGreaterThan(before));
-    await settle();
+    await settle(server);
     const landed = groupRows().length - before;
     const snapshot = tracker.snapshot();
     await annotate(`perf ${kind} one landing: landedRows=${landed} groupRowRenders=${tracker.count("DataGridGroupRow")} renders=${JSON.stringify(snapshot)}`);

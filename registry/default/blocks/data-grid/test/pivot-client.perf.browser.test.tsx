@@ -3,6 +3,7 @@ import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type ColumnDef, type DataGridApi } from "../data-grid";
+import { untilStable } from "./frame-wait.test-helper";
 import { budget, plainLoopMs } from "./perf-budget.test-helper";
 import { measureScrollLongTasks } from "./perf-probe.test-helper";
 import "@/app/global.css";
@@ -30,7 +31,7 @@ const data: Row[] = Array.from({ length: ROWS }, (_, i) => ({ id: `r${i}`, regio
 
 const treegrid = () => document.querySelector<HTMLElement>('[role="treegrid"]')!;
 const groupRows = () => [...treegrid().querySelectorAll<HTMLElement>('[role="row"][data-grid-group-row]')];
-const settle = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
+const settle = () => untilStable(() => `${groupRows().length}:${treegrid().scrollHeight}:${treegrid().scrollWidth}`);
 
 async function mount(pivot = true) {
   const ref = createRef<DataGridApi<Row>>();

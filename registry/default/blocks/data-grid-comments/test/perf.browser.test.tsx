@@ -47,6 +47,23 @@ function Harness({ data, defaultComments, withPlugin }: { data: ReturnType<typeo
   );
 }
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
+const markerCount = () => document.querySelectorAll(gridAttrSelector("commentMarker")).length;
+
+async function untilStable(read: () => number) {
+  let last = -1;
+  let steady = 0;
+  while (steady < 3) {
+    await frames(1);
+    const now = read();
+    steady = now === last ? steady + 1 : 0;
+    last = now;
+  }
+}
+
 describe("comments cost at 100k rows", () => {
   it("scrolls 100k rows with 20k comments at close to the speed of a grid without the plugin", { timeout: 180_000 }, async () => {
     const data = makeRows(100_000);
@@ -70,10 +87,11 @@ describe("comments cost at 100k rows", () => {
   it("a comment write re-renders no row, and a scroll step commits the markers in one overlay update", async () => {
     await render(<Harness data={makeRows(2_000)} defaultComments={seeded(400, 2_000)} withPlugin />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 200));
+    await expect.poll(markerCount).toBeGreaterThan(0);
+    await untilStable(() => rowRenders.count);
     const before = rowRenders.count;
     handle?.applyRemote([{ kind: "upsert", comment: { ...seeded(1, 2_000)[0], id: "fresh", rowId: "row-3", columnId: "name", writeId: "wf" } as CellComment }]);
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(5);
     expect(rowRenders.count).toBe(before);
     expect(document.querySelectorAll(gridAttrSelector("commentMarker")).length).toBeGreaterThan(0);
   });
@@ -81,7 +99,8 @@ describe("comments cost at 100k rows", () => {
   it("paints no more than 2,048 markers in a window", async () => {
     await render(<Harness data={makeRows(300)} defaultComments={Array.from({ length: 50 * 6 }, (_, i) => ({ ...seeded(1, 300)[0], id: `x${i}`, rowId: `row-${i % 60}`, columnId: columns[(i % 5) + 1]?.id ?? "name" }) as CellComment)} withPlugin />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 200));
-    expect(document.querySelectorAll(gridAttrSelector("commentMarker")).length).toBeLessThanOrEqual(2048);
+    await expect.poll(markerCount).toBeGreaterThan(0);
+    await untilStable(markerCount);
+    expect(markerCount()).toBeLessThanOrEqual(2048);
   });
 });

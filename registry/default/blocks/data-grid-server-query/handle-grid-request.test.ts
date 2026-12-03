@@ -177,11 +177,17 @@ describe("handleGridRequest onError", () => {
   it("awaits an async hook, and logs its throw without changing the answer", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     let done = false;
+    const release = Promise.withResolvers<void>();
     const slow = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await release.promise;
       done = true;
     };
-    await handleGridRequest(post(8), failing(new Error("x")), { onError: slow });
+    let answered = false;
+    const pending = handleGridRequest(post(8), failing(new Error("x")), { onError: slow }).then(() => (answered = true));
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+    expect(answered).toBe(false);
+    release.resolve();
+    await pending;
     expect(done).toBe(true);
     const hookError = new Error("logger down");
     const response = await handleGridRequest(post(8), failing(new Error("x")), {

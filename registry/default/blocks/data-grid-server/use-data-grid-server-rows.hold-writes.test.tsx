@@ -25,7 +25,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 40))));
+let observed: () => string = () => "";
+
+/** Resolves once the hook, its requests and its rows hold still for several consecutive polls. */
+async function settle(stablePolls = 5) {
+  let last = "";
+  let stable = 0;
+  await waitFor(
+    () => {
+      const now = observed();
+      stable = now === last ? stable + 1 : 0;
+      last = now;
+      if (stable < stablePolls) throw new Error("still changing");
+    },
+    { interval: 1, timeout: 5000 },
+  );
+}
 
 type Options = { grouped?: boolean; sequential?: boolean; onSave?: boolean; withHistory?: boolean };
 
@@ -77,6 +92,10 @@ function setup({ grouped = false, sequential = false, onSave = false, withHistor
     );
   }
   render(<Harness />);
+  observed = () => {
+    const { data, groupLayout, serverHeld } = hook.providerProps;
+    return JSON.stringify([hook.status, serverHeld, requests.length, saves.length, changes.length, groupLayout?.rows.length, data.map((row) => (row ? `${row.id}:${row.city}` : null))]);
+  };
   const actions = () => store.getState().actions;
   const cityOf = (id: string) => hook.providerProps.data.find((row) => row?.id === id)?.city;
   return {

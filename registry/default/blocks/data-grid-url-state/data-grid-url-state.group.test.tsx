@@ -6,7 +6,10 @@ import { DataGridProvider, defineColumns } from "@/registry/default/blocks/data-
 import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { DataGridUrlState, useDataGridUrlState, type UseDataGridUrlStateResult } from "./data-grid-url-state";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 type Row = { id: string; team: string; role: string; age: number };
 
@@ -92,6 +95,7 @@ describe.each<Mode>(["client", "server"])("URL group param, %s data", (mode) => 
 
 describe("URL group param, apply and spec", () => {
   it("applyFromUrl clears groupBy when the param is gone", async () => {
+    vi.useFakeTimers();
     const tree = (searchParams: string) => (
       <NuqsTestingAdapter searchParams={searchParams} hasMemory>
         <DataGridProvider columns={columns} defaultData={rows} getRowId={(r: Row) => r.id} defaultGroupBy={[]}>
@@ -104,7 +108,7 @@ describe("URL group param, apply and spec", () => {
     expect(api.getState().groupBy).toEqual(["team"]);
     await act(async () => {
       view.rerender(tree(""));
-      await new Promise((r) => setTimeout(r, 700));
+      await vi.advanceTimersByTimeAsync(700);
     });
     await act(async () => applied.applyFromUrl());
     expect(api.getState().groupBy).toEqual([]);

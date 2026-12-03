@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { startTransition, useLayoutEffect, useState, type ReactNode } from "react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataChange, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
@@ -22,7 +22,9 @@ const treeColumns = defineColumns<{ id: string; name: string; n: number }>()([
 ] as const);
 type StoreApi = { getState: () => DataGridStoreState };
 type AnyRow = Record<string, unknown> & { id: string };
-const settle = (ms = 50) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const frames = async (count = 3) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
@@ -110,10 +112,10 @@ async function mount(kind: Kind, { save = false } = {}) {
   root.render(<Harness />);
   const { rowId } = targetOf(kind);
   const ready = () => rowOf(probe.store?.getState().data, rowId) !== undefined;
-  for (let t = 0; t < 50 && !(grouped ? (probe.store?.getState().groupLayout?.rows.length ?? 0) > 0 : ready()); t++) await settle(20);
+  await vi.waitFor(() => expect(grouped ? (probe.store?.getState().groupLayout?.rows.length ?? 0) > 0 : ready()).toBe(true));
   if (grouped) probe.store!.getState().actions.setExpanded({ mode: "collapsed", ids: [groupIdOf([{ columnId: "region", key: "A" }])] });
-  for (let t = 0; t < 50 && !ready(); t++) await settle(20);
-  await settle();
+  await vi.waitFor(() => expect(ready()).toBe(true));
+  await frames();
   return { probe, state };
 }
 
@@ -159,7 +161,8 @@ async function threeWrites(kind: Kind, source: Source, transition: boolean, timi
     }
   };
   write(a, 5);
-  await settle(300);
+  await vi.waitFor(() => expect(step).toBe(3));
+  await frames(6);
   const all = { [a]: 6, [b]: "X" };
   return { result: outcome(probe, rowId, step, applied), expected: { step: 3, applied: [1, 1, 1], hook: all, grid: all, emitted: all } };
 }
@@ -183,11 +186,12 @@ describe("useDataGridServerRows: a write between a render of the hook rows and i
   it("scroll mode: a block that lands after a write leaves the array the grid emitted as it was", async () => {
     const { probe } = await mount("scroll");
     probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "qty", value: 5 }], { source: "edit" });
-    await settle();
+    await frames();
     const own = probe.store!.getState().data;
     const before = JSON.stringify(own);
     probe.refresh!();
-    await settle(200);
+    await vi.waitFor(() => expect(probe.store!.getState().data).not.toBe(own));
+    await frames();
     expect({ sameArrayAfterWrite: own === probe.emitted.at(-1), content: JSON.stringify(own), landed: probe.store!.getState().data !== own }).toEqual({ sameArrayAfterWrite: true, content: before, landed: true });
   });
 });
@@ -210,7 +214,7 @@ const gestures: Record<Gesture, { city: string; first?: Source; before?: (probe:
     before: async (probe, state) => {
       probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "C" }], { source: "edit" });
       state.serverCity = "C";
-      await settle();
+      await frames();
     },
     run: (probe) => probe.history!.undo(),
   },
@@ -219,9 +223,9 @@ const gestures: Record<Gesture, { city: string; first?: Source; before?: (probe:
     first: "stream",
     before: async (probe) => {
       probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "C" }], { source: "edit" });
-      await settle();
+      await frames();
       probe.history!.undo();
-      await settle();
+      await frames();
     },
     run: (probe) => probe.history!.redo(),
   },
@@ -254,7 +258,8 @@ describe("useDataGridServerRows: a write between a landed page and its sync surv
             }
           };
           probe.refresh!();
-          await settle(300);
+          await vi.waitFor(() => expect(step).toBe(2));
+          await frames(6);
           const [hook, grid, emitted] = [probe.shown, probe.store!.getState().data, probe.emitted.at(-1)].map((data) => flatRow(data, "A0"));
           expect({ step, gridLacksWrite1, hook: [hook?.city, hook?.qty], grid: [grid?.city, grid?.qty], emitted: [emitted?.city, emitted?.qty] }).toEqual({ step: 2, gridLacksWrite1: true, hook: [city, 5], grid: [city, 5], emitted: [city, 1] });
         });
@@ -280,7 +285,8 @@ describe("useDataGridServerRows: known limit, the save of write 2 in the landed-
         }
       };
       probe.refresh!();
-      await settle(300);
+      await vi.waitFor(() => expect(step).toBe(2));
+      await frames(6);
       const update = probe.saves.at(-1)?.ops[0] as Extract<DataChange<Row>["ops"][number], { type: "update" }> | undefined;
       expect({ step, saves: probe.saves.length, row: [update?.row.city, update?.row.qty], cells: update?.cells?.map((cell) => [cell.columnId, cell.value]) }).toEqual({ step: 2, saves: 2, row: ["X", 1], cells: [["city", "X"]] });
     });
