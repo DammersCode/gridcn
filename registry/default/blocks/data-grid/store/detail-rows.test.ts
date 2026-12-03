@@ -229,7 +229,7 @@ describe("detail rows in the store", () => {
     const grid = makeStore({ detailHeight: (_row: Row, index: number) => heights[index], defaultDetailExpanded: EXPANDED });
     expect(detailsOf(grid.state())).toEqual([51, 16, 10_000, 240, 240, 80]);
     grid.actions().refreshRowHeights();
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("the detail row takes 240px. Return a finite number >= 1 for every row that has a detail row."))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("the detail row takes 240px. Return a finite number >= 1, or \"auto\", for every row that has a detail row."))).toHaveLength(1);
   });
 
   it("gives no detail row to a row whose hasDetail is false, to a group row, or to a hole", () => {

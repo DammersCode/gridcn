@@ -87,7 +87,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     }
     if (raw === AUTO_DETAIL_HEIGHT) return measured.get(getRowId(row, index)) ?? DEFAULT_DETAIL_HEIGHT_PX;
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));
-    if (process.env.NODE_ENV !== "production") warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1 for every row that has a detail row.`);
+    if (process.env.NODE_ENV !== "production") warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1, or "auto", for every row that has a detail row.`);
     return DEFAULT_DETAIL_HEIGHT_PX;
   };
 

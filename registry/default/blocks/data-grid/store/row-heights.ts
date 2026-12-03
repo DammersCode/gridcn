@@ -49,7 +49,7 @@ export type RowHeightsInternalActions = {
   _hasDetail(s: Pick<DataGridStoreState, "viewIndex" | "data">, viewRow: number): boolean;
 };
 
-const DETAIL_PROPS = ["detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange", "detailHeight", "hasDetail", "detailToggleColumn"] as const;
+const DETAIL_PROPS = ["detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange", "detailHeight", "hasDetail", "detailToggleColumn", "keepDetailsMounted"] as const;
 
 /** The per-grid height cache behind `rowGeometry`: heights by data index, read from the latest `getRowHeight`, plus the open detail rows. */
 export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (typeof DETAIL_PROPS)[number] | "renderDetail" | "detail">, warnOnce: (key: string, message: () => string) => void) {
