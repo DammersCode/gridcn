@@ -13,7 +13,7 @@ Scope: render and scroll cost of an existing grid. Building a cell type → `gri
 
 Before changing anything, capture a baseline so the fix is verifiable:
 
-1. Open the browser console in a dev build (`NODE_ENV !== "production"`) and reproduce the slow interaction (scroll, type, edit). Note every `[data-grid`-prefixed warning (`[data-grid]` or `[data-grid-<add-on>]`), including the `the grid viewport shows more than...` warning, verbatim.
+1. Open the browser console in a dev build (`NODE_ENV !== "production"`) and reproduce the slow interaction (scroll, type, edit). Note every `[data-grid`-prefixed warning (`[data-grid]` or `[data-grid-<add-on>]`), verbatim.
 2. Open React DevTools Profiler, record the same interaction, and note which row/cell components re-render on a single scroll tick or keystroke. A one-row scroll step should re-render about two rows of cells (the entering row plus one row of slack) — anything more is the symptom this checklist explains.
 
 Without a browser, skip the recording: for each fix, name the checklist symptom (warning text) it removes.
@@ -22,9 +22,9 @@ Done when: you have a warning list (possibly empty) and a profiler recording to 
 
 ## 1. Bounded height (cheapest check)
 
-Grep the grid's JSX for the element carrying `className`/`style` on `DataGridRoot` or `DataGrid`. If it has no bounded height (no fixed height, no `h-full` inside a sized parent), the viewport's `clientHeight` covers the whole dataset and virtualization cannot activate — the grid renders up to 200 rows and stops there.
+Grep the grid's JSX for the element carrying `className`/`style` on `DataGridRoot` or `DataGrid`. If it has no bounded height (no fixed height, no `h-full` inside a sized parent), the viewport's `clientHeight` covers the whole dataset and the grid renders up to 200 rows, then latches `data-grid-unbounded` and caps the root at `100dvh`, so the window still virtualizes.
 
-- Symptom in console: `[data-grid] the grid viewport shows more than {N} rows at once — its height is probably unbounded, which disables virtualization.`
+- Symptom: no console warning; the root carries `data-grid-unbounded` and fills the window height.
 - Fix: give the grid, or a sized parent, an explicit height, e.g. `className="h-150"` or `h-full` inside a container with its own bounded height.
 
 ## 2. Unstable `columns`
