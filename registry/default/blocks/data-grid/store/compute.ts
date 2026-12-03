@@ -303,7 +303,7 @@ function localeTriggerOf(type: string | undefined, cellTypes: Record<string, Cel
 }
 
 /**
- * `columns` with the grid `locale` merged into the `options` of `number` columns with `format`, `date` columns (which read typed text in its order), and columns of a cell type that always formats through Intl (such as `dateTime`) that set no `locale` themselves; a `number` or `date` column without its format option ignores the grid locale. The default locale changes nothing. A column resolved earlier is resolved again from its own `options`.
+ * `columns` with the grid `locale` merged into the `options` of `number` columns with `format`, `date` columns (which read typed text in its order), and columns of a cell type that always formats through Intl (such as `dateTime`) that set no `locale` themselves; a `number` column without `format` ignores the grid locale. A `date` column takes it for the order of typed text, and shows its display style only where `displayFormat` is set. The default locale changes nothing. A column resolved earlier is resolved again from its own `options`.
  */
 export function withGridLocale(columns: readonly AnyColumnDef[], locale: string, cellTypes: Record<string, CellType> | undefined, warnOnce?: WarnOnce): readonly AnyColumnDef[] {
   let resolved: AnyColumnDef[] | null = null;

@@ -38,15 +38,15 @@ function compareValues(a: unknown, b: unknown, options: MultiSelectOptions | und
   return left.length - right.length;
 }
 
+// the core gives a cell type with this key the grid locale as `options.locale` when the column sets none
+const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
+
 /**
  * `multiSelect`: the cell stores the checked choice values in choice order. `toText` writes the labels joined by `", "`, the value
  * in place of an empty label or one that reads back as another choice, and an empty entry, a comma, a quote, or an outer space in
  * quotes; `fromText` reads that text back and rejects a cell with an unknown entry. The display text, such as a group row or a print, shows every label.
  * Sort compares the lists entry by entry with the `select` sort. The filter operators are `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`.
  */
-// the core gives a cell type with this key the grid locale as `options.locale` when the column sets none
-const FOLLOWS_GRID_LOCALE: symbol = Symbol.for("gridcn.follows-grid-locale");
-
 export const multiSelectCellType: CellType<unknown, MultiSelectValue, MultiSelectOptions> = {
   [FOLLOWS_GRID_LOCALE]: true,
   Cell: MultiSelectChips,

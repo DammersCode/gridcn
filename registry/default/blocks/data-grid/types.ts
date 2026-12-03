@@ -710,7 +710,7 @@ export interface GridCellTypes {
   };
   date: {
     value: string | null;
-    /** `locale` sets the language of `displayFormat`; alone it implies `displayFormat: { dateStyle: "medium" }`. Default: the grid `locale` where `displayFormat` is set, else `"en-US"`; an explicit default keeps SSR and client HTML identical. */
+    /** `locale` sets the language of `displayFormat` and the order of typed and pasted text (`03.11.2026` is 3 November in `de-DE`); alone in the column options it implies `displayFormat: { dateStyle: "medium" }`. Default: the grid `locale`, which changes the display only where `displayFormat` is set, else `"en-US"`; an explicit default keeps SSR and client HTML identical. */
     options: {
       /** The first day the cell accepts, as `yyyy-mm-dd`; `max`, the last one, has the same form. */
       min?: string | undefined;
