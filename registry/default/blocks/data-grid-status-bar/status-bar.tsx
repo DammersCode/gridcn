@@ -15,7 +15,7 @@ import {
   selectCellType,
   type DataGridStatusBarLabels,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { forEachDataIndex, matchingRowTotal, mergeLabelLayers, useDataGridSelector, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { forEachDataIndex, fullViewOf, matchingRowTotal, mergeLabelLayers, useDataGridSelector, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_STATUS_CELLS } from "./compute-selection-stats";
 import { useDataGridSelectionStats } from "./use-data-grid-selection-stats";
 
@@ -102,11 +102,13 @@ export function DataGridStatusBar({
   const showStats = stats.cells >= 2;
   const total = useDataGridSelector(matchingRowTotal);
   const canSelectAllMatching = useDataGridSelector((s) => s.checkedRowsLifetime === "across-filters");
-  const allMatching = useDataGridSelector((s) => s.allMatching);
+  const allMatching = useDataGridSelector((s) => s.allMatching || s.treeChecks?.all === true);
   const pageRows = useDataGridSelector(dataRowsInView);
-  const pageChecked = useDataGridSelector((s) => s.viewIndex.length > 0 && s.selection.rows.hasAll([0, s.viewIndex.length]));
+  const pageChecked = useDataGridSelector((s) => (s.treeChecks ? s.treeChecks.allKept : s.viewIndex.length > 0 && s.selection.rows.hasAll([0, s.viewIndex.length])));
+  // A client tree counts the rows under its closed parents, so only another page holds more rows than the checked ones.
+  const morePages = useDataGridSelector((s) => !s.treeChecks || s.groupMode === "server" || fullViewOf(s.viewIndex) !== s.viewIndex);
   const actions = useDataGridActions();
-  const escalate = canSelectAllMatching && !allMatching && pageChecked && total !== undefined && (total === null || total > pageRows);
+  const escalate = canSelectAllMatching && !allMatching && pageChecked && morePages && total !== undefined && (total === null || total > pageRows);
   if (!showStats && hiddenChecked === 0 && !allMatching && !escalate && Children.toArray(children).length === 0) return null;
 
   const format = (value: number, aggregate: StatusBarAggregate) =>
@@ -127,7 +129,7 @@ export function DataGridStatusBar({
             <span className="text-muted-foreground">{mergedLabels[aggregate]}</span>{" "}
             <span className="tabular-nums text-foreground">
               {stats.approximate && (
-                <span aria-hidden="true" title={mergedLabels.approximate(MAX_STATUS_CELLS)}>
+                <span aria-hidden="true" title={stats.unloaded ? mergedLabels.approximateUnloaded : mergedLabels.approximate(MAX_STATUS_CELLS)}>
                   ≈
                 </span>
               )}
@@ -136,7 +138,7 @@ export function DataGridStatusBar({
           </span>
         );
       })}
-      {stats.approximate && <span className="sr-only">{mergedLabels.approximate(MAX_STATUS_CELLS)}</span>}
+      {stats.approximate && <span className="sr-only">{stats.unloaded ? mergedLabels.approximateUnloaded : mergedLabels.approximate(MAX_STATUS_CELLS)}</span>}
       {hiddenChecked > 0 && <span>{showStats ? mergedLabels.hiddenChecked(hiddenChecked) : mergedLabels.hiddenCheckedOnly(hiddenChecked)}</span>}
       {escalate && (
         <span data-grid-select-all-banner="" className="flex items-center gap-1">

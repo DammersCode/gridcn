@@ -22,7 +22,7 @@ export type TreeInput = {
   warn: (key: string, message: string) => void;
 };
 
-type TreeGroupingState = Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
+type TreeGroupingState = Partial<Pick<DataGridStoreState, "checkSubtree">> & Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
 
 /** The tree a rebuild applies; `null` without `getParentId`, and for a window of a larger result that no server tree lays out. */
 export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message: string) => void) {
@@ -32,6 +32,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
   const isOpen = expandedTest(s.expanded, s.expandedRule);
   if (layout) return { groupBy: NO_GROUPS, isOpen, warn, serverTree: { layout, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, warn } };
   if (s.totalRowCount !== undefined) {
+    if (process.env.NODE_ENV !== "production" && s.checkSubtree) warn("check subtree window", "checkSubtree needs a tree view: with totalRowCount the grid shows the rows flat and ignores it. Pass getParentId and hasChildren to useDataGridServerRows.");
     if (process.env.NODE_ENV !== "production") warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows.");
     return null;
   }
@@ -39,7 +40,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
   return { groupBy: NO_GROUPS, isOpen, warn, tree };
 }
 
-type TreeBuild = { siblings: TreeSiblings; parentIndex: Int32Array; rowId: (dataIndex: number) => string; rowAt: (dataIndex: number) => unknown; idToIndex: ReadonlyMap<string, number>; leaves?: number[] | undefined };
+export type TreeBuild = { siblings: TreeSiblings; index: TreeIndex; parentIndex: Int32Array; rowId: (dataIndex: number) => string; rowAt: (dataIndex: number) => unknown; idToIndex: ReadonlyMap<string, number>; leaves?: number[] | undefined };
 
 const buildsByView = new WeakMap<readonly number[], TreeBuild>();
 
@@ -75,7 +76,7 @@ export function computeTreeView(data: readonly unknown[], accessor: CellAccessor
   const idToIndex = input.rowIndexCache.resolve(data, input.getRowId);
   const index = treeIndexOf(data, idToIndex, input);
   const siblings = buildTreeSiblings(data, accessor, index, { sorts, filters, filterActive: input.filterActive });
-  return flattenAndRegister({ siblings, parentIndex: index.parentIndex, rowId: (dataIndex) => input.getRowId(data[dataIndex], dataIndex), rowAt: (dataIndex) => data[dataIndex], idToIndex }, isOpen);
+  return flattenAndRegister({ siblings, index, parentIndex: index.parentIndex, rowId: (dataIndex) => input.getRowId(data[dataIndex], dataIndex), rowAt: (dataIndex) => data[dataIndex], idToIndex }, isOpen);
 }
 
 /** The tree view `full` flattened again under `isOpen` with its sibling lists; `null` when `full` is no tree view. */
@@ -83,6 +84,9 @@ export function reflattenTreeView(full: readonly number[], isOpen: OpenTest): nu
   const build = buildsByView.get(full);
   return build ? flattenAndRegister(build, isOpen) : null;
 }
+
+/** The client tree build behind the tree view `full`. */
+export const treeBuildOf = (full: readonly number[]): TreeBuild | undefined => buildsByView.get(full);
 
 /** Whether the row `rowId` of the tree view `full` has a kept child; `null` when `full` is no tree view. */
 export function treeRowHasChildren(full: readonly number[], rowId: string): boolean | null {

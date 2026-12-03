@@ -12,5 +12,11 @@ describe("createKyselyGridQuery dialect", () => {
   });
 });
 
+describe("createKyselyGridQuery selection", () => {
+  it("selection() rejects mode tree with `unsupported`", async () => {
+    const query = createKyselyGridQuery({ db: {} as never, table: "items", dialect: "sqlite", columns });
+    await expect(query.selection({ selection: { mode: "tree", all: false, checkedIds: ["1"], uncheckedIds: [], exactIds: [], mixedIds: [], count: null, spec: {} } })).rejects.toMatchObject({ code: "unsupported", path: ["selection", "mode"] });
+  });
+});
 // compile-time: the where fragment of `apply` has a public name
 export const fragment: KyselyFragment = sql`1 = 1`;

@@ -55,6 +55,7 @@ import { appendedPivotLayout } from "./group-patch";
 import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
+import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { callIsolated } from "./write-ack";
 import { forgetDeferredRows, resetDeferredRows } from "./data-write";
 import { isLateEcho } from "./echo-sequence";
@@ -270,9 +271,12 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           !hiddenCheckedRowsActive({ ...selectionConfig, sortMode: s.sortMode, filterMode: s.filterMode });
         const endsAllMatching = s.allMatching && selectionConfig.totalRowCount === undefined;
         const rememberedPatch = endsAllMatching ? endAllMatching(s.selection) : forgetsRemembered ? NO_REMEMBERED_ROWS : null;
+        // A lifetime that remembers no hidden rows drops the remembered checks of a checkSubtree tree at once.
+        const treeForget = s.treeChecks?.remembered.length && !hiddenCheckedRowsActive({ ...selectionConfig, sortMode: s.sortMode, filterMode: s.filterMode }) ? treeChecksOf(s)?.carry({ ...s, ...selectionConfig }, s) : undefined;
         return {
           ...selectionConfig,
           ...rememberedPatch,
+          ...(treeForget ? { treeChecks: treeForget.treeChecks, selection: treeForget.selection } : {}),
           ...(rememberedPatch ? announceChecked(s, { selection: s.selection, ...rememberedPatch }) : {}),
           onBeforeDeleteRows: props.onBeforeDeleteRows,
           inputDebounceMs: props.inputDebounceMs,
@@ -519,6 +523,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const finalColumns = layoutApply?.columns ?? nextColumns;
         const finalVisibleColumns = layoutApply?.visibleColumns ?? nextVisibleColumns;
         let selectionApply: Partial<DataGridStoreState> | null = null;
+        let echo: DataGridStoreState["selection"] | null = null;
         if (props.selection !== undefined) {
           const echoIndex = memory.selectionEchoQueue.indexOf(props.selection);
           if (echoIndex !== -1) {
@@ -535,7 +540,14 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
               warnedControlledSelection,
             );
             memory.lastKnownSelection = resolved.selection;
-            if (resolved.grid !== s.selection) {
+            const treeState = { ...s, sortMode: nextSortMode, filterMode: nextFilterMode, data: nextData, viewIndex: nextViewIndex, getRowId: nextGetRowId, selection: resolved.grid };
+            const tree = treeChecksOf(treeState)?.fromIds(treeState, new Set(props.selection.rowIds ?? []));
+            const activeCell = resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : null;
+            // An exact echo keeps the rule that followView carries into this sync's view, and the cell range and columns of the value.
+            const same = tree?.treeChecks === s.treeChecks;
+            if (tree && same && resolved.grid !== s.selection) echo = resolved.grid;
+            if (tree !== undefined) selectionApply = tree && !same ? { ...tree, ...activeCell } : activeCell;
+            else if (resolved.grid !== s.selection) {
               selectionApply = {
                 selection: resolved.grid,
                 ...(isSelectionEmpty(resolved.grid) ? NO_REMEMBERED_ROWS : {}),
@@ -573,13 +585,18 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           s.pivotControlled !== (props.pivot !== undefined) ||
           s.detailExpanded !== nextDetailExpanded ||
           s.detailExpandedControlled !== (props.detailExpanded !== undefined);
-        if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && !heightsStale && layoutApply === null && selectionApply === null && !flagsChanged) return s;
+        if (unchanged && nextGetRowId === s.getRowId && nextGetParentId === s.getParentId && !heightsStale && layoutApply === null && selectionApply === null && echo === null && !flagsChanged) return s;
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
+        const specChanged = nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
+        // A checkSubtree rule follows the modes of this sync: a mode that stops remembering hidden rows drops their checks.
+        const modal = s.treeChecks && (nextSortMode !== s.sortMode || nextFilterMode !== s.filterMode) ? { ...s, sortMode: nextSortMode, filterMode: nextFilterMode } : s;
+        const frozen = specChanged ? freezeForSpec(modal) : modal;
         const followed =
           unchanged && layoutApply === null
-            ? {}
-            : followView(s, nextViewIndex, finalVisibleColumns, nextData, nextGetRowId, !foreignData);
+            ? frozen === s ? {} : (treeChecksOf(frozen)?.carry(frozen, frozen) ?? { treeChecks: frozen.treeChecks, selection: frozen.selection })
+            : followView(frozen, nextViewIndex, finalVisibleColumns, nextData, nextGetRowId, !foreignData);
+        if (echo) selectionApply = { ...selectionApply, selection: { ...echo, rows: (followed.selection ?? s.selection).rows } };
         // Only the recompute slice is written here: the config slice (callbacks, enable* flags,
         // readOnly, keymap, …) is owned by _syncConfig, so a data/sort/filter sync never rewrites it.
         return {
@@ -643,7 +660,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           ...(unchanged && layoutApply === null
             ? { searchMatches: s.searchMatches, searchMatchSet: s.searchMatchSet, searchMatchRows: s.searchMatchRows, searchMatchesCapped: s.searchMatchesCapped }
             : computeSearchMatches(nextData, finalColumns, nextViewIndex, finalVisibleColumns, nextSearchText, nextCellTypes, s.searchOptions, nextLocale, nextGetRowId, s.dataWrite)),
-          ...(s.allMatching && (nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin)
+          ...(s.allMatching && specChanged
             ? endAllMatching(followed.selection ?? s.selection)
             : {}),
           // The controlled values win over the remapped ones.

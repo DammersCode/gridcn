@@ -173,6 +173,14 @@ describe("hostile values through the real builders", () => {
   });
 });
 
+describe("selection modes", () => {
+  it("selection() rejects mode tree with `unsupported`", async () => {
+    const { query, sent } = make();
+    await expect(query.selection({ selection: { mode: "tree", all: false, checkedIds: ["1"], uncheckedIds: [], exactIds: [], mixedIds: [], count: null, spec: {} } }, CONTEXT)).rejects.toMatchObject({ code: "unsupported", path: ["selection", "mode"] });
+    expect(sent).toHaveLength(0);
+  });
+});
+
 describe("a write's `where` through the real `.update()` builder", () => {
   const change = () => {
     const { query, client } = make();

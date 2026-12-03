@@ -300,6 +300,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       historyRowsGone: "Undo or redo skipped: the rows no longer exist",
       tooManyCells: "Too many cells. Nothing changed. Select fewer cells.",
       clipboardTruncated: "Too many cells. Only the first rows were copied or pasted.",
+      checkedRowsUnloaded: "Some checked rows are not loaded. Copy and export take only the loaded rows. Cut and clear change nothing.",
     },
     io: {
       exportButtonAriaLabel: "Export",
@@ -388,6 +389,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       min: "Min",
       max: "Max",
       approximate: (count) => `From the first ${fmt(count)} cells`,
+      approximateUnloaded: "From the loaded rows only",
       hiddenChecked: (count) => `(plus ${fmt(count)} hidden checked ${count === 1 ? "row" : "rows"})`,
       hiddenCheckedOnly: (count) => `${fmt(count)} hidden checked ${count === 1 ? "row" : "rows"}`,
       pageSelected: (count) => `All ${fmt(count)} on this page are selected.`,

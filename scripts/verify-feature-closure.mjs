@@ -11,13 +11,13 @@ const root = resolve(".");
 const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
-// 147,709 B measured as first load, without the import() chunks of LAZY_CHUNKS; the headroom of about 0.25 KB stays below the 3.1 KB of the smaller feature, so a feature that leaks back fails it.
-const BUDGET_GZIP_BYTES = 144.5 * 1024;
+// 149,907 B measured as first load with the checkSubtree seam (feat e3326bdc2 alone: 147,899 B), without the import() chunks of LAZY_CHUNKS.
+const BUDGET_GZIP_BYTES = 149_907;
 // loaded by dynamic imports, so each is a chunk of its own and not part of the first load the budget measures
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`, `${GRID}/cell-types/select-editor.tsx`];
 
 export const FEATURES = {
-  tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],
+  tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "store/tree-checks.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],
   detail: ["detail-rows.ts", "store/detail-rows.ts", "rows/detail-row.tsx", "rows/detail-toggle.tsx", "virtualization/use-detail-shadow-mask.ts"],
 };
 

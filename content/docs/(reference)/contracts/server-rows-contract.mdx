@@ -236,6 +236,7 @@ type DeleteProps = {
 
 export function DeleteSelected({ deleteOrders }: DeleteProps) {
   const selected = useDataGridSelectedRows();
+  if (selected.mode === "tree") throw new Error("Use parseTreeSelection");
   const body =
     selected.mode === "ids"
       ? { ids: selected.ids }

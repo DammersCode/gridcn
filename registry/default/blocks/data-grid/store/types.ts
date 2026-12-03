@@ -12,6 +12,7 @@ import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
 import type { DetailFeature, TreeFeature } from "./feature-slots";
 import type { DataGridFeatureProps } from "./feature-props";
+import type { TreeCheckState } from "./checked-rows";
 import type { DataGridKeyProps } from "./key-props";
 export type { DetailRenderCtx } from "./feature-props";
 import type { ResolvedPlugins } from "./resolved-plugins";
@@ -284,7 +285,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.
    */
-  duplicateRow?: ((row: TData, index: number, ctx: GateContext) => TData | Promise<TData>) | undefined;
+  duplicateRow?: ((row: TData, index: number, ctx: GateContext & { parentId?: string | null | undefined }) => TData | Promise<TData>) | undefined;
   /**
    * Consumer-defined keyboard commands keyed by name — the dispatch target of keymap bindings
    * that name no built-in action (see {@link GridCommand}). A name that shadows a built-in action
@@ -613,7 +614,7 @@ export type DataGridStoreState = Omit<
   | "columnLayout"
   | "readOnly"
   | "keymap" | "getRowHeight" | "detailHeight" | "hasDetail" | "defaultDetailExpanded"
-> & GroupStoreState & RowHeightsState & {
+> & GroupStoreState & RowHeightsState & TreeCheckState & {
   /** Always defined: controlled mode mirrors the `data` prop every sync; uncontrolled mode seeds from `defaultData` once and the store owns it thereafter (mutated in place by the commit actions). */
   data: readonly unknown[];
   /** Whether `data` is controlled (the `data` prop was defined on the last `_syncProps`/init) — see `data`'s doc comment and `defaultData`. Mirrors the `sortControlled`-style pattern below. */
@@ -858,7 +859,7 @@ export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOption
 import type { DataGridActions, RowActionSkipReason } from "./action-types";
 
 /** What a live region announcement reports: the `kind` of a {@link LiveAnnouncement}. */
-export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells" | "clipboardTruncated";
+export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells" | "clipboardTruncated" | "checkedRowsUnloaded";
 
 /** `count` is the moved rows, the checked rows, the view's loaded rows, or the rows a save refused, the rows a blocked history step names, by `kind`; `partial` marks a result count that leaves out unloaded rows, a `rowsChecked` announcement of "all matching" for a result of unknown size (`count` is unused), or a `historyBlocked` step whose rows are not loaded yet (absent: the rows are gone). */
 export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq: number; partial?: true | undefined; /** The group a `groupExpanded`, `groupCollapsed`, or `groupFailed` announcement names, or the row of a `detailOpened` or `detailClosed` announcement. */ label?: string | undefined };

@@ -292,9 +292,7 @@ describe("scroll mode: checked rows across windows", () => {
     api.getState().actions.setSorts([{ columnId: "name", direction: "asc" }]);
     await vi.waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.sorts).toHaveLength(1));
     await vi.waitFor(() => expect((api.getState().data as (Row | undefined)[]).some((row) => row?.id.startsWith("sorted-"))).toBe(true));
-    const after = readSelectedRows(api.getState());
-    expect(after.mode).toBe("ids");
-    expect(after.ids).toEqual(expect.arrayContaining(["row-1", "row-2"]));
+    expect(readSelectedRows(api.getState())).toMatchObject({ mode: "ids", ids: expect.arrayContaining(["row-1", "row-2"]) });
   });
 });
 

@@ -4,6 +4,7 @@ import { viewRowOfDataIndex } from "./row-index";
 import { matchingRowTotal } from "./matching-total";
 import { dataIndexAt, dataIndexOf, rowAtViewRow } from "./view-rows";
 import { forEachMember } from "../selection/compact-selection";
+import { treeChecksOf } from "./checked-rows";
 
 /** The selection as a value a bulk action sends to a server. */
 export type DataGridSelectedRows =
@@ -23,9 +24,26 @@ export type DataGridSelectedRows =
       count: number | null;
       /** The sort, filters, and search text the grid held when the value was read. */
       spec: ServerSpec;
+    }
+  | {
+      mode: "tree";
+      /** The state of a row with no decided ancestor-or-self. */
+      all: boolean;
+      /** Rows checked with their subtree: each row below inherits the check up to the next decided row. */
+      checkedIds: readonly string[];
+      /** Rows unchecked with their subtree: each row below inherits the uncheck up to the next decided row. */
+      uncheckedIds: readonly string[];
+      /** Rows checked on their own: the row is selected, and its subtree acts as unchecked. */
+      exactIds: readonly string[];
+      /** Rows whose own state is checked but which show mixed: they are not selected. */
+      mixedIds: readonly string[];
+      /** The selected rows; `null` unless every subtree that inherits a check is loaded. */
+      count: number | null;
+      /** The spec every inheriting decision was made under: a row that inherits its check is selected only while `spec` keeps it. */
+      spec: ServerSpec;
     };
 
-type Source = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type Source = Partial<Pick<DataGridStoreState, "checkSubtree" | "treeChecks">> & Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
 
 type CountSource = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
 
@@ -83,6 +101,8 @@ export function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<s
 
 /** Reads the checked rows as ids, or as "all matching except these ids". */
 export function readSelectedRows(s: Source): DataGridSelectedRows {
+  const tree = treeChecksOf(s)?.selectedRows({ ...s, treeChecks: s.treeChecks ?? null });
+  if (tree) return tree;
   const { rows } = s.selection;
   if (!s.allMatching) {
     const ids: string[] = [];

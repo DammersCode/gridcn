@@ -358,7 +358,7 @@ describe("useDataGridSelectedRows", () => {
       m.api().getState().actions.setRowChecked("a", true);
       m.api().getState().actions.setRowChecked("c", true);
     });
-    expect(m.selected().ids).toEqual(["a", "c"]);
+    expect(m.selected()).toMatchObject({ mode: "ids", ids: ["a", "c"] });
   });
 
   it("the header checkbox over skeleton rows reads as allMatching with the totalRowCount", () => {

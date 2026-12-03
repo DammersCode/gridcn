@@ -103,11 +103,11 @@ export function dispatchGridAction(args: {
     if (state.editing) return;
   }
 
-  const runRowOperation = (name: RowActionName, run: (rows: number[]) => void, { checkedWins = false } = {}) => {
+  const runRowOperation = (name: RowActionName, run: (rows: number[], rowIds: readonly string[]) => void, { checkedWins = false } = {}) => {
     // a move keeps acting on the checked rows alone, also while a cell click would clear them (until-click)
     const targets = rowOperationTargets(checkedWins ? { ...state, checkedRowsLifetime: "until-cleared" } : state, state.activeCell?.row);
     if (targets.reason) getInternalActions(storeApi)._skipRowAction(name, targets.reason);
-    else if (targets.rows.length > 0) run(targets.rows);
+    else if (targets.rows.length > 0 || targets.rowIds?.length) run(targets.rows, targets.rowIds ?? []);
   };
 
   const moveAndScroll = (d: { dx: number; dy: number }, opts?: { extend?: boolean | undefined; retain?: boolean | undefined }) => {
@@ -372,7 +372,7 @@ export function dispatchGridAction(args: {
     }
     case "duplicateRow": {
       preventDefault();
-      runRowOperation("duplicateRows", (rows) => actions.duplicateRowsAt(viewIndexes(rows)));
+      runRowOperation("duplicateRows", (rows, rowIds) => (state.treeChecks ? actions.duplicateRows(rowIds) : actions.duplicateRowsAt(viewIndexes(rows))));
       break;
     }
     case "moveRowsUp":
@@ -396,7 +396,7 @@ export function dispatchGridAction(args: {
         reportRowActionSkipped(state, "deleteRows", "disabled");
         break;
       }
-      runRowOperation("deleteRows", (rows) => actions.deleteRowsAt(viewIndexes(rows)));
+      runRowOperation("deleteRows", (rows, rowIds) => (state.treeChecks ? actions.deleteRows(rowIds) : actions.deleteRowsAt(viewIndexes(rows))));
       break;
     }
     case "moveColumnTowardStart":

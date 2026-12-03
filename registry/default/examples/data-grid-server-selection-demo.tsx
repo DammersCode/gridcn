@@ -27,13 +27,13 @@ const columns = defineColumns<SaleRow>()([
 
 function SelectionPanel(): ReactNode {
   const selected = useDataGridSelectedRows();
-  const summary = selected.mode === "ids" ? `${selected.count} checked` : `all matching, ${selected.count?.toLocaleString("en-US") ?? "an unknown number of"} rows`;
-  const list = selected.mode === "ids" ? selected.ids : selected.excludedIds;
+  const summary = selected.mode === "allMatching" ? `all matching, ${selected.count?.toLocaleString("en-US") ?? "an unknown number of"} rows` : `${selected.count ?? "?"} checked`;
+  const [listName, list] = selected.mode === "ids" ? ["ids", selected.ids] : selected.mode === "allMatching" ? ["excludedIds", selected.excludedIds] : ["checkedIds", selected.checkedIds];
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border p-2 text-sm">
       <strong>{summary}</strong>
       <code className="block truncate text-xs text-muted-foreground">
-        {selected.mode === "ids" ? "ids" : "excludedIds"}: [{list.slice(0, 6).join(", ")}
+        {listName}: [{list.slice(0, 6).join(", ")}
         {list.length > 6 ? `, +${list.length - 6} more` : ""}]
       </code>
     </div>

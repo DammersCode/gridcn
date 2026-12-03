@@ -6,11 +6,13 @@ import { isStandardSchema, runValidateSync, type ValidateResult } from "../valid
 import { runValidateBatch, runValidateSettled, type ValidateBatchItem } from "../validation/validate-batch";
 import { cellErrorKey, isColumnReadOnly } from "./compute";
 import { resolveColumnValidate } from "../cell-types/capabilities";
-import type { GateContext, GateRun } from "./gate-signal";
+import type { GateRun } from "./gate-signal";
 import { isThenable } from "./async-gate";
 import { reportCallbackError, reportOnce } from "./write-ack";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, InternalSyncProps, UpdateCellsSkip } from "./types";
 import { dataIndexAt } from "./view-rows";
+import { parentIdOf } from "./feature-slots";
+import { warnerOf } from "./group-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -615,13 +617,38 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
   const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
   if (!duplicateRow || uniqueAscending.length === 0) return null;
   const copies = new Map<number, unknown>();
-  const gate: GateContext = { signal: run.signal };
+  const { getParentId, getRowId } = s;
+  const sourceById = new Map(getParentId ? uniqueAscending.flatMap((i) => (s.data[i] === undefined ? [] : [[getRowId(s.data[i], i), i] as const])) : []);
+  // In a tree a copy runs after the copy of its parent, so ctx.parentId names the parent's copy; an async parent copy holds its children.
+  const copyOf = (i: number, sourceIndex: number): unknown => {
+    if (copies.has(sourceIndex)) return copies.get(sourceIndex);
+    const sourceRow = s.data[sourceIndex]!;
+    const parentId = getParentId ? parentIdOf(getParentId, sourceRow, sourceIndex, s.dataWrite) || null : undefined;
+    const parentSource = parentId == null ? undefined : sourceById.get(parentId);
+    const call = (parentCopyId: string | null | undefined) => {
+      const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
+      if (process.env.NODE_ENV === "production" || !getParentId) return copy;
+      const check = (row: unknown) => {
+        if (row !== undefined && (parentIdOf(getParentId, row, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
+        return row;
+      };
+      return isThenable(copy) ? Promise.resolve(copy).then(check) : check(copy);
+    };
+    let copy: unknown;
+    if (parentSource === undefined) copy = call(parentId);
+    else {
+      const parentCopy = copyOf(uniqueAscending.indexOf(parentSource), parentSource);
+      const idOf = (row: unknown) => getRowId(row, parentSource + 1);
+      copy = isThenable(parentCopy) ? Promise.resolve(parentCopy).then((row) => (run.signal.aborted ? Promise.reject(run.signal.reason) : call(idOf(row)))) : call(idOf(parentCopy));
+    }
+    copies.set(sourceIndex, copy);
+    return copy;
+  };
   for (let i = uniqueAscending.length - 1; i >= 0; i--) {
     const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
-    const sourceRow = s.data[sourceIndex];
-    if (sourceRow === undefined) continue;
+    if (s.data[sourceIndex] === undefined) continue;
     try {
-      copies.set(sourceIndex, duplicateRow(sourceRow, sourceIndex + 1 + i, gate));
+      copyOf(i, sourceIndex);
     } catch (error) {
       factoryThrew(run, copies.values(), error, (thrown) => reportCallbackError("duplicateRow threw, so the duplicate is cancelled:", thrown));
       return "threw";

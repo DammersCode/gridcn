@@ -37,10 +37,11 @@ import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataInd
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
 import { parentIdOf } from "./feature-slots";
+import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, rememberedRowIds, treeChecksOf, withChecks } from "./checked-rows";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
-import { viewIndexes, type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
+import { type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
 import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
@@ -498,7 +499,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       ? { selection: selectCellPure(survivingEdit.coord), activeCell: survivingEdit.coord }
       : { selection: emptySelection(), activeCell: null };
     writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-      set({
+      set(withChecks(s, {
         data: batch.nextData,
         rowIdentityVersion: s.rowIdentityVersion + 1,
         cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId),
@@ -507,7 +508,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         ...editRemap,
         ...hiddenAfterDelete(s, batch.ops),
         ...(s.allMatching ? NO_REMEMBERED_ROWS : {}),
-      }),
+        treeChecks: s.treeChecks,
+      }, (next) => dropShownChecks(next, s))),
     );
   };
 
@@ -540,7 +542,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const rowIds = [...new Set(dataRowIndexes.flatMap((i) => (s.data[i] === undefined ? [] : [s.getRowId(s.data[i], i)])))];
     if (deleteRun && !deleteRun.aborted) ctx.gates.abortRun(deleteRun, "superseded");
     // In "all matching" mode the set holds exclusions, and the delete ends the mode, so no hidden check stays.
-    const hiddenCount = s.allMatching ? 0 : s.hiddenCheckedRowIds.size - rowIds.filter((id) => s.hiddenCheckedRowIds.has(id)).length;
+    const remembered = new Set(rememberedRowIds(s));
+    const hiddenCount = s.allMatching ? 0 : remembered.size - rowIds.filter((id) => remembered.has(id)).length;
     const run = ctx.gates.begin("onBeforeDeleteRows");
     let verdict: boolean | Promise<boolean>;
     try {
@@ -555,9 +558,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return OK;
     }
     deleteRun = run;
-    const asked = { rowIdentityVersion: s.rowIdentityVersion, checked: s.selection.rows, hidden: s.hiddenCheckedRowIds };
+    const asked = { rowIdentityVersion: s.rowIdentityVersion, checked: s.selection.rows, hidden: s.hiddenCheckedRowIds, decisions: s.treeChecks?.decisions };
     const changed = (now: DataGridStoreState): boolean =>
-      now.readOnly || now.rowIdentityVersion !== asked.rowIdentityVersion || now.selection.rows !== asked.checked || now.hiddenCheckedRowIds !== asked.hidden;
+      now.readOnly || now.rowIdentityVersion !== asked.rowIdentityVersion || now.selection.rows !== asked.checked || now.hiddenCheckedRowIds !== asked.hidden || now.treeChecks?.decisions !== asked.decisions;
     ctx.gates.hold(run, changed);
     const finish = (): boolean => {
       ctx.gates.settle(run);
@@ -581,8 +584,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
 
   const inserts = createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView, keepRows });
   const { insertDataIndex, commitInsertedRows, holdInsertedRows } = inserts;
-  const finishDuplicate = (s: DataGridStoreState, viewRowIndexes: readonly number[], copies: ReadonlyMap<number, unknown>): void => {
-    const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter((i): i is number => i !== undefined);
+  const finishDuplicate = (s: DataGridStoreState, dataRowIndexes: readonly number[], copies: ReadonlyMap<number, unknown>): void => {
     const batch = computeDuplicateBatch(s, dataRowIndexes, copies);
     if (!batch) return;
     ctx.rowIndexCache.invalidate();
@@ -599,7 +601,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return;
     }
     // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
-    const copied = viewRowIndexes.filter((viewRow) => copies.get(dataIndexAt(s, viewRow) ?? -1) !== undefined);
+    // A source outside the view (filtered out, another page) shifts no view row.
+    const copied = dataRowIndexes.filter((dataRow) => copies.get(dataRow) !== undefined).map((dataRow) => viewRowOfDataIndex(s.viewIndex, dataRow)).filter((viewRow) => viewRow >= 0);
     const uniqueAscendingViewRows = Array.from(new Set(copied)).sort((a, b) => a - b);
     let selection = s.selection;
     let activeCell = s.activeCell;
@@ -643,15 +646,11 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         if (now.readOnly) return;
         const rowIndex = ctx.rowIndexCache.resolve(now.data, now.getRowId);
         const settled = new Map<number, unknown>();
-        const viewRows: number[] = [];
         sourceIds.forEach((rowId, i) => {
           const dataIndex = rowIndex.get(rowId);
-          const viewRow = dataIndex === undefined ? -1 : viewRowOfDataIndex(now.viewIndex, dataIndex);
-          if (dataIndex === undefined || viewRow < 0) return;
-          settled.set(dataIndex, resolved[i]);
-          viewRows.push(viewRow);
+          if (dataIndex !== undefined) settled.set(dataIndex, resolved[i]);
         });
-        if (viewRows.length > 0) finishDuplicate(now, viewRows, settled);
+        if (settled.size > 0) finishDuplicate(now, [...settled.keys()], settled);
       },
       (error: unknown) => {
         if (!finish()) return;
@@ -659,6 +658,28 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         skippedBy("duplicateRows", "gate-threw");
       },
     );
+  };
+  const duplicateDataRows = (dataRowIndexes: number[], onGroupRow: boolean): RowActionResult => {
+    const s = get();
+    if (s.readOnly || s.serverHeld) return skippedBy("duplicateRows", s.readOnly ? "readOnly" : "server-held");
+    if (serverOwnsGroups(s)) return skippedBy("duplicateRows", "server-groups");
+    if (!s.duplicateRow) {
+      if (process.env.NODE_ENV !== "production") warnGateOnce("no duplicateRow", "duplicateRows is a no-op because no `duplicateRow` prop was provided");
+      return skippedBy("duplicateRows", "no-factory");
+    }
+    if (duplicateRun && !duplicateRun.aborted) ctx.gates.abortRun(duplicateRun, "superseded");
+    if (onGroupRow) return skippedBy("duplicateRows", "group-row");
+    if (touchesUnloadedRow(s, dataRowIndexes, "duplicateRows")) return skippedBy("duplicateRows", "unloaded-rows");
+    const run = ctx.gates.begin("duplicateRow");
+    const copies = startDuplicateCopies(s, dataRowIndexes, run);
+    if (copies === "threw") return skippedBy("duplicateRows", "gate-threw");
+    if (!copies) return skippedBy("duplicateRows", "nothing-to-do");
+    if (Array.from(copies.values()).some((copy) => isThenable(copy))) {
+      holdDuplicateCopies(s, run, copies);
+      return OK;
+    }
+    finishDuplicate(s, dataRowIndexes, copies);
+    return OK;
   };
   const moveBlockedReason = (s: DataGridStoreState): RowActionSkipReason | null => {
     if (s.readOnly || s.serverHeld) return s.readOnly ? "readOnly" : "server-held";
@@ -1059,7 +1080,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     },
     _commitActivation: (coord, value) => commitValueAt(coord, value, true),
     deleteSelection() {
-      const s = get();
+      const s = checkedRowsView(get());
+      const unloaded = checkedRowsUnloaded(s, true);
+      if (unloaded) return void set(unloaded);
       if (s.readOnly || s.serverHeld) return;
       const rects = selectionRects(s.selection, s.viewIndex.length, s.visibleColumns.length);
       if (rects.length === 0) return;
@@ -1135,13 +1158,14 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       }
       const range = rectFromCorners({ col: minCol, row: minRow }, { col: maxCol, row: maxRow });
       writeThenEmit(ctx, s, batch.nextData, { source, ops: batch.ops }, () =>
-        set({
+        set(withChecks(s, {
           data: batch.nextData,
           cellErrors,
           selection: { ...emptySelection(), current: { cell: { col: minCol, row: minRow }, range, rangeStack: [] } },
           activeCell: { col: minCol, row: minRow },
+          treeChecks: s.treeChecks,
           ...reconcileAfterWrite(s, batch.nextData, batch.ops),
-        }),
+        }, (next) => dropShownChecks(next, s))),
       );
       if (rejected) emitBulkRejections(source, rejected);
     },
@@ -1238,36 +1262,12 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const s = get();
       warnViewIndexIds(ctx, rowIds, "duplicateRows");
       const dataRowIndexByRowId = ctx.rowIndexCache.resolve(s.data, s.getRowId);
-      const viewRows: number[] = [];
-      for (const rowId of rowIds) {
-        const dataRowIndex = dataRowIndexByRowId.get(rowId);
-        const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
-        if (viewRow >= 0) viewRows.push(viewRow);
-      }
-      return get().actions.duplicateRowsAt(viewIndexes(viewRows));
+      return duplicateDataRows(rowIds.flatMap((rowId) => dataRowIndexByRowId.get(rowId) ?? []), false);
     },
     duplicateRowsAt(viewRowIndexes) {
       const s = get();
-      if (s.readOnly || s.serverHeld) return skippedBy("duplicateRows", s.readOnly ? "readOnly" : "server-held");
-      if (serverOwnsGroups(s)) return skippedBy("duplicateRows", "server-groups");
-      if (!s.duplicateRow) {
-        if (process.env.NODE_ENV !== "production") warnGateOnce("no duplicateRow", "duplicateRows is a no-op because no `duplicateRow` prop was provided");
-        return skippedBy("duplicateRows", "no-factory");
-      }
-      if (duplicateRun && !duplicateRun.aborted) ctx.gates.abortRun(duplicateRun, "superseded");
       const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter((i): i is number => i !== undefined);
-      if (dataRowIndexes.length === 0 && viewRowIndexes.length > 0 && s.groupLayout) return skippedBy("duplicateRows", "group-row");
-      if (touchesUnloadedRow(s, dataRowIndexes, "duplicateRows")) return skippedBy("duplicateRows", "unloaded-rows");
-      const run = ctx.gates.begin("duplicateRow");
-      const copies = startDuplicateCopies(s, dataRowIndexes, run);
-      if (copies === "threw") return skippedBy("duplicateRows", "gate-threw");
-      if (!copies) return skippedBy("duplicateRows", "nothing-to-do");
-      if (Array.from(copies.values()).some((copy) => isThenable(copy))) {
-        holdDuplicateCopies(s, run, copies);
-        return OK;
-      }
-      finishDuplicate(s, viewRowIndexes, copies);
-      return OK;
+      return duplicateDataRows(dataRowIndexes, dataRowIndexes.length === 0 && viewRowIndexes.length > 0 && s.groupLayout !== null);
     },
     reorderRows(rows, to) {
       const s = get();
@@ -1357,16 +1357,17 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const cells = columnIds.map((columnId) => ({ columnId, value: undefined, prev: undefined }));
       const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>);
       writeThenEmit(ctx, s, nextData, change, () =>
-        set({
+        set(withChecks(s, {
           data: nextData,
           ...(renamed.length > 0 ? { rowIdentityVersion: s.rowIdentityVersion + 1 } : {}),
           cellErrors,
           flashingCells,
           hiddenCheckedRowIds,
+          ...(s.treeChecks && renamed.length > 0 ? { treeChecks: treeChecksOf(s)?.rename(s.treeChecks, renamed) ?? s.treeChecks } : {}),
           editing,
           ...(expanded === s.expanded ? {} : { expanded }),
           ...reconcileAfterWrite(s, nextData, touched),
-        }),
+        }, (next) => (renamed.length > 0 ? (treeChecksOf(next)?.refresh(next) ?? {}) : {}))),
       );
       if (reshapesTree && !ctx.disposed) reconcileNow(false);
       else if (movesPivotRows(s, touched) && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(false));

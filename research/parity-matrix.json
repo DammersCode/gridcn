@@ -704,6 +704,70 @@
       }
     },
     {
+      "id": "check-subtree",
+      "feature": "Tree subtree selection",
+      "options": [
+        "checkSubtree"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree-checks.test.tsx"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        }
+      }
+    },
+    {
       "id": "row-heights",
       "feature": "Variable row heights",
       "options": [

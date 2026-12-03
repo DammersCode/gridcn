@@ -8,6 +8,7 @@
     "pinned-rows",
     "row-grouping",
     "tree-data",
+    "tree-subtree-checks",
     "master-detail",
     "pivot",
     "client-pagination",

@@ -5,7 +5,7 @@ import type { ExtendDirection, SelectLineOptions } from "../selection";
 import type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsVerdict } from "./update-cells-types";
 
 /** The result of `actions.selectAllMatching()`. */
-export type SelectAllMatchingResult = { ok: true } | { ok: false; reason: "disabled" | "needs-across-filters" | "needs-total-row-count" | "server-held" };
+export type SelectAllMatchingResult = { ok: true } | { ok: false; reason: "disabled" | "needs-across-filters" | "needs-total-row-count" | "server-held" | "too-many-checks" };
 
 /** Options passed to selectRow/selectColumn actions; mirrors lib/selection's SelectLineOptions. */
 export type SelectLineActionOptions = SelectLineOptions;

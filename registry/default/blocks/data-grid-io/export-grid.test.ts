@@ -195,6 +195,12 @@ describe("buildExportRows / buildExportHeaders", () => {
     expect(rows.map((r) => r[0])).toEqual(["Bob", "Ünïcödé"]);
   });
 
+  it("checked-rows exports the descendants of a checked closed parent", () => {
+    // Under checkSubtree the rule's checked set (data indexes in tree order) holds rows that have no view row.
+    const state = { ...makeState({ selection: { rows: CompactSelection.fromArray([0]), current: null } as never }), treeChecks: { checked: [0, 2] } } as never;
+    expect(buildExportRows(state, "checked-rows").map((r) => r[0])).toEqual(["Alice", "Ünïcödé"]);
+  });
+
   it("scope 'checked-rows' exports only the rows channel and 'ranges' only the cell ranges", () => {
     const selection = {
       rows: CompactSelection.fromArray([2]),

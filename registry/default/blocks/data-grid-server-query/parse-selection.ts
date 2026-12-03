@@ -56,7 +56,7 @@ function specFields(spec: unknown): Raw {
  * Reads `{ selection, include?, start?, end? }`, where `selection` is the grid's `DataGridSelectedRows`, into a counted
  * rows plan. `ids` mode matches its ids; `allMatching` matches the spec's filters and search minus `excludedIds`, ordered
  * by the spec's sorts. An id no key can hold is dropped; an `excludedIds` entry the layer declines (over a length limit, or a decimal such as `1e9999` with more digits than `maxNumberLength`) is `invalid-value`. `start` defaults to 0 and `end` to `start + maxPageSize`.
- * Throws `unsupported` without one number or text `primaryKey`.
+ * Throws `unsupported` without one number or text `primaryKey`, and for mode `tree`.
  */
 export function parseSelection(input: unknown, options: ParseSelectionOptions): ParsedSelection {
   const limits = resolveLimits(options.limits);
@@ -67,6 +67,7 @@ export function parseSelection(input: unknown, options: ParseSelectionOptions): 
   if (!isRecord(selection)) throw new QueryError("invalid-request", ["selection"]);
   if (include !== undefined && include !== "ids" && include !== "rows") throw new QueryError("invalid-request", ["include"]);
   const mode = selection["mode"];
+  if (mode === "tree") throw new QueryError("unsupported", ["selection", "mode"], "answer a tree selection in your own handler; read it with parseTreeSelection");
   if (mode !== "ids" && mode !== "allMatching") throw new QueryError("invalid-request", ["selection", "mode"]);
   const listName = mode === "ids" ? "ids" : "excludedIds";
   const values = keyOperands(key, selection[listName], limits, ["selection", listName], mode === "allMatching");

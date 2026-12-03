@@ -37,6 +37,12 @@ export type DataGridFeatureProps<TData> = {
    * starts in mode `"rule"`. The grid calls the function of the latest render when it lays the rows out: a new function alone lays nothing out again.
    */
   isExpandedByDefault?: ((ctx: ExpandedRuleCtx<TData>) => boolean) | undefined;
+  /**
+   * Whether a checked tree parent checks its descendants, also under a closed parent. A parent shows mixed while some of its kept
+   * descendants are unchecked. On a local tree, row actions, copy, export, and `getSelectedRows()` take the descendants; a server tree
+   * takes its loaded rows and keeps delete and duplicate off. Needs `tree`. Read once at store creation.
+   */
+  checkSubtree?: boolean | undefined;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
   treeColumn?: string | undefined;
   /** The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. Read once at store creation. */

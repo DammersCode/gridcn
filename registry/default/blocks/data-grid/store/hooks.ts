@@ -28,6 +28,7 @@ import { savedColumnWidth } from "../columns/resolve-column-width";
 import type { GateName } from "./gate-signal";
 import type { RowSaveStatus } from "./write-ack";
 import { readSelectedRows, type DataGridSelectedRows } from "./selected-rows";
+import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
 import { dataIndexAt, recordKeyAt } from "./view-rows";
@@ -489,6 +490,11 @@ export function useDataGridIsRowChannelSelected(viewRowIndex: number): boolean {
   return useDataGridStore((s) => s.selection.rows.hasIndex(viewRowIndex));
 }
 
+/** Whether the tree parent at this view row shows mixed under `checkSubtree`: some of its kept descendants are checked and some are not. */
+export function useDataGridIsRowMixed(viewRowIndex: number): boolean {
+  return useDataGridStore((s) => s.treeChecks?.view === s.viewIndex && s.treeChecks.mixed.hasIndex(viewRowIndex));
+}
+
 /** Whether the cell channel (active range/range stack) or the column channel covers at least one cell of this view row. The rows-channel-free half of the marker renderer's `isRowChannelSelected`/`isCellSelected` pair. */
 export function useDataGridIsRowCellSelected(viewRowIndex: number): boolean {
   return useDataGridStore((s) => s.selection.columns.length > 0 || isRowInRangeChannel(s.selection, viewRowIndex));
@@ -711,12 +717,13 @@ export function useDataGridSelectedRows(): DataGridSelectedRows {
   const searchText = useDataGridStore((s) => s.searchText);
   const rowIdentityVersion = useDataGridStore((s) => s.rowIdentityVersion);
   const serverHeld = useDataGridStore((s) => s.serverHeld);
+  const treeChecks = useDataGridStore((s) => s.treeChecks);
   const storeApi = useDataGridStoreApi();
   // Value writes keep the row ids, so `data` is read at compute time and is not a dependency.
   return useMemo(
-    () => readSelectedRows({ selection: { rows } as DataGridStoreState["selection"], hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld }),
+    () => readSelectedRows({ selection: { rows } as DataGridStoreState["selection"], hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld, treeChecks, checkSubtree: storeApi.getState().checkSubtree }),
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [rows, hiddenCheckedRowIds, allMatching, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, rowIdentityVersion, serverHeld, storeApi],
+    [rows, hiddenCheckedRowIds, allMatching, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, rowIdentityVersion, serverHeld, treeChecks, storeApi],
   );
 }
 
@@ -748,7 +755,7 @@ export function useDataGridMarkGatePending(name: GateName, active: boolean): voi
 
 /** The number of checked rows that left the view (a filter, a page change, a window move), remembered by `checkedRowsLifetime="across-filters"`; `0` otherwise and while "all matching" is on. */
 export function useDataGridHiddenCheckedCount(): number {
-  return useDataGridStore((s) => (s.allMatching ? 0 : s.hiddenCheckedRowIds.size));
+  return useDataGridStore((s) => (s.allMatching ? 0 : rememberedCount(s)));
 }
 
 /**
@@ -757,6 +764,8 @@ export function useDataGridHiddenCheckedCount(): number {
  * An empty grid reads 'unchecked'. `CompactSelection.hasAll` answers in O(its own run count).
  */
 export function allRowsSelectedState(s: DataGridStoreState): "checked" | "indeterminate" | "unchecked" {
+  const checks = s.treeChecks;
+  if (checks) return checks.allKept ? "checked" : checks.checked.length > 0 || checks.remembered.length > 0 || checks.all || checks.decided ? "indeterminate" : "unchecked";
   const rowCount = s.viewIndex.length;
   const { rows } = s.selection;
   if (rowCount === 0 || rows.length === 0) return "unchecked";

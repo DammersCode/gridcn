@@ -11,6 +11,7 @@ import { serializeCells } from "./serialize-cells";
 import { parseClipboard } from "./parse-clipboard";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type AnyColumnDef, type DataGridActions, type DataGridStoreState } from "../store";
 import { isColumnReadOnly } from "../store/compute";
+import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate, type BulkResolution } from "../validation/validate-batch";
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
@@ -222,6 +223,8 @@ export function copyCells(storeApi: Required<PasteStore>, s: DataGridStoreState,
   const columns = scope.kind === "rect" ? scope.rect.width : scope.kind === "rows" ? s.visibleColumns.length : scope.columns.length;
   const rows = scope.kind === "rect" ? scope.rect.height : scope.kind === "rows" ? runsLength(scope.rows) : s.viewIndex.length;
   if (columns > 0 && rows > copyRowCap(s, columns)) announceClipboardTruncated(storeApi, rows * columns);
+  const unloaded = checkedRowsUnloaded(s, false);
+  if (unloaded) storeApi.setState?.(unloaded);
   return serializeCopyScope(s, scope);
 }
 
@@ -722,7 +725,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
 
   const onCopy = useCallback(
     (event: ClipboardEvent, root: Element) => {
-      const s = storeApi.getState();
+      const s = checkedRowsView(storeApi.getState());
       if (s.editing || !ownsClipboardEvent(event, root)) return;
       const scope = resolveCopyScope(s);
       if (!scope) return;
@@ -734,8 +737,10 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
 
   const onCut = useCallback(
     (event: ClipboardEvent, root: Element) => {
-      const s = storeApi.getState();
+      const s = checkedRowsView(storeApi.getState());
       if (s.editing || !ownsClipboardEvent(event, root)) return;
+      const unloaded = checkedRowsUnloaded(s, true);
+      if (unloaded) return void storeApi.setState(unloaded);
       const scope = resolveCopyScope(s);
       if (!scope) return;
       event.preventDefault();

@@ -1,7 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ServerPivotLayout } from "../group-types";
 import {
-  viewIndex,
   type CellRef,
   type ColumnLayout,
   type CompactSelectionLike,
@@ -15,7 +14,7 @@ import {
 import { validateKeymap, validateSharedBindings } from "../keyboard";
 import { readColumnPin } from "../columns/column-pin";
 import { CompactSelection } from "../selection/compact-selection";
-import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
+import { type RowRangeGesture } from "../selection/row-range-gesture";
 import { getCellValue } from "../columns/column-helpers";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
 import { clampColumnWidth, resolveColumnWidth, savedColumnWidth } from "../columns/resolve-column-width";
@@ -27,7 +26,6 @@ import {
   extendSelection,
   isSelectionEmpty,
   pushRange,
-  removeRowFromSelection,
   selectAllProgression,
   selectCell as selectCellPure,
   selectColumn as selectColumnPure,
@@ -81,7 +79,6 @@ import { resolveSelectionConfig } from "./selection-config";
 import { withMatchCase } from "./filter-match-case";
 import { createWarnOnce, warnDev } from "../is-dev";
 import {
-  NO_HIDDEN_CHECKED_ROWS,
   NO_REMEMBERED_ROWS,
   keepsCheckedRows,
 } from "./hidden-checked-rows";
@@ -99,7 +96,6 @@ import {
   emitFromListener,
   resetDeferredRows,
   resolveRefOrWarn,
-  warnViewIndexIds,
 } from "./data-write";
 import { NO_STALE_ROWS, clearStaleRows } from "./server-stale";
 import { registerInternalActions } from "./internal-actions";
@@ -124,7 +120,8 @@ import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
-import { checkedTotal } from "./selected-rows";
+import { checkedChange, createCheckActions, keepTreeChecks } from "./check-actions";
+import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
@@ -134,28 +131,12 @@ import { groupModeOf, groupingOf, heldSetOf, warnerOf, withGroupLayout } from ".
 import { leafViewOf } from "./group-readers";
 import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
-import { matchingRowTotal } from "./matching-total";
 import { isRelayoutOnly } from "./relayout-only";
 import { resolveMaxWriteCells } from "./write-cap";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** The announcement for a selection change, or nothing when the checked total stays equal or is unknown. */
-function checkedChange(
-  s: DataGridStoreState,
-  next: Pick<DataGridStoreState, "selection"> & Partial<Pick<DataGridStoreState, "hiddenCheckedRowIds" | "allMatching">>,
-  resolveRowIds: () => ReadonlyMap<string, number>,
-): Pick<DataGridStoreState, "liveAnnouncement"> | Record<string, never> {
-  const after = checkedTotal({ ...s, ...next }, resolveRowIds);
-  if (after === null || after === checkedTotal(s, resolveRowIds)) return {};
-  return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after) };
-}
-
 /** Longest wait between two "view stale" announcements of one grid. */
 const VIEW_STALE_ANNOUNCEMENT_INTERVAL_MS = 30_000;
-
-function viewHoldsUnloadedRows(s: Pick<DataGridStoreState, "viewIndex" | "data">): boolean {
-  return s.viewIndex.some((dataIndex) => dataIndex >= 0 && s.data[dataIndex] === undefined);
-}
 
 /** A source column or, under pivot, a generated column: the columns a width action sizes. */
 const sizedColumnOf = (s: Pick<DataGridStoreState, "columns" | "pivot">, id: string): AnyColumnDef | undefined =>
@@ -506,13 +487,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   memory.layoutEchoQueue = [];
   // Derivation is cached per channel identity: a range-drag step re-derives the three corner
   // refs only, and the rowIds/columnIds arrays keep their identity.
-  let rowIdsDerivation: { rows: CompactSelectionLike; viewIndex: readonly number[]; data: readonly unknown[]; getRowId: (row: unknown, index: number) => string; rowIds: string[] } | null = null;
+  let rowIdsDerivation: { rows: CompactSelectionLike; treeChecks: DataGridStoreState["treeChecks"]; viewIndex: readonly number[]; data: readonly unknown[]; getRowId: (row: unknown, index: number) => string; rowIds: string[] } | null = null;
   let columnIdsDerivation: { columns: CompactSelectionLike; visibleColumns: readonly AnyColumnDef[]; columnIds: string[] } | null = null;
   if (init.checkedRowsLifetime === "across-filters" && init.totalRowCount === undefined && (initSortMode === "server" || initFilterMode === "server")) {
     if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
   const expandedRule = createExpandedRule(memory.group, dataWrite);
-  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, expandedRule, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState, tree: init.tree });
+  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, expandedRule, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState, tree: init.tree, checkSubtree: init.checkSubtree });
   const initViewIndex = computeViewIndex(initData, effectiveLayout.columns, viewSorts(initSortMode, initSortState), viewFilters(initFilterMode, initFilterState, initFilterJoin), undefined, initCellTypes, initPageSize === null ? null : { page: initPage, pageSize: initPageSize }, initSortLocale, initGrouping, dataWrite);
   const initPivot = pivotOf(heldSetOf({ groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, groupLayout: groupLayoutOfView(initViewIndex) }), effectiveLayout.columns, initLabels);
   const visibleColumns = computeVisibleColumns(effectiveLayout.columns, effectiveLayout.columnOrder, effectiveLayout.hiddenColumns, initPivot, initGroupBy);
@@ -535,7 +516,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   }
   let resultsAnnouncementArmed = false;
   const store = createStore<DataGridStoreState>((rawSet, get, api) => {
-    const set = withGroupLayout(rawSet, (s, patch) => rowHeights.derive(s, withClientPivot(s, patch)));
+    const set = withGroupLayout(rawSet, (s, patch) => rowHeights.derive(s, withClientPivot(s, keepTreeChecks(s, patch))));
     /**
      * Derives the public SelectionState with per-channel caches (decision 4): a range-drag step
      * re-derives the three corner refs only, and the rowIds/columnIds arrays keep their identity
@@ -544,11 +525,11 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     const deriveCurrentSelection = (s: DataGridStoreState): SelectionState => {
       let rowIds: string[];
       const rowCache = rowIdsDerivation;
-      if (rowCache && rowCache.rows === s.selection.rows && rowCache.viewIndex === s.viewIndex && rowCache.data === s.data && rowCache.getRowId === s.getRowId) {
+      if (rowCache && rowCache.rows === s.selection.rows && rowCache.treeChecks === s.treeChecks && rowCache.viewIndex === s.viewIndex && rowCache.data === s.data && rowCache.getRowId === s.getRowId) {
         rowIds = rowCache.rowIds;
       } else {
         rowIds = deriveRowIds(s);
-        rowIdsDerivation = { rows: s.selection.rows, viewIndex: s.viewIndex, data: s.data, getRowId: s.getRowId, rowIds };
+        rowIdsDerivation = { rows: s.selection.rows, treeChecks: s.treeChecks, viewIndex: s.viewIndex, data: s.data, getRowId: s.getRowId, rowIds };
       }
       let columnIds: string[];
       const columnCache = columnIdsDerivation;
@@ -770,7 +751,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const s = get();
         if (editStartRun) gates.abortRun(editStartRun, "cancelled");
         gates.abort(["processPaste", "validate"], "cancelled");
-        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching) return;
+        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
         set({
           selection: emptySelection(),
           ...announceChecked(s, { selection: emptySelection(), ...NO_REMEMBERED_ROWS }),
@@ -854,7 +835,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       _subscribeSelection() {
         return api.subscribe((state, prev) => {
-          if (state.selection === prev.selection) return;
+          if (state.selection === prev.selection && state.treeChecks === prev.treeChecks) return;
           // Decision 3: derive only when someone reads the value - a callback or the controlled
           // prop (which keeps lastKnownSelection fresh for the _syncProps structural compare).
           if (!state.onSelectionChange && !memory.selectionControlled) return;
@@ -1089,9 +1070,11 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const written = unchanged && next.columns.equals(selection.columns) && next.current === selection.current ? selection : { ...next, rows };
         // A plain number click checks only this row, so it cannot leave every unloaded row selected.
         const endsAllMatching = s.allMatching && !additive && !extendFromLast;
+        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined); if (tree === null) return;
         set({
-          selection: written,
-          ...announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) }),
+          ...tree,
+          selection: tree ? { ...written, rows: tree.selection.rows } : written,
+          ...(tree ? treeChecksOf(s)!.announce(s, tree.treeChecks) : announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) })),
           ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}),
           lastHighlightedRow: index,
           rowRangeGesture: extendFromLast
@@ -1099,30 +1082,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             : rowGestureAt(s, written, index, additive ? CompactSelection.adopt(selection.rows) : CompactSelection.empty(), additive ? next.rows.hasIndex(index) : true),
         });
       },
-      checkRowRange(target, opts = {}) {
-        const s = get();
-        const { selection, viewIndex, enableRowSelection, enableRangeSelection } = s;
-        if (!enableRowSelection || s.pivot || viewIndex.length === 0) return;
-        const clamped = clampIndex(target, viewIndex.length - 1);
-        // Without range selection a Shift click only selects the row it hits.
-        if (!enableRangeSelection) {
-          get().actions.selectRow(clamped);
-          return;
-        }
-        const live = isRowRangeLive(s.rowRangeGesture, selection, viewIndex);
-        let gesture = live ? s.rowRangeGesture! : restartRowGesture(s, clamped);
-        const channel = selection.rows instanceof CompactSelection ? selection.rows : null;
-        if (live && opts.commit && channel) gesture = { ...gesture, base: channel };
-        const computed = applyRowRange(gesture, clamped);
-        const rows = channel && computed.equals(channel) ? selection.rows : computed;
-        const rowRangeGesture = { ...gesture, rows, current: null, edge: clamped };
-        if (rows === selection.rows && selection.current === null) {
-          if (!live || opts.commit || gesture.edge !== clamped) set({ rowRangeGesture });
-          return;
-        }
-        const nextSelection = { ...selection, current: null, rows };
-        set({ selection: nextSelection, ...announceChecked(s, { selection: nextSelection }), rowRangeGesture });
-      },
+      ...createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }),
       selectColumn(index, opts = {}) {
         const s = get();
         const { lastHighlightedCol, selection, enableColumnSelection, enableMultiRange, enableRangeSelection } = s;
@@ -1167,74 +1127,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         set({
           selection: result.selection,
           ...announceChecked(s, { selection: result.selection, ...NO_REMEMBERED_ROWS }),
-          ...(s.hiddenCheckedRowIds.size > 0 || s.allMatching ? NO_REMEMBERED_ROWS : {}),
+          ...(s.hiddenCheckedRowIds.size > 0 || s.allMatching || s.treeChecks ? NO_REMEMBERED_ROWS : {}),
           selectAllStage: { stage: result.stage, selection: result.selection, activeCell: active },
         });
       },
-      setRowChecked(rowId, checked) {
-        const s = get();
-        warnViewIndexIds(dataWrite, [rowId], "setRowChecked");
-        const dataRowIndex = rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
-        const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
-        if (viewRow >= 0) get().actions.setRowCheckedAt(viewIndex(viewRow), checked);
-      },
-      setRowCheckedAt(index, checked) {
-        const s = get();
-        const { selection, enableRowSelection, enableMultiRange } = s;
-        if (!enableRowSelection || (checked && s.pivot) || !(index >= 0 && index < s.viewIndex.length)) return;
-        const base = CompactSelection.adopt(selection.rows);
-        const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
-        set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });
-      },
-      setAllRowsChecked(checked) {
-        const s = get();
-        const { selection, viewIndex, enableRowSelection } = s;
-        if (!enableRowSelection || (checked && s.pivot)) return;
-        if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s)) {
-          get().actions.selectAllMatching();
-          return;
-        }
-        const rows = checked ? CompactSelection.fromSingleSelection([0, viewIndex.length]) : CompactSelection.empty();
-        const next = { ...selection, rows };
-        set({
-          selection: next,
-          ...announceChecked(s, { selection: next, ...(checked ? {} : NO_REMEMBERED_ROWS) }),
-          rowRangeGesture: null,
-          ...(checked ? {} : NO_REMEMBERED_ROWS),
-        });
-      },
-      selectAllMatching() {
-        const s = get();
-        if (s.pivot) {
-          if (process.env.NODE_ENV !== "production") warnStoreOnce("pivot checks", "selectAllMatching() does nothing under pivot: pivot rows cannot be checked");
-          return { ok: false, reason: "disabled" };
-        }
-        if (!s.enableRowSelection) return { ok: false, reason: "disabled" };
-        // The held rows belong to the previous spec: a check of the current one waits for its count.
-        if (s.serverHeld) return { ok: false, reason: "server-held" };
-        const total = matchingRowTotal(s);
-        if (total === undefined) {
-          if (s.sortMode === "server" || s.filterMode === "server" || viewHoldsUnloadedRows(s)) return { ok: false, reason: "needs-total-row-count" };
-          get().actions.setAllRowsChecked(true);
-          return { ok: true };
-        }
-        if (s.checkedRowsLifetime !== "across-filters") return { ok: false, reason: "needs-across-filters" };
-        const next = { ...s.selection, rows: CompactSelection.fromSingleSelection([0, s.viewIndex.length]) };
-        set({
-          selection: next,
-          liveAnnouncement:
-            typeof total === "number"
-              ? nextAnnouncement(s.liveAnnouncement, "rowsChecked", total)
-              : nextAnnouncement(s.liveAnnouncement, "rowsChecked", s.viewIndex.length, true),
-          rowRangeGesture: null,
-          hiddenCheckedRowIds: NO_HIDDEN_CHECKED_ROWS,
-          allMatching: true,
-        });
-        return { ok: true };
-      },
       clearSelection() {
         const s = get();
-        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching) return;
+        if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
         set({ selection: emptySelection(), ...NO_REMEMBERED_ROWS, rowRangeGesture: null });
       },
       clearCellSelection() {
@@ -1245,11 +1144,12 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       setSelection(next) {
         const s = get();
         if (next === null) {
-          if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching) return;
+          if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
           set({ selection: emptySelection(), ...NO_REMEMBERED_ROWS, rowRangeGesture: null });
           return;
         }
         const resolved = resolveSelectionState(s, rowIndexCache, next, warnedControlledSelection);
+        const tree = treeChecksOf(s)?.fromIds({ ...s, selection: resolved.grid }, new Set(next.rowIds ?? [])); if (tree !== undefined) return void (tree && set({ ...tree, ...(resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : {}) }));
         if (resolved.grid === s.selection) return;
         set({
           selection: resolved.grid,
@@ -1408,7 +1308,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
               filterState: withIds,
               viewIndex,
               ...clearStaleRows(dataWrite),
-              ...followView(s2, viewIndex, s2.visibleColumns),
+              ...followView(filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? freezeForSpec(s2) : s2, viewIndex, s2.visibleColumns),
               ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
               ...(s2.allMatching && filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? endAllMatching(s2.selection) : {}),
             };
@@ -1431,7 +1331,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
               filterJoin: next,
               viewIndex,
               ...clearStaleRows(dataWrite),
-              ...followView(s2, viewIndex, s2.visibleColumns),
+              ...followView(freezeForSpec(s2), viewIndex, s2.visibleColumns),
               ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
               ...(s2.allMatching ? endAllMatching(s2.selection) : {}),
             };
@@ -1452,6 +1352,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             ...(nextText !== s2.searchText && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
             ...computeSearchMatches(s2.data, s2.columns, s2.viewIndex, s2.visibleColumns, nextText, s2.cellTypes, searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
             ...(s2.allMatching && nextText !== s2.searchText ? endAllMatching(s2.selection) : {}),
+            ...(nextText !== s2.searchText && freezeForSpec(s2) !== s2 ? { treeChecks: freezeForSpec(s2).treeChecks } : {}),
           }));
         }
         if (text !== s.searchText) emitAfterWrites(dataWrite, ["onSearchTextChange", () => s.onSearchTextChange?.(text)]);

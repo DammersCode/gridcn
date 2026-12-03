@@ -12,8 +12,8 @@ export const MAX_HIDDEN_CHECKED_ROWS = 100_000;
 
 export const NO_HIDDEN_CHECKED_ROWS: ReadonlySet<string> = new Set<string>();
 
-/** The store patch that forgets every remembered id and leaves "all matching". */
-export const NO_REMEMBERED_ROWS = { hiddenCheckedRowIds: NO_HIDDEN_CHECKED_ROWS, allMatching: false } as const;
+/** The store patch that forgets every remembered id, leaves "all matching", and empties the check rule of a tree. */
+export const NO_REMEMBERED_ROWS = { hiddenCheckedRowIds: NO_HIDDEN_CHECKED_ROWS, allMatching: false, treeChecks: null } as const;
 
 type RowIdOf = (row: unknown, index: number) => string;
 
