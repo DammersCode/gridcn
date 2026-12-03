@@ -17,3 +17,9 @@ export async function untilStable<T>(read: () => T, { stableFrames = 3, maxFrame
   if (stable < stableFrames) throw new Error(`value did not hold for ${stableFrames} frames within ${maxFrames} frames`);
   return last;
 }
+
+/** `untilStable` for object values: compares JSON, and returns the last read. */
+export async function stableJson<T>(read: () => T): Promise<T> {
+  await untilStable(() => JSON.stringify(read()));
+  return read();
+}

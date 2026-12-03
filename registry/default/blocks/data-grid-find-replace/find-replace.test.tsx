@@ -14,6 +14,10 @@ import { useDataGridHistory } from "@/registry/default/blocks/data-grid-history/
 import { useDataGridFindReplace, type UseDataGridFindReplaceOptions } from "./use-data-grid-find-replace";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
+const yieldTasks = async () => {
+  for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+};
+
 type Row = { id: string; name: string };
 
 const rows: Row[] = [
@@ -349,7 +353,7 @@ describe("useDataGridFindReplace", () => {
     await search("foo", "x");
     fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).not.toBe("Validating…"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await yieldTasks();
     process.off("unhandledRejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
     expect(harness.changes).toHaveLength(0);
@@ -379,7 +383,7 @@ describe("useDataGridFindReplace", () => {
       const onUnhandled = (reason: unknown) => unhandled.push(reason);
       process.on("unhandledRejection", onUnhandled);
       return async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await yieldTasks();
         process.off("unhandledRejection", onUnhandled);
         vi.unstubAllGlobals();
         return { reported: reportError.mock.calls.map(([error]) => String(error)), unhandled };

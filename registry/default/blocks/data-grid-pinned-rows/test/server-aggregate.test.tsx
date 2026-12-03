@@ -9,6 +9,10 @@ import {
   type UseDataGridServerAggregateOptions,
 } from "../use-data-grid-server-aggregate";
 
+const yieldTasks = async () => {
+  for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+};
+
 type Row = { id: string; qty: number };
 const columns: readonly ColumnDef<Row, unknown>[] = [
   { id: "id", header: "Id", accessorKey: "id", width: 80 },
@@ -64,7 +68,7 @@ describe("useDataGridServerAggregate", () => {
     await act(async () => s.call(0).resolve({ qty: 1 }));
     await act(async () => s.actions.commitCellValue({ rowId: "a", columnId: "qty" }, 5));
     await act(async () => finishSave());
-    await new Promise((r) => setTimeout(r, 20));
+    await yieldTasks();
     expect(s.calls).toHaveLength(1);
   });
 
@@ -199,7 +203,7 @@ describe("useDataGridServerAggregate", () => {
     await act(async () => s.call(0).resolve({ qty: 1 }));
     act(() => s.actions.commitCellValue({ rowId: "a", columnId: "qty" }, 5));
     await act(async () => finish());
-    await new Promise((r) => setTimeout(r, 30));
+    await yieldTasks();
     expect(s.calls).toHaveLength(1);
   });
 

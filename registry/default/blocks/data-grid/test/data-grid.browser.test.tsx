@@ -15,6 +15,7 @@ import {
 } from "../data-grid";
 import { useDataGridState } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
+import { frame, frames, stableJson as stable } from "./frame-wait.test-helper";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply — without it the layout bug can't reproduce
 import "@/app/global.css";
 
@@ -23,21 +24,6 @@ function mockDataChangeFn<TData>() {
   return vi.fn<(next: readonly TData[], change: DataChange<TData>) => void>();
 }
 
-const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-const frames = async (count: number) => {
-  for (let i = 0; i < count; i++) await frame();
-};
-/** Resolves with `read()` once it returns the same value on three consecutive frames. */
-async function stable<T>(read: () => T): Promise<T> {
-  let last = JSON.stringify(read());
-  for (let same = 0; same < 3; ) {
-    await frame();
-    const now = JSON.stringify(read());
-    same = now === last ? same + 1 : 0;
-    last = now;
-  }
-  return read();
-}
 const renderedRowSignature = () => [...document.querySelectorAll("[aria-rowindex]")].map((el) => el.getAttribute("aria-rowindex")).join();
 
 type Row = {
