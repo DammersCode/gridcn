@@ -3,6 +3,7 @@
 import { useCallback, useEffect, type RefObject } from "react";
 import type { CellType, ViewCoord, GridRect } from "../types";
 import { getCellValue } from "../columns/column-helpers";
+import { columnHeaderText } from "../columns/column-format-helpers";
 import { forEachMember, runsLength } from "../selection/compact-selection";
 import { gridAttrSelector } from "../data-attributes";
 import { isOwnEvent } from "../interaction/event-ownership";
@@ -10,9 +11,8 @@ import { closestGridRoot } from "../interaction/closest-grid-root";
 import { serializeCells } from "./serialize-cells";
 import { parseClipboard } from "./parse-clipboard";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type AnyColumnDef, type DataGridActions, type DataGridStoreState } from "../store";
-import { isColumnReadOnly } from "../store/compute";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
-import { resolveBulkWrites, type BulkCandidate, type BulkResolution } from "../validation/validate-batch";
+import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
 import { emitGridError } from "../store/grid-error";
@@ -22,14 +22,19 @@ import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
 import { exportText } from "../cell-types/display-text";
 import { toSafeText } from "../cell-types/safe-text";
-import { resolveColumnValidate } from "../cell-types/capabilities";
 import { resolveColumnTexts } from "./resolve-texts";
 import { pasteTargetIds } from "./paste-target-ids";
-import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type ParsedCellText } from "../cell-types/safe-from-text";
 import { candidateRowIds, reresolveBulkWrites, snapshotBulkBatch, useBulkGeneration, type BulkGeneration } from "../validation/bulk-generation";
 import { dataIndexAt } from "../store/view-rows";
+import { buildPasteCandidates, buildPasteWrites, collectPasteCandidates, resolvePasteTarget, settleCandidateValues, targetHeight, tileToSelection, truncatePasteGrid } from "./paste-candidates";
+
+const pasteThrew = (error: unknown) => reportCallbackError("a callback threw during the paste, so the paste is cancelled:", error);
+
+export { buildPasteCandidates, buildPasteWrites, resolvePasteTarget, targetHeight, tileToSelection, truncatePasteGrid };
+import { viewReordersRows } from "../store/follow-active-row";
+import { startCreatedRows, withAppendedRows } from "../store/commit";
 import { pivotCellText } from "../store/pivot-view";
-import { announceClipboardTruncated, cellCap, copyRowCap, DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
+import { announceClipboardTruncated, cellCap, copyRowCap } from "../store/write-cap";
 import type { StoreApi } from "zustand";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -181,14 +186,18 @@ export function serializeCopyScope(s: DataGridStoreState, scope: CopyScope): str
   return serializeDisjointRows(s, allViewRows(s), scope.columns);
 }
 
+const span = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
+
+/** The view column indices a copy of `scope` covers. */
+const scopeColumns = (s: DataGridStoreState, scope: CopyScope): readonly number[] =>
+  scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns;
+
 /**
  * The row and column ids {@link serializeCopyScope} serializes for `scope`, truncation included:
  * cut clears exactly these cells, by identity, never the view positions they had at copy time.
  */
 export function copyScopeCellIds(s: DataGridStoreState, scope: CopyScope): { rowIds: string[]; columnIds: string[] } {
-  const span = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
-  const viewCols: readonly number[] =
-    scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns;
+  const viewCols = scopeColumns(s, scope);
   const maxRows = copyRowCap(s, viewCols.length);
   const viewRows: readonly RowRun[] =
     scope.kind === "rect" ? [[scope.rect.y, scope.rect.y + Math.min(scope.rect.height, maxRows)]] : scope.kind === "rows" ? scope.rows : allViewRows(s);
@@ -225,146 +234,8 @@ export function copyCells(storeApi: Required<PasteStore>, s: DataGridStoreState,
   if (columns > 0 && rows > copyRowCap(s, columns)) announceClipboardTruncated(storeApi, rows * columns);
   const unloaded = checkedRowsUnloaded(s, false);
   if (unloaded) storeApi.setState?.(unloaded);
-  return serializeCopyScope(s, scope);
-}
-
-/**
- * Repeats the pasted block down and across the target selection when the selection is a whole multiple
- * of it on both axes; a single row also repeats down a selection of any width. The rows stop at
- * `maxCells`, before they are built. Exported for direct unit testing; not part of the public hook surface.
- */
-export function tileToSelection(cells: string[][], height: number, width: number, maxCells = DEFAULT_MAX_WRITE_CELLS): string[][] {
-  const blockWidth = cells[0]?.length ?? 0;
-  const whole = blockWidth > 0 && height % cells.length === 0 && width % blockWidth === 0 && cells.every((row) => row.length === blockWidth);
-  const tiledWidth = whole ? width : blockWidth;
-  const tiledHeight = whole || cells.length === 1 ? Math.max(height, cells.length) : cells.length;
-  if (tiledWidth === blockWidth && tiledHeight === cells.length) return cells;
-  const rows = tiledWidth === blockWidth ? cells : cells.map((row) => Array.from({ length: tiledWidth }, (_, c) => row[c % blockWidth]!));
-  const cappedHeight = Math.min(tiledHeight, Math.max(cells.length, Math.floor(maxCells / tiledWidth)));
-  return Array.from({ length: cappedHeight }, (_, r) => rows[r % rows.length]!);
-}
-
-/**
- * Truncates a paste grid to the first rows that fit under `maxCells` (row-summed). The paste anchor
- * is the target's top-left, so the HEAD rows are kept — dropping them would silently skip the rows
- * the user intended to paste first. A first row wider than the cap is cropped to it. Below the cap the input is returned unchanged.
- */
-export function truncatePasteGrid(cells: string[][], maxCells: number): string[][] {
-  let total = 0;
-  for (let i = 0; i < cells.length; i++) {
-    const row = cells[i]!; // i < cells.length by loop condition
-    if (total + row.length > maxCells) return i === 0 ? [row.slice(0, maxCells)] : cells.slice(0, i);
-    total += row.length;
-  }
-  return cells;
-}
-
-/**
- * Resolves the paste target: top-left of `current.range`, else the
- * lowest selected column at row 0, else the lowest selected row at col 0, else the active cell. `activeCell` alone isn't
- * enough — selectRow/selectColumn (row-marker/header click) never set it, so a column- or
- * row-only selection needs its own fallback here rather than silently no-op'ing the paste.
- */
-export function resolvePasteTarget(s: DataGridStoreState): ViewCoord | null {
-  if (s.selection.current) return { col: s.selection.current.range.x, row: s.selection.current.range.y };
-  const firstColumn = s.selection.columns.runs()[0]?.[0];
-  if (firstColumn !== undefined) return { col: firstColumn, row: 0 };
-  const firstRow = s.selection.rows.runs()[0]?.[0];
-  if (firstRow !== undefined) return { col: 0, row: firstRow };
-  return s.activeCell;
-}
-
-/** Height (in view rows) of the paste target: current range's height if >1 row, else 1 (anchored expand). */
-export function targetHeight(s: DataGridStoreState): number {
-  const range = s.selection.current?.range;
-  return range && range.height > 1 ? range.height : 1;
-}
-
-/**
- * Builds the unvalidated candidate cells for an anchored-expand paste: `cells` written at `target`
- * top-left, clipped at grid bounds, skipping readOnly columns and rows that don't resolve. Values are
- * parsed via `processCellFromClipboard` when provided, else the cell type's `fromText`. Validation is
- * the caller's next step ({@link buildPasteWrites} for the sync answer, `resolveBulkWrites` when a
- * column's schema is async). Exported for direct unit testing; not part of the public hook surface.
- */
-export function buildPasteCandidates(s: DataGridStoreState, cells: string[][], target: ViewCoord): BulkCandidate[] | Promise<BulkCandidate[]> {
-  const { candidates, pending } = collectPasteCandidates(s, cells, target);
-  return pending === 0 ? candidates : settleCandidateValues(candidates);
-}
-
-/** Resolves the promised `value` of every candidate; a rejected value rejects the batch. */
-async function settleCandidateValues(candidates: BulkCandidate[]): Promise<BulkCandidate[]> {
-  const values = await Promise.all(candidates.map((candidate) => candidate.value));
-  return candidates.map((candidate, i) => settleHookFailure({ ...candidate, value: values[i] }));
-}
-
-const pageWarnOnce = createWarnOnce();
-const pasteThrew = (error: unknown) => reportCallbackError("a callback threw during the paste, so the paste is cancelled:", error);
-
-// a cell type with this key keeps a cell on a paste of its own copy text that it reads back to another text
-const KEEPS_OWN_PASTE = Symbol.for("gridcn.keeps-own-paste");
-
-/** The text is the cell's own copy text, and an opted-in type (`dateTime`, whose copy text is the stored text) reads it back to another text: the paste keeps the stored value. */
-function isOwnLossyText(cellType: NonNullable<DataGridStoreState["cellTypes"][string]>, column: DataGridStoreState["visibleColumns"][number], row: unknown, text: string, parsed: ParsedCellText): boolean {
-  return (cellType as { [KEEPS_OWN_PASTE]?: unknown })[KEEPS_OWN_PASTE] === true && !isUnparseable(parsed) && !isThenable(parsed.value) && exportText(cellType, parsed.value, column.options) !== text && exportText(cellType, getCellValue<unknown, typeof column>(row, column), column.options) === text;
-}
-
-function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target: ViewCoord, warnOnce = pageWarnOnce, run = new GateRun("processCellFromClipboard")): { candidates: BulkCandidate[]; pending: number } {
-  const candidates: BulkCandidate[] = [];
-  let pending = 0;
-  const rowCount = s.viewIndex.length;
-  const colCount = s.visibleColumns.length;
-
-  for (let r = 0; r < cells.length; r++) {
-    const viewRow = target.row + r;
-    if (viewRow >= rowCount) break;
-    const dataRowIndex = dataIndexAt(s, viewRow);
-    if (dataRowIndex === undefined) continue;
-    const row = s.data[dataRowIndex];
-    if (row === undefined) continue;
-    const rowId = s.getRowId(row, dataRowIndex);
-
-    const sourceRow = cells[r]!; // r < cells.length by loop condition
-    for (let c = 0; c < sourceRow.length; c++) {
-      const col = target.col + c;
-      if (col >= colCount) break;
-      const column = s.visibleColumns[col];
-      if (!column) continue;
-      if (isColumnReadOnly(column, row)) continue;
-
-      const cellType = s.cellTypes[column.type ?? "text"];
-      if (!cellType) continue;
-
-      const text = sourceRow[c]!; // c < sourceRow.length by loop condition
-      const columnValidate = resolveColumnValidate(column, cellType, s.labels);
-      const { processCellFromClipboard } = s;
-      let parsed: ParsedCellText;
-      if (processCellFromClipboard) parsed = parseWithHook("processCellFromClipboard", () => processCellFromClipboard(text, { row, column, get signal() { return run.signal; }, fromText: (raw) => cellType.fromText(raw, column.options) }), columnValidate, { scope: warnOnce, aborted: () => run.aborted });
-      else {
-        parsed = safeFromText(cellType, text, column.options, columnValidate);
-        if (isOwnLossyText(cellType, column, row, text, parsed)) continue;
-      }
-      const { value, validate } = parsed;
-
-      if (isThenable(value)) pending++;
-      candidates.push({ viewRowIndex: viewRow, columnId: column.id, value, validate, row, rowId, warn: column.validationMode === "warn" });
-    }
-  }
-  return { candidates, pending };
-}
-
-/**
- * The paste resolution: {@link buildPasteCandidates} validated through {@link resolveBulkWrites}, so
- * the accepted writes plus the rejected cells — synchronously when every touched column validates
- * synchronously, a Promise for the same when one does not. Tests read the pure answer through it.
- */
-export function buildPasteWrites(
-  s: DataGridStoreState,
-  cells: string[][],
-  target: ViewCoord,
-): BulkResolution | Promise<BulkResolution> {
-  const candidates = buildPasteCandidates(s, cells, target);
-  return candidates instanceof Promise ? candidates.then((settled) => resolveBulkWrites(settled, s)) : resolveBulkWrites(candidates, s);
+  const cells = serializeCopyScope(s, scope);
+  return s.copyHeaders ? [scopeColumns(s, scope).map((col) => columnHeaderText(s.visibleColumns[col] ?? {})), ...cells] : cells;
 }
 
 /**
@@ -452,7 +323,7 @@ function applyParsedPaste(
   return true;
 }
 
-type PasteLatch = { tileCutCells: number | null; gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
+type PasteLatch = { tileCutCells: number | null; gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | "createRow" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
 const pasteLatches = new WeakMap<object, PasteLatch>();
 
 /** One latch per grid: the pending paste, whatever surface it comes from; a newer paste aborts it. */
@@ -497,6 +368,13 @@ function stillPastable(
   return null;
 }
 
+/** The rows a paste built with `createRow`, and the check that a later state still fits them: the same missing count, in an unordered view. */
+type PasteGrowth = { rows: readonly unknown[]; refit: (now: DataGridStoreState) => DataGridStoreState | null };
+
+/** The candidates on rows that `s` already has; the rows a paste added have no id there. */
+const existingCandidates = <T extends { viewRowIndex: number }>(s: DataGridStoreState, candidates: readonly T[], added = 0): T[] =>
+  candidates.filter((candidate) => candidate.viewRowIndex < s.viewIndex.length - added);
+
 /** The part of a paste after `processPaste`: cap, parse cells, validate, one `applyCellUpdates`. */
 function runPaste(
   s: DataGridStoreState,
@@ -508,6 +386,7 @@ function runPaste(
   storeApi?: PasteStore,
   gateToken?: number,
   warmed = false,
+  appended?: readonly unknown[],
 ): boolean {
   if (finalCells === false) return false;
 
@@ -524,8 +403,13 @@ function runPaste(
     if (resolving) return holdForTexts(s, actions, cappedCells, target, latch, textsRun, resolving, guard, storeApi, gateToken);
   }
 
+  const missing = appended === undefined ? rowsMissingForPaste(s, cappedCells, target) : 0;
+  if (missing > 0) return growForPaste(s, actions, cappedCells, target, missing, latch, guard, storeApi, gateToken);
+
   const run = new GateRun("processCellFromClipboard", (now) => now.readOnly || now.editing !== null);
-  const { candidates, pending } = collectPasteCandidates(s, cappedCells, target, latch.warnOnce, run);
+  const grow = appended?.length ? { rows: appended, refit: (now: DataGridStoreState) => (rowsMissingForPaste(now, cappedCells, target, false) === appended.length ? withAppendedRows(now, appended) : null) } : undefined;
+  const grown = grow ? withAppendedRows(s, grow.rows) : s;
+  const { candidates, pending } = collectPasteCandidates(grown, cappedCells, target, latch.warnOnce, run);
   if (pending > 0) {
     const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
     latch.gate = "processCellFromClipboard";
@@ -540,14 +424,15 @@ function runPaste(
       return !run.aborted;
     };
     const token = gateToken ?? guard?.begin();
-    const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
+    const snapshot = snapshotBulkBatch(s, candidateRowIds(s, existingCandidates(s, candidates)));
     void settleCandidateValues(candidates).then(
       (settled) => {
         if (!finish()) return;
         const current = storeApi?.getState() ?? s;
         if (current.readOnly || current.editing) return;
         if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return;
-        applyResolution(current, actions, settled, guard, storeApi, token, true);
+        const base = grow ? grow.refit(current) : current;
+        if (base) applyResolution(base, actions, settled, guard, storeApi, token, true, grow);
       },
       (error: unknown) => {
         if (!finish()) return;
@@ -556,7 +441,59 @@ function runPaste(
     ).catch(pasteThrew);
     return true;
   }
-  return applyResolution(s, actions, candidates, guard, storeApi, gateToken, false);
+  return applyResolution(grown, actions, candidates, guard, storeApi, gateToken, false, grow);
+}
+
+/** The rows a paste needs past the last row: only when `createRow` may add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, which the user may have moved. */
+function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord, fromOneCell = true): number {
+  const addable = s.createRow && s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length && (!fromOneCell || targetHeight(s) === 1);
+  return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;
+}
+
+/** Builds the missing rows with `createRow`, waiting for a promise, then runs the paste so the rows and the pasted values land as one change. */
+function growForPaste(
+  s: DataGridStoreState,
+  actions: DataGridActions,
+  cells: string[][],
+  target: ViewCoord,
+  missing: number,
+  latch: PasteLatch,
+  guard: BulkGeneration | undefined,
+  storeApi: PasteStore | undefined,
+  gateToken: number | undefined,
+): boolean {
+  const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
+  const run = new GateRun("createRow", (now) => now.readOnly || now.editing !== null);
+  const lastIndex = s.data.length - 1;
+  const rows = startCreatedRows(s.createRow!, s.data.length, missing, { signal: run.signal, anchorRowId: lastIndex < 0 ? null : s.getRowId(s.data[lastIndex], lastIndex), position: "below", parentId: null, source: "paste" }, run);
+  if (!rows) return false;
+  if (!rows.some(isThenable)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
+  latch.gate = "createRow";
+  latch.run = run;
+  gates?.hold(run);
+  const token = gateToken ?? guard?.begin();
+  const anchor = pasteAnchor(s, target);
+  const snapshot = snapshotBulkBatch(s, anchor ? [anchor.rowId] : []);
+  const finish = (): boolean => {
+    gates?.settle(run);
+    if (latch.run === run) {
+      latch.gate = null;
+      latch.run = null;
+    }
+    return !run.aborted;
+  };
+  void Promise.all(rows).then(
+    (resolved) => {
+      if (!finish()) return;
+      const current = storeApi?.getState() ?? s;
+      const now = current.data.length === s.data.length ? stillPastable(current, anchor, target, guard, token, snapshot) : null;
+      if (now && rowsMissingForPaste(current, cells, now, false) === resolved.length) runPaste(current, actions, cells, now, latch, guard, storeApi, token, true, resolved);
+    },
+    (error: unknown) => {
+      if (finish()) reportCallbackError("createRow rejected, so the paste is cancelled:", error);
+    },
+  ).catch(pasteThrew);
+  return true;
 }
 
 /** Holds the paste while a column's `resolveTexts` runs, then parses with what it learned. */
@@ -618,16 +555,21 @@ function applyResolution(
   storeApi: PasteStore | undefined,
   heldToken: number | undefined,
   afterAwait: boolean,
+  grow?: PasteGrowth,
 ): boolean {
   const resolution = resolveBulkWrites(afterAwait ? reresolveBulkWrites(s, candidates) : candidates, s);
+  const write = (updates: Parameters<DataGridActions["applyCellUpdates"]>[0], rejected: Parameters<DataGridActions["applyCellUpdates"]>[2], warnings: Parameters<DataGridActions["applyCellUpdates"]>[3]) => {
+    if (grow && updates.length > 0) actions.applyCellUpdates(updates, "paste", rejected, warnings, grow.rows);
+    else actions.applyCellUpdates(updates, "paste", rejected, warnings);
+  };
   if (!(resolution instanceof Promise)) {
     // rejected cells are reported by the write itself (same source, after the write's emit)
-    actions.applyCellUpdates(resolution.writes, "paste", resolution.rejected, resolution.warnings);
+    write(resolution.writes, resolution.rejected, resolution.warnings);
     return true;
   }
 
   const token = heldToken ?? guard?.begin();
-  const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
+  const snapshot = snapshotBulkBatch(s, candidateRowIds(s, grow ? existingCandidates(s, candidates, grow.rows.length) : candidates));
   const latch = pasteLatchOf(actions);
   const run = holdValidateGate(storeApi, (now) => now.readOnly);
   latch.gate = "validate";
@@ -645,7 +587,8 @@ function applyResolution(
       const current = storeApi?.getState() ?? s;
       if (current.readOnly) return;
       if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return;
-      actions.applyCellUpdates(reresolveBulkWrites(current, resolved.writes), "paste", resolved.rejected, resolved.warnings);
+      const base = grow ? grow.refit(current) : current;
+      if (base) write(reresolveBulkWrites(base, resolved.writes), resolved.rejected, resolved.warnings);
     },
     () => void finish(),
   ).catch(pasteThrew);

@@ -57,13 +57,15 @@ export function Orders({ orders }: { orders: Order[] }) {
 
 `renderDetail` receives one ctx object: `row`, `rowId`, `viewRowIndex`, `dataRowIndex`, and `close()`. `viewRowIndex` is the [view index](/docs/concepts/state-view-index) of the data row, and `dataRowIndex` is its index in `data`. A new `renderDetail` function renders every open detail row again. A throw shows `labels.detail.error` in that row.
 
-The toggle is a button in front of the cell text. A press on it fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. A new `hasDetail` function applies to every toggle and open row at once, at one check per rendered row. Define both functions outside the component, or memoize them. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
+The toggle button, in front of the cell text, fires no `onCellClick`. A row whose `hasDetail` returns `false` shows an empty space of the same width. A new `hasDetail` function applies to every toggle and open row at once. Define both functions outside the component, or memoize them. Group rows and unloaded rows never have a detail row. Without `renderDetail`, the grid shows no toggle and no detail row.
 
 ### Height [#height]
 
 `detailHeight` is a number of px, or a function of the row and its [data index](/docs/concepts/state-view-index). The grid rounds the result to whole px and clamps it to 16 to 10,000 px. A result that is not a finite number of at least 1 takes 240 px and [warns once](/docs/cheatsheets-messages/messages/grid-parts#detailheight-returned-value-for-data-row-index-which) in development.
 
-Taller content scrolls inside the detail row. When the row object changes, the grid reads its height again. A new function samples the open rows, the active row first, and reads all again when one differs. If the height depends on a value outside the row, call `refreshRowHeights()`. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights), the detail height adds to the row height.
+Pass `"auto"`, or return it for a row, and the detail row measures its content and follows changes. It takes 240 px until the first measure. A closed row keeps its measure.
+
+Taller content scrolls inside a fixed detail row. When the row object changes, the grid reads its height again. A new function samples the open rows, the active row first, and reads all again when one differs. If the height depends on a value outside the row, call `refreshRowHeights()`. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights), the detail height adds to the row height.
 
 ## Control the open rows [#control]
 
@@ -73,9 +75,10 @@ Taller content scrolls inside the detail row. When the row object changes, the g
 |---|---|---|
 | `detail` | `detailRows` | None |
 | `renderDetail` | `(ctx: { row, rowId, viewRowIndex, dataRowIndex, close }) => ReactNode` | None: no detail rows |
-| `detailHeight` | `number \| (row, dataRowIndex) => number` | `240` |
+| `detailHeight` | `number \| "auto" \| (row, dataRowIndex) => number \| "auto"` | `240` |
 | `hasDetail` | `(row, dataRowIndex) => boolean` | Every loaded data row |
 | `detailToggleColumn` | `string` (a column id) | The first visible column |
+| `keepDetailsMounted` | `number` | `0` |
 | `detailExpanded` | `{ mode, ids }` | Uncontrolled |
 | `defaultDetailExpanded` | `{ mode, ids }` or a function | All closed |
 | `onDetailExpandedChange` | `(next) => void` | None |
@@ -91,7 +94,7 @@ These actions of `useDataGridActions` change the open rows:
 - `toggleDetail(rowId)` opens or closes one detail row. It does nothing under a pivot, or for a row id not in `data`, a group row, or a row without a detail row. Under a closed parent, it opens silently.
 - `setDetailExpanded(next)` sets the whole open state.
 
-A sort, a filter, and a page change keep the open rows. A row that leaves `data` keeps its open id and opens again on its return. A data change never fires `onDetailExpandedChange`. An [id swap](/docs/save-server/save-edits#id-swap) moves the open id to the new id. A `readOnly` grid still opens and closes detail rows.
+A sort, a filter, and a page change keep the open rows. A row that leaves `data` keeps its open id and opens again on its return. A data change never fires `onDetailExpandedChange`. An [id swap](/docs/save-server/save-edits#id-swap) moves the open id to the new id.
 
 ## Keys, focus, and screen readers [#keys]
 
@@ -102,7 +105,7 @@ A sort, a filter, and a page change keep the open rows. A row that leaves `data`
 | <kbd>Escape</kbd> | Inside a detail row | Returns focus to the active cell of the row. The detail row stays open. |
 | <kbd>Mod+Enter</kbd> | Inside a detail row | Closes the detail row and returns focus to the row. |
 
-<kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Windows and Linux and <kbd>Cmd</kbd> on macOS. The keymap action is `toggleDetail`. The toggle button is outside the Tab order. When it has focus, <kbd>Enter</kbd> and <kbd>Space</kbd> open or close the detail row.
+<kbd>Mod</kbd> is <kbd>Ctrl</kbd> on Windows and Linux and <kbd>Cmd</kbd> on macOS. The toggle button is outside the Tab order.
 
 Inside a detail row, the content keeps its keys:
 
@@ -111,7 +114,7 @@ Inside a detail row, the content keeps its keys:
 - A nested grid keeps its <kbd>Escape</kbd> and the keys of its open editor. <kbd>Mod+Enter</kbd> there toggles a detail row of the nested grid. If the nested grid has none, the outer grid closes its own detail row.
 - Arrows, <kbd>Delete</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>, typed text, and <kbd>Mod+F</kbd> never reach the outer grid.
 
-The outer grid also ignores clicks, double-clicks, context menus, and clipboard events inside a detail row. A click there keeps the active cell. A detail row unmounts when its row leaves the rendered rows, unless it holds focus, so a focused form keeps its typed text. Keep other state in your app. If a focused detail row closes, focus moves to its row or the grid.
+The outer grid also ignores clicks, double-clicks, context menus, and clipboard events inside a detail row. A click there keeps the active cell. A detail row unmounts when its row leaves the rendered rows, unless it holds focus, so a focused form keeps its typed text. [`keepDetailsMounted`](/docs/recipes-custom-code/edit-load-detail-rows#before-you-start) keeps other rows. If a focused detail row closes, focus moves to its row or the grid.
 
 ### Screen readers [#aria]
 
@@ -123,7 +126,7 @@ A detail row has `role="row"` and one `role="gridcell"` that spans every column 
 - The pin-edge shadows of [pinned columns](/docs/columns/column-order-pinning) skip open detail rows.
 - A pointer over a detail row names no cell, and the hover tints only the data row. A range, fill, or row drag over a detail row ends at its data row.
 - The selection range, the active cell ring, the fill handle, presence, and comments split at each open row. Each piece ends at the bottom of a data row.
-- The `OverlayRect` of a plugin splits the same way. For custom painting, [`rowTracks(rect)`](/docs/plugins/plugin-overlays#what-ctx-provides) returns one grid row placement per run of data rows.
+- The `OverlayRect` of a plugin splits the same way.
 - When a detail row above the first visible row opens or closes, the first visible row keeps its place.
 - Keyboard moves and `scrollTo` scroll the data row into view, not its detail row.
 

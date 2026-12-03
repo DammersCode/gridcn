@@ -55,6 +55,7 @@ function unpinnedWindowRange(
   return Number.isFinite(min) ? { start: min, end: max + 1 } : { start: 0, end: 0 };
 }
 
+const NO_ROWS: ReadonlyMap<string, number> = /* @__PURE__ */ new Map();
 const warnedRowCountMismatch = /* @__PURE__ */ new WeakSet<object>();
 
 /** Dev-only: warn once per grid when the rendered row set is not exactly the virtualized range plus the off-window active row. */
@@ -192,7 +193,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   }, [autosizeOnMount, measured, storeApi]);
 
   // Rows keyed by getRowId: a window shift mounts only the entered rows and unmounts only the left ones, so the body never blanks.
-  const viewRowIndices = useMemo(() => {
+  const baseRowIndices = useMemo(() => {
     const indices: number[] = [];
     for (let i = start; i < end; i++) indices.push(i);
     // the active row always renders, even off-window, so focus survives scroll
@@ -212,7 +213,11 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   }, [start, end, activeCell, rowCount, focusedDetailRow, storeApi]);
 
   // Rows are memoized by getRowId, not viewRowIndex, so sort/filter/insert/delete reuses the right DOM row.
-  const rowIds = useDataGridRowIds(viewRowIndices);
+  const baseRowIds = useDataGridRowIds(baseRowIndices);
+  const rowOfId = useDataGridStore((s) => (s.keepDetailsMounted ? selectRowIdToViewRow(s) : NO_ROWS));
+  const kept = detailFeature?.keepDetails(storeApi, baseRowIndices, baseRowIds, variableGeometry, rowOfId) ?? null;
+  const viewRowIndices = kept?.indices ?? baseRowIndices;
+  const rowIds = kept?.ids ?? baseRowIds;
   useLayoutEffect(() => {
     renderedRowsRef.current = { viewRowIndices, rowIds, columns: renderedColumns.map((rendered) => rendered.column) };
   });
@@ -381,9 +386,10 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           const tree = state !== null && state.groupLayout === null;
           const Row = renderDetail ? (tree ? DataGridDetailToggleTreeRow : DataGridDetailToggleRow) : tree ? DataGridTreeRow : DataGridRow;
           const detailHeight = renderDetail && rowId !== undefined ? (variableGeometry?.detailOf(viewRowIndex) ?? 0) : 0;
+          const keptHidden = rowId !== undefined && kept?.hidden.has(rowId) === true;
           return (
             <Fragment key={key}>
-            <Row
+            {kept?.parked.has(viewRowIndex) ? null : <Row
               viewRowIndex={viewRowIndex}
               rowId={rowId}
               renderedColumns={renderedColumns}
@@ -405,19 +411,20 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupLevel={position?.level}
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
-            />
-            {detailHeight > 0 && DetailRow && rowId !== undefined && variableGeometry && renderDetail && (
+            />}
+            {(detailHeight > 0 || keptHidden) && DetailRow && rowId !== undefined && renderDetail && (
               <DetailRow
                 viewRowIndex={viewRowIndex}
                 rowId={rowId}
                 gridLine={gridLine(viewRowIndex)}
                 height={detailHeight}
-                belowDataHeight={viewRowIndex - gridOrigin + 1 > lastGridLine ? variableGeometry.heightOf(viewRowIndex) - detailHeight : undefined}
+                belowDataHeight={variableGeometry && viewRowIndex - gridOrigin + 1 > lastGridLine ? variableGeometry.heightOf(viewRowIndex) - detailHeight : undefined}
                 level={position?.level === undefined ? undefined : position.level + 1}
-                ariaRowIndex={variableGeometry.ariaIndexOf(viewRowIndex) + 2 + ariaRowIndexOffset}
+                ariaRowIndex={(variableGeometry?.ariaIndexOf(viewRowIndex) ?? viewRowIndex + 1) + 2 + ariaRowIndexOffset}
                 colSpan={layout.pins.length}
                 renderDetail={renderDetail}
                 onFocusWithin={onDetailFocusWithin}
+                hidden={kept ? keptHidden : undefined}
               />
             )}
             </Fragment>

@@ -11,7 +11,8 @@ import { isFromEditorInput } from "../interaction/event-ownership";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
 import { apiHandleOf } from "../store/api";
-import { takeDetailFocusRequest } from "../store/detail-rows";
+import { getInternalActions } from "../store/internal-actions";
+import { reportDetailHeight, takeDetailFocusRequest } from "../store/detail-rows";
 import { viewRowOfDataIndex } from "../store/row-index";
 import { dataIndexAt } from "../store/view-rows";
 import { isExpanded } from "../store/group-state";
@@ -19,9 +20,12 @@ import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-cell-meta";
 import { RenderBoundary } from "./render-boundary";
+import { ReactActivity } from "./kept-details";
 
 // An outline, so the ring stays put while the panel content scrolls.
 const FOCUS_RING = "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight]";
+
+const PANEL_BORDER_PX = 1;
 
 type DetailRenderer = NonNullable<DataGridStoreState["renderDetail"]>;
 
@@ -41,6 +45,8 @@ export type DataGridDetailRowProps = {
   renderDetail: DetailRenderer;
   /** Reports focus entering (`true`) and leaving (`false`) the detail, so the body keeps it mounted off-window meanwhile. */
   onFocusWithin?: ((rowId: string, focused: boolean) => void) | undefined;
+  /** Set while `keepDetailsMounted` is on: `true` hides the row and keeps its content mounted. */
+  hidden?: boolean | undefined;
 };
 
 type DetailContentProps = { renderDetail: DetailRenderer; row: unknown; rowId: string; viewRowIndex: number; dataRowIndex: number; close: () => void };
@@ -66,7 +72,7 @@ function handFocusToGrid(storeApi: ReturnType<typeof useDataGridStoreApi>, actio
 }
 
 /** An open detail row: a sibling `role="row"` on the grid line of its data row, with one cell that spans every column. */
-export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin }: DataGridDetailRowProps): ReactNode {
+export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin, hidden }: DataGridDetailRowProps): ReactNode {
   const instanceId = useDataGridInstanceId();
   const storeApi = useDataGridStoreApi();
   const actions = useDataGridActions();
@@ -111,6 +117,17 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     },
     [storeApi, actions, viewRowIndex, close],
   );
+  const auto = row !== undefined && getInternalActions(storeApi)._detailIsAuto(row, dataRowIndex);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!auto || !content) return;
+    const report = () => content.offsetHeight > 0 && reportDetailHeight(storeApi, rowId, content.offsetHeight + PANEL_BORDER_PX);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [auto, storeApi, rowId]);
   const focusedRef = useRef(false);
   const gridRootRef = useRef<HTMLElement | null>(null);
   const onFocus = useCallback(
@@ -142,7 +159,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   );
 
   if (row === undefined) return null;
-  return (
+  const rowElement = (
     <div
       role="row"
       aria-rowindex={ariaRowIndex}
@@ -157,15 +174,22 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       <div ref={cellRef} id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 outline-none">
         <div
           data-grid-detail-panel=""
-          className={cn("relative h-full overflow-auto border-b border-border bg-background", FOCUS_RING)}
+          className={cn("relative h-full border-b border-border bg-background", auto ? "overflow-x-auto overflow-y-hidden" : "overflow-auto", FOCUS_RING)}
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
           <RenderBoundary scope={storeApi.getState().dataWrite} slot="renderDetail" row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>}>
-            <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
+            {auto ? (
+              <div ref={contentRef} className="flow-root">
+                <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
+              </div>
+            ) : (
+              <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
+            )}
           </RenderBoundary>
         </div>
       </div>
     </div>
   );
+  return hidden === undefined || !ReactActivity ? rowElement : <ReactActivity mode={hidden ? "hidden" : "visible"}>{rowElement}</ReactActivity>;
 });

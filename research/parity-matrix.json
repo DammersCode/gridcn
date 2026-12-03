@@ -841,6 +841,7 @@
         "detailHeight",
         "hasDetail",
         "detailToggleColumn",
+        "keepDetailsMounted",
         "detailExpanded",
         "defaultDetailExpanded",
         "onDetailExpandedChange",
@@ -1172,7 +1173,8 @@
         "processCellForClipboard",
         "processCellFromClipboard",
         "processPaste",
-        "sanitizeClipboardFormulas"
+        "sanitizeClipboardFormulas",
+        "copyHeaders"
       ],
       "cells": {
         "L": {
@@ -1618,6 +1620,7 @@
         "createRow",
         "duplicateRow",
         "enableRowDelete",
+        "enablePasteNewRows",
         "onBeforeDeleteRows",
         "gateTimeoutMs",
         "onGateAborted",

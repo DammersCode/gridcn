@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { reportCallbackErrorOnce } from "./write-ack";
 import type { DataGridDetailRowProps } from "../rows/detail-row";
+import type { keepDetails } from "../rows/kept-details";
 import type { DataGridDetailToggleProps } from "../rows/detail-toggle";
 import type { DataGridTreeLeadProps } from "../rows/tree-toggle";
 import type { SearchMatch } from "../sort-filter/find-search-matches";
@@ -29,11 +30,12 @@ export type DetailFeature = {
   createDetailRows: typeof createDetailRows;
   requestDetailFocus: typeof requestDetailFocus;
   Row: ComponentType<DataGridDetailRowProps>;
+  keepDetails: typeof keepDetails;
   Toggle: ComponentType<DataGridDetailToggleProps>;
   ShadowMask: ComponentType<DataGridDetailShadowMaskProps>;
 };
 
-type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeColumn" | "checkSubtree" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
+type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeColumn" | "checkSubtree" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "keepDetailsMounted" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
 
 const usedProps = (props: Partial<FeatureProps>, keys: readonly (keyof FeatureProps)[]): string => keys.filter((key) => props[key] !== undefined && props[key] !== false).join(", ");
 
@@ -46,10 +48,10 @@ export function withoutMissingFeatures<Props extends Partial<FeatureProps>>(prop
     next = { ...next, getParentId: undefined, treeColumn: undefined, checkSubtree: undefined };
   }
   if (process.env.NODE_ENV !== "production" && features.tree && props.checkSubtree && !props.getParentId) warnOnce("check subtree without tree", () => "checkSubtree needs a tree view, so the grid ignores it. Pass tree={treeData} and getParentId.");
-  const detailProps = features.detail ? "" : usedProps(props, ["renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange"]);
+  const detailProps = features.detail ? "" : usedProps(props, ["renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange", "keepDetailsMounted"]);
   if (detailProps) {
     if (process.env.NODE_ENV !== "production") warnOnce("detail feature missing", () => `the detail feature is missing, so the grid ignores ${detailProps} and shows no detail row. Add import { detailRows } from "@/components/data-grid/detail-rows" and pass detail={detailRows} to the grid. The grid reads detail once, when it mounts: pass it from the first render, or remount the grid with a new key.`);
-    next = { ...next, renderDetail: undefined, detailHeight: undefined, hasDetail: undefined, detailToggleColumn: undefined, detailExpanded: undefined, defaultDetailExpanded: undefined, onDetailExpandedChange: undefined };
+    next = { ...next, renderDetail: undefined, detailHeight: undefined, hasDetail: undefined, detailToggleColumn: undefined, keepDetailsMounted: undefined, detailExpanded: undefined, defaultDetailExpanded: undefined, onDetailExpandedChange: undefined };
   }
   return next;
 }
@@ -66,6 +68,8 @@ export function createNoDetailRows(): ReturnType<typeof createDetailRows> {
     rename: noop,
     hasDetail: () => false,
     detailAt: () => null,
+    isAuto: () => false,
+    measure: () => false,
     sync: (current) => current,
     actions: () => ({ setDetailExpanded: noop, toggleDetail: noop }),
   };

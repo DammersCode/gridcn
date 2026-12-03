@@ -110,9 +110,11 @@ const CONFIG_KEYS = [
   "processCellFromClipboard",
   "processPaste",
   "sanitizeClipboardFormulas",
+  "copyHeaders",
   "rowMarkers",
   "enableRowSelection",
   "enableRowDelete",
+  "enablePasteNewRows",
   "checkedRowsLifetime",
   "totalRowCount",
   "announceResults",
@@ -159,7 +161,7 @@ const CONFIG_KEYS = [
   "onCellContextMenu",
   "onCellClick",
   "onCellKeyDown",
-  "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "isExpandedByDefault", "onPivotChange", "serverHeld", "treeColumn", "onDetailExpandedChange", "detailToggleColumn", "renderDetail",
+  "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "isExpandedByDefault", "onPivotChange", "serverHeld", "treeColumn", "onDetailExpandedChange", "detailToggleColumn", "keepDetailsMounted", "renderDetail",
 ] as const satisfies readonly (keyof DataGridSyncProps)[];
 
 /** Fails the compile when a new sync prop lands in no slice list (a silently-unsynced prop). */

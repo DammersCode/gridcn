@@ -28,6 +28,7 @@ Props of DataGrid, DataGridProvider.
 | `columnLayout` | The layout that your code controls. | [Column and viewport events](/docs/events-state/column-viewport-events#prop-columnlayout) |
 | `columns` | The column definitions of the grid. | [Define columns](/docs/learning-path/define-columns) |
 | `commands` | Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one. | [Plugin commands and shortcuts](/docs/plugins/plugin-commands-shortcuts) |
+| `copyHeaders` | Whether a copy or cut starts with one row of the column header texts, in the text and the HTML table. Default `false`. | [Clipboard](/docs/clipboard-undo/clipboard) |
 | `createRow` | Builds the new row for `insertRow` and `insertRows`. Without it, both return the reason `"no-factory"`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `data` | The rows, controlled by your code. | [Data change events](/docs/events-state/data-change-events#prop-data) |
 | `defaultColumnLayout` | The layout, seeded once at mount. | [Column and viewport events](/docs/events-state/column-viewport-events#prop-defaultcolumnlayout) |
@@ -45,7 +46,7 @@ Props of DataGrid, DataGridProvider.
 | `defaultSortState` | The sort, seeded once. | [Sort and filter events](/docs/events-state/sort-filter-events#prop-defaultsortstate) |
 | `detail` | The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `detailExpanded` | Controlled open detail rows by row id. Mode `"expanded"` opens every row except `ids`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
-| `detailHeight` | Px of an open detail row, or a function of its row: rounded to whole px and clamped to [16, 10,000]. A result that is not a finite number >= 1 takes 240. | [Detail rows](/docs/rows-pages-menus/master-detail#height) |
+| `detailHeight` | Px of an open detail row, `"auto"` to measure its content, or a function of its row. | [Detail rows](/docs/rows-pages-menus/master-detail#height) |
 | `detailToggleColumn` | The column whose cells show the detail toggle. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `duplicateRow` | Builds the new row for `duplicateRows` from the source row and its new data index. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `enableColumnPinning` | Turns on pinning grid-wide. Default `true`. `false` makes `setColumnPin` do nothing. | [Column order and pinning](/docs/columns/column-order-pinning) |
@@ -53,6 +54,7 @@ Props of DataGrid, DataGridProvider.
 | `enableColumnResize` | Enables the header resize handle grid-wide. Default `true`. | [Column sizing](/docs/columns/column-sizing) |
 | `enableColumnSelection` | Turns on whole-column selection by a header click. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `enableMultiRange` | Turns on several ranges by Ctrl or Cmd click. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
+| `enablePasteNewRows` | Whether a paste that runs past the last row adds rows through `createRow`. Default `true`. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `enableRangeSelection` | Turns on range selection by shift-click, drag, and shift+arrow keys. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `enableRowDelete` | Whether the delete-rows key deletes. Default `true`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `enableRowSelection` | Turns on whole-row selection by a row marker click and Shift+Space. Default `true`. | [Row markers](/docs/rows-pages-menus/row-markers) |
@@ -72,6 +74,7 @@ Props of DataGrid, DataGridProvider.
 | `headerClickBehavior` | Sets what a plain header click does. Default `"sort"` with `totalRowCount`, else `"select"`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `inputDebounceMs` | Waits this many ms after the last keystroke before the grid's own text inputs commit. Default `200`. `0` commits each keystroke. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `isExpandedByDefault` | Whether a group row or tree parent opens by default under `expanded` mode `"rule"`. Only `true` opens it, and `ids` flip the answer. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
+| `keepDetailsMounted` | How many detail rows outside the window, or closed, stay mounted and hidden, so their content keeps its state. | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#before-you-start) |
 | `keymap` | Merges over `DEFAULT_KEYMAP` per action. An action mapped to `[]` has no binding. | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
 | `labels` | Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`. | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
 | `locale` | BCP 47 language tag, such as `"de-DE"`. | [Labels and i18n](/docs/theme-style-language/labels-i18n) |

@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
+import { getInternalActions } from "./internal-actions";
 import { reportCallbackErrorOnce } from "./write-ack";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
@@ -16,6 +17,8 @@ import { dataIndexAt } from "./view-rows";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export const DEFAULT_DETAIL_HEIGHT_PX = 240;
+export const AUTO_DETAIL_HEIGHT = "auto";
+const MAX_MEASURED = 10_000;
 const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
 const DETAIL_EXPANDED_FULL_MESSAGE = "detailExpanded holds 10,000 row ids, so toggleDetail changed nothing. The ids of removed rows stay in it: pass setDetailExpanded the ids of rows in data, or use mode \"expanded\" and list the closed rows.";
 
@@ -52,6 +55,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   let open: OpenRows = null;
   let built: Inputs | null = null;
   let stale = true;
+  /** The measured px of the rows whose detail height is "auto", by row id; it outlives a close, so a reopen does not jump. */
+  const measured = new Map<string, number>();
   /** Row ids an id swap replaced since the last read: old id to new id. */
   const renames = new Map<string, string>();
   const onCut = () => { if (process.env.NODE_ENV !== "production") warnOnce("detail expanded cut", () => DETAIL_EXPANDED_CUT_MESSAGE); };
@@ -69,17 +74,20 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     }
   };
 
-  const pxOf = (row: unknown, index: number): number => {
+  const rawOf = (row: unknown, index: number): unknown => (typeof height === "function" ? height(row, index) : (height ?? DEFAULT_DETAIL_HEIGHT_PX));
+
+  const pxOf = (row: unknown, index: number, getRowId: Inputs["getRowId"]): number => {
     if (!hasOf(row, index)) return 0;
-    let raw: unknown = height ?? DEFAULT_DETAIL_HEIGHT_PX;
+    let raw: unknown;
     try {
-      if (typeof height === "function") raw = height(row, index);
+      raw = rawOf(row, index);
     } catch (error) {
       reportCallbackErrorOnce(warnOnce, "detailHeight", `detailHeight threw, so the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px:`, error);
       return DEFAULT_DETAIL_HEIGHT_PX;
     }
+    if (raw === AUTO_DETAIL_HEIGHT) return measured.get(getRowId(row, index)) ?? DEFAULT_DETAIL_HEIGHT_PX;
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));
-    if (process.env.NODE_ENV !== "production") warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1 for every row that has a detail row.`);
+    if (process.env.NODE_ENV !== "production") warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1, or "auto", for every row that has a detail row.`);
     return DEFAULT_DETAIL_HEIGHT_PX;
   };
 
@@ -94,11 +102,11 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       const activeAt = s.data[activeDataIndex] === undefined ? -1 : ids.indexOf(s.getRowId(s.data[activeDataIndex], activeDataIndex));
       return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => {
         const d = at(k);
-        return d !== undefined && pxOf(s.data[d], d) !== cached(d);
+        return d !== undefined && pxOf(s.data[d], d, s.getRowId) !== cached(d);
       }, activeAt);
     }
     const closed = new Set(ids);
-    return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i) !== cached(i), activeDataIndex);
+    return sampleDiffers(s.data.length, (i) => s.data[i] !== undefined && !closed.has(s.getRowId(s.data[i], i)), (i) => pxOf(s.data[i], i, s.getRowId) !== cached(i), activeDataIndex);
   };
 
   /** Reads the open rows; with `previous`, a row object that `previous` already read keeps its px. */
@@ -114,7 +122,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
         if (i === undefined || s.data[i] === undefined) continue;
         const row = s.data[i];
         const kept = previous?.byId.get(id);
-        const detail = kept && kept.row === row ? kept.px : pxOf(row, i);
+        const detail = kept && kept.row === row ? kept.px : pxOf(row, i, s.getRowId);
         byId.set(id, { row, px: detail });
         if (detail > 0) px.set(i, detail);
       }
@@ -123,7 +131,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       for (let i = 0; i < s.data.length; i++) {
         const row = s.data[i];
         if (row === undefined) continue;
-        const detail = previous && readFrom?.[i] === row ? (previous.px.get(i) ?? 0) : closed.has(s.getRowId(row, i)) ? 0 : pxOf(row, i);
+        const detail = previous && readFrom?.[i] === row ? (previous.px.get(i) ?? 0) : closed.has(s.getRowId(row, i)) ? 0 : pxOf(row, i, s.getRowId);
         if (detail > 0) px.set(i, detail);
       }
     }
@@ -176,6 +184,28 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     refresh(): void {
       stale = true;
     },
+    /** Whether the detail row of `row` takes its height from a measure. */
+    isAuto(row: unknown, index: number): boolean {
+      try {
+        return hasOf(row, index) && rawOf(row, index) === AUTO_DETAIL_HEIGHT;
+      } catch {
+        return false;
+      }
+    },
+    /** Stores measured px by row id; true when one differs, so the next read takes it. */
+    measure(reports: ReadonlyMap<string, number>): boolean {
+      let changed = false;
+      for (const [id, px] of reports) {
+        const next = Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(px)));
+        if (!(px >= 1) || measured.get(id) === next) continue;
+        measured.delete(id);
+        measured.set(id, next);
+        changed = true;
+      }
+      while (measured.size > MAX_MEASURED) measured.delete(measured.keys().next().value!);
+      if (changed) stale = true;
+      return changed;
+    },
     /** Carries an open id across an id swap; the next read applies it. */
     rename(oldId: string, newId: string): void {
       renames.set(oldId, newId);
@@ -190,7 +220,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       const i = dataIndexAt(s, viewRow);
       if (i === undefined) return null;
       const row = s.data[i];
-      const px = row === undefined ? 0 : pxOf(row, i);
+      const px = row === undefined ? 0 : pxOf(row, i, s.getRowId);
       if (px === 0) return null;
       const rowId = s.getRowId(row, i);
       return { rowId, open: isExpanded(s.detailExpanded, rowId), height: px };
@@ -225,7 +255,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           const s = get();
           if (typeof rowId !== "string" || isGroupRowId(rowId) || s.pivot) return;
           const i = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
-          if (i === undefined || pxOf(s.data[i], i) === 0) return;
+          if (i === undefined || pxOf(s.data[i], i, s.getRowId) === 0) return;
           const next = toggleExpanded(s.detailExpanded, rowId);
           if (next === s.detailExpanded) {
             onFull();
@@ -241,6 +271,23 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
       };
     },
   };
+}
+
+const pendingMeasures = new WeakMap<object, Map<string, number>>();
+
+/** Reports the content height of an "auto" detail row; the reports of one tick reach the store in one write. */
+export function reportDetailHeight(storeApi: StoreApi<DataGridStoreState>, rowId: string, px: number): void {
+  let pending = pendingMeasures.get(storeApi);
+  if (pending) {
+    pending.set(rowId, px);
+    return;
+  }
+  pending = new Map([[rowId, px]]);
+  pendingMeasures.set(storeApi, pending);
+  queueMicrotask(() => {
+    pendingMeasures.delete(storeApi);
+    getInternalActions(storeApi)._measureDetails(pending);
+  });
 }
 
 type FocusState = Pick<DataGridStoreState, "detailExpanded" | "activeCell">;

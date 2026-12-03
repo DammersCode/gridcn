@@ -153,6 +153,11 @@
                "target": "components/data-grid/clipboard/parse-clipboard.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/clipboard/paste-candidates.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/clipboard/paste-candidates.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/clipboard/paste-target-ids.ts",
                "type": "registry:component",
                "target": "components/data-grid/clipboard/paste-target-ids.ts"
@@ -556,6 +561,11 @@
                "path": "registry/default/blocks/data-grid/rows/tree-cell-meta.ts",
                "type": "registry:component",
                "target": "components/data-grid/rows/tree-cell-meta.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/rows/kept-details.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/rows/kept-details.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/rows/detail-row.tsx",

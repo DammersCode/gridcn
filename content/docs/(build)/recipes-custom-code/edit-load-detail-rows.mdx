@@ -10,7 +10,7 @@ A [detail row](/docs/rows-pages-menus/master-detail) shows your content under it
 
 ## Before you start [#before-you-start]
 
-- When the detail row closes, the grid unmounts the content. When the row leaves the rendered rows, the grid unmounts it too. Content that holds focus stays mounted. Its React state goes with it.
+- When the detail row closes or leaves the rendered rows, the grid unmounts the content, and its React state goes with it. Content that holds focus stays mounted. Set `keepDetailsMounted={10}` to keep 10 hidden rows mounted, at most 50. It needs React 19.2.
 - The grid does not measure the content. Make each state of the content fit `detailHeight`. Taller content scrolls inside the detail row.
 - Define `renderDetail` outside the component, or memoize it. A new function renders every open detail row again.
 

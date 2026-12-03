@@ -11,6 +11,8 @@ import {
   prevalidatePatches,
   startCreatedRows,
   startDuplicateCopies,
+  withAppendedRows,
+  foldAppendedRows,
   warnFlagsForOps,
   type PatchRejection,
   type PrevalidatedPatches,
@@ -1131,18 +1133,21 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       });
       commitClearWrites(s, writes, "cut");
     },
-    applyCellUpdates(updates, source, rejected, warnings) {
+    applyCellUpdates(updates, source, rejected, warnings, appended) {
       const s = get();
       if (s.readOnly || (s.serverHeld && HELD_GESTURE_SOURCES.has(source))) return;
-      if (rejected === undefined && warnings === undefined && updates.length > 0) return holdBulkWrites({ run: null, generation: 0 }, s, updates, (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
+      if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites({ run: null, generation: 0 }, s, updates, (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings));
       // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
       if (updates.length === 0) return rejected ? emitBulkRejections(source, rejected) : undefined;
-      const batch = computeRowEditsBatch(s, updates);
+      const grown = appended?.length ? withAppendedRows(s, appended) : null;
+      const edits = computeRowEditsBatch(grown ?? s, updates);
+      const batch = grown ? foldAppendedRows(grown, appended!.length, edits) : edits;
       if (!batch) return;
-      ctx.rowIndexCache.rebase(batch.nextData);
+      if (grown) ctx.rowIndexCache.invalidate();
+      else ctx.rowIndexCache.rebase(batch.nextData);
       forgetDeferredRows(ctx);
       ctx.lastEmittedData = batch.nextData;
-      const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, batch.ops);
+      const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
       const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
 
       // move selection to cover the touched view rect (paste's anchored-expand result).
@@ -1164,7 +1169,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           selection: { ...emptySelection(), current: { cell: { col: minCol, row: minRow }, range, rangeStack: [] } },
           activeCell: { col: minCol, row: minRow },
           treeChecks: s.treeChecks,
-          ...reconcileAfterWrite(s, batch.nextData, batch.ops),
+          ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
         }, (next) => dropShownChecks(next, s))),
       );
       if (rejected) emitBulkRejections(source, rejected);
@@ -1221,7 +1226,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       // An anchor at level 1 shows at the top, also when its parent id names no row, itself, or a cycle.
       const nested = anchorRow !== undefined && treeViewActive(s) && (viewPositionAt(s, viewRowIndex)?.level ?? 1) > 1;
       const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnerOf(s.dataWrite)) || null : null;
-      const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId };
+      const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId, source: "insert" as const };
       const rows = startCreatedRows(s.createRow, dataRowIndex, count, gateCtx, run);
       if (!rows) return skippedBy("insertRows", "gate-threw");
       if (rows.some((row) => isThenable(row))) {

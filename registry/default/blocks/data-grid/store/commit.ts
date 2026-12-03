@@ -562,6 +562,22 @@ export function computeInsertRowsBatch(
   return { nextData, ops };
 }
 
+/** `s` with `rows` after its last row, in the data and in an unordered view (no sort, filter, group, or page). */
+export function withAppendedRows(s: DataGridStoreState, rows: readonly unknown[]): DataGridStoreState {
+  const first = s.data.length;
+  return { ...s, data: s.data.concat(rows), viewIndex: s.viewIndex.concat(rows.map((_, i) => first + i)) };
+}
+
+/** The batch of `base` (see {@link withAppendedRows}) with the appended rows as insert `ops` that carry their final values, ahead of the updates to the rows before them. */
+export function foldAppendedRows(base: DataGridStoreState, count: number, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[] } | null): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } {
+  const nextData = batch?.nextData ?? base.data;
+  const first = base.data.length - count;
+  const inserts: DataOp<unknown>[] = [];
+  for (let i = first; i < base.data.length; i++) inserts.push({ type: "insert", rowId: base.getRowId(nextData[i], i), row: nextData[i], index: i });
+  const added = new Set(inserts.map((op) => op.rowId));
+  return { nextData, ops: inserts.concat((batch?.ops ?? []).filter((op) => !added.has(op.rowId))) };
+}
+
 /** Appends `source[index]`; a hole of a sparse (lazy) array stays a hole. */
 function appendSlot(target: unknown[], source: readonly unknown[], index: number): void {
   if (source[index] !== undefined || index in source) target.push(source[index]);
