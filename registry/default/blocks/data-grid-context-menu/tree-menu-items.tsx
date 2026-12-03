@@ -23,6 +23,7 @@ export function useTreeRowMenuItems(row: number, rowId: string | undefined): Gri
       label: tree.expanded ? labels.grouping.collapse(name) : labels.grouping.expand(name),
       icon: tree.expanded ? <ChevronsDownUp className="size-4 text-muted-foreground" /> : <ChevronsUpDown className="size-4 text-muted-foreground" />,
       disabled: tree.held,
+      tooltip: tree.held ? labels.grouping.heldOpen : undefined,
       onClick: () => actions.toggleGroup(id),
     },
   ];

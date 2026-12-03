@@ -6,9 +6,12 @@ import type { DataGridDetailFeature, DataGridTreeFeature } from "./feature-slots
 export type DetailRenderCtx<TData> = {
   /** The data row that the detail row opens under. */
   row: TData;
+  /** The id of the data row. */
   rowId: string;
   /** The index of the data row in the sorted and filtered view. */
   viewRowIndex: number;
+  /** The index of the data row in `data`, as `hasDetail` and `detailHeight` get it. It stays when a sort moves the row. */
+  dataRowIndex: number;
   /** Closes this detail row. */
   close(): void;
 };

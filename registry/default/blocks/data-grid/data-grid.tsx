@@ -37,10 +37,10 @@ export {
   type RectSegment,
 } from "./overlays";
 export type { RowTrack } from "./virtualization/overlay-runs";
-/** Primitives for custom cell-type editors: seed the input's focus with the caret at the end, and guard a one-shot commit against Enter-then-blur double-commits. `useCellEditor` bundles both plus the draft state and the Enter/Escape/blur bindings a text-input editor needs. */
+/** Primitives for custom cell-type editors: seed the input's focus with the caret at the end, and guard a one-shot commit against Enter-then-blur double-commits. `useCellEditor` bundles both plus the draft state and the Enter/Escape/blur bindings a text-input editor needs. `CELL_INPUT_CLASS` styles an input like the built-in editors, `useRejectDraft` shows a refused draft, and `useCellTextInsets` places a popover editor over the cell text. */
 export { useSeedFocus } from "./interaction/use-seed-focus";
 export { useCommitGuard } from "./interaction/use-commit-guard";
-export { useCellEditor, type CellEditorCodec } from "./interaction/use-cell-editor";
+export { useCellEditor, useRejectDraft, useCellTextInsets, CELL_INPUT_CLASS, type CellEditorCodec, type CellTextInsets } from "./interaction/use-cell-editor";
 /** The `direction` prop's value space (add-ons' direction math lives in `./data-grid-sdk`). */
 export type { GridDirection } from "./virtualization/direction";
 /** The `plugins` prop's surface: one entry per add-on that reaches into the grid — overlay painter, row-band contribution, data-change observer, commands/keymap, and root mount. `DataGridReadState` is what `api.store` exposes. */
@@ -267,7 +267,7 @@ export type {
 } from "./types";
 export { createFilterMatcher, createFilterTreeMatcher, type FilterMatcherOptions, type FilterTreeMatcherOptions, type SearchMatch } from "./sort-filter";
 export { isFilterGroup } from "./data-grid-shared";
-export type { PivotSpec } from "./group-types";
+export type { ExpandedState, PivotSpec } from "./group-types";
 
 /** Props for {@link DataGrid}: the sync props (the store's home) plus the root's render/layout props; each prop belongs to exactly one of the two surfaces. */
 export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>) &

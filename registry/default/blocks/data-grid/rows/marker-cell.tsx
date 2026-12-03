@@ -40,7 +40,7 @@ export type DataGridMarkerCellProps = {
   isReorderDragging: boolean;
   /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
   cellErrorScope?: object | undefined;
-  /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group. */
+  /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. */
   rowNumber?: number | undefined;
 };
 

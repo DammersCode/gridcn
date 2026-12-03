@@ -93,7 +93,8 @@ These calls return `false`, change nothing, and report through [`onRowActionSkip
 | Reason | When |
 | --- | --- |
 | `"readOnly"` | The grid is `readOnly`. |
-| `"view-ordered"` | A sort is active, also with `sortMode="server"`, a client filter is active, or `groupBy` groups the rows. The sort, filter, or groups own the view order. |
+| `"view-ordered"` | A sort is active, also with `sortMode="server"`, a client filter is active, `groupBy` groups the rows, or `getParentId` makes a tree. The sort, filter, groups, or tree own the view order. |
+| `"server-groups"` | The server lays out the groups. |
 | `"unloaded-rows"` | The grid holds unloaded rows in scroll mode. |
 | `"server-held"` | The spec changed, and the grid holds the old rows until the answers land. |
 | `"nothing-to-do"` | The drop leaves the rows where they are. The list is empty. An index or `to` is outside the grid. `moveRowsBy` shifts a row out of the grid. |

@@ -537,7 +537,7 @@ describe("checkSubtree development warnings", () => {
 
   it("checkSubtree without a tree view warns once and is ignored", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const grid = make({ tree: undefined });
+    const grid = make({ getParentId: undefined });
     grid.actions.setRowChecked("a", true);
     expect(warned(warn, "checkSubtree needs a tree view")).toBe(1);
     expect(grid.state().treeChecks).toBeNull();

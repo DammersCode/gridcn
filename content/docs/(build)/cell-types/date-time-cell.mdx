@@ -76,7 +76,7 @@ A click or a tap outside the editor commits a changed draft in place. A draft th
 - Quick search and find and replace read the wall time in the column zone, the text of the editor input. This runs in the browser only: a server that answers `searchText` matches its own text of the column.
 - Paste, fill, import, replace, and the editor read ISO text with `Z` or an offset. A `T` or a space separates the date and the time, and the seconds and the fraction are optional.
 - Text without a zone, `yyyy-mm-dd hh:mm[:ss[.fff]]`, is wall time in the column zone. A date alone, `yyyy-mm-dd`, is the start of that day in the zone. Blank text stores `null`.
-- The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects text over 40 characters. Digits past the millisecond, as in PostgreSQL text, are cut off. A rejected paste keeps the cell value.
+- The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects text over 40 characters and text before `min` or after `max`. Digits past the millisecond, as in PostgreSQL text, are cut off. A rejected paste keeps the cell value.
 - Two values are equal when they hold the same instant with the same digits past the millisecond. A write of an equal value changes nothing. A paste of a cell with digits past the millisecond onto itself keeps the value. A paste onto another cell stores the value cut at the millisecond.
 - An XLSX date cell imports its stored date and time as wall time in the zone, in any number format, such as `dd/mm/yyyy` or `m/d/yy h:mm`.
 - XLSX export writes the ISO text, not an Excel date.
