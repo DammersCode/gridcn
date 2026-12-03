@@ -38,6 +38,18 @@ describe("the row marker under checkSubtree", () => {
     expect(checkboxAt(0).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("every row checkbox of a tree has its own accessible name", async () => {
+    const apiRef: { current: DataGridApi<Row> | null } = { current: null };
+    await render(
+      <main style={{ height: 300 }}>
+        <DataGrid ref={apiRef} aria-label="Tasks" data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} rowMarkers="checkbox" defaultExpanded={{ mode: "expanded", ids: [] }} />
+      </main>,
+    );
+    await expect.poll(() => document.querySelectorAll('[role="checkbox"][aria-label^="Select row"]').length).toBe(4);
+    const names = [...document.querySelectorAll('[role="checkbox"][aria-label^="Select row"]')].map((box) => box.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(4);
+  });
+
   it("Ctrl+Shift+Space on a mixed row checks its subtree", async () => {
     const apiRef: { current: DataGridApi<Row> | null } = { current: null };
     await render(
