@@ -23,7 +23,7 @@ The grid brings its roles, focus, and live regions. Your page adds these parts:
 
 | Gap | Effect | Workaround |
 |---|---|---|
-| The fill handle is pointer-only | It is hidden from assistive technology. | Press Mod+D to fill down or Mod+R to fill right. Press Shift+Alt+D or Shift+Alt+R to fill a series. Mod is Cmd on Apple platforms and Ctrl elsewhere. |
+| The fill handle is pointer-only | It is hidden from assistive technology. | Press Mod+D to fill down or Mod+R to fill right. Press Mod+Alt+Enter or Mod+Shift+Alt+Enter to fill a series. Mod is Cmd on Apple platforms and Ctrl elsewhere. |
 | An editable cell keeps <kbd>Enter</kbd> for its edit | On an editable cell, <kbd>Enter</kbd> and <kbd>F2</kbd> start an edit and do not move the focus into a [cell control](/docs/editing-cells/display-override#control-in-cell). A control with `tabIndex={-1}` in such a cell has no keyboard path. | Keep each control in the Tab order, or make the column read-only. |
 | A widget role in a cell gets no arrow keys | In a cell, an element with `role="slider"`, `radio`, or `tab`, or a `combobox` that is not an input, gets its press, <kbd>Enter</kbd>, and <kbd>Space</kbd>. The arrow keys move the active cell. | Use a native `<input type="range">` or `<select>`, which keeps its arrow keys, or put the widget in a [detail row](/docs/rows-pages-menus/master-detail). |
 | Pinned rows are outside navigation | A pinned row is never the active cell. It has no `tabindex` and no `aria-selected`. | Do not put a task that needs the keyboard in a pinned row. |

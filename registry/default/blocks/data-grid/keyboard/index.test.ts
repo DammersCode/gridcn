@@ -518,7 +518,7 @@ describe("default column and menu keys", () => {
     ["widenColumn", { key: "End", shiftKey: true, altKey: true }],
     ["narrowColumn", { key: "Home", shiftKey: true, altKey: true }],
     ["openCellMenu", { key: "F10", shiftKey: true }],
-    ["addSort", { key: "ArrowDown", shiftKey: true, altKey: true, ctrlKey: true }],
+    ["addSort", { key: "PageDown", shiftKey: true, altKey: true, ctrlKey: true }],
   ] as const)("binds %s by default", (action, event) => {
     expect(matchKeymap(makeEvent(event), DEFAULT_KEYMAP, false)).toBe(action);
   });

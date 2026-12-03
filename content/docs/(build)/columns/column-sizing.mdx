@@ -56,7 +56,7 @@ During a drag, `onColumnResizing({ columnId, width })` fires on every pointer mo
 
 A drag that ends in a pointer cancel, a lost pointer capture, or a window blur restores the width it started at. If the width moved, `onColumnResizing` fires once with that width. `onColumnLayoutChange` does not fire.
 
-**Widen column** and **Narrow column** in the header menu change the width by 16 px, within `minWidth` and `maxWidth`. Two `keymap` actions do the same for the active column. They default to <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>End</kbd> to widen and <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Home</kbd> to narrow. This code binds other chords:
+**Widen column** and **Narrow column** in the header menu change the width by 16 px, within `minWidth` and `maxWidth`. Two `keymap` actions do the same for the active column. They default to <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>End</kbd> to widen and <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Home</kbd> to narrow. This code binds other chords instead:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -74,8 +74,8 @@ export function ResizableByKeyGrid() {
       defaultData={rows}
       columns={columns}
       keymap={{
-        widenColumn: ["shift+alt+End"],
-        narrowColumn: ["shift+alt+Home"],
+        widenColumn: ["mod+alt+End"],
+        narrowColumn: ["mod+alt+Home"],
       }}
     />
   );
