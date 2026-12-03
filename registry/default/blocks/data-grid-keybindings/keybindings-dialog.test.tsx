@@ -72,3 +72,16 @@ describe("DataGridKeybindingsDialog", () => {
     expect(Object.keys(DEFAULT_KEYMAP).filter((action) => !(action in ACTION_CATEGORY))).toEqual([]);
   });
 });
+
+describe("DataGridKeybindingsDialog close button", () => {
+  it("is named by labels.keybindings.close, not the English default of the dialog", () => {
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id} labels={{ keybindings: { close: "Schließen" } }}>
+        <DataGridKeybindingsDialog defaultOpen />
+        <DataGridRoot />
+      </DataGridProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Schließen" })).toBeTruthy();
+    expect(screen.queryByText("Close")).toBeNull();
+  });
+});

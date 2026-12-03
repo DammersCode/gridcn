@@ -139,6 +139,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
     },
     keybindings: {
       title: "Keyboard shortcuts",
+      close: "Close",
       description: "Every shortcut currently bound in this grid.",
       categories: {
         navigation: "Navigation",

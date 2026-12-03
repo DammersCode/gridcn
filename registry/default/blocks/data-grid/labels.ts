@@ -186,6 +186,8 @@ export type DataGridContextMenuLabels = {
 /** Keybindings-dialog add-on strings: title/description + the section headings and native-clipboard rows. */
 export type DataGridKeybindingsLabels = {
   title: string;
+  /** Accessible name of the X button that closes the dialog. */
+  close: string;
   description: string;
   categories: {
     navigation: string;
