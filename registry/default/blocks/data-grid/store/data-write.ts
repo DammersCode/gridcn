@@ -665,7 +665,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (serverOwnsGroups(s)) return "server-groups";
     // A server sort owns the order too: the next fetch would put the moved rows back.
     if (treeViewActive(s)) {
-      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field.");
+      if (process.env.NODE_ENV !== "production") warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings. To move a row, change its parent field, or reorder data.");
       return "view-ordered";
     }
     if (s.groupLayout !== null) {

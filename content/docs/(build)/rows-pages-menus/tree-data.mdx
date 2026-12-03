@@ -68,9 +68,9 @@ These actions of `useDataGridActions` change the tree:
 - `setExpanded(next)` sets the whole expanded state.
 - `expandAll()` and `collapseAll()` open or close every parent.
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
-- `reveal(rowId)` opens every parent of the row, so the row enters the view.
+- `reveal(rowId)` opens every parent of the row, so the row enters the view. Call it before `api.scrollTo({ rowId })`.
 
-When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still opens and closes parents.
+When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still toggles parents.
 
 ### Open rows by default [#open-rows]
 
@@ -80,7 +80,7 @@ When a parent closes over the active cell, the active cell moves to that parent.
 
 A sort orders the rows among their siblings, and each child stays under its parent.
 
-A filter keeps each matching row and its parents. While a filter is active, these parents stay open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. ArrowLeft and ArrowRight move the active cell. When the filter clears, your expanded state returns. A matching parent shows without its children unless a child matches too.
+A filter keeps each matching row and its parents. While a filter is active, these parents stay open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. When the filter clears, your expanded state returns. A matching parent shows without its children unless a child matches too.
 
 Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, the clipboard, and the fill handle work on the rows in view only.
 

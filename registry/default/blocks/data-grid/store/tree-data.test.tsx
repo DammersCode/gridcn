@@ -210,7 +210,7 @@ describe("a tree grid", () => {
     const data = state().data;
     expect(actions.reorderRows(0, 2)).toBe(false);
     expect(state().data).toBe(data);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("reorderRows is a no-op in a tree: getParentId orders the rows by parent. To move a row, change its parent field."))).toBe(true);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("reorderRows is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings."))).toBe(true);
   });
 
   it("deletes exactly the given rows and their children become roots", () => {
