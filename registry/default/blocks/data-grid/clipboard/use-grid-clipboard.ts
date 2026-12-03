@@ -407,7 +407,7 @@ function runPaste(
   if (missing > 0) return growForPaste(s, actions, cappedCells, target, missing, latch, guard, storeApi, gateToken);
 
   const run = new GateRun("processCellFromClipboard", (now) => now.readOnly || now.editing !== null);
-  const grow = appended?.length ? { rows: appended, refit: (now: DataGridStoreState) => (rowsMissingForPaste(now, cappedCells, target) === appended.length ? withAppendedRows(now, appended) : null) } : undefined;
+  const grow = appended?.length ? { rows: appended, refit: (now: DataGridStoreState) => (rowsMissingForPaste(now, cappedCells, target, false) === appended.length ? withAppendedRows(now, appended) : null) } : undefined;
   const grown = grow ? withAppendedRows(s, grow.rows) : s;
   const { candidates, pending } = collectPasteCandidates(grown, cappedCells, target, latch.warnOnce, run);
   if (pending > 0) {
@@ -444,9 +444,9 @@ function runPaste(
   return applyResolution(grown, actions, candidates, guard, storeApi, gateToken, false, grow);
 }
 
-/** The rows a paste needs past the last row: only when `createRow` may add them, the view is the data in order, and the paste starts from one cell. */
-function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord): number {
-  const addable = s.createRow && s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length && targetHeight(s) === 1;
+/** The rows a paste needs past the last row: only when `createRow` may add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, which the user may have moved. */
+function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord, fromOneCell = true): number {
+  const addable = s.createRow && s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length && (!fromOneCell || targetHeight(s) === 1);
   return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;
 }
 
@@ -487,7 +487,7 @@ function growForPaste(
       if (!finish()) return;
       const current = storeApi?.getState() ?? s;
       const now = current.data.length === s.data.length ? stillPastable(current, anchor, target, guard, token, snapshot) : null;
-      if (now && rowsMissingForPaste(current, cells, now) === resolved.length) runPaste(current, actions, cells, now, latch, guard, storeApi, token, true, resolved);
+      if (now && rowsMissingForPaste(current, cells, now, false) === resolved.length) runPaste(current, actions, cells, now, latch, guard, storeApi, token, true, resolved);
     },
     (error: unknown) => {
       if (finish()) reportCallbackError("createRow rejected, so the paste is cancelled:", error);

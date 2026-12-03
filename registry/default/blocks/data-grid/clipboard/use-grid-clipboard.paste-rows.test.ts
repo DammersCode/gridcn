@@ -148,4 +148,53 @@ describe("paste past the last row", () => {
     expect(calls).toEqual(["x", "y"]);
     expect(changes).toHaveLength(1);
   });
+
+  const later = () => new Promise((r) => setTimeout(r, 0));
+  const asyncText = (calls: string[]) => ({ ...textCellType, fromText: async (text: string) => (calls.push(text), text) });
+  const gatedSchema = (gate: Promise<void>) => ({ "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => (await gate, { value }) } });
+
+  it("still pastes when the selection grows while an async hook is pending", async () => {
+    const { store, changes } = setup({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: asyncText([]) } } as unknown as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    store.getState().actions.extendToAt({ col: 0, row: 1 });
+    await later();
+    expect(store.getState().data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "x", "y"]);
+    expect(changes).toHaveLength(1);
+  });
+
+  it("still pastes when the selection grows while createRow is pending", async () => {
+    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) } as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    store.getState().actions.extendToAt({ col: 0, row: 1 });
+    await later();
+    expect(store.getState().data).toHaveLength(4);
+    expect(changes).toHaveLength(1);
+  });
+
+  it("adds the rows when an async schema validates the paste", async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const { store, changes } = setup({ columns: [{ ...columns[0]!, validate: gatedSchema(gate) as never }, columns[1]!] } as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    open();
+    await later();
+    expect(store.getState().data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "x", "y"]);
+    expect(changes).toHaveLength(1);
+  });
+
+  it("drops the paste when a row arrives while an async schema runs", async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const { store, changes } = setup({ columns: [{ ...columns[0]!, validate: gatedSchema(gate) as never }, columns[1]!] } as Partial<InternalSyncProps>);
+    store.getState().actions.selectCellAt({ col: 0, row: 2 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    store.setState({ data: [...store.getState().data, { id: "late", a: "", b: "" }] });
+    open();
+    await later();
+    expect(store.getState().data).toHaveLength(4);
+    expect(changes).toHaveLength(0);
+  });
 });

@@ -1,9 +1,9 @@
 import * as React from "react";
 import type { ComponentType, ReactNode } from "react";
+import type { RowGeometry } from "../virtualization/row-geometry";
 
 /** `Activity` of React 19.2; `undefined` on older 19.x, where a named import would not type-check. */
 export const ReactActivity = (React as unknown as { Activity?: ComponentType<{ mode: "visible" | "hidden"; children?: ReactNode | undefined }> | undefined }).Activity;
-import type { RowGeometry } from "../virtualization/row-geometry";
 
 /** The most that `keepDetailsMounted` keeps. */
 export const MAX_KEPT_DETAILS = 50;

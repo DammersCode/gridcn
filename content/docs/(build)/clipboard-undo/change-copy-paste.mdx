@@ -119,7 +119,7 @@ If a row operation moved the target row, the paste follows it. The [Async gates 
 
 ## Add rows with a paste
 
-Set `createRow` to let a paste grow the grid. When a paste starts at one cell and runs past the last row, the grid calls `createRow` once for each missing row. Then it writes the pasted values into those rows. `ctx.source` is `"paste"` in these calls. An async `createRow`, `resolveTexts`, `fromText`, or `validate` holds the paste, and the rows land with the values when it ends. If `createRow` throws or rejects, the grid reports it and the paste does nothing. The grid checks the rows still fit after a wait, and drops the paste when the data changed.
+Set `createRow` to let a paste grow the grid. When a paste starts at one cell and runs past the last row, the grid calls `createRow` once for each missing row. Then it writes the pasted values into those rows. `ctx.source` is `"paste"` in these calls. An async `createRow`, `resolveTexts`, `fromText`, `processCellFromClipboard`, or `validate` holds the paste, and the rows land with the values when it ends. If `createRow` throws or rejects, the grid reports it and the paste does nothing. The grid checks the rows still fit after a wait, and drops the paste when the data changed.
 
 The new rows land after the last row. The paste is one change, so one undo removes the rows and the values. Set `enablePasteNewRows={false}` to drop the rows past the end.
 

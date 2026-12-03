@@ -308,7 +308,7 @@ describe("row geometry at 100k rows", () => {
     expect(ratio).toBeLessThan(3);
   });
 
-  it("toggles a detail row in the middle by shifting the tail, within 0.7x of a plain geometry build timed next to it", ({ annotate }) => {
+  it("toggles a detail row in the middle by shifting the tail, under 0.7x of a plain geometry build timed next to it (about 0.5x measured)", ({ annotate }) => {
     const grid = makeStore({ detail: detailRows, renderDetail: () => null, defaultData: rows, defaultDetailExpanded: { mode: "collapsed", ids: ["r10"] } });
     const build = () => variableGeometry(ROW_COUNT, () => undefined, 36, { detailOf: () => 0 });
     const toggle = () => grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
