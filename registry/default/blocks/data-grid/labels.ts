@@ -483,6 +483,8 @@ export type DataGridStatusBarLabels = {
   max: string;
   /** The tooltip on the ≈ sign and the screen reader note while the walk stopped at the cell cap; `count` is the cap. */
   approximate: (count: number) => string;
+  /** The tooltip on the ≈ sign and the screen reader note while checked server tree rows are not loaded (`checkSubtree`), so the stats leave them out. */
+  approximateUnloaded: string;
   /** Item beside the selection stats; `count` is the number of hidden checked rows (`checkedRowsLifetime="across-filters"`). */
   hiddenChecked: (count: number) => string;
   /** Stand-alone text when fewer than two cells are selected, so the bar has no stats to attach `hiddenChecked` to. */

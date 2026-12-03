@@ -129,7 +129,7 @@ export function DataGridStatusBar({
             <span className="text-muted-foreground">{mergedLabels[aggregate]}</span>{" "}
             <span className="tabular-nums text-foreground">
               {stats.approximate && (
-                <span aria-hidden="true" title={mergedLabels.approximate(MAX_STATUS_CELLS)}>
+                <span aria-hidden="true" title={stats.unloaded ? mergedLabels.approximateUnloaded : mergedLabels.approximate(MAX_STATUS_CELLS)}>
                   ≈
                 </span>
               )}
@@ -138,7 +138,7 @@ export function DataGridStatusBar({
           </span>
         );
       })}
-      {stats.approximate && <span className="sr-only">{mergedLabels.approximate(MAX_STATUS_CELLS)}</span>}
+      {stats.approximate && <span className="sr-only">{stats.unloaded ? mergedLabels.approximateUnloaded : mergedLabels.approximate(MAX_STATUS_CELLS)}</span>}
       {hiddenChecked > 0 && <span>{showStats ? mergedLabels.hiddenChecked(hiddenChecked) : mergedLabels.hiddenCheckedOnly(hiddenChecked)}</span>}
       {escalate && (
         <span data-grid-select-all-banner="" className="flex items-center gap-1">

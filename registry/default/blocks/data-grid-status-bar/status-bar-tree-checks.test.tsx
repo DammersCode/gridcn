@@ -90,5 +90,6 @@ describe("status bar stats under checkSubtree", () => {
     act(() => actions!.setRowChecked("a", true));
     act(() => store!.setState((s) => ({ treeChecks: { ...s.treeChecks!, count: null } })));
     expect(container.textContent).toContain("≈");
+    expect(container.textContent).toContain("From the loaded rows only");
   });
 });

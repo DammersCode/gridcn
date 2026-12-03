@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
-import { DataGridProvider, DataGridRoot, defineColumns, useDataGridActions } from "../data-grid/data-grid";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridActions } from "../data-grid/data-grid";
+import { DataGridContextMenu } from "./data-grid-context-menu";
 import { useDataGridStoreApi } from "../data-grid/data-grid-sdk";
 import { treeData } from "../data-grid/tree-data";
 import { useDefaultCellMenuItems, type GridMenuItemSpec } from "./menu-items";
@@ -60,5 +61,25 @@ describe("the context menu under checkSubtree", () => {
     expect(renders).toBeGreaterThan(before);
     act(() => item(specs, "delete-rows")!.onClick!());
     expect(api!.store.getState().data.map((row) => (row as Row).id)).toEqual(["p", "c2", "q"]);
+  });
+});
+
+describe("plugin menu items under checkSubtree", () => {
+  it("a plugin item gets the ids of the whole checked subtree as targetRowIds", async () => {
+    const seen: (readonly string[])[] = [];
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} checkSubtree rowMarkers="checkbox" checkedRowsLifetime="until-cleared" plugins={[{ name: "p", cellMenuItems: (ctx: { targetRowIds: readonly string[] }) => (seen.push(ctx.targetRowIds), []) }]}>
+        <DataGridContextMenu>
+          <DataGridRoot>
+            <DataGridHeader />
+            <DataGridBody />
+            <Probe />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    act(() => api!.actions.setRowChecked("p", true));
+    await act(async () => { fireEvent.contextMenu([...document.querySelectorAll<HTMLElement>('[role="gridcell"]')].find((cell) => cell.textContent === "Parent")!); });
+    expect(seen.at(-1)).toEqual(["p", "c1", "c2", "c3"]);
   });
 });

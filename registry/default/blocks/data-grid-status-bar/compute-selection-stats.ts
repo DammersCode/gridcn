@@ -19,8 +19,10 @@ export type SelectionStats = {
   max: number | null;
   /** The single column id all numeric cells came from; `null` when they span several columns. */
   numericColumnId: string | null;
-  /** The walk stopped at `maxCells` before seeing the whole selection. */
+  /** The walk stopped at `maxCells` before seeing the whole selection, or left out unloaded checked rows (see `unloaded`). */
   approximate: boolean;
+  /** The stats leave out checked server tree rows that are not loaded (`checkSubtree`). */
+  unloaded?: boolean | undefined;
 };
 
 /** All-zero stats: nothing selected (also the hook's initial state). */

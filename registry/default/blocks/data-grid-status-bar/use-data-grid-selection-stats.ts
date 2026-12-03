@@ -68,7 +68,7 @@ export function useDataGridSelectionStats(): SelectionStats {
           columnIdAt: (viewCol) => columns[viewCol]!.id,
         });
       // A checked server tree row with unloaded descendants leaves rows out of the walk.
-      setStats(unloaded && checked?.length ? { ...result, approximate: true } : result);
+      setStats(unloaded && checked?.length ? { ...result, approximate: true, unloaded: true } : result);
     };
     // Rect area is an upper bound on the union, so overlapping selections can defer to
     // the timer with a small real walk; an exact union count would cost the walk itself.

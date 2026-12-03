@@ -389,6 +389,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
       min: "Min",
       max: "Max",
       approximate: (count) => `From the first ${fmt(count)} cells`,
+      approximateUnloaded: "From the loaded rows only",
       hiddenChecked: (count) => `(plus ${fmt(count)} hidden checked ${count === 1 ? "row" : "rows"})`,
       hiddenCheckedOnly: (count) => `${fmt(count)} hidden checked ${count === 1 ? "row" : "rows"}`,
       pageSelected: (count) => `All ${fmt(count)} on this page are selected.`,

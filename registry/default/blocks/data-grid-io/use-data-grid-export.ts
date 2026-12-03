@@ -19,7 +19,7 @@ export function useDataGridExport(): UseDataGridExportResult {
     <TData = unknown,>(options?: ExportGridOptions<TData>) => {
       const state = storeApi.getState();
       // A checked server tree row with unloaded descendants: the export takes the loaded rows.
-      if ((options?.scope === "checked-rows" || options?.scope === "selection") && state.treeChecks?.count === null && !state.selection.current) announce("checkedRowsUnloaded", 0);
+      if ((options?.scope === "checked-rows" || options?.scope === "selection") && state.treeChecks?.count === null) announce("checkedRowsUnloaded", 0);
       return exportGrid(state, options);
     },
     [storeApi, announce],

@@ -74,7 +74,7 @@ function CellMenuContent(props: {
     clipboardFailed,
     onClipboardFailed,
   });
-  const targetRowIds = rowIdsOfViewRows(storeApi.getState(), targets.rows);
+  const targetRowIds = targets.rowIds ?? rowIdsOfViewRows(storeApi.getState(), targets.rows);
   const pluginItems = pluginCellMenuItems(storeApi.getState().plugins, { rowId: target.rowId, viewRowIndex: target.row, columnId: target.columnId, targetRowIds, actions });
   const withPlugins: GridMenuItemSpec[] = pluginItems.length > 0 ? [...defaultSpecs, { id: "sep-plugins", separator: true }, ...pluginItems] : defaultSpecs;
   const specs = getCellMenuItems

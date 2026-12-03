@@ -15,7 +15,7 @@ const rows: Row[] = [
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
-    <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} checkSubtree>
+    <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} checkSubtree checkedRowsLifetime="until-cleared">
       {children}
     </DataGridProvider>
   );
@@ -30,6 +30,15 @@ describe("export under checkSubtree", () => {
     const output = vi.fn();
     await act(async () => void (await result.current.io.exportGrid({ scope: "checked-rows", output })));
     expect(output).toHaveBeenCalledTimes(1);
+    expect(result.current.store.getState().liveAnnouncement?.kind).toBe("checkedRowsUnloaded");
+  });
+
+  it("an export of the selection with a cell range beside unloaded checked rows announces the left-out rows", async () => {
+    const { result } = renderHook(() => ({ io: useDataGridExport(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    act(() => result.current.store.getState().actions.setRowChecked("p", true));
+    act(() => result.current.store.setState((s) => ({ treeChecks: { ...s.treeChecks!, count: null } })));
+    act(() => result.current.store.getState().actions.selectCellAt({ col: 0, row: 0 }));
+    await act(async () => void (await result.current.io.exportGrid({ scope: "selection", output: vi.fn() })));
     expect(result.current.store.getState().liveAnnouncement?.kind).toBe("checkedRowsUnloaded");
   });
 });
