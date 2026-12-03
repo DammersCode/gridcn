@@ -37,7 +37,7 @@ import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataInd
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
 import { parentIdOf } from "./feature-slots";
-import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, rememberedRowIds } from "./checked-rows";
+import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, rememberedRowIds, treeChecksOf } from "./checked-rows";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
@@ -1364,11 +1364,13 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           cellErrors,
           flashingCells,
           hiddenCheckedRowIds,
+          ...(s.treeChecks && renamed.length > 0 ? { treeChecks: treeChecksOf(s)?.rename(s.treeChecks, renamed) ?? s.treeChecks } : {}),
           editing,
           ...(expanded === s.expanded ? {} : { expanded }),
           ...reconcileAfterWrite(s, nextData, touched),
         }),
       );
+      if (s.treeChecks && renamed.length > 0) set(treeChecksOf(get())?.refresh(get()) ?? {});
       if (reshapesTree && !ctx.disposed) reconcileNow(false);
       else if (movesPivotRows(s, touched) && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(false));
       saveTracker.publishSaveStatus();

@@ -510,3 +510,12 @@ describe("checkSubtree derived channel sweep", () => {
     expect(s.selection.rows.toArray()).toEqual(s.viewIndex.flatMap((dataRow, viewRow) => (inC.has(dataRow) ? [viewRow] : [])));
   });
 });
+
+describe("checkSubtree row id swaps", () => {
+  it("replaceRowIds renames a check decision, also under a closed parent", () => {
+    const grid = make();
+    grid.actions.setRowChecked("b1", true);
+    grid.actions.replaceRowIds([{ oldId: "b1", row: { id: "b1x", parent: "b", name: "Banana" } }]);
+    expect(grid.selected()).toEqual(["b1x"]);
+  });
+});

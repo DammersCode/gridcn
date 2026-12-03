@@ -367,6 +367,19 @@ function allMatching(s: CheckSource & Pick<DataGridStoreState, "sortMode" | "fil
   return server || s.filterState.length === 0 ? checkKept(s, true) : checkKept(s, false, true);
 }
 
+/** `checks` with the row ids of `renamed` renamed in its decisions and their ancestor paths. */
+function rename(checks: TreeChecks, renamed: readonly { oldId: string; newId: string }[]): TreeChecks {
+  const to = new Map(renamed.map(({ oldId, newId }) => [oldId, newId]));
+  const name = (id: string) => to.get(id) ?? id;
+  return { ...checks, decisions: new Map([...checks.decisions].map(([id, kind]) => [name(id), kind])), paths: new Map([...checks.paths].map(([id, path]) => [name(id), path.map(name)])) };
+}
+
+/** The rule evaluated again for the current view, after a write that changed row ids. */
+function refresh(s: CheckSource): CheckPatch {
+  const m = s.treeChecks && modelOf(s.data, s.viewIndex, s.getRowId);
+  return m ? patchOf(s, m, s.treeChecks) : undefined;
+}
+
 /** Whether the tree is a server tree, which holds only the rows the server sent. */
 const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuildOf(fullViewOf(s.viewIndex)) !== undefined;
 
@@ -374,4 +387,4 @@ const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuild
 const paged = (s: Pick<CheckSource, "viewIndex">) => fullViewOf(s.viewIndex) !== s.viewIndex;
 
 /** The check rule of `checkSubtree`: a checked parent covers its descendants, also under a closed parent. */
-export const treeChecks = { click, range, rowClick, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
+export const treeChecks = { click, range, rowClick, rename, refresh, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
