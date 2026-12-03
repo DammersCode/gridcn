@@ -56,3 +56,13 @@ describe("the status bar under checkSubtree", () => {
     expect(selected).toMatchObject({ mode: "ids", ids: ["a", "a1", "a2", "b", "b1", "c"] });
   });
 });
+
+describe("useDataGridSelectedRows under checkSubtree", () => {
+  it("useDataGridSelectedRows re-renders when a decision under a closed parent changes", () => {
+    mount();
+    act(() => actions!.setRowChecked("a", true));
+    expect(selected).toMatchObject({ ids: ["a", "a1", "a2"] });
+    act(() => actions!.setRowChecked("a2", false));
+    expect(selected).toMatchObject({ ids: ["a1"] });
+  });
+});

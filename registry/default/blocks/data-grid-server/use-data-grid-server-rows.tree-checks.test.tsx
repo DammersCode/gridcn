@@ -57,7 +57,7 @@ describe("checkSubtree on a server tree", () => {
     expect(t.selected()).toMatchObject({ mode: "tree", checkedIds: ["r0"], exactIds: [] });
   });
 
-it("server tree cut refuses, and copy announces the left-out rows", async () => {
+  it("server tree clear refuses, and copy announces the left-out rows", async () => {
     const t = mount();
     await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
     const store = t.grid();
@@ -70,5 +70,30 @@ it("server tree cut refuses, and copy announces the left-out rows", async () => 
     const s = checkedRowsView(store.getState());
     expect(copyCells(store, s, resolveCopyScope(s)!).map((cells) => cells[0])).toEqual(["root 0"]);
     expect(store.getState().liveAnnouncement?.kind).toBe("checkedRowsUnloaded");
+  });
+
+  it("a server tree check with unloaded children announces the approximate loaded count", async () => {
+    const t = mount();
+    await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
+    t.grid().getState().actions.setRowChecked("r0", true);
+    expect(t.grid().getState().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 1, partial: true });
+  });
+
+  it("a server tree echo keeps the unloaded subtree", async () => {
+    const t = mount();
+    await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
+    const store = t.grid();
+    store.getState().actions.setRowChecked("r0", true);
+    const before = store.getState().treeChecks;
+    store.getState().actions.setSelection({ rowIds: ["r0"], columnIds: [] } as never);
+    expect(store.getState().treeChecks).toBe(before);
+    expect(t.selected()).toMatchObject({ mode: "tree", checkedIds: ["r0"], count: null });
+  });
+
+  it("selectAllMatching while server-held returns server-held (guard)", async () => {
+    const t = mount();
+    await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
+    t.grid().setState({ serverHeld: true });
+    expect(t.grid().getState().actions.selectAllMatching()).toEqual({ ok: false, reason: "server-held" });
   });
 });
