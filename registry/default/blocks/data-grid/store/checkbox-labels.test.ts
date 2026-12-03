@@ -10,7 +10,7 @@ const labelsOf = (yes: string, no: string) => ({ toolbar: { filterValueTrue: yes
 describe("checkbox display text follows the labels", () => {
   it("shows the label for grouping and display, and keeps true/false for the clipboard", () => {
     const store = createDataGridStore(props(labelsOf("Ja", "Nein")));
-    const checkbox = store.getState().cellTypes.checkbox!;
+    const checkbox = store.getState().cellTypes["checkbox"]!;
     expect([checkbox.toDisplayText!(true), checkbox.toDisplayText!(false), checkbox.toText(true)]).toEqual(["Ja", "Nein", "true"]);
   });
 
@@ -18,7 +18,7 @@ describe("checkbox display text follows the labels", () => {
     const first = props(labelsOf("Ja", "Nein"));
     const store = createDataGridStore(first);
     getInternalActions(store)._syncConfig(props(labelsOf("Oui", "Non")));
-    expect(store.getState().cellTypes.checkbox!.toDisplayText!(true)).toBe("Oui");
-    expect(createDataGridStore(props()).getState().cellTypes.checkbox!.toDisplayText!(false)).toBe("false");
+    expect(store.getState().cellTypes["checkbox"]!.toDisplayText!(true)).toBe("Oui");
+    expect(createDataGridStore(props()).getState().cellTypes["checkbox"]!.toDisplayText!(false)).toBe("false");
   });
 });

@@ -93,8 +93,8 @@ const checkboxBases = new WeakMap<CellType, CellType>();
 
 /** `cellTypes` with the built-in `checkbox` showing `labels.toolbar.filterValueTrue` and `filterValueFalse` in grouping, tree labels, filter values, and display export; its `toText` stays `true` and `false` for the clipboard. */
 export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: DataGridStoreState["labels"]): Record<string, CellType> {
-  const base = checkboxBases.get(cellTypes.checkbox as CellType) ?? cellTypes.checkbox;
-  if (base !== (defaultCellTypes.checkbox as unknown as CellType)) return cellTypes;
+  const base = checkboxBases.get(cellTypes["checkbox"] as CellType) ?? cellTypes["checkbox"];
+  if (base !== (defaultCellTypes["checkbox"] as unknown as CellType)) return cellTypes;
   const { filterValueTrue, filterValueFalse } = labels.toolbar;
   const checkbox: CellType = { ...base, toDisplayText: (value) => (value ? filterValueTrue : filterValueFalse) };
   checkboxBases.set(checkbox, base);
