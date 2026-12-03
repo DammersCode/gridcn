@@ -44,6 +44,10 @@ function Harness({ options = {}, readOnly = false, dir }: { options?: UseDataGri
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 describe("comments: markers", () => {
   it("paints one aria-hidden marker per commented cell, filled while unresolved and a ring when resolved only", async () => {
     await render(<Harness options={{ defaultComments: [comment(), comment({ id: "c2", rowId: "r2", resolved: true })] }} />);
@@ -56,7 +60,8 @@ describe("comments: markers", () => {
 
   it("hideResolved hides the marker of a resolved-only cell", async () => {
     await render(<Harness options={{ hideResolved: true, defaultComments: [comment({ resolved: true })] }} />);
-    await new Promise((r) => setTimeout(r, 100));
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await frames(10);
     expect(markers()).toHaveLength(0);
   });
 

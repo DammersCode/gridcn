@@ -24,6 +24,8 @@ function mount(columns: readonly ColumnDef<Row, unknown>[], extra: Record<string
   return api;
 }
 
+const nextMacrotask = () => act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+
 const computedCheckbox: ColumnDef<Row, unknown> = { id: "hasQty", header: "Has qty", accessorFn: (r: Row) => r.qty > 0, type: "checkbox" };
 
 describe("writes to a locked column", () => {
@@ -97,9 +99,7 @@ describe("a validateRow that throws", () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "y" } }], { source: "stream" });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
+    await nextMacrotask();
     process.off("unhandledRejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
     expect((api.getState().data[0] as Row).name).toBe("y");
@@ -116,9 +116,7 @@ describe("a validateRow that throws", () => {
       },
     });
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "a1" } }], { source: "stream" });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
+    await nextMacrotask();
     mode = "throw";
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "a2" } }], { source: "stream" });
     await Promise.resolve();

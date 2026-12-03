@@ -42,6 +42,10 @@ function menuItem(name: string): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes(name));
 }
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 describe("DataGridHeaderDropdown", () => {
   it.each([
     ["Shift+Space", "{Shift>}[Space]{/Shift}"],
@@ -198,7 +202,7 @@ describe("DataGridHeaderDropdown", () => {
       outside.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
       outside.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeUndefined());
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await frames(10);
       expect(focusedAfterOutsidePress).toEqual([]);
       expect(document.activeElement).toBe(outside);
     } finally {
@@ -214,7 +218,8 @@ describe("DataGridHeaderDropdown", () => {
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
     await vi.waitFor(() => expect(grid.scrollHeight).toBeGreaterThan(5000));
     grid.scrollTop = 4000;
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(grid.scrollTop).toBeGreaterThan(1000));
+    await frames(3);
     const before = grid.scrollTop;
     expect(before).toBeGreaterThan(1000);
 
@@ -222,7 +227,7 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeTruthy());
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeUndefined());
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(grid.scrollTop).toBe(before);
   });
 
@@ -281,7 +286,7 @@ describe("DataGridHeaderDropdown", () => {
     await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"]')!);
     document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, altKey: true, bubbles: true }));
     await view.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await frames(10);
     expect(warn.mock.calls.some(([message]) => String(message).includes("column menu"))).toBe(false);
     warn.mockRestore();
   });

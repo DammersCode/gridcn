@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { parseImportFile } from "./parse-import-file";
 import { forgedBoundSheetOffsets, forgedXlsFile, inlineCell, withEntries, workbookFile, worksheetXml, xlsxWithWorksheet } from "./xlsx-fixtures.test-helper";
 
@@ -20,10 +20,13 @@ function textFile(content: string, name: string): File {
   return new File([content], name, { type: XLS_TYPE });
 }
 
+let loopMs: number | undefined;
+const calibrated = (cap: number) => budget({ floor: cap / 3, cap, k: 100, reference: (loopMs ??= plainLoopMs()) });
+
 async function expectFastRejection(parse: Promise<unknown>, message: string, budgetMs: number): Promise<void> {
   const started = performance.now();
   await expect(parse).rejects.toThrow(message);
-  expect(performance.now() - started).toBeLessThan(budgetMs);
+  expect(performance.now() - started).toBeLessThan(calibrated(budgetMs));
 }
 
 describe("parseImportFile — hostile xlsx", () => {
@@ -312,7 +315,7 @@ describe("parseImportFile — xlsx formatted text", () => {
     const result = await parseImportFile(file);
 
     expect(result.rows).toEqual([["1234.5"]]);
-    expect(performance.now() - started).toBeLessThan(1_500);
+    expect(performance.now() - started).toBeLessThan(calibrated(1_500));
   });
 
   it("falls back to the raw value for a number format over 255 characters of unclosed [$ runs, without scanning it", async () => {
@@ -323,7 +326,7 @@ describe("parseImportFile — xlsx formatted text", () => {
 
     expect(result.rows).toEqual([Array.from({ length: 5 }, () => "1234.5")]);
     // measured: about 50 ms; scanning the format takes many seconds
-    expect(performance.now() - started).toBeLessThan(1_500 * ciFactor(2));
+    expect(performance.now() - started).toBeLessThan(calibrated(1_500));
   });
 
   it("still applies a number format of exactly 255 characters", async () => {
@@ -341,7 +344,7 @@ describe("parseImportFile — xlsx formatted text", () => {
     const result = await parseImportFile(file);
 
     expect(result.rows).toEqual([["0.3141592653"]]);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(performance.now() - started).toBeLessThan(calibrated(500));
   });
 
   it.each([
@@ -360,7 +363,7 @@ describe("parseImportFile — xlsx formatted text", () => {
     const result = await parseImportFile(file);
 
     expect(result.rows).toEqual([["0.3141592653"]]);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(performance.now() - started).toBeLessThan(calibrated(250));
   });
 
   it.each(['# ?"x"/?????????', "# ?\\/?????????", '# ??/?"x"????????', "# ?/\\??????????"])("formats %s, which hucre does not read as a fraction, within 250 ms", async (numFmt) => {
@@ -369,7 +372,7 @@ describe("parseImportFile — xlsx formatted text", () => {
 
     await parseImportFile(file);
 
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(performance.now() - started).toBeLessThan(calibrated(250));
   });
 
   it("still renders a fraction format with a three-digit denominator", async () => {
@@ -437,7 +440,7 @@ describe("parseImportFile — valueMode raw", () => {
     const started = performance.now();
 
     await expect(parseImportFile(file, raw)).resolves.toMatchObject({ rows: [["1.5", "2"]] });
-    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(performance.now() - started).toBeLessThan(calibrated(1_000));
   });
 
   it("reads a date in the 1904 date system as the same ISO date Excel shows", async () => {

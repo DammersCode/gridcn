@@ -1,5 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import {
   DataGridProvider,
@@ -11,9 +11,14 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridUrlState, type UseDataGridUrlStateOptions, type UseDataGridUrlStateResult } from "./data-grid-url-state";
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 type Row = { id: string; name: string; age: number; city: string };
@@ -75,7 +80,7 @@ function renderGrid(options: {
 }
 
 const lastParam = (h: Harness, key: string) => h.updates.at(-1)?.searchParams.get(key);
-const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 80))));
+const flush = () => act(() => vi.advanceTimersByTimeAsync(80));
 
 describe("column layout URL sync", () => {
   it("applies cols and hide from the URL in one layout commit", async () => {
