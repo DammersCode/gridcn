@@ -725,3 +725,12 @@ describe("checkSubtree second inspection", () => {
     expect(grid.state().treeChecks?.remembered ?? []).toEqual([]);
   });
 });
+
+describe("duplicateRows by id on a paged plain grid", () => {
+  it("duplicateRows(ids) copies a row on another page", () => {
+    const grid = make({ checkSubtree: false, getParentId: undefined, tree: undefined, defaultPageSize: 2, duplicateRow: (row: Row) => ({ ...row, id: `${row.id}-copy` }) } as never);
+    expect(grid.view()).not.toContain("c");
+    grid.actions.duplicateRows(["c"]);
+    expect((grid.state().data as Row[]).map((row) => row.id)).toContain("c-copy");
+  });
+});
