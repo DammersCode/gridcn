@@ -308,6 +308,17 @@ describe("row geometry at 100k rows", () => {
     expect(ratio).toBeLessThan(3);
   });
 
+  it("toggles a detail row in the middle by shifting the tail, within 0.7x of a plain geometry build timed next to it", ({ annotate }) => {
+    const grid = makeStore({ detail: detailRows, renderDetail: () => null, defaultData: rows, defaultDetailExpanded: { mode: "collapsed", ids: ["r10"] } });
+    const build = () => variableGeometry(ROW_COUNT, () => undefined, 36, { detailOf: () => 0 });
+    const toggle = () => grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
+    build();
+    toggle();
+    const ratio = pairedMedian(build, toggle, (buildMs, toggleMs) => toggleMs / buildMs, 11);
+    annotate(`mid toggle / plain geometry build ${ratio.toFixed(2)}, budget 0.7`);
+    expect(ratio).toBeLessThan(0.7);
+  });
+
   it("does no geometry work for a write that leaves view and data alone", () => {
     const heights = createRowHeights({}, () => {});
     const s = { viewIndex: view, data: rows, rowIdentityVersion: 0 } as unknown as DataGridStoreState;

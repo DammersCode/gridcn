@@ -26,7 +26,17 @@ export function dataHeightOf(geometry: RowGeometry, viewRow: number): number {
 type VariableGeometryOptions = {
   /** Px of the open detail row under each view row, 0 when closed; rounded and capped at `MAX_ROW_HEIGHT_PX`. */
   detailOf?: ((viewRow: number) => number) | undefined;
+  /** Rows outside `[from, to]` (valid view rows) keep the layout of `prev`, shifted by the change in between. A `prev` of another row count or `detailOf` presence is ignored. */
+  reuse?: { prev: RowGeometry; from: number; to: number } | undefined;
 };
+
+type Parts = { prefix: Float64Array; details: Float64Array | null; openAbove: Uint32Array | null };
+const partsOf = new WeakMap<RowGeometry, Parts>();
+
+/** How many view rows of a variable geometry have an open detail row. */
+export function openDetailCount(geometry: RowGeometry): number {
+  return partsOf.get(geometry)?.openAbove?.[geometry.count] ?? 0;
+}
 
 export const MAX_ROW_HEIGHT_PX = 10_000;
 
@@ -64,7 +74,7 @@ export function variableGeometry(
   count: number,
   heightOf: (viewRow: number) => number | undefined,
   rowHeight: number,
-  { detailOf }: VariableGeometryOptions = {},
+  { detailOf, reuse }: VariableGeometryOptions = {},
 ): RowGeometry {
   const sanitize = (height: number) => Math.min(MAX_ROW_HEIGHT_PX, Math.max(1, Math.round(height)));
   const fallback = sanitize(rowHeight);
@@ -72,7 +82,16 @@ export function variableGeometry(
   const details = detailOf ? new Float64Array(count) : null;
   // Open detail rows above each view row, for `ariaIndexOf`.
   const openAbove = detailOf ? new Uint32Array(count + 1) : null;
-  for (let i = 0; i < count; i++) {
+  const before = reuse && partsOf.get(reuse.prev);
+  const reused = before && reuse.prev.count === count && (before.details !== null) === (detailOf !== undefined) ? before : null;
+  const from = reused ? reuse!.from : 0;
+  const to = reused ? reuse!.to : count - 1;
+  if (reused) {
+    prefix.set(reused.prefix.subarray(0, from + 1));
+    details?.set(reused.details!.subarray(0, from));
+    openAbove?.set(reused.openAbove!.subarray(0, from + 1));
+  }
+  for (let i = from; i <= to; i++) {
     const raw: unknown = heightOf(i);
     let height = fallback;
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) height = sanitize(raw);
@@ -85,8 +104,17 @@ export function variableGeometry(
     }
     prefix[i + 1] = prefix[i]! + height;
   }
+  if (reused && to < count - 1) {
+    const shift = prefix[to + 1]! - reused.prefix[to + 1]!;
+    details?.set(reused.details!.subarray(to + 1), to + 1);
+    for (let i = to + 2; i <= count; i++) prefix[i] = reused.prefix[i]! + shift;
+    if (openAbove) {
+      const openShift = openAbove[to + 1]! - reused.openAbove![to + 1]!;
+      for (let i = to + 2; i <= count; i++) openAbove[i] = reused.openAbove![i]! + openShift;
+    }
+  }
   const total = prefix[count]!;
-  return {
+  const geometry: RowGeometry = {
     count,
     total,
     uniform: null,
@@ -108,4 +136,6 @@ export function variableGeometry(
       return lo;
     },
   };
+  partsOf.set(geometry, { prefix, details, openAbove });
+  return geometry;
 }

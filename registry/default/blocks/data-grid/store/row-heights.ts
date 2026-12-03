@@ -1,7 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import { reportCallbackErrorOnce } from "./write-ack";
 import { resolveRowHeight } from "../rows/density";
-import { MAX_ROW_HEIGHT_PX, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
+import { MAX_ROW_HEIGHT_PX, openDetailCount, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataWriteContext } from "./data-write";
 import type { DetailAt, DetailRowsState } from "./detail-rows";
 import { createNoDetailRows } from "./feature-slots";
@@ -19,6 +19,19 @@ export const MIN_VARIABLE_ROW_HEIGHT_PX = 16;
 
 /** A cached height that takes `rowHeight`: a hole or an invalid `getRowHeight` result. */
 const FALLBACK = 0;
+
+/** More changed rows than this rebuild the whole layout. */
+const MAX_REUSED_ROWS = 256;
+
+type DetailPx = ReadonlyMap<number, number> | null;
+
+/** The data indices whose open detail px differ between `a` and `b`; null past `MAX_REUSED_ROWS`. */
+function changedDetailRows(a: DetailPx, b: DetailPx): number[] | null {
+  const rows: number[] = [];
+  for (const [index, px] of b ?? []) if ((a?.get(index) ?? 0) !== px) rows.push(index);
+  for (const index of a?.keys() ?? []) if (!b?.has(index)) rows.push(index);
+  return rows.length > MAX_REUSED_ROWS ? null : rows;
+}
 
 export type RowHeightsState = DetailRowsState & {
   /** Vertical layout of the view rows; uniform at the root's `rowHeight` without `getRowHeight` and open detail rows. */
@@ -47,6 +60,8 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   let heights: Float64Array | null = null;
   let readFrom: readonly unknown[] = [];
   let builtView: readonly number[] | null = null;
+  let lastGeometry: RowGeometry | null = null;
+  let lastPx: DetailPx = null;
   // Without renderDetail no detail row renders, so open ids keep their state but take no height.
   let showsDetails = init.renderDetail !== undefined;
   let stale = true;
@@ -76,17 +91,18 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   };
 
   // shortcut: finds touched rows by object identity, O(n) pointer compares per write; a write path that reports its data indices can replace the scan.
-  const readTouched = (data: readonly unknown[], cache: Float64Array): boolean => {
-    let changed = false;
+  /** Rereads the replaced rows into `cache`; the data indices whose height changed, or null past `MAX_REUSED_ROWS`. */
+  const readTouched = (data: readonly unknown[], cache: Float64Array): number[] | null => {
+    let rows: number[] | null = [];
     for (let i = 0; i < data.length; i++) {
       if (data[i] === readFrom[i]) continue;
       const height = data[i] === undefined ? FALLBACK : read(data[i], i);
-      if (height !== cache[i]) {
-        cache[i] = height;
-        changed = true;
-      }
+      if (height === cache[i]) continue;
+      cache[i] = height;
+      if (rows && rows.length < MAX_REUSED_ROWS) rows.push(i);
+      else rows = null;
     }
-    return changed;
+    return rows;
   };
 
   const sampledHeightsDiffer = (cache: Float64Array, activeDataIndex: number): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => read(readFrom[i], i) !== cache[i], activeDataIndex);
@@ -101,27 +117,37 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
       heights = null;
       stale = false;
       builtView = null;
-      return { rowGeometry: prev && prev.uniform === rowHeight && prev.count === view.length ? prev : uniformGeometry(view.length, rowHeight), renamed: details.renamed };
+      lastGeometry = prev && prev.uniform === rowHeight && prev.count === view.length ? prev : uniformGeometry(view.length, rowHeight);
+      lastPx = null;
+      return { rowGeometry: lastGeometry, renamed: details.renamed };
     };
     if (!fn && !open) return uniform();
     let changed = details.changed;
+    // The data indices whose height or detail changed; null when unknown.
+    let rows: number[] | null = details.renamed ? null : details.changed ? changedDetailRows(lastPx, open?.px ?? null) : [];
     if (!fn) {
+      if (heights !== null) rows = null;
       changed ||= heights !== null;
       heights = null;
     } else if (stale || !heights || heights.length !== s.data.length) {
       changed = readAll(s.data) || changed;
+      rows = null;
     } else if (s.data !== readFrom) {
-      changed = readTouched(s.data, heights) || changed;
+      const touched = readTouched(s.data, heights);
+      changed ||= touched === null || touched.length > 0;
+      rows = rows && touched && rows.concat(touched);
     }
     stale = false;
     readFrom = s.data;
     // builtView also marks a uniform layout whose open rows the view hides.
     if (!changed && prev && view === builtView) return { rowGeometry: prev, renamed: details.renamed };
+    // Same view, and every changed row sits at its own index: only the rows between the first and the last changed one are read again.
+    const reusable = view === builtView && prev !== undefined && prev === lastGeometry && rows !== null && rows.length > 0 && rows.every((index) => view[index] === index);
     // A typed array, not the Map: per-row Map reads made a toggle about 3x slower at 1M rows. Detail px are whole numbers up to 10,000.
-    const detailPx = open ? new Uint16Array(s.data.length) : null;
-    if (open) for (const [index, px] of open.px) detailPx![index] = px;
-    const shownDetail = (viewRow: number) => (view[viewRow]! >= 0 ? detailPx![view[viewRow]!]! : 0);
-    let shows = fn !== undefined;
+    const detailPx = open && !reusable ? new Uint16Array(s.data.length) : null;
+    if (detailPx) for (const [index, px] of open!.px) detailPx[index] = px;
+    const shownDetail = detailPx ? (viewRow: number) => (view[viewRow]! >= 0 ? detailPx[view[viewRow]!]! : 0) : (viewRow: number) => (view[viewRow]! >= 0 ? (open!.px.get(view[viewRow]!) ?? 0) : 0);
+    let shows = fn !== undefined || reusable;
     for (let viewRow = 0; !shows && viewRow < view.length; viewRow++) shows = shownDetail(viewRow) > 0;
     // Open rows that the view leaves out keep the uniform layout, and no prefix is built for them.
     if (!shows) {
@@ -132,7 +158,17 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     builtView = view;
     const cache = heights;
     // The cache holds floored heights; group rows and holes take `rowHeight` as it is in uniform mode.
-    const rowGeometry = variableGeometry(view.length, (viewRow) => (cache && view[viewRow]! >= 0 ? cache[view[viewRow]!] || undefined : undefined), rowHeight, { detailOf: open ? shownDetail : undefined });
+    const heightAt = (viewRow: number) => (cache && view[viewRow]! >= 0 ? cache[view[viewRow]!] || undefined : undefined);
+    const reuse = reusable ? { prev: prev!, from: rows!.reduce((a, b) => Math.min(a, b)), to: rows!.reduce((a, b) => Math.max(a, b)) } : undefined;
+    const rowGeometry = variableGeometry(view.length, heightAt, rowHeight, { detailOf: open ? shownDetail : undefined, reuse });
+    // The last open detail closed: no row has its own height or a detail row any more.
+    if (reusable && fn === undefined && openDetailCount(rowGeometry) === 0) {
+      const result = uniform();
+      builtView = view;
+      return result;
+    }
+    lastGeometry = rowGeometry;
+    lastPx = open?.px ?? null;
     return { rowGeometry, renamed: details.renamed };
   };
 
