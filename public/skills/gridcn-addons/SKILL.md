@@ -74,7 +74,7 @@ Everything else mounts as a plain child component, inside the provider:
 | Context menu | `DataGridContextMenu` (wraps `DataGridRoot`), `DataGridHeaderDropdown` (passed to `DataGridRoot`'s `renderHeaderMenu`) | inside the provider; `DataGridContextMenu` throws if mounted outside it |
 | Keybindings dialog (custom placement) | `DataGridKeybindingsDialog` (controlled `open`, own trigger) | inside the provider; `useDataGridKeybindings` is the default wiring |
 | Sort list | `DataGridSortList` | inside `DataGridToolbar` |
-| URL state | `DataGridUrlState` (option `spec` lists the synced parts `"sort"`, `"filter"`, and `"search"`; the default is `["sort"]`, and `[]` turns it off) | inside the provider, under an app-level `NuqsAdapter` |
+| URL state | `DataGridUrlState` (option `spec` lists the synced parts `"sort"`, `"filter"`, `"search"`, and `"group"`; the default is `["sort", "group"]`, and `[]` turns it off) | inside the provider, under an app-level `NuqsAdapter` |
 | URL state, column layout | `DataGridUrlState` option `layout` | syncs column order and hidden columns; `"widths"` and `"pins"` add more |
 | Saved views | `DataGridViews`, or `useDataGridViews()` for your own UI | inside the provider, e.g. in `DataGridToolbar` |
 | Saved views, options | `storage` (a `localStorage` key or a storage object), `value`/`onValueChange` | mount `DataGridUrlState` beside it, and a URL with params wins over the default view |

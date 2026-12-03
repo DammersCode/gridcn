@@ -60,7 +60,7 @@ export type DataGridCellProps = {
   gridReadOnly?: boolean | undefined;
   /** 1-based `gridColumnStart` offset added to `viewColumnIndex`; 2 when a marker column occupies track 1, else 1. Presentation-only — never affects `coord`/`aria-colindex`. */
   gridColOffset?: number | undefined;
-  /** Forwarded from row.tsx (a stable function) rather than read from context here, so this memoized cell's props stay shallow-equal across ticks. */
+  /** Forwarded from row.tsx (a stable function) rather than read from context here, so this memoized cell's props stay shallow-equal across ticks. Call it with `classNameRevision` as the second argument: the compiler then re-reads the class when a new hook returns other classes. */
   getCellClassName?: CellClassNameReader | undefined;
   /** Changes when the class hooks return different classes; re-renders this memoized cell. */
   classNameRevision?: number | undefined;

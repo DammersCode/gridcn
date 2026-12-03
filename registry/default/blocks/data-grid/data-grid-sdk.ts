@@ -19,6 +19,8 @@ export { registerServerWiring, type ServerWiring } from "./store/server-wiring";
 import type { DataChange, DataGridStoreWrapper } from "./types";
 
 export type { DataGridReadState, DataGridStoreWrapper } from "./types";
+export type { CheckDecision, TreeChecks } from "./store/checked-rows";
+export type { PivotView } from "./store/pivot-view";
 export type { RowGeometry } from "./virtualization/row-geometry";
 export { scrollContentBy } from "./virtualization/use-scroll-snapshot";
 export { emitGridError, type GridErrorInput } from "./store/grid-error";

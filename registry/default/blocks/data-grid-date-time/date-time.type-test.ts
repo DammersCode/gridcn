@@ -20,3 +20,10 @@ export const columns = defineColumns<Visit>()([
   // @ts-expect-error a dateTime column reads a string field
   { id: "qty", header: "Qty", accessorKey: "qty", type: "dateTime" },
 ]);
+
+export const bounds: DateTimeOptions = { min: "2024-01-01", max: "2024-12-31T23:59" };
+// @ts-expect-error min is text, not a Date
+export const minDate: DateTimeOptions = { min: new Date() };
+// @ts-expect-error max is text, not a number
+export const maxNumber: DateTimeOptions = { max: 0 };
+export const boundedColumn = defineColumns<Visit>()([{ id: "at", header: "At", accessorKey: "at", type: "dateTime", options: { min: "2024-01-01" } }]);
