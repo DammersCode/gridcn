@@ -196,6 +196,7 @@ describe("detail props without renderDetail", () => {
     ["onDetailExpandedChange", () => {}],
     ["detailHeight", 120],
     ["hasDetail", () => true],
+    ["detailToggleColumn", "name"],
   ])("warns once per grid with the fix when %s is set", (prop, value) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const grid = makeStore({ detail: detailRows, [prop]: value });
