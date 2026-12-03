@@ -638,6 +638,7 @@ export const PROP_PAGES = {
   enableMultiRange: "/docs/selection-shortcuts/pointer-selection",
   enableRangeSelection: "/docs/selection-shortcuts/pointer-selection",
   enablePasteNewRows: "/docs/clipboard-undo/change-copy-paste",
+  copyHeaders: "/docs/clipboard-undo/clipboard",
   enableRowDelete: "/docs/rows-pages-menus/row-operations",
   enableRowSelection: "/docs/rows-pages-menus/row-markers",
   fetchFilterValues: "/docs/sort-filter-search/header-filter",

@@ -323,6 +323,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           processCellFromClipboard: props.processCellFromClipboard,
           processPaste: props.processPaste,
           sanitizeClipboardFormulas: props.sanitizeClipboardFormulas ?? true,
+          copyHeaders: props.copyHeaders,
           createRow: props.createRow,
           duplicateRow: props.duplicateRow,
           onSortChange: props.onSortChange,

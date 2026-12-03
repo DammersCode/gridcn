@@ -1173,7 +1173,8 @@
         "processCellForClipboard",
         "processCellFromClipboard",
         "processPaste",
-        "sanitizeClipboardFormulas"
+        "sanitizeClipboardFormulas",
+        "copyHeaders"
       ],
       "cells": {
         "L": {

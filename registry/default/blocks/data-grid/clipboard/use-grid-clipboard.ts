@@ -3,6 +3,7 @@
 import { useCallback, useEffect, type RefObject } from "react";
 import type { CellType, ViewCoord, GridRect } from "../types";
 import { getCellValue } from "../columns/column-helpers";
+import { columnHeaderText } from "../columns/column-format-helpers";
 import { forEachMember, runsLength } from "../selection/compact-selection";
 import { gridAttrSelector } from "../data-attributes";
 import { isOwnEvent } from "../interaction/event-ownership";
@@ -185,14 +186,18 @@ export function serializeCopyScope(s: DataGridStoreState, scope: CopyScope): str
   return serializeDisjointRows(s, allViewRows(s), scope.columns);
 }
 
+const span = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
+
+/** The view column indices a copy of `scope` covers. */
+const scopeColumns = (s: DataGridStoreState, scope: CopyScope): readonly number[] =>
+  scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns;
+
 /**
  * The row and column ids {@link serializeCopyScope} serializes for `scope`, truncation included:
  * cut clears exactly these cells, by identity, never the view positions they had at copy time.
  */
 export function copyScopeCellIds(s: DataGridStoreState, scope: CopyScope): { rowIds: string[]; columnIds: string[] } {
-  const span = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
-  const viewCols: readonly number[] =
-    scope.kind === "rect" ? span(scope.rect.x, scope.rect.width) : scope.kind === "rows" ? span(0, s.visibleColumns.length) : scope.columns;
+  const viewCols = scopeColumns(s, scope);
   const maxRows = copyRowCap(s, viewCols.length);
   const viewRows: readonly RowRun[] =
     scope.kind === "rect" ? [[scope.rect.y, scope.rect.y + Math.min(scope.rect.height, maxRows)]] : scope.kind === "rows" ? scope.rows : allViewRows(s);
@@ -229,7 +234,8 @@ export function copyCells(storeApi: Required<PasteStore>, s: DataGridStoreState,
   if (columns > 0 && rows > copyRowCap(s, columns)) announceClipboardTruncated(storeApi, rows * columns);
   const unloaded = checkedRowsUnloaded(s, false);
   if (unloaded) storeApi.setState?.(unloaded);
-  return serializeCopyScope(s, scope);
+  const cells = serializeCopyScope(s, scope);
+  return s.copyHeaders ? [scopeColumns(s, scope).map((col) => columnHeaderText(s.visibleColumns[col] ?? {})), ...cells] : cells;
 }
 
 /**

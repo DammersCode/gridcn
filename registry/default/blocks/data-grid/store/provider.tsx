@@ -110,6 +110,7 @@ const CONFIG_KEYS = [
   "processCellFromClipboard",
   "processPaste",
   "sanitizeClipboardFormulas",
+  "copyHeaders",
   "rowMarkers",
   "enableRowSelection",
   "enableRowDelete",

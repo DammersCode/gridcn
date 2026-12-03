@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added `copyHeaders`: a copy or cut starts with one row of the column header texts, in the text and the HTML table. The default is `false`.
 - Changed the row layout of a grid with variable row heights or open detail rows: a detail toggle or a row write that changes a few rows copies the offsets above the first changed row and shifts the offsets below the last one, in place of a read of every row. A toggle in the middle of 100,000 rows costs about 0.4 of a full rebuild.
 - Added `keepDetailsMounted`: the number of detail rows outside the window, or closed, that stay mounted and hidden, so a nested grid, a form, or a scroll position keeps its state. A row that leaves the view drops its detail, and the limit is 50. Default 0. It needs React 19.2 (`Activity`); an older React keeps none.
 - **Breaking:** a paste that starts at one cell and runs past the last row adds the missing rows when `createRow` is set. The grid calls `createRow` for each new row, and the whole paste is one `onDataChange` change with the source `"paste"`: insert operations for the new rows, then update operations. One undo removes it. The `ctx` of `createRow` has `source`, `"insert"` or `"paste"`. Set `enablePasteNewRows={false}` for the old behavior, where the rows past the end are dropped. The grid adds no rows under a sort, a filter, groups, a tree, pages, `totalRowCount`, or an async column hook. <!-- row: paste-adds-rows -->

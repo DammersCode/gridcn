@@ -161,6 +161,8 @@ export type DataGridSyncProps<TData = unknown> = {
    * Copy/Cut. A paste back into gridcn still restores the raw value. Default `true`; `false` copies raw text.
    */
   sanitizeClipboardFormulas?: boolean | undefined;
+  /** Whether a copy or cut starts with one row of the column header texts, in the text and the HTML table; default `false`. A paste back into gridcn skips nothing, so copy without headers to paste into the grid. */
+  copyHeaders?: boolean | undefined;
   /** Marker column mode; default 'none'. See {@link RowMarkersMode}. */
   rowMarkers?: RowMarkersMode | undefined;
   /** Whole-row selection channel gestures (marker click, Shift+Space); default true. */
