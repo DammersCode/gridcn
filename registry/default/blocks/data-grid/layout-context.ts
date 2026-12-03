@@ -170,6 +170,8 @@ export type MarkerCellRenderCtx = {
   isChecked: boolean;
   /** @deprecated Use `isChecked`; the same value. */
   isRowChannelSelected: boolean;
+  /** Under `checkSubtree`, the tree parent shows mixed: some of its kept descendants are checked and some are not. `isChecked` is then `false`. */
+  isMixed: boolean;
   /** The CELL or COLUMN channel covers at least one cell of this row. Independent of `isChecked`, so a renderer can tell "this row is checked" apart from "cells in this row are selected". */
   isCellSelected: boolean;
   /** Spread onto an element of the marker to make it the row's drag handle. Set only in a `reorder` family `rowMarkers` mode. */

@@ -157,7 +157,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             "select-none text-xs tabular-nums text-muted-foreground",
             showGrip && "cursor-default",
             swapOnHover && "group-hover:hidden",
-            swapOnHover && isRowChannelSelected && "hidden",
+            swapOnHover && (isRowChannelSelected || isMixed) && "hidden",
           )}
         >
           {rowNumber}
@@ -216,7 +216,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             </>
           }
         >
-          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isCellSelected }} ownHandle={showGrip ? ownHandle : null} />
+          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isMixed, isCellSelected }} ownHandle={showGrip ? ownHandle : null} />
         </RenderBoundary>
       ) : (
         <>

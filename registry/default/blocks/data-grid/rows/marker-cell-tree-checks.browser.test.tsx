@@ -37,4 +37,34 @@ describe("the row marker under checkSubtree", () => {
     await expect.poll(() => apiRef.current!.getSelectedRows()).toMatchObject({ mode: "ids", ids: ["a", "a1", "a2"] });
     expect(checkboxAt(0).getAttribute("aria-checked")).toBe("true");
   });
+
+  it("Ctrl+Shift+Space on a mixed row checks its subtree", async () => {
+    const apiRef: { current: DataGridApi<Row> | null } = { current: null };
+    await render(
+      <main style={{ height: 300 }}>
+        <DataGrid ref={apiRef} aria-label="Tasks" data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} rowMarkers="checkbox" checkedRowsLifetime="until-cleared" checkSubtree />
+      </main>,
+    );
+    await expect.poll(() => apiRef.current).not.toBeNull();
+    apiRef.current!.actions.setRowChecked("a", true);
+    apiRef.current!.actions.setRowChecked("a2", false);
+    await userEvent.click(document.querySelectorAll<HTMLElement>(`[role="gridcell"]:not(${gridAttrSelector("markerCell")})`)[0]!);
+    await userEvent.keyboard("{Control>}{Shift>} {/Shift}{/Control}");
+    await expect.poll(() => apiRef.current!.getSelectedRows()).toMatchObject({ mode: "ids", ids: ["a", "a1", "a2"] });
+  });
+
+  it("a custom renderMarker gets isMixed for a mixed parent", async () => {
+    const apiRef: { current: DataGridApi<Row> | null } = { current: null };
+    const seen = new Map<string, boolean>();
+    await render(
+      <main style={{ height: 300 }}>
+        <DataGrid ref={apiRef} aria-label="Tasks" data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} rowMarkers="checkbox" checkSubtree renderMarker={(ctx) => (seen.set(ctx.rowId, ctx.isMixed), null)} />
+      </main>,
+    );
+    await expect.poll(() => apiRef.current).not.toBeNull();
+    apiRef.current!.actions.setRowChecked("a", true);
+    apiRef.current!.actions.setRowChecked("a2", false);
+    await expect.poll(() => seen.get("a")).toBe(true);
+    expect(seen.get("b")).toBe(false);
+  });
 });
