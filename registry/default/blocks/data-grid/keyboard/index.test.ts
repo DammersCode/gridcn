@@ -359,6 +359,15 @@ describe("matchKeymap - alt-modifier exactness", () => {
     expect(matchKeymap({ ...event, altGraph: true }, keymap, false)).toBe(null);
   });
 
+  it("does not fire a Ctrl+Alt binding while AltGr is held, and still fires it for a real Ctrl+Alt", () => {
+    const keymap = { fillSeriesDown: ["mod+alt+Enter"], addSort: ["mod+shift+alt+PageDown"] };
+    const altGr = { ctrlKey: true, altKey: true, altGraph: true };
+    expect(matchKeymap(makeEvent({ key: "Enter", ...altGr }), keymap, false)).toBe(null);
+    expect(matchKeymap(makeEvent({ key: "PageDown", shiftKey: true, ...altGr }), keymap, false)).toBe(null);
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true, altKey: true }), keymap, false)).toBe("fillSeriesDown");
+    expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true, altKey: true, altGraph: true }), keymap, true)).toBe("fillSeriesDown");
+  });
+
   it("does not match an alt+key binding when mod is also held", () => {
     const keymap = { moveLeft: ["alt+ArrowLeft"] };
     const event = makeEvent({ key: "ArrowLeft", altKey: true, ctrlKey: true });
