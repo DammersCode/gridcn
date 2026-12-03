@@ -204,7 +204,7 @@ export { dataIndexAt, dataIndexOf, forEachDataIndex, groupIndexAt, groupLayoutOf
 export { isPivotColumn, pivotCellAt, pivotCellText, pivotWidthsOf } from "./store/pivot-view";
 export { leafCountOf, leafViewOf, groupRowsOf } from "./store/group-readers";
 export { isolatedExpandedRule } from "./store/group-sync";
-export { isGroupRowId, groupIdOf, groupKeyText, MAX_GROUP_LEVELS, COLLAPSED, expandedTest, normalizeExpanded } from "./store/group-state";
+export { isGroupRowId, groupIdOf, groupKeyText, MAX_GROUP_LEVELS, COLLAPSED, expandedTest, normalizeExpanded, type OpenTest } from "./store/group-state";
 export { requestedGroupByOf } from "./store/group-sync";
 export { buildGroupView } from "./sort-filter/build-group-view";
 export { useDataGridGroupRow } from "./store/hooks";
