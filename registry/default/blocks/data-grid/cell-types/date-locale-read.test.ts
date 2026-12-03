@@ -23,6 +23,14 @@ describe("date text reads in the locale order", () => {
     expect(dateCellType.fromText("3. Nov. 2026", { locale: "de-DE" })).toBe("2026-11-03");
   });
 
+  it("reads text that starts with a four-digit year as year, month, day in every locale", () => {
+    for (const locale of ["de-DE", "en-GB", "fr-FR", "en-US", "ja-JP"]) {
+      expect(dateCellType.fromText("2026/11/03", { locale })).toBe("2026-11-03");
+      expect(dateCellType.fromText("2026.11.03", { locale })).toBe("2026-11-03");
+      expect(dateCellType.fromText("2026-11-3", { locale })).toBe("2026-11-03");
+    }
+  });
+
   it("a date column follows the grid locale without a displayFormat, and keeps its ISO display", () => {
     const [column] = withGridLocale([{ id: "d", type: "date" } as never], "de-DE", undefined);
     const options = (column as { options?: never }).options;

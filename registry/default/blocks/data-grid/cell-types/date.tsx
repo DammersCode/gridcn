@@ -122,16 +122,13 @@ function isoFromParts(year: number | null, month: number, day: number): string |
   return isRealIsoDate(iso) ? iso : null;
 }
 
-/** Reads numeric `d.m.y`-style text in the locale's part order, or a day, a month name of the locale, and a year. `undefined`: not this shape, so the caller falls back to `Date`; `null`: this shape, but not a real day. */
+/** Reads numeric text in the locale's part order (a year-first locale refuses a year-last text), or text that starts with a four-digit year as year, month, day, or a day, a month name of the locale, and a year. `undefined`: not this shape, so the caller falls back to `Date`; `null`: this shape, but not a real day. */
 function readLocaleDate(written: string, locale: string): string | null | undefined {
   const numeric = NUMERIC_DATE_RE.exec(written);
   if (numeric) {
     const [first, second, third] = [numeric[1]!, numeric[2]!, numeric[3]!];
     const order = datePartOrder(locale);
-    if (first.length === 4) {
-      const monthFirst = order.find((part) => part !== "year") === "month";
-      return isoFromParts(Number(first), Number(monthFirst ? second : third), Number(monthFirst ? third : second));
-    }
+    if (first.length === 4) return isoFromParts(Number(first), Number(second), Number(third));
     if (order[0] === "year") return null;
     const values = Object.fromEntries(order.map((part, index) => [part, [first, second, third][index]!])) as Record<DatePart, string>;
     return isoFromParts(expandYear(values.year), Number(values.month), Number(values.day));
@@ -150,7 +147,7 @@ function readLocaleDate(written: string, locale: string): string | null | undefi
 const TIME_PART_RE = /(?:[Tt]|(?<![\s,]),?\s+)\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s*[AaPp][Mm])?(?:\s*(?:[Zz]|(?:GMT|UTC)?[+-]\d{2}:?\d{2}))?(?:\s*\([^()]*\))?$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Normalizes any Date-parseable input to its ISO `yyyy-mm-dd` date part; null when unparseable, calendar-invalid, or out of range. A datetime stores its local calendar day. */
+/** Normalizes any Date-parseable input to its ISO `yyyy-mm-dd` date part; null when unparseable, calendar-invalid, or out of range. ISO text with a time stores its local calendar day; other text stores the day it writes. */
 function toIsoDatePart(input: string, options?: GridCellTypes["date"]["options"]): string | null {
   const trimmed = input.trim();
   if (trimmed === "") return null;
