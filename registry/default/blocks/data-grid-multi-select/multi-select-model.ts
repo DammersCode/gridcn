@@ -1,5 +1,5 @@
 import type { AnyColumnDef, GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
-import { mergeLabelLayers, resolveSelectChoices, toSafeText, UnparseableTextError, type DataGridMultiSelectLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { canonicalLocale, mergeLabelLayers, resolveSelectChoices, toSafeText, UnparseableTextError, type DataGridMultiSelectLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Text the editor and the cell show; each field falls back to English. */
 export type MultiSelectLabels = DataGridMultiSelectLabels;
@@ -40,8 +40,9 @@ export const DEFAULT_LABELS: MultiSelectLabels = {
 
 /** The defaults, then the grid's `labels.multiSelect`, then the column's `options.labels`; the checked count reads in the grid locale. */
 export function resolveMultiSelectLabels(grid: { locale: string; labels: { multiSelect?: Partial<MultiSelectLabels> | undefined } }, column: MultiSelectOptions["labels"]): MultiSelectLabels {
-  const selectedCount = (count: number) => `${count.toLocaleString(grid.locale)} selected`;
-  const moreCount = (count: number) => `+${count.toLocaleString(grid.locale)}`;
+  const locale = canonicalLocale(grid.locale);
+  const selectedCount = (count: number) => `${count.toLocaleString(locale)} selected`;
+  const moreCount = (count: number) => `+${count.toLocaleString(locale)}`;
   return mergeLabelLayers<MultiSelectLabels>(DEFAULT_LABELS, { selectedCount, moreCount }, grid.labels.multiSelect, column);
 }
 
@@ -51,7 +52,7 @@ const listFormats = new Map<string, Intl.ListFormat>();
 export function joinLabels(labels: readonly string[], options: MultiSelectOptions | undefined): string {
   const locale = options?.locale ?? "en-US";
   let format = listFormats.get(locale);
-  if (!format) listFormats.set(locale, (format = new Intl.ListFormat(locale, { type: "unit" })));
+  if (!format) listFormats.set(locale, (format = new Intl.ListFormat(canonicalLocale(locale), { type: "unit" })));
   return format.format(labels);
 }
 

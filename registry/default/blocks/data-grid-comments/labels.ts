@@ -1,4 +1,4 @@
-import { mergeLabelLayers, type DataGridCommentsLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { canonicalLocale, mergeLabelLayers, type DataGridCommentsLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 export type { DataGridCommentsLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
@@ -9,7 +9,7 @@ const plural = (count: number): string => (count === 1 ? "comment" : "comments")
 
 /** The labels with numbers in them, reading every number in `locale`. */
 const numberLabels = (locale: string): Pick<DataGridCommentsLabels, "counter" | "announce" | "announceCount"> => {
-  const n = (value: number) => value.toLocaleString(locale);
+  const n = (value: number) => value.toLocaleString(canonicalLocale(locale));
   return {
     counter: (used, max) => `${n(used)} / ${n(max)}`,
     announce: (count, unresolved, chord) => `${n(count)} ${plural(count)}, ${n(unresolved)} unresolved.${openHint(chord)}`,

@@ -19,4 +19,10 @@ describe("numbers and list separators read in the locale", () => {
     expect(comments.announceCount(1234, "")).toBe("1.234 comments.");
     expect(resolveCommentsLabels(undefined).counter(1234, 5000)).toBe("1,234 / 5,000");
   });
+
+  it("a malformed locale falls back to en-US instead of throwing", () => {
+    expect(multiSelectCellType.toDisplayText!(["a", "b"], { choices, locale: "de_DE" })).toBe("a, b");
+    expect(resolveMultiSelectLabels({ locale: "de_DE", labels: {} }, undefined).moreCount(1234)).toBe("+1,234");
+    expect(resolveCommentsLabels({ locale: "de_DE" }).counter(1234, 5000)).toBe("1,234 / 5,000");
+  });
 });

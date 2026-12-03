@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, typ
 import { Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, canonicalLocale, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
   DialogClose,
@@ -427,7 +427,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                       const column = allColumns.find((candidate) => candidate.id === refusal.columnId);
                       return (
                         <TableRow key={index} className="hover:bg-transparent">
-                          <TableCell className="p-1.5">{(refusal.rowIndex + 1).toLocaleString(locale)}</TableCell>
+                          <TableCell className="p-1.5">{(refusal.rowIndex + 1).toLocaleString(canonicalLocale(locale))}</TableCell>
                           <TableCell className="p-1.5">{column ? columnLabelText(column) : ""}</TableCell>
                           <TableCell className="whitespace-normal p-1.5 text-muted-foreground">{refusal.message ?? ""}</TableCell>
                         </TableRow>
