@@ -24,7 +24,7 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
       // aria-disabled keeps pointer events, so the title shows on hover.
       aria-disabled={disabled || undefined}
       // Forced colors drop the box-shadow ring of the Button.
-      className="aria-disabled:opacity-50 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
+      className="aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:active:translate-y-0 aria-disabled:forced-colors:text-[GrayText] forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]"
       {...data}
       aria-label={label}
       onPointerDown={keepMouseFromCell}
