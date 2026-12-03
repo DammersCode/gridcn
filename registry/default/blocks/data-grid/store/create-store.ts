@@ -120,7 +120,7 @@ import { warnUnhandledServerSpec } from "./server-spec-warning";
 import { keepKnownFilters, keepKnownSorts } from "./known-columns";
 import { loadedRowCount, newlyFailedGroupLabel, nextAnnouncement } from "./announcements";
 import { treeFeatureOf, withoutMissingFeatures } from "./feature-slots";
-import { checkedChange, createCheckActions, keepTreeChecks, treeAnnouncement } from "./check-actions";
+import { checkedChange, createCheckActions, keepTreeChecks } from "./check-actions";
 import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
@@ -1074,7 +1074,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         set({
           ...tree,
           selection: tree ? { ...written, rows: tree.selection.rows } : written,
-          ...(tree ? treeAnnouncement(s, tree.treeChecks) : announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) })),
+          ...(tree ? treeChecksOf(s)!.announce(s, tree.treeChecks) : announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) })),
           ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}),
           lastHighlightedRow: index,
           rowRangeGesture: extendFromLast

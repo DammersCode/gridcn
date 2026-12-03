@@ -4,7 +4,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selection/row-range-gesture";
 import { removeRowFromSelection } from "../selection";
 import { clampIndex } from "./compute";
-import { keepsCheckedRows, NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
+import { NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { treeChecksOf, type TreeChecks } from "./checked-rows";
 import type { CheckPatch } from "./tree-checks";
 import { warnViewIndexIds, type DataWriteContext } from "./data-write";
@@ -41,23 +41,9 @@ type Deps = {
   restartRowGesture: (s: DataGridStoreState, target: number) => RowRangeGesture;
 };
 
-const checkTotal = (checks: TreeChecks | null) => (checks ? (checks.count ?? checks.checked.length) : 0);
-
-/** The announcement for a new check rule: the checked total, approximate while a checked server tree row has unloaded descendants; nothing when the total stays equal. */
-export function treeAnnouncement(s: DataGridStoreState, checks: TreeChecks | null): Pick<DataGridStoreState, "liveAnnouncement"> | Record<string, never> {
-  const after = checkTotal(checks);
-  return after === checkTotal(s.treeChecks) ? {} : { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after, checks?.count === null) };
-}
-
-/** Keeps the row channel derived from the check rule: a write that moves the rows carries the rule, and a cell gesture under until-click resets it. */
-export function keepTreeChecks(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> {
-  if (!s.treeChecks || "treeChecks" in patch) return patch;
-  const next = { ...s, ...patch };
-  const carried = next.data !== s.data || next.viewIndex !== s.viewIndex ? treeChecksOf(next)?.carry(s, next) : undefined;
-  if (carried) return { ...patch, treeChecks: carried.treeChecks, selection: { ...next.selection, rows: carried.selection.rows } };
-  // Under until-click a cell or column gesture clears the checks; the row channel alone cannot show it while only collapsed rows are checked.
-  return patch.selection && patch.selection !== s.selection && patch.selection.rows.length === 0 && !keepsCheckedRows(s) ? { ...patch, treeChecks: null } : patch;
-}
+/** Keeps the row channel derived from the check rule of a `checkSubtree` tree through every store write. */
+export const keepTreeChecks = (s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> =>
+  (s.treeChecks && !("treeChecks" in patch) && treeChecksOf(s)?.keep(s, patch)) || patch;
 
 type CheckActions = Pick<DataGridActions, "checkRowRange" | "setRowChecked" | "setRowCheckedAt" | "setAllRowsChecked" | "selectAllMatching">;
 
@@ -69,7 +55,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
   const applyTree = (s: DataGridStoreState, patch: CheckPatch, extra: Partial<DataGridStoreState> = {}): boolean => {
     if (patch === undefined) return false;
     if (patch === null) return true;
-    set({ ...patch, ...treeAnnouncement(s, patch.treeChecks), ...extra });
+    set({ ...patch, ...treeChecksOf(s)!.announce(s, patch.treeChecks), ...extra });
     return true;
   };
   return {

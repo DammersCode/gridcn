@@ -2,7 +2,8 @@ import { serverSpecOf } from "../server-spec";
 import { CompactSelection } from "../selection/compact-selection";
 import type { CheckDecision, TreeChecks } from "./checked-rows";
 import { fullViewOf, pageStartOf } from "./compute";
-import { hiddenCheckedRowsActive, MAX_HIDDEN_CHECKED_ROWS } from "./hidden-checked-rows";
+import { hiddenCheckedRowsActive, keepsCheckedRows, MAX_HIDDEN_CHECKED_ROWS } from "./hidden-checked-rows";
+import { nextAnnouncement } from "./announcements";
 import { viewHoldsUnloadedRows } from "./check-actions";
 import type { DataGridSelectedRows } from "./selected-rows";
 import { serverTreeBuildOf } from "./server-tree-view";
@@ -393,6 +394,23 @@ function refresh(s: CheckSource): CheckPatch {
   return m ? patchOf(s, m, s.treeChecks) : undefined;
 }
 
+const checkTotal = (checks: TreeChecks | null) => (checks ? (checks.count ?? checks.checked.length) : 0);
+
+/** The announcement for a new check rule: the checked total, approximate while a checked server tree row has unloaded descendants; nothing when the total stays equal. */
+function announce(s: Pick<DataGridStoreState, "treeChecks" | "liveAnnouncement">, checks: TreeChecks | null): Pick<DataGridStoreState, "liveAnnouncement"> | Record<string, never> {
+  const after = checkTotal(checks);
+  return after === checkTotal(s.treeChecks) ? {} : { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowsChecked", after, checks?.count === null) };
+}
+
+/** `patch` with the rule carried when it moves the rows, or reset by a cell gesture under until-click; `undefined` keeps `patch`. */
+function keep(s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> | undefined {
+  const next = { ...s, ...patch };
+  const carried = next.data !== s.data || next.viewIndex !== s.viewIndex ? carry(s, next) : undefined;
+  if (carried) return { ...patch, treeChecks: carried.treeChecks, selection: { ...next.selection, rows: carried.selection.rows } };
+  // Under until-click a cell or column gesture clears the checks; the row channel alone cannot show it while only collapsed rows are checked.
+  return patch.selection && patch.selection !== s.selection && patch.selection.rows.length === 0 && !keepsCheckedRows(s) ? { ...patch, treeChecks: null } : undefined;
+}
+
 /** Whether the tree is a server tree, which holds only the rows the server sent. */
 const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuildOf(fullViewOf(s.viewIndex)) !== undefined;
 
@@ -400,4 +418,4 @@ const isServer = (s: Pick<CheckSource, "data" | "viewIndex">) => serverTreeBuild
 const paged = (s: Pick<CheckSource, "viewIndex">) => fullViewOf(s.viewIndex) !== s.viewIndex;
 
 /** The check rule of `checkSubtree`: a checked parent covers its descendants, also under a closed parent. */
-export const treeChecks = { click, range, rowClick, rename, refresh, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
+export const treeChecks = { click, range, rowClick, rename, refresh, announce, keep, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
