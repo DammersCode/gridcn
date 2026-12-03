@@ -129,7 +129,7 @@ The editor drops an answer that arrives after its signal aborted.
 This sample asks for three characters before a search and sets every label in German:
 
 ```tsx
-import { DataGrid, type ColumnDef } from "@/components/data-grid/data-grid";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 import {
   lookupCellType,
   type LookupOptions,
@@ -155,7 +155,7 @@ const customerOptions: LookupOptions = {
 
 type Order = { id: string; customer: LookupValue };
 
-const columns: ColumnDef<Order, unknown>[] = [
+const columns = defineColumns<Order>()([
   {
     id: "customer",
     header: "Kunde",
@@ -163,7 +163,7 @@ const columns: ColumnDef<Order, unknown>[] = [
     type: "lookup",
     options: customerOptions,
   },
-];
+]);
 
 export function Orders({ orders }: { orders: Order[] }) {
   return (

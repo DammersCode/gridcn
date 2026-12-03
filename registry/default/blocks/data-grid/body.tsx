@@ -62,7 +62,7 @@ function warnRowCountMismatch(grid: object, indicesLength: number, expected: num
   if (indicesLength === expected || warnedRowCountMismatch.has(grid)) return;
   warnedRowCountMismatch.add(grid);
   console.warn(
-    `[data-grid] rendered row count (${indicesLength}) does not match the expected window size (${expected}) — start=${start} end=${end} activeRowOffWindow=${activeRowOffWindow}.`,
+    `[data-grid] Internal check failed (a gridcn bug): rendered row count (${indicesLength}) does not match the expected window size (${expected}) — start=${start} end=${end} activeRowOffWindow=${activeRowOffWindow}.`,
   );
 }
 
