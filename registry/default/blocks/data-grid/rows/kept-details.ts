@@ -1,4 +1,8 @@
-import { Activity } from "react";
+import * as React from "react";
+import type { ComponentType, ReactNode } from "react";
+
+/** `Activity` of React 19.2; `undefined` on older 19.x, where a named import would not type-check. */
+export const ReactActivity = (React as unknown as { Activity?: ComponentType<{ mode: "visible" | "hidden"; children?: ReactNode | undefined }> | undefined }).Activity;
 import type { RowGeometry } from "../virtualization/row-geometry";
 
 /** The most that `keepDetailsMounted` keeps. */
@@ -30,7 +34,7 @@ const keptByGrid = new WeakMap<object, Kept>();
 
 /** Keeps the detail rows that left the window, or closed, mounted and hidden, so their content keeps its state. Null while `keepDetailsMounted` is off. */
 export function keepDetails(grid: { getState: () => { keepDetailsMounted?: number | undefined } }, indices: readonly number[], ids: readonly (string | undefined)[], geometry: RowGeometry | null, rowOfId: ReadonlyMap<string, number>): KeptRows | null {
-  const keep = Activity === undefined ? 0 : Math.min(MAX_KEPT_DETAILS, Math.max(0, Math.floor(grid.getState().keepDetailsMounted ?? 0)));
+  const keep = ReactActivity === undefined ? 0 : Math.min(MAX_KEPT_DETAILS, Math.max(0, Math.floor(grid.getState().keepDetailsMounted ?? 0)));
   const shown = new Set<string>();
   for (let i = 0; keep > 0 && i < indices.length; i++) if (ids[i] !== undefined && (geometry?.detailOf(indices[i]!) ?? 0) > 0) shown.add(ids[i]!);
   const prev = keptByGrid.get(grid) ?? { order: [], shown: new Set<string>() };

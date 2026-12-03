@@ -2,12 +2,12 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
-import { settle } from "./scroll-origin.test-helper";
+import { scrollByTicks, settle } from "./scroll-origin.test-helper";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
-const rows: Row[] = Array.from({ length: 50 }, (_, i) => ({ id: `r${i}`, name: `Name ${i}` }));
+const rows: Row[] = Array.from({ length: 400 }, (_, i) => ({ id: `r${i}`, name: `Name ${i}` }));
 const columns = [{ id: "name", header: "Name", accessorKey: "name" as const, type: "text" as const, width: 160 }];
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const bodyOf = (id: string) => document.querySelector<HTMLElement>(`[aria-label="Body ${id}"]`)!;
@@ -25,11 +25,11 @@ function Body({ rowId }: { rowId: string }) {
   );
 }
 
-async function mount(detailHeight: unknown) {
+async function mount(detailHeight: unknown, keep?: number) {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   await render(
     <div style={{ height: 500, width: 600 }}>
-      <DataGrid ref={apiRef} data={rows} columns={columns} getRowId={(r) => r.id} detailHeight={detailHeight as "auto"} detail={detailRows} renderDetail={({ rowId }) => <Body rowId={rowId} />} />
+      <DataGrid ref={apiRef} data={rows} columns={columns} getRowId={(r) => r.id} detailHeight={detailHeight as "auto"} keepDetailsMounted={keep} detail={detailRows} renderDetail={({ rowId }) => <Body rowId={rowId} />} />
     </div>,
   );
   await settle();
@@ -74,5 +74,20 @@ describe("detailHeight auto", () => {
     api.actions.toggleDetail("r2");
     await frame();
     expect(Math.round(panelOf("r2").getBoundingClientRect().height)).toBe(100);
+  });
+
+  it("keeps the measured height while a kept detail is hidden", async () => {
+    const api = await mount("auto", 3);
+    api.actions.toggleDetail("r1");
+    await frame();
+    await frame();
+    const height = Math.round(panelOf("r1").getBoundingClientRect().height);
+    await scrollByTicks(300, 36);
+    await frame();
+    expect(panelOf("r1").checkVisibility()).toBe(false);
+    expect(panelOf("r1").closest<HTMLElement>("[role=row]")!.style.height).toBe(`${height}px`);
+    await scrollByTicks(0, 36);
+    await frame();
+    expect(Math.round(panelOf("r1").getBoundingClientRect().height)).toBe(height);
   });
 });

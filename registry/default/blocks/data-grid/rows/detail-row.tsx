@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
 import { GRID_ATTR } from "../data-attributes";
@@ -20,6 +20,7 @@ import { treeRowLabel } from "../store/tree-label";
 import type { DataGridStoreState } from "../store/types";
 import { detailCellId } from "./detail-cell-meta";
 import { RenderBoundary } from "./render-boundary";
+import { ReactActivity } from "./kept-details";
 
 // An outline, so the ring stays put while the panel content scrolls.
 const FOCUS_RING = "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight]";
@@ -121,7 +122,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   useLayoutEffect(() => {
     const content = contentRef.current;
     if (!auto || !content) return;
-    const report = () => reportDetailHeight(storeApi, rowId, content.offsetHeight + PANEL_BORDER_PX);
+    const report = () => content.offsetHeight > 0 && reportDetailHeight(storeApi, rowId, content.offsetHeight + PANEL_BORDER_PX);
     report();
     const observer = new ResizeObserver(report);
     observer.observe(content);
@@ -190,5 +191,5 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       </div>
     </div>
   );
-  return hidden === undefined ? rowElement : <Activity mode={hidden ? "hidden" : "visible"}>{rowElement}</Activity>;
+  return hidden === undefined || !ReactActivity ? rowElement : <ReactActivity mode={hidden ? "hidden" : "visible"}>{rowElement}</ReactActivity>;
 });
