@@ -598,3 +598,16 @@ describe("checkSubtree cap", () => {
     expect(capWarnings(warn)).toBe(1);
   });
 });
+
+describe("checkSubtree under until-click", () => {
+  it.each([
+    ["a cell click", (grid: ReturnType<typeof make>) => grid.actions.selectCellAt({ col: 0, row: 1 })],
+    ["selectColumn", (grid: ReturnType<typeof make>) => grid.actions.selectColumn(0)],
+  ])("with only a decision under a closed parent, %s resets the rule", (_, gesture) => {
+    const grid = make({ checkedRowsLifetime: "until-click", enableColumnSelection: true });
+    grid.actions.setRowChecked("b1", true);
+    expect(grid.selected()).toEqual(["b1"]);
+    gesture(grid);
+    expect(grid.state().treeChecks).toBeNull();
+  });
+});
