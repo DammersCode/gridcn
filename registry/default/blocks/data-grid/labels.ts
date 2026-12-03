@@ -30,7 +30,7 @@ export type DataGridToolbarLabels = {
   filterValueAriaLabel: string;
   /** Trigger text for the `isAnyOf` multi-choice input; `count` is how many choices are selected. */
   filterValueAnyOfSummary: (count: number) => string;
-  /** Option text for a `checkbox`-column filter's value select. */
+  /** Option text for a `checkbox`-column filter's value select. Also the checkbox text in group rows, tree labels, filter value lists, and display export. */
   filterValueTrue: string;
   filterValueFalse: string;
   /** aria-label for the `isBetween` range's minimum-value input. */
@@ -186,6 +186,8 @@ export type DataGridContextMenuLabels = {
 /** Keybindings-dialog add-on strings: title/description + the section headings and native-clipboard rows. */
 export type DataGridKeybindingsLabels = {
   title: string;
+  /** Accessible name of the X button that closes the dialog. */
+  close: string;
   description: string;
   categories: {
     navigation: string;

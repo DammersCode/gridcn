@@ -3,7 +3,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
-import { useDataGridActiveCell, useDataGridApi, useDataGridKeymap, useDataGridReadOnly, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { formatShortcut, useDataGridActiveCell, useDataGridApi, useDataGridKeymap, useDataGridLabels, useDataGridReadOnly, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitGridError, GRID_ATTR, rowIdAtViewRow, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CommentPopoverHost } from "./comment-popover";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
@@ -15,14 +15,6 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const ANNOUNCE_DEBOUNCE_MS = 250;
 const OPEN_WAIT_FRAMES = 10;
-
-function humanizeChord(binding: string | undefined): string {
-  if (!binding) return "";
-  return binding
-    .split("+")
-    .map((part) => (part.length > 1 ? part.charAt(0).toUpperCase() + part.slice(1) : part.toUpperCase()))
-    .join("+");
-}
 
 /** Empties the live region before each message so a repeated text is read again. */
 function createSpeaker(setText: (text: string) => void) {
@@ -50,7 +42,9 @@ function Announcer({ engine, getOptions }: { engine: CommentEngine; getOptions: 
   const [mounted, setMounted] = useState(false);
   const [speaker] = useState(() => createSpeaker(setText));
   const [last] = useState(() => ({ key: "" }));
-  const chord = humanizeChord(keymap["openComments"]?.[0]);
+  const keys = useDataGridLabels().keybindings.keys;
+  const binding = keymap["openComments"]?.[0];
+  const chord = binding ? formatShortcut(binding, undefined, keys).join("+") : "";
 
   useEffect(() => setMounted(true), []);
   useEffect(() => () => speaker.dispose(), [speaker]);

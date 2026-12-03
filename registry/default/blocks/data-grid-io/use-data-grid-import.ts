@@ -519,6 +519,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       const buildColumns = columns ?? ((gridColumns ?? []) as BuildImportedRowsOptions<TData>["columns"]);
       const finish = async (dataRows: string[][]): Promise<ImportBuildResult<TData>> => {
         const built = await buildImportedRows<TData>({
+          unreadableMessage: (gridLabels ?? DEFAULT_LABELS).grid.editorTextRejected,
           ...rest,
           columns: buildColumns,
           cellTypes: (cellTypes ?? gridCellTypes ?? {}) as BuildImportedRowsOptions<TData>["cellTypes"],

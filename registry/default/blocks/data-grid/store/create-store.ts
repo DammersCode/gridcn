@@ -86,7 +86,7 @@ import { resolveEditTarget, writableEditTarget } from "./commit";
 import { apiHandleOf } from "./api";
 import { isThenable, warnAsyncSlots } from "./async-gate";
 import { createRowValidation } from "./row-validation";
-import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
+import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, withCheckboxLabels, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
 import { createGateTracker, EMPTY_GATES_PENDING, type GateRun } from "./gate-signal";
 import { callIsolated, EMPTY_SAVE_STATUS, reportCallbackError } from "./write-ack";
 import {
@@ -155,7 +155,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initLocale = init.locale ?? DEFAULT_LOCALE;
   const rowHeights = createRowHeights(init, warnStoreOnce);
   // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup (cell.tsx/store's column-op helpers).
-  const initCellTypes = resolveCellTypes(init.cellTypes as unknown as ProvidedCellTypes);
+  const mergeLabels = memoizedMergeLabels();
+  const initLabels = mergeLabels(init.labels, initLocale);
+  const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes as unknown as ProvidedCellTypes), initLabels);
   const initColumns = withGridLocale(init.columns, initLocale, initCellTypes, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
@@ -244,8 +246,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           defHidden,
         )
       : seeded;
-  const mergeLabels = memoizedMergeLabels();
-  const initLabels = mergeLabels(init.labels, initLocale);
   // `data` wins over `defaultData`, and the decision latches for the store's lifetime, like `<input>` value/defaultValue.
   const dataControlled = init.data !== undefined;
   const initData: readonly unknown[] = init.data ?? init.defaultData ?? [];

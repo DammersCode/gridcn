@@ -40,6 +40,19 @@ function makeCsvFile(content: string): File {
 }
 
 describe("DataGridImportButton (browser)", () => {
+  it("does not put first focus on the X button of the dialog", async () => {
+    await render(
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+        <DataGridImportButton createRow={(): Row => ({ id: "x", name: "", age: null })} onImport={() => {}} />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    await expect.element(page.getByText("Import file")).toBeInTheDocument();
+    const close = page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).element();
+    expect(document.activeElement).not.toBe(close);
+    expect(document.querySelector("[role=dialog]")?.contains(document.activeElement)).toBe(true);
+  });
+
   it("end-to-end: file -> preview -> confirm -> onImport rows correct", async () => {
     let imported: Row[] | null = null;
     let nextId = 0;

@@ -907,8 +907,8 @@ function scanMessageSites(rows) {
   }
 }
 
-const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge)\w*): *["'`(]/i;
-const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`];
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany)\w*): *["'`(]/i;
+const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
 
 /** Fails for a default failure label with no row in Text the grid shows. */
 function scanFailureLabels(rows) {

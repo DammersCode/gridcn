@@ -4,9 +4,10 @@ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, typ
 import { Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, canonicalLocale, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -143,6 +144,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const { open, onOpenChange, createRow, onImport, onImportError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport } = props;
   const maxFileBytes = resolveImportLimits(importLimits).maxFileBytes;
   const labels = useDataGridLabels();
+  const locale = useDataGridSelector((s) => s.locale);
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
   const commitWithFlags = useDataGridFlaggedCommit();
@@ -370,7 +372,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("max-h-[80vh] min-w-0 overflow-y-auto sm:max-w-2xl", className)}>
+      <DialogContent showCloseButton={false} className={cn("max-h-[80vh] min-w-0 overflow-y-auto sm:max-w-2xl", className)}>
         <DialogHeader>
           <DialogTitle>{checkStep ? labels.io.checkStepTitle : labels.io.importDialogTitle}</DialogTitle>
           <DialogDescription>{labels.io.importDialogDescription}</DialogDescription>
@@ -422,7 +424,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                       const column = allColumns.find((candidate) => candidate.id === refusal.columnId);
                       return (
                         <TableRow key={index} className="hover:bg-transparent">
-                          <TableCell className="p-1.5">{refusal.rowIndex + 1}</TableCell>
+                          <TableCell className="p-1.5">{(refusal.rowIndex + 1).toLocaleString(canonicalLocale(locale))}</TableCell>
                           <TableCell className="p-1.5">{column ? columnLabelText(column) : ""}</TableCell>
                           <TableCell className="whitespace-normal p-1.5 text-muted-foreground">{refusal.message ?? ""}</TableCell>
                         </TableRow>
@@ -584,6 +586,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             </Fragment>
           )}
         </DialogFooter>
+        <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.io.close} />}>
+          <X />
+        </DialogClose>
       </DialogContent>
     </Dialog>
   );
