@@ -567,6 +567,7 @@ export interface GridActions {
   toggleAllRows: true;
   openColumnMenu: true;
   openColumnFilter: true;
+  addSort: true;
   edit: true;
   typeToReplace: true;
   cancel: true;

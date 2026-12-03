@@ -9,6 +9,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added default keys for five pointer-only gestures: `moveColumnTowardStart` and `moveColumnTowardEnd` (Shift+Alt+Left and Right), `widenColumn` and `narrowColumn` (Shift+Alt+End and Home), and `openCellMenu` (Shift+F10, so macOS has a key too). The new action `addSort` (Ctrl+Shift+Alt+Down, `Cmd` on Apple platforms) adds the active column as a further sort level, like Shift+click on its header. Rebind or clear any of them in `keymap`.
+- Added the fill add-on actions `fillSeriesDown` and `fillSeriesRight` (Shift+Alt+D and R): they read the first two rows or columns of the selection as the seed of a series, as the fill handle drag does. Mod+D and Mod+R still copy one row or column.
+- Fixed duplicate checkbox names in a tree or grouped grid: the marker checkbox is named from the view row (`Select row 3`), not from the position among siblings, so two rows no longer share a name.
+- Fixed the axe `region` violation of the open `select` editor: its list is a named dialog.
 - Fixed numbers and list separators in default text: the comments counter and announcements, the multi-select `+N`, the import row numbers of the check step, and the dropped count of an imported view read in the grid `locale`. The `multiSelect` display text joins labels with the list separator of the column `locale` (`options.locale`, else the grid `locale`).
 - Fixed the comments live region chord: it reads the key names of `labels.keybindings.keys` and the Apple glyphs, as the shortcut dialog does. It read "Shift+F2" and "Mod" in every language.
 - Fixed the checkbox text in a group heading, a tree label, a header filter list, and a display export: it shows `labels.toolbar.filterValueTrue` and `filterValueFalse`, not "true" and "false". The clipboard and the default export keep "true" and "false".

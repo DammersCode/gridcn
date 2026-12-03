@@ -67,7 +67,7 @@ describe("DataGridKeybindingsDialog", () => {
     const actions = listedActions();
     expect(actions).toEqual(expect.arrayContaining(["nativeCopy", "nativeCut", "nativePaste"]));
     const clipboardActions = Object.entries(ACTION_CATEGORY).filter(([, category]) => category === "clipboardFill").map(([action]) => action);
-    expect(clipboardActions.sort()).toEqual(["fillDown", "fillRight"]);
+    expect(clipboardActions.sort()).toEqual(["fillDown", "fillRight", "fillSeriesDown", "fillSeriesRight"]);
     for (const action of clipboardActions) expect(actions).not.toContain(action);
     expect(Object.keys(DEFAULT_KEYMAP).filter((action) => !(action in ACTION_CATEGORY))).toEqual([]);
   });

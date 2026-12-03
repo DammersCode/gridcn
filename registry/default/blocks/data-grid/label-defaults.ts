@@ -195,6 +195,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
         toggleAllRows: "Check or uncheck all rows",
         openColumnMenu: "Open column menu",
         openColumnFilter: "Open column filter",
+        addSort: "Add column to sort",
         openFind: "Find",
         focusSearch: "Search",
         openFindReplace: "Find and replace",
@@ -218,6 +219,8 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
         narrowColumn: "Narrow column",
         fillDown: "Fill down",
         fillRight: "Fill right",
+        fillSeriesDown: "Fill series down",
+        fillSeriesRight: "Fill series right",
 
         undo: "Undo",
         redo: "Redo",

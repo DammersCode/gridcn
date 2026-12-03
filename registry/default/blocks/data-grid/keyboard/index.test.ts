@@ -454,7 +454,7 @@ describe("GridAction coverage", () => {
   // GridAction members that are intentionally never bound/dispatched via the keymap — an explicit
   // allowlist so a genuinely un-wired action (like insertRowBelow/duplicateRow used to be) can't
   // hide behind this exemption.
-  const CONSUMER_ONLY_ACTIONS: readonly GridAction[] = ["moveColumnTowardStart", "moveColumnTowardEnd", "widenColumn", "narrowColumn", "openCellMenu"];
+  const CONSUMER_ONLY_ACTIONS: readonly GridAction[] = [];
 
   // Actions with a dispatch handler but no DEFAULT_KEYMAP binding: triggered through the implicit
   // printable-key fallback in use-grid-interaction unless the consumer's keymap defines the action
@@ -478,11 +478,11 @@ describe("GridAction coverage", () => {
     extendJumpUp: true, extendJumpDown: true, extendJumpLeft: true, extendJumpRight: true,
     extendFirstCell: true, extendLastCell: true,
     extendRowsToStart: true, extendRowsToEnd: true, extendRowsPageUp: true, extendRowsPageDown: true,
-    selectRow: true, selectColumn: true, selectAll: true, toggleRow: true, toggleAllRows: true, openColumnMenu: true, openColumnFilter: true,
+    selectRow: true, selectColumn: true, selectAll: true, toggleRow: true, toggleAllRows: true, openColumnMenu: true, openColumnFilter: true, addSort: true,
     edit: true, typeToReplace: true,
     cancel: true, clearContents: true,
     undo: true, redo: true,
-    fillDown: true, fillRight: true,
+    fillDown: true, fillRight: true, fillSeriesDown: true, fillSeriesRight: true,
     insertRowBelow: true, insertRowAbove: true, duplicateRow: true, deleteRows: true,
     moveRowsUp: true, moveRowsDown: true,
     moveColumnTowardStart: true, moveColumnTowardEnd: true, widenColumn: true, narrowColumn: true,
@@ -508,6 +508,19 @@ describe("GridAction coverage", () => {
         `"${action}" is neither bound in DEFAULT_KEYMAP, an implicit fallback, nor in CONSUMER_ONLY_ACTIONS`,
       ).toBe(true);
     }
+  });
+});
+
+describe("default column and menu keys", () => {
+  it.each([
+    ["moveColumnTowardStart", { key: "ArrowLeft", shiftKey: true, altKey: true }],
+    ["moveColumnTowardEnd", { key: "ArrowRight", shiftKey: true, altKey: true }],
+    ["widenColumn", { key: "End", shiftKey: true, altKey: true }],
+    ["narrowColumn", { key: "Home", shiftKey: true, altKey: true }],
+    ["openCellMenu", { key: "F10", shiftKey: true }],
+    ["addSort", { key: "ArrowDown", shiftKey: true, altKey: true, ctrlKey: true }],
+  ] as const)("binds %s by default", (action, event) => {
+    expect(matchKeymap(makeEvent(event), DEFAULT_KEYMAP, false)).toBe(action);
   });
 });
 

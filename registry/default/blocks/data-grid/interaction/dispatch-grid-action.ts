@@ -326,6 +326,12 @@ export function dispatchGridAction(args: {
       if (column && column.sortable !== false && !isPivotColumn(column)) actions.toggleSort(column.id);
       break;
     }
+    case "addSort": {
+      preventDefault();
+      const column = state.visibleColumns[targetColumnIndex()];
+      if (column && column.sortable !== false && !isPivotColumn(column)) actions.toggleSort(column.id, { additive: true });
+      break;
+    }
     case "openColumnFilter":
       openActiveColumnTrigger("headerFilterTrigger", "column filter trigger", "renderHeaderFilter", (column) => offersSetFilter(column, state.cellTypes[column.type ?? "text"]));
       break;

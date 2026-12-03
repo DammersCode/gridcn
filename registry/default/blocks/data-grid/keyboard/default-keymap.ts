@@ -58,6 +58,8 @@ export const DEFAULT_KEYMAP: Keymap = {
   openColumnMenu: ["shift+alt+ArrowDown"],
   // mirrors openColumnMenu; Alt+Arrow produces no character on any layout, so it never collides with AltGr
   openColumnFilter: ["shift+alt+ArrowUp"],
+  // adds the column as a further sort level, like Shift+click on its header
+  addSort: ["mod+shift+alt+ArrowDown"],
   focusSearch: ["mod+f"],
   edit: ["Enter", "F2", " "],
   cancel: ["Escape"],
@@ -72,16 +74,16 @@ export const DEFAULT_KEYMAP: Keymap = {
   // shift+alt+Arrow opens the header menu and filter; PageUp/PageDown with shift+alt is unbound in the browsers and OSes, and Alt alone never forms AltGr
   moveRowsUp: ["shift+alt+PageUp"],
   moveRowsDown: ["shift+alt+PageDown"],
-  // The keyboard path to reorder and resize columns; unbound, since every free chord collides somewhere.
-  moveColumnTowardStart: [],
-  moveColumnTowardEnd: [],
-  widenColumn: [],
-  narrowColumn: [],
+  // shift+alt+Arrow/Home/End: Alt alone never forms AltGr and no browser binds these
+  moveColumnTowardStart: ["shift+alt+ArrowLeft"],
+  moveColumnTowardEnd: ["shift+alt+ArrowRight"],
+  widenColumn: ["shift+alt+End"],
+  narrowColumn: ["shift+alt+Home"],
   // the common data grid chord for a detail panel; alt+Enter is openLink
   toggleDetail: ["mod+Enter"],
   openLink: ["alt+Enter"],
-  // unbound: a browser or OS opens the native menu on Shift+F10 and the ContextMenu key
-  openCellMenu: [],
+  // Shift+F10 has no native menu on macOS; Windows and Linux open the same menu. The ContextMenu key stays native.
+  openCellMenu: ["shift+F10"],
 };
 
 /**
