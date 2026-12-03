@@ -7,6 +7,7 @@ import { readSelectedRows } from "./selected-rows";
 import { deriveRowIds } from "./selection-state";
 import { getInternalActions } from "./internal-actions";
 import { rowOperationTargets } from "./row-operation-targets";
+import { getSelectedRowIds } from "./compute";
 import { checkedRowsView } from "./checked-rows";
 import { copyScopeCellIds, resolveCopyScope, serializeCopyScope } from "../clipboard/use-grid-clipboard";
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
@@ -650,5 +651,14 @@ describe("checkSubtree row number announcements", () => {
     const grid = make();
     grid.actions.selectRow(0);
     expect(grid.state().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 4 });
+  });
+});
+
+describe("checkSubtree details.getRowIds", () => {
+  it("getRowIds lists the checked set in tree order, then the range rows outside it", () => {
+    const grid = make({ checkedRowsLifetime: "until-cleared" });
+    grid.actions.setRowChecked("b", true);
+    grid.actions.selectCellAt({ col: 0, row: 2 });
+    expect(getSelectedRowIds(grid.state())).toEqual(["b", "b1", "c"]);
   });
 });
