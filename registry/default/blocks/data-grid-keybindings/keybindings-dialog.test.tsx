@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/context-menu";
 import { DataGridKeybindingsDialog } from "./keybindings-dialog";
 import { ACTION_CATEGORY } from "./action-groups";
 import { DEFAULT_KEYMAP } from "@/registry/default/blocks/data-grid/keyboard";
@@ -35,6 +36,28 @@ describe("DataGridKeybindingsDialog", () => {
     expect(plain).not.toContain("deleteRows");
     expect(plain).not.toContain("moveRowsUp");
     expect(listedActions({ rowMarkers: "reorder" })).toEqual(expect.arrayContaining(["deleteRows", "moveRowsUp", "moveRowsDown"]));
+  });
+
+  it("leaves out column keys the grid turns off, and the cell menu key without a context menu", () => {
+    const on = listedActions();
+    expect(on).toEqual(expect.arrayContaining(["widenColumn", "narrowColumn", "moveColumnTowardStart", "moveColumnTowardEnd", "addSort"]));
+    expect(on).not.toContain("openCellMenu");
+    const off = listedActions({ enableColumnResize: false, enableColumnReorder: false });
+    for (const action of ["widenColumn", "narrowColumn", "moveColumnTowardStart", "moveColumnTowardEnd"]) expect(off).not.toContain(action);
+    expect(listedActions({ columns: [{ id: "name", header: "Name", accessorKey: "name", sortable: false }] })).not.toContain("addSort");
+  });
+
+  it("lists the cell menu key when a context menu wraps the grid", () => {
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+        <DataGridKeybindingsDialog defaultOpen />
+        <DataGridContextMenu>
+          <DataGridRoot />
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    const listed = Array.from(screen.getByRole("dialog").querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"));
+    expect(listed).toContain("openCellMenu");
   });
 
   it("lists row actions once the grid has the factories", () => {
