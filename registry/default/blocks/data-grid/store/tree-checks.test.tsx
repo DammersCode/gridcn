@@ -519,3 +519,15 @@ describe("checkSubtree row id swaps", () => {
     expect(grid.selected()).toEqual(["b1x"]);
   });
 });
+
+describe("checkSubtree lifetime changes", () => {
+  it("a lifetime change that remembers no hidden rows drops the remembered checks at once", () => {
+    const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
+    grid.actions.setRowChecked("b", true);
+    grid.actions.setFilters(hide("Banana"));
+    expect(grid.state().treeChecks?.remembered).toEqual(["b1"]);
+    getInternalActions(grid.store)._syncConfig({ ...grid.init, checkedRowsLifetime: "until-cleared" });
+    expect(grid.state().treeChecks?.remembered ?? []).toEqual([]);
+    expect(grid.selected()).toEqual(["b"]);
+  });
+});

@@ -271,9 +271,12 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           !hiddenCheckedRowsActive({ ...selectionConfig, sortMode: s.sortMode, filterMode: s.filterMode });
         const endsAllMatching = s.allMatching && selectionConfig.totalRowCount === undefined;
         const rememberedPatch = endsAllMatching ? endAllMatching(s.selection) : forgetsRemembered ? NO_REMEMBERED_ROWS : null;
+        // A lifetime that remembers no hidden rows drops the remembered checks of a checkSubtree tree at once.
+        const treeForget = s.treeChecks?.remembered.length && !hiddenCheckedRowsActive({ ...selectionConfig, sortMode: s.sortMode, filterMode: s.filterMode }) ? treeChecksOf(s)?.carry({ ...s, ...selectionConfig }, s) : undefined;
         return {
           ...selectionConfig,
           ...rememberedPatch,
+          ...(treeForget ? { treeChecks: treeForget.treeChecks, selection: treeForget.selection } : {}),
           ...(rememberedPatch ? announceChecked(s, { selection: s.selection, ...rememberedPatch }) : {}),
           onBeforeDeleteRows: props.onBeforeDeleteRows,
           inputDebounceMs: props.inputDebounceMs,
