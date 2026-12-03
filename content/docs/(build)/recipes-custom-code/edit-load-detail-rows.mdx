@@ -130,8 +130,8 @@ const lineColumns = defineColumns<Line>()([
 ] as const);
 
 const getRowId = (row: { id: string }) => row.id;
-// One header row and one row per line, 36 px each at the default density.
-const detailHeight = (order: Order) => 36 * (order.lines.length + 1);
+// One header row and one row per line, 36 px each at the default density, plus 3 px of borders: 1 for the panel, 2 for the nested grid.
+const detailHeight = (order: Order) => 36 * (order.lines.length + 1) + 3;
 
 export function Orders({ initial }: { initial: Order[] }) {
   const [orders, setOrders] = useState<readonly Order[]>(initial);

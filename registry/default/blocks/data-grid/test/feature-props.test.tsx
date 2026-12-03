@@ -77,6 +77,13 @@ describe.each(Object.keys(mounts))("the tree and detail features through %s", (n
     ]);
   });
 
+  it("warns for a detail prop given without renderDetail or the feature", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(mount({ getParentId: undefined, renderDetail: undefined, defaultDetailExpanded: undefined, hasDetail: () => true, detailToggleColumn: "name" } as never));
+    expect(warnings(warn)).toHaveLength(1);
+    expect(warnings(warn)[0]).toContain("the grid ignores hasDetail, detailToggleColumn and shows no detail row");
+  });
+
   it("in production shows the rows flat and no detail row without them, and prints no feature warning", () => {
     vi.stubEnv("NODE_ENV", "production");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

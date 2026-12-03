@@ -1,3 +1,4 @@
+import { toSafeText } from "../cell-types/safe-text";
 import { parentIdOf } from "./feature-slots";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -20,16 +21,29 @@ interface TreeIndexOptions<TData> {
   /** The row index cache: first row wins a duplicate id. */
   idToIndex: ReadonlyMap<string, number>;
   getParentId: GetParentId<TData>;
+  /** Names the first duplicate id in the development warning. */
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   warnOnce: WarnOnce;
+}
+
+function firstDuplicateId<TData>(rows: readonly (TData | undefined)[], idToIndex: ReadonlyMap<string, number>, getRowId: ((row: TData, index: number) => string) | undefined): string | undefined {
+  if (!getRowId) return undefined;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row === undefined) continue;
+    const id = getRowId(row, i);
+    if (idToIndex.get(id) !== i) return id;
+  }
+  return undefined;
 }
 
 /** A parent id with no row or that names an unloaded row, a self-parent, a cycle, or an unloaded row makes the row a root. Only a self-parent, a cycle, and a duplicate row id warn: a missing parent is normal after a delete or a streamed child. */
 export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], options: TreeIndexOptions<TData>): TreeIndex {
-  const { idToIndex, getParentId, warnOnce } = options;
+  const { idToIndex, getParentId, getRowId, warnOnce } = options;
   const n = rows.length;
 
   const parentIndex = new Int32Array(n).fill(-1);
-  let misuse = false;
+  let misuseAt = -1;
   let loaded = 0;
   for (let i = 0; i < n; i++) {
     const row = rows[i];
@@ -39,10 +53,10 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     if (parentId == null || parentId === "") continue;
     const parent = idToIndex.get(parentId);
     if (parent === undefined || rows[parent] === undefined) continue;
-    if (parent === i) misuse = true;
+    if (parent === i) misuseAt = misuseAt < 0 ? i : misuseAt;
     else parentIndex[i] = parent;
   }
-  if (process.env.NODE_ENV !== "production" && idToIndex.size < loaded) warnOnce("tree duplicate row id", "getRowId returned one id for more than one row of the tree, so the children of that id show under the first of those rows. Return a unique id for every row.");
+  if (process.env.NODE_ENV !== "production" && idToIndex.size < loaded) warnOnce("tree duplicate row id", `getRowId returned one id for more than one row of the tree (the id ${toSafeText(firstDuplicateId(rows, idToIndex, getRowId))} and maybe others), so the children of that id show under the first of those rows. Return a unique id for every row.`);
 
   // 0 = unvisited, 1 = on the current walk, 2 = settled
   const state = new Uint8Array(n);
@@ -57,7 +71,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
       node = parentIndex[node]!;
     }
     if (node !== -1 && state[node] === 1) {
-      misuse = true;
+      if (misuseAt < 0) misuseAt = node;
       let member = node;
       do {
         const next = parentIndex[member]!;
@@ -68,7 +82,7 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     for (const visited of walk) state[visited] = 2;
   }
 
-  if (process.env.NODE_ENV !== "production" && misuse) warnOnce("tree parent ids", "getParentId returned the id of the row itself, or ids that form a cycle. Those rows render as roots. Return the id of another row, and keep the parent chain free of cycles.");
+  if (process.env.NODE_ENV !== "production" && misuseAt >= 0) warnOnce("tree parent ids", `getParentId returned the id of the row itself, or ids that form a cycle, for the row with id ${toSafeText([...idToIndex].find(([, at]) => at === misuseAt)?.[0])} and maybe others. Those rows render as roots. Return the id of another row, and keep the parent chain free of cycles.`);
 
   const childStart = new Int32Array(n + 1);
   let rootCount = 0;

@@ -56,6 +56,11 @@ describe("buildTreeIndex", () => {
     expect(warnOnce).toHaveBeenCalledTimes(1);
   });
 
+  it("names the first row of a misuse in the warning", () => {
+    const { warnOnce } = build([{ id: "a" }, { id: "row-7", parent: "row-7" }]);
+    expect(warnOnce.mock.calls[0]![1]).toContain("for the row with id row-7");
+  });
+
   it("makes every row of a 2-cycle a root, keeps its children attached, and warns", () => {
     const { index, warnOnce } = build([
       { id: "a", parent: "b" },
@@ -106,6 +111,13 @@ describe("buildTreeIndex", () => {
     const { index } = build([{ id: "d" }, { id: "d" }, { id: "k", parent: "d" }]);
     expect(index.parentIndex[2]).toBe(0);
     expect(kids(index, 1)).toEqual([]);
+  });
+
+  it("names the first duplicate id in the warning", () => {
+    const rows: Row[] = [{ id: "a" }, { id: "dup" }, { id: "dup" }];
+    const warnOnce = vi.fn();
+    buildTreeIndex(rows, { idToIndex: idMap(rows), getParentId: (r) => r.parent, getRowId: (r) => r.id, warnOnce });
+    expect(warnOnce.mock.calls[0]![1]).toContain("the id dup and maybe others");
   });
 
   it("walks a 100,000-deep chain without overflowing the stack", () => {

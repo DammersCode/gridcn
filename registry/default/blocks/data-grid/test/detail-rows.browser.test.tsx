@@ -300,6 +300,19 @@ describe("detail rows: heights and views", () => {
   });
 });
 
+describe("detail rows: the render context", () => {
+  it("passes the data row index, which a sort does not change", async () => {
+    const seen: Record<string, number> = {};
+    const record = (props: { row: Row; rowId: string; viewRowIndex: number; dataRowIndex: number; close(): void }): ReactNode => {
+      seen[props.rowId] = props.dataRowIndex;
+      return renderDetail(props);
+    };
+    const { api } = await mount({ detail: detailRows, renderDetail: record, defaultSortState: [{ columnId: "c0", direction: "desc" }] });
+    await open(api, "row-17");
+    expect(seen["row-17"]).toBe(17);
+  });
+});
+
 describe("detail rows: a renderDetail that throws", () => {
   it("shows the error label in that detail row only, keeps the grid mounted, and reports the first throw of the grid", async () => {
     const reportError = vi.fn();

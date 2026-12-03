@@ -159,7 +159,10 @@ describe("the tree column cell", () => {
   it("disables the toggle while a filter holds the parents open", async () => {
     await render(<Fixture props={{ defaultFilterState: [{ columnId: "name", operator: "equals", value: "Axe" }] }} />);
     await expect.poll(() => treeCell("Axe")).toBeDefined();
-    expect(toggleOf("Alpha")!.disabled).toBe(true);
+    expect(toggleOf("Alpha")!.disabled).toBe(false);
+    expect(toggleOf("Alpha")!.getAttribute("aria-disabled")).toBe("true");
+    expect(getComputedStyle(toggleOf("Alpha")!).pointerEvents).not.toBe("none");
+    toggleOf("Alpha")!.click();
     expect(treeCell("Alpha")!.getAttribute("aria-expanded")).toBe("true");
     expect(toggleOf("Alpha")!.title).toBe("A filter or search holds this row open. Clear it to close the row.");
     await expect.element(page.getByRole("button", { name: "Collapse Alpha" })).toHaveAccessibleDescription("A filter or search holds this row open. Clear it to close the row.");
