@@ -224,7 +224,7 @@ export function copyCells(storeApi: Required<PasteStore>, s: DataGridStoreState,
   const rows = scope.kind === "rect" ? scope.rect.height : scope.kind === "rows" ? runsLength(scope.rows) : s.viewIndex.length;
   if (columns > 0 && rows > copyRowCap(s, columns)) announceClipboardTruncated(storeApi, rows * columns);
   const unloaded = checkedRowsUnloaded(s, false);
-  if (unloaded) storeApi.setState(unloaded);
+  if (unloaded) storeApi.setState?.(unloaded);
   return serializeCopyScope(s, scope);
 }
 
