@@ -464,3 +464,14 @@ describe("checkSubtree announcements and caches", () => {
     expect(rowOperationTargets(grid.state(), null).rowIds).toEqual(["a1", "a1x"]);
   });
 });
+
+describe("checkSubtree keys", () => {
+  it("Space on a mixed row checks its subtree", () => {
+    const grid = make();
+    grid.actions.setRowChecked("a", true);
+    grid.actions.setRowChecked("a2", false);
+    grid.actions.setActiveCellAt({ row: 0, col: 0 });
+    dispatchGridAction({ action: "toggleRow", actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} });
+    expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2"]);
+  });
+});
