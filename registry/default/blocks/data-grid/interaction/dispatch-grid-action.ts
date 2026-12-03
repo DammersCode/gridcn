@@ -421,7 +421,7 @@ export function dispatchGridAction(args: {
     case "narrowColumn": {
       preventDefault();
       const column = state.visibleColumns[targetColumnIndex()];
-      if (!column || column.resizable === false) break;
+      if (!column || !state.enableColumnResize || column.resizable === false) break;
       const width = shownColumnWidth(scrollRef.current, column, state.columnWidths);
       actions.setColumnWidth(column.id, width + (action === "widenColumn" ? COLUMN_WIDTH_STEP : -COLUMN_WIDTH_STEP));
       break;
@@ -453,13 +453,17 @@ export function dispatchGridAction(args: {
       break;
     }
     case "openCellMenu": {
-      preventDefault();
-      if (!state.activeCell) break;
-      scrollCellIntoView(state.activeCell);
-      const cell = scrollRef.current?.querySelector(gridAttrSelector("active"));
-      if (!cell) break;
-      const rect = cell.getBoundingClientRect();
-      cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+      if (headerColumnId === undefined) {
+        if (!state.activeCell) break;
+        scrollCellIntoView(state.activeCell);
+      }
+      const surface = headerColumnId === undefined ? scrollRef.current?.querySelector(gridAttrSelector("active")) : scrollRef.current?.querySelector(`[role='columnheader'][data-column-id="${CSS.escape(headerColumnId)}"]`);
+      if (!surface) break;
+      const rect = surface.getBoundingClientRect();
+      const menuEvent = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+      surface.dispatchEvent(menuEvent);
+      // without a mounted menu nothing cancels the event, so the browser keeps the key
+      if (menuEvent.defaultPrevented) preventDefault();
       break;
     }
     case "openLink": {
