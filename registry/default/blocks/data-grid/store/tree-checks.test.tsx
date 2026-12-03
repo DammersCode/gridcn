@@ -531,3 +531,27 @@ describe("checkSubtree lifetime changes", () => {
     expect(grid.selected()).toEqual(["b"]);
   });
 });
+
+describe("checkSubtree development warnings", () => {
+  const warned = (warn: ReturnType<typeof vi.spyOn>, text: string) => warn.mock.calls.filter(([message]) => String(message).includes(text)).length;
+
+  it("checkSubtree without a tree view warns once and is ignored", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = make({ tree: undefined });
+    grid.actions.setRowChecked("a", true);
+    expect(warned(warn, "checkSubtree needs a tree view")).toBe(1);
+    expect(grid.state().treeChecks).toBeNull();
+    const windowed = make({ totalRowCount: 7 });
+    windowed.actions.setFilters(hide("Beta"));
+    expect(warned(warn, "checkSubtree needs a tree view: with totalRowCount")).toBe(1);
+  });
+
+  it("a copy whose parent id differs from ctx.parentId warns once per grid", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = make({ duplicateRow: (row: Row) => ({ ...row, id: `${row.id}-copy` }) } as never);
+    grid.actions.setRowChecked("a", true);
+    grid.actions.duplicateRows(grid.state().treeChecks!.checkedIds);
+    grid.actions.duplicateRows(["b1"]);
+    expect(warned(warn, "differs from ctx.parentId")).toBe(1);
+  });
+});

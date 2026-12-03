@@ -45,6 +45,7 @@ export function withoutMissingFeatures<Props extends Partial<FeatureProps>>(prop
     if (process.env.NODE_ENV !== "production" && props.getParentId) warnOnce("tree feature missing", () => `the tree feature is missing, so the grid ignores ${treeProps} and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid. The grid reads tree once, when it mounts: pass it from the first render, or remount the grid with a new key.`);
     next = { ...next, getParentId: undefined, treeColumn: undefined, checkSubtree: undefined };
   }
+  if (process.env.NODE_ENV !== "production" && props.checkSubtree && !(features.tree && props.getParentId)) warnOnce("check subtree without tree", () => "checkSubtree needs a tree view, so the grid ignores it. Pass tree={treeData} and getParentId.");
   const detailProps = features.detail ? "" : usedProps(props, ["renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange"]);
   if (detailProps) {
     if (process.env.NODE_ENV !== "production" && props.renderDetail) warnOnce("detail feature missing", () => `the detail feature is missing, so the grid ignores ${detailProps} and shows no detail row. Add import { detailRows } from "@/components/data-grid/detail-rows" and pass detail={detailRows} to the grid. The grid reads detail once, when it mounts: pass it from the first render, or remount the grid with a new key.`);

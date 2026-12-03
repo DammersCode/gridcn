@@ -12,6 +12,7 @@ import { reportCallbackError, reportOnce } from "./write-ack";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, InternalSyncProps, UpdateCellsSkip } from "./types";
 import { dataIndexAt } from "./view-rows";
 import { parentIdOf } from "./feature-slots";
+import { warnerOf } from "./group-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -624,7 +625,11 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
     const sourceRow = s.data[sourceIndex]!;
     const parentId = getParentId ? parentIdOf(getParentId, sourceRow, sourceIndex, s.dataWrite) || null : undefined;
     const parentSource = parentId == null ? undefined : sourceById.get(parentId);
-    const call = (parentCopyId: string | null | undefined) => duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
+    const call = (parentCopyId: string | null | undefined) => {
+      const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
+      if (process.env.NODE_ENV !== "production" && getParentId && !isThenable(copy) && (parentIdOf(getParentId, copy, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
+      return copy;
+    };
     let copy: unknown;
     if (parentSource === undefined) copy = call(parentId);
     else {

@@ -22,7 +22,7 @@ export type TreeInput = {
   warn: (key: string, message: string) => void;
 };
 
-type TreeGroupingState = Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
+type TreeGroupingState = Partial<Pick<DataGridStoreState, "checkSubtree">> & Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
 
 /** The tree a rebuild applies; `null` without `getParentId`, and for a window of a larger result that no server tree lays out. */
 export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message: string) => void) {
@@ -32,6 +32,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
   const isOpen = expandedTest(s.expanded, s.expandedRule);
   if (layout) return { groupBy: NO_GROUPS, isOpen, warn, serverTree: { layout, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, warn } };
   if (s.totalRowCount !== undefined) {
+    if (process.env.NODE_ENV !== "production" && s.checkSubtree) warn("check subtree window", "checkSubtree needs a tree view: with totalRowCount the grid shows the rows flat and ignores it. Pass getParentId and hasChildren to useDataGridServerRows.");
     if (process.env.NODE_ENV !== "production") warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows.");
     return null;
   }
