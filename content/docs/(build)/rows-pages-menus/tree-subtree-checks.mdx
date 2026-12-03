@@ -35,14 +35,24 @@ export function TaskTree() {
 }
 ```
 
-
-
-
 - A parent shows a mixed box while some of its descendants are checked and some are not. A mixed parent is not a checked row.
-- Delete, duplicate, copy, cut, clear, export, `getSelectedRows()`, and `onSelectionChange` take every checked row, closed rows included. `onBeforeDeleteRows` gets the full list.
+- On a local tree, delete, duplicate, copy, cut, clear, export, `getSelectedRows()`, and `onSelectionChange` take every checked row, closed rows included. `onBeforeDeleteRows` gets the full list.
 - A check covers the rows that matched when you made it. If you check a parent under a filter, its hidden children stay unchecked.
-- A server tree sends mode `"tree"` from `getSelectedRows()`. Read it with `parseTreeSelection`.
 - Move stays off in a tree.
+
+## Copies of a parent [#copies]
+
+When duplicate copies a parent and its children in one action, `duplicateRow(row, index, ctx)` gets `ctx.parentId`. For a child it is the id of the copy of its parent, else the parent id of the source. Give the copy that parent id. If a copy names another parent, the grid warns once.
+
+## Server trees [#server]
+
+A server tree holds only the rows it loaded. With `checkSubtree`, `getSelectedRows()` returns mode `"tree"`. Read it with `parseTreeSelection`.
+
+- Copy and export take the loaded rows. While a checked row has unloaded descendants, the live region reads `labels.grid.checkedRowsUnloaded`.
+- Cut and clear change nothing while a checked row has unloaded descendants, and the grid warns once.
+- Delete and duplicate stay off, as on every server tree.
+
+A grid with `totalRowCount` and no server tree shows its rows flat, so it ignores `checkSubtree` with a warning.
 
 <Callout type="warn">If you delete a checked parent, its filter-hidden unchecked children become top-level rows. `onBeforeDeleteRows` does not count them.</Callout>
 

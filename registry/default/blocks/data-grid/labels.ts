@@ -347,7 +347,7 @@ export type DataGridGridLabels = {
   tooManyCells: string;
   /** Live-region text when a copy or a paste covers more cells than `maxWriteCells` and keeps only the first rows. */
   clipboardTruncated: string;
-  /** Live-region text when a checked server tree row has unloaded descendants: copy takes the loaded rows, and cut and clear change nothing. */
+  /** Live-region text when a checked server tree row has unloaded descendants: copy and export take the loaded rows, and cut and clear change nothing. */
   checkedRowsUnloaded: string;
 };
 

@@ -274,7 +274,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - "copy with only a checked child under a closed mixed parent copies the child, not the active cell".
 - **Core**: ~50 B.
 - **Breaking**: no.
-- **New label**: `tree.checkedRowsUnloaded`, plus a catalog row.
+- **New label**: `grid.checkedRowsUnloaded`, plus a catalog row.
 
 ### R6 Status bar
 - **Now**:
@@ -440,7 +440,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
 
   Clause 3 keeps a row the user checked directly while the spec hides it. Inherited rows follow `spec`, and `spec` is always the spec every inheriting decision was made under: the spec-change rule (§1) turns every older `checked` decision into `exact` and ends `all`. So a spec change never widens a check, and the handler never meets an inheriting decision from an older spec. The docs give a recursive CTE recipe. `count` is `null` unless every inheriting subtree is loaded.
 - **Value readers and writers on a server tree** (one rule for R4, R5 and R6): C can hold rows that are not loaded.
-  - **Reads** (copy, export `checked-rows`, status stats) take the loaded rows of C. Copy and export announce the label `tree.checkedRowsUnloaded`, and stats show the existing `≈` approximate flag.
+  - **Reads** (copy, export `checked-rows`, status stats) take the loaded rows of C. Copy and export announce the label `grid.checkedRowsUnloaded`, and stats show the existing `≈` approximate flag.
   - **Writes** (cut, clear contents) refuse. They write nothing, announce the same label, and give a development warning once.
   - Delete, duplicate and move are refused with `server-groups`, as today.
   - Presence sends the loaded rows, as R8 says.
@@ -482,9 +482,9 @@ Files the inspection did not check, and where each lands: `store/selection-state
   - the mode lists in `content/docs/(build)/selection-shortcuts/checked-rows.mdx:128`, `content/docs/(reference)/types-hooks/store-hooks.mdx:105` and `content/docs/(server)/rows-live-data/query-selected-rows.mdx:64`.
 
   `data-grid-server-query/parse-selection.ts:70` reads `unknown` input, so it compiles as is, and R9 changes its answer for `"tree"` to `unsupported`. Migration: handle `"tree"` with `parseTreeSelection`, or throw.
-- **B2 `duplicate-rows-closed-parent`**: `duplicateRows(ids)` now duplicates a row under a closed tree parent. Before, it skipped the row silently, unlike `deleteRows(ids)`. This holds without `checkSubtree`. The change covers the four places in R11: `store/data-write.ts:1244-1247`, `:1258`, the async settle at `:647-653`, and `finishDuplicate` at `:584-585`. An async `duplicateRow` that settles after its source's parent closed now still lands. No in-repo caller passes such ids today: the keyboard and the menu pass view rows (`interaction/dispatch-grid-action.ts:377`, `data-grid-context-menu/menu-items.tsx:296`).
+- **B2 `duplicate-rows-closed-parent`**: `duplicateRows(ids)` now duplicates every row it names by id, as `deleteRows(ids)` deletes one: a row under a closed tree parent, a row a filter hides, and a row on another page. Before, it skipped a row without a view row silently. This holds without `checkSubtree` and on a plain grid; a copy of a row outside the view moves no view row. The change covers the four places in R11: `store/data-write.ts:1244-1247`, `:1258`, the async settle at `:647-653`, and `finishDuplicate` at `:584-585`. An async `duplicateRow` that settles after its source's parent closed now still lands. No in-repo caller passes such ids today: the keyboard and the menu pass view rows (`interaction/dispatch-grid-action.ts:377`, `data-grid-context-menu/menu-items.tsx:296`).
 - **B3 `select-all-matching-check-cap`**: `SelectAllMatchingResult` (`store/action-types.ts:8`) gains the reason `"too-many-checks"`. Only a `checkSubtree` client tree under a filter returns it, when the decisions would pass `MAX_HIDDEN_CHECKED_ROWS`. An exhaustive `switch` on `reason` fails to compile until it handles the new case. No in-repo code outside the store and its tests reads these reasons.
-- Additive, no entry needed: `checkSubtree`; `ctx.parentId` on `duplicateRow` in a tree; `parseTreeSelection`; the label `tree.checkedRowsUnloaded`; `rowIds` and the optional source fields on `rowOperationTargets` (R14).
+- Additive, no entry needed: `checkSubtree`; `ctx.parentId` on `duplicateRow` in a tree; `parseTreeSelection`; the label `grid.checkedRowsUnloaded`; `rowIds` and the optional source fields on `rowOperationTargets` (R14).
 
 ## 7. Size (gzip estimates, not measured; measure on the post-fix-lane baseline)
 - **Core**, in bytes:
@@ -515,7 +515,7 @@ Files the inspection did not check, and where each lands: `store/selection-state
 - **Isolated callbacks**: `onBeforeDeleteRows`, `duplicateRow` and `getParentId` are already isolated and reported once per grid (`store/data-write.ts:547-550`, `parentIdOf` in `store/feature-slots.ts`). The cascade adds no new callback.
 - **Sync values**: no new callback expects a sync value. `duplicateRow` already accepts a promise.
 - **View rebuilds**: no new inline function prop. `checkSubtree` is a boolean, and toggling it remounts the rule (a development warning when it changes after mount, like `tree`).
-- **Messages and labels**: catalog rows for four messages: prop without tree, decision cap (reused), duplicate parent mismatch, server copy/cut/clear refused. Label `tree.checkedRowsUnloaded`.
+- **Messages and labels**: catalog rows for four messages: prop without tree, decision cap (reused), duplicate parent mismatch, server copy/cut/clear refused. Label `grid.checkedRowsUnloaded`.
 - **Opt-out, manual equivalent, policy hook**:
   - Opt-out: `checkSubtree={false}`, the default.
   - Manual equivalent: `actions.setRowChecked(rowId, checked)` works on a row under a closed parent under `checkSubtree`. Today it does nothing there (`store/create-store.ts:1176`). `getSelectedRows()` returns the cascaded set.
