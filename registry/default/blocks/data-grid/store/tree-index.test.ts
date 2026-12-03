@@ -56,6 +56,11 @@ describe("buildTreeIndex", () => {
     expect(warnOnce).toHaveBeenCalledTimes(1);
   });
 
+  it("names the first row of a misuse in the warning", () => {
+    const { warnOnce } = build([{ id: "a" }, { id: "row-7", parent: "row-7" }]);
+    expect(warnOnce.mock.calls[0]![1]).toContain("for the row with id row-7");
+  });
+
   it("makes every row of a 2-cycle a root, keeps its children attached, and warns", () => {
     const { index, warnOnce } = build([
       { id: "a", parent: "b" },
