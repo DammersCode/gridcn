@@ -113,6 +113,13 @@ describe("buildTreeIndex", () => {
     expect(kids(index, 1)).toEqual([]);
   });
 
+  it("names the first duplicate id in the warning", () => {
+    const rows: Row[] = [{ id: "a" }, { id: "dup" }, { id: "dup" }];
+    const warnOnce = vi.fn();
+    buildTreeIndex(rows, { idToIndex: idMap(rows), getParentId: (r) => r.parent, getRowId: (r) => r.id, warnOnce });
+    expect(warnOnce.mock.calls[0]![1]).toContain("the id dup and maybe others");
+  });
+
   it("walks a 100,000-deep chain without overflowing the stack", () => {
     const n = 100_000;
     const rows: Row[] = Array.from({ length: n }, (_, i) => ({ id: String(i), parent: i === 0 ? null : String(i - 1) }));

@@ -65,7 +65,7 @@ export function keepTreeParents(next: readonly unknown[], previous: readonly unk
 function treeIndexOf(data: readonly unknown[], idToIndex: ReadonlyMap<string, number>, input: TreeInput): TreeIndex {
   const kept = indexByData.get(data) ?? indexByData.get(parentsKeptFrom.get(data) ?? data);
   if (kept && kept.idToIndex === idToIndex && kept.getParentId === input.getParentId) return kept.index;
-  const index = buildTreeIndex(data, { idToIndex, getParentId: input.getParentId, warnOnce: input.warn });
+  const index = buildTreeIndex(data, { idToIndex, getParentId: input.getParentId, getRowId: input.getRowId, warnOnce: input.warn });
   indexByData.set(data, { index, idToIndex, getParentId: input.getParentId });
   return index;
 }
