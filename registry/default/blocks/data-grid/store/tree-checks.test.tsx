@@ -533,7 +533,7 @@ describe("checkSubtree lifetime changes", () => {
 });
 
 describe("checkSubtree development warnings", () => {
-  const warned = (warn: ReturnType<typeof vi.spyOn>, text: string) => warn.mock.calls.filter(([message]) => String(message).includes(text)).length;
+  const warned = (warn: { mock: { calls: unknown[][] } }, text: string) => warn.mock.calls.filter(([message]) => String(message).includes(text)).length;
 
   it("checkSubtree without a tree view warns once and is ignored", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
