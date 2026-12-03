@@ -111,6 +111,8 @@ describe("detectSeries", () => {
     expect(detectSeries(["2024.1.30", "2024.1.31"])).toBeNull();
     expect(detectSeries(["10:58", "10:59"])).toBeNull();
     expect(detectSeries(["Shift 9:00:58", "Shift 9:00:59"])).toBeNull();
+    expect(detectSeries(["2024/01/01", "2024/01/02"])).toBeNull();
+    expect(detectSeries(["14:30", "14:31"])).toBeNull();
     expect(detectSeries(["30.12.2024", "30.12.2025"])!.extrapolate(2)).toBe("30.12.2026");
     expect(detectSeries(["v1.8", "v1.9"])!.extrapolate(2)).toBe("v1.10");
   });

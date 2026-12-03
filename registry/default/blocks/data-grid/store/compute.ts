@@ -468,6 +468,11 @@ export function viewWindowOf(s: Pick<DataGridStoreState, "page" | "pageSize">): 
   return s.pageSize === null ? null : { page: s.page, pageSize: s.pageSize };
 }
 
+/** The one page size rule: a finite number >= 1 rounds down; anything else (NaN, 0, negative, Infinity, unset) is `null`, the surface's default. */
+export function usablePageSize(size: number | null | undefined): number | null {
+  return size != null && Number.isFinite(size) && size >= 1 ? Math.floor(size) : null;
+}
+
 /** Slices `full` to the window and remembers the full list; keeps `prev` when it already shows the same rows of the same list. */
 export function windowView(full: number[], window: ViewWindow, prev?: readonly number[]): number[] {
   if (window === null) return full;

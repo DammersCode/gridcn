@@ -66,7 +66,7 @@ import {
   resolveFilterMode,
   selectCellOf,
   viewWindowOf,
-  windowView,
+  windowView, usablePageSize,
   effectivePage,
   fullViewOf,
   rowIdAtViewRow,
@@ -125,7 +125,7 @@ import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
-import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
+import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot, rememberEmitted } from "./group-sync";
 import { badDepthMessage } from "./group-state";
 import { groupModeOf, groupingOf, heldSetOf, warnerOf, withGroupLayout } from "./group-view";
 import { leafViewOf } from "./group-readers";
@@ -264,7 +264,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSortMode = resolveSortMode(init);
   const initSortLocale = resolveSortLocale(init);
   const initFilterMode = resolveFilterMode(init);
-  const initPageSize = init.pageSize !== undefined ? init.pageSize : (init.defaultPageSize ?? null);
+  const initPageSize = usablePageSize(init.pageSize !== undefined ? init.pageSize : init.defaultPageSize);
   const initPage = init.page ?? init.defaultPage ?? 1;
   const warnsUnhandledSpecAtMount = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortChange === undefined && init.onFilterChange === undefined && init.sortState === undefined && init.filterState === undefined;
   if (process.env.NODE_ENV !== "production" && warnsUnhandledSpecAtMount) {
@@ -484,7 +484,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const warnedControlledSelection: ResolveWarnFlag = { value: false };
   // Partial-typed: the echo check is an identity match, and a consumer may feed back either a
   // fired snapshot (full) or its own partial value.
-  memory.layoutEchoQueue = [];
+  memory.layoutEchoQueue = []; memory.layoutControlled = isColumnLayoutObject(init.columnLayout);
   // Derivation is cached per channel identity: a range-drag step re-derives the three corner
   // refs only, and the rowIds/columnIds arrays keep their identity.
   let rowIdsDerivation: { rows: CompactSelectionLike; treeChecks: DataGridStoreState["treeChecks"]; viewIndex: readonly number[]; data: readonly unknown[]; getRowId: (row: unknown, index: number) => string; rowIds: string[] } | null = null;
@@ -598,7 +598,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       // Keep the sync baseline current: the controlled echo re-render that follows the commit
       // must early-return instead of paying a one-time view recompute.
       memory.lastSyncInputs = { ...memory.lastSyncInputs, columns: normalized.columns, columnOrder: normalized.columnOrder, hiddenColumns: normalized.hiddenColumns };
-      if (s.onColumnLayoutChange) memory.layoutEchoQueue.push(snapshot);
+      if (s.onColumnLayoutChange && memory.layoutControlled) rememberEmitted(memory.layoutEchoQueue, snapshot);
       emitAfterWrites(dataWrite, ["onColumnLayoutChange", () => s.onColumnLayoutChange?.(snapshot)]);
     };
     const commitSorts = (s: DataGridStoreState, requested: DataGridStoreState["sortState"]): void => {

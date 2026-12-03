@@ -33,6 +33,7 @@ function specOf(value: unknown, options: ParseServerSpecOptions) {
  * Reads the `selection` of a request whose selection is in mode `"tree"`, or throws {@link ServerSpecError}. `all` is a boolean;
  * each id is a non-empty string of at most 1,024 characters; the four id lists hold at most 100,000 ids together; `spec` passes
  * {@link parseServerSpec} with `options`. Evaluate the selection in your own handler, and pass the ids to your query as parameters.
+ * It applies no `rowScope`: give the walk the tenant filter of the top-level query.
  *
  * @example
  * const { all, checkedIds, uncheckedIds, exactIds, mixedIds, spec } = parseTreeSelection(body, { columns: ["name", "size"] });

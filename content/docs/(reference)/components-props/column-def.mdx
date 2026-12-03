@@ -91,6 +91,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `pinnable` | `boolean` | `true` | `false` turns off pin and unpin. `setColumnPin` and the pins of a layout leave the column alone. It keeps its `pin`. |
 | `hideable` | `boolean` | `true` | `false` turns off the column row in the columns menu while the column is visible and removes "Hide column" from the header menu. `setColumnHidden` still hides the column. |
 | `renderCell` | `(props) => ReactNode` | none | Replaces how the cell looks. |
+| `onCellKeyDown` | `(ctx) => boolean \| void` | none | Runs before the grid handles a key in the cells and header of this column. `false` stops the grid. See [Veto grid keys](/docs/selection-shortcuts/veto-grid-keys). |
 | `cellClassName` | `string \| (ctx) => string` | none | Adds classes to every cell of the column. A text alignment class aligns the cells. See [Align a column](/docs/theme-style-language/style-overrides#align-a-column). |
 | `headerClassName` | `string` | none | Adds classes to the header cell. |
 

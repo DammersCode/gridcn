@@ -27,7 +27,7 @@ While a cell editor is open, the editor handles copy, cut, and paste.
 
 Select one cell, then press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>V</kbd>. The pasted block lands with its top-left corner on the top-left cell of the selection. It stops at the last row and the last column of the grid. A paste adds no rows.
 
-- One pasted row repeats down a taller selection.
+- One pasted row repeats down a taller selection. A pasted block repeats on both axes when the selection is a whole multiple of it.
 - A read-only cell keeps its value.
 - A paste calls `onDataChange` once, with the source `"paste"`.
 
