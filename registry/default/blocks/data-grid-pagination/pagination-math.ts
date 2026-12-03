@@ -1,6 +1,11 @@
 /** Page sizes the footer select offers when `pageSizeOptions` is not given. */
 export const DEFAULT_PAGE_SIZES = [10, 25, 50, 100] as const;
 
+/** The page size rule of the hooks, the same as the grid's: a finite number >= 1 rounds down; anything else is `null`, so the caller uses its default. */
+export function usablePageSize(size: number | null | undefined): number | null {
+  return size != null && Number.isFinite(size) && size >= 1 ? Math.floor(size) : null;
+}
+
 /** Most page numbers the footer renders at once, however large `windowSize` is. */
 export const MAX_PAGE_WINDOW = 100;
 

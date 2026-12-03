@@ -36,9 +36,19 @@ describe("duplicating selected tree rows", () => {
     expect((copies as Map<number, Row>).get(49_999)!.parent).toBe("n49998-copy");
   });
 
-  it("does not hang on a cycle of selected ids", () => {
+  it("does not hang on a cycle of selected ids and copies each row once", () => {
     const data: Row[] = [{ id: "a", parent: "b" }, { id: "b", parent: "a" }];
-    const copies = startDuplicateCopies(state(data, copyOfRow), [0, 1], new GateRun("duplicateRow"));
+    const called: string[] = [];
+    const copies = startDuplicateCopies(state(data, (row: Row, i: number, ctx: { parentId?: string | null }) => (called.push(row.id), copyOfRow(row, i, ctx))), [0, 1], new GateRun("duplicateRow"));
     expect(copies).toBeInstanceOf(Map);
+    expect([...called].sort()).toEqual(["a", "b"]);
+  });
+
+  it("runs a parent copy before its children and hands the copy id down", () => {
+    const data: Row[] = [{ id: "c", parent: "b" }, { id: "b", parent: "a" }, { id: "a", parent: null }];
+    const called: string[] = [];
+    const copies = startDuplicateCopies(state(data, (row: Row, i: number, ctx: { parentId?: string | null }) => (called.push(`${row.id}:${ctx.parentId}`), copyOfRow(row, i, ctx))), [0, 1, 2], new GateRun("duplicateRow"));
+    expect(called).toEqual(["a:null", "b:a-copy", "c:b-copy"]);
+    expect((copies as Map<number, Row>).size).toBe(3);
   });
 });

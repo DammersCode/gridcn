@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { usablePageSize } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { clampPage, DEFAULT_PAGE_SIZES, pageCount, pageRange } from "./pagination-math";
+import { clampPage, usablePageSize, DEFAULT_PAGE_SIZES, pageCount, pageRange } from "./pagination-math";
 
 /** What `<DataGridPaginationBar {...pager} />` spreads.  */
 export type DataGridPaginationControls = {
