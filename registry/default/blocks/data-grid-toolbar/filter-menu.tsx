@@ -466,7 +466,7 @@ function ConnectorCell(props: { index: number; join: FilterGroup["join"]; parent
         <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterGroupJoinAriaLabel(index + 1, path)}>
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterGroupJoinAriaLabel(index + 1, path)}>
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value}>
               {item.label}
@@ -652,7 +652,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel}>
           <SelectValue className="truncate" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel}>
           {rowColumns.map((c) => (
             <SelectItem key={c.id} value={c.id}>
               {columnLabelText(c)}
@@ -673,7 +673,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel}>
           <SelectValue className="truncate" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel}>
           {operators.map((op) => (
             <SelectItem key={op} value={op}>
               {operatorLabel(op, labels.filterOperators, custom)}

@@ -65,7 +65,7 @@ export default function SelectEditor({ value, choices, onChange, commit, cancel,
         className="size-full justify-start rounded-[inherit] border-none p-0 text-sm shadow-none outline-none focus-visible:ring-0 [&_svg]:hidden">
         <SelectValue placeholder="" />
       </SelectTrigger>
-      <SelectContent data-grid-cell-editor="">
+      <SelectContent data-grid-cell-editor="" role="dialog" aria-label={columnLabelText(column)}>
         {choices.map((choice) => (
           <SelectItem key={choice.value} value={choice.value}>
             {choice.color && <span aria-hidden className="size-2 shrink-0 self-center rounded-full bg-(--choice-color)" style={{ "--choice-color": choice.color } as CSSProperties} />}

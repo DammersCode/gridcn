@@ -138,6 +138,16 @@ describe("DataGridFilterMenu row grouping", () => {
   });
 });
 
+describe("DataGridFilterMenu open lists", () => {
+  it("keeps an open operator list inside a region for axe", async () => {
+    await openWithOneRow();
+    await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label*="perator" i]')!);
+    await expect.poll(() => document.querySelector('[data-slot="select-content"]')).not.toBeNull();
+    const results = await axe.run(document.body, { runOnly: ["region"] });
+    expect(violationsOutsideFocusGuards(results)).toEqual([]);
+  });
+});
+
 describe("DataGridFilterMenu row alignment", () => {
   it("keeps segment edges, the join column and the drag handle at the same x on every row", async () => {
     await render(
