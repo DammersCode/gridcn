@@ -7,12 +7,13 @@ const rows = Array.from({ length: 10 }, (_, i) => ({ id: String(i) }));
 const props = (extra: object) =>
   ({ defaultData: rows, columns: [{ id: "id", header: "Id", accessorKey: "id" }], getRowId: (r: unknown) => (r as { id: string }).id, paginationMode: "client", ...extra }) as unknown as InternalSyncProps;
 
-describe("a pageSize prop that is not a usable size", () => {
+describe("a pageSize prop that is not a usable size counts as unset (every row)", () => {
   it.each([
     ["NaN", Number.NaN, 10],
     ["Infinity", Number.POSITIVE_INFINITY, 10],
-    ["0", 0, 1],
-    ["-1", -1, 1],
+    ["0", 0, 10],
+    ["-1", -1, 10],
+    ["-Infinity", Number.NEGATIVE_INFINITY, 10],
     ["2.5", 2.5, 2],
   ])("%s at mount keeps a sane view", (_, pageSize, shown) => {
     expect(createDataGridStore(props({ pageSize })).getState().viewIndex).toHaveLength(shown);

@@ -367,7 +367,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         }
         const nextSearchText = props.searchText ?? s.searchText;
         const filterSpecChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
-        const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize)! : s.pageSize;
+        const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize) : s.pageSize;
         let nextPage = props.page ?? (filterSpecChanged ? 1 : s.page);
         if (filterSpecChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
         // Controlled data mirrors the prop; uncontrolled keeps the store's array, and `defaultData` is init-only.

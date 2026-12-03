@@ -264,7 +264,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSortMode = resolveSortMode(init);
   const initSortLocale = resolveSortLocale(init);
   const initFilterMode = resolveFilterMode(init);
-  const initPageSize = usablePageSize(init.pageSize !== undefined ? init.pageSize : (init.defaultPageSize ?? null))!;
+  const initPageSize = usablePageSize(init.pageSize !== undefined ? init.pageSize : init.defaultPageSize);
   const initPage = init.page ?? init.defaultPage ?? 1;
   const warnsUnhandledSpecAtMount = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortChange === undefined && init.onFilterChange === undefined && init.sortState === undefined && init.filterState === undefined;
   if (process.env.NODE_ENV !== "production" && warnsUnhandledSpecAtMount) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { usablePageSize } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { clampPage, DEFAULT_PAGE_SIZES, pageCount, pageRange } from "./pagination-math";
 
 /** What `<DataGridPaginationBar {...pager} />` spreads.  */
@@ -75,10 +76,11 @@ export function useDataGridPagination<TData>(options: UseDataGridPaginationClien
 
 function useClientPagination<TData>(options: UseDataGridPaginationClientOptions<TData>): UseDataGridPaginationResult<TData> {
   const { data, pageSizeOptions = DEFAULT_PAGE_SIZES, onPageChange: onPageChangeProp, onPageSizeChange: onPageSizeChangeProp } = options;
-  const [internalPageSize, setInternalPageSize] = useState(options.defaultPageSize ?? pageSizeOptions[0] ?? DEFAULT_PAGE_SIZES[0]);
+  const defaultPageSize = pageSizeOptions[0] ?? DEFAULT_PAGE_SIZES[0];
+  const [internalPageSize, setInternalPageSize] = useState(options.defaultPageSize ?? defaultPageSize);
   const [internalPage, setInternalPage] = useState(options.defaultPage ?? 1);
 
-  const pageSize = options.pageSize ?? internalPageSize;
+  const pageSize = usablePageSize(options.pageSize ?? internalPageSize) ?? defaultPageSize;
   const controlledPage = options.page;
   const controlled = controlledPage !== undefined;
   const rawPage = controlled ? controlledPage : internalPage;
