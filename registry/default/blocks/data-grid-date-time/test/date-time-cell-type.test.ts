@@ -33,6 +33,13 @@ describe("dateTime min and max", () => {
     expect(() => fromText("2026-11-27 18:01", range)).toThrow();
   });
 
+  it("reads a date-only max as the whole day, as a date column does", () => {
+    const day: DateTimeOptions = { timeZone: "Europe/Berlin", max: "2026-12-31" };
+    expect(fromText("2026-12-31 10:00", day)).toBe("2026-12-31T09:00:00.000Z");
+    expect(fromText("2026-12-31 23:59", day)).toBe("2026-12-31T22:59:00.000Z");
+    expect(() => fromText("2027-01-01 00:00", day)).toThrow();
+  });
+
   it("ignores a bound that does not read", () => {
     expect(fromText("2026-11-27 12:00", { ...range, min: "soon" })).toBe("2026-11-27T11:00:00.000Z");
   });

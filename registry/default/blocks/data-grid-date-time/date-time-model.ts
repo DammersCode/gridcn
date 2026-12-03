@@ -12,7 +12,7 @@ export type DateTimeOptions = {
   timeZone?: string | undefined;
   /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
   displayFormat?: Intl.DateTimeFormatOptions | undefined;
-  /** The earliest text the cell accepts, read as typed text is (zone-less text is wall time in `timeZone`); `max`, the last, has the same form. Typed, pasted, filled, and imported text outside them is refused. A bound that does not read is ignored. */
+  /** The earliest text the cell accepts, read as typed text is (zone-less text is wall time in `timeZone`); `max`, the last, has the same form; a date alone as `max` keeps that whole day. Typed, pasted, filled, and imported text outside them is refused. A bound that does not read is ignored. */
   min?: string | undefined;
   max?: string | undefined;
   /** Language of `displayFormat`. Default: the grid `locale`, which defaults to `"en-US"`. */
@@ -104,9 +104,15 @@ export function wallText(value: unknown, options: DateTimeOptions | undefined): 
   return `${dayOfWall(wall)} ${pad(wall.hour)}:${pad(wall.minute)}${seconds}${fraction}`;
 }
 
-function boundMs(bound: string | undefined, options: DateTimeOptions | undefined): number | null {
+function boundMs(bound: string | undefined, options: DateTimeOptions | undefined, isMax = false): number | null {
   if (bound === undefined) return null;
   try {
+    const read = readDateTimeText(bound.trim());
+    // a date-only max keeps the whole day, as the max of a date column does
+    if (isMax && read?.kind === "day") {
+      const [year = 0, month = 1, day = 1] = read.day.split("-").map(Number);
+      return startOfDay(new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10), zoneOf(options)) - 1;
+    }
     const ms = instantMsOf(parseDateTime(bound, { ...options, min: undefined, max: undefined, valueType: "string" }));
     return Number.isNaN(ms) ? null : ms;
   } catch {
@@ -130,7 +136,7 @@ export function parseDateTime(text: string, options: DateTimeOptions | undefined
   }
   const canonical = canonicalInstant(ms);
   if (canonical === null) throw new UnparseableTextError("outside the years 0000 to 9999");
-  if (ms < (boundMs(options?.min, options) ?? -Infinity) || ms > (boundMs(options?.max, options) ?? Infinity)) throw new UnparseableTextError("outside min and max");
+  if (ms < (boundMs(options?.min, options) ?? -Infinity) || ms > (boundMs(options?.max, options, true) ?? Infinity)) throw new UnparseableTextError("outside min and max");
   return options?.valueType === "date" ? new Date(ms) : canonical;
 }
 
