@@ -99,7 +99,7 @@ The `setColumnLayout(parts)` action replaces the parts you give and commits once
 
 ## onColumnResizing [#oncolumnresizing]
 
-The callback receives `{ columnId, width }`. It fires on every live width write during a resize drag, so it fires many times per drag. The `width` is already clamped to the limits of the column. Use it for a live readout. The release of the drag does not fire it. The release fires `onColumnLayoutChange` once.
+The callback receives `{ columnId, width }`. It fires on every live width write during a resize drag, so it fires many times per drag. The `width` is already clamped to the limits of the column. Use it for a live readout. The release of the drag does not fire it. A cancelled drag fires it once more with the restored width. The release fires `onColumnLayoutChange` once.
 
 ## onRenderedRowsChange [#onrenderedrowschange]
 
