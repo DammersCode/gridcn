@@ -1,6 +1,9 @@
 /** Page sizes the footer select offers when `pageSizeOptions` is not given. */
 export const DEFAULT_PAGE_SIZES = [10, 25, 50, 100] as const;
 
+/** Most page numbers the footer renders at once, however large `windowSize` is. */
+export const MAX_PAGE_WINDOW = 100;
+
 /** Total pages for `total` rows at `pageSize` per page — at least 1 even when `total` is 0 (an empty grid still shows "page 1"). */
 export function pageCount(total: number, pageSize: number): number {
   if (!(pageSize >= 1)) return 1;
@@ -31,7 +34,7 @@ export function pageRange(page: number, pageSize: number, total: number): { star
  */
 export function pageWindow(page: number, pageCount: number, windowSize: number): number[] {
   if (pageCount <= 0) return [];
-  const size = Math.max(1, Math.floor(Math.min(windowSize, pageCount)) || 1);
+  const size = Math.max(1, Math.floor(Math.min(windowSize, pageCount, MAX_PAGE_WINDOW)) || 1);
   let start = page - Math.floor(size / 2);
   start = Math.max(1, Math.min(start, pageCount - size + 1));
   return Array.from({ length: size }, (_, i) => start + i);

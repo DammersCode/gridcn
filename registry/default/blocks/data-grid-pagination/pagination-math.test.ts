@@ -98,4 +98,9 @@ describe("sizes that are not usable", () => {
     expect(pageWindow(1, 3, Number.POSITIVE_INFINITY)).toEqual([1, 2, 3]);
     expect(pageWindow(2, 3, Number.NaN)).toEqual([2]);
   });
+
+  it("pageWindow never shows more than 100 numbers, also for Infinity", () => {
+    expect(pageWindow(500, 100_000, Number.POSITIVE_INFINITY)).toHaveLength(100);
+    expect(pageWindow(1, 100_000, 5000)).toHaveLength(100);
+  });
 });
