@@ -60,6 +60,24 @@ describe("DataGridKeybindingsDialog", () => {
     expect(listed).toContain("openCellMenu");
   });
 
+  it("leaves out the cell menu key for a grid without a menu when another grid on the page has one", () => {
+    render(
+      <>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+          <DataGridContextMenu>
+            <DataGridRoot />
+          </DataGridContextMenu>
+        </DataGridProvider>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+          <DataGridKeybindingsDialog defaultOpen />
+          <DataGridRoot />
+        </DataGridProvider>
+      </>,
+    );
+    const listed = Array.from(screen.getByRole("dialog").querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"));
+    expect(listed).not.toContain("openCellMenu");
+  });
+
   it("lists row actions once the grid has the factories", () => {
     const actions = listedActions({ createRow: () => ({ id: "n", name: "" }), duplicateRow: (row: Row) => ({ ...row, id: "d" }) });
     expect(actions).toEqual(expect.arrayContaining(["insertRowBelow", "insertRowAbove", "duplicateRow"]));

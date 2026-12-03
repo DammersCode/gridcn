@@ -17,7 +17,7 @@ import { useDataGridKeymap, useDataGridLabels, type DataGridLabels, type GridAct
 import { KEYBINDING_CATEGORIES, categoryForAction, categoryLabel, type KeybindingCategory } from "./action-groups";
 import { labelForAction } from "./action-labels";
 import { BindingChips } from "./binding-label";
-import { useDataGridCommands, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, useDataGridCommands, useDataGridInstanceId, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 const INSERT_ROW_ACTIONS: ReadonlySet<string> = new Set(["insertRowAbove", "insertRowBelow"]);
 
@@ -25,7 +25,7 @@ type WiredRowFactories = { createRow: boolean; duplicateRow: boolean; renderDeta
 
 const COLUMN_MOVE_ACTIONS: ReadonlySet<string> = new Set(["moveColumnTowardStart", "moveColumnTowardEnd"]);
 const COLUMN_SIZE_ACTIONS: ReadonlySet<string> = new Set(["widenColumn", "narrowColumn"]);
-const CONTEXT_MENU_TRIGGER_WITH_GRID = '[data-slot="context-menu-trigger"] :is([role="grid"], [role="treegrid"])';
+const contextMenuAroundGrid = (instanceId: string) => `[data-slot="context-menu-trigger"] [${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`;
 
 function isWired(action: string, commands: Record<string, GridCommand> | null, factories: WiredRowFactories): boolean {
   if (commands?.[action]) return true;
@@ -115,9 +115,10 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
   const sortable = useDataGridSelector((s) => s.visibleColumns.some((column) => column.sortable !== false));
   // the context menu wraps the grid in a trigger, and it leaves no store state: read the page when the dialog opens
   const [cellMenu, setCellMenu] = useState(false);
+  const instanceId = useDataGridInstanceId();
   useEffect(() => {
-    if (open !== false) setCellMenu(document.querySelector(CONTEXT_MENU_TRIGGER_WITH_GRID) !== null);
-  }, [open]);
+    if (open !== false) setCellMenu(document.querySelector(contextMenuAroundGrid(instanceId)) !== null);
+  }, [open, instanceId]);
   const groups = useMemo(() => groupKeymap(keymap, labels, commands, { createRow, duplicateRow, renderDetail, rowDelete, rowReorder, columnResize, columnReorder, sortable, cellMenu }), [keymap, labels, commands, createRow, duplicateRow, renderDetail, rowDelete, rowReorder, columnResize, columnReorder, sortable, cellMenu]);
 
   return (
