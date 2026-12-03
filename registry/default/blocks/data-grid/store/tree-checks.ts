@@ -1,4 +1,3 @@
-import { slot } from "./slot";
 import { serverSpecOf } from "../server-spec";
 import { CompactSelection } from "../selection/compact-selection";
 import type { CheckDecision, TreeChecks } from "./checked-rows";
@@ -55,18 +54,18 @@ function modelOf(data: readonly unknown[], view: readonly number[], getRowId: (r
     let to = order.length;
     if (full !== view && view.length > 0) {
       // A page holds whole root subtrees, so its kept rows run from its first row to the first row of the next page.
-      from = order.indexOf(slot(view, 0));
+      from = order.indexOf((view[0] ?? -1));
       const next = full[pageStartOf(view) + view.length];
       to = next === undefined ? order.length : order.indexOf(next);
     } else if (full !== view) to = 0;
-    for (let k = from; k < to; k++) inK[slot(order, k)] = 1;
+    for (let k = from; k < to; k++) inK[(order[k] ?? 0)] = 1;
     const { childStart, childList } = build.index;
     const subtree = (row: number, visit: (i: number) => void) => {
       const stack = [row];
       while (stack.length > 0) {
         const i = stack.pop()!;
         visit(i);
-        for (let c = slot(childStart, i); c < slot(childStart, i + 1); c++) stack.push(slot(childList, c));
+        for (let c = (childStart[i] ?? 0); c < (childStart[i + 1] ?? 0); c++) stack.push((childList[c] ?? 0));
       }
     };
     return { n, parent: build.parentIndex, id: build.rowId, idx: build.idToIndex, order, inT, inK, subtree, server: null };
@@ -78,7 +77,7 @@ function modelOf(data: readonly unknown[], view: readonly number[], getRowId: (r
   inT.fill(1);
   const subtree = (row: number, visit: (i: number) => void) => {
     visit(row);
-    for (let i = row + 1; i < n && slot(layout.level, i) > slot(layout.level, row); i++) visit(i);
+    for (let i = row + 1; i < n && (layout.level[i] ?? 0) > (layout.level[row] ?? 0); i++) visit(i);
   };
   return { n, parent: layout.parentViewRow, id: (i) => (data[i] === undefined ? undefined : getRowId(data[i], i)), idx: built.idToIndex, order: full, inT, inK, subtree, server: layout };
 }
@@ -97,11 +96,11 @@ function ownStates(m: Model, rule: Rule, dec: Int8Array): Uint8Array {
   const own = new Int8Array(m.n).fill(-1);
   const chain: number[] = [];
   for (let start = 0; start < m.n; start++) {
-    for (let i = start; i >= 0 && slot(own, i) < 0; i = slot(m.parent, i)) chain.push(i);
+    for (let i = start; i >= 0 && (own[i] ?? 0) < 0; i = (m.parent[i] ?? -1)) chain.push(i);
     while (chain.length > 0) {
       const i = chain.pop()!;
-      const p = slot(m.parent, i);
-      own[i] = dec[i] ? (dec[i] === 1 ? 0 : 1) : p < 0 ? (rule.all ? 1 : 0) : dec[p] === 3 ? 0 : slot(own, p);
+      const p = (m.parent[i] ?? -1);
+      own[i] = dec[i] ? (dec[i] === 1 ? 0 : 1) : p < 0 ? (rule.all ? 1 : 0) : dec[p] === 3 ? 0 : (own[p] ?? 0);
     }
   }
   return own as unknown as Uint8Array;
@@ -121,13 +120,13 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
   for (const [id, kind] of rule.decisions) {
     if (m.idx.has(id)) continue;
     const held = rule.paths.get(id)?.map((ancestor) => m.idx.get(ancestor)).find((i) => i !== undefined);
-    if (held !== undefined) agg[held] = slot(agg, held) | (kind === 0 ? 2 : 1);
+    if (held !== undefined) agg[held] = (agg[held] ?? 0) | (kind === 0 ? 2 : 1);
     else if (kind !== 0 && m.server) remembered.push(id);
   }
   for (let k = m.order.length - 1; k >= 0; k--) {
-    const i = slot(m.order, k);
-    const p = slot(m.parent, i);
-    if (m.inK[i] && p >= 0) agg[p] = slot(agg, p) | slot(agg, i);
+    const i = (m.order[k] ?? 0);
+    const p = (m.parent[i] ?? -1);
+    if (m.inK[i] && p >= 0) agg[p] = (agg[p] ?? 0) | (agg[i] ?? 0);
   }
   const checked: number[] = [];
   const checkedIds: string[] = [];
@@ -147,7 +146,7 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
   }
   if (remembers && !m.server) for (let i = 0; i < m.n; i++) if (own[i] && !m.inK[i]) remembered.push(m.id(i)!);
   const mixed: number[] = [];
-  for (let v = 0; v < view.length; v++) if (agg[slot(view, v)] === 3) mixed.push(v);
+  for (let v = 0; v < view.length; v++) if (agg[(view[v] ?? -1)] === 3) mixed.push(v);
   return {
     ...rule,
     view,
@@ -168,8 +167,8 @@ function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Uint8Array, touch
   const paths = new Map<string, readonly string[]>();
   const exact = (i: number) => dec[i] === 3 && !touched[i] && desired[i] === 1;
   for (let i = 0; i < m.n; i++) {
-    const p = slot(m.parent, i);
-    const inherited = p < 0 ? (all ? 1 : 0) : exact(p) ? 0 : slot(desired, p);
+    const p = (m.parent[i] ?? -1);
+    const inherited = p < 0 ? (all ? 1 : 0) : exact(p) ? 0 : (desired[p] ?? 0);
     const id = m.id(i);
     if (id === undefined) {
       desired[i] = inherited;
@@ -179,7 +178,7 @@ function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Uint8Array, touch
     decisions.set(id, exact(i) ? 2 : (desired[i] as 0 | 1));
     if (m.server) {
       const ancestors: string[] = [];
-      for (let a = p; a >= 0; a = slot(m.parent, a)) {
+      for (let a = p; a >= 0; a = (m.parent[a] ?? -1)) {
         const ancestorId = m.id(a);
         if (ancestorId !== undefined) ancestors.push(ancestorId);
       }
@@ -210,7 +209,7 @@ function rowsOf(checks: TreeChecks | null, view: readonly number[], m: Model): C
   const inC = new Uint8Array(m.n);
   for (const i of checks.checked) inC[i] = 1;
   const rows: number[] = [];
-  for (let v = 0; v < view.length; v++) if (slot(view, v) >= 0 && inC[slot(view, v)]) rows.push(v);
+  for (let v = 0; v < view.length; v++) if ((view[v] ?? -1) >= 0 && inC[(view[v] ?? -1)]) rows.push(v);
   return CompactSelection.fromArray(rows);
 }
 
@@ -242,7 +241,7 @@ const setSubtree = (m: Model, desired: Uint8Array, touched: Uint8Array, row: num
     touched[i] = 1;
   });
 
-const keptRoots = (m: Model, inK: Uint8Array) => m.order.filter((i) => inK[i] && slot(m.parent, i) < 0);
+const keptRoots = (m: Model, inK: Uint8Array) => m.order.filter((i) => inK[i] && (m.parent[i] ?? -1) < 0);
 
 /** The click rule on the data row `row`: it and its descendants take `checked`; filter-hidden descendants stay unchecked. */
 function click(s: CheckSource, row: number, checked: boolean, reset = false): CheckPatch {
@@ -265,8 +264,8 @@ function range(s: CheckSource, from: number, to: number, checked: boolean, base:
     }
     for (let v = hi + 1; v < s.viewIndex.length; v++) {
       const row = dataIndexOf(s.viewIndex, v) ?? -1;
-      let a = row < 0 ? -1 : slot(m.parent, row);
-      while (a >= 0 && !inRange[a]) a = slot(m.parent, a);
+      let a = row < 0 ? -1 : (m.parent[row] ?? -1);
+      while (a >= 0 && !inRange[a]) a = (m.parent[a] ?? -1);
       if (a < 0) break;
       setSubtree(m, desired, touched, row, !checked);
     }
