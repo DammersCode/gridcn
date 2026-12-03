@@ -624,3 +624,23 @@ describe("checkSubtree writes in one store write", () => {
     unsubscribe();
   });
 });
+
+describe("checkSubtree controlled syncs", () => {
+  it("an echoed rowIds in a sync that adds a child keeps the rule, evaluated for the new view", () => {
+    const grid = make({ defaultData: undefined, data: seed(), defaultExpanded: EXPANDED });
+    grid.actions.setRowChecked("b", true);
+    const echo = { rowIds: deriveRowIds(grid.state()), columnIds: [] };
+    getInternalActions(grid.store)._syncProps({ ...grid.init, data: [...seed(), { id: "b2", parent: "b", name: "Bun" }], selection: echo } as never);
+    expect(grid.state().treeChecks?.checkedIds).toEqual(["b", "b1", "b2"]);
+    expect(grid.channel()).toEqual(["b", "b1", "b2"]);
+  });
+
+  it("a sync to sortMode=server drops the remembered tree checks at once", () => {
+    const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
+    grid.actions.setRowChecked("b", true);
+    grid.actions.setFilters(hide("Banana"));
+    expect(grid.state().treeChecks?.remembered).toEqual(["b1"]);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, sortMode: "server" });
+    expect(grid.state().treeChecks?.remembered ?? []).toEqual([]);
+  });
+});

@@ -541,7 +541,9 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
             memory.lastKnownSelection = resolved.selection;
             const treeState = { ...s, data: nextData, viewIndex: nextViewIndex, getRowId: nextGetRowId, selection: resolved.grid };
             const tree = treeChecksOf(treeState)?.fromIds(treeState, new Set(props.selection.rowIds ?? []));
-            if (tree !== undefined) selectionApply = tree ?? null;
+            const activeCell = resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : null;
+            // An exact echo keeps the rule that followView carried into this sync's view.
+            if (tree !== undefined) selectionApply = tree && tree.treeChecks !== s.treeChecks ? { ...tree, ...activeCell } : activeCell;
             else if (resolved.grid !== s.selection) {
               selectionApply = {
                 selection: resolved.grid,
@@ -584,10 +586,12 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
         const specChanged = nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
-        const frozen = specChanged ? freezeForSpec(s) : s;
+        // A checkSubtree rule follows the modes of this sync: a mode that stops remembering hidden rows drops their checks.
+        const modal = s.treeChecks ? { ...s, sortMode: nextSortMode, filterMode: nextFilterMode } : s;
+        const frozen = specChanged ? freezeForSpec(modal) : modal;
         const followed =
           unchanged && layoutApply === null
-            ? frozen === s ? {} : { treeChecks: frozen.treeChecks, selection: frozen.selection }
+            ? frozen === modal ? {} : { treeChecks: frozen.treeChecks, selection: frozen.selection }
             : followView(frozen, nextViewIndex, finalVisibleColumns, nextData, nextGetRowId, !foreignData);
         // Only the recompute slice is written here: the config slice (callbacks, enable* flags,
         // readOnly, keymap, …) is owned by _syncConfig, so a data/sort/filter sync never rewrites it.
