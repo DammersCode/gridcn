@@ -56,7 +56,7 @@ Building blocks:
 | Gesture | Code today | Under `checkSubtree` |
 | --- | --- | --- |
 | Marker click | `rows/marker-cell.tsx:138-143` (calls `setRowChecked`) | Click rule on the row. |
-| Space on a marker | `interaction/dispatch-grid-action.ts:312` (`setRowCheckedAt`) | Click rule. The current check reads the shown state, so Space on a mixed row checks it. |
+| `toggleRow` key (Ctrl+Shift+Space) | `interaction/dispatch-grid-action.ts:312` (`setRowCheckedAt`) | Click rule. The current check reads the shown state, so the key on a mixed row checks it. |
 | `setRowChecked(id)`, `setRowCheckedAt(row)` | `store/create-store.ts:1171-1185`; `setRowChecked` is a no-op under a closed parent (`:1176`) | Click rule. `setRowChecked` also works for a row under a closed parent, and for a loaded server row. |
 | Row number click and Shift+Space `selectRow` | `store/create-store.ts:1072-1098`; the key at `interaction/dispatch-grid-action.ts:292-297` | Plain click and the key: reset, then the click rule checks R (so a parent takes its subtree). Ctrl click (`additive`): the click rule toggles R. Shift click (`extendFromLast`): the range rule from the last highlighted row. |
 | Shift click or drag on markers `checkRowRange` | `store/create-store.ts:1099-1122`, `interaction/dispatch-grid-action.ts:129` | Range rule. |
@@ -398,8 +398,8 @@ Files the inspection did not check, and where each lands: `store/selection-state
 
 ### R13 Context menu checks (`data-grid-context-menu/selection-queries.ts`), overlays, `body.tsx`, row and marker hooks
 - **Now**: these read `selection.rows` for view rows (`data-grid-context-menu/selection-queries.ts:5`, `overlays.tsx:365`, `body.tsx:306`). The marker cell shows the channel and calls `setRowChecked` (`rows/marker-cell.tsx:136-143`). Space reads the channel for the current check (`interaction/dispatch-grid-action.ts:312`).
-- **New**: unchanged. They read the derived view channel, which holds the view rows of C. A mixed row is not in the channel, so Space checks it (§1 click rule). The marker cell additionally reads the mixed channel: Base UI `indeterminate`, which gives `aria-checked="mixed"`.
-- **Test**: a browser test, `rows/marker-cell-tree-checks.browser.test.tsx`: "a parent with one unchecked child shows aria-checked=mixed; Space on it checks the subtree", with axe.
+- **New**: unchanged. They read the derived view channel, which holds the view rows of C. A mixed row is not in the channel, so the `toggleRow` key (Ctrl+Shift+Space) checks it (§1 click rule). The marker cell additionally reads the mixed channel: Base UI `indeterminate`, which gives `aria-checked="mixed"`.
+- **Test**: a browser test, `rows/marker-cell-tree-checks.browser.test.tsx`: "a parent with one unchecked child shows aria-checked=mixed; a click on it checks the subtree", with axe, and "Ctrl+Shift+Space on a mixed row checks its subtree".
 - **Core**: ~50 B (marker).
 - **Breaking**: no.
 

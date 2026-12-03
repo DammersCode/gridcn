@@ -39,6 +39,7 @@ export function TaskTree() {
 - On a local tree, delete, duplicate, copy, cut, clear, export, `getSelectedRows()`, and `onSelectionChange` take every checked row, closed rows included. `onBeforeDeleteRows` gets the full list.
 - A check covers the rows that matched when you made it. If you check a parent under a filter, its hidden children stay unchecked.
 - Move stays off in a tree.
+- The grid reads `checkSubtree` once, when it mounts. To change it, remount the grid with a new `key`.
 
 ## Copies of a parent [#copies]
 
@@ -49,7 +50,8 @@ When duplicate copies a parent and its children in one action, `duplicateRow(row
 A server tree holds only the rows it loaded. With `checkSubtree`, `getSelectedRows()` returns mode `"tree"`. Read it with `parseTreeSelection`.
 
 - Copy and export take the loaded rows. While a checked row has unloaded descendants, the live region reads `labels.grid.checkedRowsUnloaded`.
-- Cut and clear change nothing while a checked row has unloaded descendants, and the grid warns once.
+- Cut and clear change nothing while a checked row has unloaded descendants, and the grid warns once. On a read-only grid, Ctrl+X then copies nothing either, so a cut never takes part of the checked rows.
+- The status bar stats show `≈` and read `labels.statusBar.approximateUnloaded`.
 - Delete and duplicate stay off, as on every server tree.
 
 A grid with `totalRowCount` and no server tree shows its rows flat, so it ignores `checkSubtree` with a warning.
