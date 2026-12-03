@@ -7,7 +7,7 @@ type: reference
 
 {/* Generated from research/parity-matrix.json by scripts/verify-parity.mjs. Do not edit. */}
 
-A grid feature can behave differently on a local array, on server pages and on scrolled server rows. The table below sets every feature against every data mode. A gap cell is a known gap, and the notes below the table describe it. A not verified cell has no test or docs file that covers the mode.
+A grid feature can behave differently on a local array, on server pages and on scrolled server rows. The table below sets every feature against every data mode. A gap cell is a known gap, and the notes below the table describe it.
 
 ## Data modes
 
@@ -22,7 +22,7 @@ A grid feature can behave differently on a local array, on server pages and on s
 
 ## Matrix
 
-<ParityLegend statuses={["supported","gap","n/a","unverified"]} />
+<ParityLegend statuses={["supported","gap","n/a"]} />
 
 <div className="max-w-full overflow-x-auto">
 {/* lint-ok: generated matrix */}
@@ -156,7 +156,7 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
-      <td className="text-center"><ParityCell status="unverified" note={"The scroll mode server tree runs the same check rule as pages mode. No test holds unloaded rows under checkSubtree yet."} /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
       <td className="text-center"><ParityCell status="supported" /></td>
@@ -784,10 +784,6 @@ On the server, `query.selection` counts the rows of a `DataGridSelectedRows` val
 ### Row count
 
 A development warning names `totalRowCount` above the loaded rows under a client sort or filter. It never fires when `sortMode` and `filterMode` are both server.
-
-### Tree subtree selection
-
-**Z**: Not verified: The scroll mode server tree runs the same check rule as pages mode. No test holds unloaded rows under checkSubtree yet.
 
 ### Pivot
 

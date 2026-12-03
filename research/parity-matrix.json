@@ -713,46 +713,55 @@
         "L": {
           "status": "supported",
           "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
             "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
           ]
         },
         "PC": {
           "status": "supported",
           "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
             "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
           ]
         },
         "PS": {
           "status": "supported",
           "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
             "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree-checks.test.tsx"
           ]
         },
         "Z": {
-          "status": "unverified",
-          "note": "The scroll mode server tree runs the same check rule as pages mode. No test holds unloaded rows under checkSubtree yet."
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx"
+          ]
         },
         "C": {
           "status": "supported",
           "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
             "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
           ]
         },
         "SS": {
           "status": "supported",
           "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
             "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
           ]
         },
         "FS": {
           "status": "supported",
           "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
             "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
           ]
         },
         "API": {
           "status": "supported",
           "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
             "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
           ]
         }
