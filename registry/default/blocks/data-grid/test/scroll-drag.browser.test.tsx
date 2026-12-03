@@ -13,6 +13,18 @@ import "@/app/global.css";
 const HEADER_HEIGHT = 36;
 const ROW_HEIGHT = 36;
 
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) await frame();
+};
+/** One macrotask turn without a timer, so key presses can still share a frame. */
+const macrotask = () =>
+  new Promise<void>((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => resolve();
+    channel.port2.postMessage(null);
+  });
+
 type Row = { id: string; name: string; email: string; age: number; score: number };
 
 function makeRows(count: number): Row[] {
@@ -101,10 +113,13 @@ describe("scroll-drag: realistic thumb-drag blank detector (baseline)", () => {
     // settle: rows must catch up within a couple of frames after the drag stops (scrollend path).
     await new Promise((r) => requestAnimationFrame(r));
     await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 200)); // isScrolling debounce (150ms) + scrollend commit
-    const finalScrollTop = grid.scrollTop; // re-read from the DOM — the loop var may have wrapped
-    const { start: settledStart, end: settledEnd } = expectedVisibleRowRange(finalScrollTop, clientHeight, 100_000);
-    expect(missingRows(settledStart, settledEnd)).toEqual([]);
+    // the isScrolling debounce (150ms) + scrollend commit land within a bounded number of frames; scrollTop is re-read from the DOM, the loop var may have wrapped
+    const missingAtScrollTop = () => {
+      const { start, end } = expectedVisibleRowRange(grid.scrollTop, clientHeight, 100_000);
+      return missingRows(start, end);
+    };
+    for (let polls = 0; polls < 40 && missingAtScrollTop().length > 0; polls++) await frame();
+    expect(missingAtScrollTop()).toEqual([]);
   });
 
   // GUARANTEE: every `scrollTop` write leaves a real, measurable window — the interval
@@ -197,10 +212,10 @@ describe("scroll-drag: keyboard repro — rapid Shift+ArrowDown past the window 
     for (let i = 0; i < times; i++) {
       await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
       // realistic key-repeat pacing: mostly small awaits, occasionally batched same-frame.
-      if (i % 5 === 0) await new Promise((r) => requestAnimationFrame(r));
-      else await new Promise((r) => setTimeout(r, 8));
+      if (i % 5 === 0) await frame();
+      else await macrotask();
     }
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(6);
   }
 
   // moveAndScroll derives its scroll target from getFocusCell (store.tsx), which reads the
@@ -283,8 +298,8 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
     const keyPresses = 30;
     for (let i = 0; i < keyPresses; i++) {
       await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
-      if (i % 5 === 0) await new Promise((r) => requestAnimationFrame(r));
-      else await new Promise((r) => setTimeout(r, 8));
+      if (i % 5 === 0) await frame();
+      else await macrotask();
 
       const count = countSelectionOverlayBoxes();
       perStepCounts.push(count);
@@ -293,7 +308,7 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
         maxBoxesStep = i;
       }
     }
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(6);
     const finalCount = countSelectionOverlayBoxes();
 
     console.log(`[multi-box probe] perStepCounts=${JSON.stringify(perStepCounts)} maxBoxes=${maxBoxes} maxBoxesStep=${maxBoxesStep} finalCount=${finalCount}`);
@@ -323,13 +338,13 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
     const perStepCounts: number[] = [];
     for (let i = 0; i < 30; i++) {
       await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
-      if (i % 5 === 0) await new Promise((r) => requestAnimationFrame(r));
-      else await new Promise((r) => setTimeout(r, 8));
+      if (i % 5 === 0) await frame();
+      else await macrotask();
       const count = countSelectionOverlayBoxes();
       perStepCounts.push(count);
       if (count > maxBoxes) maxBoxes = count;
     }
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(6);
 
     console.log(`[multi-box probe: rangeStack] perStepCounts=${JSON.stringify(perStepCounts)} maxBoxes=${maxBoxes}`);
     if (maxBoxes > 2) console.log(`[multi-box probe: rangeStack] CAUGHT: ${maxBoxes} boxes for 2 legitimate ranges`);
@@ -349,7 +364,7 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
     let maxBoxes = 0;
     for (let i = 0; i < 10; i++) {
       await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
-      await new Promise((r) => setTimeout(r, 8));
+      await macrotask();
       perStepCounts.push(countSelectionOverlayBoxes());
     }
     // shift+click extends to a cell further down, still visible in the current viewport.
@@ -358,11 +373,11 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
     perStepCounts.push(countSelectionOverlayBoxes());
     for (let i = 0; i < 10; i++) {
       await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
-      await new Promise((r) => setTimeout(r, 8));
+      await macrotask();
       perStepCounts.push(countSelectionOverlayBoxes());
     }
     for (const count of perStepCounts) if (count > maxBoxes) maxBoxes = count;
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(6);
 
     console.log(`[multi-box probe: mixed shift-click+arrow] perStepCounts=${JSON.stringify(perStepCounts)} maxBoxes=${maxBoxes}`);
     if (maxBoxes > 1) console.log(`[multi-box probe: mixed shift-click+arrow] CAUGHT: ${maxBoxes} boxes for 1 range`);
@@ -381,20 +396,19 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
     await userEvent.click(cells[2 * stride]!); // anchor: row 2
 
     grid.scrollTop = 500 * ROW_HEIGHT; // scroll far away — anchor (row 2) now off-window above
-    await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 50));
+    await frames(4);
 
     const perStepCounts: number[] = [];
     let maxBoxes = 0;
     for (let i = 0; i < 15; i++) {
       await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
-      if (i % 5 === 0) await new Promise((r) => requestAnimationFrame(r));
-      else await new Promise((r) => setTimeout(r, 8));
+      if (i % 5 === 0) await frame();
+      else await macrotask();
       const count = countSelectionOverlayBoxes();
       perStepCounts.push(count);
       if (count > maxBoxes) maxBoxes = count;
     }
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(6);
 
     console.log(`[multi-box probe: anchor off-window] perStepCounts=${JSON.stringify(perStepCounts)} maxBoxes=${maxBoxes}`);
     if (maxBoxes > 1) console.log(`[multi-box probe: anchor off-window] CAUGHT: ${maxBoxes} boxes for 1 range`);
@@ -609,14 +623,12 @@ describe("scroll-drag: idle DOM row count returns to baseline after settle", () 
     // on. Wait 2 rAFs + the debounce, then poll in TAB time (a fixed budget, not a wall deadline: a
     // starved tab stretches tab time far past its wall-clock equivalent on a contended runner). A
     // real regression (stuck at fling size forever) burns the whole budget and still fails.
-    await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 200));
-    const maxPolls = 200; // 200 x 50ms = 10s of tab time, ~65x the settle's 150ms requirement
+    await frames(2);
+    const maxPolls = 200; // 200 x 3 frames = ~10s of tab time, ~65x the settle's 150ms requirement
     let settledCount = countRenderedRows();
     let polls = 0;
     while (settledCount > baselineRows && polls < maxPolls) {
-      await new Promise((r) => setTimeout(r, 50));
+      await frames(3);
       settledCount = countRenderedRows();
       polls++;
     }

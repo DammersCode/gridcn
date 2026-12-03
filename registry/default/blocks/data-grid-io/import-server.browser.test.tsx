@@ -99,8 +99,9 @@ describe("import into a scroll-mode grid", () => {
 
     await userEvent.click(page.getByRole("button", { name: "Import" }));
     await expect.element(page.getByText("Import file")).toBeInTheDocument();
+    const callsBeforeRelease = fetchRows.mock.calls.length;
     release();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(fetchRows.mock.calls.length).toBeGreaterThan(callsBeforeRelease));
     await expect.element(page.getByText("Import file")).toBeInTheDocument();
   });
 });

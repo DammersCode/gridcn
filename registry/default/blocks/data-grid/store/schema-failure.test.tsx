@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
@@ -188,8 +188,7 @@ describe("an async Standard Schema on a direct write", () => {
     act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
     act(() => m.state().actions.commitCellEdit("Y"));
     await flush();
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    expect(onGateAborted).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(onGateAborted).toHaveBeenCalledTimes(2));
     expect(onGateAborted).toHaveBeenCalledWith({ gate: "validate", reason: "timeout" });
     await act(async () => { schema.answers[0]!({ value: "X" }); schema.answers[1]!({ value: "Y" }); });
     expect((m.state().data[1] as Row).name).toBe("B");

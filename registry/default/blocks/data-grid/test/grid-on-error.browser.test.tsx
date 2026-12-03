@@ -160,7 +160,9 @@ describe("UI add-on failures reach the grid's onError", () => {
 });
 
 describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+  const frames = async (count = 10) => {
+    for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
   function ExportGrid({ boom, onError, own, button = true }: { boom: boolean; onError?: (event: GridErrorEvent) => void; own?: (error: unknown) => void; button?: boolean }) {
     return (
       <DataGridProvider data={rows} columns={boom ? boomColumns : columns} cellTypes={{ ...cellTypes, boom: boomType }} getRowId={(r) => r.id} onError={onError}>
@@ -190,7 +192,7 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     const first = (onError.mock.calls[0]![0] as GridErrorEvent).retry!;
     await view.rerender(<ExportGrid boom={false} onError={onError} />);
     first();
-    await settle();
+    await frames();
     expect(onError).toHaveBeenCalledTimes(1);
     await view.rerender(<ExportGrid boom onError={onError} />);
     await userEvent.click(page.getByRole("button", { name: "Export" }));
@@ -198,7 +200,7 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     const second = (onError.mock.calls[1]![0] as GridErrorEvent).retry!;
     await view.rerender(<ExportGrid boom onError={onError} button={false} />);
     second();
-    await settle();
+    await frames();
     expect(onError).toHaveBeenCalledTimes(2);
   });
 
@@ -220,7 +222,7 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     await userEvent.click(page.getByRole("button", { name: "Export" }));
     await vi.waitFor(() => expect(output).toHaveBeenCalledTimes(1));
     retry();
-    await settle();
+    await frames();
     expect(output).toHaveBeenCalledTimes(1);
   });
 
@@ -236,7 +238,7 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
       </DataGridProvider>,
     );
     await userEvent.click(page.getByRole("button", { name: "Print" }));
-    await settle();
+    await frames();
     expect(onError).not.toHaveBeenCalled();
   });
 
@@ -285,7 +287,7 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     confirm.click();
     store.setState({ readOnly: true });
     await expect.element(page.getByText("Import is not available: this grid is read-only.").first()).toBeInTheDocument();
-    await settle();
+    await frames();
     expect(onError).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { StrictMode, startTransition, useLayoutEffect, useState } from "react";
 import { DataGrid } from "../data-grid";
@@ -15,7 +15,9 @@ const columns = [
 ] as const;
 const ROWS = 300;
 const makeRows = (): Row[] => Array.from({ length: ROWS }, (_, i) => ({ id: `r${i}`, a: 0, b: 0, c: 0 }));
-const settle = (ms = 50) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const frames = async (count = 3) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
@@ -83,7 +85,8 @@ describe("controlled data in a full DataGrid under StrictMode", () => {
     for (const transition of [false, true]) {
       it(`keeps patch 2 of row ${rowId} when write 2 lands after a commit and before the sync (transition=${transition})`, async () => {
         const probe = mount(transition);
-        await settle();
+        await vi.waitFor(() => expect(probe.store && host.querySelectorAll('[role="row"]').length > 1).toBeTruthy());
+        await frames();
         const rendered = host.querySelectorAll('[role="row"]').length;
         expect(rendered).toBeGreaterThan(1);
         expect(rendered).toBeLessThan(ROWS / 2);
@@ -93,7 +96,8 @@ describe("controlled data in a full DataGrid under StrictMode", () => {
           else if (step === 2 && rowOf(probe.data, rowId)?.b === 2) { step = 3; queueMicrotask(() => write(store, rowId, "c", 3)); }
         };
         write(probe.store!, rowId, "a", 1);
-        await settle(300);
+        await vi.waitFor(() => expect(step).toBe(3));
+        await frames(6);
         expect({ step, consumer: rowOf(probe.data, rowId), grid: rowOf(probe.store!.getState().data, rowId) }).toMatchObject({
           step: 3,
           consumer: { a: 1, b: 2, c: 3 },

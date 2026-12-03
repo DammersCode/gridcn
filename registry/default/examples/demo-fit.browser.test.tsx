@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import CellErrorsDemo from "@/registry/default/examples/data-grid-cell-errors-demo";
 import ConditionalStylingDemo from "@/registry/default/examples/data-grid-conditional-styling-demo";
@@ -84,7 +84,8 @@ describe("demo columns fit their preview container", () => {
   for (const [name, el] of DEMOS) {
     it(`${name} demo has no horizontal overflow`, async () => {
       await render(el);
-      await new Promise((r) => setTimeout(r, 400));
+      await vi.waitFor(() => expect(document.querySelector('[role="grid"] [role="columnheader"]')).not.toBeNull(), { timeout: 5_000 });
+      for (let i = 0; i < 20; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
       const grid = document.querySelector('[role="grid"]') as HTMLElement | null;
       expect(grid).not.toBeNull();
       expect(grid!.scrollWidth).toBeLessThanOrEqual(Math.ceil(grid!.getBoundingClientRect().width) + 1);

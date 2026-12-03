@@ -23,7 +23,9 @@ describe("a server tree mount", () => {
     const server = fakeTreeServer(treeRowsOf(3), { hold: () => true });
     const view = render(<Grid server={server} treeColumn="name" mode={mode} />);
     await waitFor(() => expect(server.parked.length).toBeGreaterThan(0));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(async () => {
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
     act(() => server.release());
     await waitFor(() => expect(view.getAllByRole("row").length).toBeGreaterThan(2));
     expect(warn.mock.calls.filter(([message]) => String(message).includes("data array identity"))).toEqual([]);

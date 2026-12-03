@@ -12,7 +12,13 @@ import {
 import { useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DataGridUrlState, useDataGridUrlState, type UseDataGridUrlStateOptions, type UseDataGridUrlStateResult } from "./data-grid-url-state";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const useThrottleClock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+const flushThrottle = () => act(() => vi.advanceTimersByTimeAsync(700));
 
 type Row = { id: string; name: string; age: number };
 
@@ -465,6 +471,7 @@ describe("DataGridUrlState state -> URL write", () => {
 
 describe("DataGridUrlState back and forward", () => {
   async function mountAndNavigate(enableNavigationSync: boolean | undefined) {
+    useThrottleClock();
     const probe: { sort: unknown; filter: unknown; search: string }[] = [];
     render(
       <NuqsTestingAdapter searchParams="?sort=name%3Aasc" hasMemory>
@@ -474,9 +481,7 @@ describe("DataGridUrlState back and forward", () => {
         </DataGridProvider>
       </NuqsTestingAdapter>,
     );
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
+    await flushThrottle();
     expect(probe.at(-1)!.sort).toEqual([{ columnId: "name", direction: "asc" }]);
     window.history.replaceState({}, "", "/?sort=age%3Adesc&q=bo");
     await act(async () => {
@@ -493,6 +498,7 @@ describe("DataGridUrlState back and forward", () => {
   });
 
   it("sends one sort change to a server-sorted grid on popstate", async () => {
+    useThrottleClock();
     const onSortChange = vi.fn();
     render(
       <NuqsTestingAdapter searchParams="?sort=name%3Aasc" hasMemory>
@@ -501,9 +507,7 @@ describe("DataGridUrlState back and forward", () => {
         </DataGridProvider>
       </NuqsTestingAdapter>,
     );
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
+    await flushThrottle();
     onSortChange.mockClear();
     window.history.replaceState({}, "", "/?sort=age%3Adesc");
     await act(async () => {
@@ -515,6 +519,7 @@ describe("DataGridUrlState back and forward", () => {
   });
 
   it("ignores a popstate that leaves the query unchanged, such as a hash-only navigation", async () => {
+    useThrottleClock();
     const probe: { sort: unknown }[] = [];
     let actions: ReturnType<typeof useDataGridActions> | undefined;
     render(
@@ -526,9 +531,7 @@ describe("DataGridUrlState back and forward", () => {
         </DataGridProvider>
       </NuqsTestingAdapter>,
     );
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
+    await flushThrottle();
     window.history.replaceState({}, "", "/?sort=age%3Adesc");
     await act(async () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
@@ -551,6 +554,7 @@ describe("DataGridUrlState back and forward", () => {
 
 describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
   it("re-applies externally changed URL params to the store", async () => {
+    useThrottleClock();
     let urlState: UseDataGridUrlStateResult | undefined;
     const probe: { sort: unknown; filter: unknown; search: string }[] = [];
     const tree = (searchParams: string) => (
@@ -570,15 +574,13 @@ describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
     expect(latest().sort).toEqual([{ columnId: "name", direction: "asc" }]);
 
     // let nuqs's throttle queue flush the mount write so no stale entry stomps the external change below
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
+    await flushThrottle();
 
     // an external URL change (back/forward, a framework setSearchParams) arrives as new params —
     // after mount the store does NOT re-read the URL on its own
     await act(async () => {
       utils.rerender(tree("?filter=age%3Agt%3A30"));
-      await new Promise((r) => setTimeout(r, 700));
+      await vi.advanceTimersByTimeAsync(700);
     });
     expect(latest().filter).toEqual([]);
 
@@ -591,6 +593,7 @@ describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
   });
 
   it("applyFromUrl clears sort/filter/join/search whose param is gone from the URL", async () => {
+    useThrottleClock();
     let urlState: UseDataGridUrlStateResult | undefined;
     const probe: { sort: unknown; filter: unknown; search: string }[] = [];
     const tree = (searchParams: string) => (
@@ -609,7 +612,7 @@ describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
 
     await act(async () => {
       utils.rerender(tree(""));
-      await new Promise((r) => setTimeout(r, 700));
+      await vi.advanceTimersByTimeAsync(700);
     });
 
     await act(async () => {
