@@ -9,7 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
-- Changed the error of the default row id: it names the data index of the row and the keys of the row, never its values, so a missing `id` in 10,000 rows is easy to find.
+- Changed the error of the default row id: it names the data index of the row and the first 20 keys of the row (never its values), so a missing `id` in 10,000 rows is easy to find. The row count check in `body.tsx` now starts with "Internal check failed (a gridcn bug):".
 
 - The `select` editor loads on the first edit of a `select` cell, in a chunk of its own, so the first load of the grid no longer carries the select popup. A failed load ends that edit and goes to `reportError`, and the next edit loads the chunk again.
 - Fixed the `multiSelect` editor reordering a stored list: a check sorted the whole list into choice order and dropped repeated values, so a check and an uncheck of the same choice wrote a changed list. The editor now adds the checked value at its choice position and leaves the other values as they are.

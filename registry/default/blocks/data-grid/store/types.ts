@@ -566,7 +566,8 @@ export type AnyCellType = CellType<any, any, any>; // eslint-disable-line @types
 export function defaultGetRowId(row: unknown, index?: number): string {
   const id = (row as { id?: unknown } | null | undefined)?.id;
   if (typeof id === "string" || typeof id === "number") return String(id);
-  const keys = row !== null && typeof row === "object" ? Object.keys(row).join(", ") : typeof row;
+  const names = row !== null && typeof row === "object" ? Object.keys(row) : [typeof row];
+  const keys = names.slice(0, 20).join(", ") + (names.length > 20 ? ` and ${names.length - 20} more` : "");
   throw new Error(`[data-grid] row at data index ${index ?? "?"} has no string or number \`id\` field (keys: ${keys}). Pass \`getRowId\` to identify rows.`);
 }
 
