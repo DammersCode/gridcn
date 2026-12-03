@@ -475,3 +475,38 @@ describe("checkSubtree keys", () => {
     expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2"]);
   });
 });
+
+describe("checkSubtree derived channel sweep", () => {
+  type Grid = ReturnType<typeof make>;
+  const gestures: [string, (grid: Grid) => unknown][] = [
+    ["a marker click", (g) => g.actions.setRowChecked("b", true)],
+    ["setRowCheckedAt", (g) => g.actions.setRowCheckedAt(0, true)],
+    ["a row number click", (g) => g.actions.selectRow(1)],
+    ["a Ctrl row number click", (g) => g.actions.selectRow(1, { additive: true })],
+    ["a Shift row number click", (g) => g.actions.selectRow(2, { extendFromLast: true })],
+    ["a marker range", (g) => g.actions.checkRowRange(2)],
+    ["the header box", (g) => g.actions.setAllRowsChecked(true)],
+    ["the header box uncheck", (g) => g.actions.setAllRowsChecked(false)],
+    ["selectAllMatching", (g) => g.actions.selectAllMatching()],
+    ["Escape", (g) => getInternalActions(g.store)._cancelSelection()],
+    ["clearSelection", (g) => g.actions.clearSelection()],
+    ["setSelection(null)", (g) => g.actions.setSelection(null)],
+    ["setSelection(value)", (g) => g.actions.setSelection({ rowIds: ["a1"], columnIds: [] } as never)],
+    ["Ctrl+A", (g) => g.actions.selectAll()],
+    ["a row delete", (g) => g.actions.deleteRows(["c"])],
+    ["a filter change", (g) => g.actions.setFilters(hide("Beta"))],
+    ["a sort change", (g) => g.actions.setSorts([{ columnId: "name", direction: "desc" }])],
+    ["a collapse", (g) => g.actions.toggleGroup("a")],
+    ["a page change", (g) => g.actions.setPage(2)],
+  ];
+
+  it.each(gestures)("the derived channel equals the view rows of C after %s", (_, gesture) => {
+    const grid = make({ defaultExpanded: EXPANDED, defaultPageSize: 2, checkedRowsLifetime: "across-filters" });
+    grid.actions.setRowChecked("a", true);
+    grid.actions.setRowChecked("a2", false);
+    gesture(grid);
+    const s = grid.state();
+    const inC = new Set(s.treeChecks?.checked ?? []);
+    expect(s.selection.rows.toArray()).toEqual(s.viewIndex.flatMap((dataRow, viewRow) => (inC.has(dataRow) ? [viewRow] : [])));
+  });
+});
