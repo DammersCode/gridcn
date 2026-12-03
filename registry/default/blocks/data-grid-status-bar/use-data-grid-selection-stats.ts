@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  CompactSelection,
   getCellValue,
   useDataGridCellTypes,
   useDataGridSelection,
@@ -24,8 +25,9 @@ export const SELECTION_STATS_SETTLE_MS = 150;
  * `approximate`. See {@link computeSelectionStats} for the field semantics.
  */
 export function useDataGridSelectionStats(): SelectionStats {
-  const selection = useDataGridSelection();
-  const viewIndex = useDataGridViewIndex();
+  const shownSelection = useDataGridSelection();
+  const shownViewIndex = useDataGridViewIndex();
+  const checked = useDataGridSelector((s) => s.treeChecks?.checked);
   const visibleColumns = useDataGridVisibleColumns();
   const cellTypes = useDataGridCellTypes();
   const data = useDataGridSelector((s) => s.data);
@@ -33,6 +35,10 @@ export function useDataGridSelectionStats(): SelectionStats {
   const [stats, setStats] = useState(EMPTY_SELECTION_STATS);
 
   useEffect(() => {
+    // Under checkSubtree the checked part walks the checked rows in tree order, collapsed rows included.
+    const tree = checked?.length && !shownSelection.current;
+    const selection = tree ? { ...shownSelection, rows: CompactSelection.fromSingleSelection([0, checked.length]) } : shownSelection;
+    const viewIndex = tree ? checked : shownViewIndex;
     const columns = visibleColumns as readonly AnyColumnDef[];
     const rects = selectionRects(selection, viewIndex.length, columns.length);
     let area = 0;
@@ -71,7 +77,7 @@ export function useDataGridSelectionStats(): SelectionStats {
     }
     const timer = window.setTimeout(compute, SELECTION_STATS_SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [selection, viewIndex, visibleColumns, cellTypes, data, groupLayout]);
+  }, [shownSelection, shownViewIndex, checked, visibleColumns, cellTypes, data, groupLayout]);
 
   return stats;
 }
