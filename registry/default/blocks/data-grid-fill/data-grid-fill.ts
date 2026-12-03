@@ -7,6 +7,8 @@ declare module "../data-grid/types" {
   interface GridActions {
     fillDown: true;
     fillRight: true;
+    fillSeriesDown: true;
+    fillSeriesRight: true;
   }
 }
 
@@ -15,5 +17,7 @@ declare module "../data-grid/keyboard/global-shortcuts" {
   interface DataGridGlobalShortcutActions {
     fillDown: boolean;
     fillRight: boolean;
+    fillSeriesDown: boolean;
+    fillSeriesRight: boolean;
   }
 }

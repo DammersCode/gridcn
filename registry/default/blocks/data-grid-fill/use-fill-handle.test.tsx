@@ -563,6 +563,19 @@ describe("useFillHandle staleness guard — async fill held against a real store
     });
   });
 
+  it("a series fill reads the first two rows as its seed, and a plain fill reads one", () => {
+    const sources: number[] = [];
+    const plainColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(plainColumns), ({ source, cells }) => (sources.push(source.height), cells));
+    act(() => result.current.actions.extendToAt({ col: 1, row: 3 }));
+    act(() => result.current.fill.fillDown(true));
+    act(() => result.current.fill.fillDown());
+    expect(sources).toEqual([2, 1]);
+  });
+
   it("a synchronous throw of processFill cancels the fill like a rejection, reports once, and the next fill works", () => {
     const onDataChange = vi.fn();
     const reportError = vi.fn();
