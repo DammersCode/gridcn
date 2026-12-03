@@ -6,7 +6,7 @@ type: reference
 aliases: ["2.2 breaking changes", "renamed in 2.2", "removed in 2.2"]
 ---
 
-Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1) lists the changes from 2.0 to 2.1. [2.2 breaking changes: data and errors](/docs/support-upgrades/breaking-changes-2-2-data) lists the changes to imports, async schemas, saves, and errors in your code. This page also lists the changes to cell text, paste, and CSV.
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [Data and errors](/docs/support-upgrades/breaking-changes-2-2-data) lists the changes to imports, saves, and errors.
 
 
 ## Plugin SDK [#plugin-sdk]
@@ -82,7 +82,7 @@ An event belongs to the outer grid only in two cases. Its nearest grid root must
 | <span id="popover-tab-wrap" /><kbd>Tab</kbd> on the last control of the `date` popover, or of the lookup popover with Retry | The editor closes | The focus goes to the first control | Press <kbd>Escape</kbd> to close the editor. |
 | <span id="cell-control-keys" />Keys for a `renderCell` control | An input keeps Escape, and Escape on a button clears the selection. Tab follows the order of the browser and skips a `tabIndex={-1}` control. Enter and F2 do nothing on a cell that cannot be edited. | Enter or F2 on such a cell moves the focus to its first control. On the tree cell of a parent row and on the detail toggle cell, Enter opens or closes the row instead. Escape returns the focus to the cell and keeps the selection. Tab and Shift+Tab move among the controls of the cell, also `tabIndex={-1}` ones, and skip a control that cannot take the focus. | To keep Escape or Tab in the control, call `event.preventDefault()` in its `onKeyDown`. Escape on a button then clears the selection, as in 2.1. To leave Tab to the order of the browser, call `event.stopPropagation()` for Tab. To turn off Enter or F2, unbind the key from `edit` in `keymap`. The key then starts no edit, and Enter on the detail toggle cell does nothing. |
 | <span id="command-when-falls-through" />A `commands` entry whose `when` returns `false` | The key does nothing, and the browser runs its own action | Outside an edit, the key runs the built-in action of the same name. In the grid, it also reaches the next action bound to it. The browser gets it only without one. On a `readOnly` grid, the fill and history keys stay with the grid. | To keep a key from the built-in, return `true` from `when` and do nothing in `run`. |
-| <span id="new-default-keys" />Shift+F10, Shift+Alt+Left, Right, Home and End, and Mod+Shift+Alt+PageDown | No default action. `onCellKeyDown` saw the bare key, and a plugin `keymap` could bind it. | `openCellMenu`, `moveColumnTowardStart`, `moveColumnTowardEnd`, `widenColumn`, `narrowColumn`, and `addSort` are default keys. `onCellKeyDown` sees the action. A Ctrl+Alt binding does not fire while AltGr is held. | Move such a plugin binding to another key. A plugin binding on one of these keys is dropped, and development warns once. To free a key, set its action to `[]` in `keymap`. |
+| <span id="new-default-keys" />Shift+F10 and the new Shift+Alt keys | `onCellKeyDown` got the bare key | `onCellKeyDown` gets `openCellMenu`, `addSort`, or a column action | A plugin `keymap` that binds these keys loses them, and development warns. |
 
 ## Column widths and builds [#column-widths]
 
