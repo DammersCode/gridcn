@@ -20,7 +20,7 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 ## Core [#core]
 
-A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 618 KiB, or 215 KiB gzip (1 KiB is 1,024 bytes). The size counts the entry chunk and its shared chunk, and leaves out the date picker chunk and the `select` editor chunk. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
+A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 618 KiB, or 215 KiB gzip (1 KiB is 1,024 bytes). The size counts the entry chunk and its shared chunk, and leaves out the date picker chunk and the `select` editor chunk. The first-load budget check (`verify-feature-closure.mjs`) uses another method and reads 149,907 bytes gzip. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
 
 | Share | Minified size (KiB) |
 | --- | --- |
