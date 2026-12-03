@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DEFAULT_LABELS as GRID_LABELS, useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, GRID_ROLE_SELECTOR, isComposingKey, mergeLabelLayers, reportCallbackError, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, type DateTimeLabels, type DateTimeOptions } from "./date-time-model";
-import { dayParts, pad } from "./zoned-time";
+import { boundsOf, DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, zoneOf, type DateTimeLabels, type DateTimeOptions } from "./date-time-model";
+import { dayParts, pad, wallPartsOf } from "./zoned-time";
 
 type CalendarComponent = (typeof import("./date-time-calendar"))["default"];
 let loadedCalendar: CalendarComponent | null = null;
@@ -40,6 +40,14 @@ function useCalendar(): CalendarComponent | null | false {
 }
 
 const LEADING_DAY = /^\s*(\d{4}-\d{2}-\d{2})([\s\S]*)$/;
+
+/** The local-midnight `Date` of the wall day of an instant in the column zone. */
+function wallDay(instantMs: number, options: DateTimeOptions | undefined): Date {
+  const { year, month, day } = wallPartsOf(instantMs, zoneOf(options));
+  const local = new Date(0, 0, 1);
+  local.setFullYear(year, month - 1, day);
+  return local;
+}
 
 /** The local-midnight `Date` of the draft's leading day for the calendar; `undefined` without one. */
 function calendarDay(draft: string): Date | undefined {
@@ -184,6 +192,11 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   };
 
   const selected = calendarDay(text);
+  const bounds = boundsOf(options);
+  const disabled = [
+    ...(bounds.min === null ? [] : [{ before: wallDay(bounds.min, options) }]),
+    ...(bounds.max === null ? [] : [{ after: wallDay(bounds.max, options) }]),
+  ];
   const Calendar = useCalendar();
 
   return (
@@ -249,6 +262,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
             labels={gridLabels}
             mode="single"
             selected={selected}
+            disabled={disabled}
             {...(selected ? { defaultMonth: selected } : {})}
             onSelect={(date) => {
               if (!date || pending) return;

@@ -139,6 +139,19 @@ describe("dateTime editor", () => {
     await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-11-15T13:30:00.000Z");
   });
 
+  it("disables the calendar days outside min and max", async () => {
+    const bounded = [{ ...columns[0], options: { timeZone: "Europe/Berlin", min: "2026-11-10", max: "2026-11-20" } }] as unknown as typeof columns;
+    await render(<DataGrid defaultData={[{ id: "r0", at: "2026-11-15T13:30:00.000Z" }]} columns={bounded} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r) => r.id} />);
+    await userEvent.click(cellOf());
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => editor()?.querySelector("[data-slot='calendar']")).not.toBeNull();
+    const day = (iso: string) => editor()!.querySelector<HTMLButtonElement>(`[data-day="${iso}"] button`)!;
+    expect(day("2026-11-09").disabled).toBe(true);
+    expect(day("2026-11-21").disabled).toBe(true);
+    expect(day("2026-11-10").disabled).toBe(false);
+    expect(day("2026-11-20").disabled).toBe(false);
+  });
+
   it("moves the focus from the input into the calendar with Tab and keeps the edit open", async () => {
     const changes: (readonly Row[])[] = [];
     await startEdit("2026-11-27T13:30:00.000Z", (rows) => changes.push(rows));

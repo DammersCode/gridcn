@@ -12,8 +12,9 @@ export type DateTimeOptions = {
   timeZone?: string | undefined;
   /** Default `{ dateStyle: "medium", timeStyle: "short" }`; `timeZone` is always the column's. Pass a new object to change it. */
   displayFormat?: Intl.DateTimeFormatOptions | undefined;
-  /** The earliest text the cell accepts, read as typed text is (zone-less text is wall time in `timeZone`); `max`, the last, has the same form; a date alone as `max` keeps that whole day. Typed, pasted, filled, and imported text outside them is refused. A bound that does not read is ignored. */
+  /** The earliest text the cell accepts, read as typed text is: zone-less text is wall time in `timeZone`. Typed, pasted, filled, and imported text before it is refused, and the editor calendar disables earlier days. A bound that does not read is ignored. Read once per options object. */
   min?: string | undefined;
+  /** The last text the cell accepts, in the same form as `min`; a date alone keeps that whole day. */
   max?: string | undefined;
   /** Language of `displayFormat`. Default: the grid `locale`, which defaults to `"en-US"`. */
   locale?: string | undefined;
@@ -104,7 +105,7 @@ export function wallText(value: unknown, options: DateTimeOptions | undefined): 
   return `${dayOfWall(wall)} ${pad(wall.hour)}:${pad(wall.minute)}${seconds}${fraction}`;
 }
 
-function boundMs(bound: string | undefined, options: DateTimeOptions | undefined, isMax = false): number | null {
+function boundMs(bound: string | undefined, options: DateTimeOptions | undefined, isMax: boolean): number | null {
   if (bound === undefined) return null;
   try {
     const read = readDateTimeText(bound.trim());
@@ -118,6 +119,19 @@ function boundMs(bound: string | undefined, options: DateTimeOptions | undefined
   } catch {
     return null;
   }
+}
+
+const boundsCache = new WeakMap<DateTimeOptions, { min: number | null; max: number | null }>();
+
+/** The instants of `min` and `max`, `null` for one that is unset or does not read; read once per options object. */
+export function boundsOf(options: DateTimeOptions | undefined): { min: number | null; max: number | null } {
+  if (options === undefined) return { min: null, max: null };
+  let bounds = boundsCache.get(options);
+  if (bounds === undefined) {
+    bounds = { min: boundMs(options.min, options, false), max: boundMs(options.max, options, true) };
+    boundsCache.set(options, bounds);
+  }
+  return bounds;
 }
 
 /** Parses typed, pasted, filled, and imported text to the canonical instant, a `Date` under `valueType: "date"`: zone-less text is wall time in the column zone, a date alone is the start of that day there. A wall time that occurs twice is the earlier instant, or the side with the offset of `prefer`. */
@@ -136,7 +150,8 @@ export function parseDateTime(text: string, options: DateTimeOptions | undefined
   }
   const canonical = canonicalInstant(ms);
   if (canonical === null) throw new UnparseableTextError("outside the years 0000 to 9999");
-  if (ms < (boundMs(options?.min, options) ?? -Infinity) || ms > (boundMs(options?.max, options, true) ?? Infinity)) throw new UnparseableTextError("outside min and max");
+  const { min, max } = boundsOf(options);
+  if (ms < (min ?? -Infinity) || ms > (max ?? Infinity)) throw new UnparseableTextError("outside min and max");
   return options?.valueType === "date" ? new Date(ms) : canonical;
 }
 
