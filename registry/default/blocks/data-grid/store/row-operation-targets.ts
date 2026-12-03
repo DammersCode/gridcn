@@ -10,8 +10,11 @@ export type RowOperationTargets =
   | {
       /** View rows; under `checkSubtree` only the shown part of the checked rows, so pass `rowIds` to `deleteRows` or `duplicateRows`. */
       rows: number[];
-      /** The ids the action takes: under `checkSubtree` every checked row in tree order, collapsed rows included; else the ids of `rows`. */
-      rowIds: readonly string[];
+      /**
+       * The ids the action takes: under `checkSubtree` every checked row in tree order, collapsed rows included; else the ids of the loaded
+       * rows of `rows`. Present only when the source passes `treeChecks`, or `data`, `viewIndex`, and `getRowId`; without it, act on `rows`.
+       */
+      rowIds?: readonly string[] | undefined;
       reason?: undefined;
     }
   | { rows: []; rowIds: readonly []; reason: Extract<RowActionSkipReason, "all-matching" | "hidden-rows-only"> };
@@ -26,9 +29,11 @@ export function rowOperationTargets(s: TargetSource, fallbackRow: number | null 
   if (checks ? checks.remembered.length > 0 && keepsCheckedRows(s) : onlyHiddenRowsChecked(s)) return { rows: [], rowIds: [], reason: s.allMatching ? "all-matching" : "hidden-rows-only" };
   const selected = getSelectedViewRows(s.selection, { checkedRowsOnly: keepsCheckedRows(s) });
   const rows = selected.length > 0 ? selected : fallbackRow == null ? [] : [fallbackRow];
-  const rowIds = s.data && s.viewIndex && s.getRowId ? rows.flatMap((row) => {
-    const dataRow = dataIndexOf(s.viewIndex!, row);
-    return dataRow === undefined || s.data![dataRow] === undefined ? [] : [s.getRowId!(s.data![dataRow], dataRow)];
-  }) : [];
+  const { data, viewIndex, getRowId } = s;
+  if (!data || !viewIndex || !getRowId) return { rows };
+  const rowIds = rows.flatMap((row) => {
+    const dataRow = dataIndexOf(viewIndex, row);
+    return dataRow === undefined || data[dataRow] === undefined ? [] : [getRowId(data[dataRow], dataRow)];
+  });
   return { rows, rowIds };
 }

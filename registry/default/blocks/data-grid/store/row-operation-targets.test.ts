@@ -8,13 +8,13 @@ const base = { checkedRowsLifetime: "across-filters" as const, hiddenCheckedRowI
 
 describe("rowOperationTargets", () => {
   it("falls back to the given row without a selection", () => {
-    expect(rowOperationTargets({ ...base, selection: emptySelection() }, 4)).toEqual({ rows: [4], rowIds: [] });
-    expect(rowOperationTargets({ ...base, selection: emptySelection() }, null)).toEqual({ rows: [], rowIds: [] });
+    expect(rowOperationTargets({ ...base, selection: emptySelection() }, 4)).toEqual({ rows: [4] });
+    expect(rowOperationTargets({ ...base, selection: emptySelection() }, null)).toEqual({ rows: [] });
   });
 
   it("prefers the checked rows over cell ranges", () => {
     const selection = { ...selectCell({ col: 0, row: 7 }), rows: CompactSelection.fromSingleSelection(2) };
-    expect(rowOperationTargets({ ...base, selection }, 7)).toEqual({ rows: [2], rowIds: [] });
+    expect(rowOperationTargets({ ...base, selection }, 7)).toEqual({ rows: [2] });
   });
 
   it("covers every row of a multi-range selection", () => {
@@ -31,7 +31,7 @@ describe("rowOperationTargets", () => {
   });
 
   it("ignores remembered rows when the checked rows do not outlive a click", () => {
-    expect(rowOperationTargets({ ...base, checkedRowsLifetime: "until-click", selection: emptySelection(), allMatching: true }, 3)).toEqual({ rows: [3], rowIds: [] });
+    expect(rowOperationTargets({ ...base, checkedRowsLifetime: "until-click", selection: emptySelection(), allMatching: true }, 3)).toEqual({ rows: [3] });
   });
 });
 
@@ -45,5 +45,16 @@ describe("rowOperationTargets under checkSubtree", () => {
 
   it("with only a checked child under a closed mixed parent, rowOperationTargets returns the child and not the fallback row", () => {
     expect(rowOperationTargets({ ...base, selection: emptySelection(), treeChecks: rule(["b1"]) }, 3)).toEqual({ rows: [], rowIds: ["b1"] });
+  });
+});
+
+describe("rowOperationTargets rowIds", () => {
+  it("leaves rowIds out when the source passes only the four selection fields, so a caller acts on rows", () => {
+    expect(rowOperationTargets({ ...base, selection: emptySelection() }, 1)).toEqual({ rows: [1] });
+  });
+
+  it("gives the ids of rows when the source passes data, viewIndex, and getRowId", () => {
+    const data = [{ id: "x" }, { id: "y" }];
+    expect(rowOperationTargets({ ...base, selection: emptySelection(), data, viewIndex: [1, 0], getRowId: (row) => (row as { id: string }).id }, 0)).toEqual({ rows: [0], rowIds: ["y"] });
   });
 });

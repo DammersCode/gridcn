@@ -107,7 +107,7 @@ export function dispatchGridAction(args: {
     // a move keeps acting on the checked rows alone, also while a cell click would clear them (until-click)
     const targets = rowOperationTargets(checkedWins ? { ...state, checkedRowsLifetime: "until-cleared" } : state, state.activeCell?.row);
     if (targets.reason) getInternalActions(storeApi)._skipRowAction(name, targets.reason);
-    else if (targets.rows.length > 0 || targets.rowIds.length > 0) run(targets.rows, targets.rowIds);
+    else if (targets.rows.length > 0 || targets.rowIds?.length) run(targets.rows, targets.rowIds ?? []);
   };
 
   const moveAndScroll = (d: { dx: number; dy: number }, opts?: { extend?: boolean | undefined; retain?: boolean | undefined }) => {
