@@ -93,7 +93,7 @@ export { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, countFi
 export { compareSelect, resolveSelectChoices } from "./cell-types/select";
 export { ChoiceChip, CHOICE_CHIP_ROW_CLASS, CHOICE_CHIP_OVERFLOW_CLASS } from "./cell-types/choice-chip";
 export { toSafeText } from "./cell-types/safe-text";
-export { safeFromText, isRejectedText, isUnparseable, rejectText, UnparseableTextError, parseWithHook, settleHookFailure, type ParsedCellText } from "./cell-types/safe-from-text";
+export { safeFromText, UNPARSEABLE_MESSAGE, isRejectedText, isUnparseable, rejectText, UnparseableTextError, parseWithHook, settleHookFailure, type ParsedCellText } from "./cell-types/safe-from-text";
 export {
   useBulkGeneration,
   snapshotBulkBatch,

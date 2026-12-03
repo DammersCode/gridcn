@@ -1,7 +1,7 @@
 import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
-import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, UNPARSEABLE_MESSAGE, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { cellOriginOf } from "./cell-origin";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -55,6 +55,8 @@ export type BuildImportedRowsResult<TData> = {
 
 /** Inputs for {@link buildImportedRows}. */
 export type BuildImportedRowsOptions<TData> = {
+  /** The `message` of a rejected or flagged cell whose text no `fromText` could read; the hook passes `labels.grid.editorTextRejected`. Absent: the English built-in text. */
+  unreadableMessage?: string | undefined;
   /** Data rows only (header row, if any, already excluded by the caller). */
   dataRows: readonly string[][];
   mapping: readonly ImportColumnMapping[];
@@ -107,7 +109,11 @@ export const IMPORT_CANCELLED_MESSAGE = "import-cancelled";
  */
 export async function buildImportedRows<TData>(options: BuildImportedRowsOptions<TData>): Promise<BuildImportedRowsResult<TData>> {
   const built = await buildNow(options);
-  return options.validateRow ? validateBuiltRows(built, options, options.validateRow) : built;
+  const result = options.validateRow ? await validateBuiltRows(built, options, options.validateRow) : built;
+  const { unreadableMessage } = options;
+  if (unreadableMessage === undefined) return result;
+  const named = (cells: ImportRejectedCell[]) => cells.map((cell) => (cell.message === UNPARSEABLE_MESSAGE ? { ...cell, message: unreadableMessage } : cell));
+  return { ...result, rejected: named(result.rejected), flagged: named(result.flagged) };
 }
 
 /** Validation yields to the event loop after this much work; a timer turn costs up to 16 ms on Windows. */
