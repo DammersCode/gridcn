@@ -841,6 +841,7 @@
         "detailHeight",
         "hasDetail",
         "detailToggleColumn",
+        "keepDetailsMounted",
         "detailExpanded",
         "defaultDetailExpanded",
         "onDetailExpandedChange",

@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { reportCallbackErrorOnce } from "./write-ack";
 import type { DataGridDetailRowProps } from "../rows/detail-row";
+import type { keepDetails } from "../rows/kept-details";
 import type { DataGridDetailToggleProps } from "../rows/detail-toggle";
 import type { DataGridTreeLeadProps } from "../rows/tree-toggle";
 import type { SearchMatch } from "../sort-filter/find-search-matches";
@@ -29,6 +30,7 @@ export type DetailFeature = {
   createDetailRows: typeof createDetailRows;
   requestDetailFocus: typeof requestDetailFocus;
   Row: ComponentType<DataGridDetailRowProps>;
+  keepDetails: typeof keepDetails;
   Toggle: ComponentType<DataGridDetailToggleProps>;
   ShadowMask: ComponentType<DataGridDetailShadowMaskProps>;
 };

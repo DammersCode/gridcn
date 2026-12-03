@@ -563,6 +563,11 @@
                "target": "components/data-grid/rows/tree-cell-meta.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/rows/kept-details.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/rows/kept-details.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/rows/detail-row.tsx",
                "type": "registry:component",
                "target": "components/data-grid/rows/detail-row.tsx"

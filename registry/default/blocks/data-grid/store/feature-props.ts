@@ -51,6 +51,8 @@ export type DataGridFeatureProps<TData> = {
   detailHeight?: number | ((row: TData, dataRowIndex: number) => number) | undefined;
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
   hasDetail?: ((row: TData, dataRowIndex: number) => boolean) | undefined;
+  /** How many detail rows outside the window, or closed, stay mounted and hidden, so their content keeps its state (scroll position, form input, a nested grid). Default 0, capped at 50. Needs React 19.2 (`Activity`); an older React keeps none. A row that leaves the view drops its kept detail. */
+  keepDetailsMounted?: number | undefined;
   /** The column whose cells show the detail toggle. Default: the first visible column. */
   detailToggleColumn?: string | undefined;
   /** Controlled open detail rows by row id; mode `"expanded"` opens every row except `ids`. An id whose row is not loaded stays and opens with the row. A toggle applies at once and emits. */

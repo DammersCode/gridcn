@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
 import { GRID_ATTR } from "../data-attributes";
@@ -41,6 +41,8 @@ export type DataGridDetailRowProps = {
   renderDetail: DetailRenderer;
   /** Reports focus entering (`true`) and leaving (`false`) the detail, so the body keeps it mounted off-window meanwhile. */
   onFocusWithin?: ((rowId: string, focused: boolean) => void) | undefined;
+  /** Set while `keepDetailsMounted` is on: `true` hides the row and keeps its content mounted. */
+  hidden?: boolean | undefined;
 };
 
 type DetailContentProps = { renderDetail: DetailRenderer; row: unknown; rowId: string; viewRowIndex: number; dataRowIndex: number; close: () => void };
@@ -66,7 +68,7 @@ function handFocusToGrid(storeApi: ReturnType<typeof useDataGridStoreApi>, actio
 }
 
 /** An open detail row: a sibling `role="row"` on the grid line of its data row, with one cell that spans every column. */
-export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin }: DataGridDetailRowProps): ReactNode {
+export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin, hidden }: DataGridDetailRowProps): ReactNode {
   const instanceId = useDataGridInstanceId();
   const storeApi = useDataGridStoreApi();
   const actions = useDataGridActions();
@@ -142,7 +144,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   );
 
   if (row === undefined) return null;
-  return (
+  const rowElement = (
     <div
       role="row"
       aria-rowindex={ariaRowIndex}
@@ -168,4 +170,5 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       </div>
     </div>
   );
+  return hidden === undefined ? rowElement : <Activity mode={hidden ? "hidden" : "visible"}>{rowElement}</Activity>;
 });

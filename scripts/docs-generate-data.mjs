@@ -613,6 +613,7 @@ export const PROP_PAGES = {
   announceResults: "/docs/accessibility/live-region-messages",
   detail: "/docs/rows-pages-menus/master-detail",
   detailHeight: "/docs/rows-pages-menus/master-detail#height",
+  keepDetailsMounted: "/docs/recipes-custom-code/edit-load-detail-rows#before-you-start",
   getParentId: "/docs/rows-pages-menus/tree-data",
   getRowHeight: "/docs/theme-style-language/variable-row-heights",
   hasDetail: "/docs/rows-pages-menus/master-detail",
