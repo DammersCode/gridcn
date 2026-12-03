@@ -298,7 +298,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   // Grid-level hook first, then the column's own override — later cn() args win on conflicting
   // utilities, so a per-column override can still beat a grid-wide default.
   const classNameCtx = { value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex };
-  const gridCellClassName = row === undefined ? undefined : getCellClassName?.(classNameCtx, classNameRevision ?? 0);
+  const gridCellClassName = row === undefined ? undefined : getCellClassName?.(classNameCtx);
   const { cellClassName } = column;
   const columnCellClassName =
     typeof cellClassName !== "function"

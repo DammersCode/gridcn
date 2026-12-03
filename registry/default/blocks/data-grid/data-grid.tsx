@@ -29,6 +29,7 @@ export { DataGridHeader, type DataGridHeaderProps, type HeaderCellRenderCtx, typ
 export { DataGridBody, type DataGridBodyProps } from "./body";
 /** The per-cell renderer — `data-grid-pinned-rows`'s `DataGridPinnedRow` reuses this in `pinned` mode for identical cell-type rendering/alignment as data rows. */
 export { DataGridCell, type DataGridCellProps } from "./cell";
+export type { DetailCellMeta } from "./rows/detail-cell-meta";
 export {
   DataGridOverlays,
   type DataGridOverlaysProps,

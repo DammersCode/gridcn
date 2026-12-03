@@ -14,7 +14,7 @@ type ClassNameHooks = {
 };
 
 export type RowClassNameReader = (row: unknown, viewRowIndex: number, revision: number) => string | undefined;
-export type CellClassNameReader = (ctx: Parameters<GetCellClassName<unknown>>[0], revision: number) => string | undefined;
+export type CellClassNameReader = GetCellClassName<unknown>;
 
 export type RenderedRows = { viewRowIndices: readonly number[]; rowIds: readonly (string | undefined)[]; columns: readonly AnyColumnDef[] };
 
