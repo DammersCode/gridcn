@@ -9,7 +9,6 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
-- Added the function form to `defaultPage` and `defaultPageSize`, so a saved page or page size restores from `localStorage` like the other seeds: the grid calls it once after mount on the client.
 - Changed the error of the default row id: it names the data index of the row and the keys of the row, never its values, so a missing `id` in 10,000 rows is easy to find.
 
 - The `select` editor loads on the first edit of a `select` cell, in a chunk of its own, so the first load of the grid no longer carries the select popup. A failed load ends that edit and goes to `reportError`, and the next edit loads the chunk again.

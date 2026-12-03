@@ -283,8 +283,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSortMode = resolveSortMode(init);
   const initSortLocale = resolveSortLocale(init);
   const initFilterMode = resolveFilterMode(init);
-  const initPageSize = init.pageSize !== undefined ? init.pageSize : (plainSeed(init.defaultPageSize) ?? null);
-  const initPage = init.page ?? plainSeed(init.defaultPage) ?? 1;
+  const initPageSize = init.pageSize !== undefined ? init.pageSize : (init.defaultPageSize ?? null);
+  const initPage = init.page ?? init.defaultPage ?? 1;
   const warnsUnhandledSpecAtMount = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortChange === undefined && init.onFilterChange === undefined && init.sortState === undefined && init.filterState === undefined;
   if (process.env.NODE_ENV !== "production" && warnsUnhandledSpecAtMount) {
     queueMicrotask(() => warnDev('totalRowCount makes sorting and filtering server-side by default, and nothing here handles onSortChange or onFilterChange, so the grid will not reorder or narrow its rows. Fetch rows for the spec, or set sortMode="client" and filterMode="client" to work on the loaded rows'));
