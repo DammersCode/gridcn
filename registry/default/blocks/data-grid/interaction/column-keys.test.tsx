@@ -73,6 +73,13 @@ describe("openCellMenu from the keyboard", () => {
     expect(preventDefault).not.toHaveBeenCalled();
   });
 
+  it("claims the key when onCellContextMenu already ran from the synthetic event, so it runs once", () => {
+    const store = mount({ onCellContextMenu: () => {} });
+    const preventDefault = vi.fn();
+    press(store, "openCellMenu", { scroll: withSurfaces().scroll, preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+  });
+
   it("claims the key when a menu cancels the contextmenu event", () => {
     const store = mount();
     const { scroll, cell } = withSurfaces();
@@ -89,6 +96,15 @@ describe("column keys obey the grid flags", () => {
     press(store, "widenColumn");
     press(store, "narrowColumn");
     expect(store.getState().columnWidths["a"]).toBeUndefined();
+  });
+
+  it("leaves the key to the browser when resize or reorder is off", () => {
+    const preventDefault = vi.fn();
+    const resizeOff = mount({ enableColumnResize: false });
+    press(resizeOff, "widenColumn", { preventDefault });
+    const reorderOff = mount({ enableColumnReorder: false });
+    press(reorderOff, "moveColumnTowardEnd", { preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
   });
 
   it("moveColumnTowardEnd does nothing with enableColumnReorder off", () => {

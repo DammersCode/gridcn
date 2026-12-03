@@ -412,6 +412,7 @@ export function dispatchGridAction(args: {
     }
     case "moveColumnTowardStart":
     case "moveColumnTowardEnd": {
+      if (!state.enableColumnReorder) break;
       preventDefault();
       const index = targetColumnIndex();
       const step = action === "moveColumnTowardStart" ? -1 : 1;
@@ -425,9 +426,10 @@ export function dispatchGridAction(args: {
     }
     case "widenColumn":
     case "narrowColumn": {
+      if (!state.enableColumnResize) break;
       preventDefault();
       const column = state.visibleColumns[targetColumnIndex()];
-      if (!column || !state.enableColumnResize || column.resizable === false) break;
+      if (!column || column.resizable === false) break;
       const width = shownColumnWidth(scrollRef.current, column, state.columnWidths);
       actions.setColumnWidth(column.id, width + (action === "widenColumn" ? COLUMN_WIDTH_STEP : -COLUMN_WIDTH_STEP));
       announceColumn("columnResized", storeApi.getState().columnWidths[column.id] ?? width, column);
@@ -469,8 +471,8 @@ export function dispatchGridAction(args: {
       const rect = surface.getBoundingClientRect();
       const menuEvent = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
       surface.dispatchEvent(menuEvent);
-      // without a mounted menu nothing cancels the event, so the browser keeps the key
-      if (menuEvent.defaultPrevented) preventDefault();
+      // with no menu the browser keeps the key, unless a cell consumer already ran from the synthetic event: the native one would run it twice
+      if (menuEvent.defaultPrevented || (headerColumnId === undefined && state.onCellContextMenu)) preventDefault();
       break;
     }
     case "openLink": {
