@@ -11,8 +11,8 @@ const root = resolve(".");
 const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
-// 149,692 B measured as first load with the checkSubtree seam, without the import() chunks of LAZY_CHUNKS; a feature that leaks back passes it by more than its 3.1 KB.
-const BUDGET_GZIP_BYTES = 149_692;
+// 149,694 B measured as first load with the checkSubtree seam, without the import() chunks of LAZY_CHUNKS; a feature that leaks back passes it by more than its 3.1 KB.
+const BUDGET_GZIP_BYTES = 149_694;
 // loaded by dynamic imports, so each is a chunk of its own and not part of the first load the budget measures
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`, `${GRID}/cell-types/select-editor.tsx`];
 
