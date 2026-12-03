@@ -55,7 +55,7 @@ export type BuildImportedRowsResult<TData> = {
 
 /** Inputs for {@link buildImportedRows}. */
 export type BuildImportedRowsOptions<TData> = {
-  /** The `message` of a rejected or flagged cell whose text no `fromText` could read; the hook passes `labels.grid.editorTextRejected`. Absent: the English built-in text. */
+  /** The `message` of a rejected or flagged cell whose text no `fromText` reads; the hook passes `labels.grid.editorTextRejected`. Absent: the English built-in text. */
   unreadableMessage?: string | undefined;
   /** Data rows only (header row, if any, already excluded by the caller). */
   dataRows: readonly string[][];
