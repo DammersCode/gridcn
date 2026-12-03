@@ -60,7 +60,7 @@ A row whose parent is itself, a cycle, no row, or a throw of `getParentId` becom
 | `onExpandedChange` | `(next) => void` | None |
 | `isExpandedByDefault` | `({ rowId, row, level }) => boolean` | None |
 
-See [Open rows by default](#open-rows) for `ExpandedState`. Import the type from the data-grid file: `import type { ExpandedState } from "@/components/data-grid/data-grid"`.
+See [Open rows by default](#open-rows) for `ExpandedState`.
 
 These actions of `useDataGridActions` change the tree:
 
@@ -68,7 +68,7 @@ These actions of `useDataGridActions` change the tree:
 - `setExpanded(next)` sets the whole expanded state.
 - `expandAll()` and `collapseAll()` open or close every parent.
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
-- `reveal(rowId)` opens every parent of the row, so the row enters the view. Call it before `scrollTo({ rowId })` or an action on a row under a closed parent.
+- `reveal(rowId)` opens every parent of the row, so the row enters the view.
 
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still opens and closes parents.
 
@@ -84,7 +84,7 @@ A filter keeps each matching row and its parents. While a filter is active, thes
 
 Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, the clipboard, and the fill handle work on the rows in view only.
 
-`reorderRows` does nothing in a tree and warns once in development: the parent ids set the nesting, and the order in `data` sets the order among siblings. To move a sibling, reorder `data`. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. A new row whose parent id is `ctx.parentId` lands after the anchor and its subtree for `"below"`, and before the anchor for `"above"`. One whose parent id is `ctx.anchorRowId` lands as its first child.
+`reorderRows` does nothing in a tree and warns once in development: the parent ids set the nesting, and `data` sets the order of siblings. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. A new row whose parent id is `ctx.parentId` lands after the anchor and its subtree, or before it for `"above"`. One whose parent id is `ctx.anchorRowId` lands as its first child.
 
 ### Search a tree [#search]
 
@@ -139,8 +139,8 @@ On a server tree:
 
 ## Limits [#limits]
 
-- `getParentId` and `groupBy` exclude each other. While `groupBy` is set, the grid groups the rows and warns once in development. A tree has no pivot.
-- With `totalRowCount` and no server tree, for example a lazy source, the grid shows the rows flat and warns once in development.
+- `getParentId` and `groupBy` exclude each other. While `groupBy` is set, the grid groups the rows. A tree has no pivot.
+- With `totalRowCount` and no server tree the grid shows the rows flat and warns once in development.
 - The indent stops at 31 levels. Deeper rows keep their true `aria-level`.
 - `ids` holds at most 10,000 row ids. A further toggle shows `labels.grouping.tooManyOpen`.
 - On a server tree, a row at level 256 and a row with an id longer than 1,024 characters never open.
