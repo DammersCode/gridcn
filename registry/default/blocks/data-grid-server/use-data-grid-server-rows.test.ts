@@ -541,3 +541,14 @@ describe("useDataGridServerRows default getRowId", () => {
     expect(result.current.gridProps.data).toHaveLength(10);
   });
 });
+
+describe("a pageSize that is not a usable size", () => {
+  it.each([Number.NaN, 0, -5, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("%s falls back to the first of pageSizeOptions", async (pageSize) => {
+    const { renderHook } = await import("@testing-library/react");
+    const { useDataGridServerRows } = await import("./use-data-grid-server-rows");
+    const sizes: number[] = [];
+    const fetchRows = async ({ pageSize: size }: { pageSize: number }) => (sizes.push(size), { rows: [], totalRowCount: 0 });
+    const { result } = renderHook(() => useDataGridServerRows<{ id: string }>({ getRowId: (r) => r.id, fetchRows: fetchRows as never, pageSize, pageSizeOptions: [20, 50], onPageSizeChange: () => {} }));
+    expect(result.current.pager.pageSize).toBe(20);
+  });
+});

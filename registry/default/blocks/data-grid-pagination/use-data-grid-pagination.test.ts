@@ -122,3 +122,11 @@ describe("useDataGridPagination: client mode", () => {
     expect(result.current.pager.hasMore).toBe(true);
   });
 });
+
+describe("a pageSize that is not a usable size", () => {
+  it.each([Number.NaN, 0, -5, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("%s falls back to the first of pageSizeOptions", (pageSize) => {
+    const { result } = renderHook(() => useDataGridPagination({ data: makeData(101), pageSize, pageSizeOptions: [20, 50], onPageSizeChange: () => {} }));
+    expect(result.current.pager.pageSize).toBe(20);
+    expect(result.current.pageData).toHaveLength(20);
+  });
+});

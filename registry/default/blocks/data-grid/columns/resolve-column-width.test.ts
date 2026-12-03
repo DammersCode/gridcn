@@ -130,3 +130,34 @@ describe("flexShares", () => {
     expect(flexShares([100, 100], [1, undefined], [Infinity, 200])).toEqual({ shares: [1, 0], cap: Infinity });
   });
 });
+
+describe("a width or flex that is not finite", () => {
+  it("falls back to the default width for NaN", async () => {
+    const { resolveColumnWidth } = await import("./resolve-column-width");
+    expect(resolveColumnWidth({ id: "a", width: Number.NaN } as never, undefined)).toBe(150);
+    expect(resolveColumnWidth({ id: "a", minWidth: Number.NaN, maxWidth: Number.NaN } as never, undefined)).toBe(150);
+  });
+
+  it("ignores an Infinity flex", async () => {
+    const { distributeFlexWidths } = await import("./resolve-column-width");
+    expect(distributeFlexWidths([100, 100], [Number.POSITIVE_INFINITY, undefined], [Infinity, Infinity], 400)).toEqual([100, 100]);
+  });
+});
+
+describe("one width sanitizer for min, max and width", () => {
+  it("treats NaN, Infinity and negative minWidth as unset, and a 0 maxWidth as a cap", async () => {
+    const { resolveColumnWidth, columnMaxWidth } = await import("./resolve-column-width");
+    expect(resolveColumnWidth({ id: "a", width: 200, minWidth: Infinity } as never, undefined)).toBe(200);
+    expect(resolveColumnWidth({ id: "a", width: 200, maxWidth: 0 } as never, undefined)).toBe(0);
+    expect(columnMaxWidth({ id: "a", maxWidth: 0 } as never)).toBe(0);
+    expect(columnMaxWidth({ id: "a", maxWidth: Number.NaN } as never)).toBe(Infinity);
+    expect(columnMaxWidth({ id: "a", maxWidth: -5 } as never)).toBe(Infinity);
+  });
+
+  it("keeps every width finite when a flex column has a NaN maxWidth", async () => {
+    const { resolveColumnWidth, columnMaxWidth, distributeFlexWidths } = await import("./resolve-column-width");
+    const columns = [{ id: "a", flex: 1, maxWidth: Number.NaN }, { id: "b", width: 100 }] as never[];
+    const widths = distributeFlexWidths(columns.map((c) => resolveColumnWidth(c, undefined)), [1, undefined], columns.map(columnMaxWidth), 500);
+    expect(widths.every(Number.isFinite)).toBe(true);
+  });
+});

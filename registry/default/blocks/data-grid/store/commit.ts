@@ -619,36 +619,45 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
   const copies = new Map<number, unknown>();
   const { getParentId, getRowId } = s;
   const sourceById = new Map(getParentId ? uniqueAscending.flatMap((i) => (s.data[i] === undefined ? [] : [[getRowId(s.data[i], i), i] as const])) : []);
-  // In a tree a copy runs after the copy of its parent, so ctx.parentId names the parent's copy; an async parent copy holds its children.
-  const copyOf = (i: number, sourceIndex: number): unknown => {
-    if (copies.has(sourceIndex)) return copies.get(sourceIndex);
+  const positionOf = new Map(uniqueAscending.map((sourceIndex, i) => [sourceIndex, i] as const));
+  const callCopy = (i: number, sourceIndex: number, parentCopyId: string | null | undefined): unknown => {
     const sourceRow = s.data[sourceIndex]!;
-    const parentId = getParentId ? parentIdOf(getParentId, sourceRow, sourceIndex, s.dataWrite) || null : undefined;
-    const parentSource = parentId == null ? undefined : sourceById.get(parentId);
-    const call = (parentCopyId: string | null | undefined) => {
-      const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
-      if (process.env.NODE_ENV === "production" || !getParentId) return copy;
-      const check = (row: unknown) => {
-        if (row !== undefined && (parentIdOf(getParentId, row, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
-        return row;
-      };
-      return isThenable(copy) ? Promise.resolve(copy).then(check) : check(copy);
+    const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
+    if (process.env.NODE_ENV === "production" || !getParentId) return copy;
+    const check = (row: unknown) => {
+      if (row !== undefined && (parentIdOf(getParentId, row, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
+      return row;
     };
-    let copy: unknown;
-    if (parentSource === undefined) copy = call(parentId);
-    else {
-      const parentCopy = copyOf(uniqueAscending.indexOf(parentSource), parentSource);
-      const idOf = (row: unknown) => getRowId(row, parentSource + 1);
-      copy = isThenable(parentCopy) ? Promise.resolve(parentCopy).then((row) => (run.signal.aborted ? Promise.reject(run.signal.reason) : call(idOf(row)))) : call(idOf(parentCopy));
+    return isThenable(copy) ? Promise.resolve(copy).then(check) : check(copy);
+  };
+  // In a tree a copy runs after the copy of its parent, so ctx.parentId names the parent's copy; an async parent copy holds its children. Iterative: a deep chain must not overflow the stack.
+  const copyOf = (start: number): void => {
+    const chain: { sourceIndex: number; parentId: string | null | undefined; parentSource: number | undefined }[] = [];
+    const seen = new Set<number>();
+    for (let current: number | undefined = start; current !== undefined && !copies.has(current) && !seen.has(current); ) {
+      seen.add(current);
+      const parentId: string | null | undefined = getParentId ? parentIdOf(getParentId, s.data[current]!, current, s.dataWrite) || null : undefined;
+      const parentSource: number | undefined = parentId == null ? undefined : sourceById.get(parentId);
+      chain.push({ sourceIndex: current, parentId, parentSource });
+      current = parentSource;
     }
-    copies.set(sourceIndex, copy);
-    return copy;
+    for (let k = chain.length - 1; k >= 0; k--) {
+      const { sourceIndex, parentId, parentSource } = chain[k]!;
+      const i = positionOf.get(sourceIndex)!;
+      if (parentSource === undefined || !copies.has(parentSource)) {
+        copies.set(sourceIndex, callCopy(i, sourceIndex, parentId));
+        continue;
+      }
+      const parentCopy = copies.get(parentSource);
+      const idOf = (row: unknown) => getRowId(row, parentSource + 1);
+      copies.set(sourceIndex, isThenable(parentCopy) ? Promise.resolve(parentCopy).then((row) => (run.signal.aborted ? Promise.reject(run.signal.reason) : callCopy(i, sourceIndex, idOf(row)))) : callCopy(i, sourceIndex, idOf(parentCopy)));
+    }
   };
   for (let i = uniqueAscending.length - 1; i >= 0; i--) {
     const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
     if (s.data[sourceIndex] === undefined) continue;
     try {
-      copyOf(i, sourceIndex);
+      copyOf(sourceIndex);
     } catch (error) {
       factoryThrew(run, copies.values(), error, (thrown) => reportCallbackError("duplicateRow threw, so the duplicate is cancelled:", thrown));
       return "threw";

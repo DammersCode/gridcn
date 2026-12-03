@@ -179,7 +179,7 @@ export function DataGridPaginationPrev(): ReactNode {
 
 /** Props for {@link DataGridPaginationPages}. */
 export type DataGridPaginationPagesProps = {
-  /** How many numbered page buttons to show at once (see {@link pageWindow}). Default 5. */
+  /** How many numbered page buttons to show at once (see {@link pageWindow}). Default 5, at most 100. */
   windowSize?: number | undefined;
 };
 

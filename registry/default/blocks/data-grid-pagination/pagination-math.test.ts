@@ -86,3 +86,21 @@ describe("clampPage with an unknown total", () => {
     expect(clampPage(3.7, null, 25)).toBe(3);
   });
 });
+
+describe("sizes that are not usable", () => {
+  it("pageCount and pageRange treat NaN and 0 as one page of the whole list", () => {
+    expect(pageCount(100, Number.NaN)).toBe(1);
+    expect(pageRange(1, Number.NaN, 7)).toEqual({ start: 0, end: 7 });
+    expect(pageRange(1, 0, 7)).toEqual({ start: 0, end: 7 });
+  });
+
+  it("pageWindow caps an Infinity or NaN window at the page count or one", () => {
+    expect(pageWindow(1, 3, Number.POSITIVE_INFINITY)).toEqual([1, 2, 3]);
+    expect(pageWindow(2, 3, Number.NaN)).toEqual([2]);
+  });
+
+  it("pageWindow never shows more than 100 numbers, also for Infinity", () => {
+    expect(pageWindow(500, 100_000, Number.POSITIVE_INFINITY)).toHaveLength(100);
+    expect(pageWindow(1, 100_000, 5000)).toHaveLength(100);
+  });
+});
