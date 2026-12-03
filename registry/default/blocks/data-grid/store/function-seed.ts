@@ -47,6 +47,10 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   if (Array.isArray(filters)) actions.setFilters(filters as FilterNode[]);
   const filterJoin = init.filterJoin === undefined ? readSeed("defaultFilterJoin", init.defaultFilterJoin) : undefined;
   if (filterJoin === "or" || filterJoin === "and") actions.setFilterJoin(filterJoin);
+  const pageSize = init.pageSize === undefined ? readSeed("defaultPageSize", init.defaultPageSize) : undefined;
+  if (pageSize === null || typeof pageSize === "number") actions.setPageSize(pageSize);
+  const page = init.page === undefined ? readSeed("defaultPage", init.defaultPage) : undefined;
+  if (typeof page === "number") actions.setPage(page);
   const search = init.searchText === undefined ? readSeed("defaultSearchText", init.defaultSearchText) : undefined;
   if (typeof search === "string") actions.setSearch(search);
   const layout = init.columnLayout === undefined ? readSeed("defaultColumnLayout", init.defaultColumnLayout) : undefined;
@@ -58,6 +62,8 @@ const CONTROLLED_SEEDS = [
   ["defaultFilterState", "filterState"],
   ["defaultFilterJoin", "filterJoin"],
   ["defaultSearchText", "searchText"],
+  ["defaultPageSize", "pageSize"],
+  ["defaultPage", "page"],
   ["defaultGroupBy", "groupBy"],
   ["defaultExpanded", "expanded"],
   ["defaultPivot", "pivot"],
