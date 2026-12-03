@@ -466,16 +466,12 @@ describe("pinned-edge shadow", () => {
     // the shadow's own transition-opacity means a short wait can sample mid-transition; the
     // data-scrolled-start attribute (the actual signal under test) flips synchronously with the
     // scroll event, so assert on that directly rather than waiting out the CSS transition.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(document.querySelector('[style*="--grid-row-height"]')).toHaveAttribute(GRID_ATTR.scrolledStart);
-    await new Promise((r) => setTimeout(r, 250));
-    expect(getComputedStyle(shadow).opacity).toBe("1");
+    await vi.waitFor(() => expect(document.querySelector('[style*="--grid-row-height"]')).toHaveAttribute(GRID_ATTR.scrolledStart));
+    await vi.waitFor(() => expect(getComputedStyle(shadow).opacity).toBe("1"));
 
     grid.scrollLeft = 0;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => setTimeout(r, 250));
-
-    expect(getComputedStyle(shadow).opacity).toBe("0");
+    await vi.waitFor(() => expect(getComputedStyle(shadow).opacity).toBe("0"));
   });
 
   it("colors edge shadows from --grid-scroll-shadow and marks pinned-band shadows with data-pinned", async () => {
@@ -520,21 +516,23 @@ describe("pinned-edge shadow", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const opacity = (side: "start" | "end" | "top" | "bottom") => getComputedStyle(document.querySelector<HTMLElement>(gridAttrSelector("pinShadow", side))!).opacity;
 
-    await new Promise((r) => setTimeout(r, 250));
-    expect(opacity("end")).toBe("1");
-    expect(opacity("bottom")).toBe("1");
-    expect(opacity("start")).toBe("0");
-    expect(opacity("top")).toBe("0");
+    await vi.waitFor(() => {
+      expect(opacity("end")).toBe("1");
+      expect(opacity("bottom")).toBe("1");
+      expect(opacity("start")).toBe("0");
+      expect(opacity("top")).toBe("0");
+    });
 
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
     grid.scrollLeft = grid.scrollWidth;
     grid.scrollTop = grid.scrollHeight;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => setTimeout(r, 250));
-    expect(opacity("start")).toBe("1");
-    expect(opacity("top")).toBe("1");
-    expect(opacity("end")).toBe("0");
-    expect(opacity("bottom")).toBe("0");
+    await vi.waitFor(() => {
+      expect(opacity("start")).toBe("1");
+      expect(opacity("top")).toBe("1");
+      expect(opacity("end")).toBe("0");
+      expect(opacity("bottom")).toBe("0");
+    });
   });
 });
 

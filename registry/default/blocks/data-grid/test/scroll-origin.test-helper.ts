@@ -1,7 +1,26 @@
 import { expect } from "vitest";
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-export const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+function layoutSignature() {
+  const grid = document.querySelector<HTMLElement>('[role="grid"]');
+  const rows = grid?.querySelectorAll<HTMLElement>('[role="row"][data-grid-row-index]');
+  const first = rows?.[0];
+  const geometry = [grid?.scrollTop, grid?.scrollLeft, grid?.scrollHeight, rows?.length, first?.dataset["gridRowIndex"], first?.style.gridRowStart];
+  return [...geometry, document.getElementsByTagName("*").length, document.activeElement?.id].join("|");
+}
+
+/** Resolves once the DOM and scroll geometry hold still for `stableFrames` consecutive frames. */
+export async function settle(stableFrames = 6, maxFrames = 300) {
+  let last = "";
+  let stable = 0;
+  for (let n = 0; n < maxFrames && stable < stableFrames; n++) {
+    await frame();
+    const signature = layoutSignature();
+    stable = signature === last ? stable + 1 : 0;
+    last = signature;
+  }
+}
 
 export const gridElement = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 

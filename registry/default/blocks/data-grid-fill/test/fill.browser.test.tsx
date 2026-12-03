@@ -638,10 +638,14 @@ describe("without the data-grid-fill add-on installed", () => {
   });
 });
 
-/** Resolves after `ms`, so a test can observe the window where the fill batch is held but not applied. */
-function delay(ms: number): Promise<void> {
+/** Simulated schema latency inside the mock, awaited by the code under test. */
+function mockLatency(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+const frames = (count: number) => Array.from({ length: count }).reduce<Promise<unknown>>((chain) => chain.then(() => new Promise((resolve) => requestAnimationFrame(resolve))), Promise.resolve());
+
+let validated = 0;
 
 // a test sets this to keep the schema pending until it releases it
 let schemaHold: Promise<void> | null = null;
@@ -652,7 +656,8 @@ const asyncValueSchema = {
     version: 1,
     vendor: "mock",
     validate: async (value: unknown) => {
-      await (schemaHold ?? delay(30));
+      await (schemaHold ?? mockLatency(30));
+      validated++;
       return typeof value === "number" && value > 100 ? { issues: [{ message: "too big" }] } : { value: -(value as number) };
     },
   },
@@ -695,7 +700,7 @@ describe("data-grid-fill with an async schema", () => {
     schemaHold = held.promise;
     await userEvent.keyboard("{Control>}d{/Control}");
 
-    await delay(5);
+    await frames(3);
     expect(onDataChange).not.toHaveBeenCalled(); // held while the schema resolves
     schemaHold = null;
     held.resolve();
@@ -713,9 +718,11 @@ describe("data-grid-fill with an async schema", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     await selectValueColumn(3);
+    validated = 0;
     await userEvent.keyboard("{Control>}d{/Control}");
 
-    await delay(80);
+    await vi.waitFor(() => expect(validated).toBeGreaterThan(0));
+    await frames(3);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 

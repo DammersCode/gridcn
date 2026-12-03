@@ -146,9 +146,11 @@ describe("renderHeaderFilter", () => {
     await renderGrid({ onTriggerClick: (el) => markers.push(el.hasAttribute(GRID_ATTR.keyboardOpen)) });
     await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="3"]')!);
     await userEvent.keyboard("{Shift>}{Alt>}{ArrowUp}{/Alt}{/Shift}");
-    await new Promise((r) => setTimeout(r, 100));
-    expect(markers).toEqual([]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("column filter"))).toBe(false);
+    for (let frame = 0; frame < 6; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(markers).toEqual([]);
+      expect(warn.mock.calls.some(([message]) => String(message).includes("column filter"))).toBe(false);
+    }
     warn.mockRestore();
   });
 });
@@ -174,8 +176,10 @@ describe("useDataGridIsColumnFiltered", () => {
     api.getState().actions.setFilters([{ columnId: "email", operator: "isAnyOf", value: ["a"] }]);
     await vi.waitFor(() => expect(renders.email).toBe(before.email + 1));
     api.getState().actions.setFilters([{ columnId: "email", operator: "isAnyOf", value: ["a", "b"] }]);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(renders.email).toBe(before.email + 1);
-    expect(renders.name).toBe(before.name);
+    for (let frame = 0; frame < 6; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(renders.email).toBe(before.email + 1);
+      expect(renders.name).toBe(before.name);
+    }
   });
 });

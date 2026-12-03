@@ -29,7 +29,9 @@ describe("inherited direction", () => {
     expect(gridDir()).toBe("ltr");
     document.documentElement.dir = "ltr";
     document.documentElement.dir = "rtl";
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(gridDir()).toBe("ltr");
+    for (let frame = 0; frame < 5; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(gridDir()).toBe("ltr");
+    }
   });
 });

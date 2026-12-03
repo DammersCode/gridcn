@@ -156,13 +156,14 @@ const addOnCases: Case[] = [
     run: async (a) => {
       let commit!: () => void;
       const fetchRows = vi.fn(async () => ({ rows: rows(), totalRowCount: 3 }));
+      const policy = vi.fn(as(a, () => false) as () => boolean);
       function Edit() {
         const store = useDataGridStoreApi();
         commit = () => store.getState().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X");
         return null;
       }
       function Server() {
-        const server = useDataGridServerRows<Row>({ fetchRows, onSave: async () => {}, refreshAfterSave: as(a, () => false) as () => boolean, getRowId: (row) => row.id });
+        const server = useDataGridServerRows<Row>({ fetchRows, onSave: async () => {}, refreshAfterSave: policy, getRowId: (row) => row.id });
         return (
           <DataGridProvider {...server.providerProps} columns={columns}>
             <DataGridRoot aria-label="Rows" {...server.rootProps} />
@@ -173,7 +174,8 @@ const addOnCases: Case[] = [
       render(<Server />);
       await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(1));
       act(() => commit());
-      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      await waitFor(() => expect(policy).toHaveBeenCalled());
+      await act(settle);
       cleanup();
       return fetchRows.mock.calls.length;
     },
