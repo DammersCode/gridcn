@@ -611,3 +611,16 @@ describe("checkSubtree under until-click", () => {
     expect(grid.state().treeChecks).toBeNull();
   });
 });
+
+describe("checkSubtree writes in one store write", () => {
+  it("a paste over a checked tree fires onSelectionChange once, with the shown checks dropped", async () => {
+    const onSelectionChange = vi.fn();
+    const grid = make({ defaultExpanded: EXPANDED, onSelectionChange });
+    const unsubscribe = getInternalActions(grid.store)._subscribeSelection();
+    grid.actions.setRowChecked("b", true);
+    onSelectionChange.mockClear();
+    await grid.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Alpine" }], { source: "paste" } as never);
+    expect(onSelectionChange.mock.calls.map(([value]) => value.rowIds)).toEqual([[]]);
+    unsubscribe();
+  });
+});

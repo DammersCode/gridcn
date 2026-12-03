@@ -37,7 +37,7 @@ import { resolveCellRef, patchesLeaveViewAlone, resolveReorder, viewRowOfDataInd
 import { emptySelection, offsetSelectionForRows, rectFromCorners, remapSelectionRows, selectCell as selectCellPure, selectionRects } from "../selection";
 import { movesTreeCells, movesTreeRows, refreshedGroups, treeReorder, treeViewActive, viewInputSorts } from "./group-patch";
 import { parentIdOf } from "./feature-slots";
-import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, rememberedRowIds, treeChecksOf } from "./checked-rows";
+import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, rememberedRowIds, treeChecksOf, withChecks } from "./checked-rows";
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
@@ -499,7 +499,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       ? { selection: selectCellPure(survivingEdit.coord), activeCell: survivingEdit.coord }
       : { selection: emptySelection(), activeCell: null };
     writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-      set({
+      set(withChecks(s, {
         data: batch.nextData,
         rowIdentityVersion: s.rowIdentityVersion + 1,
         cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId),
@@ -509,9 +509,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         ...hiddenAfterDelete(s, batch.ops),
         ...(s.allMatching ? NO_REMEMBERED_ROWS : {}),
         treeChecks: s.treeChecks,
-      }),
+      }, (next) => dropShownChecks(next, s))),
     );
-    if (s.treeChecks) set(dropShownChecks(get(), s));
   };
 
   let deleteRun: GateRun | null = null;
@@ -1158,16 +1157,15 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       }
       const range = rectFromCorners({ col: minCol, row: minRow }, { col: maxCol, row: maxRow });
       writeThenEmit(ctx, s, batch.nextData, { source, ops: batch.ops }, () =>
-        set({
+        set(withChecks(s, {
           data: batch.nextData,
           cellErrors,
           selection: { ...emptySelection(), current: { cell: { col: minCol, row: minRow }, range, rangeStack: [] } },
           activeCell: { col: minCol, row: minRow },
           treeChecks: s.treeChecks,
           ...reconcileAfterWrite(s, batch.nextData, batch.ops),
-        }),
+        }, (next) => dropShownChecks(next, s))),
       );
-      if (s.treeChecks) set(dropShownChecks(get(), s));
       if (rejected) emitBulkRejections(source, rejected);
     },
     updateCells(patches, options) {
@@ -1358,7 +1356,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const cells = columnIds.map((columnId) => ({ columnId, value: undefined, prev: undefined }));
       const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>);
       writeThenEmit(ctx, s, nextData, change, () =>
-        set({
+        set(withChecks(s, {
           data: nextData,
           ...(renamed.length > 0 ? { rowIdentityVersion: s.rowIdentityVersion + 1 } : {}),
           cellErrors,
@@ -1368,9 +1366,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           editing,
           ...(expanded === s.expanded ? {} : { expanded }),
           ...reconcileAfterWrite(s, nextData, touched),
-        }),
+        }, (next) => (renamed.length > 0 ? (treeChecksOf(next)?.refresh(next) ?? {}) : {}))),
       );
-      if (s.treeChecks && renamed.length > 0) set(treeChecksOf(get())?.refresh(get()) ?? {});
       if (reshapesTree && !ctx.disposed) reconcileNow(false);
       else if (movesPivotRows(s, touched) && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(false));
       saveTracker.publishSaveStatus();

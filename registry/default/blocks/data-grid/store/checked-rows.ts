@@ -71,4 +71,8 @@ export function checkedRowsUnloaded(s: DataGridStoreState, write: boolean): Pick
   return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "checkedRowsUnloaded", 0) };
 }
 
+/** `patch` with the check rule of a `checkSubtree` tree written for the state the patch makes, in one store write. */
+export const withChecks = (s: DataGridStoreState, patch: Partial<DataGridStoreState>, after: (next: DataGridStoreState) => Partial<DataGridStoreState>): Partial<DataGridStoreState> =>
+  s.treeChecks ? { ...patch, ...after({ ...s, ...patch }) } : patch;
+
 export const rememberedCount = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): number => s.treeChecks?.remembered.length ?? s.hiddenCheckedRowIds.size;
