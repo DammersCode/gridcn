@@ -164,7 +164,7 @@ export type GroupStoreState = {
   groupMode: "client" | "server";
   /** The `groupLayout` prop as given; `groupLayout` above is the layout the core derived from it. */
   serverGroupLayout: ServerGroupLayout | null;
-  /** @internal Under pivot: the generated columns of the held set (`serverGroupLayout.pivot`, or `groupLayout.pivot` of a client pivot); `null` otherwise. */
+  /** Under pivot: the generated columns of the held set (`serverGroupLayout.pivot`, or `groupLayout.pivot` of a client pivot); `null` otherwise. */
   pivot: PivotView | null;
   /** Whether a grouping prop was given: the menus and keys show only then. */
   groupingEnabled: boolean;

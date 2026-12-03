@@ -42,7 +42,7 @@ export function buildTreeSiblings(rows: readonly unknown[], accessor: CellAccess
     for (const row of matches) if (rows[row] !== undefined) kept[row] = 1;
     for (const row of matches) {
       if (rows[row] === undefined) continue;
-      for (let ancestor = parentIndex[row]!; ancestor !== -1 && kept[ancestor] === 0; ancestor = parentIndex[ancestor]!) kept[ancestor] = 1;
+      for (let ancestor = (parentIndex[row] ?? -1); ancestor !== -1 && kept[ancestor] === 0; ancestor = (parentIndex[ancestor] ?? -1)) kept[ancestor] = 1;
     }
   } else {
     kept.fill(1);
@@ -52,15 +52,15 @@ export function buildTreeSiblings(rows: readonly unknown[], accessor: CellAccess
   const keptRows: number[] = [];
   for (let i = 0; i < n; i++) {
     if (kept[i] === 0) continue;
-    const parent = parentIndex[i]!;
+    const parent = (parentIndex[i] ?? -1);
     start[(parent === -1 ? n : parent) + 1]!++;
     keptRows.push(i);
   }
-  for (let slot = 0; slot <= n; slot++) start[slot + 1]! += start[slot]!;
+  for (let at = 0; at <= n; at++) start[at + 1]! += (start[at] ?? 0);
   const fill = start.slice(0, n + 1);
   const list = new Int32Array(keptRows.length);
   for (const row of options.sorts.length > 0 ? sortRows(keptRows, n, accessor, options.sorts) : keptRows) {
-    const parent = parentIndex[row]!;
+    const parent = (parentIndex[row] ?? -1);
     list[fill[parent === -1 ? n : parent]!++] = row;
   }
   return { start, list, revealed };
@@ -96,13 +96,13 @@ export function flattenTree(siblings: TreeSiblings, isOpen: OpenTest, rowId: (da
   const expandedFlag = new Uint8Array(size);
   const parentViewRow = new Int32Array(size);
   const viewIndex: number[] = [];
-  const rangeStart: number[] = [start[n]!];
-  const rangeCursor: number[] = [start[n]!];
-  const rangeEnd: number[] = [start[n + 1]!];
+  const rangeStart: number[] = [(start[n] ?? 0)];
+  const rangeCursor: number[] = [(start[n] ?? 0)];
+  const rangeEnd: number[] = [(start[n + 1] ?? 0)];
   const rangeParent: number[] = [-1];
   while (rangeCursor.length > 0) {
     const top = rangeCursor.length - 1;
-    const cursor = rangeCursor[top]!;
+    const cursor = (rangeCursor[top] ?? 0);
     if (cursor === rangeEnd[top]) {
       rangeStart.pop();
       rangeCursor.pop();
@@ -111,20 +111,20 @@ export function flattenTree(siblings: TreeSiblings, isOpen: OpenTest, rowId: (da
       continue;
     }
     rangeCursor[top] = cursor + 1;
-    const row = list[cursor]!;
+    const row = (list[cursor] ?? 0);
     const view = viewIndex.length;
     viewIndex.push(row);
     level[view] = rangeCursor.length;
-    posInSet[view] = cursor + 1 - rangeStart[top]!;
-    setSize[view] = rangeEnd[top]! - rangeStart[top]!;
-    parentViewRow[view] = rangeParent[top]!;
-    if (start[row + 1]! === start[row]!) continue;
+    posInSet[view] = cursor + 1 - (rangeStart[top] ?? 0);
+    setSize[view] = (rangeEnd[top] ?? 0) - (rangeStart[top] ?? 0);
+    parentViewRow[view] = (rangeParent[top] ?? -1);
+    if ((start[row + 1] ?? 0) === (start[row] ?? 0)) continue;
     expandable[view] = 1;
     if (!revealed && !isOpen(rowId(row), rangeCursor.length, rowAt?.(row))) continue;
     expandedFlag[view] = 1;
-    rangeStart.push(start[row]!);
-    rangeCursor.push(start[row]!);
-    rangeEnd.push(start[row + 1]!);
+    rangeStart.push((start[row] ?? 0));
+    rangeCursor.push((start[row] ?? 0));
+    rangeEnd.push((start[row + 1] ?? 0));
     rangeParent.push(view);
   }
 

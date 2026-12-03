@@ -139,3 +139,15 @@ export const treeOptions: UseDataGridServerRowsTreeOptions<Node> = { getParentId
 export const groupOptions: UseDataGridServerRowsGroupOptions<Node> = { defaultExpanded: { mode: "collapsed", ids: [] }, ...treeOptions };
 // @ts-expect-error the barrel type also needs hasChildren next to getParentId
 export const halfTree: UseDataGridServerRowsTreeOptions<Node> = { getParentId: (row: Node) => row.parent };
+
+type TreeRow = { id: string; parent: string | null; n: number };
+export const serverTreeRule = () =>
+  useDataGridServerRows<TreeRow>({
+    fetchRows: async () => ({ rows: [], totalRowCount: 0 }),
+    getParentId: (row) => row.parent,
+    hasChildren: () => true,
+    isExpandedByDefault: ({ row }) => {
+      row?.n satisfies number | undefined;
+      return true;
+    },
+  });
