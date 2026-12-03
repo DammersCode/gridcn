@@ -700,7 +700,9 @@ describe("checkSubtree second inspection", () => {
 
   it("clearCellSelection keeps a decision under a closed parent under until-click", () => {
     const grid = make({ checkedRowsLifetime: "until-click" });
+    grid.actions.selectCellAt({ col: 0, row: 0 });
     grid.actions.setRowChecked("b1", true);
+    expect(grid.state().selection.current).not.toBeNull();
     grid.actions.clearCellSelection();
     expect(grid.selected()).toEqual(["b1"]);
   });
