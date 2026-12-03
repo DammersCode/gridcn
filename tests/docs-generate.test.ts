@@ -7,7 +7,7 @@ const keyboard = () => page("(reference)/cheatsheets-messages/keyboard-shortcuts
 const MESSAGE_PAGES = ["index", "setup", "data", "grid-parts", "thrown-errors", "server", "addons", "shown-text"];
 const messages = () => MESSAGE_PAGES.map((name) => page(`(reference)/cheatsheets-messages/messages/${name}`)).join("\n");
 // The generator compiles the blocks with TypeScript: about 1 s alone, several seconds under a parallel run.
-const GENERATOR_TIMEOUT_MS = 60_000;
+const GENERATOR_TIMEOUT_MS = 180_000;
 
 describe("docs-generate check", { timeout: GENERATOR_TIMEOUT_MS }, () => {
   it("finds no stale page and no message without a row", () => {

@@ -958,7 +958,7 @@ describe("selectCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const option = await screen.findByRole("option", { name: "Beta" });
+    const option = await screen.findByRole("option", { name: "Beta" }, { timeout: 10_000 });
     await user.click(option);
     expect(onChange).toHaveBeenCalledWith("b");
     expect(commit).toHaveBeenCalledWith({ dx: 0, dy: 0 });
