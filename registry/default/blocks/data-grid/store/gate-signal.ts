@@ -161,3 +161,22 @@ export function createGateTracker(host: GateTrackerHost): GateTracker {
   };
   return tracker;
 }
+
+/** The pending run of one gate; the next request of the same gate supersedes it. */
+export type GateSlot = { run: GateRun | null };
+
+/** Aborts the slot's pending run as superseded. */
+export function supersede(gates: GateTracker, slot: GateSlot): void {
+  if (slot.run && !slot.run.aborted) gates.abortRun(slot.run, "superseded");
+}
+
+/** Holds `run` in `slot`; the returned `finish` settles it, frees the slot, and is `false` when the run was aborted. */
+export function holdInSlot(gates: GateTracker, slot: GateSlot, run: GateRun, watch?: GateWatch): () => boolean {
+  slot.run = run;
+  gates.hold(run, watch);
+  return () => {
+    gates.settle(run);
+    if (slot.run === run) slot.run = null;
+    return !run.aborted;
+  };
+}

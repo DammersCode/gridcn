@@ -7,7 +7,7 @@ import { viewRowOfDataIndex } from "./row-index";
 import { dataIndexAt } from "./view-rows";
 import { reportCallbackError } from "./write-ack";
 import type { CompactSelectionLike, DataOp } from "../types";
-import type { GateRun } from "./gate-signal";
+import { holdInSlot, type GateRun, type GateSlot } from "./gate-signal";
 import type { DataWriteDeps, rebuildRowOpView, writeThenEmit } from "./data-write";
 import type { DataGridStoreState, RowActionName, RowActionResult, RowActionSkipReason } from "./types";
 
@@ -60,18 +60,13 @@ export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidati
       activeCell: s.activeCell && s.activeCell.row >= viewInsertAt ? { ...s.activeCell, row: s.activeCell.row + count } : s.activeCell,
     }));
   };
-  let createRun: GateRun | null = null;
+  /** The pending `createRow` run, superseded by the next insert. */
+  const createSlot: GateSlot = { run: null };
   const holdInsertedRows = (s: DataGridStoreState, run: GateRun, viewRowIndex: number, position: "above" | "below", rows: unknown[]): void => {
-    createRun = run;
     const anchorDataIndex = dataIndexAt(s, viewRowIndex);
     const anchorRowId = anchorDataIndex === undefined ? null : s.getRowId(s.data[anchorDataIndex], anchorDataIndex);
-    ctx.gates.hold(run, (now, prev) =>
+    const finish = holdInSlot(ctx.gates, createSlot, run, (now, prev) =>
       now.readOnly || (anchorRowId !== null && now.data !== prev.data && ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId) === undefined));
-    const finish = (): boolean => {
-      ctx.gates.settle(run);
-      if (createRun === run) createRun = null;
-      return !run.aborted;
-    };
     Promise.all(rows).then(
       (resolved) => {
         if (!finish()) return;
@@ -97,9 +92,6 @@ export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidati
     commitInsertedRows,
     commitRowBatch,
     holdInsertedRows,
-    /** The pending `createRow` run, superseded by the next insert. */
-    get createRun(): GateRun | null {
-      return createRun;
-    },
+    createSlot,
   };
 }

@@ -23,7 +23,7 @@ import { UNPARSEABLE_MESSAGE } from "../cell-types/safe-from-text";
 import { createWarnOnce, warnDev } from "../is-dev";
 import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
-import type { GateRun, GateTracker } from "./gate-signal";
+import { holdInSlot, supersede, type GateRun, type GateSlot, type GateTracker } from "./gate-signal";
 import { createSaveTracker } from "./save-tracker";
 import { callIsolated, reportCallbackError, reportCallbackErrorOnce, type SaveAck } from "./write-ack";
 import { withMoveNeighbors } from "./move-neighbors";
@@ -429,21 +429,15 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown })]);
   };
 
-  type HeldBulk = { run: GateRun | null; generation: number };
+  type HeldBulk = GateSlot & { generation: number };
   /** Validates `requested` and applies the accepted writes at once, or, for an async schema, to the rows they targeted once it settles; a newer batch of the same `slot` supersedes it. */
   const holdBulkWrites = (slot: HeldBulk, s: DataGridStoreState, requested: readonly ClearWrite[], apply: (now: DataGridStoreState, resolved: BulkResolution) => void): void => {
     const token = ++slot.generation;
     const resolution = resolveClearWrites(s, requested);
     if (!(resolution instanceof Promise)) return apply(s, resolution);
     const snapshot = snapshotBulkBatch(s, candidateRowIds(s, requested));
-    if (slot.run && !slot.run.aborted) ctx.gates.abortRun(slot.run, "superseded");
-    const run = (slot.run = ctx.gates.begin("validate", (now) => now.readOnly));
-    ctx.gates.hold(run);
-    const settle = () => {
-      ctx.gates.settle(run);
-      if (slot.run === run) slot.run = null;
-      return !run.aborted;
-    };
+    supersede(ctx.gates, slot);
+    const settle = holdInSlot(ctx.gates, slot, ctx.gates.begin("validate", (now) => now.readOnly));
     void resolution.then(
       (resolved) => {
         const now = get();
@@ -512,7 +506,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     );
   };
 
-  let deleteRun: GateRun | null = null;
+  const deleteSlot: GateSlot = { run: null };
   const warnGateOnce = createWarnOnce();
   const touchesUnloadedRow = (s: DataGridStoreState, dataRowIndexes: readonly number[], operation: string): boolean => {
     if (!dataRowIndexes.some((i) => s.data[i] === undefined && i >= 0 && i < s.data.length)) return false;
@@ -539,7 +533,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return OK;
     }
     const rowIds = [...new Set(dataRowIndexes.flatMap((i) => (s.data[i] === undefined ? [] : [s.getRowId(s.data[i], i)])))];
-    if (deleteRun && !deleteRun.aborted) ctx.gates.abortRun(deleteRun, "superseded");
+    supersede(ctx.gates, deleteSlot);
     // In "all matching" mode the set holds exclusions, and the delete ends the mode, so no hidden check stays.
     const remembered = new Set(rememberedRowIds(s));
     const hiddenCount = s.allMatching ? 0 : remembered.size - rowIds.filter((id) => remembered.has(id)).length;
@@ -556,16 +550,10 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       deleteDataRows(dataRowIndexes);
       return OK;
     }
-    deleteRun = run;
     const asked = { rowIdentityVersion: s.rowIdentityVersion, checked: s.selection.rows, hidden: s.hiddenCheckedRowIds, decisions: s.treeChecks?.decisions };
     const changed = (now: DataGridStoreState): boolean =>
       now.readOnly || now.rowIdentityVersion !== asked.rowIdentityVersion || now.selection.rows !== asked.checked || now.hiddenCheckedRowIds !== asked.hidden || now.treeChecks?.decisions !== asked.decisions;
-    ctx.gates.hold(run, changed);
-    const finish = (): boolean => {
-      ctx.gates.settle(run);
-      if (deleteRun === run) deleteRun = null;
-      return !run.aborted;
-    };
+    const finish = holdInSlot(ctx.gates, deleteSlot, run, changed);
     Promise.resolve(verdict).then(
       (confirmed) => {
         if (!finish()) return;
@@ -600,21 +588,15 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return { selection, activeCell };
     });
   };
-  let duplicateRun: GateRun | null = null;
+  const duplicateSlot: GateSlot = { run: null };
   const holdDuplicateCopies = (s: DataGridStoreState, run: GateRun, copies: ReadonlyMap<number, unknown>): void => {
-    duplicateRun = run;
     const sourceIds = Array.from(copies.keys(), (dataIndex) => s.getRowId(s.data[dataIndex], dataIndex));
-    ctx.gates.hold(run, (now, prev) => {
+    const finish = holdInSlot(ctx.gates, duplicateSlot, run, (now, prev) => {
       if (now.readOnly) return true;
       if (now.data === prev.data) return false;
       const rowIndex = ctx.rowIndexCache.resolve(now.data, now.getRowId);
       return sourceIds.every((rowId) => !rowIndex.has(rowId));
     });
-    const finish = (): boolean => {
-      ctx.gates.settle(run);
-      if (duplicateRun === run) duplicateRun = null;
-      return !run.aborted;
-    };
     Promise.all(copies.values()).then(
       (resolved) => {
         if (!finish()) return;
@@ -643,7 +625,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (process.env.NODE_ENV !== "production") warnGateOnce("no duplicateRow", "duplicateRows is a no-op because no `duplicateRow` prop was provided");
       return skippedBy("duplicateRows", "no-factory");
     }
-    if (duplicateRun && !duplicateRun.aborted) ctx.gates.abortRun(duplicateRun, "superseded");
+    supersede(ctx.gates, duplicateSlot);
     if (onGroupRow) return skippedBy("duplicateRows", "group-row");
     if (touchesUnloadedRow(s, dataRowIndexes, "duplicateRows")) return skippedBy("duplicateRows", "unloaded-rows");
     const run = ctx.gates.begin("duplicateRow");
@@ -1193,7 +1175,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         if (process.env.NODE_ENV !== "production" && count > 0) warnGateOnce("insertRows count", `insertRows: count must be an integer (got ${count})`);
         return skippedBy("insertRows", "nothing-to-do");
       }
-      if (inserts.createRun && !inserts.createRun.aborted) ctx.gates.abortRun(inserts.createRun, "superseded");
+      supersede(ctx.gates, inserts.createSlot);
       const anchor = dataIndexAt(s, viewRowIndex);
       if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy("insertRows", "group-row");
       if (anchor !== undefined && touchesUnloadedRow(s, [anchor], "insertRows")) return skippedBy("insertRows", "unloaded-rows");

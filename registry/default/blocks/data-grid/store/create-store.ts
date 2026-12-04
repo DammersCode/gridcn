@@ -87,7 +87,7 @@ import { apiHandleOf } from "./api";
 import { isThenable, warnAsyncSlots } from "./async-gate";
 import { createRowValidation } from "./row-validation";
 import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, withCheckboxLabels, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
-import { createGateTracker, EMPTY_GATES_PENDING, type GateRun } from "./gate-signal";
+import { createGateTracker, EMPTY_GATES_PENDING, holdInSlot, supersede, type GateRun, type GateSlot } from "./gate-signal";
 import { callIsolated, EMPTY_SAVE_STATUS, reportCallbackError } from "./write-ack";
 import {
   createDataWriteActions,
@@ -389,7 +389,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const { remapEditing, carryRows, followView } = createViewFollow(rowIndexCache, warnHiddenCheckedIgnored);
   const warnGateOnce = createWarnOnce();
   const rowValidation = createRowValidation({ getStore: () => store, rowIndexCache, gates, reportScope: warnGateOnce });
-  let editStartRun: GateRun | null = null;
+  const editStart: GateSlot = { run: null };
   const cursorLeft = (now: DataGridStoreState, ref: CellRef, askedActive: ViewCoord | null): boolean => {
     if (now.readOnly || now.serverHeld) return true;
     const active = now.activeCell;
@@ -410,7 +410,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const askEditStart = (s: DataGridStoreState, coord: ViewCoord, rowId: string, columnId: string, activation: boolean, proceed: (now: DataGridStoreState, coord: ViewCoord) => void): void => {
     const gate = s.onBeforeEditStart;
     if (gate) {
-      if (editStartRun && !editStartRun.aborted) gates.abortRun(editStartRun, "superseded");
+      supersede(gates, editStart);
       const ref = { rowId, columnId };
       const run = gates.begin("onBeforeEditStart", (now) => cursorLeft(now, ref, s.activeCell));
       let verdict: ReturnType<typeof gate>;
@@ -423,7 +423,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       }
       if (verdict === false) return;
       if (isThenable<boolean | void>(verdict)) {
-        editStartRun = run;
         holdEditStart(s, run, ref, activation, proceed, verdict);
         return;
       }
@@ -431,13 +430,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     proceed(s, coord);
   };
   const holdEditStart = (s: DataGridStoreState, run: GateRun, ref: CellRef, activation: boolean, proceed: (now: DataGridStoreState, coord: ViewCoord) => void, verdict: PromiseLike<boolean | void>): void => {
-    gates.hold(run);
+    const finish = holdInSlot(gates, editStart, run);
     const askedActive = s.activeCell;
-    const finish = (): boolean => {
-      gates.settle(run);
-      if (editStartRun === run) editStartRun = null;
-      return !run.aborted;
-    };
     verdict.then(
       (allowed) => {
         if (!finish() || allowed === false) return;
@@ -741,7 +735,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       _cancelSelection() {
         const s = get();
-        if (editStartRun) gates.abortRun(editStartRun, "cancelled");
+        if (editStart.run) gates.abortRun(editStart.run, "cancelled");
         gates.abort(["processPaste", "validate"], "cancelled");
         if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
         set({
@@ -1367,7 +1361,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       cancelEditing() {
         const s = get();
-        if (editStartRun) gates.abortRun(editStartRun, "cancelled");
+        if (editStart.run) gates.abortRun(editStart.run, "cancelled");
         if (!s.editing) {
           set({ editingError: null });
           return;
