@@ -90,7 +90,7 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<readonly unknow
 }
 
 /** A message-channel hop: unlike `setTimeout`, a hidden tab does not throttle it. */
-function yieldToEventLoop(): Promise<void> {
+export function yieldToEventLoop(): Promise<void> {
   if (typeof MessageChannel === "undefined") return new Promise((resolve) => setTimeout(resolve, 0));
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
