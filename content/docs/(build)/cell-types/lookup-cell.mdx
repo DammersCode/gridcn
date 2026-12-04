@@ -116,7 +116,7 @@ A new request aborts the one before it through `signal`. The editor drops a late
 | `unresolvedPaste` | A pasted text that matches no known option keeps the cell value and reaches `onValidationError`. With `"clear"`, it empties the cell. With `"keep"`, the grid stores `{ value: text, label: "" }` with the pasted text trimmed, and shows it as unresolved. | `"reject"` |
 | `resolveLabels` | Resolves the pasted labels that no option, cell, or copy has shown. A paste calls it once with the distinct unknown labels and holds the paste until it answers. | none |
 | `labelCacheKey` | The grid forgets the remembered labels of the column when this value changes. | none |
-| `labels` | Text for `searching`, `noResults`, `error`, `retry`, and `typeMore`. | English |
+| `labels` | Text for `searching`, `noResults`, `loadFailed`, `retry`, and `typeMore`. | English |
 
 [Lookup options](/docs/add-options/cell-types/lookup-options) lists every option, the request fields, and the label defaults.
 
@@ -185,7 +185,7 @@ The cell calls your `fetchOptions` in every data mode, because the options live 
 - `LookupFetchRequest<TData>` is the argument of `fetchOptions`: `query`, `signal`, and the edited `row`, `rowId`, and `columnId`. `TData` is your row type and defaults to `unknown`.
 - `LookupOptions<TData>` takes the same row type.
 - `LookupResolveRequest` is the argument of `resolveLabels`: `labels` and `signal`.
-- `LookupLabels` holds the strings of the editor: `searching`, `noResults`, `error`, `retry`, and `typeMore`.
+- `LookupLabels` holds the strings of the editor: `searching`, `noResults`, `loadFailed`, `retry`, and `typeMore`.
 
 Type the column with `defineColumns`. `accessorKey` takes `LookupValue`, and `options` takes `LookupOptions<Row>`.
 

@@ -64,7 +64,7 @@ The grid still shows each failure in its own UI. It shows the error state with R
 
 A callback of the operation itself wins over `onError`. With `onSaveRejected` on the grid, a refused save goes there. A throw in your own code, such as in `onCellClick`, is no operational error. It goes to `reportError`, never to `onError`.
 
-`message` comes from `labels`, so a translated grid shows translated toasts. The [code table](/docs/events-state/event-shapes#operational-errors) names the label of each code. A lookup column takes the text from its own `labels.error`, so translate that option too. The Retry text of the toast is your own. For your own text, switch on `code`. To log a failure, pass `event.error`: the event itself is a plain object without a stack.
+`message` comes from `labels`, so a translated grid shows translated toasts. The [code table](/docs/events-state/event-shapes#operational-errors) names the label of each code. A lookup column takes `labels.lookup.loadFailed`, and its own `options.labels` wins. The Retry text of the toast is your own. For your own text, switch on `code`. To log a failure, pass `event.error`: the event itself is a plain object without a stack.
 
 ## Log failures on the server [#server-log]
 

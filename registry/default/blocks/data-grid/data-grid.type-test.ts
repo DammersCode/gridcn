@@ -32,6 +32,7 @@ import type {
   UpdateCellsOptions,
   UpdateCellsReorder,
   UpdateCellsVerdict,
+  DataGridLabels,
   DeepPartialLabels,
   FilterGroup,
   FilterNode,
@@ -214,6 +215,15 @@ declare const externalStore: StoreApi<DataGridStoreState>;
 // @ts-expect-error - a sync prop next to `store` is a type error (the union types it as never)
 const externalWithSync: DataGridProviderProps<Row> = { store: externalStore, readOnly: true, children: null };
 void externalWithSync;
+
+// --- filterOperators: a custom operator id takes a string, the built-in keys stay plain strings ---
+
+const customOperatorLabel: DeepPartialLabels<DataGridLabels> = { filterOperators: { inRegion: "in der Region" } };
+void customOperatorLabel;
+// @ts-expect-error - a custom operator label is a string
+const numericOperatorLabel: DeepPartialLabels<DataGridLabels> = { filterOperators: { inRegion: 1 } };
+void numericOperatorLabel;
+assertEqual<string, DataGridLabels["filterOperators"]["gt"]>(true);
 
 // --- DeepPartialLabels: nested plain objects become deep-partial; arrays/functions stay whole ---
 
