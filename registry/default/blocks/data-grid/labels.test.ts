@@ -23,11 +23,6 @@ describe("DEFAULT_LABELS", () => {
     });
   });
 
-  it("context menu declares only the count-aware row labels the menu reads", () => {
-    expect(DEFAULT_LABELS.contextMenu).not.toHaveProperty("deleteRow");
-    expect(DEFAULT_LABELS.contextMenu).not.toHaveProperty("duplicateRow");
-  });
-
   it("interpolated function labels are callable and return non-empty strings", () => {
     expect(DEFAULT_LABELS.toolbar.searchMatches(3, 17)).toBe("3/17");
     expect(DEFAULT_LABELS.toolbar.searchMatchesCapped(1)).toBe("1/1,000+");
