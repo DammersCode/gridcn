@@ -33,7 +33,7 @@ The command `openComments` refuses holes and band rows. Viewing works on a read-
 | `editAction`, `deleteAction`, `confirmDeleteAction`, `resolveAction`, `reopenAction` | `string` | Visible action text. |
 | `edit`, `remove`, `confirmRemove`, `resolve`, `reopen` | `(name, time) => string` | The accessible name of an action. `name` is `""` for an anonymous comment. |
 | `resolved`, `saving`, `loading`, `loadFailed`, `changedByOther`, `noComments` | `string` | Status text. |
-| `readOnlyHint`, `rowBusyHint`, `refused`, `failed` | `string` | Hints and inline errors. |
+| `readOnlyHint`, `rowBusyHint`, `refused`, `saveFailed` | `string` | Hints and inline errors. |
 | `counter` | `(used, max) => string` | The length counter near the limit. |
 | `menuItem` | `string` | The context menu item. |
 | `announce`, `announceCount`, `announceAdded` | `(count, unresolved, chord)`, `(count, chord)`, `(name)` | The live region text. `announceCount` replaces `announce` when `enableResolve` is `false`. `chord` is `""` without a binding. `name` is `""` for an anonymous comment. |

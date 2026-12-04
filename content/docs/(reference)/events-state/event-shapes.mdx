@@ -124,8 +124,8 @@ A function that the grid calls for each row, cell, or render reports only its fi
 | `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No | `grid.saveRejected` |
 | `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes | `views.loadFailed`, `views.saveFailed` |
 | `comments-load-failed` | `fetchComments` fails | `onCommentFetchError` | Yes | `comments.loadFailed` |
-| `comments-save-failed` | `onCommentSave` throws, rejects, answers `{ rejected }`, or gives an answer that the add-on cannot read | `onCommentRejected` | No | `comments.failed` |
-| `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No | The `labels.error` of the lookup column options |
+| `comments-save-failed` | `onCommentSave` throws, rejects, answers `{ rejected }`, or gives an answer that the add-on cannot read | `onCommentRejected` | No | `comments.saveFailed` |
+| `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No | `lookup.loadFailed`, or the column `labels.loadFailed` |
 | `import-failed` | `onImport` of the import dialog rejects, or `checkImport` fails | `onImportError`, for `onImport` only | No | `io.importMergeFailed`, `io.checkFailed` |
 | `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes | `io.exportFailed` |
 | `print-failed` | A print of `DataGridPrintButton` fails | None | Yes | `io.printFailed` |
@@ -136,7 +136,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 A `GridErrorEvent` holds these fields:
 
 - `code`: one of the codes above. A plugin can send a code of its own through `emitGridError`.
-- `message`: the display text from the label of the table, such as `labels.grid.errorState` for `load-failed`. A lookup column takes it from its own options, so translate the `labels.error` of each lookup column too. A plugin passes its own text.
+- `message`: the display text from the label of the table, such as `labels.grid.errorState` for `load-failed`. A lookup column takes `labels.lookup.loadFailed`, and its own `options.labels` wins. A plugin passes its own text.
 - `error`: the rejection or the thrown value. It is `null` when the server answered with `{ rejected }`.
 - `rowIds`: the rows of a save or a comments request. `columnId`: the column of a lookup or a header filter.
 - `retry`: runs the failed operation again. It is absent where the table says No.

@@ -586,7 +586,7 @@ export type DataGridFindReplaceLabels = {
 export type DataGridLookupLabels = {
   searching: string;
   noResults: string;
-  error: string;
+  loadFailed: string;
   retry: string;
   /** Receives the missing character count. */
   typeMore: (missing: number) => string;
@@ -648,7 +648,7 @@ export type DataGridCommentsLabels = {
   readOnlyHint: string;
   rowBusyHint: string;
   refused: string;
-  failed: string;
+  saveFailed: string;
   counter: (used: number, max: number) => string;
   menuItem: string;
   noComments: string;

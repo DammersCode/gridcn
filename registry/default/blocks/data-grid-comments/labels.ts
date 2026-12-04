@@ -48,7 +48,7 @@ export const DEFAULT_COMMENTS_LABELS: DataGridCommentsLabels = {
   readOnlyHint: "Comments are read-only.",
   rowBusyHint: "This row is still saving. Try again in a moment.",
   refused: "You cannot do this.",
-  failed: "The comment could not be saved.",
+  saveFailed: "The comment could not be saved.",
   ...numberLabels("en-US"),
   menuItem: "Comments…",
   noComments: "No comments yet.",

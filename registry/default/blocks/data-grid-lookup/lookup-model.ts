@@ -61,7 +61,7 @@ export const MAX_KNOWN_LABELS = 5000;
 export const DEFAULT_LABELS: LookupLabels = {
   searching: "Searching…",
   noResults: "No results",
-  error: "Could not load options.",
+  loadFailed: "Could not load options.",
   retry: "Retry",
   typeMore: (missing) => `Type ${missing} more character${missing === 1 ? "" : "s"}`,
 };
