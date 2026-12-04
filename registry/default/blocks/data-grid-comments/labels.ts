@@ -40,7 +40,7 @@ export const DEFAULT_COMMENTS_LABELS: DataGridCommentsLabels = {
   resolved: "Resolved",
   saving: "Saving",
   loading: "Loading comments…",
-  loadFailed: "Could not load comments",
+  loadFailed: "Could not load comments.",
   retry: "Retry",
   discard: "Discard",
   saveMine: "Save my version",

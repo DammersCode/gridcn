@@ -154,7 +154,7 @@ describe("UI add-on failures reach the grid's onError", () => {
     );
     await userEvent.dblClick(page.getByRole("gridcell").filter({ hasText: "Acme" }).first());
     await vi.waitFor(() => expect(onError).toHaveBeenCalled());
-    expect(eventOf(onError)).toMatchObject({ code: "lookup-load-failed", message: "Could not load options", columnId: "customer" });
+    expect(eventOf(onError)).toMatchObject({ code: "lookup-load-failed", message: "Could not load options.", columnId: "customer" });
     await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
   });
 });
