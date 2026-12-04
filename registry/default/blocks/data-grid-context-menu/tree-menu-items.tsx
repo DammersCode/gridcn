@@ -16,17 +16,17 @@ export function useTreeRowMenuItems(row: number, rowId: string | undefined): Gri
   const id = rowId ?? rowIdAtViewRow(state, row);
   if (id === undefined) return [];
   const name = treeRowLabel(state, rowAtViewRow(state, row));
+  const held = { disabled: tree.held, tooltip: tree.held ? labels.grouping.heldOpen : undefined };
   return [
     { id: "sep-tree", separator: true },
     {
       id: "toggle-tree-row",
       label: tree.expanded ? labels.grouping.collapse(name) : labels.grouping.expand(name),
       icon: tree.expanded ? <ChevronsDownUp className="size-4 text-muted-foreground" /> : <ChevronsUpDown className="size-4 text-muted-foreground" />,
-      disabled: tree.held,
-      tooltip: tree.held ? labels.grouping.heldOpen : undefined,
+      ...held,
       onClick: () => actions.toggleGroup(id),
     },
-    ...(state.groupMode === "client" ? [{ id: "expand-all", label: labels.grouping.expandAll, icon: <ChevronsUpDown className="size-4 text-muted-foreground" />, onClick: () => void actions.expandAll() }] : []),
-    { id: "collapse-all", label: labels.grouping.collapseAll, icon: <ChevronsDownUp className="size-4 text-muted-foreground" />, onClick: () => void actions.collapseAll() },
+    ...(state.groupMode === "client" ? [{ id: "expand-all", label: labels.grouping.expandAll, icon: <ChevronsUpDown className="size-4 text-muted-foreground" />, ...held, onClick: () => void actions.expandAll() }] : []),
+    { id: "collapse-all", label: labels.grouping.collapseAll, icon: <ChevronsDownUp className="size-4 text-muted-foreground" />, ...held, onClick: () => void actions.collapseAll() },
   ];
 }
