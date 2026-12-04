@@ -369,7 +369,7 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     // the tooltip also opens on keyboard focus (base-ui focus interaction) — the only hover the
     // synthetic-event test setup can drive reliably (floating-ui's hover needs a live pointer)
     paste.focus();
-    await vi.waitFor(() => expect(document.body.textContent).toContain("requires clipboard permission — use Ctrl+V"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Paste needs clipboard permission. Use Ctrl+V."));
   });
 });
 
@@ -395,7 +395,7 @@ describe("DataGridContextMenu — a failed clipboard write", () => {
     expect(menuItem("Copy")!.getAttribute("aria-disabled")).toBe("true");
     expect(menuItem("Cut")!.getAttribute("aria-disabled")).toBe("true");
     menuItem("Copy")!.focus();
-    await vi.waitFor(() => expect(document.body.textContent).toContain("clipboard access failed"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Clipboard access failed."));
 
     await vi.waitFor(async () => {
       await userEvent.keyboard("{Escape}");

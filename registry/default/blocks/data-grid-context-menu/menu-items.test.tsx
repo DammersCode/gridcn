@@ -162,7 +162,7 @@ describe("useDefaultCellMenuItems", () => {
       renderProbe({ clipboardFailed: true, onSpecs: (c) => { cell = c; } });
       for (const id of ["cut", "copy"]) {
         expect(item(cell, id)?.disabled, id).toBe(true);
-        expect(item(cell, id)?.tooltip, id).toBe("clipboard access failed — use Ctrl+C or Ctrl+X");
+        expect(item(cell, id)?.tooltip, id).toBe("Clipboard access failed. Use Ctrl+C or Ctrl+X.");
       }
     });
 
@@ -171,7 +171,7 @@ describe("useDefaultCellMenuItems", () => {
       let cell: GridMenuItemSpec[] = [];
       renderProbe({ clipboardFailed: true, onSpecs: (c) => { cell = c; } });
       platform.mockRestore();
-      expect(item(cell, "copy")?.tooltip).toBe("clipboard access failed — use ⌘+C or ⌘+X");
+      expect(item(cell, "copy")?.tooltip).toBe("Clipboard access failed. Use ⌘+C or ⌘+X.");
     });
 
     it("keeps Cut and Copy enabled while no write failed", () => {
