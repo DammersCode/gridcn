@@ -131,6 +131,19 @@ describe("verify-docs-code, grid name", () => {
   });
 });
 
+describe("verify-docs-code, bounded height", () => {
+  it("flags a DataGrid sample without a height class or style", () => {
+    expect(codeMod.hasUnboundedGrid('<DataGrid aria-label="Rows" defaultData={rows} columns={columns} />')).toBe(true);
+    expect(codeMod.hasUnboundedGrid('<DataGrid aria-label="Rows" className="min-h-0 w-full" />')).toBe(true);
+    expect(codeMod.hasUnboundedGrid('<DataGrid aria-label="Rows" className="h-full" />')).toBe(true);
+    expect(codeMod.hasUnboundedGrid('<DataGrid aria-label="Rows" className="h-80" columns={columns} />')).toBe(false);
+    expect(codeMod.hasUnboundedGrid('<DataGrid className={cn("max-h-[480px]", x)} />')).toBe(false);
+    expect(codeMod.hasUnboundedGrid("<DataGrid style={{ height: 400 }} />")).toBe(false);
+    expect(codeMod.hasUnboundedGrid('<div className="h-96"><DataGrid className="h-full" /></div>')).toBe(false);
+    expect(codeMod.hasUnboundedGrid('<DataGridRoot className="flex-1" />')).toBe(false);
+  });
+});
+
 describe("verify-docs-code, server sample shapes", () => {
   it("flags a pages-mode server grid that renders no pager", () => {
     const hook = "const server = useDataGridServerRows<User>({ getRowId, fetchRows });";
