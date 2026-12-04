@@ -1,4 +1,4 @@
-import { use, useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { use, useCallback, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { CellEditorProps } from "../types";
 import { useCommitGuard } from "./use-commit-guard";
 import { useSeedFocus } from "./use-seed-focus";
@@ -65,13 +65,7 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
   };
   const ref = useRef<HTMLInputElement>(null);
   useSeedFocus(ref, props.initialText);
-  const guard = useCommitGuard();
-  // Re-arm on a rejection only: Escape clears pending right before unmount, and the unmount's blur would commit again.
-  const lastRejectionCount = useRef(props.rejectionCount ?? 0);
-  useEffect(() => {
-    if ((props.rejectionCount ?? 0) !== lastRejectionCount.current) guard.reset();
-    lastRejectionCount.current = props.rejectionCount ?? 0;
-  }, [props.rejectionCount, guard]);
+  const guard = useCommitGuard({ rejectionCount: props.rejectionCount });
 
   const cellType = use(EditingCellTypeContext);
   const rejectDraft = useRejectDraft();

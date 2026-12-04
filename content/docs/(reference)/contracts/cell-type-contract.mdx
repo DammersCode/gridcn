@@ -75,7 +75,7 @@ const compare = (a: string, b: string) => sortCollator().compare(a, b);
 - `commitValue(value, movement)` is `onChange(value)` and `commit(movement)` in one call. `commit()` with no earlier `onChange` neither validates nor writes. After a refusal, stash the shown draft before the next `commit()`.
 - `cancel()` discards the draft.
 - `pending` is true while an async Standard Schema validates. Set the input to `readOnly`, never `disabled`, so Escape and blur still work.
-- `rejectionCount` rises on each refused commit and resets with a new session. If it rises, re-arm a commit guard.
+- `rejectionCount` rises on each refused commit and resets with a new session. `useCommitGuard({ rejectionCount })` re-arms when it rises.
 
 Portaled editor content, such as a popover, keeps the edit and the cell range on a press, double click, and focus. The `data-grid-cell-editor` marker is optional. An editor that commits on blur also commits when the focus moves into its portaled content.
 

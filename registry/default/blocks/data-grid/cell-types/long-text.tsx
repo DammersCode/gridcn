@@ -47,33 +47,26 @@ function LongTextEditor({
     setText(draft);
   };
   const [open, setOpen] = useState(true);
-  const committed = useCommitGuard();
-
-  // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
   // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes.
   const reopenFocus = useRef<boolean | null>(null);
   const refocusFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(refocusFrame.current), []);
-  useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
-      committed.reset();
+  const committed = useCommitGuard({
+    rejectionCount,
+    onRejected: () => {
       // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
-      if (!open) {
-        reopenFocus.current = focusIsFree(triggerRef.current);
-        setOpen(true);
-        // a sync rejection lands before the popup unmounts, so its ref does not run again
-        if (reopenFocus.current) {
-          textareaRef.current?.focus({ preventScroll: true });
-          // WebKit finishes the focus move of the outside press after this call and lands on the grid.
-          refocusFrame.current = requestAnimationFrame(() => {
-            if (reopenFocus.current && focusIsFree(triggerRef.current)) textareaRef.current?.focus({ preventScroll: true });
-          });
-        }
-      }
-    }
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed, open, triggerRef]);
+      if (open) return;
+      reopenFocus.current = focusIsFree(triggerRef.current);
+      setOpen(true);
+      // a sync rejection lands before the popup unmounts, so its ref does not run again
+      if (!reopenFocus.current) return;
+      textareaRef.current?.focus({ preventScroll: true });
+      // WebKit finishes the focus move of the outside press after this call and lands on the grid.
+      refocusFrame.current = requestAnimationFrame(() => {
+        if (reopenFocus.current && focusIsFree(triggerRef.current)) textareaRef.current?.focus({ preventScroll: true });
+      });
+    },
+  });
 
   // The portal commits its content one render after mount; a mount effect would read a null ref.
   const setTextareaRef = useCallback((el: HTMLTextAreaElement | null) => {

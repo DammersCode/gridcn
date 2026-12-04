@@ -253,24 +253,18 @@ function DateEditor({
   const [open, setOpen] = useState(true);
   const calendarTrigger = options?.calendarTrigger === true;
   const [calendarOpen, setCalendarOpen] = useState(!calendarTrigger);
-  const committed = useCommitGuard();
-  const cancelled = useCommitGuard();
-
-  // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
   // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes, since Base UI may ask twice.
   const reopenFocus = useRef<boolean | null>(null);
-  useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
-      committed.reset();
+  const committed = useCommitGuard({
+    rejectionCount,
+    onRejected: () => {
       // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
-      if (!open) {
-        reopenFocus.current = focusIsFree(triggerRef.current);
-        setOpen(true);
-      }
-    }
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed, open, triggerRef]);
+      if (open) return;
+      reopenFocus.current = focusIsFree(triggerRef.current);
+      setOpen(true);
+    },
+  });
+  const cancelled = useCommitGuard();
 
   useEffect(() => {
     const el = inputRef.current;

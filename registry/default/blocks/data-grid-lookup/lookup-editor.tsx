@@ -49,15 +49,9 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
   const delayMs = options?.debounceMs ?? providerDelay;
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const committed = useCommitGuard();
+  const committed = useCommitGuard({ rejectionCount });
   const cancelled = useCommitGuard();
   const current = readLookup(value);
-
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
-  useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
 
   const [query, setQuery] = useState((initialText ?? "").slice(0, MAX_LOOKUP_TEXT));
   const input = useDebouncedInput(query, setQuery, { delayMs });
