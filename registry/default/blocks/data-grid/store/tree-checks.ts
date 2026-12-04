@@ -9,6 +9,7 @@ import type { DataGridSelectedRows } from "./selected-rows";
 import { serverTreeBuildOf } from "./server-tree-view";
 import { treeBuildOf, treeLeavesOf } from "./tree-view-dispatch";
 import type { DataGridStoreState } from "./types";
+import { clientSearchNarrows } from "./view-filters";
 import { dataIndexOf } from "./view-rows";
 import { warnerOf } from "./group-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -18,7 +19,7 @@ type Rule = CheckRule;
 
 export type CheckSource = { viewIndex: readonly number[] } & Pick<
   DataGridStoreState,
-  "data" | "getRowId" | "treeChecks" | "checkSubtree" | "selection" | "dataWrite" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText"
+  "data" | "getRowId" | "treeChecks" | "checkSubtree" | "selection" | "dataWrite" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText" | "searchMode"
 >;
 
 /** A store patch, `null` when the rule would pass the decision cap, `undefined` when the view is no tree. */
@@ -390,7 +391,7 @@ function rowClick(s: CheckSource, index: number, additive: boolean | undefined, 
 }
 
 /** The header box check: a server tree checks the whole result only while it holds unloaded rows, a client tree only without a filter and a page. */
-const headerCheck = (s: CheckSource): CheckPatch => checkKept(s, isServer(s) ? viewHoldsUnloadedRows(s) : !paged(s) && s.filterState.length === 0);
+const headerCheck = (s: CheckSource): CheckPatch => checkKept(s, isServer(s) ? viewHoldsUnloadedRows(s) : !paged(s) && s.filterState.length === 0 && !clientSearchNarrows(s));
 
 /** `selectAllMatching` on a tree: a refusal, `"header"` when the kept rows are the whole result, else the patch that checks it. */
 function allMatching(s: CheckSource & Pick<DataGridStoreState, "sortMode" | "filterMode">, total: number | null | undefined): CheckPatch | "header" | { ok: false; reason: "needs-total-row-count" | "needs-across-filters" } {
@@ -400,7 +401,7 @@ function allMatching(s: CheckSource & Pick<DataGridStoreState, "sortMode" | "fil
     return !server && (s.sortMode === "server" || s.filterMode === "server") ? { ok: false, reason: "needs-total-row-count" } : "header";
   }
   if (!hiddenCheckedRowsActive(s)) return { ok: false, reason: "needs-across-filters" };
-  return server || s.filterState.length === 0 ? checkKept(s, true) : checkKept(s, false, true);
+  return server || (s.filterState.length === 0 && !clientSearchNarrows(s)) ? checkKept(s, true) : checkKept(s, false, true);
 }
 
 /** `checks` with the row ids of `renamed` renamed in its decisions and their ancestor paths. */

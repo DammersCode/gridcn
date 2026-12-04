@@ -8,6 +8,7 @@ import type { SearchMatch } from "../sort-filter/find-search-matches";
 import type { DataGridDetailShadowMaskProps } from "../virtualization/use-detail-shadow-mask";
 import type { createDetailRows, requestDetailFocus } from "./detail-state";
 import { COLLAPSED, type OpenTest } from "./group-state";
+import { clientSearchNarrows } from "./view-filters";
 import type { TreeViewFeature } from "./tree-ops";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -115,16 +116,16 @@ export const retryServerTreeParent = (full: readonly number[], rowId: string): b
 /** The child list status of `viewRow` in the server tree view `full`. */
 export const serverTreeStatusAt = (full: readonly number[], viewRow: number): "loading" | "failed" | undefined => featureByView.get(full)?.serverTreeStatusAt(full, viewRow);
 
-type HeldState = Pick<DataGridStoreState, "filterState" | "searchText" | "groupMode" | "serverGroupLayout">;
+type HeldState = Pick<DataGridStoreState, "filterState" | "searchText" | "searchMode" | "filterMode" | "groupMode" | "serverGroupLayout">;
 
 /** Whether the parent at `viewRow` of the full view `full` is held open; a server tree parent whose list failed stays toggleable, so its toggle retries. */
 export function treeRowHeldOpen(s: HeldState, full: readonly number[], viewRow: number): boolean {
   return treeParentsHeldOpen(s) && serverTreeStatusAt(full, viewRow) !== "failed";
 }
 
-/** Whether every tree parent shows open whatever `expanded` says: under a filter, and under a search of a server tree. */
+/** Whether every tree parent shows open whatever `expanded` says: under a filter or a client search, and under a search of a server tree. */
 export function treeParentsHeldOpen(s: HeldState): boolean {
-  return s.filterState.length > 0 || (s.groupMode === "server" && s.serverGroupLayout?.tree !== undefined && s.searchText.trim() !== "");
+  return s.filterState.length > 0 || clientSearchNarrows(s) || (s.groupMode === "server" && s.serverGroupLayout?.tree !== undefined && s.searchText.trim() !== "");
 }
 
 /** Indent steps a tree row at `level` shows: at most 31, so deeper rows keep their true `aria-level` without the indent. */

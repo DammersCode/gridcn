@@ -11,9 +11,12 @@ export type ViewSearch = { text: string; options: SearchOptions; columnIds: read
 
 type ViewSearchSource = Pick<DataGridStoreState, "searchMode" | "filterMode" | "searchText" | "searchOptions" | "columns" | "hiddenColumns" | "groupBy" | "pivotColumnIds">;
 
+/** Whether a client quick search narrows the view, as a column filter does. */
+export const clientSearchNarrows = (s: Pick<DataGridStoreState, "searchMode" | "filterMode" | "searchText">): boolean => s.searchMode === "filter" && s.filterMode !== "server" && s.searchText.trim() !== "";
+
 /** The search that narrows the view: only under `searchMode="filter"` with search text, client filtering, and no pivot. */
 export function viewSearchOf(s: ViewSearchSource): ViewSearch | null {
-  if (s.searchMode !== "filter" || s.filterMode === "server" || s.searchText.trim() === "") return null;
+  if (!clientSearchNarrows(s)) return null;
   if (s.groupBy.length > 0 && s.pivotColumnIds.length > 0) return null;
   const hidden = new Set(s.hiddenColumns);
   return { text: s.searchText, options: s.searchOptions, columnIds: s.columns.flatMap((column) => (hidden.has(column.id) ? [] : [column.id])) };

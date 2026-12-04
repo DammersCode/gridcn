@@ -13,6 +13,7 @@ import { copyScopeCellIds, resolveCopyScope, serializeCopyScope } from "../clipb
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { InternalSyncProps } from "./types";
 import { rowIdAtViewRow } from "./view-rows";
+import { treeParentsHeldOpen } from "./feature-slots";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent: string | null; name: string };
@@ -106,6 +107,15 @@ describe("checkSubtree on a client tree", () => {
     grid.actions.setFilters([]);
     expect(grid.selected()).toEqual([]);
     expect(grid.view().filter((_, row) => grid.state().treeChecks?.mixed.hasIndex(row))).toEqual(["b"]);
+  });
+
+  it("under a client search the header box checks only the shown rows, and the shown parents stay held open", () => {
+    const grid = make({ defaultExpanded: EXPANDED });
+    grid.actions.setSearch("Banana");
+    expect(grid.view()).toEqual(["b", "b1"]);
+    expect(treeParentsHeldOpen(grid.state())).toBe(true);
+    grid.actions.setAllRowsChecked(true);
+    expect(grid.selected()).toEqual(["b", "b1"]);
   });
 
   it("with no filter the header box sets all, so getSelectedRows lists the collapsed descendants, and a later filter only hides rows", () => {
