@@ -155,7 +155,7 @@ export function writeThenEmit(
   markChangedRows(s.actions, change, (rowId) => next[ctx.rowIndexCache.resolve(next, s.getRowId).get(rowId) ?? -1]);
   if (s.dataControlled && !s.onDataChange && !s.onSave && change.source !== "rollback" && !ctx.warnedUnreceivedWrite) {
     ctx.warnedUnreceivedWrite = true;
-    if (process.env.NODE_ENV !== "production") warnDev("data is controlled and no onDataChange receives this change, so the grid drops it on the next render. Pass onDataChange, use defaultData, or set readOnly.");
+    if (process.env.NODE_ENV !== "production") warnDev("data is controlled, and neither onDataChange nor onSave receives this edit, so the grid reverts it the next time it reads data. To keep edits, store the array that onDataChange passes, or pass the rows as defaultData so the grid owns them. For a grid that never edits, set readOnly.");
   }
   const onDataChange = s.onDataChange;
   const onSave = change.source === "rollback" || change.source === "stream" || change.source === "id-swap" ? undefined : s.onSave;
