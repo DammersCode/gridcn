@@ -31,6 +31,7 @@ Props of DataGrid, DataGridProvider.
 | `copyHeaders` | Whether a copy or cut starts with one row of the column header texts, in the text and the HTML table. Default `false`. | [Clipboard](/docs/clipboard-undo/clipboard) |
 | `createRow` | Builds the new row for `insertRow` and `insertRows`. Without it, both return the reason `"no-factory"`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `data` | The rows, controlled by your code. | [Data change events](/docs/events-state/data-change-events#prop-data) |
+| `defaultColumn` | Fields every column gets unless it sets them itself, such as `width`, `sortable`, or `resizable`. A column field replaces the default field whole. | [Column sizing](/docs/columns/column-sizing#default-column) |
 | `defaultColumnLayout` | The layout, seeded once at mount. | [Column and viewport events](/docs/events-state/column-viewport-events#prop-defaultcolumnlayout) |
 | `defaultData` | The rows, seeded once and then owned by the grid. | [Data change events](/docs/events-state/data-change-events#prop-defaultdata) |
 | `defaultDetailExpanded` | Seeds the open detail rows once at store creation. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |

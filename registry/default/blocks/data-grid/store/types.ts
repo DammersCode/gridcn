@@ -57,10 +57,11 @@ export type DataGridSyncProps<TData = unknown> = {
    * that prop's doc for precedence.
    */
   defaultData?: readonly TData[] | undefined;
-  // ColumnDef's 3rd param (TValidate) erases to `any`, not `unknown` — see AnyColumnDef's doc in
-  // this file: `validate`'s function-or-schema union can't stay bivariant as a plain property, so
-  // a defineColumns literal's narrow-TValue `validate` needs this documented widening to fit here.
+  // ColumnDef's 3rd param (TValidate) erases to `any`, not `unknown` (see AnyColumnDef): `validate`'s function-or-schema
+  // union can't stay bivariant as a plain property, so a defineColumns literal's narrow-TValue `validate` needs this widening.
   columns: readonly ColumnDefOf<TData>[];
+  /** Fields every column gets unless it sets them itself, such as `width`, `sortable`, or `resizable`; a column field replaces the default field whole. */
+  defaultColumn?: Partial<Omit<ColumnDefOf<TData>, "id" | "header" | "headerText" | "accessorKey" | "accessorFn" | "setValue">> | undefined;
   /**
    * Stable, unique id of a row. Defaults to the row's `id` field (string or number) and throws
    * for a row without one. Pass it when rows have no `id` or the id lives elsewhere.

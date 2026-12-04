@@ -827,6 +827,11 @@
                "type": "registry:component",
                "target": "components/data-grid/store/view-filters.ts"
             },
+            {
+               "path": "registry/default/blocks/data-grid/store/default-column.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/default-column.ts"
+            },
              {
                 "path": "registry/default/blocks/data-grid/store/create-store.ts",
                 "type": "registry:component",

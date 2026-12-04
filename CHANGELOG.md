@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added the `defaultColumn` prop: column fields that every column gets unless it sets them itself, such as `width`, `sortable`, or `resizable`. A column field replaces the default field whole.
 - **Breaking:** `searchMode` defaults to `"filter"`, so the quick search hides the rows without a match in a client grid. In 2.1 the search only highlighted. Find and replace shares the search, so Find narrows the rows too. Set `searchMode="highlight"` to keep every row. <!-- row: search-filters-rows -->
 - Added the `searchMode` prop. `"filter"` hides the rows without a quick-search match in a client grid, and `"highlight"` keeps every row. The search and the column filters must both match. A tree keeps the parents of each match, and a paged grid goes back to page 1. Find and replace shares the search text, so Find narrows the rows too.
 - **Breaking:** every gate follows one rule: `false`, or a promise of `false`, cancels, and any other answer proceeds. `onBeforeDeleteRows` now deletes on `undefined`, as `onBeforeEditStart` starts the edit. In 2.1 a handler that returned nothing, or a promise of nothing, cancelled the delete. Its type accepts `void`. Return `false` to cancel. <!-- row: gate-false-cancels -->

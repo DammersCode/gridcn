@@ -625,6 +625,7 @@ export const PROP_PAGES = {
   cellTypes: "/docs/contracts/cell-type-contract",
   checkedRowsLifetime: "/docs/selection-shortcuts/checked-rows",
   searchMode: "/docs/sort-filter-search/quick-search#search-mode",
+  defaultColumn: "/docs/columns/column-sizing#default-column",
   columnGroups: "/docs/columns/column-headers-groups",
   columns: "/docs/learning-path/define-columns",
   commands: "/docs/plugins/plugin-commands-shortcuts",

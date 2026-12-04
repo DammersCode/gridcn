@@ -1153,6 +1153,7 @@
       "feature": "Column pin, hide, order and size",
       "options": [
         "columns",
+        "defaultColumn",
         "columnGroups",
         "columnLayout",
         "defaultColumnLayout",
