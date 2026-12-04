@@ -26,7 +26,7 @@ function dayLabel(day: string, locale: string): string {
 
 function DateTimeCell({ value, options }: CellRenderProps<unknown, string | Date | null, DateTimeOptions>) {
   const grid = useOptionalDataGridStoreApi();
-  if (process.env.NODE_ENV !== "production" && grid) warnDateInStringColumn(value, options, grid);
+  if (grid) warnDateInStringColumn(value, options, grid);
   return <CellSpan text={displayDateTime(value, options)} />;
 }
 

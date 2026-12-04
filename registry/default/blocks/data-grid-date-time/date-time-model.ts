@@ -196,9 +196,9 @@ export function cachedFormatter(locale: string, timeZone: string, format: Intl.D
   return formatter;
 }
 
-/** Warns once per grid when a column without `valueType: "date"` holds a `Date`. */
+/** In development, warns once per grid when a column without `valueType: "date"` holds a `Date`. */
 export function warnDateInStringColumn(value: unknown, options: DateTimeOptions | undefined, grid: object): void {
-  if (!(value instanceof Date) || options?.valueType === "date" || warnedDateGrids.has(grid)) return;
+  if (process.env.NODE_ENV === "production" || !(value instanceof Date) || options?.valueType === "date" || warnedDateGrids.has(grid)) return;
   warnedDateGrids.add(grid);
   console.warn('[data-grid-date-time] a dateTime column holds a Date, but its edits, pastes, and fills write ISO text; set valueType: "date" in the column options to keep Date values');
 }
