@@ -56,7 +56,7 @@ export const DEFAULT_KEYMAP: Keymap = {
   toggleAllRows: ["mod+shift+Enter"],
   // alt+ArrowDown is moveDownKeepSelection and Shift+F10 opens the cell context menu
   openColumnMenu: ["shift+alt+ArrowDown"],
-  // mirrors openColumnMenu; Alt+Arrow produces no character on any layout, so it never collides with AltGr
+  // Alt+Arrow produces no character on any layout, so it never collides with AltGr
   openColumnFilter: ["shift+alt+ArrowUp"],
   // adds the column as a further sort level, like Shift+click on its header; the arrow chords of GNOME and Intel drivers are avoided
   addSort: ["mod+shift+alt+PageDown"],

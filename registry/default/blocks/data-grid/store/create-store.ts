@@ -329,7 +329,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   let flashSweepDue = Infinity;
   const flashReplayKeys = new Set<string>();
   let flashReplayFrame: number | undefined;
-  // The data-write cluster's streaming bookkeeping (see data-write.ts) — the write actions and _syncProps share it by reference.
+  // The streaming bookkeeping of the write actions; _syncProps shares it by reference.
   const gates = createGateTracker({
     timeoutMs: (name) => {
       const wanted = store.getState().gateTimeoutMs;
@@ -467,9 +467,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   memory.lastKnownSelection = EMPTY_SELECTION_STATE;
   memory.selectionEchoQueue = [];
   memory.selectionPress = null;
-  // The resolver's once-per-grid dev-warn flag (the resolveRefOrWarn convention).
+  // The resolver's once-per-grid dev-warn flag.
   const warnedControlledSelection: ResolveWarnFlag = { value: false };
-  // Partial-typed: the echo check is an identity match, and a consumer may feed back either a
+  // Partial-typed: the echo check is an identity match, and a consumer feeds back either a
   // fired snapshot (full) or its own partial value.
   memory.layoutEchoQueue = []; memory.layoutControlled = isColumnLayoutObject(init.columnLayout);
   // Derivation is cached per channel identity: a range-drag step re-derives the three corner
@@ -1345,7 +1345,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         endEditSession(editing, () => set({ editing: null, editingError: null }));
         emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
       },
-      // The data-write cluster (see data-write.ts): the edit commits, the bulk writers, and the row operations.
+      // The edit commits, the bulk writers, and the row operations.
       ...publicWriteActions,
       setCellErrors(errors) {
         if (errors.length === 0) return;

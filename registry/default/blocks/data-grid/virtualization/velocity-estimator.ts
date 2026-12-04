@@ -85,7 +85,7 @@ export function updateVelocityEstimate(
     } else if (estimator.retryTimer === null) {
       estimator.retryTimer = setTimeout(() => {
         estimator.retryTimer = null;
-        // Re-check, don't blindly zero: a real tick may have arrived during the wait and moved
+        // Re-check, don't blindly zero: a real tick can arrive during the wait and move
         // lastTickAt forward, in which case this is no longer a settle at all.
         if (performance.now() - estimator.lastTickAt >= SETTLE_RESET_MIN_IDLE_MS && estimator.estimate !== 0) {
           estimator.estimate = 0;

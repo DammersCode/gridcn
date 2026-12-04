@@ -88,7 +88,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   const actions = useDataGridActions();
   // chrome (wrapper tint/data-row-selected) keeps the rows-or-range union; the built-in checkbox shows the checked rows only
   const isSelected = useDataGridIsRowSelected(viewRowIndex);
-  // the renderer gets the channels apart: row selection vs cell selection (see MarkerCellRenderCtx)
+  // the renderer gets the channels apart: row selection vs cell selection
   const isRowChannelSelected = useDataGridIsRowChannelSelected(viewRowIndex);
   const isMixed = useDataGridIsRowMixed(viewRowIndex);
   const isCellSelected = useDataGridIsRowCellSelected(viewRowIndex);

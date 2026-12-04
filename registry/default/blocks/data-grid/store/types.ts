@@ -514,23 +514,18 @@ export type DataGridSyncProps<TData = unknown> = {
  */
 export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-change";
 
-// The store is generic-erased to TData = unknown past this boundary (InternalSyncProps below): one
-// runtime engine serves every consumer's row type, and unknown (not never) keeps every ColumnDef
-// function field (accessorFn/setValue/readOnly/validate) callable with the store's own `row: unknown`
-// values with no cast needed — safe because a column and the row it's called with always came from
-// the same consumer-typed `data` array passed in through DataGridSyncProps<TData>. This is also what
-// useDataGridVisibleColumns/useDataGridAllColumns return, so a consumer building custom column UI can
-// call those same fields without a cast either.
+// Past this boundary TData erases to unknown: a column and its row always come from the same typed
+// `data`, so the ColumnDef functions take the store's `row: unknown` with no cast.
 /** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. */
 export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail"> & { getRowId: (row: unknown, index: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined };
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
- * `ColumnDef` widened to the store's internal row-agnostic shape (see the erasure comment above).
+ * `ColumnDef` widened to the store's internal row-agnostic shape.
  * `validate`'s own value type erases to `any` (the third param, not `unknown`) — a union of a
  * function and a non-callable Standard Schema can't stay bivariant as a plain property the way a
  * pure method-shorthand function could, so narrow-`TValue` columns need this one documented,
- * single-field cast to widen into this shared type (see types.ts's `ColumnDef.validate` doc).
+ * single-field cast to widen into this shared type.
  */
 export type AnyColumnDef = ColumnDef<unknown, unknown, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 

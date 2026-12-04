@@ -95,8 +95,7 @@ function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindow
   // normalize to the same rightward-positive axis the cumulative widths are built on.
   const scrollLeft = Math.abs(snapshot.scrollLeft);
 
-  // Mirrors pinnedInsetStyle's min(viewportWidth, contentWidth) anchor: when content is
-  // narrower than the viewport, the trailing edge is the content's own edge, not the viewport's.
+  // When content is narrower than the viewport, the trailing edge is the content's own edge, not the viewport's.
   const effectiveClientWidth = contentWidth > 0 ? Math.min(snapshot.clientWidth, contentWidth) : snapshot.clientWidth;
 
   // `rights` excludes the marker track; that nets out on the start side but not on viewEnd, which needs an explicit -markerWidth.

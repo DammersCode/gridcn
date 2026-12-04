@@ -57,9 +57,7 @@ interface StandardSchemaV1Types<Input = unknown, Output = Input> {
   readonly output: Output;
 }
 
-// Namespace-merged onto the `StandardSchemaV1` type (matching the official package's own
-// declaration, and how consumers write `StandardSchemaV1.InferInput<S>`) — not a general-purpose
-// namespace, so the lint rule's usual "prefer ES modules" concern doesn't apply here.
+// Merged onto the type like the official package, so consumers write `StandardSchemaV1.InferInput<S>`.
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace StandardSchemaV1 {
   /** Infers the input type of a Standard Schema. */

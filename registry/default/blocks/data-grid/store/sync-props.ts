@@ -370,7 +370,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         memory.lastPropsCellTypes = propsCellTypes;
         // A defined controlled prop is the source of truth; otherwise the store keeps its own state.
         const nextSortState = props.sortState === undefined || sortSpecKey(props.sortState) === sortSpecKey(s.sortState) ? s.sortState : props.sortState;
-        // A controlled filterState may omit filterId; the same prop reference reuses s.filterState.
+        // A controlled filterState can omit filterId; the same prop reference reuses s.filterState.
         const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
         memory.lastPropsFilterState = props.filterState;
         const nextFilterState =
@@ -412,7 +412,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
               : "getRowId returns other ids but the grid keeps its seeded rows; remount the grid with a new `key` to apply a new getRowId",
           );
         }
-        // A foreign array may move or drop rows, so prune errors and rebuild the id map; our own echo keeps both.
+        // A foreign array can move or drop rows, so prune errors and rebuild the id map; our own echo keeps both.
         const nextCellErrors = foreignData ? pruneCellErrors(s.cellErrors, nextData, props.getRowId) : s.cellErrors;
         if (foreignData) {
           rowIndexCache.invalidate();

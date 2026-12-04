@@ -130,7 +130,7 @@ export const DataGridRow = memo(function DataGridRow({
         display: "grid",
         gridTemplateColumns: "subgrid",
         gridColumn: "1 / -1",
-        // Mount-time line only; body.tsx rewrites it imperatively (see doc comment above).
+        // Mount-time line only; body.tsx rewrites it imperatively.
         gridRowStart: initialGridLine,
         ...(initialDataHeight > 0 && { height: initialDataHeight, alignSelf: "start" }),
       }}

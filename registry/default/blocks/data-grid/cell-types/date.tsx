@@ -253,7 +253,7 @@ function DateEditor({
   const [open, setOpen] = useState(true);
   const calendarTrigger = options?.calendarTrigger === true;
   const [calendarOpen, setCalendarOpen] = useState(!calendarTrigger);
-  // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes, since Base UI may ask twice.
+  // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes, since Base UI can ask twice.
   const reopenFocus = useRef<boolean | null>(null);
   const committed = useCommitGuard({
     rejectionCount,

@@ -67,7 +67,7 @@ function compareOnColumn(
  * find one uniquely-correct insertion point.
  */
 export function makeViewComparator(accessor: CellAccessor, sorts: readonly SortSpec[]): (a: number, b: number) => number {
-  // Resolved ONCE per column here, not per comparison — mirrors the rebuild's per-sort resolution.
+  // Resolved once per column here, not per comparison.
   const columns = sorts.map((sort) => ({
     columnId: sort.columnId,
     dir: (sort.direction === "asc" ? 1 : -1) as 1 | -1,

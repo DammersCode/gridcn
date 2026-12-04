@@ -12,7 +12,7 @@ export function LiveRegion(): ReactNode {
   const { grid, grouping, detail } = useDataGridLabels();
   const rowMoveText = useDataGridRowMoveAnnouncement();
   const [shown, setShown] = useState<LiveAnnouncement | null>(null);
-  // role="status" may not live inside role="grid" (axe aria-required-children), so the region portals to <body> after mount.
+  // role="status" must not live inside role="grid" (axe aria-required-children), so the region portals to <body> after mount.
   const [target, setTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setTarget(document.body);
