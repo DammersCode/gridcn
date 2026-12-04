@@ -908,7 +908,7 @@ function scanMessageSites(rows) {
   }
 }
 
-const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany)\w*): *["'`(]/i;
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped)\w*): *["'`(]/i;
 const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
 
 /** Fails for a default failure label with no row in Text the grid shows. */
@@ -917,7 +917,8 @@ function scanFailureLabels(rows) {
     const lines = read(file).split("\n");
     lines.forEach((line, i) => {
       const key = FAILURE_LABEL.exec(line)?.[1];
-      const window = lines.slice(i, i + 2).join("\n");
+      // the next line joins only when it continues this label, so the row of the next label never covers this one
+      const window = /^\s*\w+:/.test(lines[i + 1] ?? "") ? line : lines.slice(i, i + 2).join("\n");
       if (key && !rows.some((m) => m.file === file && window.includes(m.find))) problems.push(`messages: the failure label ${key} (${file}:${i + 1}) has no row in Text the grid shows`);
     });
   }

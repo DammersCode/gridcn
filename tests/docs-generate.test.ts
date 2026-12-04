@@ -88,6 +88,10 @@ describe("messages page", () => {
     expect(messages()).toContain("| Message | When it shows | Page |");
   });
 
+  it("has a row for each failure label", () => {
+    for (const text of ["Could not read this value.", "rows that are not loaded yet", "the rows no longer exist", "failed validation and", "Showing the first values only."]) expect(messages(), text).toContain(text);
+  });
+
   it("has a row for the rejected fetchRows error", () => {
     expect(messages()).toContain("fetchRows rejected");
   });
