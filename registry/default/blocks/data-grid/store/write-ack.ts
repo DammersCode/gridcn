@@ -60,7 +60,7 @@ export function reportOnce(scope: object, key: string, error: unknown): void {
 
 /** Reports the first throw of the column function `key` once per `grid` and column, so inline columns report once; without a grid, once per function `fn`. */
 export function reportColumnOnce(grid: object | undefined, fn: object, columnId: string, key: string, error: unknown, message?: string): void {
-  reportCallbackErrorOnce(grid ?? fn, `${key} ${columnId}`, message ?? `${key} threw:`, error);
+  reportCallbackErrorOnce(grid ?? fn, grid ? `${key} ${columnId}` : key, message ?? `${key} threw:`, error);
 }
 
 /** Runs a per-row or per-cell consumer function; a throw goes to {@link reportOnce} and returns `fallback()`. On the server, the only catch of an `accessorFn` or class hook throw. Never wraps a render function: a catch would swallow the suspend signal of `use`. Without `scope` the throw leaves. */

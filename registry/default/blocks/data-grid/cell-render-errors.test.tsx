@@ -341,7 +341,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
   });
 
   it("fails closed in isColumnReadOnly, which paste, fill, find and replace, and Delete ask", () => {
-    expect(isColumnReadOnly({ id: "name", accessorKey: "name", readOnly } as never, rows[1])).toBe(true);
+    expect(isColumnReadOnly({ id: "name", accessorKey: "name", readOnly } as never, rows[1], {})).toBe(true);
   });
 
   it("gives no extra class when getRowClassName, getCellClassName, or cellClassName throws", async () => {
