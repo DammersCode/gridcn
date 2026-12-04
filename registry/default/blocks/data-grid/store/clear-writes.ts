@@ -21,7 +21,7 @@ export function clearWriteReader(s: DataGridStoreState): (viewRowIndex: number, 
     if (isPromise(entry.value)) {
       const dataRowIndex = dataIndexAt(s, viewRowIndex);
       const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
-      if (row !== undefined && !isColumnReadOnly(column, row)) refusePromise(entry.value, `clearValue of cell type "${column.type ?? "text"}" returned a promise, so the grid clears nothing. Return the empty value synchronously.`);
+      if (row !== undefined && !isColumnReadOnly(column, row, s)) refusePromise(entry.value, `clearValue of cell type "${column.type ?? "text"}" returned a promise, so the grid clears nothing. Return the empty value synchronously.`);
     }
     return { viewRowIndex, columnId: column.id, value: entry.value };
   };

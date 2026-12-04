@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { textCellType } from "../cell-types/text";
 import { exportText } from "../cell-types/display-text";
+import { isColumnReadOnly } from "../store/compute";
 import { createDataGridStore } from "../store/create-store";
 import { aggregateText } from "../store/pivot-view";
 import { textAccessorFor } from "../store/text-accessor";
@@ -51,6 +52,15 @@ describe("a throwing sortCompare", () => {
     const compare = accessor.compare!("c")!;
     expect(compare(0, 1)).toBeGreaterThan(0);
     expect(compare(1, 0)).toBeLessThan(0);
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+});
+
+describe("a throwing readOnly of an inline column", () => {
+  it("makes the cell read-only and reports once per grid and column", async () => {
+    const grid = { dataWrite: {} };
+    for (let i = 0; i < 2; i++) expect(isColumnReadOnly(column({ readOnly: () => throwing() }), {}, grid)).toBe(true);
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
   });

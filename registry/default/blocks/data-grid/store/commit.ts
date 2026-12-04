@@ -206,7 +206,7 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
   const target = resolveEditTarget(s, coord);
   if (!target) return { noop: true };
   const { column, dataRowIndex, row, cellType } = target;
-  if (isColumnReadOnly(column, row)) return { noop: true };
+  if (isColumnReadOnly(column, row, s)) return { noop: true };
   const validate = resolveColumnValidate(column, cellType, s.labels);
   const validated = verdict ?? runValidateSettled({ validate, value, row, ctx: typeof validate === "function" ? validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }]).get(column.id) : undefined });
   if (validated instanceof Promise) return { pending: validated };
@@ -281,7 +281,7 @@ export function resolveEditTarget(
 export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): ReturnType<typeof resolveEditTarget> {
   if (s.readOnly || s.serverHeld) return null;
   const target = resolveEditTarget(s, coord);
-  return target && !isColumnReadOnly(target.column, target.row) ? target : null;
+  return target && !isColumnReadOnly(target.column, target.row, s) ? target : null;
 }
 
 /**
@@ -306,7 +306,7 @@ export function computeRowEditsBatch(
     const entry = rowEdits.get(dataRowIndex);
     const baseRow = entry?.row ?? s.data[dataRowIndex];
     if (baseRow === undefined) continue;
-    if (isColumnReadOnly(column, baseRow)) continue;
+    if (isColumnReadOnly(column, baseRow, s)) continue;
 
     // explicit TData=unknown: baseRow's `undefined`-narrowed type ({} | null) would otherwise drive
     // inference instead of column's own already-unknown TData, tripping ColumnDef<unknown>'s setValue.
@@ -403,7 +403,7 @@ export function computeCellPatchBatch(
       skipped.push({ patchIndex, reason: "hole" });
       continue;
     }
-    if (source === "stream" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, baseRow)) {
+    if (source === "stream" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, baseRow, s)) {
       skipped.push({ patchIndex, reason: "readonly" });
       continue;
     }
@@ -641,7 +641,7 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
     const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
     if (process.env.NODE_ENV === "production" || !getParentId) return copy;
     const check = (row: unknown) => {
-      if (row !== undefined && (parentIdOf(getParentId, row, sourceIndex, s.dataWrite) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
+      if (row !== undefined && (parentIdOf(getParentId, row, sourceIndex, s) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
       return row;
     };
     return isThenable(copy) ? Promise.resolve(copy).then(check) : check(copy);
@@ -652,7 +652,7 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
     const seen = new Set<number>();
     for (let current: number | undefined = start; current !== undefined && !copies.has(current) && !seen.has(current); ) {
       seen.add(current);
-      const parentId: string | null | undefined = getParentId ? parentIdOf(getParentId, s.data[current]!, current, s.dataWrite) || null : undefined;
+      const parentId: string | null | undefined = getParentId ? parentIdOf(getParentId, s.data[current]!, current, s) || null : undefined;
       const parentSource: number | undefined = parentId == null ? undefined : sourceById.get(parentId);
       chain.push({ sourceIndex: current, parentId, parentSource });
       current = parentSource;

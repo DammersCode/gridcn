@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
+import { textAccessorFor } from "../store/text-accessor";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { emptySelection, selectCell as selectCellPure } from "../selection";
@@ -724,5 +725,23 @@ describe("a paste of the cell's own copy text", () => {
 
   it("still normalizes on a type that does not opt in, so a url loses its outer spaces", () => {
     expect(pasteOnto(null, 1, [[" https://a.example "]], 2, " https://a.example ")).toEqual([{ viewRowIndex: 0, columnId: "link", value: "https://a.example" }]);
+  });
+});
+
+describe("a throwing accessorFn of an inline column", () => {
+  it("reports once per grid and column, across copies and the search text", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const dataWrite = {};
+    const inline = () => [{ id: "name", header: "Name", accessorFn: () => { throw new Error("read"); } }] as unknown as DataGridStoreState["columns"];
+    const rows = [{ id: "a", name: "x" }];
+    textAccessorFor(inline(), rows, undefined, dataWrite).getSearchText!(0, "name");
+    for (let i = 0; i < 2; i++) {
+      const cols = inline();
+      serializeRect(fakeState({ data: rows, viewIndex: [0], columns: cols, visibleColumns: cols, dataWrite } as unknown as Partial<DataGridStoreState>), { x: 0, y: 0, width: 1, height: 1 });
+    }
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });
