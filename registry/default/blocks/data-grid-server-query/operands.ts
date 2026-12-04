@@ -216,8 +216,3 @@ export function nextDay(day: string): string {
   next.setUTCFullYear(year, month - 1, date + 1);
   return next.toISOString().slice(0, 10);
 }
-
-/** The local day of an instant in `timeZone`, as `YYYY-MM-DD`. */
-export function localDayOf(instantIso: string, timeZone: string): string {
-  return localParts(Date.parse(instantIso), timeZone).day;
-}
