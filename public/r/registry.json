@@ -818,6 +818,21 @@
           "target": "components/data-grid/store/follow-active-row.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/search-actions.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/search-actions.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/view-filters.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/view-filters.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/default-column.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/default-column.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/create-store.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/create-store.ts"
@@ -931,6 +946,11 @@
           "path": "registry/default/blocks/data-grid/store/checked-rows.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/checked-rows.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/checked-row-ids.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/checked-row-ids.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/store/check-actions.ts",
@@ -4451,6 +4471,26 @@
           "path": "registry/default/examples/data-grid-validation-demo.tsx",
           "type": "registry:example",
           "target": "components/data-grid-validation-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-async-validation-demo",
+      "type": "registry:example",
+      "title": "Data Grid Async Validation Demo",
+      "description": "An async Standard Schema on a SKU column: a single edit waits for the check with the input read-only, and a paste commits only after every verdict is in.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-async-validation-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-async-validation-demo.tsx"
         }
       ],
       "categories": [
