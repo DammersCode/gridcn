@@ -30,7 +30,7 @@ export type FilterOperatorInput = "none" | "single" | "range" | "list";
 export type CustomFilterOperator = {
   /** Stored in `FilterSpec.operator` and in the URL. Must not equal a built-in operator. */
   id: string;
-  /** Text of the operator select. */
+  /** Text of the operator select; a `labels.filterOperators` key of the same `id` wins. */
   label: string;
   /** Value shape of the filter row; default `"single"`. */
   input?: FilterOperatorInput | undefined;

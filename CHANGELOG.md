@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- `labels.filterOperators` takes a key per custom operator `id`, so a translated grid names its custom operators without rebuilding the columns. That text wins over the operator `label`.
 - The empty search of a `multiSelect` editor says "No results", as the lookup editor and the grid do. It said "No matches".
 - The lookup and comments load failures end with a period: "Could not load options." and "Could not load comments.", as "Could not load rows." does.
 - The `+N` indicator of a `multiSelect` cell writes its count in the grid `locale`, as the editor does. It used Western digits in every locale.

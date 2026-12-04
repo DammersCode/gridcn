@@ -135,6 +135,8 @@ export type DataGridFilterOperatorLabels = {
   isBetween: string;
   isAnyOf: string;
   isNoneOf: string;
+  /** The text of a custom operator, by its `id`; wins over the operator's own `label`. */
+  [customOperator: string]: string;
 };
 
 /** Cell/header right-click context menu + header dropdown menu strings (shared verbatim between the two surfaces). */

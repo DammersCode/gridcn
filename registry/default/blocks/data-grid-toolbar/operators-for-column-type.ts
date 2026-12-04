@@ -6,9 +6,9 @@ export { operatorsForColumnType } from "@/registry/default/blocks/data-grid/data
 /** The custom operators of a column by id, as `resolveCustomFilterOperators` returns them. */
 export type CustomOperators = ReadonlyMap<string, CustomFilterOperator>;
 
-/** Human-readable label for a {@link FilterOperator}, for the operator select: a custom operator's own `label`, else the {@link useDataGridLabels} `filterOperators` text, else the id. */
+/** Human-readable label for a {@link FilterOperator}, for the operator select: the {@link useDataGridLabels} `filterOperators` text, else a custom operator's own `label`, else the id. */
 export function operatorLabel(operator: FilterOperator, labels: DataGridFilterOperatorLabels, custom?: CustomOperators): string {
-  return custom?.get(operator)?.label ?? (Object.hasOwn(labels, operator) ? (labels as Record<string, string>)[operator]! : operator);
+  return (Object.hasOwn(labels, operator) ? labels[operator] : undefined) ?? custom?.get(operator)?.label ?? operator;
 }
 
 /** Whether `operator` takes a value input at all (`empty`/`notEmpty` and a custom `input: "none"` don't); `isBetween` renders two. */
