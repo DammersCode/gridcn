@@ -95,6 +95,18 @@ describe("a group row on the write paths", () => {
     const { store } = groupedStore();
     const api = apiHandleOf<Row>(store);
     expect(api.getViewRowIds()).toEqual(["a", "b", "c"]);
-    expect(api.getRow(1)).toBeUndefined();
+    expect(api.getRowAt(1)).toBeUndefined();
+  });
+
+  it("getRow reads a row by id, also one the view does not show, and warns on a number", () => {
+    const { store } = groupedStore();
+    store.setState({ viewIndex: [0] });
+    const api = apiHandleOf<Row>(store);
+    expect(api.getRow("c")?.name).toBe("C");
+    expect(api.getRow("missing")).toBeUndefined();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(api.getRow(0 as unknown as string)).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("call getRowAt"));
+    warn.mockRestore();
   });
 });

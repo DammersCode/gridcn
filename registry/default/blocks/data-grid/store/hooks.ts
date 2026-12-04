@@ -269,7 +269,7 @@ export function useDataGridCellErrors(): ReadonlyMap<string, string> {
   return useDataGridStore((s) => s.cellErrors);
 }
 
-/** The sorted and filtered row-index view (the current page when paged), in display order; quick search never narrows it. With `groupBy` set, an entry below 0 names a group row; read a row through `dataIndexAt`. */
+/** The sorted and filtered row-index view (the current page when paged), in display order; a client search narrows it unless `searchMode="highlight"`. With `groupBy` set, an entry below 0 names a group row; read a row through `dataIndexAt`. */
 export function useDataGridViewIndex(): readonly number[] {
   return useDataGridStore(useShallow((s) => s.viewIndex));
 }
@@ -456,7 +456,7 @@ export function useDataGridRowIdToViewRow(): ReadonlyMap<string, number> {
   return useDataGridStore(selectRowIdToViewRow);
 }
 
-/** Number of rows in the view after the client filters, the current page only when paged; quick search never narrows it. */
+/** Number of rows in the view after the client filters, the current page only when paged; a client search narrows it unless `searchMode="highlight"`. */
 export function useDataGridRowCount(): number {
   return useDataGridStore((s) => s.viewIndex.length);
 }

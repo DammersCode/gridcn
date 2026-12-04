@@ -132,3 +132,12 @@ describe("addSort", () => {
     expect(store.getState().sortState.map((sort) => sort.columnId)).toEqual(["b", "a"]);
   });
 });
+
+describe("selectColumn under the default header click", () => {
+  it("selects the active column while a header click sorts", () => {
+    const store = mount();
+    expect(store.getState().headerClickBehavior).toBe("sort");
+    press(store, "selectColumn");
+    expect(store.getState().selection.columns.hasIndex(0)).toBe(true);
+  });
+});

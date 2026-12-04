@@ -44,7 +44,7 @@ function nextWalkStep(current: number, max: number, seed: number): number {
  * `setPresenceHighlights` directly — exactly what a websocket/CRDT handler would do on each remote
  * update. Ada and Grace use the view-index `range` form; Linus uses the rowId-native RANGE form
  * `{ rowIds, columnIds }` (a real peer would send this after a local sort or filter), so his
- * highlight keeps tracking the same rows even as `headerClickBehavior="sort"` reorders the view
+ * highlight keeps tracking the same rows even as a header-click sort reorders the view
  * underneath it. If a local filter or hidden column splits his range, it paints one rect — and
  * one chip — per surviving contiguous fragment instead of one wrong rect. Renders nothing itself.
  */
@@ -109,7 +109,7 @@ function useSimulatedPresenceDriver(rows: readonly DemoRow[], setPresenceHighlig
  * cell/range selections on a timer via `setPresenceHighlights` — the same imperative mechanism a
  * real websocket/CRDT handler would call. Zero core re-renders: only the plugin's own overlay
  * subscribes to this state (see the render-count probe in data-grid-presence.test.tsx). Click a
- * header to sort (`headerClickBehavior="sort"`) and watch Linus's highlight — sent as a
+ * header to sort and watch Linus's highlight — sent as a
  * rowId-native `{ rowIds, columnIds }` range entry — keep following the same rows instead of a
  * fixed view position.
  */
@@ -131,7 +131,6 @@ export default function DataGridPresenceDemo(): ReactNode {
           defaultData={rows}
           columns={columns}
           plugins={plugins}
-          headerClickBehavior="sort"
         >
           <DataGridRoot className="h-full rounded-none border-none">
             <DataGridHeader />

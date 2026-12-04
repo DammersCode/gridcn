@@ -119,7 +119,7 @@ mirror the change there.
 | control | An element in a cell or a header that owns its press. Buttons, links, form fields, editable elements, and focusable widget roles are controls, and so is an element with `data-grid-control`. | |
 | range | A rectangle of selected cells. | |
 | filter menu | The toolbar menu where the user builds filters from filter rows and filter groups. `DataGridFilterMenu` is the built-in one. | filter builder |
-| quick search | The toolbar search that highlights matches and never filters rows. | |
+| quick search | The toolbar search that highlights matches and, by default, hides the rows without one. | |
 | find and replace | The add-on panel that finds text through the quick search and replaces it in one match or in all matches. A replace writes one change with the source `"replace"`. | search and replace |
 | export source | The function that returns the rows of the whole result for an all-rows export. It gets the `spec` and a `signal`. | |
 | import check | The server answer to `checkImport`: the rows it refuses and the counts it reports, read before `onImport` runs. `parseImportRows` is the query-layer side. | import validation (that is `validate`), dry run |

@@ -73,8 +73,7 @@ The [Server rows example](/docs/server-data-examples/server-rows-example) shows 
 2. Send the spec to your API. Make one request for each view state.
 3. Pass the answer as `data`. Pass the count to the pager as `totalRowCount`, and pass the same count to the provider as `totalRowCount` (`null` when the server sends none). A `totalRowCount` makes `sortMode` and `filterMode` default to `"server"`, so a spec restored at mount never sorts or filters the window on the client. Set `sortMode="client"` or `filterMode="client"` to override one. A grid without `totalRowCount` keeps the `"client"` default, so set both props to `"server"` there.
 
-With `totalRowCount`, a header click sorts. Without it, a header click selects the column and sorts
-nothing, so set `headerClickBehavior="sort"`.
+A header click sorts.
 
 ### Sort
 
@@ -112,7 +111,6 @@ export function OrdersGrid({ first }: { first: Order[] }) {
       getRowId={(row) => row.id}
       sortMode="server"
       filterMode="server"
-      headerClickBehavior="sort"
       onSortChange={setSorts}
       onFilterChange={setFilters}
     >
@@ -183,8 +181,8 @@ To walk the tree, `isFilterGroup(node)` from `data-grid-shared` tells a group fr
 
 ### Search
 
-The quick-search box highlights and navigates matches in the loaded rows. It never narrows the
-view, in any mode. To search the whole result, send `searchText` to your fetch. Read it with
+The quick-search box highlights and navigates matches in the loaded rows. With
+`filterMode="server"`, which `totalRowCount` sets, it hides no row. To search the whole result, send `searchText` to your fetch. Read it with
 `useDataGridSearchText`, or use the `searchText` and `onSearchTextChange` pair. Your answer
 holds the matching rows, and the box then highlights them.
 

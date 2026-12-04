@@ -189,7 +189,7 @@ describe("select filters match the stored value, not the label", () => {
   });
 
   it("search still finds the label while a value filter is active", () => {
-    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
+    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ searchMode: "highlight" }) });
 
     act(() => {
       result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v1", "v2"] }]);
@@ -204,7 +204,7 @@ describe("quick search falls back to the cell type's toText", () => {
   it("a type without toSearchText searches its toText output", () => {
     const tagged = { ...makeCustomType(), toText: (value: unknown) => (value == null ? "" : `#${String(value)}`) };
     const { result } = renderHook(() => useHarness(), {
-      wrapper: makeWrapper({ cellTypes: { "custom-qty": tagged } as never }),
+      wrapper: makeWrapper({ searchMode: "highlight", cellTypes: { "custom-qty": tagged } as never }),
     });
 
     act(() => {

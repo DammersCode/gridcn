@@ -40,8 +40,8 @@ const people: Person[] = [
   { id: "3", name: "Margaret Hamilton", age: 31, active: false },
 ];
 
-const dimInactive: GetRowClassName<Person> = (person) =>
-  person.active ? undefined : "text-muted-foreground";
+const dimInactive: GetRowClassName<Person> = ({ row }) =>
+  row.active ? undefined : "text-muted-foreground";
 
 export function PeopleGrid() {
   const grid = useDataGridState(people);
@@ -50,7 +50,6 @@ export function PeopleGrid() {
     <DataGridProvider
       {...grid}
       columns={columns}
-      headerClickBehavior="sort"
     >
       <DataGridToolbar>
         <DataGridSearch />
@@ -75,7 +74,7 @@ Result: rows are 44 px high, Margaret Hamilton shows in the muted text color, an
 
 - `density` picks a row height preset, and `comfortable` gives rows 44 px. See [Density and small screens](/docs/theme-style-language/density-small-screens) for the other values and `rowHeight`.
 - `className` merges after the built-in classes of the root, so your utility wins a conflict.
-- `getRowClassName` takes a row and its [view index](/docs/concepts/state-view-index), the position of the row in the sorted and filtered list. It can be an inline function. Rows re-render only when it returns different classes for the rendered rows.
+- `getRowClassName` takes `row`, `rowId`, `dataRowIndex`, and the [view index](/docs/concepts/state-view-index) `viewRowIndex`, the position of the row in the sorted and filtered list. It can be an inline function. Rows re-render only when it returns different classes for the rendered rows.
 - `cellClassName: "font-medium"` on a column styles every cell of that column. `headerClassName` styles its header cell.
 
 Where next:

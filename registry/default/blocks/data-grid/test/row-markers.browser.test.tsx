@@ -458,7 +458,7 @@ describe("header multi-column drag select", () => {
   it("plain click selects a single column", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -480,7 +480,7 @@ describe("header multi-column drag select", () => {
   it("press+drag across headers selects the contiguous column range", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -716,7 +716,7 @@ describe("mouse-selection hardening matrix (regression: drag-select must never e
   it("a column header select drag with a synthetic pointer id (capture refused) still selects columns", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(10)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(10)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();

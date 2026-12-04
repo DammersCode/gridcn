@@ -90,7 +90,6 @@ function TickerGrid({ autoSort }: { autoSort: boolean }) {
       defaultData={rows}
       columns={columns}
       getRowId={(row) => row.id}
-      headerClickBehavior="sort"
     >
       <TickerFeed autoSort={autoSort} />
       <ReSortBar />

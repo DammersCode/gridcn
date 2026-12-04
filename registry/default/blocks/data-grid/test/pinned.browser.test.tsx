@@ -190,7 +190,7 @@ describe("pin-aware overlay segmentation", () => {
     grid.dispatchEvent(new Event("scroll"));
     await frames(8);
 
-    actions().selectRow(3);
+    actions().selectRowAt(3);
     await frames(8);
 
     const grid2Rect = grid.getBoundingClientRect();

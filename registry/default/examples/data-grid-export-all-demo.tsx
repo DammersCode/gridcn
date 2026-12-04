@@ -52,7 +52,7 @@ export default function DataGridExportAllDemo(): ReactNode {
         {server.totalRowCount === null ? "Loading…" : `${server.totalRowCount} rows on the server`}. Filter or search, then use the download menu: the plain items export this page, "Export all rows" exports the whole result. Import adds the file's rows on the server.
       </p>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider {...server.providerProps} columns={columns} headerClickBehavior="sort">
+        <DataGridProvider {...server.providerProps} columns={columns}>
           <DataGridToolbar>
             <DataGridSearch />
             <DataGridFilterMenu />

@@ -22,7 +22,7 @@ export type DetailRenderCtx<TData> = {
   close(): void;
 };
 
-/** The tree, row-height, and detail-row props of `DataGridSyncProps`. */
+/** The tree, row-height, detail-row, and checked-row-id props of `DataGridSyncProps`. */
 export type DataGridFeatureProps<TData> = {
   /**
    * The id of the parent row of `row`; `null`, `undefined`, and `""` make it a root. Set, the view is a tree: a filter keeps the
@@ -67,6 +67,12 @@ export type DataGridFeatureProps<TData> = {
   defaultDetailExpanded?: ExpandedState | (() => ExpandedState | null | undefined) | undefined;
   /** Fires after the user (or `setDetailExpanded`, `toggleDetail`) changes the open detail rows. */
   onDetailExpandedChange?: ((next: ExpandedState) => void) | undefined;
+  /** Controlled checked rows by row id, the hidden checks included. Use it with `onCheckedRowIdsChange`. It wins over the `rowIds` of `selection` when it changes last. */
+  checkedRowIds?: readonly string[] | undefined;
+  /** Seeds the checked rows by row id once at store creation. A function runs once on the client after mount. */
+  defaultCheckedRowIds?: readonly string[] | (() => readonly string[] | null | undefined) | undefined;
+  /** Fires with every checked row id, the hidden checks included, when the set changes. It does not fire while "all matching" is on. */
+  onCheckedRowIdsChange?: ((ids: string[]) => void) | undefined;
   /** Renders the content of an open detail row. The detail toggle and the detail rows show only while it is set; without it an open row takes no detail height. A new function re-renders every open detail row. */
   renderDetail?: ((ctx: DetailRenderCtx<TData>) => ReactNode) | undefined;
 };

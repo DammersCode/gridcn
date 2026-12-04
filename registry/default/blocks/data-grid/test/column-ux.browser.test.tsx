@@ -321,7 +321,7 @@ describe("column reorder", () => {
   it("a plain click on a header still selects the column (no drag = no reorder)", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -341,7 +341,7 @@ describe("column reorder", () => {
   it("shift+drag across headers always extends the selection range, never reorders", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -388,10 +388,10 @@ describe("column reorder", () => {
 });
 
 describe("sort mode (headerClickBehavior)", () => {
-  it("cycles asc -> desc -> none on repeated plain clicks and renders an indicator + aria-sort", async () => {
+  it("by default cycles asc -> desc -> none on repeated plain clicks and renders an indicator + aria-sort", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="sort" />
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -431,10 +431,10 @@ describe("sort mode (headerClickBehavior)", () => {
     expect(emailHeader.querySelector(gridAttrSelector("sortIndicator"))).toBeNull();
   });
 
-  it("'select' mode (default) leaves a plain click selecting the column instead of sorting", async () => {
+  it("'select' mode leaves a plain click selecting the column instead of sorting", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();

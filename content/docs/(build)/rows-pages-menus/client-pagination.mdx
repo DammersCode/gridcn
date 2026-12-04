@@ -49,7 +49,7 @@ function OrdersGrid({ rows }: { rows: Order[] }) {
 
 The provider keeps the page and the page size in its own state:
 
-- `defaultPage` and `defaultPageSize` seed them once.
+- `defaultPage` and `defaultPageSize` seed them once. Each also takes a function, which runs once on the client after mount, for example to read `localStorage`.
 - To control a value, pass `page` with `onPageChange`, or `pageSize` with `onPageSizeChange`.
 - `actions.setPage(page)` and `actions.setPageSize(size)` change them from code. `actions.setPageSize(null)` turns paging off and calls `onPageChange(1)` when the page was not 1.
 - A controlled `pageSize` of `null` shows every row, and `onPageSizeChange` receives `null` when paging turns off.
@@ -64,10 +64,10 @@ If the data shrinks, the grid shows the last page. A page-size change keeps the 
 | Prop | Type | Default |
 | --- | --- | --- |
 | `pageSize` | `number \| null` | none (every row shows) |
-| `defaultPageSize` | `number \| null` | none |
+| `defaultPageSize` | `number \| null \| () => number \| null \| undefined` | none |
 | `onPageSizeChange` | `(pageSize: number \| null) => void` | none |
 | `page` | `number` | `1` |
-| `defaultPage` | `number` | `1` |
+| `defaultPage` | `number \| () => number \| null \| undefined` | `1` |
 | `onPageChange` | `(page: number) => void` | none |
 
 ## The whole array stays in the grid [#client-slice-vs-server-mode]
@@ -75,7 +75,7 @@ If the data shrinks, the grid shows the last page. A page-size change keeps the 
 The grid holds every row. Only the rows on screen are one page. The footer shows the count of the rows that the sort and filter leave.
 
 - **Sort and filter** cover every row, not the page. A header click sorts the whole array.
-- **Quick search** counts the matches on every page, marks the ones on the shown page, and never filters. Next and previous match jump to the page of the match.
+- **Quick search** counts the matches on every page, marks the ones on the shown page, and hides the rows without a match. Next and previous match jump to the page of the match.
 - **Find and replace** searches every page. "Replace all" covers every page.
 - **Row order.** `reorderRows` and `moveRowsBy` take page rows, and a move stays inside the shown page. The checked rows and the active cell follow their rows. A sort or filter still blocks them.
 - **Edits, inserts, and deletes** reach `onDataChange` with the whole array. Store it as it is.

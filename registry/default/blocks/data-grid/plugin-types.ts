@@ -14,7 +14,7 @@ import type { PluginCellMenuItems } from "./plugin-menu-types";
 export type DataGridApi<TData> = {
   /** The same stable object `useDataGridActions` returns (public actions only). */
   actions: DataGridActions;
-  /** The read-only store view {@link useDataGridStoreApi} returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` is the typed read). */
+  /** The read-only store view {@link useDataGridStoreApi} returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` and `getRowAt` are the typed reads). */
   store: DataGridStoreWrapper;
   /** Scrolls the cell named by the ref into view; a ref that no longer resolves no-ops (dev-warned once per grid). */
   scrollTo(ref: CellRef): void;
@@ -30,8 +30,10 @@ export type DataGridApi<TData> = {
   getSelection(): SelectionState;
   /** The checked rows for a bulk action, the same value `useDataGridSelectedRows()` returns: the remembered hidden checked rows included, or "all matching except these ids". */
   getSelectedRows(): DataGridSelectedRows;
+  /** The data row with this row id, shown or not (a filter, a page, or a closed parent may hide it); `undefined` for an id not in `data`. */
+  getRow(rowId: string): TData | undefined;
   /** The data row at a view (display) row index — the same read `useDataGridRow` performs, without a subscription. */
-  getRow(viewRowIndex: number): TData | undefined;
+  getRowAt(viewRowIndex: number): TData | undefined;
   /**
    * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
    * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.

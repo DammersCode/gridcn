@@ -2,7 +2,6 @@ import type {
   ColumnPin,
   CellType,
   CompactSelectionLike,
-  FilterJoinOperator,
   FilterNode,
   GridRect,
   GridSelection,
@@ -23,7 +22,7 @@ import {
   type CellAccessor,
   type SearchMatch,
 } from "../sort-filter";
-import { forEachFilterSpec, withRootJoin } from "../sort-filter/filter-tree";
+import { forEachFilterSpec } from "../sort-filter/filter-tree";
 import { withSortLocale } from "../sort-filter/sort-collator";
 import { getCellValue } from "../columns/column-helpers";
 import { reportColumnOnce } from "./write-ack";
@@ -409,13 +408,6 @@ export function viewSorts(mode: "client" | "server", sorts: SortSpec[]): SortSpe
   return mode === "server" ? NO_SORTS : sorts;
 }
 
-const NO_FILTERS: FilterNode[] = [];
-
-/** The filters a view rebuild applies: none in `"server"` mode, where the consumer's rows arrive pre-filtered. */
-export function viewFilters(mode: "client" | "server", filters: FilterNode[], join?: FilterJoinOperator): FilterNode[] {
-  return mode === "server" ? NO_FILTERS : (withRootJoin(filters, join) as FilterNode[]);
-}
-
 export function computeViewIndex(
   data: readonly unknown[],
   allColumns: readonly AnyColumnDef[],
@@ -431,7 +423,6 @@ export function computeViewIndex(
   const accessor = textAccessorFor(allColumns, data, cellTypes, errorScope);
   const grouped = grouping && withSortLocale(sortLocale, () => computeGroupedView({ data, columns: allColumns, accessor, sortState, filterState, cellTypes, grouping }));
   if (grouped) return windowView(grouped, window, prevViewIndex);
-  // Quick-search never narrows viewIndex — it only highlights/navigates.
   const next = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, { sorts: sortState, filters: filterState }));
   const prevFull = prevViewIndex ? fullViewOf(prevViewIndex) : undefined;
   const full = prevFull && !viewShapeOfView(prevFull) && sameElements(next, prevFull) ? (prevFull as number[]) : next;

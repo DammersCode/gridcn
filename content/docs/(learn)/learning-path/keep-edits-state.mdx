@@ -14,7 +14,7 @@ Before you start, finish [edit cells](/docs/learning-path/edit-cells). Then inst
 
 ## Pass data and onDataChange [#going-controlled]
 
-`data` puts the rows in your code. The grid shows an edit at once and calls `onDataChange` with the new array. Every edit, paste, fill, and delete reaches your array only through `onDataChange`. If you do not store the new array, the grid drops the edit the next time it reads your `data`. A development build warns once when a write reaches controlled `data` and neither `onDataChange` nor `onSave` is set.
+`data` puts the rows in your code. The grid shows an edit at once and calls `onDataChange` with the new array. Every edit, paste, fill, and delete reaches your array only through `onDataChange`. If you do not store the new array, the grid reverts the edit the next time it reads your `data`. A development build warns once when a write reaches controlled `data` and neither `onDataChange` nor `onSave` is set.
 
 Replace `people-grid.tsx` with this file:
 

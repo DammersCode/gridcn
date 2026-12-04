@@ -1,0 +1,50 @@
+import type { FilterJoinOperator, FilterNode, SearchOptions } from "../types";
+import { SEARCH_TEST, type SearchFilterSpec } from "../sort-filter/build-view-index";
+import { withRootJoin } from "../sort-filter/filter-tree";
+import { createTextMatcher } from "../sort-filter/find-search-matches";
+import type { DataGridStoreState } from "./types";
+
+const NO_FILTERS: FilterNode[] = [];
+
+/** The quick search a client view narrows by: its text, its options, and the ids of the columns it reads. */
+export type ViewSearch = { text: string; options: SearchOptions; columnIds: readonly string[] };
+
+type ViewSearchSource = Pick<DataGridStoreState, "searchMode" | "filterMode" | "searchText" | "searchOptions" | "columns" | "hiddenColumns" | "groupBy" | "pivotColumnIds">;
+
+/** Whether a client quick search narrows the view, as a column filter does. */
+export const clientSearchNarrows = (s: Pick<DataGridStoreState, "searchMode" | "filterMode" | "searchText">): boolean => s.searchMode === "filter" && s.filterMode !== "server" && s.searchText.trim() !== "";
+
+/** The search that narrows the view: only under `searchMode="filter"` with search text, client filtering, and no pivot. */
+export function viewSearchOf(s: ViewSearchSource): ViewSearch | null {
+  if (!clientSearchNarrows(s)) return null;
+  if (s.groupBy.length > 0 && s.pivotColumnIds.length > 0) return null;
+  const hidden = new Set(s.hiddenColumns);
+  return { text: s.searchText, options: s.searchOptions, columnIds: s.columns.flatMap((column) => (hidden.has(column.id) ? [] : [column.id])) };
+}
+
+const searchFilters = new WeakMap<readonly FilterNode[], { key: string; filters: FilterNode[] }>();
+
+/** `filters` with an `or` group of one search spec per searched column; the list keeps its identity while the filters and the search stay equal. */
+function withSearch(filters: FilterNode[], search: ViewSearch): FilterNode[] {
+  const test = createTextMatcher(search.text, search.options);
+  if (!test) return filters;
+  const key = JSON.stringify([search.options.matchCase === true, search.options.wholeCell === true, search.text, search.columnIds]);
+  const cached = searchFilters.get(filters);
+  if (cached?.key === key) return cached.filters;
+  const specs: SearchFilterSpec[] = search.columnIds.map((columnId) => ({ columnId, operator: "contains", value: search.text, [SEARCH_TEST]: test }));
+  const next = [...filters, { join: "or" as const, filters: specs }];
+  searchFilters.set(filters, { key, filters: next });
+  return next;
+}
+
+/** The filters a view rebuild applies: none in `"server"` mode, where the consumer's rows arrive pre-filtered, plus the quick search under `searchMode="filter"`. */
+export function viewFilters(mode: "client" | "server", filters: FilterNode[], join?: FilterJoinOperator, search?: ViewSearch | null): FilterNode[] {
+  if (mode === "server") return NO_FILTERS;
+  const joined = withRootJoin(filters, join) as FilterNode[];
+  return search ? withSearch(joined, search) : joined;
+}
+
+/** {@link viewFilters} of the filters and the search of `s`. */
+export function viewFiltersOf(s: ViewSearchSource & Pick<DataGridStoreState, "filterState" | "filterJoin">): FilterNode[] {
+  return viewFilters(s.filterMode, s.filterState, s.filterJoin, viewSearchOf(s));
+}

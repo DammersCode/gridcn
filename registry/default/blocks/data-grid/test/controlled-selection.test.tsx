@@ -143,10 +143,10 @@ describe("the controlled selection prop", () => {
   it("a row range gesture stays live across a controlled round trip", () => {
     const onSelectionChange = vi.fn();
     const { store, actions, rerender } = mount({ onSelectionChange, checkedRowsLifetime: "until-cleared" });
-    act(() => actions().selectRow(0));
-    act(() => actions().checkRowRange(3));
+    act(() => actions().selectRowAt(0));
+    act(() => actions().checkRowRangeAt(3));
     rerender({ onSelectionChange, checkedRowsLifetime: "until-cleared", selection: onSelectionChange.mock.lastCall![0] });
-    act(() => actions().checkRowRange(1));
+    act(() => actions().checkRowRangeAt(1));
     expect(store().getState().selection.rows.toArray()).toEqual([0, 1]);
   });
 
@@ -266,7 +266,7 @@ describe("the controlled selection prop", () => {
     it("a sort keeps the checked records and fires nothing; deleteRows then deletes only them", () => {
       const onSelectionChange = vi.fn();
       const { store, derived } = mount({ onSelectionChange });
-      act(() => store().getState().actions.selectRow(0)); // checks id "1" (Charlie)
+      act(() => store().getState().actions.selectRowAt(0)); // checks id "1" (Charlie)
       expect(derived().rowIds).toEqual(["1"]);
       onSelectionChange.mockClear();
 
@@ -283,7 +283,7 @@ describe("the controlled selection prop", () => {
     it("a filter that drops one checked row fires once, without it", () => {
       const onSelectionChange = vi.fn();
       const { store, derived } = mount({ onSelectionChange });
-      act(() => store().getState().actions.selectRow(0)); // checks id "1"
+      act(() => store().getState().actions.selectRowAt(0)); // checks id "1"
       onSelectionChange.mockClear();
 
       act(() => store().getState().actions.setFilters([{ columnId: "name", operator: "equals", value: "Dana" }]));

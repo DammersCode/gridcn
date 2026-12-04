@@ -1,13 +1,14 @@
 import { emptySelection, rectFromCorners } from "../selection";
 import { forEachMember } from "../selection/compact-selection";
-import { remapRowChannel, viewFilters, viewSorts } from "./compute";
+import { remapRowChannel, viewSorts } from "./compute";
+import { viewFiltersOf } from "./view-filters";
 import { treeViewActive } from "./group-patch";
 import type { DataGridStoreState } from "./types";
 import { recordKeyAt, rowAtViewRow, viewRowOfGroupId } from "./view-rows";
 
 /** Whether view rows differ from data indices: paging, groups, a tree, a sort, or a filter. */
 export function viewReordersRows(s: DataGridStoreState): boolean {
-  return s.pageSize !== null || s.groupLayout !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0;
+  return s.pageSize !== null || s.groupLayout !== null || treeViewActive(s) || viewSorts(s.sortMode, s.sortState).length > 0 || viewFiltersOf(s).length > 0;
 }
 
 /**

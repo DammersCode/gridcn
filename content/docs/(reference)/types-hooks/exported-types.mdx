@@ -45,7 +45,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `CellRange` | `{ start, end }` | Two `CellRef` corners of a rectangle, in either diagonal order. |
 | `SelectionState` | `{ anchor, range, rangeStack, rowIds, columnIds }` | The selection in stable terms. It is the payload of `onSelectionChange`. The active cell is not part of it. The `selection` and `defaultSelection` props, `getSelection`, and `setSelection` use it too. |
 | `GridSelection` | `{ current, rows, columns }` | The selection in view index. `current` holds `cell`, `range`, and `rangeStack`. |
-| `SelectLineActionOptions` | `{ additive?, extendFromLast?, from? }` | The options of `selectRow` and `selectColumn`. `additive` toggles the line and keeps the rest. `extendFromLast` selects from the last line. `from` names that line. |
+| `SelectLineActionOptions` | `{ additive?, extendFromLast?, from? }` | The options of `selectRowAt` and `selectColumnAt`. `additive` toggles the line and keeps the rest. `extendFromLast` selects from the last line. `from` names that line. |
 
 [Selection and cell events](/docs/events-state/selection-cell-events) lists the callbacks.
 

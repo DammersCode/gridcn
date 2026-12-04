@@ -15,6 +15,8 @@ import { watchClientViewOverHoles } from "./hole-view-guard";
 import { useStableLabels } from "./stable-labels";
 import { applyServerWiring } from "./server-wiring";
 import { toInternalSyncProps } from "./types";
+import { withDefaultColumn } from "./default-column";
+import { useCheckedRowIds } from "./checked-row-ids";
 import { applyFunctionSeeds } from "./function-seed";
 import type { AnyColumnDef, DataGridActions, DataGridProviderProps, DataGridStoreState, DataGridStoreStateOf, DataGridSyncProps, InternalSyncProps } from "./types";
 import type { ViewCellRef, ViewCoord } from "../types";
@@ -97,12 +99,15 @@ export function useDataGridStoreProps<TData>(props: DataGridSyncProps<TData>): {
 }
 
 /** The recompute-phase slice: the inputs of derived state (`_syncProps` rebuilds the view index and search matches over them). */
-const RECOMPUTE_KEYS = ["data", "columns", "getRowId", "cellTypes", "sortState", "sortMode", "sortLocale", "filterMode", "filterState", "filterJoin", "searchText", "selection", "columnLayout", "columnGroups", "locale", "totalRowCount", "pageSize", "page", "groupBy", "expanded", "groupMode", "groupLayout", "pivot", "getParentId", "getRowHeight", "detailHeight", "hasDetail", "detailExpanded"] as const satisfies readonly (keyof DataGridSyncProps)[];
+const RECOMPUTE_KEYS = ["data", "columns", "getRowId", "cellTypes", "sortState", "sortMode", "sortLocale", "filterMode", "filterState", "filterJoin", "searchText", "searchMode", "selection", "defaultColumn", "columnLayout", "columnGroups", "locale", "totalRowCount", "pageSize", "page", "groupBy", "expanded", "groupMode", "groupLayout", "pivot", "getParentId", "getRowHeight", "detailHeight", "hasDetail", "detailExpanded"] as const satisfies readonly (keyof DataGridSyncProps)[];
 /** Seed-only props: applied once at store creation, ignored on later renders — in neither sync phase. */
-const SEED_KEYS = ["defaultData", "defaultColumnLayout", "defaultSelection", "defaultSortState", "defaultFilterState", "defaultFilterJoin", "defaultSearchText", "defaultPageSize", "defaultPage", "defaultGroupBy", "defaultExpanded", "defaultPivot", "defaultDetailExpanded", "tree", "checkSubtree", "detail"] as const satisfies readonly (keyof DataGridSyncProps)[];
+const SEED_KEYS = ["defaultData", "defaultCheckedRowIds", "defaultColumnLayout", "defaultSelection", "defaultSortState", "defaultFilterState", "defaultFilterJoin", "defaultSearchText", "defaultPageSize", "defaultPage", "defaultGroupBy", "defaultExpanded", "defaultPivot", "defaultDetailExpanded", "tree", "checkSubtree", "detail"] as const satisfies readonly (keyof DataGridSyncProps)[];
 /** The config-phase slice: everything that feeds no derived state — `readOnly`, `keymap`, the `enable*` flags, and every callback. */
 const CONFIG_KEYS = [
   "readOnly",
+  "checkedRowIds",
+  "onCheckedRowIdsChange",
+  "locale",
   "keymap",
   "onDataChange",
   "validateRow",
@@ -202,7 +207,8 @@ function useGridStoreCore<TData>(
   externalStore: StoreApi<DataGridStoreState> | undefined,
 ): { store: StoreApi<DataGridStoreState>; actions: DataGridActions } {
   const stableLabels = useStableLabels(props.labels);
-  const internalInit = toInternalSyncProps(applyServerWiring({ ...props, labels: stableLabels }));
+  // defaultColumn folds into columns here, so an inline object with equal fields changes nothing.
+  const internalInit = toInternalSyncProps(applyServerWiring({ ...props, labels: stableLabels, columns: withDefaultColumn(props.columns, props.defaultColumn), defaultColumn: undefined }));
   // Lazy: an external store means this instance owns nothing, and store creation computes the
   // initial view over the full dataset — it must not run for a shell.
   const [ownedStore] = useState<StoreApi<DataGridStoreState> | null>(() => (externalStore ? null : createDataGridStore(internalInit)));
@@ -280,6 +286,8 @@ function useGridStoreCore<TData>(
     getInternalActions(store)._syncProps(internalInit);
     checkUnresolvableColumnTypes(internalInit.columns, store.getState().cellTypes, warnedColumnTypes.current);
   });
+  // After the recompute effect, so controlled ids resolve against the data of the same render.
+  useCheckedRowIds(store, props.checkedRowIds, props.selection !== undefined, !externalStore);
 
   return { store, actions: store.getState().actions };
 }

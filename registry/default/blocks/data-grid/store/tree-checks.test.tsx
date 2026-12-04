@@ -13,6 +13,7 @@ import { copyScopeCellIds, resolveCopyScope, serializeCopyScope } from "../clipb
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { InternalSyncProps } from "./types";
 import { rowIdAtViewRow } from "./view-rows";
+import { treeParentsHeldOpen } from "./feature-slots";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; parent: string | null; name: string };
@@ -108,6 +109,15 @@ describe("checkSubtree on a client tree", () => {
     expect(grid.view().filter((_, row) => grid.state().treeChecks?.mixed.hasIndex(row))).toEqual(["b"]);
   });
 
+  it("under a client search the header box checks only the shown rows, and the shown parents stay held open", () => {
+    const grid = make({ defaultExpanded: EXPANDED });
+    grid.actions.setSearch("Banana");
+    expect(grid.view()).toEqual(["b", "b1"]);
+    expect(treeParentsHeldOpen(grid.state())).toBe(true);
+    grid.actions.setAllRowsChecked(true);
+    expect(grid.selected()).toEqual(["b", "b1"]);
+  });
+
   it("with no filter the header box sets all, so getSelectedRows lists the collapsed descendants, and a later filter only hides rows", () => {
     const grid = make({ checkedRowsLifetime: "across-filters" });
     grid.actions.setAllRowsChecked(true);
@@ -129,14 +139,14 @@ describe("checkSubtree on a client tree", () => {
   it("a plain row number click on a closed parent checks its subtree and clears the other checks", () => {
     const grid = make();
     grid.actions.setRowChecked("c", true);
-    grid.actions.selectRow(0);
+    grid.actions.selectRowAt(0);
     expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2"]);
   });
 
   it("Ctrl click on a checked parent unchecks its subtree", () => {
     const grid = make();
     grid.actions.setAllRowsChecked(true);
-    grid.actions.selectRow(0, { additive: true });
+    grid.actions.selectRowAt(0, { additive: true });
     expect(grid.selected()).toEqual(["b", "b1", "c"]);
   });
 
@@ -482,10 +492,10 @@ describe("checkSubtree derived channel sweep", () => {
   const gestures: [string, (grid: Grid) => unknown][] = [
     ["a marker click", (g) => g.actions.setRowChecked("b", true)],
     ["setRowCheckedAt", (g) => g.actions.setRowCheckedAt(0, true)],
-    ["a row number click", (g) => g.actions.selectRow(1)],
-    ["a Ctrl row number click", (g) => g.actions.selectRow(1, { additive: true })],
-    ["a Shift row number click", (g) => g.actions.selectRow(2, { extendFromLast: true })],
-    ["a marker range", (g) => g.actions.checkRowRange(2)],
+    ["a row number click", (g) => g.actions.selectRowAt(1)],
+    ["a Ctrl row number click", (g) => g.actions.selectRowAt(1, { additive: true })],
+    ["a Shift row number click", (g) => g.actions.selectRowAt(2, { extendFromLast: true })],
+    ["a marker range", (g) => g.actions.checkRowRangeAt(2)],
     ["the header box", (g) => g.actions.setAllRowsChecked(true)],
     ["the header box uncheck", (g) => g.actions.setAllRowsChecked(false)],
     ["selectAllMatching", (g) => g.actions.selectAllMatching()],
@@ -578,8 +588,8 @@ describe("checkSubtree cap", () => {
     for (let i = 0; i <= max; i++) rows.push({ id: `h${i}`, parent: "p", name: "Hide" });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const grid = make({ defaultData: rows, defaultFilterState: hide("Hide") });
-    grid.actions.selectRow(0);
-    grid.actions.selectRow(0);
+    grid.actions.selectRowAt(0);
+    grid.actions.selectRowAt(0);
     expect(grid.state().treeChecks).toBeNull();
     expect(capWarnings(warn)).toBe(1);
   });
@@ -604,7 +614,7 @@ describe("checkSubtree cap", () => {
 describe("checkSubtree under until-click", () => {
   it.each([
     ["a cell click", (grid: ReturnType<typeof make>) => grid.actions.selectCellAt({ col: 0, row: 1 })],
-    ["selectColumn", (grid: ReturnType<typeof make>) => grid.actions.selectColumn(0)],
+    ["selectColumn", (grid: ReturnType<typeof make>) => grid.actions.selectColumnAt(0)],
   ])("with only a decision under a closed parent, %s resets the rule", (_, gesture) => {
     const grid = make({ checkedRowsLifetime: "until-click", enableColumnSelection: true });
     grid.actions.setRowChecked("b1", true);
@@ -650,7 +660,7 @@ describe("checkSubtree controlled syncs", () => {
 describe("checkSubtree row number announcements", () => {
   it("a row number click on a closed parent announces its subtree", () => {
     const grid = make();
-    grid.actions.selectRow(0);
+    grid.actions.selectRowAt(0);
     expect(grid.state().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 4 });
   });
 });
@@ -809,7 +819,7 @@ describe("checks on a tree without checkSubtree", () => {
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
     grid.actions.setAllRowsChecked(false);
     grid.actions.setRowCheckedAt(0, true);
-    grid.actions.checkRowRange(max + 1);
+    grid.actions.checkRowRangeAt(max + 1);
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
     grid.actions.setAllRowsChecked(false);
     expect(grid.actions.selectAllMatching()).toEqual({ ok: true });
@@ -827,10 +837,10 @@ describe("checks on a tree without checkSubtree", () => {
     const seededRows = { defaultExpanded: EXPANDED, defaultSelection: { rowIds: ["c"], columnIds: [] } } as never;
     const grid = flat(seededRows);
     grid.actions.setRowCheckedAt(0, true);
-    grid.actions.checkRowRange(2);
+    grid.actions.checkRowRangeAt(2);
     expect(grid.selected()).toEqual(["a", "a1", "a1x", "c"]);
     const ranged = flat(seededRows);
-    ranged.actions.checkRowRange(1);
+    ranged.actions.checkRowRangeAt(1);
     expect(ranged.selected()).toContain("c");
   });
 

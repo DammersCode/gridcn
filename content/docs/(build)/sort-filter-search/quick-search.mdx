@@ -1,12 +1,12 @@
 ---
 title: Quick search
-description: Add a search box that highlights matching cells, jumps between them, and never hides rows.
+description: Add a search box that highlights matching cells, jumps between them, and can hide the rows without a match.
 icon: Search
 type: feature
 aliases: ["search box", "find in grid", "highlight matches", "search all columns"]
 ---
 
-Users type a word and the grid highlights every cell that holds it. `DataGridSearch` is the input. It counts the matches, and it moves the active cell from match to match. Search never hides rows. A [filter](/docs/sort-filter-search/filtering) hides rows.
+Users type a word and the grid highlights every cell that holds it. `DataGridSearch` is the input. It counts the matches, and it moves the active cell from match to match. By default, the search also hides the rows without a match.
 
 <ComponentPreview name="data-grid-quick-search-demo" />
 
@@ -63,6 +63,14 @@ The search reads each cell as its search text. That is the `toSearchText` of its
 
 Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1,000+` in the grid `locale`, for example `3/1,000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
 
+## Hide rows without a match [#search-mode]
+
+`searchMode` takes a `SearchMode` and sets what the search does to the rows. `"filter"` marks the matches and hides each row without one. `"highlight"` keeps every row and only marks the matches. The default is `"filter"`.
+
+Under `"filter"`, the search and the [column filters](/docs/sort-filter-search/filtering) must both match. The search reads the same visible columns as the highlight. A [tree](/docs/rows-pages-menus/tree-data) keeps the parents of each match. A paged grid goes back to page 1 when the search changes.
+
+An edit keeps its row in view, as under a column filter. The next sort, filter, or search change hides the row when it does not match. Under `filterMode="server"` and in a pivot, the search only highlights.
+
 ## Navigate matches
 
 The counter shows `current/total`, and `0/0` when nothing matches. The next and previous buttons wrap around. A jump moves the active cell to the match and scrolls it into view. In a client grid that pages its view, the counter covers every page. The highlight marks the matches on the shown page. A jump to a match on another page changes the page.
@@ -100,7 +108,7 @@ Typed text is not lost. Blur, <kbd>Enter</kbd>, and unmount commit text that is 
 
 ## Server mode
 
-Search has no server mode. It highlights and navigates the rows the grid holds, in every data mode. In scroll mode, rows that are not loaded yet are not searched. `sortMode` and `filterMode` do not change this.
+Search has no server mode. It highlights and navigates the rows the grid holds, in every data mode. Under `filterMode="server"`, `searchMode="filter"` hides no rows. In scroll mode, rows that are not loaded yet are not searched. `sortMode` and `filterMode` do not change this.
 
 `useDataGridServerRows` puts the search text in each request as `request.spec.searchText`. Your server can narrow the rows by it. The grid still only highlights the rows that come back.
 

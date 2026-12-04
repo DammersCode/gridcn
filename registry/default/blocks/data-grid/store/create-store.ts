@@ -46,7 +46,6 @@ import {
   computeVisibleColumns as computeVisibleColumnsBase,
   computeViewIndex,
   viewSorts,
-  viewFilters,
   pinsOf,
   defHiddenColumnIds,
   DEFAULT_LOCALE,
@@ -127,6 +126,9 @@ import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
+import { createSearchActions } from "./search-actions";
+import { checkedRowIdsPatch } from "./checked-row-ids";
+import { viewFilters, viewFiltersOf, viewSearchOf } from "./view-filters";
 import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot, rememberEmitted } from "./group-sync";
 import { badDepthMessage } from "./group-state";
 import { groupModeOf, groupingOf, heldSetOf, spreadSet, warnerOf, withGroupLayout } from "./group-view";
@@ -259,8 +261,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSortMode = resolveSortMode(init);
   const initSortLocale = resolveSortLocale(init);
   const initFilterMode = resolveFilterMode(init);
-  const initPageSize = usablePageSize(init.pageSize !== undefined ? init.pageSize : init.defaultPageSize);
-  const initPage = init.page ?? init.defaultPage ?? 1;
+  const initPageSize = usablePageSize(init.pageSize !== undefined ? init.pageSize : plainSeed(init.defaultPageSize));
+  const initPage = init.page ?? plainSeed(init.defaultPage) ?? 1;
   const warnsUnhandledSpecAtMount = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortChange === undefined && init.onFilterChange === undefined && init.sortState === undefined && init.filterState === undefined;
   if (process.env.NODE_ENV !== "production" && warnsUnhandledSpecAtMount) {
     queueMicrotask(() => warnDev('totalRowCount makes sorting and filtering server-side by default, and nothing here handles onSortChange or onFilterChange, so the grid will not reorder or narrow its rows. Fetch rows for the spec, or set sortMode="client" and filterMode="client" to work on the loaded rows'));
@@ -273,6 +275,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSearchOptions = DEFAULT_SEARCH_OPTIONS;
   const initFilterState = withMatchCase(withFilterIds(init.filterState ?? dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns), warnStoreOnce), init.columns, initCellTypes);
   const initFilterJoin = (init.filterJoin ?? init.defaultFilterJoin) === "or" ? "or" : "and";
+  const initSearchMode = init.searchMode === "highlight" ? "highlight" : "filter";
+  const initViewFilters = viewFilters(initFilterMode, initFilterState, initFilterJoin, viewSearchOf({ searchMode: initSearchMode, filterMode: initFilterMode, searchText: initSearchText, searchOptions: initSearchOptions, columns: effectiveLayout.columns, hiddenColumns: effectiveLayout.hiddenColumns, groupBy: initGroupBy, pivotColumnIds: initPivotColumnIds }));
   Object.assign(memory, {
     lastPropsCellTypes: init.cellTypes as unknown as ProvidedCellTypes,
     lastSyncInputs: {
@@ -280,7 +284,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       cellTypes: initCellTypes,
       columns: effectiveLayout.columns,
       sortState: viewSorts(initSortMode, initSortState),
-      filterState: viewFilters(initFilterMode, initFilterState, initFilterJoin),
+      filterState: initViewFilters,
       searchText: initSearchText,
       columnOrder: effectiveLayout.columnOrder,
       hiddenColumns: effectiveLayout.hiddenColumns,
@@ -480,13 +484,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
   }
   const expandedRule = createExpandedRule(memory.group, dataWrite);
-  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, expandedRule, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState, tree: init.tree, checkSubtree: init.checkSubtree });
-  const initViewIndex = computeViewIndex(initData, effectiveLayout.columns, viewSorts(initSortMode, initSortState), viewFilters(initFilterMode, initFilterState, initFilterJoin), undefined, initCellTypes, initPageSize === null ? null : { page: initPage, pageSize: initPageSize }, initSortLocale, initGrouping, dataWrite);
+  const initGrouping = groupingOf({ groupBy: initGroupBy, expanded: initExpanded, expandedRule, groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, totalRowCount: init.totalRowCount, sortMode: initSortMode, dataWrite, pivotColumnIds: initPivotColumnIds, columns: effectiveLayout.columns, groupLayout: null, getParentId: init.getParentId, getRowId: init.getRowId, filterState: initFilterState, filterMode: initFilterMode, searchMode: initSearchMode, searchText: initSearchText, tree: init.tree, checkSubtree: init.checkSubtree });
+  const initViewIndex = computeViewIndex(initData, effectiveLayout.columns, viewSorts(initSortMode, initSortState), initViewFilters, undefined, initCellTypes, initPageSize === null ? null : { page: initPage, pageSize: initPageSize }, initSortLocale, initGrouping, dataWrite);
   const initPivot = pivotOf(heldSetOf({ groupMode: initGroupMode, serverGroupLayout: init.groupLayout ?? null, groupLayout: groupLayoutOfView(initViewIndex) }), effectiveLayout.columns, initLabels);
   const visibleColumns = computeVisibleColumns(effectiveLayout.columns, effectiveLayout.columnOrder, effectiveLayout.hiddenColumns, initPivot, initGroupBy);
   // `selection` wins over `defaultSelection`, and both resolve here (not in the provider), so the
   // server render and the first client paint already show them.
-  const initSelectionValue = init.selection ?? init.defaultSelection;
+  const initSelectionValue = init.selection ?? plainSeed(init.defaultSelection);
   if (process.env.NODE_ENV !== "production" && init.selection !== undefined && init.defaultSelection !== undefined) warnDev("both `selection` and `defaultSelection` were provided; `selection` wins (controlled) and `defaultSelection` is ignored");
   let initialSelection = emptySelection();
   let initialActiveCell: ViewCoord | null = null;
@@ -565,6 +569,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       const pivot = pivotOf(heldSetOf(s), normalized.columns, s.labels);
       const nextVisibleColumns = computeVisibleColumns(normalized.columns, normalized.columnOrder, normalized.hiddenColumns, pivot, s.groupBy);
       const columnsChanged = changedParts.order !== undefined || changedParts.pins !== undefined || changedParts.hidden !== undefined;
+      const searched = { ...s, columns: normalized.columns, hiddenColumns: normalized.hiddenColumns, visibleColumns: nextVisibleColumns };
+      const searchFilters = changedParts.hidden !== undefined && viewSearchOf(s) !== null ? viewFiltersOf(searched) : null;
+      if (searchFilters) resetDeferredRows(dataWrite);
       set({
         columns: normalized.columns,
         columnWidths: { ...normalized.columnWidths, ...pivotWidthsOf(s.columnWidths, pivot) },
@@ -573,7 +580,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         hiddenColumns: normalized.hiddenColumns,
         visibleColumns: nextVisibleColumns,
         columnLayout: snapshot,
-        ...(columnsChanged
+        ...(searchFilters
+          ? viewWith(searched, viewIndexOf(searched), s)
+          : columnsChanged
           ? {
               // A columns-moving commit re-runs the cursor/selection remap and the search-match
               // row map.
@@ -584,7 +593,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       });
       // Keep the sync baseline current: the controlled echo re-render that follows the commit
       // must early-return instead of paying a one-time view recompute.
-      memory.lastSyncInputs = { ...memory.lastSyncInputs, columns: normalized.columns, columnOrder: normalized.columnOrder, hiddenColumns: normalized.hiddenColumns };
+      memory.lastSyncInputs = { ...memory.lastSyncInputs, columns: normalized.columns, columnOrder: normalized.columnOrder, hiddenColumns: normalized.hiddenColumns, ...(searchFilters ? { filterState: searchFilters } : {}) };
       if (s.onColumnLayoutChange && memory.layoutControlled) rememberEmitted(memory.layoutEchoQueue, snapshot);
       emitAfterWrites(dataWrite, ["onColumnLayoutChange", () => s.onColumnLayoutChange?.(snapshot)]);
     };
@@ -919,6 +928,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     filterState: initFilterState,
     filterJoin: initFilterJoin,
     searchText: initSearchText,
+    searchMode: initSearchMode,
     searchOptions: initSearchOptions,
     sortControlled: init.sortState !== undefined,
     filterControlled: init.filterState !== undefined,
@@ -1028,7 +1038,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           return { selection: pushRange(s.selection, coord), activeCell: coord };
         });
       },
-      selectRow(index, opts = {}) {
+      selectRowAt(index, opts = {}) {
         const s = get();
         const { lastHighlightedRow, selection, enableRowSelection, enableMultiRange, enableRangeSelection } = s;
         if (!enableRowSelection || s.pivot) return;
@@ -1059,7 +1069,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         });
       },
       ...createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }),
-      selectColumn(index, opts = {}) {
+      selectColumnAt(index, opts = {}) {
         const s = get();
         const { lastHighlightedCol, selection, enableColumnSelection, enableMultiRange, enableRangeSelection } = s;
         if (!enableColumnSelection) return;
@@ -1116,6 +1126,10 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const { selection } = get();
         if (!selection.current && selection.columns.length === 0) return;
         set({ selection: { ...emptySelection(), rows: selection.rows } });
+      },
+      setCheckedRowIds(ids) {
+        const patch = checkedRowIdsPatch(get(), ids, rowIndexCache, warnStoreOnce);
+        if (patch) set(patch);
       },
       setSelection(next) {
         const s = get();
@@ -1305,24 +1319,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         }
         emitAfterWrites(dataWrite, ["onFilterJoinChange", () => s.onFilterJoinChange?.(next)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
       },
-      setSearch(text, options) {
-        const s = get();
-        const searchOptions = options ? { matchCase: options.matchCase ?? s.searchOptions.matchCase, wholeCell: options.wholeCell ?? s.searchOptions.wholeCell } : s.searchOptions;
-        const optionsChanged = searchOptions.matchCase !== s.searchOptions.matchCase || searchOptions.wholeCell !== s.searchOptions.wholeCell;
-        if (!s.searchControlled || optionsChanged) {
-          const nextText = s.searchControlled ? s.searchText : text;
-          // viewIndex is untouched: quick-search highlights + navigates, it never filters.
-          set((s2) => ({
-            searchText: nextText,
-            searchOptions,
-            ...(nextText !== s2.searchText && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
-            ...computeSearchMatches(s2, { searchText: nextText, searchOptions }),
-            ...(s2.allMatching && nextText !== s2.searchText ? endAllMatching(s2.selection) : {}),
-            ...(nextText !== s2.searchText && freezeForSpec(s2) !== s2 ? { treeChecks: freezeForSpec(s2).treeChecks } : {}),
-          }));
-        }
-        if (text !== s.searchText) emitAfterWrites(dataWrite, ["onSearchTextChange", () => s.onSearchTextChange?.(text)]);
-      },
+      ...createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }),
       startEditing(ref, initialText) {
         const coord = resolveRefOrWarn(dataWrite, get(), ref);
         if (coord) get().actions.startEditingAt(coord, initialText);
@@ -1427,5 +1424,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "results", loaded, loaded < view.length) });
   });
   isTree = () => store.getState().getParentId !== undefined;
+  const initCheckedIds = init.checkedRowIds ?? plainSeed(init.defaultCheckedRowIds);
+  if (initCheckedIds) store.getState().actions.setCheckedRowIds(initCheckedIds);
   return Object.assign(store, { setState: spreadSet(store.setState, store.getState) });
 }

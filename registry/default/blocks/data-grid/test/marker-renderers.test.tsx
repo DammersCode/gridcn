@@ -173,7 +173,7 @@ describe("renderMarker (custom row marker cell content)", () => {
   });
 
   it("a column selection flips isCellSelected on every row (column channel), without touching the rows channel", () => {
-    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} />);
+    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} headerClickBehavior="select" />);
 
     press(document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="name"]')!);
     const markers = screen.getAllByTestId("custom-row-marker");
@@ -182,7 +182,7 @@ describe("renderMarker (custom row marker cell content)", () => {
   });
 
   it("rows and column channels can be selected at once: the row in both shows both flags", () => {
-    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} />);
+    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} headerClickBehavior="select" />);
 
     // a plain header press would clear the rows channel, so the column press is ctrl (additive).
     press(markerCells()[1]!);

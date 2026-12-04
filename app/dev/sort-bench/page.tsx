@@ -43,7 +43,7 @@ function SortBench(): ReactNode {
 
   return (
     <div className="flex h-screen flex-col">
-      <DataGridProvider {...grid} columns={columns} headerClickBehavior="sort">
+      <DataGridProvider {...grid} columns={columns}>
         <DataGridRoot className="min-h-0 flex-1">
           <DataGridHeader />
           <DataGridBody />

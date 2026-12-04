@@ -668,9 +668,9 @@ describe("onSelectionChange", () => {
     const wrapper = makeConfigWrapper({ onSelectionChange });
     const { result } = renderHook(useSelectionProbe, { wrapper });
 
-    act(() => result.current.actions.selectColumn(1));
+    act(() => result.current.actions.selectColumnAt(1));
     onSelectionChange.mockClear();
-    act(() => result.current.actions.selectColumn(1, { extendFromLast: true })); // span(1,1) = {1}
+    act(() => result.current.actions.selectColumnAt(1, { extendFromLast: true })); // span(1,1) = {1}
 
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
@@ -740,7 +740,7 @@ describe("onSelectionChange details.getValues()", () => {
     const wrapper = makeConfigWrapper({ onSelectionChange });
     const { result } = renderHook(useSelectionProbe, { wrapper });
 
-    act(() => result.current.actions.selectRow(0));
+    act(() => result.current.actions.selectRowAt(0));
     expect(onSelectionChange.mock.calls.at(-1)![1].getValues()).toEqual([]);
 
     act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));

@@ -80,7 +80,7 @@ export function OrdersGrid() {
 
 ## Result
 
-A reload restores the sort, the filters, their top-level join, the search text, and the width, order, pins, and hidden state of the columns. An `undefined` result leaves that part at its normal start. The grid reads each default once at mount and ignores later changes. A function seed runs once on the client after mount, so the server render and the first client render match.
+A reload restores the sort, the filters, their top-level join, the search text, and the width, order, pins, and hidden state of the columns. An `undefined` result leaves that part at its normal start. The grid reads each default once at mount and ignores later changes. A function seed runs once on the client after mount, so the server render and the first client render match. `defaultPage`, `defaultPageSize`, and `defaultSelection` take a function too.
 
 The grid drops a saved layout id that names no column. It drops a saved sort or filter that names no column too, and warns once in development. A new column joins at the end, in the order of `columns`.
 

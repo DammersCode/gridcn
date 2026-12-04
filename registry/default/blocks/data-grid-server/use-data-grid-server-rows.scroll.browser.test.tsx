@@ -60,7 +60,7 @@ function deferredServer(count = 10_000) {
   return { fetchRows, pending, resolveAll };
 }
 
-function ServerGrid(props: { fetchRows: Fetch; count?: number; onServer?: (server: UseDataGridServerRowsScrollResult<Row>) => void; onReady?: (api: StoreApi<DataGridStoreState>) => void; defaultFilters?: FilterNode[]; rowClassName?: (row: Row) => string }) {
+function ServerGrid(props: { fetchRows: Fetch; count?: number; onServer?: (server: UseDataGridServerRowsScrollResult<Row>) => void; onReady?: (api: StoreApi<DataGridStoreState>) => void; defaultFilters?: FilterNode[]; rowClassName?: (ctx: { row: Row }) => string }) {
   const server = useDataGridServerRows<Row>({ mode: "scroll", loadDelayMs: 0, maxConcurrentFetches: 16, getRowId: (row) => row.id, fetchRows: props.fetchRows, blockSize: 20, overscan: 5, defaultSpec: props.defaultFilters ? { filters: props.defaultFilters } : undefined });
   useEffect(() => {
     props.onServer?.(server);
@@ -218,7 +218,7 @@ describe("scroll mode: function-form callbacks on skeleton rows", () => {
   it("scrolling into an unloaded window renders skeletons without throwing, and loaded rows keep the callback classes", async () => {
     const server = deferredServer();
     // the callback reads a row field on purpose: an invocation with an undefined (hole) row crashes loudly
-    await render(<ServerGrid fetchRows={server.fetchRows} rowClassName={(row) => `row-${row.id}`} />);
+    await render(<ServerGrid fetchRows={server.fetchRows} rowClassName={({ row }) => `row-${row.id}`} />);
     await vi.waitFor(() => expect(server.pending).toHaveLength(1));
     await server.resolveAll();
     await expect.element(page.getByText("Person 0")).toBeInTheDocument();

@@ -45,7 +45,7 @@ type Deps = {
 export const keepTreeChecks = (s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> =>
   (s.treeChecks && !("treeChecks" in patch) && treeChecksOf(s)?.keep(s, patch)) || patch;
 
-type CheckActions = Pick<DataGridActions, "checkRowRange" | "setRowChecked" | "setRowCheckedAt" | "setAllRowsChecked" | "selectAllMatching">;
+type CheckActions = Pick<DataGridActions, "checkRowRangeAt" | "setRowChecked" | "setRowCheckedAt" | "setAllRowsChecked" | "selectAllMatching">;
 
 /** The actions that check and uncheck rows through the row markers, the header box, and "select all matching". */
 export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce, announceChecked, rowGestureAt, restartRowGesture }: Deps): CheckActions {
@@ -59,14 +59,14 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
     return true;
   };
   return {
-    checkRowRange(target, opts = {}) {
+    checkRowRangeAt(target, opts = {}) {
       const s = get();
       const { selection, viewIndex, enableRowSelection, enableRangeSelection } = s;
       if (!enableRowSelection || s.pivot || viewIndex.length === 0) return;
       const clamped = clampIndex(target, viewIndex.length - 1);
       // Without range selection a Shift click only selects the row it hits.
       if (!enableRangeSelection) {
-        get().actions.selectRow(clamped);
+        get().actions.selectRowAt(clamped);
         return;
       }
       const live = isRowRangeLive(s.rowRangeGesture, selection, viewIndex);

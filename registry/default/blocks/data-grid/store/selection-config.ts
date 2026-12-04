@@ -43,6 +43,6 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
     enableColumnResize: props.enableColumnResize ?? true,
     enableColumnReorder: props.enableColumnReorder ?? true,
     enableColumnPinning: props.enableColumnPinning ?? true,
-    headerClickBehavior: props.headerClickBehavior ?? (props.totalRowCount !== undefined ? "sort" : "select"),
+    headerClickBehavior: props.headerClickBehavior ?? "sort",
   };
 }

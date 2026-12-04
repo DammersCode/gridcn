@@ -110,7 +110,6 @@ function OrdersGrid() {
         onFilterChange={onFilterChange}
         searchText={searchText}
         onSearchTextChange={onSearchTextChange}
-        headerClickBehavior="sort"
       />
       <DataGridPaginationBar {...pager} />
     </>
@@ -120,7 +119,7 @@ function OrdersGrid() {
 
 Rules:
 
-- The grid only ever receives the fetched page (`rows`). Hold `sorts`, `filters`, and `searchText` in your state, send them to the fetch, and pass them back as `sortState`, `filterState`, and `searchText`. The rules above apply unchanged: `totalRowCount` makes both modes `"server"`, and header clicks sort only with `headerClickBehavior="sort"`.
+- The grid only ever receives the fetched page (`rows`). Hold `sorts`, `filters`, and `searchText` in your state, send them to the fetch, and pass them back as `sortState`, `filterState`, and `searchText`. The rules above apply unchanged: `totalRowCount` makes both modes `"server"`, and a header click sorts by default.
 - The `useEffect`'s `stale` flag is required in server mode: a page-2 response arriving after a page-3 request has already fired must not clobber page 3's rows.
 - The hook fires your `onPageChange` once with the clamped page when `totalRowCount` shrinks below the current page, and never while the count is 0. It never sets state itself.
 - With your own fetch state, a sort, filter, or search change must call `onPageChange(1)` by hand. A `DataGridProvider` with `pageSize` and `useDataGridServerRows` go back to page 1 by themselves.

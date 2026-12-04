@@ -13,7 +13,7 @@ type: example
 
 ## What the demo shows [#whats-in-the-demo]
 
-- `headerClickBehavior="sort"` makes a header click sort the column up, then down, then clear the sort.
+- A header click sorts the column up, then down, then clears the sort.
 - `header` on Name and Logins is a node. A node header renders as it is and owns its display. Both set `sortIndicator: false` because their own icon replaces the built-in arrow.
 - `SortStateIcon` calls `useDataGridSortState()` to read the sort list and picks an icon from the entry of its column.
 - No demo column sets `headerText`. The plain-text label of a node header is the text of its HTML elements, or the column id when they hold no text. A component inside the node adds no text. Set `headerText` to give the label directly.

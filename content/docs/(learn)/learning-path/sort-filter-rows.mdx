@@ -48,7 +48,6 @@ export function PeopleGrid() {
     <DataGridProvider
       {...grid}
       columns={columns}
-      headerClickBehavior="sort"
     >
       <DataGridToolbar>
         <DataGridSearch />
@@ -67,13 +66,13 @@ export function PeopleGrid() {
 ## Try it [#try-it]
 
 - Click a header. The column sorts ascending. A second click sorts descending, and a third click removes the sort. <kbd>Shift</kbd>+click adds a second sort column.
-- Type in the search box. The grid highlights the matches and shows how many it found. <kbd>Enter</kbd> moves the active cell to a match, and each further <kbd>Enter</kbd> moves to the next. Search never hides rows.
+- Type in the search box. The grid highlights the matches, hides the other rows, and shows how many it found. <kbd>Enter</kbd> moves the active cell to a match, and each further <kbd>Enter</kbd> moves to the next.
 - Open the filter menu and add a filter. Rows that do not match the filter disappear.
 - Open the columns menu and clear the checkbox of a column to hide it.
 
 With focus in the grid or its toolbar, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>F</kbd> focuses the search box and leaves the browser find bar closed.
 
-Without `totalRowCount`, `headerClickBehavior` defaults to `"select"`, which selects the column on a header click. Set `sortable: false` on a column to keep a header click from sorting it.
+Set `headerClickBehavior="select"` to select the column on a header click instead. Set `sortable: false` on a column to keep a header click from sorting it.
 
 Next: [Style the grid](/docs/learning-path/style-grid).
 

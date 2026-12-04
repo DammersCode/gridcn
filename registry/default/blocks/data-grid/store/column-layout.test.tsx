@@ -192,7 +192,7 @@ describe("the column channel follows column identity", () => {
 
   it("keeps the selected column across a reorder", () => {
     const { store } = mount({ columns: threeColumns });
-    act(() => store().getState().actions.selectColumn(0));
+    act(() => store().getState().actions.selectColumnAt(0));
 
     act(() => store().getState().actions.setColumnOrder("a", "c", "after"));
 
@@ -201,7 +201,7 @@ describe("the column channel follows column identity", () => {
 
   it("keeps the selected column when a column before it hides, pins, or the consumer swaps columns", () => {
     const { store, rerender } = mount({ columns: threeColumns });
-    act(() => store().getState().actions.selectColumn(1));
+    act(() => store().getState().actions.selectColumnAt(1));
 
     act(() => store().getState().actions.setColumnHidden("a", true));
     expect(selectedColumnIds(store())).toEqual(["b"]);
@@ -215,7 +215,7 @@ describe("the column channel follows column identity", () => {
 
   it("drops a selected column that leaves the view", () => {
     const { store } = mount({ columns: threeColumns });
-    act(() => store().getState().actions.selectColumn(1));
+    act(() => store().getState().actions.selectColumnAt(1));
 
     act(() => store().getState().actions.setColumnHidden("b", true));
 

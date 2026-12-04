@@ -247,7 +247,7 @@ describe("DataGrid programmatic styling API", () => {
         data={makeRows(2)}
         columns={columns}
         getRowId={(r) => r.id}
-        getRowClassName={(row: Row) => (row.id === "0" ? "bg-red-500" : undefined)}
+        getRowClassName={({ row }) => (row.id === "0" ? "bg-red-500" : undefined)}
       />,
     );
     const rows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
@@ -275,23 +275,23 @@ describe("DataGrid programmatic styling API", () => {
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-b");
   });
 
-  it("passes (row, viewRowIndex) to getRowClassName", () => {
-    const seen: Array<{ id: string; viewRowIndex: number }> = [];
+  it("passes { row, rowId, viewRowIndex, dataRowIndex } to getRowClassName", () => {
+    const seen: Array<{ id: string; rowId: string; viewRowIndex: number; dataRowIndex: number }> = [];
     render(
       <DataGrid
         data={makeRows(2)}
         columns={columns}
-        getRowId={(r) => r.id}
-        getRowClassName={(row: Row, viewRowIndex) => {
-          seen.push({ id: row.id, viewRowIndex });
+        getRowId={(r) => r.id} sortState={[{ columnId: "name", direction: "desc" }]}
+        getRowClassName={({ row, rowId, viewRowIndex, dataRowIndex }) => {
+          seen.push({ id: row.id, rowId, viewRowIndex, dataRowIndex });
           return undefined;
         }}
       />,
     );
     expect(seen).toEqual(
       expect.arrayContaining([
-        { id: "0", viewRowIndex: 0 },
-        { id: "1", viewRowIndex: 1 },
+        { id: "1", rowId: "1", viewRowIndex: 0, dataRowIndex: 1 },
+        { id: "0", rowId: "0", viewRowIndex: 1, dataRowIndex: 0 },
       ]),
     );
   });
@@ -401,7 +401,7 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
   it("does not call function-form readOnly/getRowClassName/getCellClassName/column.cellClassName with an undefined row", () => {
     const rows = makeRows(3);
     const sparse = [rows[0]!, undefined, rows[2]!] as Row[];
-    const getRowClassName = vi.fn((row: Row) => `row-${row.id}`);
+    const getRowClassName = vi.fn(({ row }: { row: Row }) => `row-${row.id}`);
     const getCellClassName = vi.fn(({ row }: { row: Row }) => `cell-${row.id}`);
     // every callback reads a row field, so an invocation with an undefined row throws mid-render
     const holeColumns: readonly ColumnDef<Row, unknown>[] = [
@@ -427,7 +427,7 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
     const skeletonRow = dataRows[1]!;
     expect(skeletonRow.getAttribute("aria-busy")).toBe("true");
 
-    for (const [row] of getRowClassName.mock.calls) expect(row).not.toBeUndefined();
+    for (const [ctx] of getRowClassName.mock.calls) expect(ctx.row).not.toBeUndefined();
     for (const [ctx] of getCellClassName.mock.calls) expect(ctx.row).not.toBeUndefined();
 
     // the hole renders a bare skeleton: no callback-derived classes, no data-readonly from the skipped readOnly
@@ -452,8 +452,8 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
   });
 });
 
-describe("aria-sort under the default headerClickBehavior", () => {
-  it("reports aria-sort on a sorted column even though the default click behavior is select, not sort", () => {
+describe("aria-sort on sortable headers", () => {
+  it("reports aria-sort on a sorted column", () => {
     render(
       <DataGrid
         data={makeRows(5)}
@@ -1438,7 +1438,7 @@ describe("DataGridCell memo prop-stability audit", () => {
         data={makeRows(1)}
         columns={columns}
         getRowId={(r) => r.id}
-        getRowClassName={(row: Row) => `row-${row.id}`}
+        getRowClassName={({ row }) => `row-${row.id}`}
         getCellClassName={() => "cell-class"}
       />,
     );
@@ -1639,7 +1639,7 @@ describe("DataGridApi (imperative handle)", () => {
     rerender(<Harness count={3} />);
     // the callback ref re-fires on re-render (new callback identity), but with the SAME object
     expect(new Set(seen).size).toBe(1);
-    expect(seen[0]!.getRow(0)?.name).toBe("Row 0");
+    expect(seen[0]!.getRowAt(0)?.name).toBe("Row 0");
   });
 
   it("keeps one stable object across re-renders when called under the root (manual composition)", () => {
@@ -1720,15 +1720,15 @@ describe("DataGridApi (imperative handle)", () => {
     expect(typeof probe!.api.scrollTo).toBe("function");
   });
 
-  it("getRow and getViewRowIds read the current (sorted) view", () => {
+  it("getRowAt and getViewRowIds read the current (sorted) view", () => {
     const { ref } = renderWithHandle({ data: unsorted });
     act(() => ref.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
     // name-asc: Alice(0) view 0, Bob(1) view 1, Charlie(2) view 2 — data order is Charlie first
     expect(ref.current!.getViewRowIds()).toEqual(["0", "1", "2"]);
     expect(ref.current!.getViewRowIds({ loaded: true })).toEqual(["0", "1", "2"]);
-    expect(ref.current!.getRow(0)?.id).toBe("0");
-    expect(ref.current!.getRow(2)?.id).toBe("2");
-    expect(ref.current!.getRow(99)).toBeUndefined();
+    expect(ref.current!.getRowAt(0)?.id).toBe("0");
+    expect(ref.current!.getRowAt(2)?.id).toBe("2");
+    expect(ref.current!.getRowAt(99)).toBeUndefined();
   });
 
   it("getViewRowIds maps an unloaded row (lazy hole) to its placeholder id without calling getRowId on it", () => {

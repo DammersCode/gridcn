@@ -213,9 +213,9 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
     if (drag.mode === "range") actions.extendToAt(clamped);
     else if (drag.mode === "row") {
-      if (state.enableRangeSelection) actions.checkRowRange(clamped.row);
+      if (state.enableRangeSelection) actions.checkRowRangeAt(clamped.row);
     }
-    else actions.selectColumn(clamped.col, { extendFromLast: true });
+    else actions.selectColumnAt(clamped.col, { extendFromLast: true });
 
     rafRef.current = requestAnimationFrame(() => dragFrameRef.current?.());
   }, [actions, scrollRef, storeApi]);
@@ -543,7 +543,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           onTap: () => {
             if (!selects) return;
             markSelectionPointer("touch");
-            actions.selectColumn(columnIndex);
+            actions.selectColumnAt(columnIndex);
           },
           onLongPress: openContextMenuFromPress(event),
         });
@@ -553,11 +553,11 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       getInternalActions(storeApi)._setSelectionPress(true);
       const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
       if (event.shiftKey) {
-        actions.selectColumn(columnIndex, { extendFromLast: true });
+        actions.selectColumnAt(columnIndex, { extendFromLast: true });
       } else if (isMultiKey) {
-        actions.selectColumn(columnIndex, { additive: true });
+        actions.selectColumnAt(columnIndex, { additive: true });
       } else {
-        actions.selectColumn(columnIndex);
+        actions.selectColumnAt(columnIndex);
       }
       safeSetPointerCapture(event.currentTarget, event.pointerId);
       beginDrag("column", event.pointerId, event.currentTarget);
@@ -576,8 +576,8 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           tapKey: `g:${start}:${end}`,
           onTap: () => {
             markSelectionPointer("touch");
-            actions.selectColumn(start);
-            if (last > start) actions.selectColumn(last, { extendFromLast: true });
+            actions.selectColumnAt(start);
+            if (last > start) actions.selectColumnAt(last, { extendFromLast: true });
           },
         });
         return;
@@ -585,12 +585,12 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
       const anchor = state.lastHighlightedCol;
       if (event.shiftKey && anchor !== null) {
-        actions.selectColumn(anchor < start ? last : start, { extendFromLast: true });
+        actions.selectColumnAt(anchor < start ? last : start, { extendFromLast: true });
         return;
       }
-      if (isMultiKey) actions.selectColumn(start, { additive: true });
-      else actions.selectColumn(start);
-      if (last > start) actions.selectColumn(last, { extendFromLast: true });
+      if (isMultiKey) actions.selectColumnAt(start, { additive: true });
+      else actions.selectColumnAt(start);
+      if (last > start) actions.selectColumnAt(last, { extendFromLast: true });
     },
     [actions, beginTouchPress, markSelectionPointer, storeApi],
   );
@@ -604,7 +604,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
           tapKey: `m:${viewRowIndex}`,
           onTap: () => {
             markSelectionPointer("touch");
-            actions.selectRow(viewRowIndex);
+            actions.selectRowAt(viewRowIndex);
           },
         });
         return;
@@ -614,11 +614,11 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       // only a plain press swallows the click that follows a drag; a modified press keeps its own click handling
       const anchor = isMultiKey || event.shiftKey ? undefined : viewRowIndex;
       if (event.shiftKey) {
-        actions.checkRowRange(viewRowIndex, { commit: isMultiKey });
+        actions.checkRowRangeAt(viewRowIndex, { commit: isMultiKey });
       } else if (isMultiKey) {
-        actions.selectRow(viewRowIndex, { additive: true });
+        actions.selectRowAt(viewRowIndex, { additive: true });
       } else {
-        actions.selectRow(viewRowIndex);
+        actions.selectRowAt(viewRowIndex);
       }
       safeSetPointerCapture(event.currentTarget, event.pointerId);
       beginDrag("row", event.pointerId, event.currentTarget, anchor, anchor !== undefined);

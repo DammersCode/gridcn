@@ -97,7 +97,7 @@ function PushControls({ remote, live }: { remote: Remote; live: boolean }): Reac
       size="sm"
       variant="outline"
       onClick={() => {
-        const first = api.getRow(0);
+        const first = api.getRowAt(0);
         if (!first) return;
         remote.remove([first.id]);
         api.actions.deleteRows([first.id], { source: "stream" });
@@ -129,7 +129,6 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          headerClickBehavior="sort"
         >
           <DataGridToolbar>
             <DataGridSearch />
@@ -168,7 +167,6 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          headerClickBehavior="sort"
         >
           <DataGridToolbar>
             <DataGridSearch />

@@ -12,7 +12,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name
 
 const rows = (ids = ["a", "b", "c", "d", "e"]): Row[] => ids.map((id) => ({ id, name: id.toUpperCase() }));
 
-type Gate = (ctx: { rowIds: readonly string[]; hiddenCount: number }) => boolean | Promise<boolean>;
+type Gate = (ctx: { rowIds: readonly string[]; hiddenCount: number }) => boolean | void | Promise<boolean | void>;
 
 function mount(onBeforeDeleteRows: Gate | undefined, props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
@@ -53,6 +53,20 @@ afterEach(() => {
 });
 
 describe("onBeforeDeleteRows", () => {
+  it("proceeds on any answer but false: undefined deletes at once, a promise of undefined after it settles", async () => {
+    const sync = mount(() => undefined);
+    act(() => sync.state().actions.deleteRowsAt(viewIndexes([0])));
+    expect(sync.dataIds()).toEqual(["b", "c", "d", "e"]);
+    const later = mount(() => Promise.resolve(undefined));
+    act(() => later.state().actions.deleteRowsAt(viewIndexes([0])));
+    await flush();
+    expect(later.dataIds()).toEqual(["b", "c", "d", "e"]);
+    const no = mount(() => Promise.resolve(false));
+    act(() => no.state().actions.deleteRowsAt(viewIndexes([0])));
+    await flush();
+    expect(no.dataIds()).toHaveLength(5);
+  });
+
   it("without the prop a delete runs at once", () => {
     const m = mount(undefined);
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));

@@ -18,7 +18,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `cancelColumnResize` | Ends a resize drag without a commit and restores the width the drag started from. Fires `onColumnResizing`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `cancelEditing` | Discards the open edit. It writes nothing. | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `canSetColumnOrder` | Returns the result that `setColumnOrder` returns for the same arguments, without the move. | [Exported types](/docs/types-hooks/exported-types) |
-| `checkRowRange` | Checks or unchecks the rows from the anchor row to a target view index. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
+| `checkRowRangeAt` | Checks or unchecks the rows from the anchor row to a target view index. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `clearCellErrors` | Clears the cell errors of `targets`. Without `targets`, it clears every cell error. | [Show errors on cells](/docs/save-server/show-errors-cells) |
 | `clearCellSelection` | Clears the cell ranges and the column selection, and keeps the checked rows. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `clearSaveStatus` | Drops the `"failed"` mark of each row whose save the server refused. A row that is still `"saving"` keeps its mark. | [Save edits](/docs/save-server/save-edits) |
@@ -58,12 +58,13 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `selectAllMatching` | Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. It returns `{ ok: true }`, or `{ ok: false, reason }` and changes nothing. | [Select server rows](/docs/rows-live-data/select-server-rows) |
 | `selectCell` | Selects the cell named by the stable `CellRef` as a single-cell selection. | [Exported types](/docs/types-hooks/exported-types) |
 | `selectCellAt` | Takes a `ViewCoord` in place of the `CellRef` of `selectCell`. | [State and view index](/docs/concepts/state-view-index) |
-| `selectColumn` | Selects the column at a view column index, as a click on its header does. | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
-| `selectRow` | Selects the row at a view index, as a click on its row marker does. | [Row markers](/docs/rows-pages-menus/row-markers) |
+| `selectColumnAt` | Selects the column at a view column index, as Ctrl+Space does. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
+| `selectRowAt` | Selects the row at a view index, as a click on its row marker does. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `setActiveCell` | Moves only the active cell to a `CellRef` and keeps the selection. `null` clears it. Fires no `onSelectionChange`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `setActiveCellAt` | Takes a `ViewCoord` in place of the `CellRef` of `setActiveCell`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `setAllRowsChecked` | Checks or unchecks every row of the view, as the header checkbox does. On a paged grid, the view is the shown page. With `totalRowCount`, `checkedRowsLifetime='across-filters'`, and unloaded rows in the view, checking selects all matching. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `setCellErrors` | Merges server errors into the cell errors. It is not a data change. | [Show errors on cells](/docs/save-server/show-errors-cells) |
+| `setCheckedRowIds` | Checks exactly the rows with these ids and unchecks the others. A hidden id stays checked only with `checkedRowsLifetime='across-filters'`. | [Checked rows](/docs/selection-shortcuts/checked-rows#read-the-checked-rows) |
 | `setColumnHidden` | Shows or hides a column. | [Column visibility](/docs/columns/column-visibility) |
 | `setColumnLayout` | Applies a partial `ColumnLayout` as one commit. Omitted parts keep their value. | [Column order and pinning](/docs/columns/column-order-pinning) |
 | `setColumnOrder` | Moves a column, or a column group, before or after another column. Returns `{ ok: true }`, or `{ ok: false, reason }` when the order stays. | [Column order and pinning](/docs/columns/column-order-pinning) |

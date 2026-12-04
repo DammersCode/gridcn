@@ -28,7 +28,7 @@ describe("sort, filter, and search with client pagination", () => {
   });
 
   it("search counts the matches on every page and highlights the shown page", async () => {
-    const grid = await mountMode("PC");
+    const grid = await mountMode("PC", { props: { searchMode: "highlight" } });
     grid.act(() => grid.state().actions.setSearch("Name 5"));
     expect(grid.state().searchMatches).toHaveLength(1);
     expect(grid.state().searchMatchSet.size).toBe(0);
@@ -38,7 +38,7 @@ describe("sort, filter, and search with client pagination", () => {
   });
 
   it("next match jumps to the page of the match", async () => {
-    const grid = await mountMode("PC", { Child: () => <DataGridSearch /> });
+    const grid = await mountMode("PC", { Child: () => <DataGridSearch />, props: { searchMode: "highlight" } });
     grid.act(() => grid.state().actions.setSearch("Name 5"));
     grid.act(() => fireEvent.click(screen.getByRole("button", { name: "Next match" })));
     expect(grid.state().page).toBe(2);

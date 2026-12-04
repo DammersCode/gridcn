@@ -110,7 +110,7 @@ A hand-edited URL cannot express an unbounded view. [URL state options](/docs/ad
 - The `q` param is cut to 500 characters.
 - The `sort` param reads at most 256 segments and keeps at most 64 sorts, one per column, so the first segment of a column wins.
 
-A sort from the URL (`?sort=name:asc`) shows its arrow in the header. Set `headerClickBehavior="sort"` to let a header click change it, or add the sort list.
+A sort from the URL (`?sort=name:asc`) shows its arrow in the header. A header click or the sort list changes it.
 
 A column with `choices` keeps the blank entry and the set filter values that match a choice or a loaded value, ignoring case. With `filterMode="server"` or `fetchFilterValues`, every value stays.
 

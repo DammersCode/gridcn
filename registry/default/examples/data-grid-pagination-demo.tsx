@@ -28,7 +28,6 @@ export default function DataGridPaginationDemo(): ReactNode {
         columns={columns}
         onDataChange={(next) => setRows(next as DemoRow[])}
         defaultPageSize={25}
-        headerClickBehavior="sort"
       >
         <DataGridToolbar>
           <DataGridSearch />

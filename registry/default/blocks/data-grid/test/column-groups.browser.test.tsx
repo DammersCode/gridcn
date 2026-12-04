@@ -42,7 +42,7 @@ async function renderGroups(opts: { columns?: ReturnType<typeof makeColumns>; di
     const { plugin } = useDataGridPinnedRows({ topRows: opts.topRow ? [{ id: "pin", v: -1 }] : [] });
     return (
       <div style={{ height: 500, width: 900 }}>
-        <DataGridProvider data={rows} columns={opts.columns ?? makeColumns(60)} columnGroups={opts.groups ?? groups} getRowId={(r) => r.id} plugins={opts.topRow ? [plugin] : undefined}>
+        <DataGridProvider data={rows} columns={opts.columns ?? makeColumns(60)} columnGroups={opts.groups ?? groups} getRowId={(r) => r.id} plugins={opts.topRow ? [plugin] : undefined} headerClickBehavior="select">
           <DataGridRoot className="h-[500px] w-[900px]" direction={opts.dir}>
             <DataGridHeader />
             <DataGridBody />

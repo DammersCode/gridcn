@@ -271,7 +271,7 @@ describe("DataGridOverlays pin-aware segmentation", () => {
 
   it("splits a row-channel band across pinned-left + unpinned + pinned-right with no gaps", () => {
     const { container, actions } = renderHarness({ windowStart: 0, rowCount: 10, colCount: 3, pinTrack });
-    act(() => actions().selectRow(3));
+    act(() => actions().selectRowAt(3));
 
     const overlays = [...container.querySelectorAll<HTMLElement>(gridAttrSelector("selectionOverlay"))];
     expect(overlays).toHaveLength(3);

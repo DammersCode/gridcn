@@ -57,10 +57,12 @@ export type DataGridActions = {
   pushRange(ref: CellRef): void;
   /** View-index variant of {@link DataGridActions.pushRange} for callers that hold a {@link ViewCoord}. */
   pushRangeAt(coord: ViewCoord): void;
-  selectRow(index: number, opts?: SelectLineActionOptions): void;
-  selectColumn(index: number, opts?: SelectLineActionOptions): void;
+  /** Selects the row at a view row index in the row channel, as a click on its row marker does; `opts` adds to or extends the rows. No-op when `enableRowSelection` is false. */
+  selectRowAt(index: number, opts?: SelectLineActionOptions): void;
+  /** Selects the column at a view column index in the column channel, as Ctrl+Space does; `opts` adds to or extends the columns. No-op when `enableColumnSelection` is false. */
+  selectColumnAt(index: number, opts?: SelectLineActionOptions): void;
   selectAll(): void;
-  /** Sets one row's checked state absolutely — never a toggle — independent of the last-highlighted/range mechanics `selectRow` uses for click gestures. Checking adds the row to the rows channel; unchecking removes it from the rows channel and from every cell range that covers it. A `rowId` that is not in the view does nothing. No-op when `enableRowSelection` is false. */
+  /** Sets one row's checked state absolutely — never a toggle — independent of the last-highlighted/range mechanics `selectRowAt` uses for click gestures. Checking adds the row to the rows channel; unchecking removes it from the rows channel and from every cell range that covers it. A `rowId` that is not in the view does nothing. No-op when `enableRowSelection` is false. */
   setRowChecked(rowId: string, checked: boolean): void;
   /** View-index variant of {@link DataGridActions.setRowChecked}; like every `At` action, it takes a view row number or a `ViewIndex`. */
   setRowCheckedAt(index: number, checked: boolean): void;
@@ -69,7 +71,7 @@ export type DataGridActions = {
    * Without a live gesture the anchor is the former anchor row, else the active row, else `target`.
    * `commit` keeps the rows checked so far as the base of the new span. No-op when `enableRowSelection` is false.
    */
-  checkRowRange(target: number, opts?: { commit?: boolean | undefined }): void;
+  checkRowRangeAt(target: number, opts?: { commit?: boolean | undefined }): void;
   /** Header marker select-all checkbox: sets every view row's membership in the rows channel at once (on a paged grid, the shown page's rows; on a client tree, also the rows under closed parents). On a grid with `totalRowCount` and `checkedRowsLifetime="across-filters"` whose view holds unloaded rows, checking calls `selectAllMatching`. No-op when `enableRowSelection` is false. */
   setAllRowsChecked(checked: boolean): void;
   /**
@@ -109,6 +111,8 @@ export type DataGridActions = {
    * cell to the anchor; `null` clears the whole selection. A single cell stays `selectCell(ref)`.
    */
   setSelection(next: SelectionState | null): void;
+  /** Checks exactly the rows `ids` names, hidden rows too while `checkedRowsLifetime="across-filters"` keeps them; other ids are dropped. */
+  setCheckedRowIds(ids: readonly string[]): void;
   /** Live width write during a resize drag, clamped to the column's legal range; fires `onColumnResizing`, not `onColumnLayoutChange`. Unknown id: no-op. */
   previewColumnWidth(id: string, width: number): void;
   /** Ends a drag without a commit: restores the stored width from before the first preview (or none), fires `onColumnResizing` with `renderedWidth`. */

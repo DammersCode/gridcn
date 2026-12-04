@@ -474,7 +474,7 @@ describe("selectAllMatching announcement", () => {
     act(() => m.state().actions.selectAllMatching());
     m.uncheck(0);
     m.rerender({ data: PAGE_TWO });
-    act(() => m.state().actions.selectRow(1));
+    act(() => m.state().actions.selectRowAt(1));
     expect(m.state().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 1 });
   });
 });
@@ -549,7 +549,7 @@ describe("header click (selectColumn) and remembered checks", () => {
   it("with across-filters a header click keeps the checked rows and all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectColumn(0));
+    act(() => m.state().actions.selectColumnAt(0));
     expect(m.checkedViewRows()).toEqual([0, 1, 2]);
     expect(m.state().allMatching).toBe(true);
     expect(m.state().selection.columns.hasIndex(0)).toBe(true);
@@ -558,7 +558,7 @@ describe("header click (selectColumn) and remembered checks", () => {
   it("until-click: a header click clears the checks", () => {
     const m = mount({ checkedRowsLifetime: "until-click" });
     m.check(1);
-    act(() => m.state().actions.selectColumn(0));
+    act(() => m.state().actions.selectColumnAt(0));
     expect(m.checkedViewRows()).toEqual([]);
     expect(m.state().allMatching).toBe(false);
   });
@@ -566,7 +566,7 @@ describe("header click (selectColumn) and remembered checks", () => {
   it("an additive header click keeps the checks and all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectColumn(0, { additive: true }));
+    act(() => m.state().actions.selectColumnAt(0, { additive: true }));
     expect(m.checkedViewRows()).toEqual([0, 1, 2]);
     expect(m.state().allMatching).toBe(true);
   });
@@ -576,7 +576,7 @@ describe("row number click (selectRow) and all-matching", () => {
   it("a plain number click checks only that row and ends all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectRow(1));
+    act(() => m.state().actions.selectRowAt(1));
     expect(m.checkedViewRows()).toEqual([1]);
     expect(m.state().allMatching).toBe(false);
   });
@@ -584,7 +584,7 @@ describe("row number click (selectRow) and all-matching", () => {
   it("an additive number click keeps all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectRow(1, { additive: true }));
+    act(() => m.state().actions.selectRowAt(1, { additive: true }));
     expect(m.checkedViewRows()).toEqual([0, 2]);
     expect(m.state().allMatching).toBe(true);
   });

@@ -16,7 +16,7 @@ const data: Row[] = [
 function makeWrapper(props: { searchText?: string } = {}) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <DataGridProvider data={data} columns={columns} getRowId={(r: Row) => r.id} {...props}>
+      <DataGridProvider data={data} columns={columns} getRowId={(r: Row) => r.id} searchMode="highlight" {...props}>
         {children}
       </DataGridProvider>
     );

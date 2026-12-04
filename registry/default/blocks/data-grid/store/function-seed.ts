@@ -3,7 +3,7 @@ import { isPromise, onPromiseRejection } from "./async-gate";
 import { reportCallbackError } from "./write-ack";
 import { warnDev } from "../is-dev";
 import type { ExpandedState, PivotSpec } from "../group-types";
-import type { FilterNode, SortSpec } from "../types";
+import type { FilterNode, SelectionState, SortSpec } from "../types";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -51,6 +51,15 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   if (typeof search === "string") actions.setSearch(search);
   const layout = init.columnLayout === undefined ? readSeed("defaultColumnLayout", init.defaultColumnLayout) : undefined;
   if (layout !== null && typeof layout === "object") actions.setColumnLayout(layout);
+  const pageSize = init.pageSize === undefined ? readSeed("defaultPageSize", init.defaultPageSize) : undefined;
+  if (typeof pageSize === "number") actions.setPageSize(pageSize);
+  // After the filters and the page size, which both move the page back to 1.
+  const page = init.page === undefined ? readSeed("defaultPage", init.defaultPage) : undefined;
+  if (typeof page === "number") actions.setPage(page);
+  const selection = init.selection === undefined ? readSeed("defaultSelection", init.defaultSelection) : undefined;
+  if (selection !== null && typeof selection === "object") actions.setSelection(selection as SelectionState);
+  const checkedIds = init.checkedRowIds === undefined ? readSeed("defaultCheckedRowIds", init.defaultCheckedRowIds) : undefined;
+  if (Array.isArray(checkedIds)) actions.setCheckedRowIds(checkedIds as string[]);
 }
 
 const CONTROLLED_SEEDS = [

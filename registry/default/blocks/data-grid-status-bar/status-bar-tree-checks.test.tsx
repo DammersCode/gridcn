@@ -74,7 +74,7 @@ describe("status bar stats under checkSubtree", () => {
   it("a column selection with checked rows sums the whole shown column and the collapsed checked rows", () => {
     const { container } = mount();
     act(() => actions!.setRowChecked("a", true));
-    act(() => actions!.selectColumn(0));
+    act(() => actions!.selectColumnAt(0));
     expect(container.textContent).toContain("Sum 101,111");
   });
 

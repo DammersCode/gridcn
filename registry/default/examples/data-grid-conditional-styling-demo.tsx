@@ -32,7 +32,7 @@ const EMPLOYEES: Employee[] = [
 
 // Module-scope function identities — stable across renders so getRowClassName/getCellClassName
 // never trip the dev guardrail or defeat row/cell memoization; useCallback with [] works too.
-const getRowClassName: GetRowClassName<Employee> = (row) =>
+const getRowClassName: GetRowClassName<Employee> = ({ row }) =>
   row.status === "terminated" ? "bg-muted/50 text-muted-foreground line-through" : undefined;
 
 const getCellClassName: GetCellClassName<Employee> = ({ column, value }) => {

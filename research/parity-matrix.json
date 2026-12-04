@@ -258,7 +258,7 @@
         "defaultSearchText",
         "onSearchTextChange"
       ],
-      "note": "The grid's search highlights and navigates loaded rows and never narrows them. `useDataGridServerRows` sends the text as `spec.searchText`, so your server can narrow the result.",
+      "note": "The grid search highlights and navigates loaded rows. `useDataGridServerRows` sends the text as `spec.searchText`, so your server can narrow the result.",
       "cells": {
         "L": {
           "status": "supported",
@@ -306,6 +306,57 @@
         }
       },
       "doc": "/docs/sort-filter-search/quick-search"
+    },
+    {
+      "id": "search-mode",
+      "feature": "Search hides rows",
+      "options": [
+        "searchMode"
+      ],
+      "note": "`searchMode=\"filter\"` hides the rows without a search match in a client view. A tree keeps the parents of each match.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/search-filter.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/search-filter.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "n/a",
+          "reason": "The server returns the rows, and `searchMode` changes only a client view. Your server narrows the rows by `spec.searchText`."
+        },
+        "Z": {
+          "status": "n/a",
+          "reason": "The server returns the rows, and `searchMode` changes only a client view. Your server narrows the rows by `spec.searchText`."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/search-filter.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "n/a",
+          "reason": "`searchMode` hides rows and does not sort them."
+        },
+        "FS": {
+          "status": "n/a",
+          "reason": "Under `filterMode=\"server\"`, the search only highlights. Your server narrows the rows by `spec.searchText`."
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-find-replace/find-replace.test.tsx"
+          ]
+        }
+      },
+      "doc": "/docs/sort-filter-search/quick-search#search-mode"
     },
     {
       "id": "server-search",
@@ -370,6 +421,9 @@
         "rowMarkers",
         "enableRowSelection",
         "checkedRowsLifetime",
+        "checkedRowIds",
+        "defaultCheckedRowIds",
+        "onCheckedRowIdsChange",
         "selection",
         "defaultSelection",
         "onSelectionChange",
@@ -1102,6 +1156,7 @@
       "feature": "Column pin, hide, order and size",
       "options": [
         "columns",
+        "defaultColumn",
         "columnGroups",
         "columnLayout",
         "defaultColumnLayout",

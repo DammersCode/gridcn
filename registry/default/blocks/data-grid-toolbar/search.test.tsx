@@ -210,7 +210,7 @@ describe("DataGridSearch input rules", () => {
       { id: "r2", name: "Alpha two" },
     ];
     render(
-      <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id}>
+      <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id} searchMode="highlight">
         <DataGridSearch />
         <DataGridRoot>
           <DataGridHeader />
@@ -245,7 +245,7 @@ describe("DataGridSearch input rules", () => {
     function Controlled() {
       const [text, setText] = useState("");
       return (
-        <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id} searchText={text} onSearchTextChange={setText}>
+        <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id} searchMode="highlight" searchText={text} onSearchTextChange={setText}>
           <DataGridSearch />
           <DataGridRoot>
             <DataGridHeader />

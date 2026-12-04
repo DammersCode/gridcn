@@ -85,6 +85,17 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="n/a" note={"Search highlights loaded rows and never filters."} /></td>
       <td className="text-center"><ParityCell status="n/a" note={"Search writes no data."} /></td>
     </tr>
+    <tr id="parity-search-mode">
+      <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/sort-filter-search/quick-search#search-mode">Search hides rows</a></th>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"The server returns the rows, and searchMode changes only a client view. Your server narrows the rows by spec.searchText."} /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"The server returns the rows, and searchMode changes only a client view. Your server narrows the rows by spec.searchText."} /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"searchMode hides rows and does not sort them."} /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"Under filterMode=\"server\", the search only highlights. Your server narrows the rows by spec.searchText."} /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+    </tr>
     <tr id="parity-server-search">
       <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/data-modes/query-server-rows">Server search</a></th>
       <td className="text-center"><ParityCell status="n/a" note={"A local array has no server to send the text to."} /></td>
@@ -766,9 +777,16 @@ A sort or filter on a column that is not in `columns` drops with a development w
 
 ### Quick search
 
-- The grid's search highlights and navigates loaded rows and never narrows them. `useDataGridServerRows` sends the text as `spec.searchText`, so your server can narrow the result.
+- The grid search highlights and navigates loaded rows. `useDataGridServerRows` sends the text as `spec.searchText`, so your server can narrow the result.
 - **FS**: n/a: Search highlights loaded rows and never filters.
 - **API**: n/a: Search writes no data.
+
+### Search hides rows
+
+- `searchMode="filter"` hides the rows without a search match in a client view. A tree keeps the parents of each match.
+- **PS, Z**: n/a: The server returns the rows, and `searchMode` changes only a client view. Your server narrows the rows by `spec.searchText`.
+- **SS**: n/a: `searchMode` hides rows and does not sort them.
+- **FS**: n/a: Under `filterMode="server"`, the search only highlights. Your server narrows the rows by `spec.searchText`.
 
 ### Server search
 

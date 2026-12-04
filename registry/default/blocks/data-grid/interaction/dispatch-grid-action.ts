@@ -129,7 +129,7 @@ export function dispatchGridAction(args: {
     if (!s.enableRowSelection || !s.enableRangeSelection || !isRowRangeLive(gesture, s.selection, s.viewIndex)) return false;
     if (gesture.current !== s.selection.current || !selectionIsCursorOnly(s.selection)) return false;
     const target = Math.max(0, Math.min(targetOf(gesture.edge), s.viewIndex.length - 1));
-    actions.checkRowRange(target);
+    actions.checkRowRangeAt(target);
     moveAndScroll({ dx: 0, dy: target - (s.activeCell?.row ?? 0) }, { retain: true });
     return true;
   };
@@ -295,13 +295,13 @@ export function dispatchGridAction(args: {
     case "selectRow": {
       preventDefault();
       const active = state.activeCell;
-      if (active) actions.selectRow(active.row, { additive: false });
+      if (active) actions.selectRowAt(active.row, { additive: false });
       break;
     }
     case "selectColumn": {
       preventDefault();
       const active = state.activeCell;
-      if (active) actions.selectColumn(active.col, { additive: false });
+      if (active) actions.selectColumnAt(active.col, { additive: false });
       break;
     }
     case "selectAll": {

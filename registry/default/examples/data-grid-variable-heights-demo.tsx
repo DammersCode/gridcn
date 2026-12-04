@@ -63,7 +63,7 @@ function HeightControls({ allLines, onAllLinesChange }: { allLines: boolean; onA
   const actions = useDataGridActions();
   const api = useDataGridApi<Ticket>();
   const addLine = () => {
-    const row = api.getRow(0);
+    const row = api.getRowAt(0);
     if (!row) return;
     actions.commitCellValue({ rowId: row.id, columnId: "note" }, row.note ? `${row.note}\nOne more line.` : "One more line.");
   };

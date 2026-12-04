@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function mount(data: Row[], extra: Partial<InternalSyncProps> = {}) {
-  const base = { defaultData: data, columns, getRowId: (r: unknown) => (r as Row).id, ...extra } as unknown as InternalSyncProps;
+  const base = { defaultData: data, columns, getRowId: (r: unknown) => (r as Row).id, searchMode: "highlight", ...extra } as unknown as InternalSyncProps;
   const store = createDataGridStore(base);
   getInternalActions(store)._syncConfig(base);
   getInternalActions(store)._syncProps(base);

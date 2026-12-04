@@ -90,11 +90,11 @@ Completion for this step: the grid renders and the chosen hook's `gridProps`/`pa
 
 ## 3. Put sort/filter/search on the server if the grid scrolls or pages
 
-A scroll grid or a server-paged grid without `totalRowCount` has an uncontrolled sort/filter/search that only ever sees the rows currently loaded (the sparse array's loaded ranges, or the one page in `data`; a `DataGridProvider` with `pageSize` holds every row and sorts them all) — never a warning, never an error, just a wrong-looking result over part of the dataset. `searchText` is worse: it never narrows rows at all, only highlights matches already in `data`, on any grid.
+A scroll grid or a server-paged grid without `totalRowCount` has an uncontrolled sort/filter/search that only ever sees the rows currently loaded (the sparse array's loaded ranges, or the one page in `data`; a `DataGridProvider` with `pageSize` holds every row and sorts them all) — never a warning, never an error, just a wrong-looking result over part of the dataset. `searchText` is the same: a client search hides the loaded rows without a match unless `searchMode="highlight"`, and never sees the unloaded ones.
 
 Decide per gesture, for the chosen strategy:
 
-- **Full dataset must be searchable/sortable/filterable** → move that gesture server-side: hold the spec in your own state, send it to your fetch call, set `sortMode="server"` plus `onSortChange` and `filterMode="server"` plus `onFilterChange`, in scroll and paged server mode alike, and set `headerClickBehavior="sort"` so header clicks reach `onSortChange` (`useDataGridServerRows` sets it). Full wiring, including the exact controlled-prop rules and reset-on-spec-change requirement, is in `references/server-mode.md` — read it before writing this code.
+- **Full dataset must be searchable/sortable/filterable** → move that gesture server-side: hold the spec in your own state, send it to your fetch call, set `sortMode="server"` plus `onSortChange` and `filterMode="server"` plus `onFilterChange`, in scroll and paged server mode alike. A header click sorts by default and reaches `onSortChange`. Full wiring, including the exact controlled-prop rules and reset-on-spec-change requirement, is in `references/server-mode.md` — read it before writing this code.
 - **Page-local or range-local result is acceptable and disclosed to the user** → leave it uncontrolled, but say so in the completion record (step 5) rather than leaving it undecided.
 
 `useDataGridServerRows` sets both server modes and owns the spec, so its grids take this path by default. A hand-wired grid with a sparse `data` array gets a one-time development warning from the core when a client sort or filter changes over unloaded rows; it does not block the gesture or fix production behavior.

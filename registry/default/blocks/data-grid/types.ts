@@ -50,6 +50,9 @@ export type ViewCellRef = CellRef & {
 /** How the quick search compares text: `matchCase` (default `false`) respects letter case, `wholeCell` (default `false`) matches only cells equal to the search text. */
 export type SearchOptions = { matchCase?: boolean | undefined; wholeCell?: boolean | undefined };
 
+/** What the quick search does to the rows: `"filter"` (default) marks the matches and hides the rows without one, `"highlight"` keeps every row. */
+export type SearchMode = "highlight" | "filter";
+
 /** `T` with every member set: `Required` keeps an explicit `| undefined` under `exactOptionalPropertyTypes`. */
 export type Resolved<T> = { [K in keyof T]-?: Exclude<T[K], undefined> };
 
@@ -223,12 +226,22 @@ export type CellClassNameCtx<TData, TValue> = {
   viewRowIndex: number;
 };
 
+/** Context passed to the grid-level `getRowClassName` prop; the row half of {@link CellClassNameCtx}. */
+export type RowClassNameCtx<TData> = {
+  row: TData;
+  /** The row's `getRowId()` value. */
+  rowId: string;
+  /** Display (view-index) row index: the sorted/filtered position. */
+  viewRowIndex: number;
+  /** The row's index in `data`, as `getRowHeight` and `hasDetail` receive it. */
+  dataRowIndex: number;
+};
+
 /**
- * Grid-level row class callback; merged via `cn()` after the
- * built-in row classes. `viewRowIndex` is the display (sorted/filtered) position. An inline function
+ * Grid-level row class callback; merged via `cn()` after the built-in row classes. An inline function
  * is fine: rows re-render only when the function returns different classes for the rendered rows.
  */
-export type GetRowClassName<TData> = (row: TData, viewRowIndex: number) => string | undefined;
+export type GetRowClassName<TData> = (ctx: RowClassNameCtx<TData>) => string | undefined;
 
 /** Grid-level cell class callback; same re-render rule as {@link GetRowClassName}. */
 export type GetCellClassName<TData> = (ctx: CellClassNameCtx<TData, unknown>) => string | undefined;
@@ -484,9 +497,9 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
 export type DensityMode = "compact" | "default" | "comfortable";
 
 /**
- * How a plain header click behaves. `'select'` (default) selects the whole
- * column, matching the marker/row-selection model. `'sort'` cycles asc->desc->none on the
- * clicked column instead (shift+click adds it to a multi-sort); `'none'` disables both.
+ * How a plain header click behaves. `'sort'` (default) cycles asc->desc->none on the clicked
+ * column (shift+click adds it to a multi-sort). `'select'` selects the whole column instead, as
+ * Ctrl+Space and the header menu do in every mode. `'none'` does neither.
  */
 export type HeaderClickBehavior = "select" | "sort" | "none";
 

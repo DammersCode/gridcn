@@ -52,6 +52,7 @@ describe("default seeds", () => {
     const { state } = mount({
       defaultFilterState: [{ columnId: "name", operator: "equals", value: "Alice" }],
       defaultSearchText: "bo",
+      searchMode: "highlight",
     });
     expect(viewIds(state())).toEqual(["2"]);
     expect(state().searchText).toBe("bo");

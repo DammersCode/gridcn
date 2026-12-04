@@ -85,3 +85,19 @@ describe("function seeds for the open groups and the open detail rows", () => {
     expect(readDetail).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("function seeds for the page, the page size, and the selection", () => {
+  it("sets the page size, the page, and the checked rows that the functions return, after mount and never on the server", () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ id: `r${i}`, name: `N${i}`, age: i }));
+    const readSize = vi.fn(() => 2);
+    const readPage = vi.fn(() => 3);
+    const readSelection = vi.fn(() => ({ rowIds: ["r4"] }));
+    const props = { data: many, defaultPageSize: readSize, defaultPage: readPage, defaultSelection: readSelection };
+    renderToString(mount(props).tree);
+    expect([readSize, readPage, readSelection].every((read) => read.mock.calls.length === 0)).toBe(true);
+    const grid = mount(props);
+    render(grid.tree);
+    expect({ size: grid.state().pageSize, page: grid.state().page }).toEqual({ size: 2, page: 3 });
+    expect(grid.state().selection.rows.toArray()).toEqual([0]);
+  });
+});

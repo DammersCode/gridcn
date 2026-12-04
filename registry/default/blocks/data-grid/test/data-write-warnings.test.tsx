@@ -47,6 +47,7 @@ describe("data write development warnings", () => {
     const { result } = setup({});
     act(() => void result.current.deleteRows(["0"]));
     act(() => void result.current.deleteRows(["1"]));
-    expect(warnings(warn, "no onDataChange receives this change")).toHaveLength(1);
+    expect(warnings(warn, "neither onDataChange nor onSave receives this edit")).toHaveLength(1);
+    expect(String(warnings(warn, "neither onDataChange")[0]![0])).toContain("pass the rows as defaultData");
   });
 });

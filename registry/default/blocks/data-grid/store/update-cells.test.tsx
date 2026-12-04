@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import type { CellPatch, ColumnDef, DataChange, FilterSpec, SortSpec } from "../data-grid";
+import type { CellPatch, ColumnDef, DataChange, FilterSpec, SearchMode, SortSpec } from "../data-grid";
 import {
   DataGridProvider,
   useDataGridInternalActions,
@@ -42,7 +42,7 @@ function rows(): Row[] {
 
 const getRowId = (r: Row) => r.id;
 
-type HarnessProps = {
+type HarnessProps = { searchMode?: SearchMode } & {
   data?: Row[];
   defaultData?: Row[];
   sortState?: SortSpec[];
@@ -1260,7 +1260,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
   });
 
   it("applyCellUpdates recomputes searchMatches for the value it just wrote", () => {
-    const { result } = renderHarness();
+    const { result } = renderHarness({ searchMode: "highlight" });
     act(() => result.current.actions.setSearch("Zulu"));
     expect(result.current.searchMatches).toHaveLength(0);
 
@@ -1289,14 +1289,14 @@ describe("direct write paths — viewStale and searchMatches", () => {
   });
 
   it("commitCellValue recomputes searchMatches", () => {
-    const { result } = renderHarness();
+    const { result } = renderHarness({ searchMode: "highlight" });
     act(() => result.current.actions.setSearch("Zulu"));
     act(() => result.current.actions.commitCellValueAt({ col: 0, row: 0 }, "Zulu"));
     expect(result.current.searchMatches).toHaveLength(1);
   });
 
   it("commitCellEdit recomputes searchMatches", () => {
-    const { result } = renderHarness();
+    const { result } = renderHarness({ searchMode: "highlight" });
     act(() => result.current.actions.setSearch("Zulu"));
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     act(() => result.current.actions.commitCellEdit("Zulu"));
