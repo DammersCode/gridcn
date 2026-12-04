@@ -73,6 +73,7 @@ const EXAMPLES = {
   "data-grid-events-demo": dynamic(() => import("@/registry/default/examples/data-grid-events-demo")),
   "data-grid-custom-cell-demo": dynamic(() => import("@/registry/default/examples/data-grid-custom-cell-demo")),
   "data-grid-validation-demo": dynamic(() => import("@/registry/default/examples/data-grid-validation-demo")),
+  "data-grid-async-validation-demo": dynamic(() => import("@/registry/default/examples/data-grid-async-validation-demo")),
   "data-grid-error-toasts-demo": dynamic(() => import("@/registry/default/examples/data-grid-error-toasts-demo")),
   "data-grid-async-gates-demo": dynamic(() => import("@/registry/default/examples/data-grid-async-gates-demo")),
   "data-grid-cross-field-demo": dynamic(() => import("@/registry/default/examples/data-grid-cross-field-demo")),

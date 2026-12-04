@@ -4458,6 +4458,26 @@
          ]
       },
       {
+         "name": "data-grid-async-validation-demo",
+         "type": "registry:example",
+         "title": "Data Grid Async Validation Demo",
+         "description": "An async Standard Schema on a SKU column: a single edit waits for the check with the input read-only, and a paste commits only after every verdict is in.",
+         "author": "gridcn",
+         "registryDependencies": [
+            "DammersCode/gridcn/data-grid"
+         ],
+         "files": [
+            {
+               "path": "registry/default/examples/data-grid-async-validation-demo.tsx",
+               "type": "registry:example",
+               "target": "components/data-grid-async-validation-demo.tsx"
+            }
+         ],
+         "categories": [
+            "data"
+         ]
+      },
+      {
          "name": "data-grid-error-toasts-demo",
          "type": "registry:example",
          "title": "Data Grid Error Toasts Demo",
