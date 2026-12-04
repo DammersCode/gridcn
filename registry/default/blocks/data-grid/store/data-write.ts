@@ -43,7 +43,7 @@ import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, rememberedRowIds
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
-import { type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
+import { type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridEditEndEvent, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
 import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
@@ -207,6 +207,9 @@ export function emitAfterWrites(ctx: DataWriteContext, ...emits: Emit[]): void {
   ctx.pendingEmits.push(...emits);
   if (ctx.writeDepth === 0) flushEmits(ctx);
 }
+
+/** The `onEditEnd` event that ends `editing` with `result`. */
+export const editEndOf = (editing: NonNullable<DataGridStoreState["editing"]>, result: GridEditEndEvent["result"]): GridEditEndEvent => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result });
 
 /** Delivers every queued emit even when one throws; a throw goes to `reportCallbackError`. */
 function flushEmits(ctx: DataWriteContext): void {
@@ -1033,7 +1036,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const restoreSelection = stale ? {} : { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
       if ("error" in result) {
         set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" })]);
+        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
         return;
       }
       if ("noop" in result) {
@@ -1046,7 +1049,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
             ...(result.warnings ? { cellErrors: mergeCellErrors(s.cellErrors, result.warnings) } : {}),
           }),
         );
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" })]);
+        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
         return;
       }
       ctx.rowIndexCache.rebase(result.data);
@@ -1066,7 +1069,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           }),
         );
         // Queued inside the write, so a throwing onDataChange cannot drop it.
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" })]);
+        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
       });
   };
 

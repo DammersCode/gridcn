@@ -92,6 +92,7 @@ import { callIsolated, EMPTY_SAVE_STATUS, reportCallbackError } from "./write-ac
 import {
   createDataWriteActions,
   createDataWriteContext,
+  editEndOf,
   emitAfterWrites,
   emitFromListener,
   resetDeferredRows,
@@ -718,7 +719,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.editing) return;
         const editing = s.editing;
         set({ editingError: message, editingRejectionCount: s.editingRejectionCount + 1 });
-        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" })]);
+        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
       },
       _pruneFlashingCells(keptViewRows) {
         const s = get();
@@ -821,7 +822,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           const ended = prev.editing;
           const onEditEnd = state.onEditEnd;
           if (ended === null || state.editing !== null || ended === selfReportedSession || !onEditEnd) return;
-          emitFromListener("onEditEnd", () => onEditEnd({ rowId: ended.rowId, columnId: ended.columnId, viewRowIndex: ended.coord.row, viewColumnIndex: ended.coord.col, result: "cancel" }));
+          emitFromListener("onEditEnd", () => onEditEnd(editEndOf(ended, "cancel")));
         });
       },
       _subscribeSelection() {
@@ -1368,7 +1369,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         }
         const editing = s.editing;
         endEditSession(editing, () => set({ editing: null, editingError: null }));
-        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "cancel" })]);
+        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
       },
       // The data-write cluster (see data-write.ts): the edit commits, the bulk writers, and the row operations.
       ...publicWriteActions,
