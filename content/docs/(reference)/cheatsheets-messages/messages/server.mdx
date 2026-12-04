@@ -63,11 +63,11 @@ Most console warnings print only in a development build, and most print once. A 
 
 ## Request spec errors [#server-spec]
 
-`parseServerSpec`, `parseGroupPath`, and `parseTreeSelection` throw a `ServerSpecError` on your server. Its message starts with the path of the bad part, such as `sorts[0].columnId`. Answer it with status 400.
+`parseServerSpec`, `parseGroupPath`, `parseTreeParent`, and `parseTreeSelection` throw a `ServerSpecError` on your server. Its message starts with the path of the bad part, such as `sorts[0].columnId`. Answer it with status 400.
 
 | Message | What to do | Page |
 | --- | --- | --- |
-| <span id="path-must-be-an-object" />`<path>: must be an object` | Send an object at this path. Pass `body.spec` to `parseServerSpec`, not the whole body. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-must-be-an-object" />`<path>: must be an object` | Send an object at this path. For `spec`, check that the body holds a `spec` key and that you pass `body.spec`. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
 | <span id="path-must-be-an-array" />`<path>: must be an array` | Send an array at this path. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
 | <span id="path-must-be-a-string" />`<path>: must be a string` | Send a string at this path. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
 | <span id="path-must-be-a-boolean" />`<path>: must be a boolean` | Send `true` or `false` at this path. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
