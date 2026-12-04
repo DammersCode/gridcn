@@ -72,11 +72,25 @@ export function hasUnnamedGrid(code) {
   return false;
 }
 
+/** True when the options object of `useDataGridServerRows` sets `page` or spreads other options, which may set it. */
+function hookOptionsMaySetPage(code, hookCall) {
+  let depth = 0;
+  for (let i = hookCall.index + hookCall[0].length - 1; i < code.length; i++) {
+    const c = code[i];
+    if ("({[".includes(c)) depth++;
+    else if (")}]".includes(c) && --depth === 0) return false;
+    else if (depth === 2 && (code.startsWith("...", i) || (/^page\s*[:,}]/.test(code.slice(i, i + 12)) && !/[\w$]/.test(code[i - 1])))) return true;
+  }
+  return false;
+}
+
 /** A server sample shape that runs but misleads: a pages-mode grid without a pager, or flat totals filters. */
 export function serverSampleProblem(code) {
   // Static twin of the hook's "nothing read `pager`" dev warning; a controlled `page` silences both.
-  const pagesMode = /useDataGridServerRows\s*(?:<[^(]*>)?\(/.test(code) && !/mode:\s*["']scroll["']/.test(code);
-  if (pagesMode && /<DataGrid/.test(code) && !/\bpager\b|\bonPageChange\b/.test(code)) return "a pages-mode server grid renders no pager; spread server.pager onto DataGridPaginationBar or set mode: \"scroll\"";
+  // Known gaps: fragment and needs blocks are not checked, and an own-API totals body such as { filters: spec.filters } is flagged.
+  const hookCall = /useDataGridServerRows\s*(?:<[^(]*>)?\(/.exec(code);
+  const pagesMode = hookCall !== null && !/mode:\s*["']scroll["']/.test(code);
+  if (pagesMode && /<DataGrid/.test(code) && !/\bpager\b/.test(code) && !hookOptionsMaySetPage(code, hookCall)) return "a pages-mode server grid renders no pager; spread server.pager onto DataGridPaginationBar or set mode: \"scroll\"";
   for (const m of code.matchAll(/fetchAggregates(?:\s*:|=\{)\s*(?:async\s*)?\(/g)) {
     const call = code.slice(m.index, m.index + 300).split(/\n\s*\n|fetchRows|fetchFilterValues/)[0];
     if (/(?<!spec\.)\b(?:filters|searchText)\b/.test(call)) return "fetchAggregates sends filters or searchText outside spec; the query layer reads { spec, columnIds }";
@@ -271,15 +285,16 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
 
   let failing = 0;
   let external = 0;
-  let pendingCount = 0;
   const pendingSeen = new Set();
+  const counted = new Set();
   const reportBlock = (block, messages, isExternal = false) => {
     if (pendingList.entries.has(block.key)) {
       pendingSeen.add(block.key);
-      pendingCount++;
       return;
     }
     failures.push(...messages.map((m) => `${m} [${block.key}]`));
+    if (counted.has(block.key)) return;
+    counted.add(block.key);
     if (isExternal) external++;
     else failing++;
   };
@@ -305,9 +320,9 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
   }
   const checkedPages = new Set(pageFiles.map((f) => rel(root, f)));
   for (const key of pendingList.entries.keys()) {
-    if (!pendingSeen.has(key) && checkedPages.has(key.replace(/#\d+$/, ""))) failures.push(`${key}: stale pending entry, the sample compiles or no longer exists; remove the line from scripts/docs-code-pending.txt`);
+    if (!pendingSeen.has(key) && checkedPages.has(key.replace(/#\d+$/, ""))) failures.push(`${key}: stale pending entry, the sample passes every check or no longer exists; remove the line from scripts/docs-code-pending.txt`);
   }
-  return { name: "code", checked: blocks.length, fragments, failing, external, pending: pendingCount, failures, warnings: [] };
+  return { name: "code", checked: blocks.length, fragments, failing, external, pending: pendingSeen.size, failures, warnings: [] };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

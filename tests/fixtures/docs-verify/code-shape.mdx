@@ -1,0 +1,33 @@
+---
+title: Server sample shape fixture
+description: Fixture for the server sample shape rule and its pending entries.
+---
+
+This sample compiles but renders no pager:
+
+```tsx
+import { DataGrid } from "@/components/data-grid/data-grid";
+import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
+
+export function Orders() {
+  const server = useDataGridServerRows<{ id: string }>({
+    fetchRows: async () => ({ rows: [], totalRowCount: 0 }),
+  });
+  return <DataGrid aria-label="Orders" {...server.gridProps} columns={[]} />;
+}
+```
+
+This sample renders no pager and fails to compile:
+
+```tsx
+import { DataGrid } from "@/components/data-grid/data-grid";
+import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
+
+export function Orders() {
+  const server = useDataGridServerRows<{ id: string }>({
+    fetchRows: async () => ({ rows: [], totalRowCount: 0 }),
+  });
+  const count: number = "none";
+  return <DataGrid aria-label={String(count)} {...server.gridProps} columns={[]} />;
+}
+```
