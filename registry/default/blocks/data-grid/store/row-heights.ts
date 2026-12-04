@@ -59,7 +59,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   let fn: GetRowHeight | undefined = init.getRowHeight;
   let rowHeight = resolveRowHeight(undefined, undefined);
   // One object for every call, so a read of 100k rows allocates nothing.
-  const ctx: RowHeightCtx = { rowHeight };
+  const ctx: { -readonly [K in keyof RowHeightCtx]: RowHeightCtx[K] } = { rowHeight };
   const detail = init.detail ? init.detail.createDetailRows(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX, ctx) : createNoDetailRows();
   let heights: Float64Array | null = null;
   let readFrom: readonly unknown[] = [];

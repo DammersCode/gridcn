@@ -85,7 +85,7 @@ export function cellRefAtViewCoord(s: SelectionStateSource, coord: ViewCoord): C
   };
 }
 
-/** Row ids of the row channel, view order, or the checked set in tree order under `checkSubtree`; an unloaded lazy row carries its placeholder id. */
+/** Row ids of the row channel, view order, or the checked set in tree order on a tree with a check rule; an unloaded lazy row carries its placeholder id. */
 export function deriveRowIds(s: SelectionStateSource): string[] {
   if (s.treeChecks) return [...s.treeChecks.checkedIds];
   const out: string[] = [];

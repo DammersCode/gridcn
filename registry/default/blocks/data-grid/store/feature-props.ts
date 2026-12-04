@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import type { ExpandedRuleCtx, ExpandedState } from "../group-types";
 import type { DataGridDetailFeature, DataGridTreeFeature } from "./feature-slots";
 
-/** The argument of `renderDetail`. */
 /** The third argument of `getRowHeight` and of a `detailHeight` function. */
 export type RowHeightCtx = {
   /** The px of a plain row: `rowHeight`, or the density height without it. A change reads every row again. */
-  rowHeight: number;
+  readonly rowHeight: number;
 };
 
+/** The argument of `renderDetail`. */
 export type DetailRenderCtx<TData> = {
   /** The data row that the detail row opens under. */
   row: TData;

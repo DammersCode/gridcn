@@ -85,14 +85,17 @@ describe("DataGrid shell", () => {
       total = useDataGridStore((s) => s.rowGeometry.total);
       return null;
     }
-    render(
+    const grid = (density: "compact" | "comfortable") => (
       <DataGridProvider data={[...data, { id: "b", name: "B" }]} columns={columns} getRowId={(r: Row) => r.id} getRowHeight={(row: Row, _index, ctx) => (row.id === "a" ? ctx.rowHeight * 2 : ctx.rowHeight)}>
-        <DataGridRoot aria-label="Tasks" density="compact">
+        <DataGridRoot aria-label="Tasks" density={density}>
           <Probe />
         </DataGridRoot>
-      </DataGridProvider>,
+      </DataGridProvider>
     );
+    const { rerender } = render(grid("compact"));
     expect(total).toBe(3 * 28);
+    rerender(grid("comfortable"));
+    expect(total).toBe(3 * 44);
   });
 
   it("gives a headerHeight that is not a finite number >= 1 the density height", () => {

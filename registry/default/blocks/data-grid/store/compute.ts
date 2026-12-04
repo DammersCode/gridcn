@@ -730,7 +730,7 @@ export function getSelectedRowIds(s: DataGridStoreState): string[] {
     return inRect(current.range) || current.rangeStack.some(inRect);
   };
   for (let viewRow = 0; viewRow < s.viewIndex.length; viewRow++) {
-    // Under checkSubtree the row channel holds the view rows of the checked set, which `out` already lists.
+    // With a tree check rule the row channel holds the view rows of the checked set, which `out` already lists.
     const checked = s.selection.rows.hasIndex(viewRow);
     if (checks ? checked || !inRange(viewRow) : !checked && !inRange(viewRow)) continue;
     const dataRowIndex = dataIndexOf(s.viewIndex, viewRow);

@@ -1,6 +1,6 @@
 import { serverSpecOf } from "../server-spec";
 import { CompactSelection } from "../selection/compact-selection";
-import type { CheckDecision, TreeChecks } from "./checked-rows";
+import type { CheckDecision, CheckRule, TreeChecks } from "./checked-rows";
 import { fullViewOf, pageStartOf } from "./compute";
 import { hiddenCheckedRowsActive, keepsCheckedRows, MAX_HIDDEN_CHECKED_ROWS } from "./hidden-checked-rows";
 import { nextAnnouncement } from "./announcements";
@@ -14,7 +14,7 @@ import { warnerOf } from "./group-view";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-type Rule = Pick<TreeChecks, "all" | "decisions" | "paths">;
+type Rule = CheckRule;
 
 export type CheckSource = { viewIndex: readonly number[] } & Pick<
   DataGridStoreState,
@@ -196,7 +196,8 @@ function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Int8Array, touche
     decisions.set(id, kind);
     paths.set(id, path);
   }
-  return decisions.size > MAX_HIDDEN_CHECKED_ROWS ? null : { all, decisions, paths };
+  // A flat rule holds at most one decision per row of data, like the row id index, so only a subtree rule has a cap.
+  return !m.flat && decisions.size > MAX_HIDDEN_CHECKED_ROWS ? null : { all, decisions, paths };
 }
 
 function patchOf(s: CheckSource, m: Model, rule: Rule | null): CheckPatch {
@@ -237,8 +238,7 @@ function seeded(s: CheckSource): Rule | null {
 }
 
 /** Runs `gesture` on the own states of `base` (the current rule by default); a gesture that returns `true` sets `all` and clears every decision. */
-function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks ?? seeded(s), cleared = false): CheckPatch {
-  const m = modelOf(s.data, s.viewIndex, s.getRowId, !s.checkSubtree);
+function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks ?? seeded(s), cleared = false, m = modelOf(s.data, s.viewIndex, s.getRowId, !s.checkSubtree)): CheckPatch {
   if (!m) return undefined;
   const prev = base ?? EMPTY_RULE;
   const dec = decisionsOf(m, prev);
@@ -339,7 +339,7 @@ function freeze(s: CheckSource): CheckPatch {
     const id = m.id(i);
     if (id !== undefined && own[i]) decisions.set(id, 2);
   }
-  if (decisions.size <= MAX_HIDDEN_CHECKED_ROWS) return patchOf(s, m, { all: false, decisions, paths });
+  if (m.flat || decisions.size <= MAX_HIDDEN_CHECKED_ROWS) return patchOf(s, m, { all: false, decisions, paths });
   warnCap(s, true);
   return patchOf(s, m, EMPTY_RULE);
 }
@@ -361,7 +361,7 @@ function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "g
   if (!m.server && !hiddenCheckedRowsActive(s)) {
     const patch = write(target, (model, own, desired) => {
       for (let i = 0; i < model.n; i++) if (own[i] && !model.kept[i]) desired[i] = 0;
-    }, carried, true);
+    }, carried, true, m);
     return patch === null ? patchOf(target, m, EMPTY_RULE)! : patch!;
   }
   return patchOf(target, m, carried)!;
@@ -369,11 +369,12 @@ function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "g
 
 /** The checked rows as a value for a bulk action: ids in tree order on the client, the rule itself on a server tree. */
 function selectedRows(s: Pick<CheckSource, "data" | "viewIndex" | "getRowId" | "treeChecks" | "sortState" | "filterState" | "filterJoin" | "searchText">): DataGridSelectedRows | undefined {
+  const checks = s.treeChecks;
+  // Without a rule a client tree reads its row channel, so a read builds no model.
+  if (!checks && !isServer(s)) return undefined;
   const m = modelOf(s.data, s.viewIndex, s.getRowId);
   if (!m) return undefined;
-  const checks = s.treeChecks;
   if (!m.server) {
-    if (!checks) return undefined;
     const ids = checks ? [...checks.checkedIds, ...checks.remembered] : [];
     return { mode: "ids", ids, excludedIds: [], count: ids.length };
   }
@@ -441,8 +442,11 @@ const isServer = (s: Pick<CheckSource, "viewIndex">) => serverTreeBuildOf(fullVi
 /** Whether the client tree spreads over more pages than the shown one. */
 const paged = (s: Pick<CheckSource, "viewIndex">) => fullViewOf(s.viewIndex) !== s.viewIndex;
 
-/** The check rule of `checkSubtree`: a checked parent covers its descendants, also under a closed parent. */
-export const treeChecks = { click, range, rowClick, rename, refresh, announce, keep, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
+/** The check rule of a tree: under `checkSubtree` a checked parent covers its descendants, else each check covers its own row; both hold under a closed parent. */
+/** The rule a range gesture starts from: the current rule, or the rule of the checks written without one. */
+const base = (s: CheckSource): Rule => s.treeChecks ?? seeded(s) ?? EMPTY_RULE;
+
+export const treeChecks = { base, click, range, rowClick, rename, refresh, announce, keep, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
 
 /** The check rule on every client tree, and on a server tree only under `checkSubtree`. */
 export const treeChecksFor = (s: Pick<DataGridStoreState, "checkSubtree"> & { viewIndex: readonly number[] }) => (s.checkSubtree || !isServer(s) ? treeChecks : undefined);

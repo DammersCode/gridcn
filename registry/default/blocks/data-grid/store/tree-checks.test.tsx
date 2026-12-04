@@ -501,8 +501,8 @@ describe("checkSubtree derived channel sweep", () => {
     ["a page change", (g) => g.actions.setPage(2)],
   ];
 
-  it.each(gestures)("the derived channel equals the view rows of C after %s", (_, gesture) => {
-    const grid = make({ defaultExpanded: EXPANDED, defaultPageSize: 2, checkedRowsLifetime: "across-filters" });
+  it.each(gestures.flatMap(([name, gesture]) => [true, false].map((checkSubtree) => [`${name}, checkSubtree ${checkSubtree}`, gesture, checkSubtree] as const)))("the derived channel equals the view rows of C after %s", (_, gesture, checkSubtree) => {
+    const grid = make({ defaultExpanded: EXPANDED, defaultPageSize: 2, checkedRowsLifetime: "across-filters", checkSubtree } as Partial<InternalSyncProps>);
     grid.actions.setRowChecked("a", true);
     grid.actions.setRowChecked("a2", false);
     gesture(grid);
@@ -797,6 +797,49 @@ describe("checks on a tree without checkSubtree", () => {
     one.actions.toggleGroup("b");
     one.actions.replaceRowIds([{ oldId: "b1", row: { id: "b1x", parent: "b", name: "Banana" } }]);
     expect(one.selected()).toEqual(["b1x"]);
+  });
+
+  it("has no decision cap: the header, a range, selectAllMatching, and a freeze under a filter reach every row past 100,000", async () => {
+    const max = (await import("./hidden-checked-rows")).MAX_HIDDEN_CHECKED_ROWS;
+    const rows: Row[] = [{ id: "p", parent: null, name: "Keep" }, { id: "q", parent: null, name: "Hide" }];
+    for (let i = 0; i <= max; i++) rows.push({ id: `k${i}`, parent: "p", name: "Keep" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = flat({ defaultData: rows, defaultFilterState: hide("Hide"), defaultExpanded: EXPANDED } as Partial<InternalSyncProps>);
+    grid.actions.setAllRowsChecked(true);
+    expect(readSelectedRows(grid.state()).count).toBe(max + 2);
+    grid.actions.setAllRowsChecked(false);
+    grid.actions.setRowCheckedAt(0, true);
+    grid.actions.checkRowRange(max + 1);
+    expect(readSelectedRows(grid.state()).count).toBe(max + 2);
+    grid.actions.setAllRowsChecked(false);
+    expect(grid.actions.selectAllMatching()).toEqual({ ok: true });
+    expect(readSelectedRows(grid.state()).count).toBe(max + 2);
+    grid.actions.setFilters(hide("Zzz"));
+    expect(readSelectedRows(grid.state()).count).toBe(max + 2);
+    const frozen = flat({ defaultData: rows, filterMode: "server" } as Partial<InternalSyncProps>);
+    frozen.actions.setAllRowsChecked(true);
+    frozen.actions.setFilters(hide("Zzz"));
+    expect(readSelectedRows(frozen.state()).count).toBe(max + 3);
+    expect(warn.mock.calls.filter(([message]) => /check decisions/.test(String(message)))).toHaveLength(0);
+  });
+
+  it("starts a Shift range from checks seeded without a rule", () => {
+    const seededRows = { defaultExpanded: EXPANDED, defaultSelection: { rowIds: ["c"], columnIds: [] } } as never;
+    const grid = flat(seededRows);
+    grid.actions.setRowCheckedAt(0, true);
+    grid.actions.checkRowRange(2);
+    expect(grid.selected()).toEqual(["a", "a1", "a1x", "c"]);
+    const ranged = flat(seededRows);
+    ranged.actions.checkRowRange(1);
+    expect(ranged.selected()).toContain("c");
+  });
+
+  it("checks the first row of a duplicate row id, the row the tree files the children under", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const rows: Row[] = [{ id: "d", parent: null, name: "First" }, { id: "d", parent: null, name: "Second" }];
+    const grid = flat({ defaultData: rows } as Partial<InternalSyncProps>);
+    grid.actions.setRowCheckedAt(1, true);
+    expect(grid.state().selection.rows.toArray()).toEqual([0]);
   });
 
   it("reads unchecked once every row is unchecked after a header check", () => {

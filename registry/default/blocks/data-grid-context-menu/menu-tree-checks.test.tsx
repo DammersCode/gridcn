@@ -93,6 +93,8 @@ describe("the cell menu of a tree parent", () => {
     act(() => item(specs, "collapse-all")!.onClick!());
     expect(api!.store.getState().viewIndex).toHaveLength(2);
     act(() => api!.actions.setFilters([{ columnId: "name", operator: "equals", value: "Two" }]));
-    for (const id of ["toggle-tree-row", "expand-all", "collapse-all"]) expect(item(specs, id)).toMatchObject({ disabled: true, tooltip: "A filter or search holds this row open. Clear it to close the row." });
+    expect(item(specs, "toggle-tree-row")).toMatchObject({ disabled: true, tooltip: "A filter or search holds this row open. Clear it to close the row." });
+    // They set the open parents that return when the filter clears.
+    for (const id of ["expand-all", "collapse-all"]) expect(item(specs, id)!.disabled).toBeFalsy();
   });
 });
