@@ -105,7 +105,7 @@ Pass these options to `useDataGridFill`. Each is optional:
 
 A promise holds the fill as the `processFill` gate. When it resolves, the selection expands and the cells write. A newer fill, `readOnly`, or a changed row set drops the answer. `useDataGridGatePending` and `gateTimeoutMs` cover the gate.
 
-This option cancels fills below `maxWriteCells`:
+This option cancels fills taller than 100 rows:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
