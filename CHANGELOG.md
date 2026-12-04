@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- The `+N` indicator of a `multiSelect` cell writes its count in the grid `locale`, as the editor does. It used Western digits in every locale.
 - Changed the default texts of `labels.contextMenu.pasteBlocked` and `clipboardFailed` to sentences with a period, such as "Clipboard access failed. Use Ctrl+C or Ctrl+X."
 - **Breaking:** renamed the CSS variable `--data-grid-fallback-height` to `--grid-fallback-height`. It sets the height limit of a grid without a bounded height. Rename it in your CSS. <!-- row: grid-fallback-height -->
 - Listed in the style contract every structural data attribute, the internal ones, and the CSS rules that a Content Security Policy without inline styles blocks.
