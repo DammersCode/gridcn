@@ -168,7 +168,7 @@ To build the rows, call `build(options)` from the hook. To build them yourself, 
 
 `checkImport` runs after the build and before `onImport`. The dialog writes nothing while it runs. An answer without `rejected` entries goes on to `onImport`. An answer with entries opens a check step. The step shows the summary and the first 100 entries as row, column, and message. Its buttons are "Import anyway", which calls `onImport`, and "Back".
 
-A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`, and allows a retry. The dialog keeps 1,000 entries and counts the rest as "and more". A `rowIndex` is an integer inside the built rows. The step shows it plus 1, so the header row does not count. A `columnId` that is not a grid column shows the entry without a column. A `message` is cut at 200 characters. `signal` aborts when the user cancels, closes the dialog, or loads a new file.
+A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`, and allows a retry. The dialog keeps 1,000 entries and counts the rest as "and more". A `rowIndex` is an integer inside the built rows. The step numbers rows from 1, and row 1 is the first built row, not the header row. An unknown `columnId` shows the entry without a column. A `message` is cut at 200 characters. `signal` aborts when the user cancels, closes the dialog, or loads a new file.
 
 On the server, `parseImportRows` gives the `rejected` list. See [Query layer reference](/docs/contracts/query-layer-reference#import-rows).
 
