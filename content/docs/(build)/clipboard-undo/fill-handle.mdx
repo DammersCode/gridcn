@@ -77,7 +77,7 @@ A fill writes only to cells that accept a write:
 
 ## Server mode
 
-A fill works on the rows that the grid holds in memory. It never asks the server for rows. Fill follows the displayed order, so a sorted grid fills in the order that you see.
+A fill works on the rows in memory and never fetches rows. Fill follows the displayed order, so a sorted grid fills in the order that you see.
 
 A fill is one change. The grid applies it, then calls `onDataChange` and `onSave` with the same change. `change.source` is `"fill"`. `change.ops` holds one `update` operation per written row, and each operation lists the changed `cells`. Your `onSave` sends these updates to the server. A refused fill reverts through `onDataChange` with source `"rollback"`. See [Handle refused saves](/docs/save-server/handle-refused-saves).
 
@@ -101,11 +101,11 @@ Pass these options to `useDataGridFill`. Each is optional:
 
 ### processFill
 
-`processFill` runs on drag release and on both keyboard commands, before the grid applies the fill. It returns the text grid to write, or `false` to cancel the fill. The grid parses the returned text with the `fromText` of each column and validates it, like a paste. After `false`, the grid writes nothing and the selection does not expand.
+`processFill` runs on drag release and on both keyboard commands, before the grid applies the fill. It returns the text grid to write, or `false` to cancel the fill. The grid parses the returned text with the `fromText` of each column and validates it, like a paste. After `false`, a throw, or a rejection, the grid writes nothing and the selection does not expand.
 
 A promise holds the fill as the `processFill` gate. When it resolves, the selection expands and the cells write. A newer fill, `readOnly`, or a changed row set drops the answer. `useDataGridGatePending` and `gateTimeoutMs` cover the gate.
 
-This option cancels fills below `maxWriteCells`:
+This option cancels fills taller than 100 rows:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";

@@ -87,7 +87,7 @@ A control gets its own click. A press on the control also makes the cell the act
 From the keyboard:
 
 - <kbd>Tab</kbd> reaches a control. When a control takes the focus, its cell becomes the active cell. The selection stays, so <kbd>Shift</kbd>+<kbd>Arrow</kbd> extends that selection.
-- On a cell that cannot be edited, <kbd>Enter</kbd> or <kbd>F2</kbd> moves the focus to the first control of the cell. This also works for a control with `tabIndex={-1}`. On an editable cell, both keys start an edit. On a tree parent and on the detail toggle cell, <kbd>Enter</kbd> and <kbd>Space</kbd> open or close the row.
+- On a cell that cannot be edited, <kbd>Enter</kbd> or <kbd>F2</kbd> moves the focus to the first control of the cell. This also works for a control with `tabIndex={-1}`. On an editable cell, both keys start an edit. If the tree cell of a parent or the detail toggle cell cannot be edited, <kbd>Enter</kbd> and <kbd>Space</kbd> open or close the row.
 - In a control, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move to the next or the previous control of the same cell. They skip a control that cannot take the focus, such as a hidden button. At the last or the first control, the browser moves the focus on. <kbd>Escape</kbd> returns the focus to the cell.
 - A focused control takes <kbd>Enter</kbd> and <kbd>Space</kbd>. Both keys press a button, <kbd>Space</kbd> flips a checkbox, and <kbd>Enter</kbd> follows a link.
 - <kbd>Space</kbd> on a focused link does what a browser does on a page: the grid scrolls one page, and the focus stays on the link.

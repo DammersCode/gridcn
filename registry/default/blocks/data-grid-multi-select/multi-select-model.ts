@@ -14,7 +14,7 @@ export type MultiSelectOptions = {
   locale?: string | undefined;
   labels?: { [K in keyof MultiSelectLabels]?: MultiSelectLabels[K] | undefined } | undefined;
   /**
-   * Lets the user create a choice from search text that matches no label or value. Return the new choice, or `null` to create nothing. The editor
+   * Lets the user create a choice from search text that equals no label or value, in any letter case. Return the new choice, or `null` to create nothing. The editor
    * keeps the choice until `choices` holds its value, so add it to `choices`. Paste, fill, and import never call it.
    */
   onCreateChoice?: ((ctx: MultiSelectCreateContext) => MultiSelectChoice | null | Promise<MultiSelectChoice | null>) | undefined;
