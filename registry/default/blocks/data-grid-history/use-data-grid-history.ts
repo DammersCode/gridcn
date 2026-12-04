@@ -258,7 +258,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       if (api.store.getState().readOnly) return false;
       const fresh = withoutPresentInserts(api.store.getState(), { ...change, source: "app" });
       if (fresh.ops.length === 0) return false;
-      // `source: "app"` tags the imperative entry (see DataChange.source); the observer records it
+      // `source: "app"` tags the imperative entry, and the observer records it
       api.actions.commitChange({ ...fresh, source: "app", ...(label !== undefined ? { label } : {}) });
       forceUpdate((n) => n + 1);
       return true;

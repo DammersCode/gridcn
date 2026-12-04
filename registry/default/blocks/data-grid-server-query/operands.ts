@@ -38,7 +38,7 @@ export function decimalToFloat(value: Decimal): number {
   return clampFloat(`${value.neg ? "-" : ""}${value.coef.toString()}e${-value.scale}`);
 }
 
-// BigInt literals and `**` need ES2020 targets; consumer apps may compile lower.
+// BigInt literals and `**` need ES2020 targets, and some consumer apps compile lower.
 const ZERO = BigInt(0);
 const ONE = BigInt(1);
 
@@ -215,9 +215,4 @@ export function nextDay(day: string): string {
   const next = new Date(0);
   next.setUTCFullYear(year, month - 1, date + 1);
   return next.toISOString().slice(0, 10);
-}
-
-/** The local day of an instant in `timeZone`, as `YYYY-MM-DD`. */
-export function localDayOf(instantIso: string, timeZone: string): string {
-  return localParts(Date.parse(instantIso), timeZone).day;
 }

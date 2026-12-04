@@ -607,12 +607,18 @@ describe("buildImportedRows — chunked path for large imports (B5b)", () => {
         return text;
       },
     };
-    const result = buildImportedRowsRaw<Row>({
-      ...chunkOptions(dataRows, controller.signal),
-      cellTypes: { text: abortingTextType, number: numberCellType } as never,
-    });
-    expect(result).toBeInstanceOf(Promise);
-    await expect(result).rejects.toThrow(IMPORT_CANCELLED_MESSAGE);
+    // the timer fallback of the chunk yield runs the abort timer first, as it was queued first
+    vi.stubGlobal("MessageChannel", undefined);
+    try {
+      const result = buildImportedRowsRaw<Row>({
+        ...chunkOptions(dataRows, controller.signal),
+        cellTypes: { text: abortingTextType, number: numberCellType } as never,
+      });
+      expect(result).toBeInstanceOf(Promise);
+      await expect(result).rejects.toThrow(IMPORT_CANCELLED_MESSAGE);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

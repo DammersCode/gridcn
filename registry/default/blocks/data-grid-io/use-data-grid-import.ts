@@ -215,7 +215,7 @@ async function settleMapping(
     return await Promise.race([mapped, aborted]);
   } catch (error) {
     if (!gate.signal.aborted) reportCallbackError("mapColumn rejected, so the built-in column match is used:", error);
-    // the mapColumn calls of the other headers may still run on the signal
+    // the mapColumn calls of the other headers can still run on the signal
     gate.abort();
     return fallback();
   } finally {
@@ -235,7 +235,7 @@ function mapImportHeaders(
   try {
     mapped = resolveImportMapping(importHeaders, gridColumns, { ...options, signal: gate.signal });
   } catch (error) {
-    // a mapColumn call of an earlier header may still run on the signal
+    // a mapColumn call of an earlier header can still run on the signal
     gate.abort();
     reportCallbackError("mapColumn threw, so the built-in column match is used:", error);
     return builtIn();

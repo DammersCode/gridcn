@@ -76,7 +76,7 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
 
   const known = server ? server.known : loaded.texts;
   const initiallyChecked = useMemo<ReadonlySet<string>>(() => {
-    // A server list may be partial, so without a set entry nothing starts checked.
+    // A server list can hold only some values, so without a set entry nothing starts checked.
     const hasEntry = loaded.openFilters.some((node) => isOwnSetFilter(node, column.id));
     return server ? (hasEntry ? checkedKeysFromFilters(loaded.openFilters, column.id, [...known.keys()], matchCase) : new Set<string>()) : loaded.initiallyChecked;
   }, [server, known, loaded.openFilters, loaded.initiallyChecked, column.id, matchCase]);

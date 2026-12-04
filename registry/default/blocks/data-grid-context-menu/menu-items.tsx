@@ -332,8 +332,7 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
 
   const sortable = column.sortable !== false;
   const pinnable = enableColumnPinning && column.pinnable !== false;
-  // Mirrors the core double-click autosize's gate: with either flag off the action does not
-  // exist, so the item is hidden (not disabled) to match the absent resize handle.
+  // with either flag off the grid has no resize handle, so the item is hidden, not disabled
   const resizable = enableColumnResize && (column.resizable ?? true);
   const currentSort = sortState.find((s) => s.columnId === columnId)?.direction;
 
