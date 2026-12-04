@@ -45,7 +45,9 @@ const columns = defineColumns<Order>()([
 
 async function post(url: string, body: unknown, signal: AbortSignal) {
   const request = { method: "POST", body: JSON.stringify(body), signal };
-  return (await fetch(url, request)).json();
+  const response = await fetch(url, request);
+  if (!response.ok) throw Error((await response.json()).error);
+  return response.json();
 }
 
 const TOTALS = serverAggregateRow({
