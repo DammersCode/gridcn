@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { AnyColumnDef } from "../store";
 import type { CellType } from "../types";
 import { computeAutosizeWidths, type AutosizeState } from "./autosize-columns";
@@ -244,5 +244,20 @@ describe("computeAutosizeWidths", () => {
 
   it("measures the header even with an empty view", () => {
     expect(computeAutosizeWidths(makeState({ data: [], viewIndex: [] }), { cellFont: "f", headerFont: "f" }, null)["a"]).toBe(DEFAULT_WIDTH);
+  });
+});
+
+describe("a throwing accessorFn of an inline column", () => {
+  it("reports once per grid and column", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const dataWrite = {};
+    for (let i = 0; i < 2; i++) {
+      const columns: AnyColumnDef[] = [{ id: "a", header: "A", accessorFn: () => { throw new Error("read"); } }];
+      computeAutosizeWidths(makeState({ columns, visibleColumns: columns, dataWrite }), { cellFont: "f", headerFont: "f" }, null);
+    }
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

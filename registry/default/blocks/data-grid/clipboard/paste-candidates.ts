@@ -113,7 +113,7 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
       if (col >= colCount) break;
       const column = s.visibleColumns[col];
       if (!column) continue;
-      if (isColumnReadOnly(column, row)) continue;
+      if (isColumnReadOnly(column, row, s)) continue;
 
       const cellType = s.cellTypes[column.type ?? "text"];
       if (!cellType) continue;

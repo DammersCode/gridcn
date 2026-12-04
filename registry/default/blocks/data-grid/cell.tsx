@@ -204,7 +204,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
 
   const pinned = column.pin;
   // row === undefined marks a lazy-loading hole (skeleton row): never passed to consumer callbacks, which may read row fields.
-  const columnReadOnly = row === undefined && typeof column.readOnly === "function" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, row);
+  const columnReadOnly = row === undefined && typeof column.readOnly === "function" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, row, storeApi.getState());
   const readOnly = isPinnedRow || Boolean(gridReadOnly || columnReadOnly);
   const opaque = pinned || isPinnedRow;
 

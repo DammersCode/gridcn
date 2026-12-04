@@ -68,6 +68,10 @@ describe("messages page", () => {
     expect(messages()).toContain("getRowId returned one id for more than one row of the tree");
   });
 
+  it("has a row for a duplicate row id outside a tree", () => {
+    expect(messages()).toContain("so a write by that id changes only the first of those rows");
+  });
+
   it("has a row for a detail toggle at the open id limit", () => {
     expect(messages()).toContain("so toggleDetail changed nothing");
   });
@@ -84,12 +88,44 @@ describe("messages page", () => {
     expect(messages()).toContain("| Message | When it shows | Page |");
   });
 
+  it("has a row for each failure label", () => {
+    for (const text of ["Could not read this value.", "rows that are not loaded yet", "the rows no longer exist", "failed validation and", "Showing the first values only."]) expect(messages(), text).toContain(text);
+  });
+
   it("has a row for the rejected fetchRows error", () => {
     expect(messages()).toContain("fetchRows rejected");
   });
 
+  it("has a row for each ServerSpecError reason", () => {
+    for (const reason of ["cannot be sorted", "must follow groupBy in order", "nests groups deeper than", "holds more than <max> ids"]) expect(messages(), reason).toContain(reason);
+  });
+
   it("drops the removed class function identity warnings", () => {
     expect(messages()).not.toContain("getRowClassName identity changed");
+  });
+});
+
+describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
+  const file = "registry/default/blocks/data-grid/store/create-store.ts";
+
+  it("counts a const line that holds a message call, and skips a bare declaration", async () => {
+    const { isMessageSite } = await import("../scripts/docs-generate.mjs");
+    expect(isMessageSite(file, '  const warnDup = (id: string) => isTree() || warnStoreOnce("dup", `same id ${id}`);')).toBe(true);
+    expect(isMessageSite(file, "export function warnDev(message: string): void {")).toBe(false);
+  });
+
+  it("counts a warnerOf(x)( call and a ServerSpecError throw", async () => {
+    const { isMessageSite } = await import("../scripts/docs-generate.mjs");
+    expect(isMessageSite(file, '    warnerOf(memory)("expanded depth", message);')).toBe(true);
+    expect(isMessageSite("registry/default/blocks/data-grid-server/parse-server-spec.ts", '  throw new ServerSpecError("sorts", "must be an array");')).toBe(true);
+  });
+
+  it("does not let the next label cover a failure label", async () => {
+    const { failureLabelAt } = await import("../scripts/docs-generate.mjs");
+    const lines = ['      editorTextRejected: "Could not read this value.",', '      longTextTooLong: (max) => `Too long: max ${max}`,'];
+    expect(failureLabelAt(lines, 0)).toEqual({ key: "editorTextRejected", window: lines[0] });
+    const wrapped = ["      importFailed: (count) =>", "        `${count} rows failed`,"];
+    expect(failureLabelAt(wrapped, 0)?.window).toBe(wrapped.join("\n"));
   });
 });
 

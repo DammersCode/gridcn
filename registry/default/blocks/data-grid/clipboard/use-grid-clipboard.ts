@@ -16,7 +16,7 @@ import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-ba
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
 import { emitGridError } from "../store/grid-error";
-import { callOnce, reportCallbackError, reportOnce } from "../store/write-ack";
+import { callOnce, reportCallbackError, reportColumnOnce } from "../store/write-ack";
 import { GateRun } from "../store/gate-signal";
 import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
@@ -95,7 +95,7 @@ function cellClipboardText(s: DataGridStoreState, row: unknown, column: AnyColum
   try {
     value = getCellValue<unknown, AnyColumnDef>(row, column);
   } catch (error) {
-    reportOnce(column.accessorFn ?? column, "accessorFn", error);
+    reportColumnOnce(s.dataWrite, column, column.id, "accessorFn", error);
     return "";
   }
   const text = cellType ? exportText(cellType, value, column.options) : "";

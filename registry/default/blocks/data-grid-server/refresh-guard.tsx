@@ -217,7 +217,7 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
   const updateRowOf = useCallback(
     <TData,>(change: DataChange<TData>) => {
       const columns = holder.store?.getState().columns;
-      return columns ? rowOfUpdate(change, columns) : undefined;
+      return columns ? rowOfUpdate(change, columns, holder) : undefined;
     },
     [holder],
   );
@@ -250,7 +250,7 @@ const shallowEqualRows = (a: unknown, b: unknown) =>
   Object.is(a, b) || (typeof a === "object" && typeof b === "object" && a !== null && b !== null && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is((a as never)[key], (b as never)[key])));
 
 /** `op.cells` written onto `row` through the column setters; `null` when a cell names no writable column or a setter throws. */
-function writeCells<TData>(row: TData, op: UpdateOp<TData>, byId: ReadonlyMap<string, WritableColumn>): TData | null {
+function writeCells<TData>(row: TData, op: UpdateOp<TData>, byId: ReadonlyMap<string, WritableColumn>, grid: object | undefined): TData | null {
   let column: WritableColumn | undefined;
   try {
     for (const cell of op.cells!) {
@@ -260,7 +260,7 @@ function writeCells<TData>(row: TData, op: UpdateOp<TData>, byId: ReadonlyMap<st
     }
     return row;
   } catch (error) {
-    reportCallbackErrorOnce(column!, "setValue", "a column setValue threw, so the whole changed row is written:", error);
+    reportCallbackErrorOnce(grid ?? column!, `setValue ${column!.id}`, "a column setValue threw, so the whole changed row is written:", error);
     return null;
   }
 }
@@ -271,7 +271,7 @@ function writeCells<TData>(row: TData, op: UpdateOp<TData>, byId: ReadonlyMap<st
  * A user change whose cells do not rebuild its row from `prev` (a row transform, a column without a setter) keeps its whole row.
  * `applyChange` calls it with the current row, so it needs no pass of its own over the rows.
  */
-export function rowOfUpdate<TData>(change: DataChange<TData>, columns: readonly WritableColumn[]) {
+export function rowOfUpdate<TData>(change: DataChange<TData>, columns: readonly WritableColumn[], grid?: object) {
   const byId = new Map(columns.map((column) => [column.id, column] as const));
   const stream = change.source === "stream";
   return (op: UpdateOp<TData>, current: TData): TData => {
@@ -284,8 +284,8 @@ export function rowOfUpdate<TData>(change: DataChange<TData>, columns: readonly 
       }
       return row;
     }
-    if (!shallowEqualRows(writeCells(op.prev, op, byId), op.row)) return op.row;
-    return writeCells(current, op, byId) ?? op.row;
+    if (!shallowEqualRows(writeCells(op.prev, op, byId, grid), op.row)) return op.row;
+    return writeCells(current, op, byId, grid) ?? op.row;
   };
 }
 

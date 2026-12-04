@@ -1,6 +1,6 @@
 ---
 title: Server rows messages
-description: "Look up the warnings and errors of useDataGridServerRows, and fix their cause."
+description: "Look up the warnings of useDataGridServerRows and the request errors of parseServerSpec, and fix their cause."
 icon: MessageSquareWarning
 type: reference
 generated: true
@@ -60,6 +60,51 @@ Most console warnings print only in a development build, and most print once. A 
 | <span id="refreshaftersave-threw" />`[data-grid] refreshAfterSave threw:` | Fix the function that you passed as `refreshAfterSave`. The grid hands the error to `reportError`. Where the platform has none, it prints the text and the error as a console error. | [Save edits](/docs/save-server/save-edits#server-source) |
 | <span id="refreshaftersave-returned-a-promise-so-the-grid-refreshes" />`[data-grid-server] refreshAfterSave returned a promise, so the grid refreshes without waiting for it. Return a boolean synchronously.` | Return `true` or `false` from the `refreshAfterSave` function. To refresh after other work, return `false` and call `refresh()` when that work is done. | [Save edits](/docs/save-server/save-edits#server-source) |
 | <span id="a-column-setvalue-threw-so-the-whole-changed" />`[data-grid] a column setValue threw, so the whole changed row is written: <error>` | Fix the error in the column `setValue`. The grid writes the whole changed row onto the replaced row and hands the first throw to `reportError`. | [Server rows options](/docs/add-options/server/server-rows-options) |
+
+## Request spec errors [#server-spec]
+
+`parseServerSpec`, `parseGroupPath`, `parseTreeParent`, and `parseTreeSelection` throw a `ServerSpecError` on your server. Its message starts with the path of the bad part, such as `sorts[0].columnId`. Answer it with status 400.
+
+| Message | What to do | Page |
+| --- | --- | --- |
+| <span id="path-must-be-an-object" />`<path>: must be an object` | Send an object at this path. For `spec`, check that the body holds a `spec` key and that you pass `body.spec`. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-must-be-an-array" />`<path>: must be an array` | Send an array at this path. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-must-be-a-string" />`<path>: must be a string` | Send a string at this path. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-must-be-a-boolean" />`<path>: must be a boolean` | Send `true` or `false` at this path. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-must-be-and-or-or" />`<path>: must be "and" or "or"` | Send `"and"` or `"or"` as the join. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-direction-must-be-asc-or-desc" />`<path>.direction: must be "asc" or "desc"` | Send `"asc"` or `"desc"` as the sort direction. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-must-be-a-string-a-finite-number" />`<path>: must be a string, a finite number, a boolean, or null` | Send a group key of one of these types. The grid sends the key of the group row that it opens. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-must-hold-two-bounds" />`<path>: must hold two bounds` | Send an array of two values for an operator that takes a range. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-is-longer-than-max" />`<path>: is longer than <max>` | Send a shorter text, or raise the limit. `limits` sets `maxValueLength` (1000), `maxSearchLength` (500), and `maxGroupKeyLength` (1024). A parent id has at most 1024 characters. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-holds-more-than-max-entries" />`<path>: holds more than <max> entries` | Send fewer entries, or raise the limit. `limits` sets `maxSorts` (64), `maxListLength` (1000), and `maxGroupAggregates` (32). | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-holds-more-than-max-filters" />`<path>: holds more than <max> filters` | Send fewer filters, or raise `limits.maxFilters` (64). | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-holds-more-than-max-groups" />`<path>: holds more than <max> groups` | Send fewer filter groups, or raise `limits.maxGroups` (16). | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="groupby-holds-more-than-max-columns" />`groupBy: holds more than <max> columns` | Group by fewer columns, or raise `limits.maxGroupLevels` (4). | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-nests-groups-deeper-than-max" />`<path>: nests groups deeper than <max>` | Send a flatter filter tree. The depth limit is fixed. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-names-an-unknown-column" />`<path>: names an unknown column` | Add the column id to `columns`, or fix the spelling of the id. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-repeats-id" />`<path>: repeats "<id>"` | Name each column once in `groupBy` and in `aggregates`. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-columnid-id-cannot-be-sorted" />`<path>.columnId: "<id>" cannot be sorted` | Allow sorting in the column rules of `columns`, or turn off sorting on that grid column. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-columnid-id-cannot-be-filtered" />`<path>.columnId: "<id>" cannot be filtered` | Allow filtering in the column rules of `columns`, or turn off filtering on that grid column. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-id-cannot-be-grouped" />`<path>: "<id>" cannot be grouped` | Allow grouping in the column rules of `columns`, or turn off grouping on that grid column. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-columnid-id-cannot-be-aggregated" />`<path>.columnId: "<id>" cannot be aggregated` | Allow aggregates in the column rules of `columns`, or remove the aggregate from the grid. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="pivot-columnids-0-id-cannot-be-pivoted" />`pivot.columnIds[0]: "<id>" cannot be pivoted` | Allow grouping in the column rules of `columns`. A pivot column must be groupable. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-operator-operator-is-not-allowed-on-id" />`<path>.operator: "<operator>" is not allowed on "<id>"` | Add the operator to the `operators` or `customOperators` rule of the column. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="path-reducer-must-be-one-of-reducers" />`<path>.reducer: must be one of <reducers>` | Use a reducer that the message lists. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="aggregates-needs-groupby" />`aggregates: needs groupBy` | Send `aggregates` only with `groupBy`. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="pivot-needs-groupby-and-aggregates" />`pivot: needs groupBy and aggregates` | Send a pivot only with `groupBy` and `aggregates`. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="pivot-columnids-must-hold-exactly-1-column-id" />`pivot.columnIds: must hold exactly 1 column id` | Pivot by one column. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="pivot-columnids-0-id-is-in-groupby" />`pivot.columnIds[0]: "<id>" is in groupBy` | Pivot by a column that is not in `groupBy`. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="grouppath-is-longer-than-groupby" />`groupPath: is longer than groupBy` | Send at most one path entry for each `groupBy` column. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="grouppath-i-columnid-must-follow-groupby-in-order" />`groupPath[<i>].columnId: must follow groupBy in order` | Name the path columns in the order of `groupBy`. The grid's own request passes, so check the code that builds or changes the body. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="childkind-must-be-kind-for-a-path-of" />`childKind: must be "<kind>" for a path of <n> of <levels> levels` | Send `"groups"` while the path is shorter than `groupBy`, else `"rows"`. Or leave `childKind` out. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="tree-parentid-must-be-null-or-a-non" />`tree.parentId: must be null or a non-empty string` | Send `null` for the root rows, or the id of the parent row. | [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec) |
+| <span id="selection-must-be-an-object" />`selection: must be an object` | Pass the request body that holds `selection` to `parseTreeSelection`. The grid's own request passes, so check the code that builds or changes the body. | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks#server) |
+| <span id="selection-mode-must-be-tree" />`selection.mode: must be "tree"` | Send a selection in mode `"tree"`. Read a selection in another mode in your own handler. | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks#server) |
+| <span id="selection-all-must-be-a-boolean" />`selection.all: must be a boolean` | Send `true` or `false` as `all`. The grid's own request passes, so check the code that builds or changes the body. | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks#server) |
+| <span id="selection-list-must-be-an-array" />`selection.<list>: must be an array` | Send the four id lists as arrays. The grid's own request passes, so check the code that builds or changes the body. | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks#server) |
+| <span id="path-must-be-a-non-empty-string" />`<path>: must be a non-empty string` | Send each row id as a text of one or more characters. The grid's own request passes, so check the code that builds or changes the body. | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks#server) |
+| <span id="path-is-longer-than-max-2" />`<path>: is longer than <max>` | Use row ids of at most 1024 characters. | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks#server) |
+| <span id="selection-holds-more-than-max-ids" />`selection: holds more than <max> ids` | Select fewer rows. The four lists hold at most 100,000 ids together. | [Check tree subtrees](/docs/rows-pages-menus/tree-subtree-checks#server) |
 
 ## Related
 

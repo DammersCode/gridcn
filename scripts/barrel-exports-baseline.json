@@ -51,7 +51,6 @@
     "inlineStartX",
     "isBuiltInOperator",
     "isBulkBatchCurrent",
-    "isColumnReadOnly",
     "isGroupRowId",
     "isInlineStartHalf",
     "isPivotColumn",

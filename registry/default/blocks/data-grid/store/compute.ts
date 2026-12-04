@@ -26,7 +26,7 @@ import {
 import { forEachFilterSpec, withRootJoin } from "../sort-filter/filter-tree";
 import { withSortLocale } from "../sort-filter/sort-collator";
 import { getCellValue } from "../columns/column-helpers";
-import { reportOnce } from "./write-ack";
+import { reportColumnOnce } from "./write-ack";
 import { selectCell } from "../selection/selection-ops";
 import { keepsCheckedRows } from "./hidden-checked-rows";
 import { carryViewShape, viewShapeOfView } from "./view-shape";
@@ -631,15 +631,15 @@ export function toggleSortAdditive(sortState: SortSpec[], columnId: string, dire
   return sortState.map((sort, i) => (i === index ? { columnId, direction } : sort));
 }
 
-/** Resolves a column's readOnly flag/predicate against its data row. A column with neither `setValue` nor `accessorKey` (accessorFn-only, display computed) has no write path, so it's readOnly by construction — fill/paste/delete skip it instead of crashing in setCellValue. A predicate that throws makes the cell read-only and reports its first throw per column. */
-export function isColumnReadOnly(column: AnyColumnDef, row: unknown): boolean {
+/** Resolves a column's readOnly flag/predicate against its data row. A column with neither `setValue` nor `accessorKey` (accessorFn-only, display computed) has no write path, so it's readOnly by construction — fill/paste/delete skip it instead of crashing in setCellValue. A predicate that throws makes the cell read-only and reports its first throw once per grid and column: pass the store `state`, whose `dataWrite` is the grid scope. */
+export function isColumnReadOnly(column: AnyColumnDef, row: unknown, state: object): boolean {
   if (!column.setValue && !column.accessorKey) return true;
   const { readOnly } = column;
   if (typeof readOnly !== "function") return Boolean(readOnly);
   try {
     return readOnly.call(column, row);
   } catch (error) {
-    reportOnce(column, "readOnly", error);
+    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error);
     return true;
   }
 }

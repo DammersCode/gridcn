@@ -3,7 +3,7 @@ import type { AutosizeOptions, CellType, SortSpec } from "../types";
 import { offersSetFilter } from "../cell-types/capabilities";
 import { displayText, reportTextThrow } from "../cell-types/display-text";
 import { toSafeText } from "../cell-types/safe-text";
-import { reportOnce } from "../store/write-ack";
+import { reportColumnOnce } from "../store/write-ack";
 import { getCellValue } from "./column-helpers";
 import { columnHeaderText, columnLabelText } from "./column-format-helpers";
 import { CELL_PADDING_BUFFER, DEFAULT_CELL_INLINE_PADDING, measureTextWidths } from "./measure-column-text";
@@ -55,6 +55,8 @@ export type AutosizeState = {
   hasHeaderMenu: boolean;
   /** A header-filter button is rendered (adds its allowance to the headers of columns with a set filter). */
   hasHeaderFilter: boolean;
+  /** The grid scope of the first-throw reports, shared with the sort and search path. */
+  dataWrite?: object | undefined;
   /** Under pivot, the pivot rows' cell texts are measured too. */
   pivot?: PivotView | null | undefined;
   /** The locale of pivot cell text; default `"en-US"`. */
@@ -188,7 +190,7 @@ export function computeAutosizeWidths(
       try {
         value = getCellValue<unknown, AnyColumnDef>(rowValue, column);
       } catch (error) {
-        reportOnce(column.accessorFn ?? column, "accessorFn", error);
+        reportColumnOnce(state.dataWrite, column, column.id, "accessorFn", error);
         continue;
       }
       const lead =

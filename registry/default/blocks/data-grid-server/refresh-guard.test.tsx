@@ -215,3 +215,17 @@ describe("replaying a user update", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("a throwing setValue of an inline column", () => {
+  it("reports once per grid and column", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const grid = {};
+    const op = { type: "update" as const, rowId: "r1", prev: { id: "r1", price: 1 }, row: { id: "r1", price: 2 }, cells: [{ columnId: "price", value: 2, prev: 1 }] };
+    const change = { source: "edit" as const, ops: [op] };
+    for (let i = 0; i < 2; i++) rowOfUpdate(change, [{ id: "price", setValue: () => { throw new Error("set"); } }], grid)(op, { id: "r1", price: 5 });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});

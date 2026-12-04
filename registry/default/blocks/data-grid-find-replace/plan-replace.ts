@@ -153,7 +153,7 @@ export function planReplace(
     if (!isMatch(text)) return true;
     const ref = { rowId, columnId: entry.column.id };
     if (skip?.(ref)) return true;
-    if (isColumnReadOnly(entry.column, row)) {
+    if (isColumnReadOnly(entry.column, row, state)) {
       plan.skipped.push({ ref, reason: "readonly" });
       return true;
     }
