@@ -20,6 +20,7 @@ Most rows here change a default or a name. Code that compiled on 2.1 can compile
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
+| <span id="gate-false-cancels" />An `onBeforeDeleteRows` that returns `undefined`, or a promise of `undefined` | Cancels the delete | Deletes the rows. Only `false` cancels, as in `onBeforeEditStart`. | Return `false` to cancel. |
 | <span id="row-class-ctx" />The arguments of `getRowClassName` | `(row, viewRowIndex)` | One object: `{ row, rowId, viewRowIndex, dataRowIndex }` | Write `({ row, viewRowIndex }) => …`. |
 
 ## Methods [#methods]

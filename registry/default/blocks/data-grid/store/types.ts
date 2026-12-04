@@ -238,12 +238,12 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * Runs before every row delete the grid starts: the Delete rows shortcut, the context-menu
    * item, and `actions.deleteRows` / `deleteRowsAt` (except `deleteRows` with `source: "stream"`). `rowIds` are the rows that go; `hiddenCount`
-   * counts the hidden checked rows that stay. Return `false` (or a promise of `false`) to cancel.
+   * counts the hidden checked rows that stay. Return `false` (or a promise of `false`) to cancel; any other answer, `undefined` too, deletes, as for `onBeforeEditStart`.
    * A newer delete aborts a pending one (`"superseded"`) and runs instead. A throw or a rejection cancels. `signal` aborts when
    * the grid goes read-only, the rows or the checked rows change, or the grid unmounts; an aborted
    * result is dropped.
    */
-  onBeforeDeleteRows?: ((ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | Promise<boolean>) | undefined;
+  onBeforeDeleteRows?: ((ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined;
   /**
    * Supplies the values of the header filter popover and the `isAnyOf` input from a backend, one list
    * per search. Columns with `options.choices` keep their declared list. Without it, both lists come
@@ -455,7 +455,7 @@ export type DataGridSyncProps<TData = unknown> = {
    onActiveCellChange?: ((next: ViewCellRef | null) => void) | undefined;
    /**
     * Fired when an edit session is about to start (Enter/F2, type-to-replace, double-click) with
-    * the target cell's ids and view position. Return `false` to VETO the edit — `startEditing`
+    * the target cell's ids and view position. Return `false` to VETO the edit (any other answer proceeds, as for `onBeforeDeleteRows`) — `startEditing`
     * then makes no state change at all (no session, no active cell move). A checkbox cell opens no editor;
     * the veto holds or blocks its toggle instead. A promise holds the editor: it opens when
     * the promise settles, unless the promise is `false`, the user moved to another cell, or the

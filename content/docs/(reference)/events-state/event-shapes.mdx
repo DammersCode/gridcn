@@ -74,7 +74,7 @@ These callbacks say what happened and change nothing. `onCellClick`, `onCellDoub
 
 ### Gates [#gates]
 
-A gate runs before the grid acts and can stop the action:
+A gate runs before the grid acts and can stop the action. `false` stops it. For `onBeforeEditStart` and `onBeforeDeleteRows`, any other answer lets it go on.
 
 - `onBeforeEditStart` returns `false` to stop an edit.
 - `onBeforeDeleteRows` returns `false` to stop a row delete.

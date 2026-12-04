@@ -542,15 +542,15 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const remembered = new Set(rememberedRowIds(s));
     const hiddenCount = s.allMatching ? 0 : remembered.size - rowIds.filter((id) => remembered.has(id)).length;
     const run = ctx.gates.begin("onBeforeDeleteRows");
-    let verdict: boolean | Promise<boolean>;
+    let verdict: boolean | void | Promise<boolean | void>;
     try {
       verdict = confirm({ rowIds, hiddenCount, signal: run.signal });
     } catch (error) {
       reportCallbackError("onBeforeDeleteRows threw, so the delete is cancelled:", error);
       return skippedBy("deleteRows", "gate-threw");
     }
-    if (typeof verdict === "boolean") {
-      if (!verdict) return skippedBy("deleteRows", "gate-declined");
+    if (!isThenable<boolean | void>(verdict)) {
+      if (verdict === false) return skippedBy("deleteRows", "gate-declined");
       deleteDataRows(dataRowIndexes);
       return OK;
     }
@@ -561,8 +561,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     Promise.resolve(verdict).then(
       (confirmed) => {
         if (!finish()) return;
-        if (confirmed === true && !changed(get())) deleteDataRows(dataRowIndexes);
-        else if (confirmed !== true) skippedBy("deleteRows", "gate-declined");
+        if (confirmed === false) skippedBy("deleteRows", "gate-declined");
+        else if (!changed(get())) deleteDataRows(dataRowIndexes);
       },
       (error: unknown) => {
         if (!finish()) return;

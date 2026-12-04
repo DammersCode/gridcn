@@ -197,7 +197,7 @@ assertEqual<(change: DataChange<unknown>) => void, typeof wActions.commitChange>
 
 assertEqual<"until-click" | "until-cleared" | "across-filters" | undefined, DataGridSyncProps<Row>["checkedRowsLifetime"]>(true);
 assertEqual<boolean | undefined, DataGridSyncProps<Row>["announceResults"]>(true);
-assertEqual<((ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | Promise<boolean>) | undefined, DataGridSyncProps<Row>["onBeforeDeleteRows"]>(true);
+assertEqual<((ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined, DataGridSyncProps<Row>["onBeforeDeleteRows"]>(true);
 
 // Disjoint: a sync prop that also exists on the root would be ambiguous about which home reads it.
 assertEqual<never, Extract<keyof DataGridSyncProps<Row>, keyof DataGridRootProps<Row>>>(true);
