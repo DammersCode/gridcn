@@ -51,17 +51,11 @@ export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidati
       }),
     );
   };
-  const commitInsertedRows = (
-    s: DataGridStoreState,
-    viewRowIndex: number,
-    count: number,
-    position: "above" | "below",
-    dataRowIndex: number,
-    rows: unknown[],
-  ): void => {
+  const commitInsertedRows = (s: DataGridStoreState, viewRowIndex: number, position: "above" | "below", rows: unknown[]): void => {
+    const count = rows.length;
     // unsorted and unfiltered, the new rows land at this view index; shift selection/activeCell to follow them.
     const viewInsertAt = position === "above" ? viewRowIndex : viewRowIndex + 1;
-    commitRowBatch(s, computeInsertRowsBatch(s, dataRowIndex, rows), () => ({
+    commitRowBatch(s, computeInsertRowsBatch(s, insertDataIndex(s, viewRowIndex, position), rows), () => ({
       selection: offsetSelectionForRows(s.selection, viewInsertAt, count),
       activeCell: s.activeCell && s.activeCell.row >= viewInsertAt ? { ...s.activeCell, row: s.activeCell.row + count } : s.activeCell,
     }));
@@ -89,7 +83,7 @@ export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidati
           anchorViewRow = dataIndex === undefined ? -1 : viewRowOfDataIndex(now.viewIndex, dataIndex);
           if (anchorViewRow < 0) return;
         }
-        commitInsertedRows(now, anchorViewRow, resolved.length, position, insertDataIndex(now, anchorViewRow, position), resolved);
+        commitInsertedRows(now, anchorViewRow, position, resolved);
       },
       (error: unknown) => {
         if (!finish()) return;

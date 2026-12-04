@@ -1210,7 +1210,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         holdInsertedRows(s, run, viewRowIndex, position, rows);
         return OK;
       }
-      commitInsertedRows(s, viewRowIndex, count, position, dataRowIndex, rows);
+      commitInsertedRows(s, viewRowIndex, position, rows);
       return OK;
     },
     deleteRowsAt(viewRowIndexes) {
