@@ -4,6 +4,7 @@ export type {
   OwnedStoreProps,
   SelectionChangeDetails,
   DetailRenderCtx,
+  RowHeightCtx,
   AnyColumnDef,
   AnyCellType,
   ColumnDefOf,

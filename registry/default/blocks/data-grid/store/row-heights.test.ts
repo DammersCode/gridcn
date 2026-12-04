@@ -66,6 +66,19 @@ describe("row geometry without getRowHeight", () => {
 });
 
 describe("row geometry with getRowHeight", () => {
+  it("passes the grid row height to getRowHeight and detailHeight, and reads both again when it changes", () => {
+    const grid = makeStore({
+      getRowHeight: (_row: Row, _index: number, ctx: { rowHeight: number }) => ctx.rowHeight * 2,
+      detail: detailRows,
+      renderDetail: () => null,
+      defaultDetailExpanded: { mode: "collapsed", ids: ["r0"] },
+      detailHeight: (_row: Row, _index: number, ctx: { rowHeight: number }) => ctx.rowHeight * 3,
+    });
+    expect(grid.state().rowGeometry.total).toBe(6 * 72 + 108);
+    grid.actions()._setRowHeight(28);
+    expect(grid.state().rowGeometry.total).toBe(6 * 56 + 84);
+  });
+
   it("lays out the rows by their heights", () => {
     const grid = makeStore({ getRowHeight: (row: Row) => 20 + (row as Row).n * 10 });
     expect(grid.state().rowGeometry.uniform).toBeNull();

@@ -18,6 +18,7 @@ Pass `getRowHeight` to `DataGrid` or `DataGridProvider`. It receives the row and
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import type { RowHeightCtx } from "@/components/data-grid/data-grid";
 
 type Task = { id: string; title: string; note: string };
 
@@ -33,7 +34,8 @@ const columns = defineColumns<Task>()([
   },
 ] as const);
 
-const getRowHeight = (task: Task) => (task.note ? 76 : 36);
+const getRowHeight = (task: Task, _index: number, ctx: RowHeightCtx) =>
+  task.note ? ctx.rowHeight + 40 : ctx.rowHeight;
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
@@ -54,13 +56,13 @@ The grid does not measure rows. The height comes only from `getRowHeight`. The b
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `getRowHeight` | `(row: TData, dataRowIndex: number) => number` | none |
+| `getRowHeight` | `(row: TData, dataRowIndex: number, ctx) => number` | none |
 
-`rowHeight` and `density` set the height of the rows that take `rowHeight`. See [Density and small screens](/docs/theme-style-language/density-small-screens).
+`ctx.rowHeight` is the height of a plain row: `rowHeight`, or the `density` height. Build on it, so a density change resizes every row. See [Density and small screens](/docs/theme-style-language/density-small-screens).
 
 ## Rules for the result [#rules]
 
-- The result depends only on the row and its data index. The grid keeps each height until the row changes.
+- The result depends only on the row, its data index, and `ctx.rowHeight`. The grid keeps each height until one of them changes.
 - The grid rounds the result to whole px and clamps it to 16 to 10,000 px.
 - A result that is not a finite number of at least 1 takes `rowHeight`. A development build warns once per grid: [the message](/docs/cheatsheets-messages/messages/grid-parts#getrowheight-returned-value-for-data-row-index-which).
 - Group rows, unloaded rows, and the [pinned row](/docs/rows-pages-menus/pinned-rows) bands take `rowHeight`. Tree rows take `getRowHeight`.

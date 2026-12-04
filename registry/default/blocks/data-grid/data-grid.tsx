@@ -115,6 +115,7 @@ export {
   type RowActionName,
   type LiveAnnouncement,
   type DetailRenderCtx,
+  type RowHeightCtx,
   type SelectLineActionOptions,
   type CellPatch,
   type RowPatch,

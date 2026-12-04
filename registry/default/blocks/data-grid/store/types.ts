@@ -14,7 +14,7 @@ import type { DetailFeature, TreeFeature } from "./feature-slots";
 import type { DataGridFeatureProps } from "./feature-props";
 import type { TreeCheckState } from "./checked-rows";
 import type { DataGridKeyProps } from "./key-props";
-export type { DetailRenderCtx } from "./feature-props";
+export type { DetailRenderCtx, RowHeightCtx } from "./feature-props";
 import type { ResolvedPlugins } from "./resolved-plugins";
 import type { GateAbortReason, GateContext, GateName } from "./gate-signal";
 export type { GateAbortReason, GateContext, GateName } from "./gate-signal";

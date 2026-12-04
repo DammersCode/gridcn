@@ -6,11 +6,11 @@ import type { DataWriteContext } from "./data-write";
 import type { DetailAt, DetailRowsState } from "./detail-state";
 import { createNoDetailRows } from "./feature-slots";
 import { sampleDiffers } from "./row-samples";
-import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
+import type { DataGridActions, DataGridStoreState, InternalSyncProps, RowHeightCtx } from "./types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-type GetRowHeight = (row: unknown, dataRowIndex: number) => number;
+type GetRowHeight = (row: unknown, dataRowIndex: number, ctx: RowHeightCtx) => number;
 type Inputs = Pick<DataGridStoreState, "viewIndex" | "data" | "getRowId" | "dataWrite" | "detailExpanded"> & { rowGeometry?: RowGeometry | undefined };
 type HeightProps = Pick<InternalSyncProps, "getRowHeight" | "detailHeight" | "hasDetail">;
 
@@ -57,8 +57,10 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   // Checked at creation only: turning renderDetail off later is valid.
   if (process.env.NODE_ENV !== "production" && ignored) warnOnce("detail without renderDetail", () => `without renderDetail the grid shows no detail row and ignores ${ignored}. Pass renderDetail, or remove ${ignored}.`);
   let fn: GetRowHeight | undefined = init.getRowHeight;
-  const detail = init.detail ? init.detail.createDetailRows(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX) : createNoDetailRows();
   let rowHeight = resolveRowHeight(undefined, undefined);
+  // One object for every call, so a read of 100k rows allocates nothing.
+  const ctx: RowHeightCtx = { rowHeight };
+  const detail = init.detail ? init.detail.createDetailRows(init, warnOnce, MIN_VARIABLE_ROW_HEIGHT_PX, ctx) : createNoDetailRows();
   let heights: Float64Array | null = null;
   let readFrom: readonly unknown[] = [];
   let builtView: readonly number[] | null = null;
@@ -71,7 +73,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   const read = (row: unknown, index: number): number => {
     let raw: unknown;
     try {
-      raw = fn?.(row, index);
+      raw = fn?.(row, index, ctx);
     } catch (error) {
       reportCallbackErrorOnce(warnOnce, "getRowHeight", "getRowHeight threw, so the row takes the grid row height:", error);
       return FALLBACK;
@@ -225,8 +227,10 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
       return {
         _setRowHeight(px) {
           if (px === rowHeight) return;
-          rowHeight = px;
+          rowHeight = ctx.rowHeight = px;
           builtView = null;
+          stale = true;
+          detail.refresh();
           set(applyGeometry);
         },
         _detailAt: (viewRow) => detail.detailAt(get(), viewRow),

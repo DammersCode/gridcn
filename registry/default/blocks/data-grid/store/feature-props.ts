@@ -3,6 +3,12 @@ import type { ExpandedRuleCtx, ExpandedState } from "../group-types";
 import type { DataGridDetailFeature, DataGridTreeFeature } from "./feature-slots";
 
 /** The argument of `renderDetail`. */
+/** The third argument of `getRowHeight` and of a `detailHeight` function. */
+export type RowHeightCtx = {
+  /** The px of a plain row: `rowHeight`, or the density height without it. A change reads every row again. */
+  rowHeight: number;
+};
+
 export type DetailRenderCtx<TData> = {
   /** The data row that the detail row opens under. */
   row: TData;
@@ -30,7 +36,7 @@ export type DataGridFeatureProps<TData> = {
    * result to whole px and clamps it to [16, 10,000]; a result that is not a finite number >= 1 takes `rowHeight`. A new function
    * re-reads every row only when the active row or one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
    */
-  getRowHeight?: ((row: TData, dataRowIndex: number) => number) | undefined;
+  getRowHeight?: ((row: TData, dataRowIndex: number, ctx: RowHeightCtx) => number) | undefined;
   /**
    * Whether a group row or tree parent opens by default under `expanded` mode `"rule"`; only `true` opens it, and `ids` flip the answer.
    * `level` counts from 1 and `row` is `undefined` for a group row. With this prop and no `expanded` or `defaultExpanded`, the grid
@@ -48,7 +54,7 @@ export type DataGridFeatureProps<TData> = {
   /** The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. Read once at store creation. */
   detail?: DataGridDetailFeature | undefined;
   /** Px of an open detail row, `"auto"` to measure its content (240 until measured), or a function of its row. Numbers are rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
-  detailHeight?: number | "auto" | ((row: TData, dataRowIndex: number) => number | "auto") | undefined;
+  detailHeight?: number | "auto" | ((row: TData, dataRowIndex: number, ctx: RowHeightCtx) => number | "auto") | undefined;
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
   hasDetail?: ((row: TData, dataRowIndex: number) => boolean) | undefined;
   /** How many detail rows outside the window, or closed, stay mounted and hidden, so their content keeps its state (scroll position, form input, a nested grid). Default 0, capped at 50. Needs React 19.2 (`Activity`); an older React keeps none. A row that leaves the view drops its kept detail. */

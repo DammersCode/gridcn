@@ -34,7 +34,8 @@ const columns = defineColumns<Task>()([
 ]);
 
 const getRowId = (task: Task) => task.id;
-const getRowHeight = (task: Task) => (task.note ? 76 : 36);
+const getRowHeight = (task: Task, _index: number, ctx: { rowHeight: number }) =>
+  task.note ? ctx.rowHeight + 40 : ctx.rowHeight;
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
