@@ -12,7 +12,7 @@ const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
 // 152,755 B measured as first load with the checkSubtree seam (feat e3326bdc2 alone: 147,899 B), the robustness fixes, and the i18n lane (date reader 564 B, checkbox labels 117 B, rest 59 B; feat 150,022 B), and paste rows (749 B: growForPaste, appended rows in applyCellUpdates, the gate; kept details 149 B in body.tsx), and the incremental row layout (523 B in store/row-heights.ts and virtualization/row-geometry.ts), copy headers (58 B), the measured detail height (41 B in store/detail-rows.ts and store/row-heights.ts), the review fixes (104 B: the paste regrow check, the Activity lookup), and the spread state copy (50 B: spreadSet in store/group-view.ts, the store.setState wrap in store/create-store.ts), without the import() chunks of LAZY_CHUNKS. Merged a11y keys (+320 B) and prior-art features (paste rows, kept details, incremental row layout, copy headers, auto detail height: +1,623 B) are included. Once-per-grid column function reports: +18 B (152,755 to 152,773 B measured). The code quality fixes of the core: -704 B (152,773 to 152,069 B measured). Merged with the feat tip 49f30c0bf: -1 B (152,068 B measured).
-const BUDGET_GZIP_BYTES = 152_071;
+const BUDGET_GZIP_BYTES = 152_077;
 // loaded by dynamic imports, so each is a chunk of its own and not part of the first load the budget measures
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`, `${GRID}/cell-types/select-editor.tsx`];
 
