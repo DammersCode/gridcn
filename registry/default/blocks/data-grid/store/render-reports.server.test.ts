@@ -20,6 +20,6 @@ describe("a hook that throws in a server render", () => {
     createDataGridStore(props);
     await Promise.resolve();
     expect(reportError).not.toHaveBeenCalled();
-    expect(error.mock.calls).toEqual([["[data-grid] getRowHeight threw, so the row takes rowHeight:", boom]]);
+    expect(error.mock.calls).toEqual([["[data-grid] getRowHeight threw, so the row takes the grid row height:", boom]]);
   });
 });

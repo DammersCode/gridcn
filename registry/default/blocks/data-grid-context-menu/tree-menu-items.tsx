@@ -5,7 +5,7 @@ import { useDataGridActions, useDataGridLabels } from "@/registry/default/blocks
 import { rowAtViewRow, rowIdAtViewRow, treeRowLabel, useDataGridStoreApi, useDataGridTreeCellMeta } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { GridMenuItemSpec } from "./menu-items";
 
-/** A separator and the open or close item of a tree parent's cell menu; empty on any other row. */
+/** A separator, the open or close item, and expand all and collapse all of a tree parent's cell menu; empty on any other row. */
 export function useTreeRowMenuItems(row: number, rowId: string | undefined): GridMenuItemSpec[] {
   const actions = useDataGridActions();
   const labels = useDataGridLabels();
@@ -26,5 +26,7 @@ export function useTreeRowMenuItems(row: number, rowId: string | undefined): Gri
       tooltip: tree.held ? labels.grouping.heldOpen : undefined,
       onClick: () => actions.toggleGroup(id),
     },
+    ...(state.groupMode === "client" ? [{ id: "expand-all", label: labels.grouping.expandAll, icon: <ChevronsUpDown className="size-4 text-muted-foreground" />, onClick: () => void actions.expandAll() }] : []),
+    { id: "collapse-all", label: labels.grouping.collapseAll, icon: <ChevronsDownUp className="size-4 text-muted-foreground" />, onClick: () => void actions.collapseAll() },
   ];
 }

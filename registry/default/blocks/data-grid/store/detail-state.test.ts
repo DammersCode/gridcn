@@ -24,6 +24,16 @@ function makeStore(props: Record<string, unknown> = {}) {
   return { store, sync, state: () => store.getState(), actions: () => getInternalActions(store) };
 }
 
+describe("an invalid detailHeight", () => {
+  it("names a number prop as is, without a row", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    makeStore({ detailHeight: 0, defaultDetailExpanded: EXPANDED });
+    expect(warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("detailHeight"))).toEqual([
+      `[data-grid] detailHeight is 0, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1, or "auto", for every row that has a detail row.`,
+    ]);
+  });
+});
+
 describe("hasDetail", () => {
   it("gets the data row index next to the row, as detailHeight does", () => {
     const hasDetail = vi.fn((_row: Row, dataRowIndex: number) => dataRowIndex !== 3);

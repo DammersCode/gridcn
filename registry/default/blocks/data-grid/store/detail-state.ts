@@ -11,7 +11,7 @@ import { nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
 import { viewRowOfDataIndex } from "./row-index";
 import { sampleDiffers } from "./row-samples";
 import { treeRowLabel } from "./tree-label";
-import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";
+import type { DataGridActions, DataGridStoreState, InternalSyncProps, RowHeightCtx } from "./types";
 import { dataIndexAt } from "./view-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -47,7 +47,7 @@ function sameOpen(a: OpenRows, b: OpenRows): boolean {
 }
 
 /** The detail rows of one grid: the open state, its controlled-prop echo, and the px of each open detail row. */
-export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "detailExpanded" | "defaultDetailExpanded">, warnOnce: Warn, minHeight: number) {
+export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "detailExpanded" | "defaultDetailExpanded">, warnOnce: Warn, minHeight: number, ctx: RowHeightCtx) {
   let height = init.detailHeight;
   let has = init.hasDetail;
   let lastProp = init.detailExpanded;
@@ -74,7 +74,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     }
   };
 
-  const rawOf = (row: unknown, index: number): unknown => (typeof height === "function" ? height(row, index) : (height ?? DEFAULT_DETAIL_HEIGHT_PX));
+  const rawOf = (row: unknown, index: number): unknown => (typeof height === "function" ? height(row, index, ctx) : (height ?? DEFAULT_DETAIL_HEIGHT_PX));
 
   const pxOf = (row: unknown, index: number, getRowId: Inputs["getRowId"]): number => {
     if (!hasOf(row, index)) return 0;
@@ -87,7 +87,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     }
     if (raw === AUTO_DETAIL_HEIGHT) return measured.get(getRowId(row, index)) ?? DEFAULT_DETAIL_HEIGHT_PX;
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(minHeight, Math.round(raw)));
-    if (process.env.NODE_ENV !== "production") warnOnce("detail height invalid", () => `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1, or "auto", for every row that has a detail row.`);
+    if (process.env.NODE_ENV !== "production") warnOnce("detail height invalid", () => `${typeof height === "function" ? `detailHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}` : `detailHeight is ${String(raw)}`}, which is not a finite number >= 1; the detail row takes ${DEFAULT_DETAIL_HEIGHT_PX}px. Return a finite number >= 1, or "auto", for every row that has a detail row.`);
     return DEFAULT_DETAIL_HEIGHT_PX;
   };
 

@@ -6,7 +6,7 @@ type: feature
 aliases: ["tree", "tree grid", "treegrid", "hierarchy", "parent row", "child rows", "getParentId", "treeColumn", "hasChildren", "reveal"]
 ---
 
-In a tree, such as a file system, each row has one parent or none. `getParentId` returns the id of the parent row. The tree column shows an indent and a toggle on each parent. Every tree row stays a data row, so editing, selection, and the clipboard work as on a flat grid.
+In a tree, such as a file system, each row has one parent or none. `getParentId` returns the id of the parent row. The tree column shows an indent and a toggle on each parent.
 
 <ComponentPreview name="data-grid-tree-data-demo" />
 
@@ -14,7 +14,7 @@ In a tree, such as a file system, each row has one parent or none. `getParentId`
 
 ## Build a tree [#build-tree]
 
-Pass `treeData` as `tree`, and set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. The grid reads `tree` once: pass it from the first render, or remount with a new `key`. This grid shows an org chart:
+Pass `treeData` as `tree`, and set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. The grid reads `tree` once, at mount. This grid shows an org chart:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -82,7 +82,7 @@ A sort orders the rows among their siblings, and each child stays under its pare
 
 A filter keeps each matching row and its parents. While a filter is active, these parents stay open, and `expanded` does not change. The toggles turn off and say why with `labels.grouping.heldOpen`. When the filter clears, your expanded state returns. A matching parent shows without its children unless a child matches too.
 
-Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, the clipboard, and the fill handle work on the rows in view only.
+Export, print, column aggregates, "all matching", and the results announcement count the rows under closed parents too. Export and print keep the tree order, with no indent. The `page` export scope, a copy of a cell range, and the fill handle work on the rows in view only. A check stays under a closed parent: see [Tree checks](/docs/rows-pages-menus/tree-subtree-checks).
 
 `reorderRows` does nothing in a tree and warns once in development: the parent ids set the nesting, and `data` sets the order of siblings. A delete removes exactly the selected rows. The children of a deleted parent become top-level rows. A new row whose parent id is `ctx.parentId` lands after the anchor and its subtree, or before it for `"above"`. One whose parent id is `ctx.anchorRowId` lands as its first child.
 
@@ -104,7 +104,7 @@ In the tree column, on a tree row:
 
 Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
-The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row.
+The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row, and `expand-all` and `collapse-all`.
 
 The grid root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order. `labels.grouping.expand` and `collapse` name it. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
 

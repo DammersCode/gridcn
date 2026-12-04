@@ -10,7 +10,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 /** A check decision: 0 unchecked, 1 checked, 2 exact (checks the row itself, acts as unchecked below it). */
 export type CheckDecision = 0 | 1 | 2;
 
-/** The check rule of a `checkSubtree` tree, evaluated for the view `view`. */
+/** The check rule of a tree (client trees, and server trees under `checkSubtree`), evaluated for the view `view`. */
 export type TreeChecks = {
   readonly all: boolean;
   readonly decisions: ReadonlyMap<string, CheckDecision>;
@@ -33,22 +33,25 @@ export type TreeChecks = {
   readonly count: number | null;
 };
 
+/** The decisions of a check rule, without its evaluation. */
+export type CheckRule = Pick<TreeChecks, "all" | "decisions" | "paths">;
+
 export type TreeCheckState = {
-  /** The check rule of a `checkSubtree` tree; `null` for the empty rule and without `checkSubtree`. */
+  /** The check rule of a tree; `null` for the empty rule, on a flat grid, and on a server tree without `checkSubtree`. */
   treeChecks: TreeChecks | null;
 };
 
 
-/** The tree feature's check rule when `checkSubtree` is on and the view is a tree. */
-export const treeChecksOf = (s: Pick<DataGridStoreState, "checkSubtree"> & { viewIndex: readonly number[] }) => (s.checkSubtree ? treeFeatureOf(fullViewOf(s.viewIndex))?.checks : undefined);
+/** The tree feature's check rule on a client tree, and on a server tree with `checkSubtree`. */
+export const treeChecksOf = (s: Pick<DataGridStoreState, "checkSubtree"> & { viewIndex: readonly number[] }) => treeFeatureOf(fullViewOf(s.viewIndex))?.checks(s);
 
 /** The ids of the checked rows a filter or a page hides. */
 export const rememberedRowIds = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): Iterable<string> => s.treeChecks?.remembered ?? s.hiddenCheckedRowIds;
 
-/** Under `checkSubtree` every kept row loses its check and the remembered rows keep theirs; `{}` otherwise. */
+/** On a tree with a check rule every kept row loses its check and the remembered rows keep theirs; `{}` otherwise. */
 export const dropShownChecks = (s: DataGridStoreState, before: DataGridStoreState): Partial<DataGridStoreState> => treeChecksOf(s)?.dropShown(s, before.treeChecks?.remembered) ?? {};
 
-/** Under `checkSubtree` without a cell range, the state with the checked set in tree order as its view and as its row channel, so copy, cut, and clear take collapsed rows too. */
+/** On a tree with a check rule and no cell range, the state with the checked set in tree order as its view and as its row channel, so copy, cut, and clear take collapsed rows too. */
 export function checkedRowsView<S extends Pick<DataGridStoreState, "treeChecks" | "selection" | "viewIndex">>(s: S): S {
   const checked = s.treeChecks?.checked;
   if (!checked?.length || s.selection.current) return s;
@@ -71,7 +74,7 @@ export function checkedRowsUnloaded(s: DataGridStoreState, write: boolean): Pick
   return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "checkedRowsUnloaded", 0) };
 }
 
-/** `patch` with the check rule of a `checkSubtree` tree written for the state the patch makes, in one store write. */
+/** `patch` with the check rule of a tree written for the state the patch makes, in one store write. */
 export const withChecks = (s: DataGridStoreState, patch: Partial<DataGridStoreState>, after: (next: DataGridStoreState) => Partial<DataGridStoreState>): Partial<DataGridStoreState> =>
   s.treeChecks ? { ...patch, ...after({ ...s, ...patch }) } : patch;
 

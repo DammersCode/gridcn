@@ -5,7 +5,7 @@ import { applyRowRange, isRowRangeLive, type RowRangeGesture } from "../selectio
 import { removeRowFromSelection } from "../selection";
 import { clampIndex } from "./compute";
 import { NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
-import { treeChecksOf, type TreeChecks } from "./checked-rows";
+import { treeChecksOf, type CheckRule } from "./checked-rows";
 import type { CheckPatch } from "./tree-checks";
 import { warnViewIndexIds, type DataWriteContext } from "./data-write";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
@@ -41,7 +41,7 @@ type Deps = {
   restartRowGesture: (s: DataGridStoreState, target: number) => RowRangeGesture;
 };
 
-/** Keeps the row channel derived from the check rule of a `checkSubtree` tree through every store write. */
+/** Keeps the row channel derived from the check rule of a tree through every store write. */
 export const keepTreeChecks = (s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> =>
   (s.treeChecks && !("treeChecks" in patch) && treeChecksOf(s)?.keep(s, patch)) || patch;
 
@@ -50,7 +50,7 @@ type CheckActions = Pick<DataGridActions, "checkRowRange" | "setRowChecked" | "s
 /** The actions that check and uncheck rows through the row markers, the header box, and "select all matching". */
 export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce, announceChecked, rowGestureAt, restartRowGesture }: Deps): CheckActions {
   // The rule a live range gesture started from: each step applies the range to it again.
-  const gestureBase = new WeakMap<RowRangeGesture, TreeChecks | null>();
+  const gestureBase = new WeakMap<RowRangeGesture, CheckRule | null>();
   /** Writes a check rule patch with its announcement; a patch past the cap (the slot warned) changes nothing. */
   const applyTree = (s: DataGridStoreState, patch: CheckPatch, extra: Partial<DataGridStoreState> = {}): boolean => {
     if (patch === undefined) return false;
@@ -74,7 +74,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const channel = selection.rows instanceof CompactSelection ? selection.rows : null;
       if (live && opts.commit && channel) gesture = { ...gesture, base: channel };
       if (treeChecksOf(s)) {
-        const base = live && !opts.commit ? (gestureBase.get(gesture) ?? s.treeChecks) : s.treeChecks;
+        const base = live && !opts.commit ? gestureBase.get(gesture)! : treeChecksOf(s)!.base(s);
         const patch = treeChecksOf(s)!.range(s, gesture.anchor, clamped, gesture.checked, base);
         const next = { ...gesture, rows: patch?.selection.rows ?? selection.rows, current: null, edge: clamped };
         gestureBase.set(next, base);
@@ -108,7 +108,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const patch = row >= 0 ? treeChecksOf(s)?.click(s, row, checked) : undefined;
       if (patch) {
         const gesture = rowGestureAt(s, patch.selection, index, base, checked);
-        gestureBase.set(gesture, s.treeChecks);
+        gestureBase.set(gesture, treeChecksOf(s)!.base(s));
         applyTree(s, patch, { rowRangeGesture: gesture });
         return;
       }

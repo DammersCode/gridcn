@@ -288,7 +288,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           !hiddenCheckedRowsActive({ ...selectionConfig, sortMode: s.sortMode, filterMode: s.filterMode });
         const endsAllMatching = s.allMatching && selectionConfig.totalRowCount === undefined;
         const rememberedPatch = endsAllMatching ? endAllMatching(s.selection) : forgetsRemembered ? NO_REMEMBERED_ROWS : null;
-        // A lifetime that remembers no hidden rows drops the remembered checks of a checkSubtree tree at once.
+        // A lifetime that remembers no hidden rows drops the remembered checks of a tree check rule at once.
         const treeForget = s.treeChecks?.remembered.length && !hiddenCheckedRowsActive({ ...selectionConfig, sortMode: s.sortMode, filterMode: s.filterMode }) ? treeChecksOf(s)?.carry({ ...s, ...selectionConfig }, s) : undefined;
         return {
           ...selectionConfig,
@@ -610,7 +610,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         // A layout-only apply still remaps the selection's column channel (its visible columns
         // moved), so the remap runs whenever a layout apply is in flight.
         const specChanged = nextSearchText !== s.searchText || filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
-        // A checkSubtree rule follows the modes of this sync: a mode that stops remembering hidden rows drops their checks.
+        // A tree check rule follows the modes of this sync: a mode that stops remembering hidden rows drops their checks.
         const modal = s.treeChecks && (nextSortMode !== s.sortMode || nextFilterMode !== s.filterMode) ? { ...s, sortMode: nextSortMode, filterMode: nextFilterMode } : s;
         const frozen = specChanged ? freezeForSpec(modal) : modal;
         const followed =

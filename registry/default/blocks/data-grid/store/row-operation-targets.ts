@@ -8,10 +8,10 @@ type TargetSource = Pick<DataGridStoreState, "checkedRowsLifetime" | "selection"
 
 export type RowOperationTargets =
   | {
-      /** View rows; under `checkSubtree` only the shown part of the checked rows, so pass `rowIds` to `deleteRows` or `duplicateRows`. */
+      /** View rows; on a tree with a check rule only the shown part of the checked rows, so pass `rowIds` to `deleteRows` or `duplicateRows`. */
       rows: number[];
       /**
-       * The ids the action takes: under `checkSubtree` every checked row in tree order, collapsed rows included; else the ids of the loaded
+       * The ids the action takes: on a tree with a check rule every checked row in tree order, collapsed rows included; else the ids of the loaded
        * rows of `rows`. Present when the source passes `data`, `viewIndex`, and `getRowId`, or `treeChecks` that check a row; without it, act on `rows`.
        */
       rowIds?: readonly string[] | undefined;
