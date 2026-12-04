@@ -9,7 +9,7 @@ export type DetailCellMeta = {
   /** The visible column index of the toggle column. */
   col: number;
   /** False for a row whose `hasDetail` is false and for an unloaded row: a spacer takes the place of the toggle. */
-  has: boolean;
+  hasDetail: boolean;
   open: boolean;
 };
 
@@ -19,7 +19,7 @@ export function useDataGridDetailCellMeta(viewRow: number): DetailCellMeta {
   return useDataGridStore(
     useShallow((s) => ({
       col: visibleColumnIndex(s.visibleColumns, s.detailToggleColumn),
-      has: _hasDetail(s, viewRow),
+      hasDetail: _hasDetail(s, viewRow),
       open: s.rowGeometry.detailOf(viewRow) > 0,
     })),
   );

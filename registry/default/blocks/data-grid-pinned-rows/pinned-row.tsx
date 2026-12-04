@@ -9,7 +9,7 @@ import { isPivotColumn, useDataGridSelector, viewShapeOf, type DataGridStoreStat
 const columnIndexOf = (columns: DataGridStoreState["visibleColumns"], id: string | undefined): number => (id === undefined ? 0 : Math.max(0, columns.findIndex((column) => column.id === id)));
 // A leaf tree lead and a detail toggle without a detail draw only their spacers, so the band text lines up with the data rows.
 const BAND_TREE_LEAD = { level: 1, expanded: null, held: false } as const;
-const BAND_DETAIL_TOGGLE = { has: false, open: false } as const;
+const BAND_DETAIL_TOGGLE = { hasDetail: false, open: false } as const;
 
 export type DataGridPinnedRowProps = {
   /** The band this row belongs to; part of the fallback row id. */

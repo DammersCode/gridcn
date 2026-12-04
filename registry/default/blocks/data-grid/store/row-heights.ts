@@ -3,7 +3,7 @@ import { reportCallbackErrorOnce } from "./write-ack";
 import { resolveRowHeight } from "../rows/density";
 import { MAX_ROW_HEIGHT_PX, openDetailCount, uniformGeometry, variableGeometry, type RowGeometry } from "../virtualization/row-geometry";
 import type { DataWriteContext } from "./data-write";
-import type { DetailAt, DetailRowsState } from "./detail-rows";
+import type { DetailAt, DetailRowsState } from "./detail-state";
 import { createNoDetailRows } from "./feature-slots";
 import { sampleDiffers } from "./row-samples";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps } from "./types";

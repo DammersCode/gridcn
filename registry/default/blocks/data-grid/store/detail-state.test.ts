@@ -4,7 +4,7 @@ import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { ColumnDef } from "../types";
 import { dataHeightOf } from "../virtualization/row-geometry";
 import { createDataGridStore } from "./create-store";
-import { DEFAULT_DETAIL_HEIGHT_PX, takeDetailFocusRequest } from "./detail-rows";
+import { DEFAULT_DETAIL_HEIGHT_PX, takeDetailFocusRequest } from "./detail-state";
 import { EXPANDED } from "./group-state";
 import { getInternalActions } from "./internal-actions";
 import type { DataGridStoreState, InternalSyncProps } from "./types";

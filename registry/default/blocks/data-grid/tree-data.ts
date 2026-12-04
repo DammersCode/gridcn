@@ -1,4 +1,4 @@
-import { DataGridTreeLead } from "./rows/tree-toggle";
+import { DataGridTreeLead } from "./rows/tree-lead";
 import type { DataGridTreeFeature, TreeFeature } from "./store/feature-slots";
 import { treeOps } from "./store/tree-ops";
 

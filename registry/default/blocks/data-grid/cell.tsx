@@ -414,7 +414,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       aria-busy={isSkeleton || tree?.status === "loading" || undefined}
       aria-invalid={Boolean(errorMessage) || undefined}
       aria-description={errorMessage || undefined}
-      aria-expanded={tree?.expanded ?? (detail?.has ? detail.open : undefined)}
+      aria-expanded={tree?.expanded ?? (detail?.hasDetail ? detail.open : undefined)}
       title={isEditing ? errorMessage || undefined : undefined}
       tabIndex={isPinnedRow || isSkeleton ? undefined : isActive ? 0 : -1}
       data-column-id={column.id}

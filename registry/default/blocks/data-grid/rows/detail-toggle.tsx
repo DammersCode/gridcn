@@ -14,7 +14,7 @@ export function DataGridDetailToggle({ rowId, detail, value, column, cellType }:
   const actions = useDataGridActions();
   const labels = useDataGridLabels();
   const instanceId = useDataGridInstanceId();
-  if (!detail.has) return <span aria-hidden className="size-6 shrink-0" />;
+  if (!detail.hasDetail) return <span aria-hidden className="size-6 shrink-0" />;
   const label = treeRowText(value, column, cellType, labels.grouping.empty);
   return (
     <ExpandToggle

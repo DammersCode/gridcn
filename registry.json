@@ -558,9 +558,9 @@
                "target": "components/data-grid/rows/group-row.tsx"
             },
             {
-               "path": "registry/default/blocks/data-grid/rows/tree-toggle.tsx",
+               "path": "registry/default/blocks/data-grid/rows/tree-lead.tsx",
                "type": "registry:component",
-               "target": "components/data-grid/rows/tree-toggle.tsx"
+               "target": "components/data-grid/rows/tree-lead.tsx"
             },
             {
                "path": "registry/default/blocks/data-grid/rows/tree-cell-meta.ts",
@@ -978,9 +978,9 @@
                "target": "components/data-grid/store/resolved-plugins.ts"
             },
             {
-               "path": "registry/default/blocks/data-grid/store/detail-rows.ts",
+               "path": "registry/default/blocks/data-grid/store/detail-state.ts",
                "type": "registry:component",
-               "target": "components/data-grid/store/detail-rows.ts"
+               "target": "components/data-grid/store/detail-state.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/store/row-samples.ts",
