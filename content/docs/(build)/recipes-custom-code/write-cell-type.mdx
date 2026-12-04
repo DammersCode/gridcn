@@ -23,10 +23,7 @@ export const columns = defineColumns<Product>()([
     header: "Price",
     accessorKey: "price",
     type: "number",
-    options: {
-      format: { style: "currency", currency: "EUR" },
-      locale: "de-DE",
-    },
+    options: { format: { style: "currency", currency: "EUR" }, locale: "de" },
   },
   {
     id: "margin",
@@ -52,10 +49,10 @@ If the stored value, the editor, or the text round trip differs from every built
 
 1. Declare the key in `GridCellTypes`, so `defineColumns` types the column value and options.
 2. Write `toText` for copy and export. Keep it plain and parseable.
-3. Write `toDisplayText` for the formatted text. Print, column autosize, and the set values of the header filter use it, and use `toText` without it. When the numbers of a selection come from one column, the status bar formats its sum, average, minimum, and maximum with it. `Cell` decides what the cell itself shows.
+3. Write `toDisplayText` for the formatted text. Print, column autosize, and the set values of the header filter use it, and use `toText` without it. So do the status bar totals of one column. `Cell` decides what the cell itself shows.
 4. Write `fromText` for paste and typing. For text it cannot parse, call `rejectText()`. The cell keeps its value, and the grid reports the text. `UNPARSEABLE_MESSAGE` shows as `labels.grid.editorTextRejected`. Return `clearValue()` only to empty the cell on purpose.
 5. Write `Cell` and `Editor`. Start the editor from `useCellEditor`. It owns the draft and the focus, commits on Enter and on blur, and cancels on Escape.
-6. Register the type in `cellTypes` under the name that a column uses in `type`. Add `filter` and `formatCell` for numbers ([contract](/docs/contracts/cell-type-contract)).
+6. Register the type in `cellTypes` under the name that a column uses in `type`. For XLSX numbers, add `formatCell` ([export](/docs/import-export/export)).
 
 The sample does all six steps:
 
@@ -137,6 +134,8 @@ export const moneyCellType = defineCellType("money", {
   isEmpty: (value) => value === null,
   compare: (a, b) => (a ?? 0) - (b ?? 0),
   align: "end",
+  numeric: true,
+  filter: { operators: ["gt", "lt", "isBetween"], valueInput: "number" },
 });
 
 type Product = { id: string; name: string; price: number | null };
@@ -163,12 +162,14 @@ export function Products({ products }: { products: Product[] }) {
 }
 ```
 
-The `cellTypes` prop merges over the built-ins, so the `text` column keeps working. A key that names a built-in replaces it, and a key set to `null` removes the type. An inline `cellTypes` object is safe: when an entry changes identity, the grid resolves the types again. Define each cell type outside the component, so its identity stays stable. A column whose `type` has no registry entry renders as `text` and drops its edits. The console warns in development.
+The `cellTypes` prop merges over the built-ins, so the `text` column keeps working. An inline `cellTypes` object is safe: when an entry changes identity, the grid resolves the types again. Define each cell type outside the component, so its identity stays stable. A column whose `type` has no registry entry renders as `text`, drops its edits, and warns in development.
 
 The sample keeps these rules:
 
 - It caches the `Intl.NumberFormat` by currency, so scrolling builds no formatter per cell.
+- It declares `filter`, because a custom type gets text operators only.
 - It pins the locale to `"en-US"`. A default locale can differ between server and browser, which causes a hydration mismatch.
+- `Cell` and `Editor` can follow the grid with [`useDataGridSelector`](/docs/types-hooks/store-hooks#createdatagridhooks)`((s) => s.locale)`. `toDisplayText` gets no locale.
 
 ## Result
 
