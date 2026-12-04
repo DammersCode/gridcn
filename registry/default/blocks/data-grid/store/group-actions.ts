@@ -2,13 +2,13 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ExpandedState, PivotSpec } from "../group-types";
 import { selectCell } from "../selection";
 import { flattenGroupTree, groupIdsOfRow, type GroupTree } from "../sort-filter/build-group-view";
-import { computeSearchMatches, computeViewIndex, fullViewOf, viewFilters, viewSorts, viewWindowOf, windowView } from "./compute";
-import { emitAfterWrites, resetDeferredRows, type DataWriteContext } from "./data-write";
+import { computeSearchMatches, fullViewOf, viewWindowOf, windowView } from "./compute";
+import { emitAfterWrites, resetDeferredRows, viewIndexOf, type DataWriteContext } from "./data-write";
 import { groupAnnouncementLabel, nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
 import { EXPANDED, COLLAPSED, badDepthMessage, expandedTest, laidRuleOf, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
 import { groupRowExpandable } from "./group-positions";
 import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-sync";
-import { groupingOf, warnerOf, warnGroupOnce } from "./group-view";
+import { warnerOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
 import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentsHeldOpen, treeRowHasChildren, treeRowOf } from "./feature-slots";
@@ -61,9 +61,8 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
   });
 
   const regroup = (s: DataGridStoreState, groupBy: readonly string[], pivotColumnIds = s.pivotColumnIds): Partial<DataGridStoreState> => {
-    const grouping = groupingOf({ ...s, groupBy, pivotColumnIds });
     const page = s.pageSize === null || s.pageControlled ? s.page : 1;
-    const viewIndex = computeViewIndex(s.data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), s.viewIndex, s.cellTypes, viewWindowOf({ ...s, page }), s.sortLocale, grouping, s.dataWrite);
+    const viewIndex = viewIndexOf({ ...s, groupBy, pivotColumnIds, page });
     resetDeferredRows(dataWrite);
     return { groupBy, pivotColumnIds, page, ...clearStaleRows(dataWrite), ...patchFor(s, viewIndex) };
   };

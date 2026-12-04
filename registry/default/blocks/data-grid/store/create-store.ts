@@ -97,6 +97,7 @@ import {
   emitFromListener,
   resetDeferredRows,
   resolveRefOrWarn,
+  viewIndexOf,
 } from "./data-write";
 import { NO_STALE_ROWS, clearStaleRows } from "./server-stale";
 import { registerInternalActions } from "./internal-actions";
@@ -357,8 +358,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   });
   /** The full view rebuild for a new sort, filter, join, or page in `next`. */
   const rebuildSpecView = (s2: DataGridStoreState, next: Partial<Pick<DataGridStoreState, "sortState" | "filterState" | "filterJoin" | "page" | "pageSize">>, followFrom = s2): Partial<DataGridStoreState> => {
-    const spec = { ...s2, ...next };
-    const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, spec.sortState), viewFilters(s2.filterMode, spec.filterState, spec.filterJoin), s2.viewIndex, s2.cellTypes, viewWindowOf(spec), s2.sortLocale, groupingOf(spec), s2.dataWrite);
+    const viewIndex = viewIndexOf({ ...s2, ...next });
     resetDeferredRows(dataWrite);
     return viewWith(s2, viewIndex, followFrom);
   };

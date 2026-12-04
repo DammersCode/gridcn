@@ -227,6 +227,11 @@ export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[]
     ? incrementalViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), prevFull, pending, s.cellTypes, s.sortLocale, s.dataWrite)
     : null;
   if (incremental) return windowView(sameElements(incremental, prevFull) ? prevFull : incremental, viewWindowOf(s), s.viewIndex);
+  return viewIndexOf(s, data);
+}
+
+/** The view of `data` under the sorts, filters, page, and grouping of `s`. */
+export function viewIndexOf(s: DataGridStoreState, data = s.data): number[] {
   return computeViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), s.viewIndex, s.cellTypes, viewWindowOf(s), s.sortLocale, groupingOf(s), s.dataWrite);
 }
 
@@ -266,7 +271,7 @@ export function movesPivotRows(s: DataGridStoreState, ops: readonly DataOp<unkno
  * `activeCell` (it follows or clears the cursor itself).
  */
 export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> {
-  const viewIndex = computeViewIndex(nextData, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), s.viewIndex, s.cellTypes, viewWindowOf(s), s.sortLocale, groupingOf(s), s.dataWrite);
+  const viewIndex = viewIndexOf(s, nextData);
   const staleRowIds = s.dataWrite.staleRows.size > 0 ? staleStateAfterPrune(s.dataWrite, s.staleRowIds, pruneStaleRows(s.dataWrite, nextData, s.getRowId)) : s.staleRowIds;
   return {
     viewIndex,
