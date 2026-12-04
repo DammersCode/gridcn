@@ -69,25 +69,30 @@ export function normalizePivot(spec: PivotSpec | undefined, warn?: (key: string,
 
 /** The pivot column after a sync, with the echo and equality rules of {@link syncGroupState}. */
 export function syncPivotState(current: readonly string[], prop: PivotSpec | undefined, memory: GroupSyncMemory, warn?: (key: string, message: string) => void): readonly string[] {
-  let next = current;
-  if (prop === undefined) memory.pivotEcho.length = 0;
-  else if (prop !== memory.pivotProp) {
-    const echoed = memory.pivotEcho.indexOf(prop);
-    if (echoed !== -1) memory.pivotEcho.splice(0, echoed + 1);
-    else {
-      memory.pivotEcho.length = 0;
-      const given = normalizePivot(prop, warn);
-      if (!sameGroupBy(given, current)) next = given;
-    }
-  }
+  const next = syncControlled(current, prop, memory.pivotProp, memory.pivotEcho, (given) => normalizePivot(given, warn), sameGroupBy);
   memory.pivotProp = prop;
   return next;
 }
 
-/** Records a value the grid emitted so its echo from the controlled prop changes nothing. */
-export function rememberEmitted<T>(queue: T[], value: T): void {
+/** The value after a sync of the controlled `prop`: its echo (and every older echo) leaves `echoes` and changes nothing, an unchanged prop changes nothing, and a new prop applies when its normalized form differs from `current`. */
+function syncControlled<P, V>(current: V, prop: P | undefined, previous: P | undefined, echoes: P[], normalize: (prop: P) => V, same: (a: V, b: V) => boolean): V {
+  if (prop === undefined) echoes.length = 0;
+  else if (prop !== previous) {
+    const echoed = echoes.indexOf(prop);
+    if (echoed !== -1) echoes.splice(0, echoed + 1);
+    else {
+      echoes.length = 0;
+      const next = normalize(prop);
+      if (!same(next, current)) return next;
+    }
+  }
+  return current;
+}
+
+/** Records a value the grid emitted so its echo from the controlled prop changes nothing; the oldest of more than `cap` values goes. */
+export function rememberEmitted<T>(queue: T[], value: T, cap = MAX_ECHOES): void {
   queue.push(value);
-  if (queue.length > MAX_ECHOES) queue.shift();
+  if (queue.length > cap) queue.shift();
 }
 
 /** The first group columns: the prop, else the seed, normalized. */
@@ -115,34 +120,13 @@ export function syncGroupState(
   warn?: (key: string, message: string) => void,
   onBadDepth?: (depth: unknown) => void,
 ): GroupSyncInputsResult {
-  let groupBy = s.groupBy;
-  let requestedGroupBy = s.requestedGroupBy;
-  if (props.groupBy === undefined) memory.groupByEcho.length = 0;
-  else if (props.groupBy !== memory.groupByProp) {
-    requestedGroupBy = null;
-    const echoed = memory.groupByEcho.indexOf(props.groupBy);
-    if (echoed !== -1) memory.groupByEcho.splice(0, echoed + 1);
-    else {
-      memory.groupByEcho.length = 0;
-      const next = normalizeGroupBy(props.groupBy, columns, warn);
-      if (!sameGroupBy(next, groupBy)) groupBy = next;
-    }
-  }
+  const requestedGroupBy = props.groupBy !== undefined && props.groupBy !== memory.groupByProp ? null : s.requestedGroupBy;
+  let groupBy = syncControlled(s.groupBy, props.groupBy, memory.groupByProp, memory.groupByEcho, (given) => normalizeGroupBy(given, columns, warn), sameGroupBy);
   memory.groupByProp = props.groupBy;
   const kept = normalizeGroupBy(groupBy, columns);
   if (!sameGroupBy(kept, groupBy)) groupBy = kept;
 
-  let expanded = s.expanded;
-  if (props.expanded === undefined) memory.expandedEcho.length = 0;
-  else if (props.expanded !== memory.expandedProp) {
-    const echoed = memory.expandedEcho.indexOf(props.expanded);
-    if (echoed !== -1) memory.expandedEcho.splice(0, echoed + 1);
-    else {
-      memory.expandedEcho.length = 0;
-      const next = normalizeExpanded(props.expanded, onCut, onBadDepth);
-      if (!sameExpanded(next, expanded)) expanded = next;
-    }
-  }
+  const expanded = syncControlled(s.expanded, props.expanded, memory.expandedProp, memory.expandedEcho, (given) => normalizeExpanded(given, onCut, onBadDepth), sameExpanded);
   memory.expandedProp = props.expanded;
   return { groupBy, requestedGroupBy, expanded, groupByControlled: props.groupBy !== undefined, expandedControlled: props.expanded !== undefined };
 }

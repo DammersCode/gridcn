@@ -832,8 +832,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           memory.lastKnownSelection = derived;
           const onSelectionChange = state.onSelectionChange;
           if (!onSelectionChange) return;
-          memory.selectionEchoQueue.push(derived);
-          if (memory.selectionEchoQueue.length > 128) memory.selectionEchoQueue.shift();
+          rememberEmitted(memory.selectionEchoQueue, derived, 128);
           // The press's own change is settled unless the pointer moves on; only the later steps report "drag".
           const press = memory.selectionPress;
           const phase = press?.pressed ? "drag" : "end";
