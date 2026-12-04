@@ -312,6 +312,20 @@ describe("DataGridUrlState excluded columns", () => {
     warn.mockRestore();
   });
 
+  it("keeps a URL filter for a hidden column that stays filterable", () => {
+    const hiddenName = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100, hidden: true }] as const);
+    let latest: { filter: unknown } | undefined;
+    render(
+      <NuqsTestingAdapter searchParams="?filter=name%3Aequals%3AAlice">
+        <DataGridProvider data={rows} columns={hiddenName} getRowId={(r) => r.id}>
+          <DataGridUrlState spec={ALL_SPEC_PARTS} />
+          <StateProbe onState={(s) => (latest = s)} />
+        </DataGridProvider>
+      </NuqsTestingAdapter>,
+    );
+    expect(latest!.filter).toEqual([{ filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" }]);
+  });
+
   it("keeps a URL sort for a def-hidden column the user shows again", async () => {
     let result: UseDataGridUrlStateResult | undefined;
     let actions: ReturnType<typeof useDataGridActions> | undefined;
