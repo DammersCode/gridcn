@@ -861,7 +861,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (marks.touched) requestReshape(ctx, warnDev);
     emitStreamRejections(patches, batch.rejected, options?.source);
     return { applied, skipped: batch.skipped, pending: false };
-};
+  };
 
   const commitChangeCore = (change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void => {
     const s = get();
@@ -962,75 +962,75 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   };
 
   const commitCellEdit = (value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult, untouched = false): void => {
-      const s = get();
-      const editing = s.editing;
-      if (!editing || s.readOnly || s.serverHeld) return;
-      // Resolve by rowId, so a view rebuild the remap missed discards the draft instead of writing another row.
-      const dataRowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId).get(editing.rowId);
-      const anchorStale =
-        dataRowIndex === undefined || dataIndexAt(s, editing.coord.row) !== dataRowIndex ||
-        s.visibleColumns[editing.coord.col]?.id !== editing.columnId;
-      if (anchorStale) {
-        const onEditCell =
-          s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
-        set({ editing: null, editingError: null, ...(onEditCell ? { activeCell: null } : {}) });
-        return;
-      }
-      const maxRow = Math.max(0, s.viewIndex.length - 1);
-      const maxCol = Math.max(0, s.visibleColumns.length - 1);
-      const nextActiveCell = movement
-        ? {
-            col: clampIndex(editing.coord.col + movement.dx, maxCol),
-            row: clampIndex(editing.coord.row + movement.dy, maxRow),
-          }
-        : editing.coord;
+    const s = get();
+    const editing = s.editing;
+    if (!editing || s.readOnly || s.serverHeld) return;
+    // Resolve by rowId, so a view rebuild the remap missed discards the draft instead of writing another row.
+    const dataRowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId).get(editing.rowId);
+    const anchorStale =
+      dataRowIndex === undefined || dataIndexAt(s, editing.coord.row) !== dataRowIndex ||
+      s.visibleColumns[editing.coord.col]?.id !== editing.columnId;
+    if (anchorStale) {
+      const onEditCell =
+        s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
+      set({ editing: null, editingError: null, ...(onEditCell ? { activeCell: null } : {}) });
+      return;
+    }
+    const maxRow = Math.max(0, s.viewIndex.length - 1);
+    const maxCol = Math.max(0, s.visibleColumns.length - 1);
+    const nextActiveCell = movement
+      ? {
+          col: clampIndex(editing.coord.col + movement.dx, maxCol),
+          row: clampIndex(editing.coord.row + movement.dy, maxRow),
+        }
+      : editing.coord;
 
-      const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(s, editing.coord, value, verdict);
-      if ("pending" in result) {
-        void verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(value, movement, settled));
-        return;
-      }
-      // The user clicked away while validation was pending: commit the value but leave the cursor where it is.
-      const stale =
-        s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col);
-      const restoreSelection = stale ? {} : { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
-      if ("error" in result) {
-        set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
-        return;
-      }
-      if ("noop" in result) {
-        endEditSession(editing, () =>
-          set({
-            editing: null,
-            editingError: null,
-            ...restoreSelection,
-            // an `validationMode: "warn"` re-commit of the same value still lands its flag
-            ...(result.warnings ? { cellErrors: mergeCellErrors(s.cellErrors, result.warnings) } : {}),
-          }),
-        );
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
-        return;
-      }
-      ctx.rowIndexCache.rebase(result.data);
-      forgetDeferredRows(ctx);
-      ctx.lastEmittedData = result.data;
-      const cellErrors = applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
-      writeThenEmit(ctx, s, result.data, result.change, () => {
-        endEditSession(editing, () =>
-          set({
-            data: result.data,
-            editing: null,
-            editingError: null,
-            // warn rejections commit AND flag — merged after the auto-clear + validateRow verdict so the freshest signal wins
-            cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
-            ...restoreSelection,
-            ...reconcileAfterWrite(s, result.data, result.change.ops),
-          }),
-        );
-        // Queued inside the write, so a throwing onDataChange cannot drop it.
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
-      });
+    const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(s, editing.coord, value, verdict);
+    if ("pending" in result) {
+      void verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(value, movement, settled));
+      return;
+    }
+    // The user clicked away while validation was pending: commit the value but leave the cursor where it is.
+    const stale =
+      s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col);
+    const restoreSelection = stale ? {} : { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
+    if ("error" in result) {
+      set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
+      emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
+      return;
+    }
+    if ("noop" in result) {
+      endEditSession(editing, () =>
+        set({
+          editing: null,
+          editingError: null,
+          ...restoreSelection,
+          // an `validationMode: "warn"` re-commit of the same value still lands its flag
+          ...(result.warnings ? { cellErrors: mergeCellErrors(s.cellErrors, result.warnings) } : {}),
+        }),
+      );
+      emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+      return;
+    }
+    ctx.rowIndexCache.rebase(result.data);
+    forgetDeferredRows(ctx);
+    ctx.lastEmittedData = result.data;
+    const cellErrors = applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
+    writeThenEmit(ctx, s, result.data, result.change, () => {
+      endEditSession(editing, () =>
+        set({
+          data: result.data,
+          editing: null,
+          editingError: null,
+          // warn rejections commit AND flag — merged after the auto-clear + validateRow verdict so the freshest signal wins
+          cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
+          ...restoreSelection,
+          ...reconcileAfterWrite(s, result.data, result.change.ops),
+        }),
+      );
+      // Queued inside the write, so a throwing onDataChange cannot drop it.
+      emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+    });
   };
 
   return {
