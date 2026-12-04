@@ -25,7 +25,7 @@ async function renderGrid() {
   let api!: StoreApi<DataGridStoreState>;
   await render(
     <div style={{ height: 300 }}>
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultSearchText="needle">
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultSearchText="needle" searchMode="highlight">
         <StoreProbe onReady={(a) => (api = a)} />
         <DataGridRoot className="h-[300px]">
           <DataGridHeader />
