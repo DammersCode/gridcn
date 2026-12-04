@@ -6,7 +6,7 @@ import { offsetSelectionForRows } from "../selection";
 import { viewRowOfDataIndex } from "./row-index";
 import { dataIndexAt } from "./view-rows";
 import { reportCallbackError } from "./write-ack";
-import type { CompactSelectionLike } from "../types";
+import type { CompactSelectionLike, DataOp } from "../types";
 import type { GateRun } from "./gate-signal";
 import type { DataWriteDeps, rebuildRowOpView, writeThenEmit } from "./data-write";
 import type { DataGridStoreState, RowActionName, RowActionResult, RowActionSkipReason } from "./types";
@@ -18,13 +18,39 @@ export type RowInsertDeps = Pick<DataWriteDeps, "ctx" | "remapEditing" | "pruneR
   skippedBy: (action: RowActionName, reason: RowActionSkipReason) => RowActionResult;
   writeThenEmit: typeof writeThenEmit;
   rebuildRowOpView: typeof rebuildRowOpView;
-  keepRows: (remap: Partial<DataGridStoreState>, rows: CompactSelectionLike) => Partial<DataGridStoreState>;
 };
 
+/** `remap` with its selection's row channel replaced by `rows`; the remap holds the pre-write channel. */
+function keepRows(remap: Partial<DataGridStoreState>, rows: CompactSelectionLike): Partial<DataGridStoreState> {
+  const selection = remap.selection;
+  return selection && selection.rows !== rows ? { ...remap, selection: { ...selection, rows } } : remap;
+}
+
 /** The `insertRows` helpers: the data index of a new row, the commit, and the hold while `createRow` resolves. */
-export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView, keepRows }: RowInsertDeps) {
+export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView }: RowInsertDeps) {
   const insertDataIndex = (s: DataGridStoreState, viewRowIndex: number, position: "above" | "below"): number =>
     clampIndex(position === "above" ? (dataIndexAt(s, viewRowIndex) ?? s.data.length) : (dataIndexAt(s, viewRowIndex) ?? s.data.length - 1) + 1, s.data.length);
+  /** Writes a batch of new rows; `shifted` moves the selection and active cell when the rows land at their view index. */
+  const commitRowBatch = (s: DataGridStoreState, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[] }, shifted: () => Pick<DataGridStoreState, "selection" | "activeCell">): void => {
+    ctx.rowIndexCache.invalidate();
+    forgetDeferredRows(ctx);
+    ctx.lastEmittedData = batch.nextData;
+    const view = rebuildRowOpView(s, batch.nextData);
+    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
+    // In a tree a row below an open parent lands after its subtree, so the rows follow by id.
+    const followed = viewReordersRows(s) ? followActiveRow(s, batch.nextData, view.viewIndex!) : null;
+    pruneRowValidationKeys(batch.nextData, s.getRowId);
+    writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
+      set({
+        data: batch.nextData,
+        rowIdentityVersion: s.rowIdentityVersion + 1,
+        cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId),
+        ...(followed ?? shifted()),
+        ...view,
+        ...(followed ? keepRows(editRemap, followed.selection.rows) : editRemap),
+      }),
+    );
+  };
   const commitInsertedRows = (
     s: DataGridStoreState,
     viewRowIndex: number,
@@ -33,37 +59,12 @@ export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidati
     dataRowIndex: number,
     rows: unknown[],
   ): void => {
-    const batch = computeInsertRowsBatch(s, dataRowIndex, rows);
-    ctx.rowIndexCache.invalidate();
-    forgetDeferredRows(ctx);
-    ctx.lastEmittedData = batch.nextData;
-    const view = rebuildRowOpView(s, batch.nextData);
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    // In a tree a row below an open parent lands after its subtree, so the rows follow by id.
-    if (viewReordersRows(s)) {
-      const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
-      pruneRowValidationKeys(batch.nextData, s.getRowId);
-      writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-        set({ data: batch.nextData, rowIdentityVersion: s.rowIdentityVersion + 1, cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId), ...followed, ...view, ...keepRows(editRemap, followed.selection.rows) }),
-      );
-      return;
-    }
     // unsorted and unfiltered, the new rows land at this view index; shift selection/activeCell to follow them.
     const viewInsertAt = position === "above" ? viewRowIndex : viewRowIndex + 1;
-    pruneRowValidationKeys(batch.nextData, s.getRowId);
-    writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-      set({
-        data: batch.nextData,
-        rowIdentityVersion: s.rowIdentityVersion + 1,
-        cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId),
-        selection: offsetSelectionForRows(s.selection, viewInsertAt, count),
-        activeCell: s.activeCell && s.activeCell.row >= viewInsertAt
-          ? { ...s.activeCell, row: s.activeCell.row + count }
-          : s.activeCell,
-        ...view,
-        ...editRemap,
-      }),
-    );
+    commitRowBatch(s, computeInsertRowsBatch(s, dataRowIndex, rows), () => ({
+      selection: offsetSelectionForRows(s.selection, viewInsertAt, count),
+      activeCell: s.activeCell && s.activeCell.row >= viewInsertAt ? { ...s.activeCell, row: s.activeCell.row + count } : s.activeCell,
+    }));
   };
   let createRun: GateRun | null = null;
   const holdInsertedRows = (s: DataGridStoreState, run: GateRun, viewRowIndex: number, position: "above" | "below", rows: unknown[]): void => {
@@ -100,6 +101,7 @@ export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidati
   return {
     insertDataIndex,
     commitInsertedRows,
+    commitRowBatch,
     holdInsertedRows,
     /** The pending `createRow` run, superseded by the next insert. */
     get createRun(): GateRun | null {

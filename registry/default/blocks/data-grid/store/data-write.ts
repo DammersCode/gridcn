@@ -276,12 +276,6 @@ export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unkno
   };
 }
 
-/** `remap` with its selection's row channel replaced by `rows`; the remap holds the pre-write channel. */
-function keepRows(remap: Partial<DataGridStoreState>, rows: CompactSelectionLike): Partial<DataGridStoreState> {
-  const selection = remap.selection;
-  return selection && selection.rows !== rows ? { ...remap, selection: { ...selection, rows } } : remap;
-}
-
 /** The rows `ops` inserts or updates, as the `update` entries that `validateRow` runs for. */
 function rowsToValidate(ops: readonly DataOp<unknown>[]): DataOp<unknown>[] {
   const rows: DataOp<unknown>[] = [];
@@ -587,47 +581,24 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     return OK;
   };
 
-  const inserts = createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView, keepRows });
-  const { insertDataIndex, commitInsertedRows, holdInsertedRows } = inserts;
+  const inserts = createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView });
+  const { insertDataIndex, commitInsertedRows, commitRowBatch, holdInsertedRows } = inserts;
   const finishDuplicate = (s: DataGridStoreState, dataRowIndexes: readonly number[], copies: ReadonlyMap<number, unknown>): void => {
     const batch = computeDuplicateBatch(s, dataRowIndexes, copies);
     if (!batch) return;
-    ctx.rowIndexCache.invalidate();
-    forgetDeferredRows(ctx);
-    ctx.lastEmittedData = batch.nextData;
-    const view = rebuildRowOpView(s, batch.nextData);
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    if (viewReordersRows(s)) {
-      const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
-      pruneRowValidationKeys(batch.nextData, s.getRowId);
-      writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-        set({ data: batch.nextData, rowIdentityVersion: s.rowIdentityVersion + 1, cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId), ...followed, ...view, ...keepRows(editRemap, followed.selection.rows) }),
-      );
-      return;
-    }
-    // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
-    // A source outside the view (filtered out, another page) shifts no view row.
-    const copied = dataRowIndexes.filter((dataRow) => copies.get(dataRow) !== undefined).map((dataRow) => viewRowOfDataIndex(s.viewIndex, dataRow)).filter((viewRow) => viewRow >= 0);
-    const uniqueAscendingViewRows = Array.from(new Set(copied)).sort((a, b) => a - b);
-    let selection = s.selection;
-    let activeCell = s.activeCell;
-    uniqueAscendingViewRows.forEach((viewRow, i) => {
-      const insertAt = viewRow + 1 + i;
-      selection = offsetSelectionForRows(selection, insertAt, 1);
-      if (activeCell && activeCell.row >= insertAt) activeCell = { ...activeCell, row: activeCell.row + 1 };
+    commitRowBatch(s, batch, () => {
+      // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
+      // A source outside the view (filtered out, another page) shifts no view row.
+      const copied = dataRowIndexes.filter((dataRow) => copies.get(dataRow) !== undefined).map((dataRow) => viewRowOfDataIndex(s.viewIndex, dataRow)).filter((viewRow) => viewRow >= 0);
+      let selection = s.selection;
+      let activeCell = s.activeCell;
+      Array.from(new Set(copied)).sort((a, b) => a - b).forEach((viewRow, i) => {
+        const insertAt = viewRow + 1 + i;
+        selection = offsetSelectionForRows(selection, insertAt, 1);
+        if (activeCell && activeCell.row >= insertAt) activeCell = { ...activeCell, row: activeCell.row + 1 };
+      });
+      return { selection, activeCell };
     });
-    pruneRowValidationKeys(batch.nextData, s.getRowId);
-    writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-      set({
-        data: batch.nextData,
-        rowIdentityVersion: s.rowIdentityVersion + 1,
-        cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId),
-        selection,
-        activeCell,
-        ...view,
-        ...editRemap,
-      }),
-    );
   };
   let duplicateRun: GateRun | null = null;
   const holdDuplicateCopies = (s: DataGridStoreState, run: GateRun, copies: ReadonlyMap<number, unknown>): void => {
