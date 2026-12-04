@@ -161,7 +161,7 @@ export const POST = (req: Request) =>
   handleGridRequest(req, salesQuery.aggregates);
 ```
 
-The values route passes `salesQuery.filterValues` the same way. A totals body with `filters` outside `spec` answers `invalid-request`.
+The values route passes `salesQuery.filterValues` the same way. A totals body with `filters` and no `spec` answers `invalid-request`.
 
 ### Custom operators [#custom-operators]
 
