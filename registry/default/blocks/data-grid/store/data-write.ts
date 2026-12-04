@@ -272,7 +272,7 @@ export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unkno
     viewIndex,
     viewStale: staleRowIds.size > 0,
     ...(staleRowIds === s.staleRowIds ? {} : { staleRowIds }),
-    ...computeSearchMatches(nextData, s.columns, viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+    ...computeSearchMatches(s, { data: nextData, viewIndex }),
   };
 }
 
@@ -383,7 +383,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       staleRowIds: stale.staleRowIds,
       viewStale: stale.staleRowIds.size > 0,
       ...followView(s, viewIndex, s.visibleColumns),
-      ...computeSearchMatches(s.data, s.columns, viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+      ...computeSearchMatches(s, { viewIndex }),
     });
   };
 
@@ -728,7 +728,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         lastHighlightedRow: s.lastHighlightedRow === null ? null : follow(s.lastHighlightedRow),
         rowMoveAnnouncement: announcement,
         liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowMove", movedCount),
-        ...computeSearchMatches(nextData, s.columns, s.viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+        ...computeSearchMatches(s, { data: nextData }),
         ...editRemap,
       }),
     );
@@ -851,7 +851,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         viewStale: s.staleRowIds.size > 0,
         ...stale,
         ...followView(s, viewIndex, s.visibleColumns, nextData, s.getRowId, true),
-        ...computeSearchMatches(nextData, s.columns, viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+        ...computeSearchMatches(s, { data: nextData, viewIndex }),
       }),
     );
     if (marks.touched) requestReshape(ctx, warnDev);

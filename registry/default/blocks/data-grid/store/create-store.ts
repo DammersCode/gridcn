@@ -219,7 +219,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       ...derived,
       activeCell,
       selection,
-      ...(next.searchText.trim() === "" ? {} : computeSearchMatches(next.data, next.columns, next.viewIndex, visibleColumns, next.searchText, next.cellTypes, next.searchOptions, next.locale, next.getRowId, next.dataWrite)),
+      ...(next.searchText.trim() === "" ? {} : computeSearchMatches(next, { visibleColumns })),
     };
   };
   const normalizeColumnLayout = (columns: readonly AnyColumnDef[], parts: ColumnLayoutParts, hidden: string[]) => normalizeColumnLayoutBase(columns, parts, hidden, memory.groupModel, warnStoreOnce);
@@ -353,7 +353,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     viewIndex,
     ...clearStaleRows(dataWrite),
     ...followView(followFrom, viewIndex, s2.visibleColumns),
-    ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
+    ...computeSearchMatches(s2, { viewIndex }),
   });
   /** The full view rebuild for a new sort, filter, join, or page in `next`. */
   const rebuildSpecView = (s2: DataGridStoreState, next: Partial<Pick<DataGridStoreState, "sortState" | "filterState" | "filterJoin" | "page" | "pageSize">>, followFrom = s2): Partial<DataGridStoreState> => {
@@ -581,7 +581,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
               // A columns-moving commit re-runs the cursor/selection remap and the search-match
               // row map.
               ...followView(s, s.viewIndex, nextVisibleColumns),
-              ...computeSearchMatches(s.data, normalized.columns, s.viewIndex, nextVisibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+              ...computeSearchMatches(s, { columns: normalized.columns, visibleColumns: nextVisibleColumns }),
             }
           : {}),
       });
@@ -947,7 +947,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     onPageChange: init.onPageChange,
     onPageSizeChange: init.onPageSizeChange,
     searchControlled: init.searchText !== undefined,
-    ...computeSearchMatches(initData, effectiveLayout.columns, initViewIndex, visibleColumns, initSearchText, initCellTypes, initSearchOptions, initLocale, init.getRowId, dataWrite),
+    ...computeSearchMatches({ data: initData, columns: effectiveLayout.columns, viewIndex: initViewIndex, visibleColumns, searchText: initSearchText, cellTypes: initCellTypes, searchOptions: initSearchOptions, locale: initLocale, getRowId: init.getRowId, dataWrite }),
     viewIndex: initViewIndex,
     ...rowHeights.initialState({ viewIndex: initViewIndex, data: initData, getRowId: init.getRowId, dataWrite }),
     rowIdentityVersion: 0,
@@ -1321,7 +1321,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             searchText: nextText,
             searchOptions,
             ...(nextText !== s2.searchText && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
-            ...computeSearchMatches(s2.data, s2.columns, s2.viewIndex, s2.visibleColumns, nextText, s2.cellTypes, searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
+            ...computeSearchMatches(s2, { searchText: nextText, searchOptions }),
             ...(s2.allMatching && nextText !== s2.searchText ? endAllMatching(s2.selection) : {}),
             ...(nextText !== s2.searchText && freezeForSpec(s2) !== s2 ? { treeChecks: freezeForSpec(s2).treeChecks } : {}),
           }));

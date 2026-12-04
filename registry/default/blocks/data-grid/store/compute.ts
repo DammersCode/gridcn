@@ -558,22 +558,16 @@ export function buildSearchMatchRows(matches: readonly SearchMatch[], visibleCol
 }
 
 /** Recomputes `searchMatches`/`searchMatchSet`/`searchMatchRows`/`searchMatchesCapped` for the given `searchText` against the current view; empty state when `searchText` is blank. */
-export function computeSearchMatches(
-  data: readonly unknown[],
-  columns: readonly AnyColumnDef[],
-  viewIndex: number[],
-  visibleColumns: readonly AnyColumnDef[],
-  searchText: string,
-  cellTypes: Record<string, CellType> | undefined,
-  searchOptions: Resolved<SearchOptions>,
-  locale: string,
-  getRowId: (row: unknown, index: number) => string,
-  errorScope?: object,
-): Pick<DataGridStoreState, "searchMatches" | "searchMatchSet" | "searchMatchRows" | "searchMatchesCapped"> {
-  if (searchText.trim() === "") {
+/** What a search reads; `dataWrite` scopes the once-per-grid reports of a throwing column function. */
+export type SearchSource = Pick<DataGridStoreState, "data" | "columns" | "viewIndex" | "visibleColumns" | "searchText" | "cellTypes" | "searchOptions" | "locale" | "getRowId"> & { dataWrite?: object | undefined };
+
+/** The search matches of `base` with the fields of `next` in place of its own. */
+export function computeSearchMatches(base: SearchSource, next?: Partial<SearchSource>): Pick<DataGridStoreState, "searchMatches" | "searchMatchSet" | "searchMatchRows" | "searchMatchesCapped"> {
+  if ((next?.searchText ?? base.searchText).trim() === "") {
     return { searchMatches: [], searchMatchSet: EMPTY_SEARCH_MATCH_SET, searchMatchRows: EMPTY_SEARCH_MATCH_ROWS, searchMatchesCapped: false };
   }
-  const dataAccessor = textAccessorFor(columns, data, cellTypes, errorScope);
+  const { data, columns, viewIndex, visibleColumns, searchText, cellTypes, searchOptions, locale, getRowId, dataWrite } = next ? { ...base, ...next } : base;
+  const dataAccessor = textAccessorFor(columns, data, cellTypes, dataWrite);
   // A paged grid searches its whole view: `searchMatches` rows are full-view rows, and the highlight lookups below are page rows.
   const searched = fullViewOf(viewIndex);
   const pageStart = pageStartOf(viewIndex);

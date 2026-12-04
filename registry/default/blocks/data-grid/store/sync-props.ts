@@ -680,7 +680,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           // A layout-only apply moves visible columns, so the search-match row map re-runs with it.
           ...(unchanged && layoutApply === null
             ? { searchMatches: s.searchMatches, searchMatchSet: s.searchMatchSet, searchMatchRows: s.searchMatchRows, searchMatchesCapped: s.searchMatchesCapped }
-            : computeSearchMatches(nextData, finalColumns, nextViewIndex, finalVisibleColumns, nextSearchText, nextCellTypes, s.searchOptions, nextLocale, nextGetRowId, s.dataWrite)),
+            : computeSearchMatches(s, { data: nextData, columns: finalColumns, viewIndex: nextViewIndex, visibleColumns: finalVisibleColumns, searchText: nextSearchText, cellTypes: nextCellTypes, locale: nextLocale, getRowId: nextGetRowId })),
           ...(s.allMatching && specChanged
             ? endAllMatching(followed.selection ?? s.selection)
             : {}),

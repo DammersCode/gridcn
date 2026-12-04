@@ -75,7 +75,7 @@ describe("search hits after updateCells", () => {
     expect(frames).toHaveLength(1);
     flushFrames();
     const state = s();
-    expect(state.searchMatches).toEqual(computeSearchMatches(state.data, state.columns, state.viewIndex, state.visibleColumns, state.searchText, state.cellTypes, state.searchOptions, state.locale, state.getRowId).searchMatches);
+    expect(state.searchMatches).toEqual(computeSearchMatches(state).searchMatches);
   });
 
   it("keeps the identity of the hits when a write changes none", () => {
@@ -152,7 +152,7 @@ describe("search hits after a write equal a full scan", () => {
           else s().actions.reconcileView();
           flushFrames();
           const state = s();
-          const full = computeSearchMatches(state.data, state.columns, state.viewIndex, state.visibleColumns, state.searchText, state.cellTypes, state.searchOptions, state.locale, state.getRowId);
+          const full = computeSearchMatches(state);
           const { searchMatches, searchMatchSet, searchMatchRows, searchMatchesCapped } = state;
           expect({ seed, step, searchMatches, searchMatchSet, searchMatchRows, searchMatchesCapped }).toEqual({ seed, step, ...full });
         }
