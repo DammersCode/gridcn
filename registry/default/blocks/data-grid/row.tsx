@@ -2,7 +2,8 @@
 
 import { memo, useState, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { cn } from "@/lib/utils";
-import { useDataGridIsRowChannelSelected, useDataGridRow, useDataGridRowCellState, useDataGridStore, useDataGridStoreApi } from "./store";
+import { useShallow } from "zustand/react/shallow";
+import { useDataGridIsRowChannelSelected, useDataGridRowCellState, useDataGridStore, useDataGridStoreApi } from "./store";
 import { dataIndexAt } from "./store/view-rows";
 import { isRowChanged } from "./store/changed-rows";
 import { GRID_ATTR } from "./data-attributes";
@@ -90,9 +91,13 @@ export const DataGridRow = memo(function DataGridRow({
   detail,
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
-  const row = useDataGridRow(viewRowIndex);
-  // read only with a row class hook, so a grid without one never re-renders a row for a data index shift
-  const dataRowIndex = useDataGridStore((s) => (getRowClassName === undefined ? -1 : (dataIndexAt(s, viewRowIndex) ?? -1)));
+  // One subscription for the row and its data index; the index counts only with a row class hook, so a grid without one never re-renders a row for an index shift.
+  const { row, dataRowIndex } = useDataGridStore(
+    useShallow((s) => {
+      const index = dataIndexAt(s, viewRowIndex);
+      return { row: index === undefined ? undefined : s.data[index], dataRowIndex: getRowClassName === undefined ? -1 : (index ?? -1) };
+    }),
+  );
   // context only, no store subscription: the mark changes with the row object, which already re-renders the row
   const storeApi = useDataGridStoreApi();
   // Mount-time data part of a shared detail track, so the server HTML has it; body.tsx rewrites it imperatively.
