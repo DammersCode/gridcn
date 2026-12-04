@@ -40,6 +40,13 @@ describe("clipboard caps follow maxWriteCells", () => {
     expect(store.getState().liveAnnouncement?.kind).toBe("clipboardTruncated");
   });
 
+  it("announces tooManyCells when pasted plain text is over its character ceiling", () => {
+    const store = grid(2, 1);
+    expect(pasteText(store.getState(), store.getState().actions, "x".repeat(1024 * 1024 + 1), undefined, store)).toBe(false);
+    expect((store.getState().data as Row[]).map((r) => r.v)).toEqual(["v0", "v1"]);
+    expect(store.getState().liveAnnouncement?.kind).toBe("tooManyCells");
+  });
+
   it("pastes a block larger than the default cap when maxWriteCells is Infinity", () => {
     const store = grid(1, Infinity);
     const text = Array.from({ length: 250_000 }, (_, i) => `p${i}`).join("\n");

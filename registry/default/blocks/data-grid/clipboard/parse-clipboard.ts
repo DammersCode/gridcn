@@ -201,6 +201,11 @@ const MIN_TEXT_CHARS = 1024 * 1024;
 const MAX_HTML_CHARS = 16_000_000;
 const MAX_TEXT_CHARS = 51_200_000;
 
+/** Whether plain text is too long to paste into `maxCells` cells; such a text yields no cells. */
+export function clipboardTextTooLarge(text: string, maxCells: number): boolean {
+  return text.length > Math.min(Math.max(maxCells * TEXT_CHARS_PER_CELL, MIN_TEXT_CHARS), MAX_TEXT_CHARS);
+}
+
 /**
  * Produces a 2D string grid from clipboard data, preferring the HTML table representation
  * and falling back to TSV plain text. With `maxCells`, an HTML payload too large for that many cells
@@ -212,7 +217,7 @@ export function parseClipboard(data: { html?: string | undefined; text?: string 
     if (fromHtml && fromHtml.length > 0) return fromHtml;
   }
   if (data.text !== undefined) {
-    if (maxCells !== undefined && data.text.length > Math.min(Math.max(maxCells * TEXT_CHARS_PER_CELL, MIN_TEXT_CHARS), MAX_TEXT_CHARS)) return [];
+    if (maxCells !== undefined && clipboardTextTooLarge(data.text, maxCells)) return [];
     return parseClipboardText(data.text, maxCells);
   }
   return [];

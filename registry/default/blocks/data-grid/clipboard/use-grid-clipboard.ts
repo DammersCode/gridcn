@@ -8,7 +8,8 @@ import { gridAttrSelector } from "../data-attributes";
 import { isOwnEvent } from "../interaction/event-ownership";
 import { closestGridRoot } from "../interaction/closest-grid-root";
 import { serializeCells } from "./serialize-cells";
-import { parseClipboard } from "./parse-clipboard";
+import { clipboardTextTooLarge, parseClipboard } from "./parse-clipboard";
+import { nextAnnouncement } from "../store/announcements";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
@@ -52,6 +53,13 @@ function writeClipboardEvent(event: ClipboardEvent, cells: string[][], sanitizeF
 }
 
 type PasteStore = { getState: () => DataGridStoreState; setState?: StoreApi<DataGridStoreState>["setState"] | undefined };
+
+/** A plain-text paste over its character ceiling writes nothing; the live region reads `labels.grid.tooManyCells`. */
+function refuseOversizedText(storeApi: PasteStore | undefined, text: string | undefined, cap: number): boolean {
+  if (text === undefined || !clipboardTextTooLarge(text, cap)) return false;
+  storeApi?.setState?.((now) => ({ liveAnnouncement: nextAnnouncement(now.liveAnnouncement, "tooManyCells", 0) }));
+  return true;
+}
 
 function warnPasteTruncated(kept: number, rows: number, max: number): void {
   if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
@@ -441,7 +449,9 @@ export function pasteText(
   storeApi?: PasteStore,
 ): boolean {
   if (s.editing || s.readOnly) return false;
-  return applyParsedPaste(s, actions, parseClipboard({ text }, cellCap(s)), guard, storeApi);
+  const cells = parseClipboard({ text }, cellCap(s));
+  if (cells.length === 0 && resolvePasteTarget(s)) refuseOversizedText(storeApi, text, cellCap(s));
+  return applyParsedPaste(s, actions, cells, guard, storeApi);
 }
 
 /** The element a clipboard event starts on, read through shadow roots. */
@@ -535,7 +545,10 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
       const html = event.clipboardData?.getData("text/html");
       const text = event.clipboardData?.getData("text/plain");
       const parsed = parseClipboard({ html: html || undefined, text }, cellCap(s));
-      if (parsed.length === 0) return;
+      if (parsed.length === 0) {
+        if (refuseOversizedText(storeApi, text, cellCap(s))) event.preventDefault();
+        return;
+      }
       event.preventDefault();
       applyParsedPaste(s, actions, parsed, guard, storeApi);
     },
