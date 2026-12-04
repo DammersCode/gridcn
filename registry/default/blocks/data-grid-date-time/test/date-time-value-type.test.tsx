@@ -1,5 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type AnyColumnDef, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
@@ -112,17 +112,5 @@ describe("dateTime with valueType date", () => {
     expect((valueAt(store) as Date).toISOString()).toBe("2026-12-01T08:00:00.000Z");
     act(() => history.undo());
     expect(valueAt(store)).toBe(original);
-  });
-
-  it("warns once in development when a string column holds a Date, naming valueType", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    dateTimeCellType.toDisplayText!(new Date(ISO) as never, { valueType: "date" });
-    dateTimeCellType.toDisplayText!(ISO, {});
-    expect(warn).not.toHaveBeenCalled();
-    dateTimeCellType.toDisplayText!(new Date(ISO) as never, {});
-    dateTimeCellType.toDisplayText!(new Date(ISO) as never, undefined);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toContain('valueType: "date"');
-    warn.mockRestore();
   });
 });

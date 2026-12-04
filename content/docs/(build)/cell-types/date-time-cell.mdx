@@ -43,7 +43,7 @@ export function Meetings({ meetings }: { meetings: Meeting[] }) {
 
 ## The stored value [#stored-value]
 
-A cell holds the text of `Date.prototype.toISOString()`, such as `2026-11-27T13:30:00.000Z`, or `null`. The years 0000 to 9999 are valid. Every write of the grid stores this canonical form, so a plain text compare, such as one in your own code, orders the instants. Store the canonical form in your data too. The grid shows, filters, and sorts other ISO text with an offset, or without milliseconds, by its instant. With `valueType: "date"`, every write stores a `Date` instead. A `Date` in a column without that option shows as its instant and logs one development warning.
+A cell holds the text of `Date.prototype.toISOString()`, such as `2026-11-27T13:30:00.000Z`, or `null`. The years 0000 to 9999 are valid. Every write of the grid stores this canonical form, so a plain text compare, such as one in your own code, orders the instants. Store the canonical form in your data too. The grid shows, filters, and sorts other ISO text with an offset, or without milliseconds, by its instant. With `valueType: "date"`, every write stores a `Date` instead. A `Date` in a column without that option shows as its instant and logs one development warning per grid.
 
 ## Wall time and time zones [#wall-time]
 

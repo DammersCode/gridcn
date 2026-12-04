@@ -1,9 +1,10 @@
 "use client";
 
 import { CellSpan, type BuiltInFilterOperator, type CellRenderProps, type CellType } from "@/registry/default/blocks/data-grid/data-grid";
+import { useOptionalDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DateTimeEditor } from "./date-time-editor";
 import { dayOf, filterTest, isBlank } from "./date-time-filter";
-import { cachedFormatter, displayDateTime, instantMsOf, parseDateTime, storedText, wallText, zoneOf, type DateTimeOptions } from "./date-time-model";
+import { cachedFormatter, displayDateTime, instantMsOf, parseDateTime, storedText, wallText, warnDateInStringColumn, zoneOf, type DateTimeOptions } from "./date-time-model";
 import { utcDayMs } from "./zoned-time";
 
 const DAY_LABEL_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
@@ -24,6 +25,8 @@ function dayLabel(day: string, locale: string): string {
 }
 
 function DateTimeCell({ value, options }: CellRenderProps<unknown, string | Date | null, DateTimeOptions>) {
+  const grid = useOptionalDataGridStoreApi();
+  if (process.env.NODE_ENV !== "production" && grid) warnDateInStringColumn(value, options, grid);
   return <CellSpan text={displayDateTime(value, options)} />;
 }
 
