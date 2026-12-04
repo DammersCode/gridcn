@@ -61,11 +61,8 @@ export function useCheckedRowIds(store: StoreApi<DataGridStoreState>, checkedRow
       warnDev("checkedRowIds and selection both set the checked rows, so the one that changed last wins. Pass the checked rows in one of them.");
     }
     applyingProp.current = true;
-    try {
-      store.getState().actions.setCheckedRowIds(checkedRowIds);
-    } finally {
-      applyingProp.current = false;
-    }
+    store.getState().actions.setCheckedRowIds(checkedRowIds);
+    applyingProp.current = false;
   }, [store, checkedRowIds, selectionControlled, owned]);
   useLayoutEffect(() => {
     if (!owned) return;
