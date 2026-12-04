@@ -297,7 +297,7 @@ export default function DevPage(): ReactNode {
   const [colCount, setColCount] = useState<number>(8);
   const [rowMarkers, setRowMarkers] = useState<RowMarkersMode>("none");
   const [density, setDensity] = useState<DensityMode>("default");
-  const [headerClickBehavior, setHeaderClickBehavior] = useState<HeaderClickBehavior>("select");
+  const [headerClickBehavior, setHeaderClickBehavior] = useState<HeaderClickBehavior>("sort");
   const keybindings = useDataGridKeybindings();
   const [germanLabels, setGermanLabels] = useState(false);
   const [loading, setLoading] = useState(false);

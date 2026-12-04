@@ -452,8 +452,8 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
   });
 });
 
-describe("aria-sort under the default headerClickBehavior", () => {
-  it("reports aria-sort on a sorted column even though the default click behavior is select, not sort", () => {
+describe("aria-sort on sortable headers", () => {
+  it("reports aria-sort on a sorted column", () => {
     render(
       <DataGrid
         data={makeRows(5)}

@@ -240,9 +240,10 @@ describe("the effective checkedRowsLifetime", () => {
 });
 
 describe("the headerClickBehavior default", () => {
-  it("sorts with totalRowCount and selects without", () => {
+  it("sorts in every mode", () => {
     expect(mount({ totalRowCount: 5 }).state().headerClickBehavior).toBe("sort");
-    expect(mount({}).state().headerClickBehavior).toBe("select");
+    expect(mount({}).state().headerClickBehavior).toBe("sort");
+    expect(mount({ headerClickBehavior: "select" }).state().headerClickBehavior).toBe("select");
     expect(mount({ totalRowCount: 5, headerClickBehavior: "select" }).state().headerClickBehavior).toBe("select");
   });
 });

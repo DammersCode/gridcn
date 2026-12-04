@@ -48,7 +48,6 @@ export function PeopleGrid() {
     <DataGridProvider
       {...grid}
       columns={columns}
-      headerClickBehavior="sort"
     >
       <DataGridToolbar>
         <DataGridSearch />
@@ -73,7 +72,7 @@ export function PeopleGrid() {
 
 With focus in the grid or its toolbar, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>F</kbd> focuses the search box and leaves the browser find bar closed.
 
-Without `totalRowCount`, `headerClickBehavior` defaults to `"select"`, which selects the column on a header click. Set `sortable: false` on a column to keep a header click from sorting it.
+Set `headerClickBehavior="select"` to select the column on a header click instead. Set `sortable: false` on a column to keep a header click from sorting it.
 
 Next: [Style the grid](/docs/learning-path/style-grid).
 

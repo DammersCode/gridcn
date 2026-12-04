@@ -110,7 +110,6 @@ function OrdersGrid() {
         onFilterChange={onFilterChange}
         searchText={searchText}
         onSearchTextChange={onSearchTextChange}
-        headerClickBehavior="sort"
       />
       <DataGridPaginationBar {...pager} />
     </>

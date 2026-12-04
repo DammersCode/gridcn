@@ -247,7 +247,6 @@ export default function DataGridEventsDemo(): ReactNode {
             onCellContextMenu={onCellContextMenu}
             onCellClick={onCellClick}
             onRenderedRowsChange={onRenderedRowsChange}
-            headerClickBehavior="sort"
             plugins={plugins}
           >
             <DataGridToolbar>

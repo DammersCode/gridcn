@@ -102,7 +102,6 @@ export default function DataGridStreamingDemo(): ReactNode {
         defaultData={initialRows()}
         columns={columns}
         getRowId={getRowId}
-        headerClickBehavior="sort"
       >
         <TickerFeed running={running} autoSort={autoSort} />
         <ReSortBar autoSort={autoSort} />

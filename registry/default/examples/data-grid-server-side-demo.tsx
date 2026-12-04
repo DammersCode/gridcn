@@ -129,7 +129,6 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          headerClickBehavior="sort"
         >
           <DataGridToolbar>
             <DataGridSearch />
@@ -168,7 +167,6 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          headerClickBehavior="sort"
         >
           <DataGridToolbar>
             <DataGridSearch />

@@ -514,7 +514,7 @@ function ToggleLabel({ disabled, children }: { disabled?: boolean; children: Rea
 export default function DataGridPlaygroundDemo(): ReactNode {
   const [mode, setMode] = useState<RowSupplyMode>("virtualized");
   const [rowMarkers, setRowMarkers] = useState<RowMarkersMode>("none");
-  const [headerClickBehavior, setHeaderClickBehaviorState] = useState<HeaderClickBehavior>("select");
+  const [headerClickBehavior, setHeaderClickBehaviorState] = useState<HeaderClickBehavior>("sort");
   const [density, setDensity] = useState<DensityMode>("default");
   const [rtl, setRtl] = useState(false);
   const [validation, setValidation] = useState(false);

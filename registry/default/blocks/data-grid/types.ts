@@ -484,9 +484,9 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
 export type DensityMode = "compact" | "default" | "comfortable";
 
 /**
- * How a plain header click behaves. `'select'` (default) selects the whole
- * column, matching the marker/row-selection model. `'sort'` cycles asc->desc->none on the
- * clicked column instead (shift+click adds it to a multi-sort); `'none'` disables both.
+ * How a plain header click behaves. `'sort'` (default) cycles asc->desc->none on the clicked
+ * column (shift+click adds it to a multi-sort). `'select'` selects the whole column instead, as
+ * Ctrl+Space and the header menu do in every mode. `'none'` does neither.
  */
 export type HeaderClickBehavior = "select" | "sort" | "none";
 

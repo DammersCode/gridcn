@@ -51,7 +51,7 @@ export default function DataGridServerTreeDemo(): ReactNode {
         Last request: <code>{lastParent === undefined ? "none yet" : `tree: { parentId: ${JSON.stringify(lastParent)} }`}</code>
       </p>
       <div className="flex h-[360px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider {...server.providerProps} tree={treeData} columns={columns} headerClickBehavior="sort" readOnly>
+        <DataGridProvider {...server.providerProps} tree={treeData} columns={columns} readOnly>
           <DataGridRoot aria-label="Project files on the server" className="min-h-0 flex-1 rounded-[inherit] border-none" {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />

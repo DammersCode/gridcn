@@ -250,7 +250,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * from the loaded rows.
    */
   fetchFilterValues?: FetchFilterValues | undefined;
-  /** Whole-column selection channel gestures (header click); default true. */
+  /** Whole-column selection channel gestures (a header click in `headerClickBehavior="select"` mode, Ctrl+Space, the header menu); default true. */
   enableColumnSelection?: boolean | undefined;
   /** Multi-cell rectangular range gestures (shift-click/drag, shift+arrow); false collapses to single-cell active only. Default true. */
   enableRangeSelection?: boolean | undefined;
@@ -262,7 +262,7 @@ export type DataGridSyncProps<TData = unknown> = {
   enableColumnReorder?: boolean | undefined;
   /** Enables pin/unpin actions grid-wide; default true. `false` also makes `setColumnPin` do nothing. Per-column `pinnable: false` still wins. */
   enableColumnPinning?: boolean | undefined;
-  /** How a plain header click behaves; default 'sort' with `totalRowCount`, else 'select'. See {@link HeaderClickBehavior}. */
+  /** How a plain header click behaves; default 'sort'. See {@link HeaderClickBehavior}. */
   headerClickBehavior?: HeaderClickBehavior | undefined;
   /** Partial i18n override, deep-merged over {@link DEFAULT_LABELS}; see {@link useDataGridLabels}. */
   labels?: DeepPartialLabels | undefined;

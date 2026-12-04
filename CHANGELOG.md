@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- **Breaking:** a plain header click sorts the column in every grid. In 2.1 it selected the column unless `totalRowCount` was set. A header drag and a group header click no longer select columns either. Ctrl+Space and the header menu still select a column. Set `headerClickBehavior="select"` for the old behavior. <!-- row: header-click-sorts -->
 - Changed the default texts of `labels.contextMenu.pasteBlocked` and `clipboardFailed` to sentences with a period, such as "Clipboard access failed. Use Ctrl+C or Ctrl+X."
 - **Breaking:** renamed the CSS variable `--data-grid-fallback-height` to `--grid-fallback-height`. It sets the height limit of a grid without a bounded height. Rename it in your CSS. <!-- row: grid-fallback-height -->
 - Listed in the style contract every structural data attribute, the internal ones, and the CSS rules that a Content Security Policy without inline styles blocks.

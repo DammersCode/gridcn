@@ -6,7 +6,7 @@ type: feature
 aliases: ["sort list", "multi sort", "multi-column sort", "sort by column", "sort by default"]
 ---
 
-Users order rows by one column or by several. Every grid sorts its `data` by `sortState`. With `headerClickBehavior="sort"`, a header click sets that state. The `data-grid-sort-list` add-on adds a toolbar button with a popover that adds, removes, and reorders sorts without the headers.
+Users order rows by one column or by several. Every grid sorts its `data` by `sortState`. A header click sets that state. The `data-grid-sort-list` add-on adds a toolbar button with a popover that adds, removes, and reorders sorts without the headers.
 
 <ComponentPreview name="data-grid-sort-list-demo" />
 
@@ -45,7 +45,6 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
     <DataGridProvider
       defaultData={rows}
       columns={columns}
-      headerClickBehavior="sort"
       defaultSortState={[{ columnId: "age", direction: "desc" }]}
     >
       <DataGridToolbar>
@@ -62,7 +61,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## Sort from the headers [#sorting]
 
-By default, a header click selects the column (`headerClickBehavior="select"`). With `totalRowCount`, the default is `"sort"`. With `"sort"`, a plain click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place. <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> (`addSort`) does the same from the keyboard for the active column.
+By default, a plain header click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place. <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> (`addSort`) does the same from the keyboard for the active column.
 
 A header shows a sort arrow on every sorted column, whatever `headerClickBehavior` says. A sort from the sort list, the URL, or code shows the arrow too.
 
