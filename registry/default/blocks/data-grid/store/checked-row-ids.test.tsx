@@ -59,4 +59,11 @@ describe("checkedRowIds", () => {
     grid.rerender({ checkedRowIds: ["c", "a"], onCheckedRowIdsChange });
     expect(onCheckedRowIdsChange.mock.calls.length).toBe(calls);
   });
+
+  it("resolves ids against the data of the same render", () => {
+    const more = [...rows, { id: "z", name: "Zed" }];
+    const grid = mount({ defaultData: undefined, data: rows, checkedRowsLifetime: "until-cleared", checkedRowIds: ["a"] });
+    grid.rerender({ defaultData: undefined, data: more, checkedRowsLifetime: "until-cleared", checkedRowIds: ["z"] });
+    expect(checkedIds(grid.state())).toEqual(["z"]);
+  });
 });

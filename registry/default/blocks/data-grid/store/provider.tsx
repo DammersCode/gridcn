@@ -236,7 +236,6 @@ function useGridStoreCore<TData>(
     if (externalStore) return;
     return getInternalActions(store)._subscribeSelection();
   }, [store, externalStore]);
-  useCheckedRowIds(store, props.checkedRowIds, props.selection !== undefined, !externalStore);
   useEffect(() => {
     if (externalStore) return;
     return subscribeActiveCellChange(store);
@@ -287,6 +286,8 @@ function useGridStoreCore<TData>(
     getInternalActions(store)._syncProps(internalInit);
     checkUnresolvableColumnTypes(internalInit.columns, store.getState().cellTypes, warnedColumnTypes.current);
   });
+  // After the recompute effect, so controlled ids resolve against the data of the same render.
+  useCheckedRowIds(store, props.checkedRowIds, props.selection !== undefined, !externalStore);
 
   return { store, actions: store.getState().actions };
 }

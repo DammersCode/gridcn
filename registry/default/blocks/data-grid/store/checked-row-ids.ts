@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { warnDev } from "../is-dev";
 import { CompactSelection } from "../selection/compact-selection";
@@ -53,7 +53,7 @@ export function checkedRowIdsPatch(s: DataGridStoreState, ids: readonly string[]
 /** Calls `onCheckedRowIdsChange` when the set of checked ids changes, and applies a controlled `checkedRowIds` that differs from it. */
 export function useCheckedRowIds(store: StoreApi<DataGridStoreState>, checkedRowIds: readonly string[] | undefined, selectionControlled: boolean, owned: boolean): void {
   const warnedBoth = useRef(false);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!owned || checkedRowIds === undefined) return;
     if (selectionControlled && !warnedBoth.current && process.env.NODE_ENV !== "production") {
       warnedBoth.current = true;
