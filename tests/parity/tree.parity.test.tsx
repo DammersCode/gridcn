@@ -7,7 +7,7 @@ import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/sto
 import { fakeTreeServer } from "@/registry/default/blocks/data-grid-server/tree-fake-server.test-helper";
 import { useDataGridServerRows, type UseDataGridServerRowsResult } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { fullViewOf } from "@/registry/default/blocks/data-grid/store/compute";
-import { pageUnitsOf } from "@/registry/default/blocks/data-grid/store/group-pages";
+import { pageUnitsOf } from "@/registry/default/blocks/data-grid/store/view-paging";
 import { EXPANDED } from "@/registry/default/blocks/data-grid/store/group-state";
 import { rowIdAtViewRow } from "@/registry/default/blocks/data-grid/store/view-rows";
 import { columns, mountMode, type ModeId, type MountOptions, type Mounted, type Row } from "./modes";

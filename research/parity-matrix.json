@@ -588,7 +588,7 @@
           "status": "supported",
           "evidence": [
             "tests/parity/grouping.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/group-pages.test.ts"
+            "registry/default/blocks/data-grid/store/view-paging.test.ts"
           ]
         },
         "PS": {

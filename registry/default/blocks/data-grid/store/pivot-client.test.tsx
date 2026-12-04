@@ -3,7 +3,7 @@ import type { ServerAggregate } from "../server-spec";
 import { pivotColumnId } from "../pivot-columns";
 import type { ColumnDef } from "../types";
 import { createDataGridStore } from "./create-store";
-import { pageUnitsOf } from "./group-pages";
+import { pageUnitsOf } from "./view-paging";
 import { getInternalActions } from "./internal-actions";
 import { pivotCellAt } from "./pivot-view";
 import type { InternalSyncProps } from "./types";
