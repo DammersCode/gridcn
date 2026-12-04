@@ -227,7 +227,7 @@ function noticeFor(result: WriteResult, labels: DataGridCommentsLabels): string 
     case "pending":
       return "";
     default:
-      return labels.failed;
+      return labels.saveFailed;
   }
 }
 
@@ -536,7 +536,7 @@ function ConflictBox({ engine, conflictId, labels, onResult }: { engine: Comment
   const gone = conflict.action !== "create" && !engine.store.core.confirmed.has(conflict.id);
   const draftKey = conflict.action === "create" || gone ? newDraftKey(conflict.rowId, conflict.columnId) : editDraftKey(conflict.id);
   const draftText = engine.store.core.drafts.get(draftKey)?.text ?? conflict.text;
-  const message = conflict.reason === "stale" ? labels.changedByOther : conflict.reason === "forbidden" ? labels.refused : labels.failed;
+  const message = conflict.reason === "stale" ? labels.changedByOther : conflict.reason === "forbidden" ? labels.refused : labels.saveFailed;
   return (
     <div role="alert" className="flex flex-col gap-1.5 text-destructive">
       <span>{conflict.message ?? message}</span>

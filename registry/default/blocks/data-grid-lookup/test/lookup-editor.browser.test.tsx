@@ -181,6 +181,40 @@ describe("lookup editor", () => {
     expect(fetchOptions).not.toHaveBeenCalled();
   });
 
+  describe("grid labels.lookup and locale de-DE", () => {
+    const mountGerman = (options: LookupOptions) =>
+      render(
+        <div style={{ width: 400, height: 240 }}>
+          <DataGrid
+            data={[{ id: "r1", customer: acme }]}
+            columns={[{ id: "customer", header: "Customer", accessorKey: "customer", type: "lookup", options, width: 200 }]}
+            getRowId={(r) => r.id}
+            cellTypes={{ lookup: lookupCellType }}
+            locale="de-DE"
+            labels={{ lookup: { noResults: "Keine Treffer" } }}
+          />
+        </div>,
+      );
+
+    it("shows the grid text", async () => {
+      await mountGerman(makeOptions({ fetchOptions: async () => [] }));
+      await openEditor();
+      await expect.element(page.getByText("Keine Treffer")).toBeVisible();
+    });
+
+    it("counts in the grid locale", async () => {
+      await mountGerman(makeOptions({ minQueryLength: 1234 }));
+      await openEditor();
+      await expect.element(page.getByText("Type 1.234 more characters")).toBeVisible();
+    });
+
+    it("lets the column options.labels win", async () => {
+      await mountGerman(makeOptions({ fetchOptions: async () => [], labels: { noResults: "Nichts" } }));
+      await openEditor();
+      await expect.element(page.getByText("Nichts")).toBeVisible();
+    });
+  });
+
   it("aborts the request and keeps the value on Escape", async () => {
     const requests: LookupFetchRequest[] = [];
     const fetchOptions = (req: LookupFetchRequest) => {

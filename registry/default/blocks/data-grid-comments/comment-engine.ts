@@ -192,7 +192,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     const failed = ctx.error !== undefined;
     const change = ctx.change!;
     const { rowId, columnId } = change.kind === "delete" ? change : change.comment;
-    const input: GridErrorInput = { code: "comments-save-failed", message: engine.labels().failed, rowIds: [rowId], columnId, error: failed ? ctx.error : null };
+    const input: GridErrorInput = { code: "comments-save-failed", message: engine.labels().saveFailed, rowIds: [rowId], columnId, error: failed ? ctx.error : null };
     // a throw or a rejection of onCommentSave is a fault of the app, so it outlives production builds
     const fallback = failed ? () => reportCallbackError("onCommentSave failed, so the comment rolls back:", ctx.error) : undefined;
     if (grid?.reportError) grid.reportError(input, fallback);

@@ -27,6 +27,15 @@ describe("MultiSelectChips more-count label", () => {
     expect(mount(options({ moreCount: (count) => `col ${count}` })).container.textContent).toContain("col 2");
   });
 
+  it("writes the default count in the grid locale, as the editor does", () => {
+    const { container } = render(
+      <DataGridProvider defaultData={[{ id: "1" }]} columns={[{ id: "id", header: "Id", accessorKey: "id" }]} locale="ar-EG">
+        <MultiSelectChips value={["a", "b", "c"]} options={options()} />
+      </DataGridProvider>,
+    );
+    expect(container.textContent).toContain("+٢");
+  });
+
   it("reserves the width of a given moreCount", () => {
     expect(chipTextsOf(["a", "b", "c"], options(), (count) => `plus ${count}`).more).toBe("plus 2");
   });

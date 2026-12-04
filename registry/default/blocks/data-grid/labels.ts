@@ -135,6 +135,8 @@ export type DataGridFilterOperatorLabels = {
   isBetween: string;
   isAnyOf: string;
   isNoneOf: string;
+  /** The text of a custom operator, by its `id`; wins over the operator's own `label`. */
+  [customOperator: string]: string;
 };
 
 /** Cell/header right-click context menu + header dropdown menu strings (shared verbatim between the two surfaces). */
@@ -586,7 +588,7 @@ export type DataGridFindReplaceLabels = {
 export type DataGridLookupLabels = {
   searching: string;
   noResults: string;
-  error: string;
+  loadFailed: string;
   retry: string;
   /** Receives the missing character count. */
   typeMore: (missing: number) => string;
@@ -648,7 +650,7 @@ export type DataGridCommentsLabels = {
   readOnlyHint: string;
   rowBusyHint: string;
   refused: string;
-  failed: string;
+  saveFailed: string;
   counter: (used: number, max: number) => string;
   menuItem: string;
   noComments: string;

@@ -93,7 +93,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setFetched((prev) => ({ status: "error", options: prev.options }));
-        emitGridError(grid, { code: "lookup-load-failed", message: resolveLookupLabels(grid.getState(), latest.current?.labels).error, columnId: target.current.columnId, error });
+        emitGridError(grid, { code: "lookup-load-failed", message: resolveLookupLabels(grid.getState(), latest.current?.labels).loadFailed, columnId: target.current.columnId, error });
       });
     return () => controller.abort();
   }, [query, minQueryLength, attempt, grid]);
@@ -142,7 +142,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
   let statusText = "";
   if (query.length < minQueryLength) statusText = labels.typeMore(minQueryLength - query.length);
   else if (fetched.status === "loading") statusText = labels.searching;
-  else if (fetched.status === "error") statusText = labels.error;
+  else if (fetched.status === "error") statusText = labels.loadFailed;
   else if (fetched.status === "ready" && list.length === 0) statusText = labels.noResults;
 
   return (

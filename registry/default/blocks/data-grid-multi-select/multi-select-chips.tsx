@@ -2,9 +2,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
-import { useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useOptionalDataGridLabels, useOptionalDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS, ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { chipTextsOf, choiceOf, DEFAULT_LABELS, joinLabels, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
+import { chipTextsOf, choiceOf, DEFAULT_LABELS, joinLabels, resolveMultiSelectLabels, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
 import { countFittingChips, measureChips, observeSize, predictFit, rememberMeasures, sizeOf, type Fit } from "./multi-select-chip-fit";
 
 const subscribeNothing = () => () => {};
@@ -21,8 +21,10 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   // false in the server render and in hydration, which must not read the cache of this browser
   const hydrated = useSyncExternalStore(subscribeNothing, onClient, onServer);
   const [fontsReady, setFontsReady] = useState(false);
-  const gridMoreCount = useOptionalDataGridLabels()?.multiSelect?.moreCount;
-  const moreCount = options?.labels?.moreCount ?? gridMoreCount ?? DEFAULT_LABELS.moreCount;
+  const gridLabels = useOptionalDataGridLabels();
+  const grid = useOptionalDataGridStoreApi();
+  const gridLocale = useSyncExternalStore(grid?.subscribe ?? subscribeNothing, () => grid?.getState().locale, () => grid?.getState().locale);
+  const moreCount = gridLabels && gridLocale ? resolveMultiSelectLabels({ locale: gridLocale, labels: gridLabels }, options?.labels).moreCount : (options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount);
   const texts = chipTextsOf(values, options, moreCount);
   const widest = texts.more;
   const key = JSON.stringify([fontsReady, texts.total, texts.labels, widest]);

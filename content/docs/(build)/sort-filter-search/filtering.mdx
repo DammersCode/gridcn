@@ -120,7 +120,7 @@ export function Orders({ rows }: { rows: Order[] }) {
 | Field | Meaning |
 |---|---|
 | `id` | Stored in `filterState`, in the URL, and in the spec your server receives. It must not equal a built-in operator. |
-| `label` | The text of the operator select. |
+| `label` | The select text, unless `labels.filterOperators` has the `id`. |
 | `input` | The value shape: `"single"` (default), `"range"` for a from and to pair, `"list"` for a list of values, or `"none"` for no value. |
 | `match(text, filter, options)` | Decides on the client whether a row passes. `text` is the cell text, not the raw value that `filter.match` gets. `options` is the column's `options`. A thrown error fails the row. |
 

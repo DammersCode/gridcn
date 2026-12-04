@@ -33,7 +33,7 @@ The command `openComments` refuses holes and band rows. Viewing works on a read-
 | `editAction`, `deleteAction`, `confirmDeleteAction`, `resolveAction`, `reopenAction` | `string` | Visible action text. |
 | `edit`, `remove`, `confirmRemove`, `resolve`, `reopen` | `(name, time) => string` | The accessible name of an action. `name` is `""` for an anonymous comment. |
 | `resolved`, `saving`, `loading`, `loadFailed`, `changedByOther`, `noComments` | `string` | Status text. |
-| `readOnlyHint`, `rowBusyHint`, `refused`, `failed` | `string` | Hints and inline errors. |
+| `readOnlyHint`, `rowBusyHint`, `refused`, `saveFailed` | `string` | Hints and inline errors. |
 | `counter` | `(used, max) => string` | The length counter near the limit. |
 | `menuItem` | `string` | The context menu item. |
 | `announce`, `announceCount`, `announceAdded` | `(count, unresolved, chord)`, `(count, chord)`, `(name)` | The live region text. `announceCount` replaces `announce` when `enableResolve` is `false`. `chord` is `""` without a binding. `name` is `""` for an anonymous comment. |
@@ -47,7 +47,7 @@ The command `openComments` refuses holes and band rows. Viewing works on a read-
 | `data-unresolved` | The marker | Present while any comment of the cell is unresolved. Absent on the ring. |
 | `data-grid-comments-popup` | The popover popup | Style the popover. The grid ignores presses inside it. |
 
-The marker uses `bg-primary` and `border-primary`. Set `--data-grid-comment-marker-inset` on the grid (default `0px`) to move the marker away from the end edge, for example under an overlay scrollbar. It stays visible in forced-colors mode. Under a coarse pointer, its hit area grows to 24 px, and the drawn corner stays the same. `className` merges into the popover root.
+The marker uses `bg-primary` and `border-primary`. Set `--grid-comment-marker-inset` on the grid (default `0px`) to move the marker away from the end edge, for example under an overlay scrollbar. It stays visible in forced-colors mode. Under a coarse pointer, its hit area grows to 24 px, and the drawn corner stays the same. `className` merges into the popover root.
 
 ## Related
 

@@ -42,8 +42,8 @@ Set a variable on the grid or on any ancestor.
 | `--grid-loading-bar-delay` | Time a load runs before the loading bar shows | `150ms` |
 | `--grid-group-indent` | Indent of one tree level, set on the grid. See [Tree data](/docs/rows-pages-menus/tree-data) | `1rem` |
 | `--grid-fallback-height` | Height limit of an unbounded grid. See [Virtualization](/docs/performance/virtualization) | `100dvh` |
-| `--data-grid-comment-marker-inset` | Distance of the comment marker from the end edge. See [Comments labels](/docs/add-options/server/comments-labels) | `0px` |
-| `--presence-label-foreground` | Text color of a presence name chip | Black or white, from the user color |
+| `--grid-comment-marker-inset` | Distance of the comment marker from the end edge. See [Comments labels](/docs/add-options/server/comments-labels) | `0px` |
+| `--grid-presence-label-foreground` | Text color of a presence name chip | Black or white, from the user color |
 
 The CLI install adds `--grid-pin-shadow` and `--search-highlight` to your CSS for light and dark mode. `--color-search-highlight` also works. If both exist, `--search-highlight` wins.
 
@@ -74,7 +74,7 @@ These are the built-in classes and where you override them. Class names can chan
 | Drop indicator | A 2px `--color-primary` line at the drag boundary | `--primary` |
 | Fill preview | `pointer-events-none border border-dashed border-primary bg-primary/5` | `--primary` |
 | Sort indicator | `text-muted-foreground` with a `size-3.5` icon. The rank of a multi-sort is `text-xs leading-none tabular-nums` | `DataGridSortIndicator` in a custom header |
-| Presence overlay | A border and a 12% fill mixed from `--presence-color`. The name chip is `rounded-sm px-1.5 py-0.5 text-xs font-medium shadow-sm` | The user color, `--presence-label-foreground` |
+| Presence overlay | A border and a 12% fill mixed from `--presence-color`. The name chip is `rounded-sm px-1.5 py-0.5 text-xs font-medium shadow-sm` | The user color, `--grid-presence-label-foreground` |
 | Pinned-row band cell | A 30% `muted` tint over `background`, and `font-medium` | `--muted` |
 
 ## State attributes [#data-attribute-contract]
