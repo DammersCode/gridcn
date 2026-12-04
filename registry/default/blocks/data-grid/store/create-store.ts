@@ -1461,5 +1461,5 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "results", loaded, loaded < view.length) });
   });
   isTree = () => store.getState().getParentId !== undefined;
-  return store;
+  return Object.assign(store, { setState: withGroupLayout(store.setState) });
 }

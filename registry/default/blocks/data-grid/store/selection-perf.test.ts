@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef, SelectionState } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import { createDataGridStore } from "./create-store";
@@ -181,4 +181,21 @@ describe("controlled selection perf (1M rows)", () => {
     // O(n) rowIds over 1M rows: the ceiling guards against an accidental per-row allocation storm.
     expect(ms).toBeLessThan(2000 * CI_FACTOR);
   }, 30_000);
+});
+
+describe("store write copy (guard)", () => {
+  it("copies the state by spread, not by zustand's Object.assign, which leaves a 100-key state in slow dictionary mode", () => {
+    const store = makeStore(makeRows(10));
+    const assign = vi.spyOn(Object, "assign");
+    try {
+      const first = store.getState();
+      store.getState().actions.selectCellAt({ row: 1, col: 0 });
+      const second = store.getState();
+      store.setState({ selectionPointer: "touch" });
+      expect(store.getState().activeCell).toEqual({ row: 1, col: 0 });
+      expect(assign.mock.calls.filter(([, source]) => source === first || source === second)).toEqual([]);
+    } finally {
+      assign.mockRestore();
+    }
+  });
 });
