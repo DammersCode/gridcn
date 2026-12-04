@@ -6,7 +6,7 @@ type: feature
 aliases: ["query string", "bookmark view", "share view", "persist sort and filter"]
 ---
 
-`data-grid-url-state` syncs the sort, group, column layout, and page of the grid with the URL through [nuqs](https://nuqs.dev). It syncs filters and search text when you list them in `spec`. A reload or a shared link then restores the view. Install it, put a `NuqsAdapter` above the grid, and mount `<DataGridUrlState>` inside `<DataGridProvider>`.
+`data-grid-url-state` syncs the sort, group, column layout, and page of the grid with the URL through [nuqs](https://nuqs.dev). A reload or a shared link then restores the view. Install it, put a `NuqsAdapter` above the grid, and mount `<DataGridUrlState>` inside `<DataGridProvider>`.
 
 <ComponentPreview name="data-grid-url-state-demo" />
 
@@ -14,7 +14,7 @@ aliases: ["query string", "bookmark view", "share view", "persist sort and filte
 
 ## Usage
 
-Mount `<DataGridUrlState>` once inside `<DataGridProvider>`. It syncs only the sort and the group columns until you list `filter` and `search` in `spec`. The sample uses the [toolbar add-on](/docs/sort-filter-search/toolbar) for the search box and the filter menu:
+Mount `<DataGridUrlState>` once inside `<DataGridProvider>`. It keeps filters and search text out of the URL until you list `filter` and `search` in `spec`. The sample uses the [toolbar add-on](/docs/sort-filter-search/toolbar) for the search box and the filter menu:
 
 ```tsx
 "use client";
