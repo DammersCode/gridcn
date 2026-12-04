@@ -32,6 +32,8 @@ The grid brings its roles, focus, and live regions. Your page adds these parts:
 | Color contrast has no test | The axe-core suite turns off the `color-contrast` rule. | Check your theme colors with a contrast tool. |
 | No screen reader test | The repository records no manual pass with a screen reader. | Test your grid with the screen readers that your users run. |
 | Announcement timing has no test | Tests assert the announcement text and the `aria-live` structure. They do not assert what a screen reader says or when. | Listen to your flows with a screen reader. |
+| The status bar region has no screen reader test | The bar renders its `role="status"` region when two cells are selected. A screen reader can skip the first sums. | Listen to the status bar with a screen reader. |
+| A grid in a modal dialog has no announcement test | The live region sits at the end of `document.body`. A modal dialog can hide the other children of `body` from assistive technology. | Test the announcements of a grid in a dialog with a screen reader. |
 
 ## Place the grid in a landmark [#landmark]
 
