@@ -348,23 +348,27 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const dataWrite = createDataWriteContext(rowIndexCache, gates);
   const streamQueue = createStreamQueue((patches, options) => void store.getState().actions.updateCells(patches, options));
 
-  const rebuildPageView = (s2: DataGridStoreState, page: number, pageSize: number | null): Partial<DataGridStoreState> => {
-    const window = pageSize === null ? null : { page, pageSize };
-    const viewIndex = s2.viewStale
-      ? computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, s2.filterState, s2.filterJoin), s2.viewIndex, s2.cellTypes, window, s2.sortLocale, groupingOf(s2), s2.dataWrite)
-      : windowView(fullViewOf(s2.viewIndex), window, s2.viewIndex);
-    // Only a full rebuild re-places the deferred rows; a re-window leaves them to the pending frame or reconcileView.
-    if (s2.viewStale) resetDeferredRows(dataWrite);
-    return {
-      page,
-      pageSize,
-      viewIndex,
-      ...clearStaleRows(dataWrite),
-      ...followView(s2, viewIndex, s2.visibleColumns),
-      ...(page !== s2.page || pageSize !== s2.pageSize ? { activeCell: null } : {}),
-      ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-    };
+  /** The fields that follow a new `viewIndex`: the stale rows it clears, the selection that follows it from `followFrom`, and the search matches. */
+  const viewWith = (s2: DataGridStoreState, viewIndex: number[], followFrom = s2): Partial<DataGridStoreState> => ({
+    viewIndex,
+    ...clearStaleRows(dataWrite),
+    ...followView(followFrom, viewIndex, s2.visibleColumns),
+    ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
+  });
+  /** The full view rebuild for a new sort, filter, join, or page in `next`. */
+  const rebuildSpecView = (s2: DataGridStoreState, next: Partial<Pick<DataGridStoreState, "sortState" | "filterState" | "filterJoin" | "page" | "pageSize">>, followFrom = s2): Partial<DataGridStoreState> => {
+    const spec = { ...s2, ...next };
+    const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, spec.sortState), viewFilters(s2.filterMode, spec.filterState, spec.filterJoin), s2.viewIndex, s2.cellTypes, viewWindowOf(spec), s2.sortLocale, groupingOf(spec), s2.dataWrite);
+    resetDeferredRows(dataWrite);
+    return viewWith(s2, viewIndex, followFrom);
   };
+  const rebuildPageView = (s2: DataGridStoreState, page: number, pageSize: number | null): Partial<DataGridStoreState> => ({
+    page,
+    pageSize,
+    // Only a full rebuild re-places the deferred rows; a re-window leaves them to the pending frame or reconcileView.
+    ...(s2.viewStale ? rebuildSpecView(s2, { page, pageSize }) : viewWith(s2, windowView(fullViewOf(s2.viewIndex), viewWindowOf({ page, pageSize }), s2.viewIndex))),
+    ...(page !== s2.page || pageSize !== s2.pageSize ? { activeCell: null } : {}),
+  });
 
   const rowGestureAt = (
     s: DataGridStoreState,
@@ -592,17 +596,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       if (!s.viewStale && sortSpecKey(sorts) === sortSpecKey(s.sortState)) return;
       // Controlled: _syncProps writes the consumer's next `sortState` prop.
       if (!s.sortControlled) {
-        set((s2) => {
-          const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, sorts), viewFilters(s2.filterMode, s2.filterState, s2.filterJoin), s2.viewIndex, s2.cellTypes, viewWindowOf(s2), s2.sortLocale, groupingOf(s2), s2.dataWrite);
-          resetDeferredRows(dataWrite);
-          return {
-            sortState: sorts,
-            viewIndex,
-            ...clearStaleRows(dataWrite),
-            ...followView(s2, viewIndex, s2.visibleColumns),
-            ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-          };
-        });
+        set((s2) => ({ sortState: sorts, ...rebuildSpecView(s2, { sortState: sorts }) }));
       }
       emitAfterWrites(dataWrite, ["onSortChange", () => s.onSortChange?.(sorts)]);
     };
@@ -1292,16 +1286,12 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.filterControlled) {
           set((s2) => {
             const page = resetPage && !s2.pageControlled ? 1 : s2.page;
-            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, withIds, s2.filterJoin), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf({ ...s2, filterState: withIds }), s2.dataWrite);
-            resetDeferredRows(dataWrite);
+            const changed = filterSpecKey(withIds) !== filterSpecKey(s2.filterState);
             return {
               page,
               filterState: withIds,
-              viewIndex,
-              ...clearStaleRows(dataWrite),
-              ...followView(filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? freezeForSpec(s2) : s2, viewIndex, s2.visibleColumns),
-              ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-              ...(s2.allMatching && filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? endAllMatching(s2.selection) : {}),
+              ...rebuildSpecView(s2, { page, filterState: withIds }, changed ? freezeForSpec(s2) : s2),
+              ...(s2.allMatching && changed ? endAllMatching(s2.selection) : {}),
             };
           });
         }
@@ -1315,17 +1305,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.filterJoinControlled) {
           set((s2) => {
             const page = resetPage && !s2.pageControlled ? 1 : s2.page;
-            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, s2.filterState, next), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf(s2), s2.dataWrite);
-            resetDeferredRows(dataWrite);
-            return {
-              page,
-              filterJoin: next,
-              viewIndex,
-              ...clearStaleRows(dataWrite),
-              ...followView(freezeForSpec(s2), viewIndex, s2.visibleColumns),
-              ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-              ...(s2.allMatching ? endAllMatching(s2.selection) : {}),
-            };
+            return { page, filterJoin: next, ...rebuildSpecView(s2, { page, filterJoin: next }, freezeForSpec(s2)), ...(s2.allMatching ? endAllMatching(s2.selection) : {}) };
           });
         }
         emitAfterWrites(dataWrite, ["onFilterJoinChange", () => s.onFilterJoinChange?.(next)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
