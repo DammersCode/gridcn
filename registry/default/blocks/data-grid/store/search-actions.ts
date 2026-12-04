@@ -23,9 +23,11 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
       const optionsChanged = searchOptions.matchCase !== s.searchOptions.matchCase || searchOptions.wholeCell !== s.searchOptions.wholeCell;
       const applies = !s.searchControlled || optionsChanged;
       const nextText = s.searchControlled ? s.searchText : text;
+      // The old list first: the memo keeps one list per filters array, and the sync baseline must hold the new one.
+      const prevFilters = viewFiltersOf(s);
       const nextFilters = viewFiltersOf({ ...s, searchText: nextText, searchOptions });
       // Under searchMode="filter" the view changes with the search, as with a filter change.
-      const narrows = applies && nextFilters !== viewFiltersOf(s);
+      const narrows = applies && nextFilters !== prevFilters;
       const resetPage = narrows && s.pageSize !== null && s.page !== 1;
       if (applies) {
         // The sync baseline follows, so a data echo keeps the view through a write as under a column filter.

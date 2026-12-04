@@ -1,4 +1,5 @@
 import { act, render } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
@@ -110,6 +111,28 @@ describe("searchMode", () => {
     expect(shownIds(api!)).toEqual(["d"]);
     view.rerender(grid({ searchMode: "highlight", searchText: "rome" }));
     expect(shownIds(api!)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("keeps an edited row that leaves the search through a controlled-data echo after a text change", () => {
+    let api: StoreApi<DataGridStoreState> | null = null;
+    function Probe() {
+      api = useDataGridStoreApi();
+      return null;
+    }
+    function Controlled() {
+      const [data, setData] = useState<readonly Row[]>(rows);
+      return (
+        <DataGridProvider data={data} onDataChange={(next: readonly Row[]) => setData(next)} columns={columns} getRowId={(row: Row) => row.id}>
+          <Probe />
+        </DataGridProvider>
+      );
+    }
+    render(<Controlled />);
+    act(() => api!.getState().actions.setSearch("o"));
+    act(() => api!.getState().actions.setSearch("os"));
+    expect(shownIds(api!)).toEqual(["a", "c", "d"]);
+    act(() => void api!.getState().actions.updateCells([{ rowId: "a", columnId: "city", value: "Rome" }], { source: "edit" }));
+    expect(shownIds(api!)).toEqual(["a", "c", "d"]);
   });
 
   it("refuses a row move while the search hides rows", () => {
