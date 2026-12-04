@@ -7,7 +7,7 @@ describe("resolveMultiSelectLabels", () => {
   it("takes the grid labels over the defaults and the column labels over the grid labels", () => {
     expect(resolveMultiSelectLabels(grid, undefined).search).toBe("بحث");
     expect(resolveMultiSelectLabels(grid, { search: "Find" }).search).toBe("Find");
-    expect(resolveMultiSelectLabels(grid, undefined).noResults).toBe("No matches");
+    expect(resolveMultiSelectLabels(grid, undefined).noResults).toBe("No results");
   });
 
   it("reads the checked count in the grid locale", () => {

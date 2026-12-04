@@ -118,7 +118,7 @@ describe("multiSelect editor", () => {
     await userEvent.keyboard("zzz");
     expect(input.getAttribute("aria-expanded")).toBe("false");
     const status = document.querySelector(`${gridAttrSelector("cellEditor")} [role="status"]`)!;
-    expect([...status.children].map((line) => line.textContent)).toEqual(["No matches", "3 selected"]);
+    expect([...status.children].map((line) => line.textContent)).toEqual(["No results", "3 selected"]);
     await userEvent.keyboard("{Escape}");
   });
 
@@ -563,7 +563,7 @@ describe("multiSelect creates a choice from the search text", () => {
     await openEditor(2);
     await userEvent.keyboard("Ops");
     expect(optionTexts()).toEqual(["Create “Ops”"]);
-    expect(editorStatus()).not.toContain("No matches");
+    expect(editorStatus()).not.toContain("No results");
     await userEvent.click(createOption()!);
     expect(onCreateChoice).toHaveBeenCalledTimes(1);
     expect(createOption()).toBeDefined();

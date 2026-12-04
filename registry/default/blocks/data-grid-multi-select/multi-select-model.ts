@@ -31,7 +31,7 @@ export type MultiSelectValue = readonly string[];
 
 export const DEFAULT_LABELS: MultiSelectLabels = {
   search: "Search",
-  noResults: "No matches",
+  noResults: "No results",
   selectedCount: (count) => `${count} selected`,
   moreCount: (count) => `+${count}`,
   create: (text) => `Create “${text}”`,

@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- The empty search of a `multiSelect` editor says "No results", as the lookup editor and the grid do. It said "No matches".
 - The lookup and comments load failures end with a period: "Could not load options." and "Could not load comments.", as "Could not load rows." does.
 - The `+N` indicator of a `multiSelect` cell writes its count in the grid `locale`, as the editor does. It used Western digits in every locale.
 - Changed the default texts of `labels.contextMenu.pasteBlocked` and `clipboardFailed` to sentences with a period, such as "Clipboard access failed. Use Ctrl+C or Ctrl+X."
