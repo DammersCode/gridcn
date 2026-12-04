@@ -31,7 +31,7 @@ export function useCellTextInsets() {
   return { triggerRef, measure };
 }
 
-/** Shows a typed draft that the cell type refused like a `validate` rejection: the cell's error, and a bump of `rejectionCount`. A hand-built editor watches `rejectionCount` and calls the commit guard's `reset()` when it changes. */
+/** Shows a typed draft that the cell type refused like a `validate` rejection: the cell's error, and a bump of `rejectionCount`. A hand-built editor passes `rejectionCount` to `useCommitGuard({ rejectionCount })`, which re-arms when it changes. */
 export function useRejectDraft() {
   const store = use(DataGridStoreContext);
   return (error: unknown) => {

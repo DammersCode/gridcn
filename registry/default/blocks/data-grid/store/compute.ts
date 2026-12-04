@@ -557,11 +557,10 @@ export function buildSearchMatchRows(matches: readonly SearchMatch[], visibleCol
   return rows;
 }
 
-/** Recomputes `searchMatches`/`searchMatchSet`/`searchMatchRows`/`searchMatchesCapped` for the given `searchText` against the current view; empty state when `searchText` is blank. */
 /** What a search reads; `dataWrite` scopes the once-per-grid reports of a throwing column function. */
 export type SearchSource = Pick<DataGridStoreState, "data" | "columns" | "viewIndex" | "visibleColumns" | "searchText" | "cellTypes" | "searchOptions" | "locale" | "getRowId"> & { dataWrite?: object | undefined };
 
-/** The search matches of `base` with the fields of `next` in place of its own. */
+/** Recomputes `searchMatches`/`searchMatchSet`/`searchMatchRows`/`searchMatchesCapped` of `base` with the fields of `next` in place of its own; empty state when the search text is blank. */
 export function computeSearchMatches(base: SearchSource, next?: Partial<SearchSource>): Pick<DataGridStoreState, "searchMatches" | "searchMatchSet" | "searchMatchRows" | "searchMatchesCapped"> {
   if ((next?.searchText ?? base.searchText).trim() === "") {
     return { searchMatches: [], searchMatchSet: EMPTY_SEARCH_MATCH_SET, searchMatchRows: EMPTY_SEARCH_MATCH_ROWS, searchMatchesCapped: false };

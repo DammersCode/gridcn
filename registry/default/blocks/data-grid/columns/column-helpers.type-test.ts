@@ -198,7 +198,7 @@ void numberValueCheck;
 // a non-callable StandardSchemaV1, which can't stay bivariant as a plain property no matter how
 // it's declared (proven while implementing #53) — so validate's own value type is `ColumnDef`'s
 // separate 3rd param (TValidate), erased to `any` at the array-element type below (documented,
-// single-field cast — see types.ts's ColumnDef.validate doc and store.tsx's AnyColumnDef doc).
+// single-field cast — see types.ts's ColumnDef.validate doc and store/types.ts's AnyColumnDef doc).
 
 const withNarrowCallbacks = defineColumns<Row>()([
   {

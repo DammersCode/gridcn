@@ -75,7 +75,7 @@ const compare = (a: string, b: string) => sortCollator().compare(a, b);
 - `commitValue(value, movement)` is `onChange(value)` and `commit(movement)` in one call. `commit()` with no earlier `onChange` neither validates nor writes. After a refusal, stash the shown draft before the next `commit()`.
 - `cancel()` discards the draft.
 - `pending` is true while an async Standard Schema validates. Set the input to `readOnly`, never `disabled`, so Escape and blur still work.
-- `rejectionCount` rises on each refused commit and resets with a new session. `useCommitGuard({ rejectionCount })` re-arms when it rises.
+- `rejectionCount` rises on each refused commit and resets with a new session. `useCommitGuard({ rejectionCount })` re-arms when it rises. Its `onRejected` runs after that render, for example to show a closed popup again.
 
 Portaled editor content, such as a popover, keeps the edit and the cell range on a press, double click, and focus. The `data-grid-cell-editor` marker is optional. An editor that commits on blur also commits when the focus moves into its portaled content.
 
@@ -197,7 +197,7 @@ export function Orders({ rows }: { rows: Order[] }) {
 
 The `codec`, a `CellEditorCodec`, holds `toDraft(value)` and an optional `toValue(draft)`. Without `toValue`, the hook parses the draft with the `fromText` of the column's cell type. If the parser throws, for example through `rejectText()`, the editor stays open with the draft and shows the error like a `validate` rejection. The hook returns the props of an input, so spread the result onto one.
 
-For an editor that is not a text input, import `useCommitGuard` and `useSeedFocus` from the same entry point. `tryCommit()` returns `true` once. `reset()` re-arms it. `CELL_INPUT_CLASS` styles the input. `useRejectDraft()` shows a refused draft. `useCellTextInsets()` returns `CellTextInsets` to place a popover.
+For an editor that is not a text input, import `useCommitGuard` and `useSeedFocus` from the same entry point. Pass `rejectionCount` as `useCommitGuard({ rejectionCount })`. `tryCommit()` returns `true` once. `CELL_INPUT_CLASS` styles the input. `useRejectDraft()` shows a refused draft. `useCellTextInsets()` returns `CellTextInsets` to place a popover.
 
 ## Register a type [#register-a-type]
 

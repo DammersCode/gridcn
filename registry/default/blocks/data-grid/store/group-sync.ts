@@ -31,7 +31,7 @@ export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expan
 
 /**
  * One rule function for the life of a grid or hook: it calls the rule that `read` returns, and only `true` opens. A throw goes to
- * `reportError` once per `scope`, and a promise keeps the row closed and calls `warn` once. Each answer stays for `laidRuleOf`.
+ * `reportError` once per `scope`, and a promise keeps the row closed and calls `warn` once. The answers of the last layout stay for `laidRuleOf`.
  */
 export function isolatedExpandedRule(read: () => ExpandedRule | undefined, scope: object, warn: (message: string) => void): ExpandedRule {
   let warned = false;

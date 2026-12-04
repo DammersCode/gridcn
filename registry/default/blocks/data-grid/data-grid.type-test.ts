@@ -86,7 +86,7 @@ assertEqual<number | null, typeof currencyColumn.options extends { currency: str
 assertEqual<"currency", typeof currencyColumn.type>(true);
 
 // --- controlled-props shapes: sort/filter/search ----------
-// Each is independently optional (uncontrolled by omission) per store.tsx's DataGridSyncProps
+// Each is independently optional (uncontrolled by omission) per store/types.ts's DataGridSyncProps
 // doc comments — assert the prop object shapes accepted by DataGridProps<TData> directly, so a
 // future accidental narrowing (e.g. making one non-optional, or dropping the paired onXChange)
 // fails this file's compile instead of surfacing as a runtime consumer bug report.

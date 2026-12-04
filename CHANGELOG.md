@@ -17,7 +17,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - The shortcuts dialog lists the column move, column resize, add-sort, and cell menu keys only when the grid offers them: `enableColumnResize`, `enableColumnReorder`, a sortable column, and a mounted `DataGridContextMenu`.
 - Fixed duplicate checkbox names in a tree or grouped grid: the marker checkbox is named from the view row (`Select row 3`), not from the position among siblings, so two rows no longer share a name.
 - Fixed the axe `region` violation of the open `select` editor: its list is a named dialog.
-- Added the `rejectionCount` and `onRejected` options of `useCommitGuard`: the guard re-arms itself when the editor's `rejectionCount` rises, so a custom editor needs no effect of its own.
+- Added the `rejectionCount` and `onRejected` options of `useCommitGuard`: the guard re-arms itself when the editor's `rejectionCount` rises, so a custom editor needs no effect of its own. `onRejected` runs after the render in which the count rose.
 - Fixed `setFilters` with `filterJoin="or"`: the client view joined the filters with and, not with or.
 - Added `detailHeight="auto"`, or a `detailHeight` function that returns `"auto"` for a row: the open detail row measures its content with a `ResizeObserver` and follows it. It takes 240 px until the first measure, and the grid keeps the measure of a closed row.
 - Added `copyHeaders`: a copy or cut starts with one row of the column header texts, in the text and the HTML table. The default is `false`.

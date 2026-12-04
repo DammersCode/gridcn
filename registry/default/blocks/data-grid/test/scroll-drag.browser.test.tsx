@@ -218,7 +218,7 @@ describe("scroll-drag: keyboard repro — rapid Shift+ArrowDown past the window 
     await frames(6);
   }
 
-  // moveAndScroll derives its scroll target from getFocusCell (store.tsx), which reads the
+  // moveAndScroll derives its scroll target from getFocusCell (store), which reads the
   // selection range's far edge during an extend gesture instead of the anchor-pinned activeCell —
   // so the row window keeps following the growing selection edge.
   it("scrollTop advances to follow the extending selection edge", { timeout: 30_000 }, async () => {
