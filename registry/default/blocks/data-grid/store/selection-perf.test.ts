@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef, SelectionState } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import { createDataGridStore } from "./create-store";
+import { createStore } from "zustand/vanilla";
 import { getInternalActions } from "./internal-actions";
-import type { InternalSyncProps } from "./types";
+import { spreadSet } from "./group-view";
+import type { DataGridStoreState, InternalSyncProps } from "./types";
 import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 // Shared GitHub Actions runners are several × slower than a dev machine; the ceilings guard the
@@ -181,4 +183,48 @@ describe("controlled selection perf (1M rows)", () => {
     // O(n) rowIds over 1M rows: the ceiling guards against an accidental per-row allocation storm.
     expect(ms).toBeLessThan(2000 * CI_FACTOR);
   }, 30_000);
+});
+
+describe("store write copy (guard)", () => {
+  it("copies the state by spread, not by zustand's Object.assign, which leaves a 100-key state in slow dictionary mode", () => {
+    const store = makeStore(makeRows(10));
+    const assign = vi.spyOn(Object, "assign");
+    try {
+      const first = store.getState();
+      store.getState().actions.selectCellAt({ row: 1, col: 0 });
+      const second = store.getState();
+      store.setState({ selectionPointer: "touch" });
+      expect(store.getState().activeCell).toEqual({ row: 1, col: 0 });
+      expect(assign.mock.calls.filter(([, source]) => source === first || source === second)).toEqual([]);
+    } finally {
+      assign.mockRestore();
+    }
+  });
+
+  it("merges a write onto the live state, so a store write made inside an updater stays", () => {
+    const store = makeStore(makeRows(10));
+    store.setState(() => {
+      store.setState({ selectionPointer: "pen" });
+      return { liveAnnouncement: null };
+    });
+    expect(store.getState().selectionPointer).toBe("pen");
+  });
+
+  it("merges onto the state read after the derive step, so a store write made inside derive stays", () => {
+    const store = createStore<DataGridStoreState>(() => ({ selectionPointer: "mouse", liveAnnouncement: null }) as unknown as DataGridStoreState);
+    const set = spreadSet(store.setState, store.getState, (_, patch) => {
+      store.setState({ selectionPointer: "pen" });
+      return patch;
+    });
+    set({ liveAnnouncement: null });
+    expect(store.getState().selectionPointer).toBe("pen");
+  });
+
+  it("keeps store.setState a plain merge: an outside viewIndex write leaves groupLayout as it is", () => {
+    const store = makeStore(makeRows(10));
+    const held = { rows: [] } as unknown as DataGridStoreState["groupLayout"];
+    store.setState({ groupLayout: held });
+    store.setState({ viewIndex: [2, 1, 0] });
+    expect(store.getState().groupLayout).toBe(held);
+  });
 });
