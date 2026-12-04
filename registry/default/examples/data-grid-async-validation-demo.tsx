@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { DataGrid, defineColumns, type GridValidationErrorEvent, type StandardSchemaV1 } from "@/registry/default/blocks/data-grid/data-grid";
 
-type Product = { id: string; name: string; sku: string };
+type Product = { id: string; name: string; sku: string; requested: string };
 
 const TAKEN_SKUS = new Set(["SKU-001", "SKU-002"]);
 
@@ -27,15 +27,16 @@ export const skuSchema = {
 const columns = defineColumns<Product>()([
   { id: "name", header: "Product", accessorKey: "name", type: "text", width: 160, flex: 2 },
   { id: "sku", header: "SKU", accessorKey: "sku", type: "text", validate: skuSchema, width: 120, flex: 1 },
+  { id: "requested", header: "Requested SKU", accessorKey: "requested", type: "text", readOnly: true, width: 140, flex: 1 },
 ] as const);
 
 const seedRows: Product[] = [
-  { id: "p-1", name: "Desk lamp", sku: "SKU-101" },
-  { id: "p-2", name: "Office chair", sku: "SKU-102" },
-  { id: "p-3", name: "Monitor arm", sku: "SKU-103" },
-  { id: "p-4", name: "Cable tray", sku: "SKU-104" },
-  { id: "p-5", name: "Footrest", sku: "SKU-105" },
-  { id: "p-6", name: "Whiteboard", sku: "SKU-106" },
+  { id: "p-1", name: "Desk lamp", sku: "SKU-101", requested: "SKU-001" },
+  { id: "p-2", name: "Office chair", sku: "SKU-102", requested: "SKU-201" },
+  { id: "p-3", name: "Monitor arm", sku: "SKU-103", requested: "SKU-002" },
+  { id: "p-4", name: "Cable tray", sku: "SKU-104", requested: "SKU-202" },
+  { id: "p-5", name: "Footrest", sku: "SKU-105", requested: "SKU-203" },
+  { id: "p-6", name: "Whiteboard", sku: "SKU-106", requested: "SKU-204" },
 ];
 
 /** One async SKU check: a single edit waits with the input read-only, and a paste commits only after every verdict is in. */
@@ -45,7 +46,7 @@ export default function DataGridAsyncValidationDemo(): ReactNode {
 
   return (
     <div className="flex w-full flex-col gap-3">
-      <p className="text-sm text-muted-foreground">SKU-001 and SKU-002 are taken. Copy the lines SKU-001, SKU-201, and SKU-002, and paste them onto the SKU column.</p>
+      <p className="text-sm text-muted-foreground">SKU-001 and SKU-002 are taken. Type one into a SKU cell, or copy the Requested SKU column and paste it onto the SKU column.</p>
       <DataGrid
         aria-label="Products"
         className="h-72 w-full"
