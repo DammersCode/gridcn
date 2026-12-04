@@ -121,6 +121,25 @@ describe("useDataGridKeybindings + DataGridKeybindingsDialog", () => {
     expect(document.querySelector('[data-keybindings-action="undo"]')).not.toBeNull();
   });
 
+  it("lists Open column filter only while a header filter renders", async () => {
+    const filterColumns = defineColumns<{ id: string; qty: number }>()([{ id: "qty", header: "Qty", accessorKey: "qty", type: "number", width: 140 }] as const);
+    for (const withSlot of [false, true]) {
+      const screen = await render(
+        <DataGridProvider data={[{ id: "r0", qty: 1 }]} columns={filterColumns} getRowId={(r) => r.id}>
+          <DataGridKeybindingsDialog trigger={<button type="button">Shortcuts</button>} />
+          <DataGridRoot className="h-[300px]" renderHeaderFilter={withSlot ? () => <button type="button" data-grid-header-filter-trigger="" /> : undefined}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Shortcuts" }));
+      await expect.element(page.getByRole("dialog")).toBeInTheDocument();
+      await expect.poll(() => document.querySelector('[data-keybindings-action="openColumnFilter"]') !== null).toBe(withSlot);
+      await screen.unmount();
+    }
+  });
+
   it("lists a custom command with its label and group", async () => {
     // a real consumer augments GridActions via declaration merging; the repo's tsc program can't
     // host that (it would break the exhaustive GridAction test), so the demo binding is asserted

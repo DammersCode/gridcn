@@ -156,6 +156,11 @@ export function useDataGridFocusSearchRegistration(focus: () => void): void {
   }, [internalActions, focus]);
 }
 
+/** Whether a search box registered with {@link useDataGridFocusSearchRegistration} is mounted, so the `focusSearch` action does something. */
+export function useDataGridHasSearch(): boolean {
+  return useStore(useDataGridStoreApiRaw(), (s) => s.focusSearchImpl !== null);
+}
+
 /** Returns a stable function that sets many generated column widths in one write and returns the widths whose columns are not held; `resetOthers` drops the other generated widths. */
 export function useDataGridPivotWidthsWriter(): (widths: Readonly<Record<string, number>>, options?: { resetOthers?: boolean | undefined }) => Map<string, number> {
   return useDataGridInternalActions()._setPivotWidths;

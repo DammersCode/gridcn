@@ -50,6 +50,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed the default `labels.statusBar.hiddenChecked` text: `(+3 hidden)` read as nothing alone to a screen reader. It reads `(plus 3 hidden checked rows)`.
 - The keyboard, keybindings, context menu, status bar, and global shortcuts demos set `aria-label` on their grid, so a copied demo has an accessible name.
 - Fixed the shortcuts dialog: it listed Delete rows with `enableRowDelete={false}` and Move rows without a reorder marker, keys that do nothing there. It leaves them out.
+- Fixed the shortcuts dialog: it listed Focus search without a search box, the group row keys without groups or a tree, Open column filter without a rendered header filter, and Open link without a link column. It leaves them out. A dialog opened by its `trigger` reads the cell menu and the header filter when it opens, not only when it mounts.
+- Added `useDataGridHasSearch()` to `data-grid-sdk`: it is `true` while a search box registered with `useDataGridFocusSearchRegistration` is mounted.
 - Added a custom `isStaff` operator and a seniority `filter.compare` to the filter operators demo, and an "Open to level 1" button (`expandToDepth`) to the row grouping demo.
 - Fixed the copy-paste samples of the sort, filter, and search pages and of the client pagination page: each grid root now has an `aria-label`, and the level select of the row grouping sample has one too. They rendered every grid as "Data grid".
 - Added an accessible name to `DataGridToolbar`: the frame is now a `group` named by `labels.toolbar.toolbarAriaLabel` (default `"Grid toolbar"`) or by an `aria-label` prop. It was a plain `div`. It does not claim `role="toolbar"`, since the grid does not move focus in it with the arrow keys.

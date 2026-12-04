@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/context-menu";
+import { DataGridSearch } from "@/registry/default/blocks/data-grid-toolbar/search";
 import { DataGridKeybindingsDialog } from "./keybindings-dialog";
 import { ACTION_CATEGORY } from "./action-groups";
 import { DEFAULT_KEYMAP } from "@/registry/default/blocks/data-grid/keyboard";
@@ -60,6 +61,26 @@ describe("DataGridKeybindingsDialog", () => {
     expect(listed).toContain("openCellMenu");
   });
 
+  it("reads the cell menu again when its trigger opens it, after the menu mounted later", async () => {
+    const grid = (withMenu: boolean) => (
+      <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+        <DataGridKeybindingsDialog trigger={<button type="button">Shortcuts</button>} />
+        {withMenu ? (
+          <DataGridContextMenu>
+            <DataGridRoot />
+          </DataGridContextMenu>
+        ) : (
+          <DataGridRoot />
+        )}
+      </DataGridProvider>
+    );
+    const { rerender } = render(grid(false));
+    rerender(grid(true));
+    fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(Array.from(dialog.querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"))).toContain("openCellMenu");
+  });
+
   it("leaves out the cell menu key for a grid without a menu when another grid on the page has one", () => {
     render(
       <>
@@ -76,6 +97,25 @@ describe("DataGridKeybindingsDialog", () => {
     );
     const listed = Array.from(screen.getByRole("dialog").querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"));
     expect(listed).not.toContain("openCellMenu");
+  });
+
+  it("leaves out search, group row, column filter, and link keys until the grid offers them", () => {
+    const plain = listedActions();
+    for (const hollow of ["focusSearch", "toggleGroupRow", "expandGroupRow", "collapseGroupRow", "openColumnFilter", "openLink"]) expect(plain).not.toContain(hollow);
+    expect(listedActions({ groupBy: ["name"] })).toEqual(expect.arrayContaining(["toggleGroupRow", "expandGroupRow", "collapseGroupRow"]));
+    expect(listedActions({ columns: [{ id: "site", header: "Site", accessorKey: "name", type: "url" }] })).toContain("openLink");
+  });
+
+  it("lists the search key while a search box is mounted", () => {
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+        <DataGridSearch />
+        <DataGridKeybindingsDialog defaultOpen />
+        <DataGridRoot />
+      </DataGridProvider>,
+    );
+    const listed = Array.from(screen.getByRole("dialog").querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"));
+    expect(listed).toContain("focusSearch");
   });
 
   it("lists row actions once the grid has the factories", () => {
