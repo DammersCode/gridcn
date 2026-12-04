@@ -166,7 +166,7 @@ With zero rows, `error` hides the loading skeleton and the empty state. With row
 
 ## Content Security Policy [#csp]
 
-The loading bar and the cell flash put their keyframes in inline `<style>` elements. A page whose `style-src` allows neither `unsafe-inline` nor a nonce blocks them. The loading bar then shows at once as a static bar, and the cell flash does not play. Add the keyframes to your global CSS to restore both:
+The loading bar and the cell flash put their keyframes in inline `<style>` elements. The grid sets no nonce on them, so a page whose `style-src` lacks `'unsafe-inline'` blocks them. The loading bar then shows at once as a static bar, and the cell flash does not play. Add the keyframes to your global CSS to restore both:
 
 ```css
 @keyframes grid-loading-sweep {

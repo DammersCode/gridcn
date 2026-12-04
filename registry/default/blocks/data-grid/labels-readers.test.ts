@@ -21,30 +21,37 @@ function leafPaths(value: object, prefix: string[] = []): string[][] {
   );
 }
 
+// Comments are stripped, so a JSDoc mention of a key is no read.
+const codeOf = (path: string) => readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\/|(^|[^:"'`\\])\/\/.*$/gm, "$1");
+
 const files = shippedSources(BLOCKS)
   .filter((file) => !/data-grid[\\/](labels|label-defaults)\.ts$/.test(file))
-  .map((file) => readFileSync(file, "utf8"));
+  .map(codeOf);
 
 // Groups read by a computed key; the tests below check their keys against the key domain instead.
 const INDEXED_GROUPS = new Set(["filterOperators", "keybindings.actions"]);
 // Read through a group object handed to another file: pivot-columns.ts reads `labels.pivot`, date-calendar.tsx a Pick of `labels.grid`.
 const PASSED_ON = new Set(["pivot.columnName", "pivot.empty", "pivot.value", "grid.calendarPreviousMonth", "grid.calendarNextMonth", "grid.calendarDay"]);
-// Read by a key held in a string union, so the key itself must appear quoted in the shipped source.
-const STRING_KEYED = [
-  ...["navigation", "selection", "editing", "clipboardFill", "history", "other"].map((key) => `keybindings.categories.${key}`),
-  ...["delimiterComma", "delimiterSemicolon", "delimiterTab", "delimiterPipe", "errorNoRows", "errorUnsupportedExcelFormat", "errorFileTooLarge", "errorPartTooLarge", "errorTooManyCells", "importNeedsOnImport", "importReadOnly", "importBuildFailed"].map((key) => `io.${key}`),
-  ...["count", "sum", "avg", "min", "max"].map((key) => `statusBar.${key}`),
+// Read by a key held in a string union: each key must stay in the union that indexes its group.
+const STRING_KEYED: { group: string; file: string; union: RegExp; keys: string[] }[] = [
+  { group: "keybindings.categories", file: "data-grid/types.ts", union: /type CommandGroup = .*/, keys: ["navigation", "selection", "editing", "clipboardFill", "history", "other"] },
+  { group: "io", file: "data-grid-io/import-dialog.tsx", union: /labelKey: "delimiterComma" \|.*/, keys: ["delimiterComma", "delimiterSemicolon", "delimiterTab", "delimiterPipe"] },
+  { group: "io", file: "data-grid-io/use-data-grid-import.ts", union: /type ImportErrorKey = .*/, keys: ["errorParseFailed", "errorNoRows", "errorUnsupportedExcelFormat", "errorFileTooLarge", "errorPartTooLarge", "errorTooManyCells"] },
+  { group: "io", file: "data-grid-io/import-dialog.tsx", union: /type AppendBlock = .*/, keys: ["importNeedsOnImport", "importReadOnly"] },
+  { group: "io", file: "data-grid-io/import-dialog.tsx", union: /useState<ImportErrorKey \| "importBuildFailed".*/, keys: ["importBuildFailed"] },
+  { group: "statusBar", file: "data-grid-status-bar/status-bar.tsx", union: /type StatusBarAggregate = .*/, keys: ["count", "sum", "avg", "min", "max"] },
 ];
+const STRING_KEYED_PATHS = STRING_KEYED.flatMap(({ group, keys }) => keys.map((key) => `${group}.${key}`));
 
-// Read means `…abels….group.key`, `alias.key` with the alias bound to `…abels….group`, or `{ key } = …abels….group`.
+// Read means `…labels….group.key`, `alias.key` with the alias bound to `…labels….group`, or `{ key } = …labels….group`.
 function keysReadOf(group: string): Set<string> {
   const read = new Set<string>();
-  const ofGroup = `[^;\\n]*abels[^;\\n]*[.?]${group}\\b`;
+  const ofGroup = `[^;\\n]*(?:abels|ABELS)[^;\\n]*[.?]${group}\\b`;
   for (const text of files) {
-    const aliases = [
-      ...Array.from(text.matchAll(new RegExp(`(\\w+) = ${ofGroup}`, "g")), (m) => m[1]!),
-      ...(new RegExp(`\\{[^}]*\\b${group}\\b[^}]*\\}\\s*=[^;\\n]*abels`).test(text) ? [group] : []),
-    ];
+    const bound = Array.from(text.matchAll(new RegExp(`(\\w+) = ${ofGroup}`, "g")), (m) => m[1]!);
+    // `const { grid, detail } = useDataGridLabels()` binds the group name itself.
+    const destructured = new RegExp(`\\{[^}]*\\b${group}\\b[^}]*\\}\\s*=[^;\\n]*(?:abels|ABELS)`).test(text) ? [group] : [];
+    const aliases = [...bound, ...destructured].map((alias) => `(?<![\\w.])${alias}`);
     const dotted = [`(?:abels|ABELS)\\w*(?:\\(\\))?\\)?\\??\\.${group}`, ...aliases].join("|");
     for (const m of text.matchAll(new RegExp(`(?<=(?:${dotted})\\??\\.)\\w+`, "g"))) read.add(m[0]);
     for (const m of text.matchAll(new RegExp(`\\{([^}]*)\\}\\s*=\\s*${ofGroup}`, "g"))) for (const word of m[1]!.match(/\w+/g) ?? []) read.add(word);
@@ -64,13 +71,16 @@ describe("label readers", () => {
     const unread = leafPaths(DEFAULT_LABELS)
       .filter((path) => !INDEXED_GROUPS.has(path[0]!) && !INDEXED_GROUPS.has(path.slice(0, 2).join(".")))
       .map((path) => path.join("."))
-      .filter((path) => !PASSED_ON.has(path) && !STRING_KEYED.includes(path) && !isRead(path.split(".")));
+      .filter((path) => !PASSED_ON.has(path) && !STRING_KEYED_PATHS.includes(path) && !isRead(path.split(".")));
     expect(unread).toEqual([]);
   });
 
-  it("every label key read by a string names a key that the shipped source quotes", () => {
-    const unquoted = STRING_KEYED.filter((path) => !files.some((text) => text.includes(`"${path.split(".").at(-1)}"`)));
-    expect(unquoted).toEqual([]);
+  it("every label key read by a string stays in the union that indexes its group", () => {
+    const missing = STRING_KEYED.flatMap(({ group, file, union, keys }) => {
+      const line = union.exec(codeOf(join(BLOCKS, file)))?.[0] ?? "";
+      return keys.filter((key) => !line.includes(`"${key}"`)).map((key) => `${group}.${key}`);
+    });
+    expect(missing).toEqual([]);
   });
 
   it("filter operator labels name exactly the built-in operators", () => {
