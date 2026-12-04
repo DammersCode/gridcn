@@ -22,7 +22,7 @@ export const LLMS_TASKS: LlmsTask[] = [
   { intent: "Show and edit an instant in a time zone", slug: ["cell-types", "date-time-cell"], label: "Date-time cell" },
   { intent: "Query a database for a server grid with Drizzle, Kysely, Prisma, or Supabase", slug: ["data-modes", "query-layer"], label: "Query layer" },
   { intent: "Add comments to cells", slug: ["rows-pages-menus", "add-comments"], label: "Add comments to cells" },
-  { intent: "Open tree levels or groups by default", slug: ["rows-pages-menus", "tree-data"], anchor: "open-rows", label: "Open rows by default" },
+  { intent: "Open tree levels by default", slug: ["rows-pages-menus", "tree-data"], anchor: "open-rows", label: "Open rows by default" },
   { intent: "Reach every row of a grid with millions of rows", slug: ["performance", "scroll-scaling"], label: "Scroll scaling" },
   { intent: "Find a callback or event", slug: ["cheatsheets-messages", "events-z"], label: "Events A to Z" },
 ];

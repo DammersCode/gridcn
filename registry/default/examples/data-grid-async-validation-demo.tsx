@@ -42,7 +42,7 @@ const seedRows: Product[] = [
 /** One async SKU check: a single edit waits with the input read-only, and a paste commits only after every verdict is in. */
 export default function DataGridAsyncValidationDemo(): ReactNode {
   const [rejected, setRejected] = useState("No paste was rejected.");
-  const onValidationError = (event: GridValidationErrorEvent) => setRejected(`The last ${event.source} dropped ${event.rejected.length} cells.`);
+  const onValidationError = (event: GridValidationErrorEvent) => setRejected(`The last ${event.source} dropped ${event.rejected.length} ${event.rejected.length === 1 ? "cell" : "cells"}.`);
 
   return (
     <div className="flex w-full flex-col gap-3">
