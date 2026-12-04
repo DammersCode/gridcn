@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi, type MockInstance } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { DataGridPrintButton } from "./data-grid-io";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
@@ -127,18 +127,23 @@ describe("DataGridPrintButton (browser)", () => {
     }
   });
 
-  it("hands a failed print to onError", async () => {
+  it("hands a failed print to onError as a print-failed event, and a retry from onError prints again", async () => {
     const { restore } = stubIframePrint();
     try {
       const failure = new Error("source failed");
-      const onError = vi.fn();
+      const source = vi.fn(() => Promise.reject(failure));
+      const onError = vi.fn((event: GridErrorEvent) => {
+        if (onError.mock.calls.length === 1) event.retry?.();
+      });
       await render(
         <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
-          <DataGridPrintButton options={{ source: () => Promise.reject(failure) }} onError={onError} />
+          <DataGridPrintButton options={{ source }} onError={onError} />
         </DataGridProvider>,
       );
       await userEvent.click(page.getByRole("button", { name: "Print" }));
-      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(failure));
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+      expect(source).toHaveBeenCalledTimes(2);
+      expect(onError.mock.calls[0]![0]).toMatchObject({ code: "print-failed", message: "Print failed", error: failure });
     } finally {
       restore();
     }

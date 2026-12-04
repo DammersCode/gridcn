@@ -420,12 +420,12 @@ describe("data-grid-fill add-on", () => {
     expect(flashed().length).toBe(0);
   });
 
-  it("a runtime disabled toggle hides the handle and makes mod+D a no-op, then restores both", async () => {
+  it("a runtime enableFill toggle hides the handle and makes mod+D a no-op, then restores both", async () => {
     const onDataChange = mockDataChangeFn();
     const data = makeFillRows(4);
     data[0]!.value = 7;
     function Harness(props: { disabled: boolean }) {
-      const { plugin } = useDataGridFill({ disabled: props.disabled });
+      const { plugin } = useDataGridFill({ enableFill: !props.disabled });
       return (
         <DataGridProvider data={data} columns={fillColumns} getRowId={(r) => r.id} onDataChange={onDataChange} plugins={[plugin]}>
           <DataGridRoot className="h-[600px]">

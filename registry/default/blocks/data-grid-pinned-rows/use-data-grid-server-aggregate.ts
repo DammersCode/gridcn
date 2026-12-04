@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
-import { serverSpecKey, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { serverSpecKey, type GridErrorEvent, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitGridError, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -33,8 +33,8 @@ export type UseDataGridServerAggregateOptions = {
   columnIds?: readonly string[] | undefined;
   /** Wait in ms before each request starts: on mount, after a filter, quick-search, or `columnIds` change, and after `refresh()` and `retry()`. `0` starts at once. Default `150`. */
   debounceMs?: number | undefined;
-  /** Called once per failed request. Without it, the grid's `onError` receives `aggregate-failed`. */
-  onError?: ((error: unknown) => void) | undefined;
+  /** Receives each failed request as an `aggregate-failed` event with `retry`, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
   /** The `false | "settled"` subset of the server hooks' `refreshAfterSave` policy. `"settled"` (default) requests again once every save in flight has settled. `false` never does; call `refresh()` yourself. */
   refreshAfterSave?: false | "settled" | undefined;
 };
@@ -125,8 +125,10 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
   const statusRef = useRef<ServerAggregateStatus>("loading");
   const [tick, setTick] = useState(0);
 
+  const requestRef = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
+    requestRef.current = controller;
     setState((prev) => (prev.status === (hasValues.current ? "stale" : "loading") ? prev : { ...prev, status: hasValues.current ? "stale" : "loading", error: null }));
     const start = () => {
       const { options: o, spec: s, columnIds: ids } = latest.current;
@@ -141,8 +143,10 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
           if (controller.signal.aborted) return;
           setState((prev) => ({ ...prev, status: "error", error }));
           const { onError } = latest.current.options;
-          if (onError) callIsolated("useDataGridServerAggregate onError threw:", () => onError(error));
-          else emitGridError(storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => setTick((t) => t + 1) });
+          emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => {
+            // a later request (a retry, a refresh, or a spec change) makes this event's retry stale
+            if (requestRef.current === controller) setTick((t) => t + 1);
+          } });
         });
     };
     if (debounceMs <= 0) {

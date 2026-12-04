@@ -14,7 +14,10 @@ import type { FillHandleHandlers, UseFillHandleOptions } from "./use-fill-handle
  * while the real handlers come from the plugin's `Mount`, which renders INSIDE `DataGridRoot`'s
  * own subtree (see fill-mount.tsx) — the store is what bridges them.
  */
-export type FillStoreOptions = Pick<UseFillHandleOptions, "disabled" | "processFill" | "detectSeries">;
+export type FillStoreOptions = Pick<UseFillHandleOptions, "processFill" | "detectSeries"> & {
+  /** `false` turns the whole fill feature off: the handle hides, and `fillDown` and `fillRight` do nothing. Default `true`. A read-only grid turns fill off whatever this is. */
+  enableFill?: boolean | undefined;
+};
 
 export type FillStoreState = {
   /** The hook's latest options; a store field, so the overlay and mount update when a compiled consumer changes them. */
@@ -38,7 +41,7 @@ export function createFillStore(options: FillStoreOptions = {}): FillStoreApi {
     options,
     setOptions(next) {
       const current = get().options;
-      if (current.disabled !== next.disabled || current.processFill !== next.processFill || current.detectSeries !== next.detectSeries) set({ options: next });
+      if (current.enableFill !== next.enableFill || current.processFill !== next.processFill || current.detectSeries !== next.detectSeries) set({ options: next });
     },
     fillPreview: null,
     setFillPreview(rect) {

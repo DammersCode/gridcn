@@ -24,5 +24,5 @@ export {
 export { DataGridImportDialog, type DataGridImportDialogProps, type ImportContext } from "./import-dialog";
 export type { CheckImport, ImportCheck, ImportCheckAnswer, ImportCheckContext, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 
-export { DataGridExportButton, type DataGridExportButtonProps, type ExportFormat } from "./export-button";
+export { DataGridExportButton, type DataGridExportButtonProps, type ExportErrorEvent, type ExportFormat } from "./export-button";
 export { DataGridImportButton, type DataGridImportButtonProps } from "./import-button";

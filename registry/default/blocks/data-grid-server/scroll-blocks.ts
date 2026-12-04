@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type GridErrorEvent, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { applyChangeWith, holeRowId } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isGroupsAnswer } from "./group-pages";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
@@ -92,8 +92,8 @@ export type UseDataGridServerRowsScrollOptions<TData, TCursor = never> = {
    * and a grouped or pivoted grid shows the empty state and the source columns until the answer lands. Default `true`.
    */
   enableHold?: boolean | undefined;
-  /** Fires after a request fails. Without it, the grid's `onError` receives the failure as `load-failed` with `retry`. */
-  onError?: ((error: unknown) => void) | undefined;
+  /** Receives a failed request as a `load-failed` event with `retry`, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
   /** Fires after the rows of a block land, with the range they cover. The grid shows them on the next frame. */
   onLoaded?: ((range: RowRange) => void) | undefined;
   /** Fires after the hook merged an edit, insert, delete, or revert. A provider `onDataChange` after the spread runs next to the merge. */

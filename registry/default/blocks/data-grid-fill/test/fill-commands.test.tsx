@@ -6,12 +6,12 @@ const ctxOf = (width: number, height: number, readOnly = false) =>
   ({ readOnly, api: { store: { getState: () => ({ selection: { current: { range: { x: 0, y: 0, width, height } } } }) } } }) as never;
 
 describe("fill commands", () => {
-  it("leave Ctrl/Cmd+D and Ctrl/Cmd+R to the browser while fill is disabled", () => {
-    const { result, rerender } = renderHook(({ disabled }) => useDataGridFill({ disabled }), { initialProps: { disabled: true } });
+  it("leave Ctrl/Cmd+D and Ctrl/Cmd+R to the browser while enableFill is false", () => {
+    const { result, rerender } = renderHook(({ enableFill }) => useDataGridFill({ enableFill }), { initialProps: { enableFill: false } });
     const { fillDown, fillRight } = result.current.plugin.commands!;
     expect(fillDown!.when!(ctxOf(2, 2))).toBe(false);
     expect(fillRight!.when!(ctxOf(2, 2))).toBe(false);
-    rerender({ disabled: false });
+    rerender({ enableFill: true });
     expect(fillDown!.when!(ctxOf(2, 2))).toBe(true);
   });
 

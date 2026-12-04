@@ -103,7 +103,7 @@ Decide per gesture, for the chosen strategy:
 
 Applies to scroll mode:
 
-- `useDataGridServerRows` sends `spec` to `fetchRows` and starts the blocks over when its content changes; the hook owns it unless you pass `spec` and `onSpecChange`. `retry()` repeats the failed blocks; `onError(error)` has no range. `refresh()` refetches the rendered blocks in place.
+- `useDataGridServerRows` sends `spec` to `fetchRows` and starts the blocks over when its content changes; the hook owns it unless you pass `spec` and `onSpecChange`. `retry()` repeats the failed blocks; `onError` gets a `load-failed` event with `retry` and no range. `refresh()` refetches the rendered blocks in place.
 - `DataGridUrlState` (from `data-grid-url-state`) mounts on a scroll grid through a controlled `spec`/`onSpecChange` pair, or with both `sortMode="server"` and `filterMode="server"`. Fetch the rows for the restored spec.
 - Every answer carries `totalRowCount` for a counted source; a changed count starts the blocks over.
 - With `sortMode="server"` the header indicator, `aria-sort`, and `DataGridSortList` track the spec and the grid never reorders `data`; a controlled-empty `sortState` is the old workaround and blanks them.

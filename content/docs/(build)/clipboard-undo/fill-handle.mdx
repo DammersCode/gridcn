@@ -91,13 +91,13 @@ Pass these options to `useDataGridFill`. Each is optional:
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `disabled` | `boolean` | `false` |
+| `enableFill` | `boolean` | `true` |
 | `processFill` | `(ctx: ProcessFillContext) => string[][] \| false \| Promise<string[][] \| false>` | none |
 | `detectSeries` | `(values: readonly string[]) => SeriesDescriptor \| null` | built-in detector |
 
-### disabled [#turning-fill-off]
+### enableFill [#turning-fill-off]
 
-`disabled` hides the handle and leaves <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>D</kbd> and <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>R</kbd> to the browser.
+`enableFill: false` hides the handle and leaves <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>D</kbd> and <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>R</kbd> to the browser.
 
 ### processFill
 
