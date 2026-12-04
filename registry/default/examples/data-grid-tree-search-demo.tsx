@@ -52,7 +52,7 @@ export default function DataGridTreeSearchDemo(): ReactNode {
   const rows = useMemo(() => generateFiles(), []);
   return (
     <div className="flex w-full flex-col gap-2">
-      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} tree={treeData} getParentId={getParentId} defaultExpanded={startExpanded}>
+      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} tree={treeData} getParentId={getParentId} defaultExpanded={startExpanded} searchMode="highlight">
         <DataGridToolbar>
           <DataGridSearch placeholder="Search, e.g. roadmap" />
         </DataGridToolbar>
