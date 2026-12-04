@@ -83,3 +83,14 @@ describe("plugin menu items under checkSubtree", () => {
     expect(seen.at(-1)).toEqual(["p", "c1", "c2", "c3"]);
   });
 });
+
+describe("the cell menu of a tree parent", () => {
+  it("offers expand-all and collapse-all beside its own toggle, as a group row does", () => {
+    mount();
+    expect(item(specs, "toggle-tree-row")).toBeDefined();
+    act(() => item(specs, "expand-all")!.onClick!());
+    expect(api!.store.getState().viewIndex).toHaveLength(5);
+    act(() => item(specs, "collapse-all")!.onClick!());
+    expect(api!.store.getState().viewIndex).toHaveLength(2);
+  });
+});

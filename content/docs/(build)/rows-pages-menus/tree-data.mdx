@@ -14,7 +14,7 @@ In a tree, such as a file system, each row has one parent or none. `getParentId`
 
 ## Build a tree [#build-tree]
 
-Pass `treeData` as `tree`, and set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. The grid reads `tree` once: pass it from the first render, or remount with a new `key`. This grid shows an org chart:
+Pass `treeData` as `tree`, and set `getRowId` and `getParentId`. A row whose parent id is `null`, `undefined`, or `""` is a top-level row. The grid reads `tree` once, at mount. This grid shows an org chart:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -104,7 +104,7 @@ In the tree column, on a tree row:
 
 Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
-The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row.
+The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row, and `expand-all` and `collapse-all`.
 
 The grid root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order. `labels.grouping.expand` and `collapse` name it. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
 
