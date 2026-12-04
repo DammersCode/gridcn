@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/context-menu";
@@ -59,6 +59,26 @@ describe("DataGridKeybindingsDialog", () => {
     );
     const listed = Array.from(screen.getByRole("dialog").querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"));
     expect(listed).toContain("openCellMenu");
+  });
+
+  it("reads the cell menu again when its trigger opens it, after the menu mounted later", async () => {
+    const grid = (withMenu: boolean) => (
+      <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+        <DataGridKeybindingsDialog trigger={<button type="button">Shortcuts</button>} />
+        {withMenu ? (
+          <DataGridContextMenu>
+            <DataGridRoot />
+          </DataGridContextMenu>
+        ) : (
+          <DataGridRoot />
+        )}
+      </DataGridProvider>
+    );
+    const { rerender } = render(grid(false));
+    rerender(grid(true));
+    fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(Array.from(dialog.querySelectorAll("[data-keybindings-action]")).map((el) => el.getAttribute("data-keybindings-action"))).toContain("openCellMenu");
   });
 
   it("leaves out the cell menu key for a grid without a menu when another grid on the page has one", () => {

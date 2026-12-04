@@ -17,7 +17,7 @@ import { useDataGridKeymap, useDataGridLabels, type DataGridLabels, type GridAct
 import { KEYBINDING_CATEGORIES, categoryForAction, categoryLabel, type KeybindingCategory } from "./action-groups";
 import { labelForAction } from "./action-labels";
 import { BindingChips } from "./binding-label";
-import { GRID_ATTR, useDataGridCommands, useDataGridInstanceId, useDataGridSelector, viewShapeOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, useDataGridCommands, useDataGridHasSearch, useDataGridInstanceId, useDataGridSelector, viewShapeOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 const INSERT_ROW_ACTIONS: ReadonlySet<string> = new Set(["insertRowAbove", "insertRowBelow"]);
 
@@ -118,8 +118,7 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
   const columnResize = useDataGridSelector((s) => s.enableColumnResize);
   const columnReorder = useDataGridSelector((s) => s.enableColumnReorder);
   const sortable = useDataGridSelector((s) => s.visibleColumns.some((column) => column.sortable !== false));
-  // the search box registers only an internal focus hook
-  const search = useDataGridSelector((s) => "focusSearchImpl" in s && s.focusSearchImpl != null);
+  const search = useDataGridHasSearch();
   const hierarchy = useDataGridSelector((s) => viewShapeOf(s) !== null);
   const link = useDataGridSelector((s) => s.visibleColumns.some((column) => s.cellTypes[column.type ?? "text"]?.href != null));
   // the context menu and the header filter slot leave no store state: read the page when the dialog opens
