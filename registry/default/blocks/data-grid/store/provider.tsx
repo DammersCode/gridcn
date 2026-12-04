@@ -103,6 +103,7 @@ const SEED_KEYS = ["defaultData", "defaultColumnLayout", "defaultSelection", "de
 /** The config-phase slice: everything that feeds no derived state — `readOnly`, `keymap`, the `enable*` flags, and every callback. */
 const CONFIG_KEYS = [
   "readOnly",
+  "locale",
   "keymap",
   "onDataChange",
   "validateRow",

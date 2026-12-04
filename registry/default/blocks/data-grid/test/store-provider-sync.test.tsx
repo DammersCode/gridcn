@@ -2,7 +2,7 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { memo, type ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridInternalActions, useDataGridActiveCell, useDataGridIsRowSelected, useDataGridRow, useDataGridRowCellState, useDataGridRowIdToViewRow, useDataGridSearchMatches, useDataGridSelection, useDataGridSortState, useDataGridViewIndex, useDataGridVisibleColumns } from "../store";
+import { DataGridProvider, useDataGridInternalActions, useDataGridActiveCell, useDataGridIsRowSelected, useDataGridLabels, useDataGridRow, useDataGridRowCellState, useDataGridRowIdToViewRow, useDataGridSearchMatches, useDataGridSelection, useDataGridSortState, useDataGridStore, useDataGridViewIndex, useDataGridVisibleColumns } from "../store";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 import { type Row, columns, rows, makeWrapper, makeConfigWrapper } from "./store-setup.test-helper";
 
@@ -860,5 +860,26 @@ describe("toggleSort additive preserves column priority", () => {
       { columnId: "name", direction: "desc" },
       { columnId: "age", direction: "asc" },
     ]);
+  });
+});
+
+describe("a locale-only prop change", () => {
+  it("updates the store locale and the locale-formatted labels", () => {
+    function Probe() {
+      const locale = useDataGridStore((s) => s.locale);
+      const labels = useDataGridLabels();
+      return <span data-testid="probe">{`${locale}|${labels.markers.selectRow(2)}`}</span>;
+    }
+    function Grid({ locale }: { locale: string }) {
+      return (
+        <DataGridProvider data={rows()} columns={columns} getRowId={(r) => r.id} locale={locale}>
+          <Probe />
+        </DataGridProvider>
+      );
+    }
+    const { rerender } = render(<Grid locale="ar-EG" />);
+    expect(screen.getByTestId("probe").textContent).toBe("ar-EG|Select row ٢");
+    rerender(<Grid locale="en-US" />);
+    expect(screen.getByTestId("probe").textContent).toBe("en-US|Select row 2");
   });
 });
