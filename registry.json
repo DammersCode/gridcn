@@ -948,6 +948,11 @@
                "target": "components/data-grid/store/checked-rows.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/checked-row-ids.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/checked-row-ids.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/check-actions.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/check-actions.ts"

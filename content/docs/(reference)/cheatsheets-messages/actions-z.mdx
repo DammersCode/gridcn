@@ -64,6 +64,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `setActiveCellAt` | Takes a `ViewCoord` in place of the `CellRef` of `setActiveCell`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `setAllRowsChecked` | Checks or unchecks every row of the view, as the header checkbox does. On a paged grid, the view is the shown page. With `totalRowCount`, `checkedRowsLifetime='across-filters'`, and unloaded rows in the view, checking selects all matching. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `setCellErrors` | Merges server errors into the cell errors. It is not a data change. | [Show errors on cells](/docs/save-server/show-errors-cells) |
+| `setCheckedRowIds` | Checks exactly the rows with these ids and unchecks the others. A hidden id stays checked only with `checkedRowsLifetime='across-filters'`. | [Checked rows](/docs/selection-shortcuts/checked-rows#read-the-checked-rows) |
 | `setColumnHidden` | Shows or hides a column. | [Column visibility](/docs/columns/column-visibility) |
 | `setColumnLayout` | Applies a partial `ColumnLayout` as one commit. Omitted parts keep their value. | [Column order and pinning](/docs/columns/column-order-pinning) |
 | `setColumnOrder` | Moves a column, or a column group, before or after another column. Returns `{ ok: true }`, or `{ ok: false, reason }` when the order stays. | [Column order and pinning](/docs/columns/column-order-pinning) |

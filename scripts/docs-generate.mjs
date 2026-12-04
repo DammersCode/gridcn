@@ -627,6 +627,7 @@ const ACTION_PURPOSE = {
   selectColumnAt: "Selects the column at a view column index, as Ctrl+Space does.",
   selectAll: "Runs one step of the select-all shortcut. The first call selects the filled block around the active cell, and a repeat selects every cell.",
   setRowChecked: "Checks or unchecks one row by id. It sets the state and never toggles.",
+  setCheckedRowIds: "Checks exactly the rows with these ids and unchecks the others. A hidden id stays checked only with `checkedRowsLifetime='across-filters'`.",
   setRowCheckedAt: "Checks or unchecks one row by view index. It sets the state and never toggles.",
   checkRowRangeAt: "Checks or unchecks the rows from the anchor row to a target view index.",
   setAllRowsChecked: "Checks or unchecks every row of the view, as the header checkbox does. On a paged grid, the view is the shown page. With `totalRowCount`, `checkedRowsLifetime='across-filters'`, and unloaded rows in the view, checking selects all matching.",

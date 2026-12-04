@@ -58,6 +58,8 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   if (typeof page === "number") actions.setPage(page);
   const selection = init.selection === undefined ? readSeed("defaultSelection", init.defaultSelection) : undefined;
   if (selection !== null && typeof selection === "object") actions.setSelection(selection as SelectionState);
+  const checkedIds = init.checkedRowIds === undefined ? readSeed("defaultCheckedRowIds", init.defaultCheckedRowIds) : undefined;
+  if (Array.isArray(checkedIds)) actions.setCheckedRowIds(checkedIds as string[]);
 }
 
 const CONTROLLED_SEEDS = [

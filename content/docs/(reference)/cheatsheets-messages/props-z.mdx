@@ -22,6 +22,7 @@ Props of DataGrid, DataGridProvider.
 | `announceResults` | Announces the view's row count through the grid's live region after a filter, sort, or filter-group change. | [Live region messages](/docs/accessibility/live-region-messages) |
 | `autosizeOnMount` | Fits the column widths once after mount, when the view first has rows. | [Column sizing](/docs/columns/column-sizing) |
 | `cellTypes` | Custom cell types keyed by `ColumnDef.type`. Built-in types that you do not name keep working. | [CellType contract](/docs/contracts/cell-type-contract) |
+| `checkedRowIds` | Controlled checked rows by row id, the hidden checks included. | [Checked rows](/docs/selection-shortcuts/checked-rows#read-the-checked-rows) |
 | `checkedRowsLifetime` | How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`. | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `checkSubtree` | Whether a checked tree parent checks its descendants, also under a closed parent. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `columnGroups` | Shared headers above runs of columns, by column id. Groups nest. | [Column headers and groups](/docs/columns/column-headers-groups) |
@@ -31,6 +32,7 @@ Props of DataGrid, DataGridProvider.
 | `copyHeaders` | Whether a copy or cut starts with one row of the column header texts, in the text and the HTML table. Default `false`. | [Clipboard](/docs/clipboard-undo/clipboard) |
 | `createRow` | Builds the new row for `insertRow` and `insertRows`. Without it, both return the reason `"no-factory"`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `data` | The rows, controlled by your code. | [Data change events](/docs/events-state/data-change-events#prop-data) |
+| `defaultCheckedRowIds` | Seeds the checked rows by row id once at store creation. | [Checked rows](/docs/selection-shortcuts/checked-rows#read-the-checked-rows) |
 | `defaultColumn` | Fields every column gets unless it sets them itself, such as `width`, `sortable`, or `resizable`. A column field replaces the default field whole. | [Column sizing](/docs/columns/column-sizing#default-column) |
 | `defaultColumnLayout` | The layout, seeded once at mount. | [Column and viewport events](/docs/events-state/column-viewport-events#prop-defaultcolumnlayout) |
 | `defaultData` | The rows, seeded once and then owned by the grid. | [Data change events](/docs/events-state/data-change-events#prop-defaultdata) |

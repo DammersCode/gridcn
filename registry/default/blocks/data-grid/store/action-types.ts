@@ -111,6 +111,8 @@ export type DataGridActions = {
    * cell to the anchor; `null` clears the whole selection. A single cell stays `selectCell(ref)`.
    */
   setSelection(next: SelectionState | null): void;
+  /** Checks exactly the rows `ids` names, hidden rows too while `checkedRowsLifetime="across-filters"` keeps them; other ids are dropped. */
+  setCheckedRowIds(ids: readonly string[]): void;
   /** Live width write during a resize drag, clamped to the column's legal range; fires `onColumnResizing`, not `onColumnLayoutChange`. Unknown id: no-op. */
   previewColumnWidth(id: string, width: number): void;
   /** Ends a drag without a commit: restores the stored width from before the first preview (or none), fires `onColumnResizing` with `renderedWidth`. */

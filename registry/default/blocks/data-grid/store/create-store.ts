@@ -127,6 +127,7 @@ import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
 import { createSearchActions } from "./search-actions";
+import { checkedRowIdsPatch } from "./checked-row-ids";
 import { viewFilters, viewFiltersOf, viewSearchOf } from "./view-filters";
 import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot, rememberEmitted } from "./group-sync";
 import { badDepthMessage } from "./group-state";
@@ -1126,6 +1127,10 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!selection.current && selection.columns.length === 0) return;
         set({ selection: { ...emptySelection(), rows: selection.rows } });
       },
+      setCheckedRowIds(ids) {
+        const patch = checkedRowIdsPatch(get(), ids, rowIndexCache, warnStoreOnce);
+        if (patch) set(patch);
+      },
       setSelection(next) {
         const s = get();
         if (next === null) {
@@ -1419,5 +1424,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "results", loaded, loaded < view.length) });
   });
   isTree = () => store.getState().getParentId !== undefined;
+  const initCheckedIds = init.checkedRowIds ?? plainSeed(init.defaultCheckedRowIds);
+  if (initCheckedIds) store.getState().actions.setCheckedRowIds(initCheckedIds);
   return Object.assign(store, { setState: spreadSet(store.setState, store.getState) });
 }

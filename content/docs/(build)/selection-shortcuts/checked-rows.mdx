@@ -50,8 +50,6 @@ The row that you checked or unchecked last is the anchor. A <kbd>Shift</kbd> ste
 
 A sort or a filter ends the span. The next <kbd>Shift</kbd>+click then starts from the anchor row. The header checkbox and <kbd>Esc</kbd> clear the anchor. The next <kbd>Shift</kbd>+click then starts at the active row.
 
-Click row 1, <kbd>Shift</kbd>+click row 5, and <kbd>Shift</kbd>+click row 3. The grid checks rows 1 to 3.
-
 ## Check rows by keyboard [#checking-rows-by-keyboard]
 
 The marker checkboxes are not tab stops. These keys check rows instead:
@@ -83,23 +81,19 @@ A check or uncheck reads the checked-row count in the live region. <kbd>Esc</kbd
 
 A click outside the grid, or in its empty space, clears the cell range and the column selection but never the checked rows. An outside element with `data-grid-keep-selection` keeps the cell range.
 
-Set `'until-cleared'` to keep the checks across cell selections.
-
 With `'until-cleared'` and `'across-filters'`, row operations act on the checked rows when any row is checked. This covers Delete rows, Duplicate row, Move rows, and the row menu items. Without a checked row, they act on the cell range, then on the active row. Copy and cut read the cell range when one exists, and the checked rows when it does not.
 
-### Read the checked rows [#read-the-checked-rows]
+### Read and set the checked rows [#read-the-checked-rows]
 
-`getSelection().rowIds` on the grid API returns the ids of the checked rows that the view shows. `getSelectedRows()` returns what `useDataGridSelectedRows()` returns, hidden checked rows included. `onSelectionChange` receives the same `rowIds`. This sample reads the ids on a click:
+`getSelection().rowIds` on the grid API returns the ids of the checked rows that the view shows. `getSelectedRows()` returns what `useDataGridSelectedRows()` returns, hidden checked rows included. `onSelectionChange` receives the same `rowIds`.
+
+`checkedRowIds` controls the checked rows by row id, and `defaultCheckedRowIds` seeds them once. `onCheckedRowIdsChange` receives every checked id after a change, hidden checks included. It waits after select all matching. A hidden id stays checked only with `checkedRowsLifetime="across-filters"`. The `setCheckedRowIds` action sets the ids from code. Set the checks in `checkedRowIds` or in `selection`, not in both. This sample keeps the checked ids in state:
 
 ```tsx
 "use client";
 
-import { useRef } from "react";
-import {
-  DataGrid,
-  defineColumns,
-  type DataGridApi,
-} from "@/components/data-grid/data-grid";
+import { useState } from "react";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 
 type Order = { id: string; customer: string };
 
@@ -108,25 +102,24 @@ const columns = defineColumns<Order>()([
 ]);
 
 export function Orders({ orders }: { orders: Order[] }) {
-  const gridRef = useRef<DataGridApi<Order> | null>(null);
-  const logChecked = () =>
-    console.log(gridRef.current?.getSelection().rowIds ?? []);
+  const [checked, setChecked] = useState<readonly string[]>([]);
   return (
     <>
-      <button type="button" onClick={logChecked}>Log checked ids</button>
-      <DataGrid aria-label="Rows"
-        ref={gridRef}
+      <p>{checked.length} checked</p>
+      <DataGrid aria-label="Orders"
         data={orders}
         columns={columns}
         rowMarkers="checkbox"
-        checkedRowsLifetime="until-cleared"
+        checkedRowsLifetime="across-filters"
+        checkedRowIds={checked}
+        onCheckedRowIdsChange={setChecked}
       />
     </>
   );
 }
 ```
 
-`onSelectionChange` fires for each step of a drag with `details.phase: "drag"`, then once with `"end"` on release. Check `details.phase === "end"` to act on settled selections only. See [Selection and cell events](/docs/events-state/selection-cell-events).
+`onSelectionChange` also fires during a drag. See [Selection and cell events](/docs/events-state/selection-cell-events).
 
 To act on checks that a filter hides, read `useDataGridSelectedRows()` inside the grid. It returns mode `"ids"` with the visible and remembered ids, mode `"allMatching"` after select all matching, or mode [`"tree"`](/docs/rows-live-data/query-selected-rows) on a server tree with `checkSubtree`. Remembered ids need `checkedRowsLifetime="across-filters"`, and select all matching also needs `totalRowCount`. This component inside `DataGridProvider` shows the count:
 
