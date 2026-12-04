@@ -31,7 +31,7 @@ export function People({ rows }: { rows: Person[] }) {
 }
 ```
 
-A click on the header checkbox checks every row of the view, which is the shown page on a paged grid. On a server grid with unloaded rows, it selects all matching ([Select server rows](/docs/rows-live-data/select-server-rows)). A second click unchecks them all.
+A click on the header checkbox checks every row of the view, which is the shown page on a paged grid. In a [tree](/docs/rows-pages-menus/tree-subtree-checks), it also checks closed rows. On a server grid with unloaded rows, it selects all matching ([Select server rows](/docs/rows-live-data/select-server-rows)). A second click unchecks them all.
 
 ## Check a span of rows [#checking-a-range-of-rows]
 
@@ -151,7 +151,7 @@ Hidden checked rows stay out of the controlled `selection` and select all. Row o
 
 `useDataGridHiddenCheckedCount()` returns their number. [`DataGridStatusBar`](/docs/selection-shortcuts/status-bar) shows it as `(plus 3 hidden checked rows)` beside the selection stats. With fewer than two non-`undefined` cells selected, it shows `3 hidden checked rows`.
 
-The grid remembers at most 100,000 hidden checked rows. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. In development, the grid warns once about the cap and once about the fallback. `useDataGridSelectionConfig()` returns the lifetime that applies.
+The grid remembers at most 100,000 hidden checked rows. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. Development warns once about each. `useDataGridSelectionConfig()` returns the lifetime that applies.
 
 ## Server mode
 

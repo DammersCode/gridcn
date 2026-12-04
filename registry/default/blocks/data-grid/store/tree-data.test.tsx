@@ -12,6 +12,9 @@ import { COLLAPSED, EXPANDED } from "./group-state";
 import { leafCountOf, leafViewOf } from "./group-readers";
 import { matchingRowTotal } from "./matching-total";
 import { readSelectedRows } from "./selected-rows";
+import { allRowsSelectedState } from "./hooks";
+import { rowOperationTargets } from "./row-operation-targets";
+import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import { viewPositionAt, viewShapeOf } from "./view-shape";
 import { pageUnitsOf } from "./view-paging";
 import { rowIdAtViewRow } from "./view-rows";
@@ -170,19 +173,67 @@ describe("a tree grid", () => {
     expect(ids()).toEqual(["a", "a1", "a2", "b", "c"]);
   });
 
-  it("drops a checked row from the row channel when a collapse hides it", () => {
-    const { state, actions, rowOf } = make({ defaultExpanded: EXPANDED });
+  it("keeps a checked row when a collapse hides it and shows it checked again on expand", () => {
+    const { state, actions, rowOf } = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "until-cleared" });
     act(() => actions.setRowChecked("a1x", true));
-    expect(state().selection.rows.hasIndex(rowOf("a1x"))).toBe(true);
     act(() => actions.toggleGroup("a1"));
-    expect(state().selection.rows.length).toBe(0);
+    expect(readSelectedRows(state())).toMatchObject({ mode: "ids", ids: ["a1x"], count: 1 });
+    expect(allRowsSelectedState(state())).toBe("indeterminate");
+    act(() => actions.toggleGroup("a1"));
+    expect(state().selection.rows.hasIndex(rowOf("a1x"))).toBe(true);
+  });
+
+  it("checks every row of a collapsed tree from the header, and a check covers only its own row", () => {
+    const { state, actions, rowOf } = make({ checkedRowsLifetime: "until-cleared" });
+    act(() => actions.setAllRowsChecked(true));
+    expect(readSelectedRows(state()).count).toBe(7);
+    expect(allRowsSelectedState(state())).toBe("checked");
+    act(() => actions.setRowChecked("a", false));
+    expect(readSelectedRows(state()).count).toBe(6);
+    expect(allRowsSelectedState(state())).toBe("indeterminate");
+    act(() => actions.toggleGroup("a"));
+    expect(state().selection.rows.hasIndex(rowOf("a1"))).toBe(true);
+    expect(state().selection.rows.hasIndex(rowOf("a"))).toBe(false);
+  });
+
+  it("deletes every row after a header check on a collapsed tree", () => {
+    const { state, actions } = make({ checkedRowsLifetime: "until-cleared" });
+    act(() => actions.setAllRowsChecked(true));
+    const targets = rowOperationTargets(state(), null);
+    act(() => void actions.deleteRows(targets.rowIds ?? []));
+    expect(state().data).toHaveLength(0);
+    const keyed = make({ checkedRowsLifetime: "until-cleared" });
+    act(() => keyed.actions.setAllRowsChecked(true));
+    act(() => void dispatchGridAction({ action: "deleteRows", actions: keyed.actions, storeApi: keyed.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} }));
+    expect(keyed.state().data).toHaveLength(0);
+  });
+
+  it("shows no mixed parent and keeps a child checked when its parent is unchecked", () => {
+    const { state, actions } = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "until-cleared" });
+    act(() => actions.setRowChecked("a", true));
+    expect(readSelectedRows(state())).toMatchObject({ ids: ["a"] });
+    act(() => actions.setAllRowsChecked(true));
+    act(() => actions.setRowChecked("a", false));
+    expect(state().treeChecks?.mixed.length).toBe(0);
+    expect(readSelectedRows(state()).count).toBe(6);
+  });
+
+  it("drops checks a filter hides without across-filters, and a cell click drops them under until-click", () => {
+    const filtered = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "until-cleared" });
+    act(() => filtered.actions.setRowChecked("b1", true));
+    act(() => filtered.actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    act(() => filtered.actions.setFilters([]));
+    expect(readSelectedRows(filtered.state()).count).toBe(0);
+    const clicked = make({ checkedRowsLifetime: "until-click" });
+    act(() => clicked.actions.setAllRowsChecked(true));
+    act(() => clicked.actions.selectCellAt({ col: 0, row: 0 }));
+    expect(readSelectedRows(clicked.state()).count).toBe(0);
   });
 
   it("counts the rows under closed parents in all matching, unpaged and paged", () => {
     const unpaged = make({ checkedRowsLifetime: "across-filters" });
     expect(matchingRowTotal(unpaged.state())).toBe(7);
     act(() => void unpaged.actions.selectAllMatching());
-    expect(unpaged.state().allMatching).toBe(true);
     expect(readSelectedRows(unpaged.state()).count).toBe(7);
     const open = make({ defaultExpanded: EXPANDED });
     expect(matchingRowTotal(open.state())).toBeUndefined();
@@ -362,6 +413,15 @@ describe("a parent id that a write changes", () => {
     const ids = () => store.getState().viewIndex.map((_, row) => rowIdAtViewRow(store.getState(), row));
     return { state: () => store.getState(), ids };
   };
+
+  it("keeps the own check of a row that moves under an unchecked parent", () => {
+    const { state } = makeParented();
+    act(() => state().actions.setAllRowsChecked(true));
+    act(() => state().actions.setRowChecked("a", false));
+    act(() => void state().actions.updateCells([{ rowId: "b1", columnId: "parentId", value: "a" }], { source: "stream", reorder: "immediate" }));
+    expect(state().treeChecks?.checkedIds).toContain("b1");
+    expect(state().treeChecks?.checkedIds).not.toContain("a");
+  });
 
   it("rebuilds the tree on an immediate stream patch", () => {
     const { state, ids } = makeParented();

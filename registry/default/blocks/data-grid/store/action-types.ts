@@ -70,7 +70,7 @@ export type DataGridActions = {
    * `commit` keeps the rows checked so far as the base of the new span. No-op when `enableRowSelection` is false.
    */
   checkRowRange(target: number, opts?: { commit?: boolean | undefined }): void;
-  /** Header marker select-all checkbox: sets every view row's membership in the rows channel at once (on a paged grid, the shown page's rows). On a grid with `totalRowCount` and `checkedRowsLifetime="across-filters"` whose view holds unloaded rows, checking calls `selectAllMatching`. No-op when `enableRowSelection` is false. */
+  /** Header marker select-all checkbox: sets every view row's membership in the rows channel at once (on a paged grid, the shown page's rows; on a client tree, also the rows under closed parents). On a grid with `totalRowCount` and `checkedRowsLifetime="across-filters"` whose view holds unloaded rows, checking calls `selectAllMatching`. No-op when `enableRowSelection` is false. */
   setAllRowsChecked(checked: boolean): void;
   /**
    * Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. Rows that load later show as checked; unchecking a row excludes it.

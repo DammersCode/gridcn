@@ -189,7 +189,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
       ...(selection === s.selection ? {} : { selection }),
       ...(hiddenCheckedRowIds === s.hiddenCheckedRowIds ? {} : { hiddenCheckedRowIds }),
       ...(allMatching === s.allMatching ? {} : { allMatching }),
-      ...(treeChecks !== undefined ? { treeChecks } : s.checkSubtree ? { treeChecks: s.treeChecks } : {}),
+      ...(treeChecks !== undefined ? { treeChecks } : s.checkSubtree ? { treeChecks: s.treeChecks } : s.treeChecks ? { treeChecks: null } : {}),
     };
   };
   return { remapEditing, carryRows, followView };

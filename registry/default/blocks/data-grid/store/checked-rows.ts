@@ -39,8 +39,8 @@ export type TreeCheckState = {
 };
 
 
-/** The tree feature's check rule when `checkSubtree` is on and the view is a tree. */
-export const treeChecksOf = (s: Pick<DataGridStoreState, "checkSubtree"> & { viewIndex: readonly number[] }) => (s.checkSubtree ? treeFeatureOf(fullViewOf(s.viewIndex))?.checks : undefined);
+/** The tree feature's check rule on a client tree, and on a server tree with `checkSubtree`. */
+export const treeChecksOf = (s: Pick<DataGridStoreState, "checkSubtree"> & { viewIndex: readonly number[] }) => treeFeatureOf(fullViewOf(s.viewIndex))?.checks(s);
 
 /** The ids of the checked rows a filter or a page hides. */
 export const rememberedRowIds = (s: Pick<DataGridStoreState, "hiddenCheckedRowIds" | "treeChecks">): Iterable<string> => s.treeChecks?.remembered ?? s.hiddenCheckedRowIds;
