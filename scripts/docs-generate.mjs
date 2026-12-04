@@ -885,22 +885,28 @@ function walkSources(dir, out = []) {
   return out;
 }
 
+// In the query layer, `fail(` carries the text of the column map; elsewhere it forwards an error or a label.
+const callOf = (rel) => (/\/data-grid-server-query[\w-]*\//.test(rel) ? new RegExp(`${MESSAGE_CALL.source}|\\bfail\\(`) : MESSAGE_CALL);
+const isCallLine = (call, line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && call.test(line);
+
+/** Whether `line` of the file `rel` is a message site that needs a row; a declaration line counts only when a message call follows its name. */
+export function isMessageSite(rel, line) {
+  const call = callOf(rel);
+  return isCallLine(call, line) && call.test(line.replace(/^\s*(export )?(function \w+|const \w+ =)/, ""));
+}
+
 /** Fails for a library message that has neither a row nor an OMITTED entry. */
 function scanMessageSites(rows) {
   const dirs = ["registry/default/blocks", "registry/default/hooks", "registry/default/lib"].filter((d) => existsSync(join(root, d)));
   for (const file of dirs.flatMap((d) => walkSources(join(root, d)))) {
     const rel = relative(root, file).split(sep).join("/");
     const lines = readLf(file).split("\n");
-    // In the query layer, `fail(` carries the text of the column map; elsewhere it forwards an error or a label.
-    const call = /\/data-grid-server-query[\w-]*\//.test(rel) ? new RegExp(`${MESSAGE_CALL.source}|\\bfail\\(`) : MESSAGE_CALL;
-    const isCall = (line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && call.test(line);
+    const call = callOf(rel);
     lines.forEach((line, i) => {
-      if (!isCall(line)) return;
-      // a declaration line counts only when a message call follows its name
-      if (!call.test(line.replace(/^\s*(export )?(function \w+|const \w+ =)/, ""))) return;
+      if (!isMessageSite(rel, line)) return;
       // the window ends before the next message call, so the text of a later call never covers this one
       let end = i + 1;
-      while (end < Math.min(i + 8, lines.length) && !isCall(lines[end])) end++;
+      while (end < Math.min(i + 8, lines.length) && !isCallLine(call, lines[end])) end++;
       const window = lines.slice(i, end).join("\n");
       const covered = rows.some((m) => m.file === rel && window.includes(m.find)) || OMITTED.some((o) => o.file === rel && line.includes(o.line));
       if (!covered) problems.push(`messages: no row or OMITTED entry for ${rel}:${i + 1}: ${line.trim().slice(0, 100)}`);
@@ -911,15 +917,19 @@ function scanMessageSites(rows) {
 const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped)\w*): *["'`(]/i;
 const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
 
+/** The key of the failure label on `lines[i]` and the text its row must hold; the next line joins only when it continues this label. */
+export function failureLabelAt(lines, i) {
+  const key = FAILURE_LABEL.exec(lines[i])?.[1];
+  return key ? { key, window: /^\s*\w+:/.test(lines[i + 1] ?? "") ? lines[i] : lines.slice(i, i + 2).join("\n") } : null;
+}
+
 /** Fails for a default failure label with no row in Text the grid shows. */
 function scanFailureLabels(rows) {
   for (const file of FAILURE_LABEL_FILES) {
     const lines = read(file).split("\n");
-    lines.forEach((line, i) => {
-      const key = FAILURE_LABEL.exec(line)?.[1];
-      // the next line joins only when it continues this label, so the row of the next label never covers this one
-      const window = /^\s*\w+:/.test(lines[i + 1] ?? "") ? line : lines.slice(i, i + 2).join("\n");
-      if (key && !rows.some((m) => m.file === file && window.includes(m.find))) problems.push(`messages: the failure label ${key} (${file}:${i + 1}) has no row in Text the grid shows`);
+    lines.forEach((_, i) => {
+      const label = failureLabelAt(lines, i);
+      if (label && !rows.some((m) => m.file === file && label.window.includes(m.find))) problems.push(`messages: the failure label ${label.key} (${file}:${i + 1}) has no row in Text the grid shows`);
     });
   }
 }

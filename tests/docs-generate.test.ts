@@ -105,6 +105,30 @@ describe("messages page", () => {
   });
 });
 
+describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
+  const file = "registry/default/blocks/data-grid/store/create-store.ts";
+
+  it("counts a const line that holds a message call, and skips a bare declaration", async () => {
+    const { isMessageSite } = await import("../scripts/docs-generate.mjs");
+    expect(isMessageSite(file, '  const warnDup = (id: string) => isTree() || warnStoreOnce("dup", `same id ${id}`);')).toBe(true);
+    expect(isMessageSite(file, "export function warnDev(message: string): void {")).toBe(false);
+  });
+
+  it("counts a warnerOf(x)( call and a ServerSpecError throw", async () => {
+    const { isMessageSite } = await import("../scripts/docs-generate.mjs");
+    expect(isMessageSite(file, '    warnerOf(memory)("expanded depth", message);')).toBe(true);
+    expect(isMessageSite("registry/default/blocks/data-grid-server/parse-server-spec.ts", '  throw new ServerSpecError("sorts", "must be an array");')).toBe(true);
+  });
+
+  it("does not let the next label cover a failure label", async () => {
+    const { failureLabelAt } = await import("../scripts/docs-generate.mjs");
+    const lines = ['      editorTextRejected: "Could not read this value.",', '      longTextTooLong: (max) => `Too long: max ${max}`,'];
+    expect(failureLabelAt(lines, 0)).toEqual({ key: "editorTextRejected", window: lines[0] });
+    const wrapped = ["      importFailed: (count) =>", "        `${count} rows failed`,"];
+    expect(failureLabelAt(wrapped, 0)?.window).toBe(wrapped.join("\n"));
+  });
+});
+
 describe("props page", { timeout: GENERATOR_TIMEOUT_MS }, () => {
   it("reads the JSDoc of the named type, not the first member of that name", async () => {
     const { jsdocOf } = await import("../scripts/docs-generate.mjs");
