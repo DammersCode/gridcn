@@ -54,7 +54,7 @@ Select a range, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>C</kbd>, and paste int
 | Copied cells | `maxWriteCells`, 200,000 by default | The copy writes only the rows that fit. |
 | Pasted cells | `maxWriteCells`, 200,000 by default | The paste applies only the first rows that fit. |
 | Pasted HTML | 16,000,000 characters (80 characters for each cell a paste can write, never above 16,000,000) | The grid ignores the HTML and reads the plain text. |
-| Pasted plain text | 256 characters for each cell a paste can write, never above 51,200,000 | The paste writes nothing. |
+| Pasted plain text | 256 characters for each cell a paste can write, at least 1,048,576 and never above 51,200,000 | The paste writes nothing, and the live region reads `labels.grid.tooManyCells`. |
 | Cells cleared by <kbd>Delete</kbd> | `maxWriteCells`, 200,000 by default | The <kbd>Delete</kbd> writes nothing. |
 | Cells of one fill, source and target together | `maxWriteCells`, 200,000 by default | The fill writes nothing and skips `processFill`. |
 
