@@ -88,6 +88,10 @@ describe("messages page", () => {
     expect(messages()).toContain("fetchRows rejected");
   });
 
+  it("has a row for each ServerSpecError reason", () => {
+    for (const reason of ["cannot be sorted", "must follow groupBy in order", "nests groups deeper than", "holds more than <max> ids"]) expect(messages(), reason).toContain(reason);
+  });
+
   it("drops the removed class function identity warnings", () => {
     expect(messages()).not.toContain("getRowClassName identity changed");
   });

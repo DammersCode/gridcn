@@ -4,6 +4,9 @@
 const CORE = "registry/default/blocks/data-grid";
 const dev = (text, file, find, fix, page) => ({ text: `[data-grid] ${text}`, file: `${CORE}/${file}`, find, fix, page });
 const ql = (text, file, find, fix, page) => ({ text, file: `registry/default/blocks/${file}`, find, fix, page });
+const SENT = " The grid's own request passes, so check the code that builds or changes the body.";
+const spec = (text, find, fix) => ({ text, file: "registry/default/blocks/data-grid-server/parse-server-spec.ts", find, fix, page: "/docs/data-modes/query-server-rows#parse-the-spec" });
+const treeSpec = (text, find, fix) => ({ text, file: "registry/default/blocks/data-grid-server/parse-tree-selection.ts", find, fix, page: "/docs/rows-pages-menus/tree-subtree-checks#server" });
 
 export const MESSAGES = [
   {
@@ -549,6 +552,51 @@ export const MESSAGES = [
     ],
   },
   {
+    id: "server-spec",
+    title: "Request spec errors",
+    intro: "`parseServerSpec`, `parseGroupPath`, and `parseTreeSelection` throw a `ServerSpecError` on your server. Its message starts with the path of the bad part, such as `sorts[0].columnId`. Answer it with status 400.",
+    rows: [
+      spec("<path>: must be an object", '"must be an object")', `Send an object at this path. Pass \`body.spec\` to \`parseServerSpec\`, not the whole body.${SENT}`),
+      spec("<path>: must be an array", '"must be an array")', `Send an array at this path.${SENT}`),
+      spec("<path>: must be a string", '"must be a string")', `Send a string at this path.${SENT}`),
+      spec("<path>: must be a boolean", '"must be a boolean")', `Send \`true\` or \`false\` at this path.${SENT}`),
+      spec('<path>: must be "and" or "or"', `'must be "and" or "or"'`, 'Send `"and"` or `"or"` as the join.'),
+      spec('<path>.direction: must be "asc" or "desc"', `'must be "asc" or "desc"'`, 'Send `"asc"` or `"desc"` as the sort direction.'),
+      spec("<path>: must be a string, a finite number, a boolean, or null", '"must be a string, a finite number, a boolean, or null"', `Send a group key of one of these types. The grid sends the key of the group row that it opens.${SENT}`),
+      spec("<path>: must hold two bounds", '"must hold two bounds"', "Send an array of two values for an operator that takes a range."),
+      spec("<path>: is longer than <max>", "is longer than ${", "Send a shorter text, or raise the limit. `limits` sets `maxValueLength` (1000), `maxSearchLength` (500), and `maxGroupKeyLength` (1024). A parent id has at most 1024 characters."),
+      spec("<path>: holds more than <max> entries", " entries`", "Send fewer entries, or raise the limit. `limits` sets `maxSorts` (64), `maxListLength` (1000), and `maxGroupAggregates` (32)."),
+      spec("<path>: holds more than <max> filters", " filters`", "Send fewer filters, or raise `limits.maxFilters` (64)."),
+      spec("<path>: holds more than <max> groups", " groups`", "Send fewer filter groups, or raise `limits.maxGroups` (16)."),
+      spec("groupBy: holds more than <max> columns", " columns`", "Group by fewer columns, or raise `limits.maxGroupLevels` (4)."),
+      spec("<path>: nests groups deeper than <max>", "nests groups deeper than", "Send a flatter filter tree. The depth limit is fixed."),
+      spec("<path>: names an unknown column", '"names an unknown column"', "Add the column id to `columns`, or fix the spelling of the id."),
+      spec('<path>: repeats "<id>"', 'repeats "${columnId}"', "Name each column once in `groupBy` and in `aggregates`."),
+      spec('<path>.columnId: "<id>" cannot be sorted', "cannot be sorted", "Allow sorting in the column rules of `columns`, or turn off sorting on that grid column."),
+      spec('<path>.columnId: "<id>" cannot be filtered', "cannot be filtered", "Allow filtering in the column rules of `columns`, or turn off filtering on that grid column."),
+      spec('<path>: "<id>" cannot be grouped', "cannot be grouped", "Allow grouping in the column rules of `columns`, or turn off grouping on that grid column."),
+      spec('<path>.columnId: "<id>" cannot be aggregated', "cannot be aggregated", "Allow aggregates in the column rules of `columns`, or remove the aggregate from the grid."),
+      spec('pivot.columnIds[0]: "<id>" cannot be pivoted', "cannot be pivoted", "Allow grouping in the column rules of `columns`. A pivot column must be groupable."),
+      spec('<path>.operator: "<operator>" is not allowed on "<id>"', "is not allowed on", "Add the operator to the `operators` or `customOperators` rule of the column."),
+      spec("<path>.reducer: must be one of <reducers>", "must be one of ${", "Use a reducer that the message lists."),
+      spec("aggregates: needs groupBy", '"needs groupBy")', "Send `aggregates` only with `groupBy`."),
+      spec("pivot: needs groupBy and aggregates", '"needs groupBy and aggregates"', "Send a pivot only with `groupBy` and `aggregates`."),
+      spec("pivot.columnIds: must hold exactly 1 column id", '"must hold exactly 1 column id"', "Pivot by one column."),
+      spec('pivot.columnIds[0]: "<id>" is in groupBy', 'is in groupBy`', "Pivot by a column that is not in `groupBy`."),
+      spec("groupPath: is longer than groupBy", '"is longer than groupBy"', `Send at most one path entry for each \`groupBy\` column.${SENT}`),
+      spec("groupPath[<i>].columnId: must follow groupBy in order", '"must follow groupBy in order"', `Name the path columns in the order of \`groupBy\`.${SENT}`),
+      spec('childKind: must be "<kind>" for a path of <n> of <levels> levels', "for a path of ${", 'Send `"groups"` while the path is shorter than `groupBy`, else `"rows"`. Or leave `childKind` out.'),
+      spec("tree.parentId: must be null or a non-empty string", '"must be null or a non-empty string"', "Send `null` for the root rows, or the id of the parent row."),
+      treeSpec("selection: must be an object", '"must be an object")', `Pass the request body that holds \`selection\` to \`parseTreeSelection\`.${SENT}`),
+      treeSpec('selection.mode: must be "tree"', `'must be "tree"'`, 'Send a selection in mode `"tree"`. Read a selection in another mode in your own handler.'),
+      treeSpec("selection.all: must be a boolean", '"must be a boolean")', `Send \`true\` or \`false\` as \`all\`.${SENT}`),
+      treeSpec("selection.<list>: must be an array", '"must be an array")', `Send the four id lists as arrays.${SENT}`),
+      treeSpec("<path>: must be a non-empty string", '"must be a non-empty string"', `Send each row id as a text of one or more characters.${SENT}`),
+      treeSpec("<path>: is longer than <max>", "is longer than ${", "Use row ids of at most 1024 characters."),
+      treeSpec("selection: holds more than <max> ids", "ids`", "Select fewer rows. The four lists hold at most 100,000 ids together."),
+    ],
+  },
+  {
     id: "shown-text",
     title: "Text the grid shows",
     intro: "These default labels tell the user about a failure. The `labels` prop replaces each one.",
@@ -615,6 +663,7 @@ export const OMITTED = [
   { file: `${B}/data-grid-comments/comment-engine.ts`, line: "console.warn(`[data-grid-comments] ${message}`)", reason: "the prefix of every comments warning" },
   { file: `${B}/data-grid-comments/comment-engine.ts`, line: "warnOnce(emit.message, emit.message)", reason: FORWARD },
   { file: `${B}/data-grid-comments/comment-fetch.ts`, line: "warn(key: string, message: string): void;", reason: "the type of the warning function that the engine passes in" },
+  { file: `${B}/data-grid-server/parse-tree-selection.ts`, line: "throw new ServerSpecError(path, error.message.slice(", reason: "forwards a parseServerSpec reason under selection.spec" },
   { file: `${B}/data-grid-server/scroll-blocks.ts`, line: 'new Error("fetchRows rejected")', reason: "the message of the fetchRows rejected row" },
   { file: `${B}/data-grid-io/import-dialog.tsx`, line: "throw new Error(labels.io[block]);", reason: "shows the importNeedsOnImport or importReadOnly label, which have their own rows" },
   { file: `${B}/data-grid/cell-types/formatter-cache.ts`, line: "warnDev(`${failureMessage}", reason: "forwards the date and number format messages that a row quotes" },

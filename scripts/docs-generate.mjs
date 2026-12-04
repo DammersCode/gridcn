@@ -874,7 +874,7 @@ function optionsZ() {
 }
 
 // ---------------------------------------------------------------- messages
-const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnOnce|warnGateOnce|warnGroupOnce|pluginWarnOnce|warn|reportCallbackError|reportCallbackErrorOnce|callIsolated|new (?:Type|Range)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
+const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnOnce|warnGateOnce|warnGroupOnce|pluginWarnOnce|warn|reportCallbackError|reportCallbackErrorOnce|callIsolated|new (?:Type|Range|ServerSpec)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
 
 function walkSources(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -951,7 +951,7 @@ const MESSAGE_PAGES = [
   { slug: "data", title: "Data, save, and gate messages", description: "Look up the warnings about row data, saves, and async gates, and fix their cause.", sections: ["data-warnings", "save-warnings", "gate-warnings"] },
   { slug: "grid-parts", title: "Clipboard, layout, and plugin messages", description: "Look up the warnings about the clipboard, the layout, plugins, and column groups, and fix their cause.", sections: ["clipboard-warnings", "layout-warnings", "plugin-warnings", "column-group-warnings"] },
   { slug: "thrown-errors", title: "Thrown errors", description: "Look up the errors that the grid throws, and fix their cause.", sections: ["thrown-errors"] },
-  { slug: "server", title: "Server rows messages", description: "Look up the warnings and errors of useDataGridServerRows, and fix their cause.", sections: ["server-warnings"] },
+  { slug: "server", title: "Server rows messages", description: "Look up the warnings of useDataGridServerRows and the request errors of parseServerSpec, and fix their cause.", sections: ["server-warnings", "server-spec"] },
   { slug: "query-layer", title: "Query layer messages", description: "Look up the errors that the query layer and its database adapters throw on your server, and fix their cause.", sections: ["query-layer"] },
   { slug: "addons", title: "Add-on messages", description: "Look up the warnings of the history, pinned rows, saved views, URL state, presence, comments, import and export, fill, and find and replace add-ons.", sections: ["addon-warnings"] },
   { slug: "shown-text", title: "Shown text", description: "Look up the default text that the grid shows the user after a failure.", sections: ["shown-text"] },
