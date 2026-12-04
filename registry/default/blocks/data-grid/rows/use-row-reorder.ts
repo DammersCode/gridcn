@@ -10,16 +10,6 @@ import type { CompactSelectionLike } from "../types";
 const REORDER_THRESHOLD = 5;
 
 /**
- * Final landing view index (arrayMove semantics) for moving the row at view index `from` to the
- * boundary half of view index `over`: dragging down, "before over" lands on `over - 1`; dragging
- * up, "after over" lands on `over + 1`. A boundary on the origin row itself lands on `from` (no-op).
- */
-export function predictReorderTarget(from: number, over: number, position: "before" | "after"): number {
-  if (from === over) return from;
-  return position === "before" ? (from < over ? over - 1 : over) : from < over ? over : over + 1;
-}
-
-/**
  * Final view index of the first of the dragged `rows` (ascending) when they drop at the boundary half
  * of view index `over`: the boundary shifts up by the dragged rows above it.
  */
