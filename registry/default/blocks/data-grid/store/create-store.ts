@@ -146,17 +146,14 @@ const sizedColumnOf = (s: Pick<DataGridStoreState, "columns" | "pivot">, id: str
 
 const UNKNOWN_COLUMN_MESSAGE = "a sort or filter names an unknown column (its id is not in `columns`), so the grid ignores it";
 
-/**
- * Creates one grid's vanilla store instance. Module-private: never export this
- * factory's result or a bound hook from this module — only the hooks below.
- */
+/** Creates one grid's vanilla store instance. */
 export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGridStoreState> {
   const warnStoreOnce = createWarnOnce();
   if (process.env.NODE_ENV !== "production") warnAsyncSlots(rawInit, warnStoreOnce);
   const init = withoutMissingFeatures({ ...rawInit, getRowId: holeSafeRowId(rawInit.getRowId) }, rawInit, warnStoreOnce);
   const initLocale = init.locale ?? DEFAULT_LOCALE;
   const rowHeights = createRowHeights(init, warnStoreOnce);
-  // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup (cell.tsx/store's column-op helpers).
+  // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup.
   const mergeLabels = memoizedMergeLabels();
   const initLabels = mergeLabels(init.labels, initLocale);
   const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes as unknown as ProvidedCellTypes), initLabels);
@@ -508,7 +505,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const store = createStore<DataGridStoreState>((rawSet, get, api) => {
     const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, withClientPivot(s, keepTreeChecks(s, withGroupLayout(s, patch)))));
     /**
-     * Derives the public SelectionState with per-channel caches (decision 4): a range-drag step
+     * Derives the public SelectionState with per-channel caches: a range-drag step
      * re-derives the three corner refs only, and the rowIds/columnIds arrays keep their identity
      * while their channels keep theirs.
      */
@@ -816,7 +813,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       _subscribeSelection() {
         return api.subscribe((state, prev) => {
           if (state.selection === prev.selection && state.treeChecks === prev.treeChecks) return;
-          // Decision 3: derive only when someone reads the value - a callback or the controlled
+          // Derive only when someone reads the value: a callback or the controlled
           // prop (which keeps lastKnownSelection fresh for the _syncProps structural compare).
           if (!state.onSelectionChange && !memory.selectionControlled) return;
           const derived = deriveCurrentSelection(state);
@@ -828,7 +825,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           }
           // Updated BEFORE the callback so a gesture fired from inside onSelectionChange compares
           // against the value it just read, and an applied controlled value re-derives equal and
-          // stays silent (decisions 3 and 4).
+          // stays silent.
           memory.lastKnownSelection = derived;
           const onSelectionChange = state.onSelectionChange;
           if (!onSelectionChange) return;
@@ -889,7 +886,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     ...init,
     ...resolveSelectionConfig(init),
     maxWriteCells: resolveMaxWriteCells(init.maxWriteCells),
-    // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup (cell.tsx/store's column-op helpers).
     cellTypes: initCellTypes,
     columns: effectiveLayout.columns,
     data: initData,

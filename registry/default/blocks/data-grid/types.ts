@@ -18,10 +18,8 @@ export type { CellEditorProps, CellTypeFilter, CellTypeValueInput, ColumnFilter,
 export type { DataGridApi, DataGridPlugin, DataGridPluginCtx, DataGridReadState, DataGridStoreWrapper, PluginRowBands } from "./plugin-types";
 export type { AutosizeOptions, ColumnGroupDef, ColumnLayout, ColumnPin } from "./column-layout-types";
 
-// `keyof TData & string` alone resolves to `never` (not `string`) when TData=unknown — unlike
-// `never`, where `keyof never` is the universal key type `string | number | symbol` — so the
-// erasure boundary's `ColumnDef<unknown, ...>` (see store.tsx's AnyColumnDef) needs this special
-// case, else `accessorKey` collapses to an uninhabited `undefined` field.
+// `keyof unknown & string` is `never`, so the erased `ColumnDef<unknown, ...>` needs this case,
+// else `accessorKey` collapses to an uninhabited `undefined` field.
 export type AccessorKeyOf<TData> = unknown extends TData ? string : keyof TData & string;
 
 declare const viewIndexBrand: unique symbol;
@@ -219,10 +217,8 @@ export type CellClassNameCtx<TData, TValue> = {
   rowId: string;
   /** The column's id. With `rowId`, addresses this cell stably. */
   columnId: string;
-  // `column`'s own validate erases independently (3rd param `any`) so THIS type's bivariance
-  // (recovered via CellClassNameFnHolder below) doesn't get re-poisoned by validate's union when
-  // TValue itself is erased to `unknown` at the array-common-type boundary — see types.ts's
-  // ColumnDef.validate doc and store.tsx's AnyColumnDef doc for the full reasoning.
+  // `any` options keep validate's union from poisoning this type's bivariance when TValue erases
+  // to `unknown` at the array boundary.
   column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** Display (view-index) row index — the sorted/filtered position, matching what the user sees. */
   viewRowIndex: number;

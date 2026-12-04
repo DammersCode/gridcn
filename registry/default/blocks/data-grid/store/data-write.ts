@@ -358,8 +358,7 @@ export type DataWriteActions = Pick<
 > & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_skipRowAction"> & {
   /** Clears every `rowIds` x `columnIds` cell still in view, as one `delete` batch (the cut-capture seam). */
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
-  /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`. */
-  /** `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
+  /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`: `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
   _commitActivation: (coord: ViewCoord, value: unknown) => boolean | null | Promise<boolean | null>;
 };
 
