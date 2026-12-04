@@ -131,6 +131,24 @@ describe("verify-docs-code, grid name", () => {
   });
 });
 
+describe("verify-docs-code, server sample shapes", () => {
+  it("flags a pages-mode server grid that renders no pager", () => {
+    const hook = "const server = useDataGridServerRows<User>({ getRowId, fetchRows });";
+    expect(codeMod.serverSampleProblem(`${hook}\nreturn <DataGrid {...server.gridProps} columns={columns} />;`)).toContain("pager");
+    expect(codeMod.serverSampleProblem(`${hook}\nreturn <><DataGrid {...server.gridProps} /><DataGridPaginationBar {...server.pager} /></>;`)).toBeUndefined();
+    expect(codeMod.serverSampleProblem('const server = useDataGridServerRows({ mode: "scroll", fetchRows });\nreturn <DataGrid {...server.gridProps} />;')).toBeUndefined();
+    expect(codeMod.serverSampleProblem("const server = useDataGridServerRows({ page, onPageChange, fetchRows });\nreturn <DataGrid {...server.gridProps} />;")).toBeUndefined();
+  });
+
+  it("flags a totals sample that sends filters or search text outside spec", () => {
+    const flat = 'fetchAggregates: ({ filters, searchText, signal }) =>\n  post("/api/orders/totals", { filters, searchText }, signal),';
+    expect(codeMod.serverSampleProblem(flat)).toContain("{ spec, columnIds }");
+    const nested = 'fetchAggregates: ({ spec, columnIds, signal }) =>\n  post("/api/orders/totals", { spec, columnIds }, signal),';
+    expect(codeMod.serverSampleProblem(nested)).toBeUndefined();
+    expect(codeMod.serverSampleProblem("fetchAggregates={({ signal, ...request }) => post(url, request, signal)}")).toBeUndefined();
+  });
+});
+
 describe("work list", () => {
   it("splits writer batches by wave, hands generated pages to generators, and reads a mapped URL", () => {
     const root = fixture({

@@ -19,6 +19,7 @@ Pass `onError` to `DataGrid` or `DataGridProvider`. This grid shows each failure
 
 import { toast } from "sonner";
 import { DataGrid, type GridErrorEvent } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
 import { Toaster } from "@/components/ui/sonner";
 import { columns, type Order } from "./orders";
@@ -44,6 +45,7 @@ export function OrdersGrid() {
         columns={columns}
         onError={showErrorToast}
       />
+      <DataGridPaginationBar {...server.pager} />
       <Toaster />
     </>
   );
