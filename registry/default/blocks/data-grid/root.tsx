@@ -364,7 +364,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   useHeightLimitWarning(enableScrollScaling, rowCount, rowHeight, rowGeometry);
 
   const rootStyle: CSSProperties = {
-    ...(unbounded && { maxHeight: "var(--data-grid-fallback-height, 100dvh)" }),
+    ...(unbounded && { maxHeight: "var(--grid-fallback-height, 100dvh)" }),
     contain: "content",
     // Explicit, not incidental: paint containment also creates a stacking context, but the grid
     // relies on isolation, so no GRID_LAYER value competes with the page's (shadcn dialogs sit at z-50).
