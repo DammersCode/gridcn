@@ -10,7 +10,7 @@ A cell type is one object. Two components draw and edit the value. Four value fu
 
 ## CellType [#celltypetdata-tvalue-toptions]
 
-The type takes three parameters: the row type, the value type, and the options type. The grid calls each function member without `this`.
+The type takes three parameters: the row type, the value type, and the options type. Do not use `this` in a member. Some paths call it unbound.
 
 {/* props: CellType */}
 | Member | Required | Purpose |
