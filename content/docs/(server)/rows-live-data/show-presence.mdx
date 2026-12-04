@@ -131,7 +131,7 @@ A call to `setPresenceHighlights` re-renders `DataGridOverlays` only. No row, no
 - Highlights clamp to the rendered rows and split at pinned columns.
 - `color` becomes the `--presence-color` of the overlay node. The border has full opacity, and the fill is translucent, so two overlapping highlights stay readable.
 - A `color` that is invalid, or a theme token that is not defined, paints as `var(--color-primary)`.
-- The name chip text is black on light colors and white on dark ones. The switch sits at an OKLCH lightness of 0.62. Without relative color syntax, the text is white. Set `--presence-label-foreground` to use one fixed text color.
+- The name chip text is black on light colors and white on dark ones. The switch sits at an OKLCH lightness of 0.62. Without relative color syntax, the text is white. Set `--grid-presence-label-foreground` to use one fixed text color.
 - Highlights paint below the local active-cell ring. They are `aria-hidden` and `pointer-events-none`, and never reach the local selection.
 
 ## Limits [#scope-cuts]

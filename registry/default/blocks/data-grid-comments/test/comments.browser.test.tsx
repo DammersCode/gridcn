@@ -213,4 +213,13 @@ describe("comments: rtl", () => {
     const c = cell.getBoundingClientRect();
     expect(Math.abs(m.left - c.left)).toBeLessThan(2);
   });
+
+  it("moves the marker in from the end edge by --grid-comment-marker-inset", async () => {
+    await render(<Harness dir="rtl" options={{ defaultComments: [comment()] }} />);
+    await expect.poll(() => markers().length).toBe(1);
+    (document.querySelector("[role=grid]") as HTMLElement).style.setProperty("--grid-comment-marker-inset", "10px");
+    const marker = markers()[0] as HTMLElement;
+    const cell = marker.closest("[data-grid-comment-marker-cell]") as HTMLElement;
+    await expect.poll(() => Math.round(marker.getBoundingClientRect().left - cell.getBoundingClientRect().left)).toBe(10);
+  });
 });

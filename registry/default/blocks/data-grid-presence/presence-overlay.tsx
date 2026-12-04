@@ -93,7 +93,7 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
     >
       <span
         // Lightness below 0.62 gives white text, above gives black; white stays where relative color syntax is missing.
-        className="-translate-y-1/2 rounded-sm bg-(--presence-color,var(--color-primary)) px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-(--presence-label-foreground,white) shadow-sm supports-[color:oklch(from_red_l_c_h)]:text-(--presence-label-foreground,oklch(from_var(--presence-color,var(--color-primary))_clamp(0,calc((0.62-l)*1000),1)_0_h_/_1))"
+        className="-translate-y-1/2 rounded-sm bg-(--presence-color,var(--color-primary)) px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-(--grid-presence-label-foreground,white) shadow-sm supports-[color:oklch(from_red_l_c_h)]:text-(--grid-presence-label-foreground,oklch(from_var(--presence-color,var(--color-primary))_clamp(0,calc((0.62-l)*1000),1)_0_h_/_1))"
       >
         {label}
       </span>

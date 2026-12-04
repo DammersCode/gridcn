@@ -109,6 +109,15 @@ describe("multiplayer presence — paint placement", () => {
     expect(chipText("Dark")).toMatch(/^(rgb\(255, 255, 255\)|oklch\(1 )/);
   });
 
+  it("takes the chip text color from --grid-presence-label-foreground", async () => {
+    const { setPresenceHighlights } = await renderEngine({ columns: makeColumns(3), rowCount: 20 });
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    document.querySelector<HTMLElement>("[role=grid]")!.style.setProperty("--grid-presence-label-foreground", "rgb(1, 2, 3)");
+    setPresenceHighlights([{ id: "u", color: "rgb(20, 30, 90)", range: { x: 0, y: 0, width: 1, height: 1 }, label: "User" }]);
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel") + " span")).not.toBeNull());
+    expect(getComputedStyle(document.querySelector(gridAttrSelector("presenceLabel") + " span")!).color).toBe("rgb(1, 2, 3)");
+  });
+
   it("paints an invalid color with the primary token", async () => {
     const { setPresenceHighlights } = await renderEngine({ columns: makeColumns(3), rowCount: 20 });
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
