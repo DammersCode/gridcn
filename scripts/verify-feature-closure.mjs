@@ -17,8 +17,8 @@ const BUDGET_GZIP_BYTES = 152_068;
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`, `${GRID}/cell-types/select-editor.tsx`];
 
 export const FEATURES = {
-  tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "store/tree-checks.ts", "rows/tree-toggle.tsx", "sort-filter/build-tree-view.ts"],
-  detail: ["detail-rows.ts", "store/detail-rows.ts", "rows/detail-row.tsx", "rows/detail-toggle.tsx", "virtualization/use-detail-shadow-mask.ts"],
+  tree: ["tree-data.ts", "store/tree-view-dispatch.ts", "store/tree-index.ts", "store/server-tree-view.ts", "store/tree-shape.ts", "store/tree-announcements.ts", "store/tree-ops.ts", "store/tree-checks.ts", "rows/tree-lead.tsx", "sort-filter/build-tree-view.ts"],
+  detail: ["detail-rows.ts", "store/detail-state.ts", "rows/detail-row.tsx", "rows/detail-toggle.tsx", "virtualization/use-detail-shadow-mask.ts"],
 };
 
 const featureOf = new Map(Object.entries(FEATURES).flatMap(([name, files]) => files.map((file) => [resolve(root, GRID, file), name])));

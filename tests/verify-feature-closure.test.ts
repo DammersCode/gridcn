@@ -1,5 +1,6 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { classifyChunks } from "../scripts/verify-feature-closure.mjs";
+import { classifyChunks, FEATURES } from "../scripts/verify-feature-closure.mjs";
 
 const ENTRY = "registry/default/blocks/data-grid/data-grid.tsx";
 const LAZY = "registry/default/blocks/data-grid/cell-types/date-calendar.tsx";
@@ -35,5 +36,12 @@ describe("classifyChunks", () => {
   it("fails a listed module that a static import puts in the first load", () => {
     const outputs = { "out/data-grid.js": output([ENTRY, LAZY], [], ENTRY) };
     expect(classifyChunks(outputs, "out/data-grid.js", [LAZY]).problems).toEqual([`${LAZY} must stay a dynamic-import chunk of its own; a static import puts it in the first load`]);
+  });
+});
+
+describe("FEATURES", () => {
+  it("names only files that exist, so a rename cannot untag a feature file", () => {
+    const missing = Object.values(FEATURES).flat().filter((file) => !existsSync(`registry/default/blocks/data-grid/${file}`));
+    expect(missing).toEqual([]);
   });
 });
