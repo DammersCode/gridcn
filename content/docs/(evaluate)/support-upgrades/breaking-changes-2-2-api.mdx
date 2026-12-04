@@ -10,6 +10,13 @@ Each row is one **Breaking:** entry of the [changelog](https://github.com/Dammer
 
 Most rows here change a default or a name. Code that compiled on 2.1 can compile on 2.2 and act in another way. Each row names the prop or the method that brings back the 2.1 form.
 
+## Add-on callbacks [#addon-callbacks]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="addon-on-error-event" />The `onError` of `useDataGridServerRows`, `useDataGridServerAggregate`, `serverAggregateRow`, `useDataGridViews`, `DataGridExportButton`, and `DataGridPrintButton` | Gets the raw error, and the export button also gets the format | Gets a `GridErrorEvent` with `code`, `message`, `error`, and `retry` on a microtask. The export event adds `format` | Read `event.error` for the raw error and `event.format` for the format. |
+| <span id="on-request-error" />The `onError` option of `handleGridRequest` | `onError` | `onRequestError` | Rename the option. |
+
 ## Related
 
 - [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2)

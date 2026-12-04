@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_SERVER_SPEC, applyChangeWith, defaultGetRowId, type ExpandedRuleCtx, type ExpandedState, type PivotSpec, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type GridErrorEvent, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, type DataGridPaginationControls } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { DEFAULT_PAGE_SIZES, usablePageSize } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { readRevalidateInterval } from "./fetch-hygiene";
@@ -57,8 +57,8 @@ export type UseDataGridServerRowsOptions<TData, TCursor = never> = {
    * rows until the next page lands, and a grouped or pivoted grid shows the empty state after a spec change. Default `true`.
    */
   enableHold?: boolean | undefined;
-  /** Fires after a request fails. Without it, the grid's `onError` receives the failure as `load-failed` with `retry`. */
-  onError?: ((error: unknown) => void) | undefined;
+  /** Receives a failed request as a `load-failed` event with `retry`, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
   /**
    * Milliseconds between `refresh()` calls the hook runs itself while the page is visible. A tick waits for a request in flight,
    * and every refresh restarts the clock. At least 1000. Off by default.

@@ -47,7 +47,7 @@ export function OrdersGrid() {
 }
 ```
 
-To read the raw error of a load, pass `onError` to `useDataGridServerRows`. To read the refused rows, pass `onSaveRejected`. Each wins over the grid's `onError` for its failure. [Show error toasts](/docs/save-server/show-error-toasts) adds Retry to a toast.
+To handle a load in its own place, pass `onError` to `useDataGridServerRows`. It gets the same event, and `event.error` holds the raw error. To read the refused rows, pass `onSaveRejected`. Each wins over the grid's `onError` for its failure. [Show error toasts](/docs/save-server/show-error-toasts) adds Retry to a toast.
 
 ## A failed load [#a-failed-load]
 

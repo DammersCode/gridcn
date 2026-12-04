@@ -195,7 +195,7 @@ describe("a nested server pivot", () => {
     expect(cellsOf(result, "EU/Paris")).toEqual([1, NaN, NaN]);
     expect(cellsOf(result, "EU/Rome")).toEqual([2, 3, NaN]);
     expect(layoutOf(result).pivot).toBe(held);
-    expect(String(onError.mock.calls[0]![0])).toContain("pivotCells");
+    expect(String(onError.mock.calls[0]![0].error)).toContain("pivotCells");
     expect(layoutOf(result).rows.at(-1)!.status).toBe("failed");
     expect(warn.mock.calls.some(([message]) => String(message).includes("finite number"))).toBe(true);
   });
