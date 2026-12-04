@@ -73,11 +73,11 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     try {
       raw = fn?.(row, index);
     } catch (error) {
-      reportCallbackErrorOnce(warnOnce, "getRowHeight", "getRowHeight threw, so the row takes rowHeight:", error);
+      reportCallbackErrorOnce(warnOnce, "getRowHeight", "getRowHeight threw, so the row takes the grid row height:", error);
       return FALLBACK;
     }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(MIN_VARIABLE_ROW_HEIGHT_PX, Math.round(raw)));
-    if (process.env.NODE_ENV !== "production") warnOnce("row height invalid", () => `getRowHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the row takes rowHeight. Return a finite number >= 1 for every row.`);
+    if (process.env.NODE_ENV !== "production") warnOnce("row height invalid", () => `getRowHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the row takes the grid row height. Return a finite number >= 1 for every row.`);
     return FALLBACK;
   };
 
