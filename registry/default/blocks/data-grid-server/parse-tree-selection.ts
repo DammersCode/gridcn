@@ -1,6 +1,6 @@
 import type { ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
-import { type ParseServerSpecOptions, ServerSpecError, parseServerSpec } from "./parse-server-spec";
+import { type ParseServerSpecOptions, ServerSpecError, isRecord, parseServerSpec } from "./parse-server-spec";
 
 /** Most ids the four lists of a tree selection hold together: the grid's cap on check decisions. */
 const MAX_TREE_SELECTION_IDS = 100_000;
@@ -9,8 +9,6 @@ const LISTS = ["checkedIds", "uncheckedIds", "exactIds", "mixedIds"] as const;
 
 /** A tree selection that {@link parseTreeSelection} read. Each list holds row ids; see `DataGridSelectedRows` for their meaning. */
 export type ParsedTreeSelection = { [K in (typeof LISTS)[number]]: string[] } & { all: boolean; spec: ServerSpec };
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 function rowId(value: unknown, path: string): string {
   if (typeof value !== "string" || value === "") throw new ServerSpecError(path, "must be a non-empty string");

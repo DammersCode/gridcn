@@ -66,7 +66,7 @@ type Budget = { filters: number; groups: number };
 
 type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown };
 
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
+export const isRecord = (value: unknown): value is Raw & Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * Turns an untrusted request body into a bounded, typed {@link ServerSpec}, or throws {@link ServerSpecError}. It checks the

@@ -3,6 +3,7 @@ import type { ValidateBatchItem, ValidateResult } from "@/registry/default/block
 import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, UNPARSEABLE_MESSAGE, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { cellOriginOf } from "./cell-origin";
+import { yieldToEventLoop } from "./export-source";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -352,11 +353,6 @@ async function settleItemValues(items: ValidateBatchItem[]): Promise<void> {
   if (pending.length > 0) await Promise.all(pending);
 }
 
-/** Yields to the event loop; a chunk boundary for both the main-thread-block fix and the Cancel affordance. */
-function yieldToEventLoop(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve));
-}
-
 /**
  * Large-import path: parses, validates, and writes {@link CHUNK_SIZE} rows at a time, yielding between
  * chunks so the dialog repaints and `signal` can cancel. A column whose function `validate` or
@@ -446,7 +442,7 @@ function writeCells<TData>(
   let pendingPatch: Record<string, unknown> | null = null;
   const flush = () => {
     if (pendingPatch === null) return;
-    // as TData: TData is generic here, but pendingPatch's keys are this same TData's own accessorKeys — mirrors setCellValue's own accessorKey-spread branch.
+    // as TData: the keys of pendingPatch are accessorKeys of this TData
     rows[pendingRow] = { ...rows[pendingRow], ...pendingPatch } as TData;
     pendingPatch = null;
   };

@@ -164,7 +164,7 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
   const scope = scopeWrites(options.scope);
   const native = options.nativeValue && syncNativeValue(options.nativeValue);
   const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, native ? native(column, value) : value);
-  // By field: two ids may share one physical column, and an alias must not write the key or the scope.
+  // By field: two ids can share one physical column, and an alias must not write the key or the scope.
   const fixedFields = new Set([key.field, ...scope.map((entry) => entry.column.field)]);
   const fixed = (column: PlanColumn) => fixedFields.has(column.field);
   const scopedWhere = (rowId: string): Predicate | null => {

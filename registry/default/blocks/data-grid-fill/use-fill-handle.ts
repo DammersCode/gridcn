@@ -42,6 +42,16 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const fillThrew = (error: unknown) => reportCallbackError("a callback threw during the fill, so the fill is cancelled:", error);
 const rowsOf = (rect: GridRect) => Array.from({ length: rect.height }, (_, i) => ({ viewRowIndex: rect.y + i }));
+/** Holds `run` as the fill in flight; the returned settle releases it and reports whether the run still counts. */
+function holdRun(gates: ReturnType<typeof useDataGridGateTracker>, heldRun: { current: GateRun | null }, run: GateRun): () => boolean {
+  heldRun.current = run;
+  gates.hold(run);
+  return () => {
+    gates.settle(run);
+    if (heldRun.current === run) heldRun.current = null;
+    return !run.aborted;
+  };
+}
 
 /** Cells a fill is about to write, resolved before the write so a re-sort cannot shift them. */
 function flashCellsFor(s: DataGridReadState, writes: readonly { viewRowIndex: number; columnId: string }[]): CellRef[] {
@@ -354,13 +364,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
         const token = guard.begin();
         const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
         if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
-        const run = (heldRun.current = gates.begin("validate", (now) => now.readOnly));
-        gates.hold(run);
-        const settle = () => {
-          gates.settle(run);
-          if (heldRun.current === run) heldRun.current = null;
-          return !run.aborted;
-        };
+        const settle = holdRun(gates, heldRun, gates.begin("validate", (now) => now.readOnly));
         void resolution.then((resolved) => {
           const current = storeApi.getState();
           if (!settle() || current.readOnly || !guard.isCurrent(token, current, snapshot)) return;
@@ -424,15 +428,9 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
         return;
       }
 
-      heldRun.current = run;
-      gates.hold(run);
+      const settle = holdRun(gates, heldRun, run);
       const token = guard.begin();
       const snapshot = snapshotBulkBatch(s, candidateRowIds(s, [...rowsOf(source), ...rowsOf(strip)]));
-      const settle = () => {
-        gates.settle(run);
-        if (heldRun.current === run) heldRun.current = null;
-        return !run.aborted;
-      };
       void processed.then(
         (final) => {
           const current = storeApi.getState();

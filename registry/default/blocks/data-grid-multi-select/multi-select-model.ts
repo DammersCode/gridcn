@@ -112,7 +112,7 @@ export function maxChipsOf(options: MultiSelectOptions | undefined): number {
 /** The chips a cell can show for `values` and the widest `+N` it can reserve beside them; empty when none can be hidden. `moreCount` defaults to the column label. */
 export function chipTextsOf(values: readonly string[], options: MultiSelectOptions | undefined, moreCount: MultiSelectLabels["moreCount"] = options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount): { labels: string[]; more: string; total: number } {
   const labels = values.slice(0, maxChipsOf(options)).map((entry) => labelOf(entry, options));
-  // the cell shows from 1 to all candidates; a plural form may be longer for a smaller count
+  // the cell shows from 1 to all candidates, and in some languages the plural of a smaller count is longer
   const more = labels.reduce((longest, _, index) => {
     const hidden = values.length - (index + 1);
     const text = hidden > 0 ? moreCount(hidden) : "";

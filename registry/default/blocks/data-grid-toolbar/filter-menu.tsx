@@ -431,7 +431,7 @@ function FilterList(props: FilterListProps): ReactNode {
       <div role="list" className={cn("flex flex-col gap-2 p-1", className)}>
         {nodes.map((node, index) => {
           const position = { index, total: nodes.length, parentId, join, path, dropEdge: dropEdgeAt(index, slot), ctx };
-          const filterId = node.filterId!; // always assigned by the store; see FilterNode
+          const filterId = node.filterId!; // the store assigns it
           const ordinal = nodes.slice(0, index + 1).filter(isFilterGroup).length;
           const groupPath = path ? `${path}.${ordinal}` : String(ordinal);
           return (
@@ -558,7 +558,7 @@ type FilterGroupBoxProps = NodePosition & { dnd: SortableModule; sortable: Sorta
 function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
   const { dnd, sortable, group, index, join, parentId, path, groupPath, dropEdge, depth, ctx } = props;
   const { labels } = ctx;
-  const filterId = group.filterId!; // always assigned by the store; see FilterGroup
+  const filterId = group.filterId!; // the store assigns it
   const { ref, handleRef, isDragSource } = sortable;
   const onGripKeyDown = gripKeyDown(filterId, props);
   const children = Array.isArray(group.filters) ? group.filters : [];
@@ -613,7 +613,7 @@ type FilterRowProps = NodePosition & { sortable: SortableRow; filter: FilterSpec
 function FilterRow(props: FilterRowProps): ReactNode {
   const { sortable, filter, index, join, parentId, path, dropEdge, ctx } = props;
   const { labels, allColumns, filterableColumns, operatorsFor, customFor } = ctx;
-  const filterId = filter.filterId!; // always assigned by the store; see FilterSpec
+  const filterId = filter.filterId!; // the store assigns it
   const column = allColumns.find((c) => c.id === filter.columnId);
   const rowColumns = column && !filterableColumns.includes(column) ? [...filterableColumns, column] : filterableColumns;
   const operators = operatorsFor(column);

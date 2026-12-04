@@ -40,7 +40,7 @@ function isWired(action: string, commands: Record<string, GridCommand> | null, f
   return action !== "duplicateRow" || factories.duplicateRow;
 }
 
-/** One always-on native clipboard shortcut not covered by the keymap (copy/cut/paste are native browser events, see use-grid-clipboard.ts); labels come from `labels.keybindings.native*` (i18n). */
+/** One always-on native clipboard shortcut not covered by the keymap (copy, cut, and paste are native browser events); labels come from `labels.keybindings.native*` (i18n). */
 function nativeClipboardBindings(labels: DataGridLabels): { id: string; label: string; binding: string }[] {
   return [
     { id: "nativeCopy", label: labels.keybindings.nativeCopy, binding: "mod+c" },
@@ -70,7 +70,7 @@ function groupKeymap(keymap: Keymap, labels: DataGridLabels, commands: Record<st
       bindings,
     });
   }
-  // native clipboard events (copy/cut/paste) aren't GridActions/keymap entries — see use-grid-clipboard.ts
+  // copy, cut, and paste are native browser events, not keymap entries
   for (const { id, label, binding } of nativeClipboardBindings(labels)) {
     pushRow("clipboardFill", { key: id, label, bindings: [binding] });
   }

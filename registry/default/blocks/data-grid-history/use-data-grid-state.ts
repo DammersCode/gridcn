@@ -94,7 +94,7 @@ export function useDataGridState<TData>(
   opts: UseDataGridStateOptions<TData> = {},
 ): UseDataGridStateResult<TData> {
   const { getRowId, plugins: extraPlugins = NO_PLUGINS, ...historyOptions } = opts;
-  // a copy: the wiring is keyed by array identity, and the caller may pass the same rows to another grid
+  // a copy: the wiring is keyed by array identity, and the caller can pass the same rows to another grid
   const [data, setData] = useState<readonly TData[]>(() => defaultRows.slice());
   const history = useDataGridHistory<TData>(historyOptions);
   const latestGetRowId = useRef(getRowId);
