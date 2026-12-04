@@ -127,6 +127,33 @@ return (
 
 [URL state](/docs/sort-filter-search/url-state) lists the keys and the adapter setup.
 
+## Custom operator [#custom-operators]
+
+Declare the operator in the column map, and give `customOperators` a handler with the same id. The handler binds the value through `sql`:
+
+```ts
+import { sql } from "drizzle-orm";
+import { db } from "./db";
+import { sites } from "./schema";
+import { defineColumnMap } from "@/components/data-grid-server-query/data-grid-server-query";
+import { createDrizzleGridQuery } from "@/components/data-grid-server-query-drizzle/data-grid-server-query-drizzle";
+
+const columns = defineColumnMap({
+  id: { type: "number", numeric: "int8", primaryKey: true },
+  region: {
+    type: "select",
+    operators: [{ id: "inRegion", label: "In region", input: "single" }],
+  },
+});
+
+const query = createDrizzleGridQuery({
+  db, table: sites, columns,
+  customOperators: {
+    inRegion: ({ value }) => sql`${sites.region} = ${String(value)}`,
+  },
+});
+```
+
 ## Related
 
 - [Server rows example](/docs/server-data-examples/server-rows-example): the grid side of this route
