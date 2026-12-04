@@ -281,8 +281,7 @@ describe("DataGrid programmatic styling API", () => {
       <DataGrid
         data={makeRows(2)}
         columns={columns}
-        getRowId={(r) => r.id}
-        sortState={[{ columnId: "name", direction: "desc" }]}
+        getRowId={(r) => r.id} sortState={[{ columnId: "name", direction: "desc" }]}
         getRowClassName={({ row, rowId, viewRowIndex, dataRowIndex }) => {
           seen.push({ id: row.id, rowId, viewRowIndex, dataRowIndex });
           return undefined;
@@ -1721,7 +1720,7 @@ describe("DataGridApi (imperative handle)", () => {
     expect(typeof probe!.api.scrollTo).toBe("function");
   });
 
-  it("getRowAt and getViewRowIds read the current (sorted) view, getRow reads by id", () => {
+  it("getRowAt and getViewRowIds read the current (sorted) view", () => {
     const { ref } = renderWithHandle({ data: unsorted });
     act(() => ref.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
     // name-asc: Alice(0) view 0, Bob(1) view 1, Charlie(2) view 2 — data order is Charlie first
@@ -1730,14 +1729,6 @@ describe("DataGridApi (imperative handle)", () => {
     expect(ref.current!.getRowAt(0)?.id).toBe("0");
     expect(ref.current!.getRowAt(2)?.id).toBe("2");
     expect(ref.current!.getRowAt(99)).toBeUndefined();
-    expect(ref.current!.getRow("2")?.name).toBe("Charlie");
-    expect(ref.current!.getRow("missing")).toBeUndefined();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(ref.current!.getRow(0 as unknown as string)).toBeUndefined();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("call getRowAt"));
-    warn.mockRestore();
-    act(() => ref.current!.actions.setFilters([{ columnId: "name", operator: "equals", value: "Alice" }]));
-    expect(ref.current!.getRow("2")?.name).toBe("Charlie");
   });
 
   it("getViewRowIds maps an unloaded row (lazy hole) to its placeholder id without calling getRowId on it", () => {

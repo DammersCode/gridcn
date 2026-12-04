@@ -18,7 +18,7 @@ export function useTypedReads() {
   const byId: Order | undefined = api.getRow("o-1");
   // @ts-expect-error getRow takes a row id, not a view index
   api.getRow(0);
-  return { total, missing, columns, all, idList, first };
+  return { total, missing, columns, all, idList, first, byId };
 }
 export function usePublicStateOnly() {
   const sortState = useDataGridSelector((state) => state.sortState);
