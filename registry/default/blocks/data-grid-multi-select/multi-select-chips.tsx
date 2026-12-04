@@ -21,9 +21,9 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   // false in the server render and in hydration, which must not read the cache of this browser
   const hydrated = useSyncExternalStore(subscribeNothing, onClient, onServer);
   const [fontsReady, setFontsReady] = useState(false);
-  // a locale change rebuilds the grid labels, so this render reads the new locale too
   const gridLabels = useOptionalDataGridLabels();
-  const gridLocale = useOptionalDataGridStoreApi()?.getState().locale;
+  const grid = useOptionalDataGridStoreApi();
+  const gridLocale = useSyncExternalStore(grid?.subscribe ?? subscribeNothing, () => grid?.getState().locale, () => grid?.getState().locale);
   const moreCount = gridLabels && gridLocale ? resolveMultiSelectLabels({ locale: gridLocale, labels: gridLabels }, options?.labels).moreCount : (options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount);
   const texts = chipTextsOf(values, options, moreCount);
   const widest = texts.more;
