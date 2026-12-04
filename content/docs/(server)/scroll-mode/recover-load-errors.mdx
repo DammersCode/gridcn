@@ -68,7 +68,7 @@ Leave out `errorState` to keep the built-in error state. With rows, it is a bar 
 ## What a failed block does
 
 - The block stays unloaded. A failed block after block 0 renders as skeleton rows. The grid never marks a failed block as loaded.
-- `onError(error)` fires once for each failed attempt, and `error` holds the failure. `status` is `"error"` while `error` holds a failure.
+- `onError` gets a `load-failed` event once for each failed attempt, and `event.error` holds the failure. `status` is `"error"` while `error` holds a failure.
 - A `fetchRows` that rejects, throws, or resolves without a `rows` array counts as a failure.
 - The next report of the rendered rows that covers the block requests it again. Scroll away and back to trigger it.
 - Until block 0 lands, the hook requests no other block, on mount and after a spec change. Call `retry()` or `refresh()` to load it.
