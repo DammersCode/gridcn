@@ -631,15 +631,15 @@ export function toggleSortAdditive(sortState: SortSpec[], columnId: string, dire
   return sortState.map((sort, i) => (i === index ? { columnId, direction } : sort));
 }
 
-/** Resolves a column's readOnly flag/predicate against its data row. A column with neither `setValue` nor `accessorKey` (accessorFn-only, display computed) has no write path, so it's readOnly by construction — fill/paste/delete skip it instead of crashing in setCellValue. A predicate that throws makes the cell read-only and reports its first throw per `grid` and column. */
-export function isColumnReadOnly(column: AnyColumnDef, row: unknown, grid?: { dataWrite: object }): boolean {
+/** Resolves a column's readOnly flag/predicate against its data row. A column with neither `setValue` nor `accessorKey` (accessorFn-only, display computed) has no write path, so it's readOnly by construction — fill/paste/delete skip it instead of crashing in setCellValue. A predicate that throws makes the cell read-only and reports its first throw once per grid and column: pass the store `state`, whose `dataWrite` is the grid scope. */
+export function isColumnReadOnly(column: AnyColumnDef, row: unknown, state?: object): boolean {
   if (!column.setValue && !column.accessorKey) return true;
   const { readOnly } = column;
   if (typeof readOnly !== "function") return Boolean(readOnly);
   try {
     return readOnly.call(column, row);
   } catch (error) {
-    reportColumnOnce(grid?.dataWrite, readOnly, column.id, "readOnly", error);
+    reportColumnOnce((state as { dataWrite?: object } | undefined)?.dataWrite, readOnly, column.id, "readOnly", error);
     return true;
   }
 }
