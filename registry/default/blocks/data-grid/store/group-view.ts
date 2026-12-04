@@ -242,7 +242,9 @@ export function spreadSet(set: SetState, get: () => DataGridStoreState, derive: 
     set(
       replace ? (partial as DataGridStoreState) : (s) => {
         const patch = typeof partial === "function" ? partial(s) : partial;
-        return patch === s ? s : { ...get(), ...derive(s, patch) };
+        if (patch === s) return s;
+        const derived = derive(s, patch);
+        return { ...get(), ...derived };
       },
       true,
     )) as SetState;

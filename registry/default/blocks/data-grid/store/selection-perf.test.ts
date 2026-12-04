@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef, SelectionState } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import { createDataGridStore } from "./create-store";
+import { createStore } from "zustand/vanilla";
 import { getInternalActions } from "./internal-actions";
+import { spreadSet } from "./group-view";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
@@ -205,6 +207,16 @@ describe("store write copy (guard)", () => {
       store.setState({ selectionPointer: "pen" });
       return { liveAnnouncement: null };
     });
+    expect(store.getState().selectionPointer).toBe("pen");
+  });
+
+  it("merges onto the state read after the derive step, so a store write made inside derive stays", () => {
+    const store = createStore<DataGridStoreState>(() => ({ selectionPointer: "mouse", liveAnnouncement: null }) as unknown as DataGridStoreState);
+    const set = spreadSet(store.setState, store.getState, (_, patch) => {
+      store.setState({ selectionPointer: "pen" });
+      return patch;
+    });
+    set({ liveAnnouncement: null });
     expect(store.getState().selectionPointer).toBe("pen");
   });
 
