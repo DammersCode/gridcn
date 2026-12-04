@@ -538,11 +538,16 @@ const PURPOSE = {
   "DataGridSyncProps.commands": "Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one.",
 };
 
+/** Sets each default value in code font; `200,000` is one value and `10, 25` is two. */
+export function codeDefault(text) {
+  return text.replace(/\bDefault ((?:true|false|-?\d+(?:,\d{3})*)(?:, -?\d+(?:,\d{3})*)*)(?=[.;]|,(?! ?\d)|$)/g, (_, values) => `Default ${values.split(", ").map((v) => `\`${v}\``).join(", ")}`);
+}
+
 function describe(src, name, entry) {
   const override = PURPOSE[`${src.type}.${name}`];
   const raw = override ?? (entry?.desc ? sentence(entry.desc) : srcJsdoc(src, name));
   if (override) for (const value of driftedDefaults(override, docsMentioning(src.file, name))) problems.push(`props: PURPOSE of ${src.type}.${name} says ${value}, which its JSDoc does not`);
-  const text = cell(override ? override : tidy(raw)).replace(/\bDefault (true|false|-?\d+)(?=[.,;]|$)/g, "Default `$1`");
+  const text = codeDefault(cell(override ? override : tidy(raw)));
   if (!text || text === ".") problems.push(`props: no purpose for ${src.type}.${name}`);
   checkCell(`props: ${src.type}.${name}`, text);
   return text;
@@ -589,6 +594,9 @@ const EVENT_PAGES = {
   pageSizeOptions: "/docs/rows-pages-menus/client-pagination#client-mode",
   onExpandedChange: "/docs/rows-pages-menus/tree-data#control",
   onDetailExpandedChange: "/docs/rows-pages-menus/master-detail#control",
+  onError: "/docs/events-state/event-shapes#operational-errors",
+  onGroupByChange: "/docs/rows-pages-menus/row-grouping",
+  onPivotChange: "/docs/rows-pages-menus/pivot",
 };
 
 function eventsZ() {
