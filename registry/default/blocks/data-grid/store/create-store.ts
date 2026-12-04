@@ -127,7 +127,7 @@ import { stepColumn, stepRangeEdge } from "./group-positions";
 import { createGroupActions } from "./group-actions";
 import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot, rememberEmitted } from "./group-sync";
 import { badDepthMessage } from "./group-state";
-import { groupModeOf, groupingOf, heldSetOf, warnerOf, withGroupLayout } from "./group-view";
+import { groupModeOf, groupingOf, heldSetOf, spreadSet, warnerOf, withGroupLayout } from "./group-view";
 import { leafViewOf } from "./group-readers";
 import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
@@ -516,7 +516,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   }
   let resultsAnnouncementArmed = false;
   const store = createStore<DataGridStoreState>((rawSet, get, api) => {
-    const set = withGroupLayout(rawSet, (s, patch) => rowHeights.derive(s, withClientPivot(s, keepTreeChecks(s, patch))));
+    const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, withClientPivot(s, keepTreeChecks(s, withGroupLayout(s, patch)))));
     /**
      * Derives the public SelectionState with per-channel caches (decision 4): a range-drag step
      * re-derives the three corner refs only, and the rowIds/columnIds arrays keep their identity
@@ -1461,5 +1461,5 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     store.setState({ liveAnnouncement: nextAnnouncement(state.liveAnnouncement, "results", loaded, loaded < view.length) });
   });
   isTree = () => store.getState().getParentId !== undefined;
-  return Object.assign(store, { setState: withGroupLayout(store.setState) });
+  return Object.assign(store, { setState: spreadSet(store.setState, store.getState) });
 }

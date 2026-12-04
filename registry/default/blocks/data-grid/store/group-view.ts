@@ -229,18 +229,21 @@ export function heldSetOf(s: Pick<DataGridStoreState, "groupMode" | "serverGroup
   return s.groupMode === "server" ? s.serverGroupLayout?.pivot : s.groupLayout?.pivot;
 }
 
-/** A `setState` that fills `groupLayout` from the view a patch writes, so `viewIndex` and the group rows land in one write. */
-export function withGroupLayout(
-  set: StoreApi<DataGridStoreState>["setState"],
-  derive: (s: DataGridStoreState, patch: Partial<DataGridStoreState>) => Partial<DataGridStoreState> = (_, patch) => patch,
-): StoreApi<DataGridStoreState>["setState"] {
-  return ((partial: unknown, replace?: boolean) => {
-    if (replace) return set(partial as DataGridStoreState, true);
-    return set((s) => {
-      const patch = (typeof partial === "function" ? (partial as (state: DataGridStoreState) => Partial<DataGridStoreState>)(s) : partial) as Partial<DataGridStoreState>;
-      if (patch === s) return s;
-      // A spread, not zustand's Object.assign: that leaves the 100-key state in slow dictionary mode (about 14 us a write).
-      return { ...s, ...derive(s, patch.viewIndex !== undefined && patch.viewIndex !== s.viewIndex && !("groupLayout" in patch) ? { ...patch, groupLayout: groupLayoutOfView(patch.viewIndex) } : patch) };
-    }, true);
-  }) as StoreApi<DataGridStoreState>["setState"];
+type SetState = StoreApi<DataGridStoreState>["setState"];
+type Derive = (s: DataGridStoreState, patch: Partial<DataGridStoreState>) => Partial<DataGridStoreState>;
+
+/** Fills `groupLayout` from the view a patch writes, so `viewIndex` and the group rows land in one write. */
+export const withGroupLayout: Derive = (s, patch) =>
+  patch.viewIndex !== undefined && patch.viewIndex !== s.viewIndex && !("groupLayout" in patch) ? { ...patch, groupLayout: groupLayoutOfView(patch.viewIndex) } : patch;
+
+/** zustand's `setState` merge onto the live state, with `derive` applied to each patch, by spread: zustand's Object.assign leaves the 100-key state in slow dictionary mode, about 15 us a write. */
+export function spreadSet(set: SetState, get: () => DataGridStoreState, derive: Derive = (_, patch) => patch): SetState {
+  return ((partial: unknown, replace?: boolean) =>
+    set(
+      replace ? (partial as DataGridStoreState) : (s) => {
+        const patch = typeof partial === "function" ? partial(s) : partial;
+        return patch === s ? s : { ...get(), ...derive(s, patch) };
+      },
+      true,
+    )) as SetState;
 }
