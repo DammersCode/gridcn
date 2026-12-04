@@ -6,7 +6,7 @@ type: reference
 aliases: ["typescript types", "type definitions", "cell ref", "view coord", "grid rect"]
 ---
 
-The `data-grid` module exports these types next to the components and hooks. Import from `@/components/data-grid/data-grid`. Each table gives the shape and meaning of a type. Column, cell type, and cell callback types live on [ColumnDef](/docs/components-props/column-def), the [CellType contract](/docs/contracts/cell-type-contract), and [Event shapes](/docs/events-state/event-shapes). [Layout and display types](/docs/types-hooks/layout-display-types) covers `ColumnLayout`, the marker modes, and the display states.
+The `data-grid` module exports these types next to the components and hooks. Import from `@/components/data-grid/data-grid`. Column, cell type, and cell callback types live on [ColumnDef](/docs/components-props/column-def), the [CellType contract](/docs/contracts/cell-type-contract), and [Event shapes](/docs/events-state/event-shapes). [Layout and display types](/docs/types-hooks/layout-display-types) covers `ColumnLayout`, the marker modes, and the display states.
 
 ## Addresses [#addresses]
 
@@ -150,7 +150,8 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `GridErrorEvent` | `{ code, message, error, rowIds?, columnId?, retry? }` | The argument of `onError`: one failed load, save, or add-on request. See [Operational errors](/docs/events-state/event-shapes#operational-errors). |
 | `GridErrorCode` | A string union that stays open | The `code` of a `GridErrorEvent`, such as `"load-failed"` or `"save-refused"`. A plugin can send a code of its own. |
 | `GridValidationErrorEvent` | `{ source, rejected }` | The argument of `onValidationError`. `source` is `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. |
-| `DetailRenderCtx<TData>` | `{ row, rowId, viewRowIndex, dataRowIndex, close }` | The argument of `renderDetail`. `close()` closes the detail row. |
+| `DetailRenderCtx<TData>` | `{ row, rowId, viewRowIndex, dataRowIndex, close }` | The argument of `renderDetail`. |
+| `RowHeightCtx` | `{ rowHeight }` | The last argument of `getRowHeight` and `detailHeight`. |
 | `ClipboardProcessCtx<TData>` | `{ row, column }` | The row and the column that `processCellForClipboard` and `processCellFromClipboard` share. |
 | `UseDataGridClipboardOptions` | `{ sanitizeFormulas? }` | The options of `useDataGridClipboard`. `sanitizeFormulas` prefixes formula-like cells with `'` in the copied text. |
 

@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DataGrid } from "./data-grid";
-import { DataGridProvider, useDataGridStoreProps } from "./store";
+import { DataGridProvider, useDataGridStore, useDataGridStoreProps } from "./store";
 import { DataGridRoot } from "./root";
 import { resolveHeaderHeight } from "./rows/density";
 import type { ColumnDef } from "./types";
@@ -77,6 +77,22 @@ describe("DataGrid shell", () => {
     expect(resolveHeaderHeight(undefined, undefined)).toBe(36);
     expect(resolveHeaderHeight("comfortable", undefined)).toBe(40);
     expect(resolveHeaderHeight("compact", 50)).toBe(50);
+  });
+
+  it("passes the density row height to getRowHeight as ctx.rowHeight", () => {
+    let total = 0;
+    function Probe() {
+      total = useDataGridStore((s) => s.rowGeometry.total);
+      return null;
+    }
+    render(
+      <DataGridProvider data={[...data, { id: "b", name: "B" }]} columns={columns} getRowId={(r: Row) => r.id} getRowHeight={(row: Row, _index, ctx) => (row.id === "a" ? ctx.rowHeight * 2 : ctx.rowHeight)}>
+        <DataGridRoot aria-label="Tasks" density="compact">
+          <Probe />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    expect(total).toBe(3 * 28);
   });
 
   it("gives a headerHeight that is not a finite number >= 1 the density height", () => {
