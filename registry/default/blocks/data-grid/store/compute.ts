@@ -639,7 +639,7 @@ export function isColumnReadOnly(column: AnyColumnDef, row: unknown, state: obje
   try {
     return readOnly.call(column, row);
   } catch (error) {
-    reportColumnOnce((state as { dataWrite?: object }).dataWrite, readOnly, column.id, "readOnly", error);
+    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error);
     return true;
   }
 }
