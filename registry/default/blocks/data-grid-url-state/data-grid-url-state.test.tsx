@@ -284,7 +284,7 @@ describe("DataGridUrlState excluded columns", () => {
     return () => latest!;
   }
 
-  it("drops a row for a hidden column inside a group and removes the emptied group", () => {
+  it("drops a row for an unfilterable column inside a group and removes the emptied group", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const getState = renderGuarded("?filter=name%3Aequals%3AAlice,[or,id%3Aequals%3Ar0,],[or,id%3Aequals%3Ar1,name%3Acontains%3Ab,]");
     expect(getState().filter).toEqual([
@@ -294,7 +294,7 @@ describe("DataGridUrlState excluded columns", () => {
     warn.mockRestore();
   });
 
-  it("drops a negated group whole when a row in it is for a hidden column", () => {
+  it("drops a negated group whole when a row in it is for an unfilterable column", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const getState = renderGuarded("?filter=name%3Aequals%3AAlice,[notor,name%3Acontains%3Ab,id%3Aequals%3Ar0,]");
     expect(getState().filter).toEqual([{ filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" }]);
@@ -310,6 +310,20 @@ describe("DataGridUrlState excluded columns", () => {
     ]);
     expect(warn.mock.calls.length).toBe(1);
     warn.mockRestore();
+  });
+
+  it("keeps a URL filter for a hidden column that stays filterable", () => {
+    const hiddenName = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100, hidden: true }] as const);
+    let latest: { filter: unknown } | undefined;
+    render(
+      <NuqsTestingAdapter searchParams="?filter=name%3Aequals%3AAlice">
+        <DataGridProvider data={rows} columns={hiddenName} getRowId={(r) => r.id}>
+          <DataGridUrlState spec={ALL_SPEC_PARTS} />
+          <StateProbe onState={(s) => (latest = s)} />
+        </DataGridProvider>
+      </NuqsTestingAdapter>,
+    );
+    expect(latest!.filter).toEqual([{ filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" }]);
   });
 
   it("keeps a URL sort for a def-hidden column the user shows again", async () => {

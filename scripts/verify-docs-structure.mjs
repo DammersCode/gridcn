@@ -99,8 +99,11 @@ export function run({ root = process.cwd(), requireType = false, requireRelated 
       else aliasOwner.set(alias.toLowerCase(), here);
     }
     const tableLines = proseOnly(body).split("\n");
+    const rawLines = body.split("\n");
     tableLines.forEach((line, i) => {
       if (!/^\s*\|/.test(line) || /^\s*\|[\s:|-]+\|\s*$/.test(line)) return;
+      // proseOnly hides code spans, and GFM still splits a cell at a | inside one.
+      if ([...rawLines[i].matchAll(/`([^`]*)`/g)].some((m) => /(?<!\\)\|/.test(m[1]))) failures.push(`${here}:${i + 1 + bodyOffset}: a table cell holds | inside code; escape it as \\|`);
       let head = i;
       while (head > 0 && /^\s*\|/.test(tableLines[head - 1])) head--;
       const count = (text) => text.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).length;

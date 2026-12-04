@@ -25,7 +25,7 @@ The `data-grid` module exports these types for the column layout, the marker col
 | `DataGridSortIndicatorProps` | `{ columnId, sortState?, className? }` | The props of `DataGridSortIndicator`. |
 | `DataGridCellProps` | The props of one rendered cell | The props of `DataGridCell`. |
 | `DetailCellMeta` | `{ col, hasDetail, open }` | What the detail toggle of one row shows. It is the type of `DataGridCellProps.detail`. |
-| `CellClassNameReader` | `(ctx, revision?) => string | undefined` | The stable reader of the cell class hook that `DataGridCellProps.getCellClassName` holds. Pass `revision` so a memoized cell reads again after a new hook. |
+| `CellClassNameReader` | `(ctx, revision?) => string \| undefined` | The stable reader of the cell class hook that `DataGridCellProps.getCellClassName` holds. Pass `revision` so a memoized cell reads again after a new hook. |
 | `KeysMatching<T, V>` | A union of keys | The keys of `T` whose value extends `V`. A nullable `V` also matches the non-null key type. |
 | `AccessorLike<TData>` | `{ id, accessorKey?, accessorFn?, setValue? }` | The accessor fields of a column literal that `defineColumns` reads. |
 | `InferredValue<TData, TCol>` | The value type of a column | The result type of `accessorFn`, else `TData[accessorKey]`, else `unknown`. |

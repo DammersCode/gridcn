@@ -298,6 +298,12 @@ describe("verify-docs-structure", () => {
     );
   });
 
+  it("fails an unescaped | inside code in a table cell and passes an escaped one", () => {
+    const table = '| Prop | Type |\n| --- | --- |\n| `a` | `"x" | "y"` |\n| `b` | `"x" \\| "y"` |\n| `c` | `d` |';
+    const failures = runStructure({ root: fixture({ "content/docs/a.mdx": page("A", `${table}\n\n## Related\n\n- [a](/docs/a)`) }) }).failures;
+    expect(failures).toEqual([expect.stringMatching(/a\.mdx:\d+: a table cell holds \| inside code/)]);
+  });
+
   it("requires a Server mode H2 for pages the work list ties to the parity matrix", () => {
     const root = fixture({
       "content/docs/sorting.mdx": page("Sorting", "## Related\n\n- [x](/docs/sorting)"),
