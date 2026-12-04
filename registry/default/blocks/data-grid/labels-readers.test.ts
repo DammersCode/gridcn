@@ -27,18 +27,27 @@ const files = shippedSources(BLOCKS)
 
 // Groups read by a computed key; the tests below check their keys against the key domain instead.
 const INDEXED_GROUPS = new Set(["filterOperators", "keybindings.actions"]);
-// Read through a group object handed to another file: pivot-columns.ts reads `labels.columnName` of `labels.pivot`.
-const PASSED_ON = new Set(["pivot.columnName"]);
+// Read through a group object handed to another file: pivot-columns.ts reads `labels.pivot`, date-calendar.tsx a Pick of `labels.grid`.
+const PASSED_ON = new Set(["pivot.columnName", "pivot.empty", "pivot.value", "grid.calendarPreviousMonth", "grid.calendarNextMonth", "grid.calendarDay"]);
+// Read by a key held in a string union, so the key itself must appear quoted in the shipped source.
+const STRING_KEYED = [
+  ...["navigation", "selection", "editing", "clipboardFill", "history", "other"].map((key) => `keybindings.categories.${key}`),
+  ...["delimiterComma", "delimiterSemicolon", "delimiterTab", "delimiterPipe", "errorNoRows", "errorUnsupportedExcelFormat", "errorFileTooLarge", "errorPartTooLarge", "errorTooManyCells", "importNeedsOnImport", "importReadOnly", "importBuildFailed"].map((key) => `io.${key}`),
+  ...["count", "sum", "avg", "min", "max"].map((key) => `statusBar.${key}`),
+];
 
-// Read means `group.key` or `alias.key` (alias bound to `….group`), `{ key } = ….group`, or `"key"` in a file that names the group.
+// Read means `…abels….group.key`, `alias.key` with the alias bound to `…abels….group`, or `{ key } = …abels….group`.
 function keysReadOf(group: string): Set<string> {
   const read = new Set<string>();
+  const ofGroup = `[^;\\n]*abels[^;\\n]*[.?]${group}\\b`;
   for (const text of files) {
-    if (!new RegExp(`\\b${group}\\b`).test(text)) continue;
-    const aliases = [group, ...Array.from(text.matchAll(new RegExp(`(\\w+) = [^;\\n]*[.?]${group}\\b`, "g")), (m) => m[1]!)];
-    for (const m of text.matchAll(new RegExp(`(?<=\\b(?:${aliases.join("|")})\\??\\.)\\w+`, "g"))) read.add(m[0]);
-    for (const m of text.matchAll(new RegExp(`\\{([^}]*)\\}\\s*=\\s*[^;\\n]*\\.${group}\\b`, "g"))) for (const word of m[1]!.match(/\w+/g) ?? []) read.add(word);
-    for (const m of text.matchAll(/["'](\w+)["']/g)) read.add(m[1]!);
+    const aliases = [
+      ...Array.from(text.matchAll(new RegExp(`(\\w+) = ${ofGroup}`, "g")), (m) => m[1]!),
+      ...(new RegExp(`\\{[^}]*\\b${group}\\b[^}]*\\}\\s*=[^;\\n]*abels`).test(text) ? [group] : []),
+    ];
+    const dotted = [`(?:abels|ABELS)\\w*(?:\\(\\))?\\)?\\??\\.${group}`, ...aliases].join("|");
+    for (const m of text.matchAll(new RegExp(`(?<=(?:${dotted})\\??\\.)\\w+`, "g"))) read.add(m[0]);
+    for (const m of text.matchAll(new RegExp(`\\{([^}]*)\\}\\s*=\\s*${ofGroup}`, "g"))) for (const word of m[1]!.match(/\w+/g) ?? []) read.add(word);
   }
   return read;
 }
@@ -55,8 +64,13 @@ describe("label readers", () => {
     const unread = leafPaths(DEFAULT_LABELS)
       .filter((path) => !INDEXED_GROUPS.has(path[0]!) && !INDEXED_GROUPS.has(path.slice(0, 2).join(".")))
       .map((path) => path.join("."))
-      .filter((path) => !PASSED_ON.has(path) && !isRead(path.split(".")));
+      .filter((path) => !PASSED_ON.has(path) && !STRING_KEYED.includes(path) && !isRead(path.split(".")));
     expect(unread).toEqual([]);
+  });
+
+  it("every label key read by a string names a key that the shipped source quotes", () => {
+    const unquoted = STRING_KEYED.filter((path) => !files.some((text) => text.includes(`"${path.split(".").at(-1)}"`)));
+    expect(unquoted).toEqual([]);
   });
 
   it("filter operator labels name exactly the built-in operators", () => {
