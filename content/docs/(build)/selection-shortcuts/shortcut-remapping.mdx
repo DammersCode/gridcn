@@ -44,7 +44,7 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
       plugins={[keys.plugin]}
     >
       <button type="button" onClick={keys.open}>Shortcuts</button>
-      <DataGridRoot>
+      <DataGridRoot aria-label="Orders">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -157,7 +157,7 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
       columns={columns}
       commands={commands}
     >
-      <DataGridRoot />
+      <DataGridRoot aria-label="Orders" />
     </DataGridProvider>
   );
 }

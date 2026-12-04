@@ -55,7 +55,7 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 
   return (
     <>
-      {/* a toolbar here, outside the grid */}
+      <button type="button" onClick={grid.history.undo}>Undo</button>
       <DataGrid aria-label="Rows" {...grid} className="h-96" columns={columns}>
         <DataGridGlobalShortcuts />
         <DataGridHeader />
