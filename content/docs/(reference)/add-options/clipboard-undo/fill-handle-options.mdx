@@ -33,7 +33,7 @@ const everySecond = (values: readonly string[]): SeriesDescriptor | null =>
 
 export function FillGrid() {
   const { plugin } = useDataGridFill({
-    disabled: false,
+    enableFill: true,
     processFill: ({ target, cells }: ProcessFillContext) =>
       target.height > 100 ? false : cells,
     detectSeries: everySecond,

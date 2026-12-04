@@ -103,7 +103,7 @@ describe("GridCommand.when", () => {
 
 describe("fill and history keys on a read-only grid", () => {
   function Grid({ disabled = false, onDataChange }: { disabled?: boolean; onDataChange: () => void }) {
-    const fill = useDataGridFill({ disabled });
+    const fill = useDataGridFill({ enableFill: !disabled });
     const history = useDataGridHistory<Row>();
     return <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} readOnly onDataChange={onDataChange} plugins={[fill.plugin as DataGridPlugin<Row>, history.plugin]} />;
   }

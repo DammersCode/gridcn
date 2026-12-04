@@ -76,7 +76,7 @@ export type FillOverlayState = {
   primaryRange: GridRect | null;
   /** True while a cell is being edited — hides the handle. */
   editing: boolean;
-  /** Fill is disabled (grid readOnly or the add-on's `disabled: true` option), so the handle would be dead UI — hidden. */
+  /** Fill is disabled (grid readOnly or the add-on's `enableFill: false` option), so the handle would be dead UI — hidden. */
   disabled: boolean;
   /** `null` before the plugin's `Mount` mounts — hides the handle. */
   onPointerDown: FillHandleHandlers["onPointerDown"] | null;
