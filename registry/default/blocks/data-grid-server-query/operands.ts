@@ -38,7 +38,7 @@ export function decimalToFloat(value: Decimal): number {
   return clampFloat(`${value.neg ? "-" : ""}${value.coef.toString()}e${-value.scale}`);
 }
 
-// BigInt literals and `**` need ES2020 targets; consumer apps may compile lower.
+// BigInt literals and `**` need ES2020 targets, and some consumer apps compile lower.
 const ZERO = BigInt(0);
 const ONE = BigInt(1);
 

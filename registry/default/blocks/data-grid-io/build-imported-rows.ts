@@ -442,7 +442,7 @@ function writeCells<TData>(
   let pendingPatch: Record<string, unknown> | null = null;
   const flush = () => {
     if (pendingPatch === null) return;
-    // as TData: TData is generic here, but pendingPatch's keys are this same TData's own accessorKeys — mirrors setCellValue's own accessorKey-spread branch.
+    // as TData: the keys of pendingPatch are accessorKeys of this TData
     rows[pendingRow] = { ...rows[pendingRow], ...pendingPatch } as TData;
     pendingPatch = null;
   };
