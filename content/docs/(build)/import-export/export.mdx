@@ -70,7 +70,7 @@ export function ExportAllButton() {
 
 `scope` picks the rows:
 
-- `view` (default) writes the rows of the current view, in sort order and after the filters. A grid that pages its view writes every page. Quick search does not narrow the view, so it does not narrow the export.
+- `view` (default) writes the rows of the current view, in sort order and after the filters. A grid that pages its view writes every page. A client search hides rows unless `searchMode="highlight"`, so it narrows the export too.
 - `page` writes the rows of the shown page. A grid without paging treats it as `view`.
 - `all` writes every row of `data` in data order, whatever the sort and the filters.
 - `selection` writes the rows that a cell range or a checked row marker covers, in view order. With `'until-cleared'` or `'across-filters'`, one checked row limits the export to the checked rows.

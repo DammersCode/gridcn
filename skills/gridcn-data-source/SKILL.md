@@ -90,7 +90,7 @@ Completion for this step: the grid renders and the chosen hook's `gridProps`/`pa
 
 ## 3. Put sort/filter/search on the server if the grid scrolls or pages
 
-A scroll grid or a server-paged grid without `totalRowCount` has an uncontrolled sort/filter/search that only ever sees the rows currently loaded (the sparse array's loaded ranges, or the one page in `data`; a `DataGridProvider` with `pageSize` holds every row and sorts them all) — never a warning, never an error, just a wrong-looking result over part of the dataset. `searchText` is worse: it never narrows rows at all, only highlights matches already in `data`, on any grid.
+A scroll grid or a server-paged grid without `totalRowCount` has an uncontrolled sort/filter/search that only ever sees the rows currently loaded (the sparse array's loaded ranges, or the one page in `data`; a `DataGridProvider` with `pageSize` holds every row and sorts them all) — never a warning, never an error, just a wrong-looking result over part of the dataset. `searchText` is the same: a client search hides the loaded rows without a match unless `searchMode="highlight"`, and never sees the unloaded ones.
 
 Decide per gesture, for the chosen strategy:
 

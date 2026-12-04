@@ -178,7 +178,7 @@ export const POST = (req: Request) =>
 | Text order | Locale compare | Database collation |
 | Number equality | Text equality | Numeric equality |
 | Blank sorting | Empty values last | NULL last, empty text not moved |
-| Quick search | Marks matches and keeps every row | Narrows the result to the substring |
+| Quick search | Hides the rows without a match, unless `searchMode="highlight"` | Narrows the result to the substring |
 | Day filter on a timestamp | Text order | Local day in `timeZone` |
 | Group deeper than 2 | The grid drops the group | `limit-exceeded` |
 
