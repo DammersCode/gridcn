@@ -203,7 +203,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const errorMessage = isEditing ? (editingError ?? cellError) : cellError;
 
   const pinned = column.pin;
-  // row === undefined marks a lazy-loading hole (skeleton row): never passed to consumer callbacks, which may read row fields.
+  // row === undefined marks a lazy-loading hole (skeleton row): never passed to consumer callbacks, which read row fields.
   const columnReadOnly = row === undefined && typeof column.readOnly === "function" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, row, storeApi.getState());
   const readOnly = isPinnedRow || Boolean(gridReadOnly || columnReadOnly);
   const opaque = pinned || isPinnedRow;
@@ -250,7 +250,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const onControlFocus = useControlFocus(coord);
 
   // Pinned rows get no handlers. Skeleton cells keep pointerdown (the store's edit paths skip a missing row)
-  // but not click and double-click, which could open an editor with nothing to edit.
+  // but not click and double-click, which would open an editor with nothing to edit.
   // Explicit TData=unknown: the narrowed row type ({} | null) would otherwise drive inference.
   const value = row === undefined ? undefined : callOnce(cellErrorScope, "accessorFn", () => getCellValue<unknown, typeof column>(row, column), () => undefined);
 
@@ -414,7 +414,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       aria-busy={isSkeleton || tree?.status === "loading" || undefined}
       aria-invalid={Boolean(errorMessage) || undefined}
       aria-description={errorMessage || undefined}
-      aria-expanded={tree?.expanded ?? (detail?.has ? detail.open : undefined)}
+      aria-expanded={tree?.expanded ?? (detail?.hasDetail ? detail.open : undefined)}
       title={isEditing ? errorMessage || undefined : undefined}
       tabIndex={isPinnedRow || isSkeleton ? undefined : isActive ? 0 : -1}
       data-column-id={column.id}

@@ -15,7 +15,7 @@ const INDEX_OF_ROWS = 8;
 type SearchSlice = Pick<DataGridStoreState, "searchMatches" | "searchMatchSet" | "searchMatchRows" | "searchMatchesCapped">;
 
 const fullScan = (s: DataGridStoreState, data: readonly unknown[]): SearchSlice =>
-  computeSearchMatches(data, s.columns, s.viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite);
+  computeSearchMatches(s, { data });
 
 /** The search hits after a value write that keeps `s.viewIndex`; see {@link incrementalSearch}. */
 export function searchAfterWrite(s: DataGridStoreState, nextData: readonly unknown[], touchedRows: readonly number[] | null): Partial<SearchSlice> {

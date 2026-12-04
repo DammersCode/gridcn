@@ -1,4 +1,4 @@
-import { use, useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { use, useCallback, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { CellEditorProps } from "../types";
 import { useCommitGuard } from "./use-commit-guard";
 import { useSeedFocus } from "./use-seed-focus";
@@ -31,7 +31,7 @@ export function useCellTextInsets() {
   return { triggerRef, measure };
 }
 
-/** Shows a typed draft that the cell type refused like a `validate` rejection: the cell's error, and a bump of `rejectionCount`. A hand-built editor watches `rejectionCount` and calls the commit guard's `reset()` when it changes. */
+/** Shows a typed draft that the cell type refused like a `validate` rejection: the cell's error, and a bump of `rejectionCount`. A hand-built editor passes `rejectionCount` to `useCommitGuard({ rejectionCount })`, which re-arms when it changes. */
 export function useRejectDraft() {
   const store = use(DataGridStoreContext);
   return (error: unknown) => {
@@ -65,13 +65,7 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
   };
   const ref = useRef<HTMLInputElement>(null);
   useSeedFocus(ref, props.initialText);
-  const guard = useCommitGuard();
-  // Re-arm on a rejection only: Escape clears pending right before unmount, and the unmount's blur would commit again.
-  const lastRejectionCount = useRef(props.rejectionCount ?? 0);
-  useEffect(() => {
-    if ((props.rejectionCount ?? 0) !== lastRejectionCount.current) guard.reset();
-    lastRejectionCount.current = props.rejectionCount ?? 0;
-  }, [props.rejectionCount, guard]);
+  const guard = useCommitGuard({ rejectionCount: props.rejectionCount });
 
   const cellType = use(EditingCellTypeContext);
   const rejectDraft = useRejectDraft();

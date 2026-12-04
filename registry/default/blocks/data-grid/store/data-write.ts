@@ -23,7 +23,7 @@ import { UNPARSEABLE_MESSAGE } from "../cell-types/safe-from-text";
 import { createWarnOnce, warnDev } from "../is-dev";
 import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
-import type { GateRun, GateTracker } from "./gate-signal";
+import { holdInSlot, supersede, type GateRun, type GateSlot, type GateTracker } from "./gate-signal";
 import { createSaveTracker } from "./save-tracker";
 import { callIsolated, reportCallbackError, reportCallbackErrorOnce, type SaveAck } from "./write-ack";
 import { withMoveNeighbors } from "./move-neighbors";
@@ -43,7 +43,7 @@ import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, rememberedRowIds
 import { viewPositionAt } from "./view-shape";
 import { renameExpandedIds } from "./group-state";
 import { groupingOf, warnerOf } from "./group-view";
-import { type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridValidationErrorEvent, type ViewCoord } from "../types";
+import { type CellRef, type CompactSelectionLike, type DataChange, type DataGridApi, type DataOp, type GridBulkValidationError, type GridEditEndEvent, type GridValidationErrorEvent, type ViewCoord } from "../types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
 import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
@@ -208,6 +208,9 @@ export function emitAfterWrites(ctx: DataWriteContext, ...emits: Emit[]): void {
   if (ctx.writeDepth === 0) flushEmits(ctx);
 }
 
+/** The `onEditEnd` event that ends `editing` with `result`. */
+export const editEndOf = (editing: NonNullable<DataGridStoreState["editing"]>, result: GridEditEndEvent["result"]): GridEditEndEvent => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result });
+
 /** Delivers every queued emit even when one throws; a throw goes to `reportCallbackError`. */
 function flushEmits(ctx: DataWriteContext): void {
   for (let next = ctx.pendingEmits.shift(); next; next = ctx.pendingEmits.shift()) callIsolated(`${next[0]} threw:`, next[1]);
@@ -224,6 +227,11 @@ export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[]
     ? incrementalViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), prevFull, pending, s.cellTypes, s.sortLocale, s.dataWrite)
     : null;
   if (incremental) return windowView(sameElements(incremental, prevFull) ? prevFull : incremental, viewWindowOf(s), s.viewIndex);
+  return viewIndexOf(s, data);
+}
+
+/** The view of `data` under the sorts, filters, page, and grouping of `s`. */
+export function viewIndexOf(s: DataGridStoreState, data = s.data): number[] {
   return computeViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), s.viewIndex, s.cellTypes, viewWindowOf(s), s.sortLocale, groupingOf(s), s.dataWrite);
 }
 
@@ -263,20 +271,14 @@ export function movesPivotRows(s: DataGridStoreState, ops: readonly DataOp<unkno
  * `activeCell` (it follows or clears the cursor itself).
  */
 export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> {
-  const viewIndex = computeViewIndex(nextData, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), s.viewIndex, s.cellTypes, viewWindowOf(s), s.sortLocale, groupingOf(s), s.dataWrite);
+  const viewIndex = viewIndexOf(s, nextData);
   const staleRowIds = s.dataWrite.staleRows.size > 0 ? staleStateAfterPrune(s.dataWrite, s.staleRowIds, pruneStaleRows(s.dataWrite, nextData, s.getRowId)) : s.staleRowIds;
   return {
     viewIndex,
     viewStale: staleRowIds.size > 0,
     ...(staleRowIds === s.staleRowIds ? {} : { staleRowIds }),
-    ...computeSearchMatches(nextData, s.columns, viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+    ...computeSearchMatches(s, { data: nextData, viewIndex }),
   };
-}
-
-/** `remap` with its selection's row channel replaced by `rows`; the remap holds the pre-write channel. */
-function keepRows(remap: Partial<DataGridStoreState>, rows: CompactSelectionLike): Partial<DataGridStoreState> {
-  const selection = remap.selection;
-  return selection && selection.rows !== rows ? { ...remap, selection: { ...selection, rows } } : remap;
 }
 
 /** The rows `ops` inserts or updates, as the `update` entries that `validateRow` runs for. */
@@ -356,8 +358,7 @@ export type DataWriteActions = Pick<
 > & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_skipRowAction"> & {
   /** Clears every `rowIds` x `columnIds` cell still in view, as one `delete` batch (the cut-capture seam). */
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
-  /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`. */
-  /** `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
+  /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`: `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
   _commitActivation: (coord: ViewCoord, value: unknown) => boolean | null | Promise<boolean | null>;
 };
 
@@ -386,7 +387,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       staleRowIds: stale.staleRowIds,
       viewStale: stale.staleRowIds.size > 0,
       ...followView(s, viewIndex, s.visibleColumns),
-      ...computeSearchMatches(s.data, s.columns, viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+      ...computeSearchMatches(s, { viewIndex }),
     });
   };
 
@@ -432,21 +433,15 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown })]);
   };
 
-  type HeldBulk = { run: GateRun | null; generation: number };
+  type HeldBulk = GateSlot & { generation: number };
   /** Validates `requested` and applies the accepted writes at once, or, for an async schema, to the rows they targeted once it settles; a newer batch of the same `slot` supersedes it. */
   const holdBulkWrites = (slot: HeldBulk, s: DataGridStoreState, requested: readonly ClearWrite[], apply: (now: DataGridStoreState, resolved: BulkResolution) => void): void => {
     const token = ++slot.generation;
     const resolution = resolveClearWrites(s, requested);
     if (!(resolution instanceof Promise)) return apply(s, resolution);
     const snapshot = snapshotBulkBatch(s, candidateRowIds(s, requested));
-    if (slot.run && !slot.run.aborted) ctx.gates.abortRun(slot.run, "superseded");
-    const run = (slot.run = ctx.gates.begin("validate", (now) => now.readOnly));
-    ctx.gates.hold(run);
-    const settle = () => {
-      ctx.gates.settle(run);
-      if (slot.run === run) slot.run = null;
-      return !run.aborted;
-    };
+    supersede(ctx.gates, slot);
+    const settle = holdInSlot(ctx.gates, slot, ctx.gates.begin("validate", (now) => now.readOnly));
     void resolution.then(
       (resolved) => {
         const now = get();
@@ -515,7 +510,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     );
   };
 
-  let deleteRun: GateRun | null = null;
+  const deleteSlot: GateSlot = { run: null };
   const warnGateOnce = createWarnOnce();
   const touchesUnloadedRow = (s: DataGridStoreState, dataRowIndexes: readonly number[], operation: string): boolean => {
     if (!dataRowIndexes.some((i) => s.data[i] === undefined && i >= 0 && i < s.data.length)) return false;
@@ -542,7 +537,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       return OK;
     }
     const rowIds = [...new Set(dataRowIndexes.flatMap((i) => (s.data[i] === undefined ? [] : [s.getRowId(s.data[i], i)])))];
-    if (deleteRun && !deleteRun.aborted) ctx.gates.abortRun(deleteRun, "superseded");
+    supersede(ctx.gates, deleteSlot);
     // In "all matching" mode the set holds exclusions, and the delete ends the mode, so no hidden check stays.
     const remembered = new Set(rememberedRowIds(s));
     const hiddenCount = s.allMatching ? 0 : remembered.size - rowIds.filter((id) => remembered.has(id)).length;
@@ -559,16 +554,10 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       deleteDataRows(dataRowIndexes);
       return OK;
     }
-    deleteRun = run;
     const asked = { rowIdentityVersion: s.rowIdentityVersion, checked: s.selection.rows, hidden: s.hiddenCheckedRowIds, decisions: s.treeChecks?.decisions };
     const changed = (now: DataGridStoreState): boolean =>
       now.readOnly || now.rowIdentityVersion !== asked.rowIdentityVersion || now.selection.rows !== asked.checked || now.hiddenCheckedRowIds !== asked.hidden || now.treeChecks?.decisions !== asked.decisions;
-    ctx.gates.hold(run, changed);
-    const finish = (): boolean => {
-      ctx.gates.settle(run);
-      if (deleteRun === run) deleteRun = null;
-      return !run.aborted;
-    };
+    const finish = holdInSlot(ctx.gates, deleteSlot, run, changed);
     Promise.resolve(verdict).then(
       (confirmed) => {
         if (!finish()) return;
@@ -584,63 +573,34 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     return OK;
   };
 
-  const inserts = createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView, keepRows });
-  const { insertDataIndex, commitInsertedRows, holdInsertedRows } = inserts;
+  const inserts = createRowInserts({ set, get, ctx, remapEditing, pruneRowValidationKeys, skippedBy, writeThenEmit, rebuildRowOpView });
+  const { insertDataIndex, commitInsertedRows, commitRowBatch, holdInsertedRows } = inserts;
   const finishDuplicate = (s: DataGridStoreState, dataRowIndexes: readonly number[], copies: ReadonlyMap<number, unknown>): void => {
     const batch = computeDuplicateBatch(s, dataRowIndexes, copies);
     if (!batch) return;
-    ctx.rowIndexCache.invalidate();
-    forgetDeferredRows(ctx);
-    ctx.lastEmittedData = batch.nextData;
-    const view = rebuildRowOpView(s, batch.nextData);
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
-    if (viewReordersRows(s)) {
-      const followed = followActiveRow(s, batch.nextData, view.viewIndex!);
-      pruneRowValidationKeys(batch.nextData, s.getRowId);
-      writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-        set({ data: batch.nextData, rowIdentityVersion: s.rowIdentityVersion + 1, cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId), ...followed, ...view, ...keepRows(editRemap, followed.selection.rows) }),
-      );
-      return;
-    }
-    // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
-    // A source outside the view (filtered out, another page) shifts no view row.
-    const copied = dataRowIndexes.filter((dataRow) => copies.get(dataRow) !== undefined).map((dataRow) => viewRowOfDataIndex(s.viewIndex, dataRow)).filter((viewRow) => viewRow >= 0);
-    const uniqueAscendingViewRows = Array.from(new Set(copied)).sort((a, b) => a - b);
-    let selection = s.selection;
-    let activeCell = s.activeCell;
-    uniqueAscendingViewRows.forEach((viewRow, i) => {
-      const insertAt = viewRow + 1 + i;
-      selection = offsetSelectionForRows(selection, insertAt, 1);
-      if (activeCell && activeCell.row >= insertAt) activeCell = { ...activeCell, row: activeCell.row + 1 };
+    commitRowBatch(s, batch, () => {
+      // Each duplicate lands after its source; ascending offsets let earlier insertions shift later sources.
+      // A source outside the view (filtered out, another page) shifts no view row.
+      const copied = dataRowIndexes.filter((dataRow) => copies.get(dataRow) !== undefined).map((dataRow) => viewRowOfDataIndex(s.viewIndex, dataRow)).filter((viewRow) => viewRow >= 0);
+      let selection = s.selection;
+      let activeCell = s.activeCell;
+      Array.from(new Set(copied)).sort((a, b) => a - b).forEach((viewRow, i) => {
+        const insertAt = viewRow + 1 + i;
+        selection = offsetSelectionForRows(selection, insertAt, 1);
+        if (activeCell && activeCell.row >= insertAt) activeCell = { ...activeCell, row: activeCell.row + 1 };
+      });
+      return { selection, activeCell };
     });
-    pruneRowValidationKeys(batch.nextData, s.getRowId);
-    writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
-      set({
-        data: batch.nextData,
-        rowIdentityVersion: s.rowIdentityVersion + 1,
-        cellErrors: pruneCellErrors(s.cellErrors, batch.nextData, s.getRowId),
-        selection,
-        activeCell,
-        ...view,
-        ...editRemap,
-      }),
-    );
   };
-  let duplicateRun: GateRun | null = null;
+  const duplicateSlot: GateSlot = { run: null };
   const holdDuplicateCopies = (s: DataGridStoreState, run: GateRun, copies: ReadonlyMap<number, unknown>): void => {
-    duplicateRun = run;
     const sourceIds = Array.from(copies.keys(), (dataIndex) => s.getRowId(s.data[dataIndex], dataIndex));
-    ctx.gates.hold(run, (now, prev) => {
+    const finish = holdInSlot(ctx.gates, duplicateSlot, run, (now, prev) => {
       if (now.readOnly) return true;
       if (now.data === prev.data) return false;
       const rowIndex = ctx.rowIndexCache.resolve(now.data, now.getRowId);
       return sourceIds.every((rowId) => !rowIndex.has(rowId));
     });
-    const finish = (): boolean => {
-      ctx.gates.settle(run);
-      if (duplicateRun === run) duplicateRun = null;
-      return !run.aborted;
-    };
     Promise.all(copies.values()).then(
       (resolved) => {
         if (!finish()) return;
@@ -669,7 +629,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (process.env.NODE_ENV !== "production") warnGateOnce("no duplicateRow", "duplicateRows is a no-op because no `duplicateRow` prop was provided");
       return skippedBy("duplicateRows", "no-factory");
     }
-    if (duplicateRun && !duplicateRun.aborted) ctx.gates.abortRun(duplicateRun, "superseded");
+    supersede(ctx.gates, duplicateSlot);
     if (onGroupRow) return skippedBy("duplicateRows", "group-row");
     if (touchesUnloadedRow(s, dataRowIndexes, "duplicateRows")) return skippedBy("duplicateRows", "unloaded-rows");
     const run = ctx.gates.begin("duplicateRow");
@@ -772,7 +732,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         lastHighlightedRow: s.lastHighlightedRow === null ? null : follow(s.lastHighlightedRow),
         rowMoveAnnouncement: announcement,
         liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "rowMove", movedCount),
-        ...computeSearchMatches(nextData, s.columns, s.viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+        ...computeSearchMatches(s, { data: nextData }),
         ...editRemap,
       }),
     );
@@ -895,18 +855,21 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         viewStale: s.staleRowIds.size > 0,
         ...stale,
         ...followView(s, viewIndex, s.visibleColumns, nextData, s.getRowId, true),
-        ...computeSearchMatches(nextData, s.columns, viewIndex, s.visibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+        ...computeSearchMatches(s, { data: nextData, viewIndex }),
       }),
     );
     if (marks.touched) requestReshape(ctx, warnDev);
     emitStreamRejections(patches, batch.rejected, options?.source);
     return { applied, skipped: batch.skipped, pending: false };
-};
+  };
 
   const commitChangeCore = (change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void => {
     const s = get();
     if (s.readOnly && change.source !== "stream" && change.source !== "rollback") return;
-    if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) return void (process.env.NODE_ENV !== "production" && warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`));
+    if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) {
+      if (process.env.NODE_ENV !== "production") warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`);
+      return;
+    }
     if (change.ops.length === 0) return;
     const nextData = applyChange(s.data, change, s.getRowId);
     followStaleRows(ctx, change.ops);
@@ -999,75 +962,75 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   };
 
   const commitCellEdit = (value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult, untouched = false): void => {
-      const s = get();
-      const editing = s.editing;
-      if (!editing || s.readOnly || s.serverHeld) return;
-      // Resolve by rowId, so a view rebuild the remap missed discards the draft instead of writing another row.
-      const dataRowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId).get(editing.rowId);
-      const anchorStale =
-        dataRowIndex === undefined || dataIndexAt(s, editing.coord.row) !== dataRowIndex ||
-        s.visibleColumns[editing.coord.col]?.id !== editing.columnId;
-      if (anchorStale) {
-        const onEditCell =
-          s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
-        set({ editing: null, editingError: null, ...(onEditCell ? { activeCell: null } : {}) });
-        return;
-      }
-      const maxRow = Math.max(0, s.viewIndex.length - 1);
-      const maxCol = Math.max(0, s.visibleColumns.length - 1);
-      const nextActiveCell = movement
-        ? {
-            col: clampIndex(editing.coord.col + movement.dx, maxCol),
-            row: clampIndex(editing.coord.row + movement.dy, maxRow),
-          }
-        : editing.coord;
+    const s = get();
+    const editing = s.editing;
+    if (!editing || s.readOnly || s.serverHeld) return;
+    // Resolve by rowId, so a view rebuild the remap missed discards the draft instead of writing another row.
+    const dataRowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId).get(editing.rowId);
+    const anchorStale =
+      dataRowIndex === undefined || dataIndexAt(s, editing.coord.row) !== dataRowIndex ||
+      s.visibleColumns[editing.coord.col]?.id !== editing.columnId;
+    if (anchorStale) {
+      const onEditCell =
+        s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
+      set({ editing: null, editingError: null, ...(onEditCell ? { activeCell: null } : {}) });
+      return;
+    }
+    const maxRow = Math.max(0, s.viewIndex.length - 1);
+    const maxCol = Math.max(0, s.visibleColumns.length - 1);
+    const nextActiveCell = movement
+      ? {
+          col: clampIndex(editing.coord.col + movement.dx, maxCol),
+          row: clampIndex(editing.coord.row + movement.dy, maxRow),
+        }
+      : editing.coord;
 
-      const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(s, editing.coord, value, verdict);
-      if ("pending" in result) {
-        void verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(value, movement, settled));
-        return;
-      }
-      // The user clicked away while validation was pending: commit the value but leave the cursor where it is.
-      const stale =
-        s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col);
-      const restoreSelection = stale ? {} : { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
-      if ("error" in result) {
-        set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" })]);
-        return;
-      }
-      if ("noop" in result) {
-        endEditSession(editing, () =>
-          set({
-            editing: null,
-            editingError: null,
-            ...restoreSelection,
-            // an `validationMode: "warn"` re-commit of the same value still lands its flag
-            ...(result.warnings ? { cellErrors: mergeCellErrors(s.cellErrors, result.warnings) } : {}),
-          }),
-        );
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" })]);
-        return;
-      }
-      ctx.rowIndexCache.rebase(result.data);
-      forgetDeferredRows(ctx);
-      ctx.lastEmittedData = result.data;
-      const cellErrors = applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
-      writeThenEmit(ctx, s, result.data, result.change, () => {
-        endEditSession(editing, () =>
-          set({
-            data: result.data,
-            editing: null,
-            editingError: null,
-            // warn rejections commit AND flag — merged after the auto-clear + validateRow verdict so the freshest signal wins
-            cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
-            ...restoreSelection,
-            ...reconcileAfterWrite(s, result.data, result.change.ops),
-          }),
-        );
-        // Queued inside the write, so a throwing onDataChange cannot drop it.
-        emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "commit" })]);
-      });
+    const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(s, editing.coord, value, verdict);
+    if ("pending" in result) {
+      void verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(value, movement, settled));
+      return;
+    }
+    // The user clicked away while validation was pending: commit the value but leave the cursor where it is.
+    const stale =
+      s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col);
+    const restoreSelection = stale ? {} : { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
+    if ("error" in result) {
+      set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
+      emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
+      return;
+    }
+    if ("noop" in result) {
+      endEditSession(editing, () =>
+        set({
+          editing: null,
+          editingError: null,
+          ...restoreSelection,
+          // an `validationMode: "warn"` re-commit of the same value still lands its flag
+          ...(result.warnings ? { cellErrors: mergeCellErrors(s.cellErrors, result.warnings) } : {}),
+        }),
+      );
+      emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+      return;
+    }
+    ctx.rowIndexCache.rebase(result.data);
+    forgetDeferredRows(ctx);
+    ctx.lastEmittedData = result.data;
+    const cellErrors = applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
+    writeThenEmit(ctx, s, result.data, result.change, () => {
+      endEditSession(editing, () =>
+        set({
+          data: result.data,
+          editing: null,
+          editingError: null,
+          // warn rejections commit AND flag — merged after the auto-clear + validateRow verdict so the freshest signal wins
+          cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
+          ...restoreSelection,
+          ...reconcileAfterWrite(s, result.data, result.change.ops),
+        }),
+      );
+      // Queued inside the write, so a throwing onDataChange cannot drop it.
+      emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+    });
   };
 
   return {
@@ -1216,7 +1179,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         if (process.env.NODE_ENV !== "production" && count > 0) warnGateOnce("insertRows count", `insertRows: count must be an integer (got ${count})`);
         return skippedBy("insertRows", "nothing-to-do");
       }
-      if (inserts.createRun && !inserts.createRun.aborted) ctx.gates.abortRun(inserts.createRun, "superseded");
+      supersede(ctx.gates, inserts.createSlot);
       const anchor = dataIndexAt(s, viewRowIndex);
       if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy("insertRows", "group-row");
       if (anchor !== undefined && touchesUnloadedRow(s, [anchor], "insertRows")) return skippedBy("insertRows", "unloaded-rows");
@@ -1233,7 +1196,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         holdInsertedRows(s, run, viewRowIndex, position, rows);
         return OK;
       }
-      commitInsertedRows(s, viewRowIndex, count, position, dataRowIndex, rows);
+      commitInsertedRows(s, viewRowIndex, position, rows);
       return OK;
     },
     deleteRowsAt(viewRowIndexes) {

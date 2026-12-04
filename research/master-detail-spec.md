@@ -102,7 +102,7 @@ rowTracks(rect: GridRect): { gridRowStart: number; gridRowEnd: number; marginBlo
 ```
 
 Store state: `detailExpanded: ExpandedState` (normalized, keyed by row id). The px of each open detail row lives in a
-per-grid cache (`store/detail-rows.ts`): a map by data index, read on a toggle or new functions, and only for the rows a
+per-grid cache (`store/detail-state.ts`): a map by data index, read on a toggle or new functions, and only for the rows a
 write replaces. The geometry builder in `store/row-heights.ts` reads it, so a toggle rebuilds one prefix (O(n)). The
 internal `_detailAt(viewRow)` returns `{ rowId, open, height }` or null, for the toggle UI.
 

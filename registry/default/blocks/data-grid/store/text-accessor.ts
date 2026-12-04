@@ -21,7 +21,7 @@ function searchTextFor(column: AnyColumnDef, cellTypes: Record<string, CellType>
   if (!toText) return null;
   const options = column.options;
   return (value) => {
-    // a value that does not match the declared type may throw in its toText; search must not crash the view
+    // a value that does not match the declared type can throw in its toText; search must not crash the view
     try {
       return toSafeText(toText(value, options));
     } catch (error) {
@@ -152,7 +152,7 @@ export function textAccessorFor(
       const valueA = rawCellValue(column, rowA);
       const valueB = rawCellValue(column, rowB);
       // A value that does not match the column's declared type (a number in a `text` column, a
-      // string in a `number` one) makes a comparator throw or return NaN. Neither may take the grid
+      // string in a `number` one) makes a comparator throw or return NaN. Neither must take the grid
       // down or make the order non-transitive, so fall back to the text ordering for that pair.
       try {
         const result = compare(valueA, valueB, column.options);

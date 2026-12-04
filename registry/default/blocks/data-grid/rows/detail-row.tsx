@@ -12,7 +12,7 @@ import { isComposingKey } from "../interaction/is-composing-key";
 import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portaled-events";
 import { apiHandleOf } from "../store/api";
 import { getInternalActions } from "../store/internal-actions";
-import { reportDetailHeight, takeDetailFocusRequest } from "../store/detail-rows";
+import { reportDetailHeight, takeDetailFocusRequest } from "../store/detail-state";
 import { viewRowOfDataIndex } from "../store/row-index";
 import { dataIndexAt } from "../store/view-rows";
 import { isExpanded } from "../store/group-state";

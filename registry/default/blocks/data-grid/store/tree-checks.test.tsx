@@ -9,7 +9,7 @@ import { getInternalActions } from "./internal-actions";
 import { rowOperationTargets } from "./row-operation-targets";
 import { getSelectedRowIds } from "./compute";
 import { checkedRowsView } from "./checked-rows";
-import { copyScopeCellIds, resolveCopyScope, serializeCopyScope } from "../clipboard/use-grid-clipboard";
+import { copyScopeCellIds, resolveCopyScope, serializeCopyScope } from "../clipboard/copy-scope";
 import { dispatchGridAction } from "../interaction/dispatch-grid-action";
 import type { InternalSyncProps } from "./types";
 import { rowIdAtViewRow } from "./view-rows";

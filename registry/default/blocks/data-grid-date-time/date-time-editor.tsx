@@ -109,33 +109,27 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
   };
   const [invalid, setInvalid] = useState(false);
   const [open, setOpen] = useState(true);
-  const committed = useCommitGuard();
-  const cancelled = useCommitGuard();
-
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
   // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes.
   const reopenFocus = useRef<boolean | null>(null);
   const refocusFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(refocusFrame.current), []);
-  useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) {
-      committed.reset();
+  const committed = useCommitGuard({
+    rejectionCount,
+    onRejected: () => {
       // a close during the validation hid the popup; the rejected edit stays, so its popup shows again
-      if (!open) {
-        reopenFocus.current = focusIsFree(triggerRef.current);
-        setOpen(true);
-        // a sync rejection lands before the popup unmounts, so its ref does not run again
-        if (reopenFocus.current) {
-          inputRef.current?.focus({ preventScroll: true });
-          // WebKit finishes the focus move of the outside press after this call and lands on the grid.
-          refocusFrame.current = requestAnimationFrame(() => {
-            if (reopenFocus.current && focusIsFree(triggerRef.current)) inputRef.current?.focus({ preventScroll: true });
-          });
-        }
-      }
-    }
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed, open]);
+      if (open) return;
+      reopenFocus.current = focusIsFree(triggerRef.current);
+      setOpen(true);
+      // a sync rejection lands before the popup unmounts, so its ref does not run again
+      if (!reopenFocus.current) return;
+      inputRef.current?.focus({ preventScroll: true });
+      // WebKit finishes the focus move of the outside press after this call and lands on the grid.
+      refocusFrame.current = requestAnimationFrame(() => {
+        if (reopenFocus.current && focusIsFree(triggerRef.current)) inputRef.current?.focus({ preventScroll: true });
+      });
+    },
+  });
+  const cancelled = useCommitGuard();
 
   // The portal commits its content one render after mount; a mount effect would read a null ref.
   const setInputRef = useCallback((el: HTMLInputElement | null) => {

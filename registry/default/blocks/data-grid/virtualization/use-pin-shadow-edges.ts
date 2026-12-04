@@ -57,8 +57,7 @@ export function usePinShadowEdges(
     };
 
     write();
-    // ResizeObserver is absent in jsdom/SSR (matches the same guard in use-row-window.ts) — the
-    // mount-time write() above still runs, just without live re-measurement on resize there.
+    // ResizeObserver is absent in jsdom/SSR; the mount-time write() above still runs there.
     if ((!hasPinnedLeft && !hasPinnedRight) || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(write);
     observer.observe(viewport);

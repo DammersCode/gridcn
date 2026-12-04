@@ -387,7 +387,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       if (state.readOnly) return;
       pendingActiveClickRef.current = null;
       actions.selectCellAt(coord);
-      // this gesture's first click may have already resolved the action via onCellClick.
+      // this gesture's first click can have resolved the action via onCellClick already.
       const alreadyResolved = resolvedByClickRef.current?.col === coord.col && resolvedByClickRef.current?.row === coord.row;
       resolvedByClickRef.current = null;
       if (alreadyResolved) return;

@@ -12,16 +12,9 @@ const OPEN_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "ArrowDown", "Arro
 /** Opens on mount; picking an option commits immediately (no separate confirm step). */
 export default function SelectEditor({ value, choices, onChange, commit, cancel, column, pending, rejectionCount }: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]> & { choices: ReturnType<typeof resolveSelectChoices> }) {
   const [open, setOpen] = useState(true);
-  const committed = useCommitGuard();
+  const committed = useCommitGuard({ rejectionCount });
   const cancelled = useCommitGuard();
   const triggerRef = useRef<HTMLButtonElement>(null);
-
-  // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
-  useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
 
   // A pick closes the list and the grid focuses the cell, so while the edit waits on a validation or holds a rejected pick, this editor reads the cell's keys.
   useEffect(() => {

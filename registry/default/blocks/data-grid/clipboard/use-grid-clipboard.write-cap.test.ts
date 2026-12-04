@@ -3,7 +3,8 @@ import type { ColumnDef } from "../types";
 import { createDataGridStore } from "../store/create-store";
 import type { InternalSyncProps } from "../store/types";
 import { parseClipboard } from "./parse-clipboard";
-import { copyCells, pasteText, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
+import { copyCells, pasteText } from "./use-grid-clipboard";
+import { resolveCopyScope, serializeCopyScope } from "./copy-scope";
 
 type Row = { id: string; v: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "v", header: "V", accessorKey: "v" }];

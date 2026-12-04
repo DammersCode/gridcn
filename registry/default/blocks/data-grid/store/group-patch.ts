@@ -69,7 +69,7 @@ export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly un
   const layout = s.groupLayout;
   const pivot = layout?.pivot;
   const tree = layout?.tree as GroupTree | undefined;
-  // A pending rebuild may move rows that the buckets still hold.
+  // A pending rebuild can move rows that the buckets still hold.
   if (!layout || !pivot || !tree || nextData.length <= s.data.length || s.viewStale || (s.dataWrite.deferredRows?.size ?? 0) > 0) return null;
   for (let row = 0; row < s.data.length; row++) if (nextData[row] !== s.data[row]) return null;
   const accessor = textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite);

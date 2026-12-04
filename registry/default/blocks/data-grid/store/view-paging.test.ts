@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GroupNode } from "../group-types";
 import { windowView } from "./compute";
 import { matchingRowTotal } from "./matching-total";
-import { groupedPageSpan, pageOfFullRow, pageUnitsOf } from "./group-pages";
+import { groupedPageSpan, pageOfFullRow, pageUnitsOf } from "./view-paging";
 import { registerGroupLayout } from "./view-rows";
 
 const node = (id: string, depth: number): GroupNode => ({ id, depth, columnId: "c", key: id, label: id, count: 0, childCount: 0, aggregates: {} });

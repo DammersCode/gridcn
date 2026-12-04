@@ -50,7 +50,7 @@ async function pointerDrag(from: HTMLElement, toX: number, toY: number, opts?: {
 
 /** Dispatches a native `copy` on the grid root and returns the TSV text — used to observe the
  * column-selection channel, which (like row selection) has no dedicated overlay of its own; it
- * only shows up through the clipboard scope (see use-grid-clipboard.ts's resolveCopyScope). */
+ * only shows up through the clipboard scope (see clipboard/copy-scope.ts's resolveCopyScope). */
 async function copyText(): Promise<string> {
   const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
   const dataTransfer = new DataTransfer();
@@ -329,7 +329,7 @@ describe("column reorder", () => {
     await userEvent.click(nameHeader);
 
     // column-select gesture applied: the whole "name" column is the clipboard copy scope
-    // (selection.columns has no overlay of its own — see use-grid-clipboard.ts's resolveCopyScope).
+    // (selection.columns has no overlay of its own — see clipboard/copy-scope.ts's resolveCopyScope).
     const text = await copyText();
     expect(text.split("\n")[0]).toBe("Person 0");
     expect(text.split("\n")).toHaveLength(20);

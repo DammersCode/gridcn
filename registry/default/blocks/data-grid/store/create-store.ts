@@ -87,15 +87,17 @@ import { apiHandleOf } from "./api";
 import { isThenable, warnAsyncSlots } from "./async-gate";
 import { createRowValidation } from "./row-validation";
 import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, withCheckboxLabels, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
-import { createGateTracker, EMPTY_GATES_PENDING, type GateRun } from "./gate-signal";
+import { createGateTracker, EMPTY_GATES_PENDING, holdInSlot, supersede, type GateRun, type GateSlot } from "./gate-signal";
 import { callIsolated, EMPTY_SAVE_STATUS, reportCallbackError } from "./write-ack";
 import {
   createDataWriteActions,
   createDataWriteContext,
+  editEndOf,
   emitAfterWrites,
   emitFromListener,
   resetDeferredRows,
   resolveRefOrWarn,
+  viewIndexOf,
 } from "./data-write";
 import { NO_STALE_ROWS, clearStaleRows } from "./server-stale";
 import { registerInternalActions } from "./internal-actions";
@@ -144,31 +146,24 @@ const sizedColumnOf = (s: Pick<DataGridStoreState, "columns" | "pivot">, id: str
 
 const UNKNOWN_COLUMN_MESSAGE = "a sort or filter names an unknown column (its id is not in `columns`), so the grid ignores it";
 
-/**
- * Creates one grid's vanilla store instance. Module-private: never export this
- * factory's result or a bound hook from this module — only the hooks below.
- */
+/** Creates one grid's vanilla store instance. */
 export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGridStoreState> {
   const warnStoreOnce = createWarnOnce();
   if (process.env.NODE_ENV !== "production") warnAsyncSlots(rawInit, warnStoreOnce);
   const init = withoutMissingFeatures({ ...rawInit, getRowId: holeSafeRowId(rawInit.getRowId) }, rawInit, warnStoreOnce);
   const initLocale = init.locale ?? DEFAULT_LOCALE;
   const rowHeights = createRowHeights(init, warnStoreOnce);
-  // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup (cell.tsx/store's column-op helpers).
+  // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup.
   const mergeLabels = memoizedMergeLabels();
   const initLabels = mergeLabels(init.labels, initLocale);
   const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes as unknown as ProvidedCellTypes), initLabels);
   const initColumns = withGridLocale(init.columns, initLocale, initCellTypes, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
-  const warnedGroupIssues = new Set<string>();
+  const warnGroupIssueOnce = createWarnOnce();
   const warnGroupIssues = (model: ColumnGroupModel | null): void => {
     if (!model || process.env.NODE_ENV === "production") return;
-    for (const issue of model.issues) {
-      if (warnedGroupIssues.has(issue)) continue;
-      warnedGroupIssues.add(issue);
-      warnDev(issue);
-    }
+    for (const issue of model.issues) warnGroupIssueOnce(issue, issue);
   };
   warnGroupIssues(memory.groupModel);
   const applyDefaultColumnLayout = (columns: readonly AnyColumnDef[], hidden: string[], layout: Partial<ColumnLayout> | undefined) =>
@@ -222,7 +217,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       ...derived,
       activeCell,
       selection,
-      ...(next.searchText.trim() === "" ? {} : computeSearchMatches(next.data, next.columns, next.viewIndex, visibleColumns, next.searchText, next.cellTypes, next.searchOptions, next.locale, next.getRowId, next.dataWrite)),
+      ...(next.searchText.trim() === "" ? {} : computeSearchMatches(next, { visibleColumns })),
     };
   };
   const normalizeColumnLayout = (columns: readonly AnyColumnDef[], parts: ColumnLayoutParts, hidden: string[]) => normalizeColumnLayoutBase(columns, parts, hidden, memory.groupModel, warnStoreOnce);
@@ -315,12 +310,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     warnedSeedChange: false,
   } satisfies Partial<SyncMemory>);
   // Plugin-conflict dev warnings, once per key per store (resolution re-runs on list changes; a static conflict must not re-warn).
-  const pluginWarnedKeys = new Set<string>();
-  const pluginWarnOnce = (key: string, message: string): void => {
-    if (pluginWarnedKeys.has(key)) return;
-    pluginWarnedKeys.add(key);
-    warnDev(message);
-  };
+  const pluginWarnOnce = createWarnOnce();
   let warnedHiddenCheckedIgnored = false;
   const warnHiddenCheckedIgnored = (reason: string): void => {
     if (warnedHiddenCheckedIgnored) return;
@@ -339,7 +329,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   let flashSweepDue = Infinity;
   const flashReplayKeys = new Set<string>();
   let flashReplayFrame: number | undefined;
-  // The data-write cluster's streaming bookkeeping (see data-write.ts) — the write actions and _syncProps share it by reference.
+  // The streaming bookkeeping of the write actions; _syncProps shares it by reference.
   const gates = createGateTracker({
     timeoutMs: (name) => {
       const wanted = store.getState().gateTimeoutMs;
@@ -356,23 +346,26 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const dataWrite = createDataWriteContext(rowIndexCache, gates);
   const streamQueue = createStreamQueue((patches, options) => void store.getState().actions.updateCells(patches, options));
 
-  const rebuildPageView = (s2: DataGridStoreState, page: number, pageSize: number | null): Partial<DataGridStoreState> => {
-    const window = pageSize === null ? null : { page, pageSize };
-    const viewIndex = s2.viewStale
-      ? computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, s2.filterState, s2.filterJoin), s2.viewIndex, s2.cellTypes, window, s2.sortLocale, groupingOf(s2), s2.dataWrite)
-      : windowView(fullViewOf(s2.viewIndex), window, s2.viewIndex);
-    // Only a full rebuild re-places the deferred rows; a re-window leaves them to the pending frame or reconcileView.
-    if (s2.viewStale) resetDeferredRows(dataWrite);
-    return {
-      page,
-      pageSize,
-      viewIndex,
-      ...clearStaleRows(dataWrite),
-      ...followView(s2, viewIndex, s2.visibleColumns),
-      ...(page !== s2.page || pageSize !== s2.pageSize ? { activeCell: null } : {}),
-      ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-    };
+  /** The fields that follow a new `viewIndex`: the stale rows it clears, the selection that follows it from `followFrom`, and the search matches. */
+  const viewWith = (s2: DataGridStoreState, viewIndex: number[], followFrom = s2): Partial<DataGridStoreState> => ({
+    viewIndex,
+    ...clearStaleRows(dataWrite),
+    ...followView(followFrom, viewIndex, s2.visibleColumns),
+    ...computeSearchMatches(s2, { viewIndex }),
+  });
+  /** The full view rebuild for a new sort, filter, join, or page in `next`. */
+  const rebuildSpecView = (s2: DataGridStoreState, next: Partial<Pick<DataGridStoreState, "sortState" | "filterState" | "filterJoin" | "page" | "pageSize">>, followFrom = s2): Partial<DataGridStoreState> => {
+    const viewIndex = viewIndexOf({ ...s2, ...next });
+    resetDeferredRows(dataWrite);
+    return viewWith(s2, viewIndex, followFrom);
   };
+  const rebuildPageView = (s2: DataGridStoreState, page: number, pageSize: number | null): Partial<DataGridStoreState> => ({
+    page,
+    pageSize,
+    // Only a full rebuild re-places the deferred rows; a re-window leaves them to the pending frame or reconcileView.
+    ...(s2.viewStale ? rebuildSpecView(s2, { page, pageSize }) : viewWith(s2, windowView(fullViewOf(s2.viewIndex), viewWindowOf({ page, pageSize }), s2.viewIndex))),
+    ...(page !== s2.page || pageSize !== s2.pageSize ? { activeCell: null } : {}),
+  });
 
   const rowGestureAt = (
     s: DataGridStoreState,
@@ -397,7 +390,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const { remapEditing, carryRows, followView } = createViewFollow(rowIndexCache, warnHiddenCheckedIgnored);
   const warnGateOnce = createWarnOnce();
   const rowValidation = createRowValidation({ getStore: () => store, rowIndexCache, gates, reportScope: warnGateOnce });
-  let editStartRun: GateRun | null = null;
+  const editStart: GateSlot = { run: null };
   const cursorLeft = (now: DataGridStoreState, ref: CellRef, askedActive: ViewCoord | null): boolean => {
     if (now.readOnly || now.serverHeld) return true;
     const active = now.activeCell;
@@ -418,7 +411,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const askEditStart = (s: DataGridStoreState, coord: ViewCoord, rowId: string, columnId: string, activation: boolean, proceed: (now: DataGridStoreState, coord: ViewCoord) => void): void => {
     const gate = s.onBeforeEditStart;
     if (gate) {
-      if (editStartRun && !editStartRun.aborted) gates.abortRun(editStartRun, "superseded");
+      supersede(gates, editStart);
       const ref = { rowId, columnId };
       const run = gates.begin("onBeforeEditStart", (now) => cursorLeft(now, ref, s.activeCell));
       let verdict: ReturnType<typeof gate>;
@@ -431,7 +424,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       }
       if (verdict === false) return;
       if (isThenable<boolean | void>(verdict)) {
-        editStartRun = run;
         holdEditStart(s, run, ref, activation, proceed, verdict);
         return;
       }
@@ -439,13 +431,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     proceed(s, coord);
   };
   const holdEditStart = (s: DataGridStoreState, run: GateRun, ref: CellRef, activation: boolean, proceed: (now: DataGridStoreState, coord: ViewCoord) => void, verdict: PromiseLike<boolean | void>): void => {
-    gates.hold(run);
+    const finish = holdInSlot(gates, editStart, run);
     const askedActive = s.activeCell;
-    const finish = (): boolean => {
-      gates.settle(run);
-      if (editStartRun === run) editStartRun = null;
-      return !run.aborted;
-    };
     verdict.then(
       (allowed) => {
         if (!finish() || allowed === false) return;
@@ -480,9 +467,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   memory.lastKnownSelection = EMPTY_SELECTION_STATE;
   memory.selectionEchoQueue = [];
   memory.selectionPress = null;
-  // The resolver's once-per-grid dev-warn flag (the resolveRefOrWarn convention).
+  // The resolver's once-per-grid dev-warn flag.
   const warnedControlledSelection: ResolveWarnFlag = { value: false };
-  // Partial-typed: the echo check is an identity match, and a consumer may feed back either a
+  // Partial-typed: the echo check is an identity match, and a consumer feeds back either a
   // fired snapshot (full) or its own partial value.
   memory.layoutEchoQueue = []; memory.layoutControlled = isColumnLayoutObject(init.columnLayout);
   // Derivation is cached per channel identity: a range-drag step re-derives the three corner
@@ -518,7 +505,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const store = createStore<DataGridStoreState>((rawSet, get, api) => {
     const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, withClientPivot(s, keepTreeChecks(s, withGroupLayout(s, patch)))));
     /**
-     * Derives the public SelectionState with per-channel caches (decision 4): a range-drag step
+     * Derives the public SelectionState with per-channel caches: a range-drag step
      * re-derives the three corner refs only, and the rowIds/columnIds arrays keep their identity
      * while their channels keep theirs.
      */
@@ -591,7 +578,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
               // A columns-moving commit re-runs the cursor/selection remap and the search-match
               // row map.
               ...followView(s, s.viewIndex, nextVisibleColumns),
-              ...computeSearchMatches(s.data, normalized.columns, s.viewIndex, nextVisibleColumns, s.searchText, s.cellTypes, s.searchOptions, s.locale, s.getRowId, s.dataWrite),
+              ...computeSearchMatches(s, { columns: normalized.columns, visibleColumns: nextVisibleColumns }),
             }
           : {}),
       });
@@ -606,17 +593,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       if (!s.viewStale && sortSpecKey(sorts) === sortSpecKey(s.sortState)) return;
       // Controlled: _syncProps writes the consumer's next `sortState` prop.
       if (!s.sortControlled) {
-        set((s2) => {
-          const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, sorts), viewFilters(s2.filterMode, s2.filterState, s2.filterJoin), s2.viewIndex, s2.cellTypes, viewWindowOf(s2), s2.sortLocale, groupingOf(s2), s2.dataWrite);
-          resetDeferredRows(dataWrite);
-          return {
-            sortState: sorts,
-            viewIndex,
-            ...clearStaleRows(dataWrite),
-            ...followView(s2, viewIndex, s2.visibleColumns),
-            ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-          };
-        });
+        set((s2) => ({ sortState: sorts, ...rebuildSpecView(s2, { sortState: sorts }) }));
       }
       emitAfterWrites(dataWrite, ["onSortChange", () => s.onSortChange?.(sorts)]);
     };
@@ -727,7 +704,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.editing) return;
         const editing = s.editing;
         set({ editingError: message, editingRejectionCount: s.editingRejectionCount + 1 });
-        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "rejected" })]);
+        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
       },
       _pruneFlashingCells(keptViewRows) {
         const s = get();
@@ -749,7 +726,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       _cancelSelection() {
         const s = get();
-        if (editStartRun) gates.abortRun(editStartRun, "cancelled");
+        if (editStart.run) gates.abortRun(editStart.run, "cancelled");
         gates.abort(["processPaste", "validate"], "cancelled");
         if (isSelectionEmpty(s.selection) && s.hiddenCheckedRowIds.size === 0 && !s.allMatching && !s.treeChecks) return;
         set({
@@ -830,13 +807,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           const ended = prev.editing;
           const onEditEnd = state.onEditEnd;
           if (ended === null || state.editing !== null || ended === selfReportedSession || !onEditEnd) return;
-          emitFromListener("onEditEnd", () => onEditEnd({ rowId: ended.rowId, columnId: ended.columnId, viewRowIndex: ended.coord.row, viewColumnIndex: ended.coord.col, result: "cancel" }));
+          emitFromListener("onEditEnd", () => onEditEnd(editEndOf(ended, "cancel")));
         });
       },
       _subscribeSelection() {
         return api.subscribe((state, prev) => {
           if (state.selection === prev.selection && state.treeChecks === prev.treeChecks) return;
-          // Decision 3: derive only when someone reads the value - a callback or the controlled
+          // Derive only when someone reads the value: a callback or the controlled
           // prop (which keeps lastKnownSelection fresh for the _syncProps structural compare).
           if (!state.onSelectionChange && !memory.selectionControlled) return;
           const derived = deriveCurrentSelection(state);
@@ -848,12 +825,11 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           }
           // Updated BEFORE the callback so a gesture fired from inside onSelectionChange compares
           // against the value it just read, and an applied controlled value re-derives equal and
-          // stays silent (decisions 3 and 4).
+          // stays silent.
           memory.lastKnownSelection = derived;
           const onSelectionChange = state.onSelectionChange;
           if (!onSelectionChange) return;
-          memory.selectionEchoQueue.push(derived);
-          if (memory.selectionEchoQueue.length > 128) memory.selectionEchoQueue.shift();
+          rememberEmitted(memory.selectionEchoQueue, derived, 128);
           // The press's own change is settled unless the pointer moves on; only the later steps report "drag".
           const press = memory.selectionPress;
           const phase = press?.pressed ? "drag" : "end";
@@ -910,7 +886,6 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     ...init,
     ...resolveSelectionConfig(init),
     maxWriteCells: resolveMaxWriteCells(init.maxWriteCells),
-    // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup (cell.tsx/store's column-op helpers).
     cellTypes: initCellTypes,
     columns: effectiveLayout.columns,
     data: initData,
@@ -967,7 +942,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     onPageChange: init.onPageChange,
     onPageSizeChange: init.onPageSizeChange,
     searchControlled: init.searchText !== undefined,
-    ...computeSearchMatches(initData, effectiveLayout.columns, initViewIndex, visibleColumns, initSearchText, initCellTypes, initSearchOptions, initLocale, init.getRowId, dataWrite),
+    ...computeSearchMatches({ data: initData, columns: effectiveLayout.columns, viewIndex: initViewIndex, visibleColumns, searchText: initSearchText, cellTypes: initCellTypes, searchOptions: initSearchOptions, locale: initLocale, getRowId: init.getRowId, dataWrite }),
     viewIndex: initViewIndex,
     ...rowHeights.initialState({ viewIndex: initViewIndex, data: initData, getRowId: init.getRowId, dataWrite }),
     rowIdentityVersion: 0,
@@ -1070,7 +1045,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const written = unchanged && next.columns.equals(selection.columns) && next.current === selection.current ? selection : { ...next, rows };
         // A plain number click checks only this row, so it cannot leave every unloaded row selected.
         const endsAllMatching = s.allMatching && !additive && !extendFromLast;
-        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined); if (tree === null) return;
+        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
+        if (tree === null) return;
         set({
           ...tree,
           selection: tree ? { ...written, rows: tree.selection.rows } : written,
@@ -1149,7 +1125,11 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           return;
         }
         const resolved = resolveSelectionState(s, rowIndexCache, next, warnedControlledSelection);
-        const tree = treeChecksOf(s)?.fromIds({ ...s, selection: resolved.grid }, new Set(next.rowIds ?? [])); if (tree !== undefined) return void (tree && set({ ...tree, ...(resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : {}) }));
+        const tree = treeChecksOf(s)?.fromIds({ ...s, selection: resolved.grid }, new Set(next.rowIds ?? []));
+        if (tree !== undefined) {
+          if (tree) set({ ...tree, ...(resolved.activeCell !== undefined ? { activeCell: resolved.activeCell } : {}) });
+          return;
+        }
         if (resolved.grid === s.selection) return;
         set({
           selection: resolved.grid,
@@ -1301,16 +1281,12 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.filterControlled) {
           set((s2) => {
             const page = resetPage && !s2.pageControlled ? 1 : s2.page;
-            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, withIds), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf({ ...s2, filterState: withIds }), s2.dataWrite);
-            resetDeferredRows(dataWrite);
+            const changed = filterSpecKey(withIds) !== filterSpecKey(s2.filterState);
             return {
               page,
               filterState: withIds,
-              viewIndex,
-              ...clearStaleRows(dataWrite),
-              ...followView(filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? freezeForSpec(s2) : s2, viewIndex, s2.visibleColumns),
-              ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-              ...(s2.allMatching && filterSpecKey(withIds) !== filterSpecKey(s2.filterState) ? endAllMatching(s2.selection) : {}),
+              ...rebuildSpecView(s2, { page, filterState: withIds }, changed ? freezeForSpec(s2) : s2),
+              ...(s2.allMatching && changed ? endAllMatching(s2.selection) : {}),
             };
           });
         }
@@ -1324,17 +1300,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.filterJoinControlled) {
           set((s2) => {
             const page = resetPage && !s2.pageControlled ? 1 : s2.page;
-            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, s2.filterState, next), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf(s2), s2.dataWrite);
-            resetDeferredRows(dataWrite);
-            return {
-              page,
-              filterJoin: next,
-              viewIndex,
-              ...clearStaleRows(dataWrite),
-              ...followView(freezeForSpec(s2), viewIndex, s2.visibleColumns),
-              ...computeSearchMatches(s2.data, s2.columns, viewIndex, s2.visibleColumns, s2.searchText, s2.cellTypes, s2.searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
-              ...(s2.allMatching ? endAllMatching(s2.selection) : {}),
-            };
+            return { page, filterJoin: next, ...rebuildSpecView(s2, { page, filterJoin: next }, freezeForSpec(s2)), ...(s2.allMatching ? endAllMatching(s2.selection) : {}) };
           });
         }
         emitAfterWrites(dataWrite, ["onFilterJoinChange", () => s.onFilterJoinChange?.(next)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
@@ -1350,7 +1316,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             searchText: nextText,
             searchOptions,
             ...(nextText !== s2.searchText && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
-            ...computeSearchMatches(s2.data, s2.columns, s2.viewIndex, s2.visibleColumns, nextText, s2.cellTypes, searchOptions, s2.locale, s2.getRowId, s2.dataWrite),
+            ...computeSearchMatches(s2, { searchText: nextText, searchOptions }),
             ...(s2.allMatching && nextText !== s2.searchText ? endAllMatching(s2.selection) : {}),
             ...(nextText !== s2.searchText && freezeForSpec(s2) !== s2 ? { treeChecks: freezeForSpec(s2).treeChecks } : {}),
           }));
@@ -1370,16 +1336,16 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       cancelEditing() {
         const s = get();
-        if (editStartRun) gates.abortRun(editStartRun, "cancelled");
+        if (editStart.run) gates.abortRun(editStart.run, "cancelled");
         if (!s.editing) {
           set({ editingError: null });
           return;
         }
         const editing = s.editing;
         endEditSession(editing, () => set({ editing: null, editingError: null }));
-        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result: "cancel" })]);
+        emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
       },
-      // The data-write cluster (see data-write.ts): the edit commits, the bulk writers, and the row operations.
+      // The edit commits, the bulk writers, and the row operations.
       ...publicWriteActions,
       setCellErrors(errors) {
         if (errors.length === 0) return;

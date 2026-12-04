@@ -4,7 +4,7 @@ import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { emptySelection } from "../selection";
 import { CompactSelection } from "../selection/compact-selection";
-import { resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
+import { resolveCopyScope, serializeCopyScope } from "./copy-scope";
 import type { DataGridStoreState } from "../store";
 
 type Row = { id: string; name: string; qty: number };

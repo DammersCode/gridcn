@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nestedPivotStore, threeLevelLayout, twoLevelLayout } from "../test/nested-pivot.test-helper";
 import { serializeCells } from "./serialize-cells";
-import { copyScopeCellIds, serializeCopyScope } from "./use-grid-clipboard";
+import { copyScopeCellIds, serializeCopyScope } from "./copy-scope";
 
 describe("copy of nested pivot rows", () => {
   it("writes the label of every depth in the first column and the pivot cells beside it", () => {

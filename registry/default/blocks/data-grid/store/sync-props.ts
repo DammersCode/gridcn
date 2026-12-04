@@ -235,7 +235,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         }
       }
       // An entry-equal `plugins` re-render (an inline array with stable members) keeps
-      // `s.plugins`, `s.commands`, and `s.keymap`'s references (spec decision 7); only a real
+      // `s.plugins`, `s.commands`, and `s.keymap`'s references; only a real
       // change re-resolves and re-merges (the keymap then re-runs the dev-only binding validation).
       const pluginsChanged = !pluginsListEqual(props.plugins, memory.lastPluginsProp);
       const keymapChanged = !keymapContentEqual(props.keymap, memory.lastKeymapProp);
@@ -370,7 +370,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         memory.lastPropsCellTypes = propsCellTypes;
         // A defined controlled prop is the source of truth; otherwise the store keeps its own state.
         const nextSortState = props.sortState === undefined || sortSpecKey(props.sortState) === sortSpecKey(s.sortState) ? s.sortState : props.sortState;
-        // A controlled filterState may omit filterId; the same prop reference reuses s.filterState.
+        // A controlled filterState can omit filterId; the same prop reference reuses s.filterState.
         const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
         memory.lastPropsFilterState = props.filterState;
         const nextFilterState =
@@ -412,7 +412,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
               : "getRowId returns other ids but the grid keeps its seeded rows; remount the grid with a new `key` to apply a new getRowId",
           );
         }
-        // A foreign array may move or drop rows, so prune errors and rebuild the id map; our own echo keeps both.
+        // A foreign array can move or drop rows, so prune errors and rebuild the id map; our own echo keeps both.
         const nextCellErrors = foreignData ? pruneCellErrors(s.cellErrors, nextData, props.getRowId) : s.cellErrors;
         if (foreignData) {
           rowIndexCache.invalidate();
@@ -497,7 +497,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
             : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, expandedRule: s.expandedRule, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState, tree: s.tree }), s.dataWrite);
         const nextPivot = unchanged ? s.pivot : pivotOf(heldSetOf({ groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, groupLayout: groupLayoutOfView(nextViewIndex) }), nextColumns, s.labels);
         const nextVisibleColumns = unchanged ? s.visibleColumns : computeVisibleColumns(nextColumns, s.columnOrder, nextHiddenColumns, nextPivot, nextGroup.groupBy);
-        // Controlled columnLayout (decision 8): the same echo/structural-equal rule as selection,
+        // Controlled columnLayout: the same echo/structural-equal rule as selection,
         // merged over the incoming column state; a new `columns` array re-applies the controlled
         // parts over the new defs (normalize re-seeds def-hidden and ignores pins on `pinnable: false` columns).
         memory.layoutControlled = isColumnLayoutObject(props.columnLayout);
@@ -506,7 +506,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         if (isColumnLayoutObject(props.columnLayout)) {
           const echoIndex = memory.layoutEchoQueue.indexOf(props.columnLayout);
           if (echoIndex !== -1) {
-            // The echo and every older entry leave the queue (decision 4); newer entries stay.
+            // The echo and every older entry leave the queue; newer entries stay.
             memory.layoutEchoQueue.splice(0, echoIndex + 1);
           } else {
             const pins = pinsOf(nextColumns);
@@ -548,7 +548,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         if (props.selection !== undefined) {
           const echoIndex = memory.selectionEchoQueue.indexOf(props.selection);
           if (echoIndex !== -1) {
-            // The echo and every older entry leave the queue (decision 4); newer entries stay.
+            // The echo and every older entry leave the queue; newer entries stay.
             memory.selectionEchoQueue.splice(0, echoIndex + 1);
             memory.lastKnownSelection = props.selection;
           } else if (selectionStatesEqual(props.selection, memory.lastKnownSelection)) {
@@ -588,7 +588,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const clientViewActive = viewSorts(nextSortMode, nextSortState).length > 0 || viewFilters(nextFilterMode, nextFilterState, nextFilterJoin).length > 0;
         // An echo-only sync (every recompute input unchanged, selection/layout no-ops, flags
         // stable) returns the same state so zustand skips every listener: the controlled loop
-        // pays zero store work per drag step (decision 4).
+        // pays zero store work per drag step.
         const flagsChanged =
           s.sortControlled !== (props.sortState !== undefined) ||
           s.sortMode !== nextSortMode ||
@@ -680,7 +680,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           // A layout-only apply moves visible columns, so the search-match row map re-runs with it.
           ...(unchanged && layoutApply === null
             ? { searchMatches: s.searchMatches, searchMatchSet: s.searchMatchSet, searchMatchRows: s.searchMatchRows, searchMatchesCapped: s.searchMatchesCapped }
-            : computeSearchMatches(nextData, finalColumns, nextViewIndex, finalVisibleColumns, nextSearchText, nextCellTypes, s.searchOptions, nextLocale, nextGetRowId, s.dataWrite)),
+            : computeSearchMatches(s, { data: nextData, columns: finalColumns, viewIndex: nextViewIndex, visibleColumns: finalVisibleColumns, searchText: nextSearchText, cellTypes: nextCellTypes, locale: nextLocale, getRowId: nextGetRowId })),
           ...(s.allMatching && specChanged
             ? endAllMatching(followed.selection ?? s.selection)
             : {}),

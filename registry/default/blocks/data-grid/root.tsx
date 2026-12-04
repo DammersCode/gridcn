@@ -366,9 +366,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const rootStyle: CSSProperties = {
     ...(unbounded && { maxHeight: "var(--data-grid-fallback-height, 100dvh)" }),
     contain: "content",
-    // Explicit, not incidental: contain's paint containment happens to create a stacking
-    // context, but the guarantee the grid RELIES on is isolation — no internal GRID_LAYER
-    // value may ever compete with the page's own stacking order (shadcn dialogs sit at z-50).
+    // Explicit, not incidental: paint containment also creates a stacking context, but the grid
+    // relies on isolation, so no GRID_LAYER value competes with the page's (shadcn dialogs sit at z-50).
     isolation: "isolate",
   };
 
@@ -514,7 +513,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         }}
         onFocus={(event) => {
           // Only a Tab onto the root seeds the first cell: a header or marker click keeps its selection, and a cell's bubbled focus never re-seeds.
-          // The store holds the cursor, not the render: an api call may set it in the same tick.
+          // The store holds the cursor, not the render: an api call can set it in the same tick.
           if (event.target === event.currentTarget && !pointerInteractionRef.current && storeApi.getState().activeCell === null && rowCount > 0) {
             actions.selectCellAt({ col: 0, row: 0 });
           }

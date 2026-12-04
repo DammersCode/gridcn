@@ -402,17 +402,15 @@ export function useDataGridRow<TData = unknown>(viewRowIndex: number): TData | u
 
 /** Stable `getRowId` result for the row at a given view row index — a hole in `data` resolves to the index-derived placeholder id. Used as the React key so rows survive sort/filter/insert/delete. */
 export function useDataGridRowId(viewRowIndex: number): string | undefined {
-  return useDataGridStore((s) => {
-    const dataRowIndex = dataIndexAt(s, viewRowIndex);
-    if (dataRowIndex === undefined) return groupIdAt(s, viewRowIndex);
-    const row = s.data[dataRowIndex];
-    return row === undefined ? holeRowId(dataRowIndex) : s.getRowId(row, dataRowIndex);
-  });
+  return useDataGridStore((s) => rowIdOrHoleAt(s, viewRowIndex));
 }
 
-/** The group id of the group row at `viewRow`; `undefined` for a missing row. */
-function groupIdAt(s: DataGridStoreState, viewRow: number): string | undefined {
-  return recordKeyAt(s.viewIndex, viewRow) as string | undefined;
+/** The row id at `viewRow`: the group id for a group row, the placeholder id for a hole, `undefined` for a missing row. */
+function rowIdOrHoleAt(s: DataGridStoreState, viewRow: number): string | undefined {
+  const dataRowIndex = dataIndexAt(s, viewRow);
+  if (dataRowIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined;
+  const row = s.data[dataRowIndex];
+  return row === undefined ? holeRowId(dataRowIndex) : s.getRowId(row, dataRowIndex);
 }
 
 /** The group row at a view row index with its level, position, and open state; `null` for any other row. Re-renders only when that group row changes. */
@@ -422,16 +420,7 @@ export function useDataGridGroupRow(viewRowIndex: number): GroupRowMeta | null {
 
 /** `getRowId` results for a set of view row indices, in the same order — one subscription, safe under a changing window size. */
 export function useDataGridRowIds(viewRowIndices: readonly number[]): (string | undefined)[] {
-  return useDataGridStore(
-    useShallow((s) =>
-      viewRowIndices.map((viewRowIndex) => {
-        const dataRowIndex = dataIndexAt(s, viewRowIndex);
-        if (dataRowIndex === undefined) return groupIdAt(s, viewRowIndex);
-        const row = s.data[dataRowIndex];
-        return row === undefined ? holeRowId(dataRowIndex) : s.getRowId(row, dataRowIndex);
-      }),
-    ),
-  );
+  return useDataGridStore(useShallow((s) => viewRowIndices.map((viewRowIndex) => rowIdOrHoleAt(s, viewRowIndex))));
 }
 
 type RowIdToViewRowEntry = { version: number; getRowId: DataGridStoreState["getRowId"]; map: ReadonlyMap<string, number> };

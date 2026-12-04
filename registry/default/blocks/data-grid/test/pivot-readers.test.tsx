@@ -3,7 +3,7 @@ import { buildCsv, buildExportHeaders, buildExportRows, buildXlsx } from "@/regi
 import { listZip } from "@/registry/default/blocks/data-grid-io/xlsx-fixtures.test-helper";
 import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
 import { serializeCells } from "../clipboard/serialize-cells";
-import { copyScopeCellIds, serializeCopyScope } from "../clipboard/use-grid-clipboard";
+import { copyScopeCellIds, serializeCopyScope } from "../clipboard/copy-scope";
 import type { GroupKey, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout } from "../group-types";
 import type { ServerAggregate } from "../server-spec";
 import { computeSearchMatches } from "../store/compute";
@@ -180,7 +180,7 @@ describe("find and replace", () => {
     let found: ReturnType<typeof computeSearchMatches> | undefined;
     for (let i = 0; i < 5; i++) {
       let start = performance.now();
-      found = computeSearchMatches(s.data, s.columns, s.viewIndex, s.visibleColumns, "987,654.25", s.cellTypes, s.searchOptions, s.locale, s.getRowId);
+      found = computeSearchMatches(s, { searchText: "987,654.25" });
       scanMs = Math.min(scanMs, performance.now() - start);
       start = performance.now();
       for (let n = 0; n < REFERENCE_CELLS; n++) format.format(n * 1.25);

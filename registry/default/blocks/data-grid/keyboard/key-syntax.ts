@@ -34,9 +34,6 @@ export type PunctuationKey =
 
 export type KeyPart = LetterKey | NumberKey | FunctionKey | NavigationKey | EditingKey | PunctuationKey | " ";
 
-/** Modifier tokens of a binding string. `mod` is the platform primary (Cmd on macOS, Ctrl elsewhere); `ctrl` is the literal physical Ctrl key. */
-export type ModifierToken = "mod" | "ctrl" | "shift" | "alt";
-
 /** Canonical modifier prefixes (see the union's order); `mod` + `ctrl` is excluded because the matcher's `ctrl` path ignores `mod`. */
 export type ModifierPrefix =
   | "mod" | "ctrl" | "shift" | "alt"

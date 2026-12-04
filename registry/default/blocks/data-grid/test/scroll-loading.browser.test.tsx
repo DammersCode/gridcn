@@ -15,7 +15,7 @@ type Row = { id: string; name: string };
  * A sparse rows array with holes at every index not in `loadedIndices` — mirrors a lazy-loading
  * add-on's partial `data`. Cast to `Row[]` at the boundary: `DataGridProps.data` is typed
  * `readonly TData[]` (a real lazy-loading add-on's array is genuinely sparse at runtime while
- * still claiming `TData[]` for its loaded elements), matching how `store.tsx` itself treats
+ * still claiming `TData[]` for its loaded elements), matching how the store itself treats
  * `data[i]` as possibly `undefined` regardless of the declared element type.
  */
 function makeSparseRows(count: number, loadedIndices: Set<number>): Row[] {

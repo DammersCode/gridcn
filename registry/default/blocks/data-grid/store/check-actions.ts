@@ -112,7 +112,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         applyTree(s, patch, { rowRangeGesture: gesture });
         return;
       }
-      if (patch === null) return void applyTree(s, null);
+      if (patch === null) return;
       const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
       set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });
     },

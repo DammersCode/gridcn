@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ColumnDef } from "../types";
 import { createDataGridStore } from "./create-store";
 import type { InternalSyncProps } from "./types";
-import { reportDetailHeight } from "./detail-rows";
+import { reportDetailHeight } from "./detail-state";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; n: number };

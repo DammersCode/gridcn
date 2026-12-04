@@ -5,16 +5,8 @@ import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { emptySelection, selectCell as selectCellPure } from "../selection";
 import { CompactSelection } from "../selection/compact-selection";
-import {
-  buildPasteWrites as buildPasteWritesRaw,
-  pasteText,
-  resolveCopyScope,
-  resolvePasteTarget,
-  serializeCopyScope,
-  serializeRect,
-  targetHeight,
-  tileToSelection,
-} from "./use-grid-clipboard";
+import { buildPasteWrites as buildPasteWritesRaw, pasteText, resolvePasteTarget, targetHeight, tileToSelection } from "./use-grid-clipboard";
+import { resolveCopyScope, serializeCopyScope, serializeRect } from "./copy-scope";
 import type { ViewCoord } from "../types";
 import type { BulkWrite } from "../validation/validate-batch";
 import type { DataGridActions, DataGridStoreState } from "../store";

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ColumnDef } from "../types";
 import { createDataGridStore } from "../store/create-store";
 import type { InternalSyncProps } from "../store/types";
-import { copyCells, resolveCopyScope } from "./use-grid-clipboard";
+import { copyCells } from "./use-grid-clipboard";
+import { resolveCopyScope } from "./copy-scope";
 import { serializeCells } from "./serialize-cells";
 
 type Row = { id: string; name: string; qty: number };

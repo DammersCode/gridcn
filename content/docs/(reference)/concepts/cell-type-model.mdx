@@ -47,9 +47,9 @@ Follow these rules for the methods:
 The editor holds its draft. `onChange(value)` stashes the draft in the grid, and `commit(movement?)` applies the stashed value and moves the active cell. `cancel()` discards the edit. Call `onChange` and then `commit`, or call `commitValue(value, movement)` to commit a value in one call. A `commit` with no `onChange` since the editor opened writes nothing and runs no validation. Call `onChange` only after the user changes the value, so that a value the app writes during the edit stays.
 
 - Build a text editor on `useCellEditor`. It owns the draft, the focus, the one-shot commit guard, and the Enter, Escape, and blur bindings. It ignores Enter and Escape during IME composition.
-- When an editor commits from more than one path, such as Enter followed by blur, use `useCommitGuard`. `tryCommit()` returns `true` once, and `reset()` arms it again.
+- When an editor commits from more than one path, such as Enter followed by blur, use `useCommitGuard({ rejectionCount })`. `tryCommit()` returns `true` once, and `reset()` or a rise of `rejectionCount` arms it again.
 - Commit Enter with `{ dx: 0, dy: 1 }`. Commit blur, click-away, and a picked option with `{ dx: 0, dy: 0 }`. Escape calls `cancel()`, and it never calls `onChange`.
-- While `pending` is `true`, set the input `readOnly`. Never set it `disabled`, because a disabled input cannot receive Escape or blur. When `rejectionCount` changes, re-arm the commit guard.
+- While `pending` is `true`, set the input `readOnly`. Never set it `disabled`, because a disabled input cannot receive Escape or blur. Pass `rejectionCount` to `useCommitGuard`, which re-arms when it changes.
 - Portaled editor content, such as a popover, keeps the edit and the cell range on a press, a double click, and a focus. The `data-grid-cell-editor` marker is optional. An editor that commits on blur also commits when the focus moves into its portaled content.
 - A picker popover, such as `select` or `date`, commits on an explicit pick. When it closes without a pick, the editor cancels the edit. The `longText` popover commits its draft on an outside press and cancels on Escape.
 - A type with `activate` commits in place. Enter, F2, Space, a click on the active cell, and a double-click call `activate(value, options)` and open no editor. The `checkbox` type uses it.

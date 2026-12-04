@@ -588,7 +588,7 @@
           "status": "supported",
           "evidence": [
             "tests/parity/grouping.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/group-pages.test.ts"
+            "registry/default/blocks/data-grid/store/view-paging.test.ts"
           ]
         },
         "PS": {
@@ -852,21 +852,21 @@
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ]
         },
         "PC": {
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ]
         },
         "PS": {
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ],
           "note": "A page swap keeps the open ids; a row opens again when its page returns."
         },
@@ -874,7 +874,7 @@
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ],
           "note": "An unloaded row has no detail row; its open id stays, and the row opens again when its block loads."
         },
@@ -882,21 +882,21 @@
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ]
         },
         "SS": {
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ]
         },
         "FS": {
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ],
           "note": "A server filter that drops a row keeps its open id; the row opens again when the filter returns it."
         },
@@ -904,7 +904,7 @@
           "status": "supported",
           "evidence": [
             "tests/parity/detail.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/detail-rows.test.ts"
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
           ]
         }
       },

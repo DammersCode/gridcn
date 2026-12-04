@@ -126,14 +126,14 @@ export function isExpanded(expanded: ExpandedState, id: string): boolean {
   return expanded.ids.includes(id) === (expanded.mode === "collapsed");
 }
 
-const laidRules = new WeakMap<ExpandedRule, ExpandedRule>();
+const laidRules = new WeakMap<ExpandedRule, { read: ExpandedRule; laid: Map<string, boolean> }>();
 
-/** `rule` with the answer it gave each row at the last layout kept, so a reader agrees with what is shown; a row never laid out asks `rule`. */
+/** `rule` with the answer it gave each row at the last layout kept, so a reader agrees with what is shown; a row not laid out asks `rule`. */
 export function laidRuleOf(rule: ExpandedRule | undefined): ExpandedRule | undefined {
-  return (rule && laidRules.get(rule)) ?? rule;
+  return (rule && laidRules.get(rule)?.read) ?? rule;
 }
 
-/** `rule` that keeps each answer for {@link laidRuleOf}. */
+/** `rule` that keeps each answer of the last layout for {@link laidRuleOf}. */
 export function recordingRule(rule: ExpandedRule): ExpandedRule {
   const laid = new Map<string, boolean>();
   const recording: ExpandedRule = (ctx) => {
@@ -141,7 +141,7 @@ export function recordingRule(rule: ExpandedRule): ExpandedRule {
     laid.set(ctx.rowId, open);
     return open;
   };
-  laidRules.set(recording, (ctx) => laid.get(ctx.rowId) ?? recording(ctx));
+  laidRules.set(recording, { read: (ctx) => laid.get(ctx.rowId) ?? recording(ctx), laid });
   return recording;
 }
 
@@ -152,6 +152,8 @@ const closedByDefault: ExpandedRule = () => false;
 
 /** A membership test for one flatten: the ids become a set once, and each id flips the default of the mode. */
 export function expandedTest(expanded: ExpandedState, rule: ExpandedRule = closedByDefault): OpenTest {
+  // A layout asks the recording rule itself, so the answers of rows it no longer shows go.
+  laidRules.get(rule)?.laid.clear();
   const depth = depthOf(expanded);
   const base: OpenTest =
     expanded.mode === "expanded" ? () => true : expanded.mode === "collapsed" ? () => false : expanded.mode === "depth" ? (_id, level) => level <= depth : (rowId, level, row) => rule({ rowId, row, level });

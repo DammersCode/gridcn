@@ -33,14 +33,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   const inputRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const api = useDataGridApi();
-  const committed = useCommitGuard();
+  const committed = useCommitGuard({ rejectionCount });
   const cancelled = useCommitGuard();
-
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
-  useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
 
   const [opening] = useState(() => readValues(value));
   const [draft, setDraft] = useState(opening);

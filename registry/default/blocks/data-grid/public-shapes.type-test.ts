@@ -9,4 +9,4 @@ export const pivotSlot = (s: DataGridReadState): PivotView | null => s.pivot;
 
 export const callReader = (reader: NonNullable<DataGridCellProps["getCellClassName"]>, ctx: Parameters<typeof reader>[0], revision: number) => [reader(ctx), reader(ctx, revision)];
 
-export const detailMeta: NonNullable<DataGridCellProps["detail"]> = { col: 0, has: true, open: false } satisfies DetailCellMeta;
+export const detailMeta: NonNullable<DataGridCellProps["detail"]> = { col: 0, hasDetail: true, open: false } satisfies DetailCellMeta;
