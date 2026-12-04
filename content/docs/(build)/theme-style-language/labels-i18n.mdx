@@ -49,7 +49,7 @@ const labels: DeepPartialLabels = {
 
 ### Deep merging (`DeepPartialLabels`)
 
-The merge goes through plain objects key by key. A function, an array, or a string that you set replaces the default as a whole. The grid does not merge a function with the default function.
+The merge goes through plain objects key by key. A function, an array, or a string that you set replaces the default as a whole.
 
 Setting `toolbar.searchPlaceholder` leaves every other `toolbar` string and every other group in English. A key that you set to `undefined` keeps the default.
 
@@ -159,7 +159,7 @@ The grid compares `labels` by content, so a literal object of strings needs no `
 
 ## Locale [#locale]
 
-The `locale` prop of the provider is a BCP 47 tag such as `"de-DE"`. It formats the numbers inside the default labels and the status bar, but those labels stay English. It sets the language of `dateTime` columns, and of `number` and `date` columns with a format. A `date` column also reads typed text in its order. It sets the sort language unless you pass `sortLocale`. It defaults to `"en-US"`, so the server and the browser render the same text. Add-ons call `canonicalLocale(locale)` to read a bad tag as `"en-US"`.
+The `locale` prop of the provider is a BCP 47 tag such as `"de-DE"`. It sets the number format of the default labels and the status bar, and the language of `dateTime` columns and of `number` and `date` columns with a format. A `date` column also reads typed text in its order. It sets the sort language unless you pass `sortLocale`. It defaults to `"en-US"`, so the server and the browser render the same text. Add-ons call `canonicalLocale(locale)` to read a bad tag as `"en-US"`.
 
 `options.locale` of a column and `formatValue` of the status bar win over `locale`. A column `options.locale` without a format groups the digits of a `number` cell and shows the medium date style in a `date` cell. Without a format and an `options.locale`, a `number` or `date` column shows the plain number or the ISO text. See [Built-in cell types](/docs/cell-types/built-cell-types).
 
