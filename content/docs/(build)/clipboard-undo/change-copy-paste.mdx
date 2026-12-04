@@ -56,7 +56,7 @@ function MyGrid() {
 ```
 
 - `processCellForClipboard(value, { row, column, text })` returns the text of one copied cell. `text` is the `toText` of the cell type. Without the prop, `text` is copied.
-- `processCellFromClipboard(text, { row, column, fromText })` returns the value of one pasted cell. `fromText` parses `text` with the parser of the column. Without the prop, that parser decides.
+- `processCellFromClipboard(text, { row, column, fromText })` returns the value of one pasted cell. `fromText` parses `text` with the parser of the column. Without the prop, that parser decides. If it throws or rejects, the grid rejects that cell only, and the rest of the paste goes on.
 
 ## Change the whole paste
 
