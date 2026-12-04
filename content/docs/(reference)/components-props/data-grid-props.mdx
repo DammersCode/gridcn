@@ -103,7 +103,7 @@ Each render slot must be synchronous and return a node. This includes `renderMar
 - `renderMarkerHeader` receives `MarkerHeaderRenderCtx`: `allSelected` (`"checked"`, `"indeterminate"`, or `"unchecked"`), `ariaLabel` (the name of the select-all control), and `toggleAll()`.
 - `renderHeaderMenu` receives `column`, `index`, and `trigger`, the menu button of the grid. Render `trigger` as the trigger of your menu.
 - `renderHeaderFilter` receives `column` and `index`.
-- `getRowClassName` receives the row and its view index. `getCellClassName` receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, and the column.
+- `getRowClassName` receives a `RowClassNameCtx`. `getCellClassName` receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, and the column.
 
 ### Direction [#direction]
 

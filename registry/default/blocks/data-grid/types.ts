@@ -223,12 +223,22 @@ export type CellClassNameCtx<TData, TValue> = {
   viewRowIndex: number;
 };
 
+/** Context passed to the grid-level `getRowClassName` prop; the row half of {@link CellClassNameCtx}. */
+export type RowClassNameCtx<TData> = {
+  row: TData;
+  /** The row's `getRowId()` value. */
+  rowId: string;
+  /** Display (view-index) row index: the sorted/filtered position. */
+  viewRowIndex: number;
+  /** The row's index in `data`, as `getRowHeight` and `hasDetail` receive it. */
+  dataRowIndex: number;
+};
+
 /**
- * Grid-level row class callback; merged via `cn()` after the
- * built-in row classes. `viewRowIndex` is the display (sorted/filtered) position. An inline function
+ * Grid-level row class callback; merged via `cn()` after the built-in row classes. An inline function
  * is fine: rows re-render only when the function returns different classes for the rendered rows.
  */
-export type GetRowClassName<TData> = (row: TData, viewRowIndex: number) => string | undefined;
+export type GetRowClassName<TData> = (ctx: RowClassNameCtx<TData>) => string | undefined;
 
 /** Grid-level cell class callback; same re-render rule as {@link GetRowClassName}. */
 export type GetCellClassName<TData> = (ctx: CellClassNameCtx<TData, unknown>) => string | undefined;

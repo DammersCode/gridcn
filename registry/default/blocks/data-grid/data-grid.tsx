@@ -260,6 +260,7 @@ export type {
   GetRowClassName,
   GetCellClassName,
   CellClassNameCtx,
+  RowClassNameCtx,
   OnCellClick,
   OnCellDoubleClick,
   OnCellContextMenu,

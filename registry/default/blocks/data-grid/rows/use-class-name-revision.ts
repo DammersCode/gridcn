@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject
 import { getCellValue } from "../columns/column-helpers";
 import type { AnyColumnDef } from "../store";
 import { useDataGridStoreApi } from "../store";
-import type { GetCellClassName, GetRowClassName } from "../types";
+import type { GetCellClassName, GetRowClassName, RowClassNameCtx } from "../types";
 import { dataIndexOf } from "../store/view-rows";
 import { callOnce } from "../store/write-ack";
 
@@ -13,7 +13,7 @@ type ClassNameHooks = {
   getCellClassName: GetCellClassName<unknown> | undefined;
 };
 
-export type RowClassNameReader = (row: unknown, viewRowIndex: number, revision: number) => string | undefined;
+export type RowClassNameReader = (ctx: RowClassNameCtx<unknown>, revision: number) => string | undefined;
 /** Reads the cell class; `revision` changes when the class hooks return different classes, so a memoized cell that passes it re-reads. */
 export type CellClassNameReader = (ctx: Parameters<GetCellClassName<unknown>>[0], revision?: number) => string | undefined;
 
@@ -33,8 +33,8 @@ function classNameSignature(
     const dataIndex = dataIndexOf(viewIndex, viewRowIndex);
     const row = dataIndex === undefined ? undefined : data[dataIndex];
     const rowId = rowIds[i];
-    if (row === undefined || rowId === undefined) return;
-    parts.push(hooks.getRowClassName?.(row, viewRowIndex));
+    if (row === undefined || rowId === undefined || dataIndex === undefined) return;
+    parts.push(hooks.getRowClassName?.({ row, rowId, viewRowIndex, dataRowIndex: dataIndex }));
     if (hooks.getCellClassName === undefined) return;
     for (const column of columns) {
       parts.push(hooks.getCellClassName({ value: getCellValue<unknown, typeof column>(row, column), row, column, rowId, columnId: column.id, viewRowIndex }));
@@ -71,7 +71,7 @@ export function useClassNameRevision(hooks: ClassNameHooks, renderedRef: RefObje
     if (changed) setRevision((r) => r + 1);
   }, [hooks, renderedRef, storeApi]);
 
-  const getRowClassName = useCallback<RowClassNameReader>((row, viewRowIndex) => safeClass(catchThrows ? storeApi.getState().dataWrite : undefined, "getRowClassName", () => latest.current.getRowClassName?.(row, viewRowIndex)), [storeApi, catchThrows]);
+  const getRowClassName = useCallback<RowClassNameReader>((ctx) => safeClass(catchThrows ? storeApi.getState().dataWrite : undefined, "getRowClassName", () => latest.current.getRowClassName?.(ctx)), [storeApi, catchThrows]);
   const getCellClassName = useCallback<CellClassNameReader>((ctx) => safeClass(catchThrows ? storeApi.getState().dataWrite : undefined, "getCellClassName", () => latest.current.getCellClassName?.(ctx)), [storeApi, catchThrows]);
   const hasRowHook = hooks.getRowClassName !== undefined;
   const hasCellHook = hooks.getCellClassName !== undefined;

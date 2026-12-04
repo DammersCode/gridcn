@@ -2,7 +2,8 @@
 
 import { memo, useState, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { cn } from "@/lib/utils";
-import { useDataGridIsRowChannelSelected, useDataGridRow, useDataGridRowCellState, useDataGridStoreApi } from "./store";
+import { useDataGridIsRowChannelSelected, useDataGridRow, useDataGridRowCellState, useDataGridStore, useDataGridStoreApi } from "./store";
+import { dataIndexAt } from "./store/view-rows";
 import { isRowChanged } from "./store/changed-rows";
 import { GRID_ATTR } from "./data-attributes";
 import { markerContent } from "./rows/marker-width";
@@ -90,6 +91,8 @@ export const DataGridRow = memo(function DataGridRow({
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   const row = useDataGridRow(viewRowIndex);
+  // read only with a row class hook, so a grid without one never re-renders a row for a data index shift
+  const dataRowIndex = useDataGridStore((s) => (getRowClassName === undefined ? -1 : (dataIndexAt(s, viewRowIndex) ?? -1)));
   // context only, no store subscription: the mark changes with the row object, which already re-renders the row
   const storeApi = useDataGridStoreApi();
   // Mount-time data part of a shared detail track, so the server HTML has it; body.tsx rewrites it imperatively.
@@ -125,7 +128,7 @@ export const DataGridRow = memo(function DataGridRow({
       {...(isRowChanged(storeApi.getState().actions, row) ? { [GRID_ATTR.rowChanged]: "" } : undefined)}
       aria-selected={isChecked ? true : hasCheckboxMarker ? false : undefined}
       // Named group: pinned and marker cells follow the row hover via CSS only, never React state.
-      className={cn("group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10", row === undefined ? undefined : getRowClassName?.(row, viewRowIndex, classNameRevision ?? 0))}
+      className={cn("group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10", row === undefined ? undefined : getRowClassName?.({ row, rowId, viewRowIndex, dataRowIndex }, classNameRevision ?? 0))}
       style={{
         display: "grid",
         gridTemplateColumns: "subgrid",

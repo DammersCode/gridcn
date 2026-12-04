@@ -65,7 +65,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * Stable, unique id of a row. Defaults to the row's `id` field (string or number) and throws
    * for a row without one. Pass it when rows have no `id` or the id lives elsewhere.
    */
-  getRowId?: ((row: TData, index: number) => string) | undefined;
+  getRowId?: ((row: TData, dataRowIndex: number) => string) | undefined;
   /**
    * Disables every user write grid-wide, independent of any per-column `readOnly`: editing, delete, paste, fill, cut,
    * row operations, row id swaps, undo, and redo. Setting it to `true` cancels an open edit session.
@@ -289,7 +289,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.
    */
-  duplicateRow?: ((row: TData, index: number, ctx: GateContext & { parentId?: string | null | undefined }) => TData | Promise<TData>) | undefined;
+  duplicateRow?: ((row: TData, dataRowIndex: number, ctx: GateContext & { parentId?: string | null | undefined }) => TData | Promise<TData>) | undefined;
   /**
    * Consumer-defined keyboard commands keyed by name — the dispatch target of keymap bindings
    * that name no built-in action (see {@link GridCommand}). A name that shadows a built-in action
@@ -517,7 +517,7 @@ export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-c
 // Past this boundary TData erases to unknown: a column and its row always come from the same typed
 // `data`, so the ColumnDef functions take the store's `row: unknown` with no cast.
 /** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. */
-export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail"> & { getRowId: (row: unknown, index: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined };
+export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail"> & { getRowId: (row: unknown, dataRowIndex: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined };
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
@@ -563,12 +563,12 @@ export type ClipboardPasteCtx<TData> = ClipboardProcessCtx<TData> & GateContext 
 export type AnyCellType = CellType<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Row id used when `getRowId` is omitted: the row's `id` field. */
-export function defaultGetRowId(row: unknown, index?: number): string {
+export function defaultGetRowId(row: unknown, dataRowIndex?: number): string {
   const id = (row as { id?: unknown } | null | undefined)?.id;
   if (typeof id === "string" || typeof id === "number") return String(id);
   const names = row !== null && typeof row === "object" ? Object.keys(row) : [typeof row];
   const keys = names.slice(0, 20).join(", ") + (names.length > 20 ? ` and ${names.length - 20} more` : "");
-  throw new Error(`[data-grid] row at data index ${index ?? "?"} has no string or number \`id\` field (keys: ${keys}). Pass \`getRowId\` to identify rows.`);
+  throw new Error(`[data-grid] row at data index ${dataRowIndex ?? "?"} has no string or number \`id\` field (keys: ${keys}). Pass \`getRowId\` to identify rows.`);
 }
 
 export function toInternalSyncProps<TData>(props: DataGridSyncProps<TData>): InternalSyncProps {
