@@ -370,12 +370,10 @@ function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "g
 /** The checked rows as a value for a bulk action: ids in tree order on the client, the rule itself on a server tree. */
 function selectedRows(s: Pick<CheckSource, "data" | "viewIndex" | "getRowId" | "treeChecks" | "sortState" | "filterState" | "filterJoin" | "searchText">): DataGridSelectedRows | undefined {
   const checks = s.treeChecks;
-  // Without a rule a client tree reads its row channel, so a read builds no model.
-  if (!checks && !isServer(s)) return undefined;
-  const m = modelOf(s.data, s.viewIndex, s.getRowId);
-  if (!m) return undefined;
-  if (!m.server) {
-    const ids = checks ? [...checks.checkedIds, ...checks.remembered] : [];
+  // A client read builds no model: without a rule it reads the row channel.
+  if (!isServer(s)) {
+    if (!checks || !treeBuildOf(fullViewOf(s.viewIndex))) return undefined;
+    const ids = [...checks.checkedIds, ...checks.remembered];
     return { mode: "ids", ids, excludedIds: [], count: ids.length };
   }
   const lists: [string[], string[], string[]] = [[], [], []];
@@ -442,10 +440,10 @@ const isServer = (s: Pick<CheckSource, "viewIndex">) => serverTreeBuildOf(fullVi
 /** Whether the client tree spreads over more pages than the shown one. */
 const paged = (s: Pick<CheckSource, "viewIndex">) => fullViewOf(s.viewIndex) !== s.viewIndex;
 
-/** The check rule of a tree: under `checkSubtree` a checked parent covers its descendants, else each check covers its own row; both hold under a closed parent. */
 /** The rule a range gesture starts from: the current rule, or the rule of the checks written without one. */
 const base = (s: CheckSource): Rule => s.treeChecks ?? seeded(s) ?? EMPTY_RULE;
 
+/** The check rule of a tree: under `checkSubtree` a checked parent covers its descendants, else each check covers its own row; both hold under a closed parent. */
 export const treeChecks = { base, click, range, rowClick, rename, refresh, announce, keep, headerCheck, allMatching, dropShown, fromIds, freeze, carry, selectedRows };
 
 /** The check rule on every client tree, and on a server tree only under `checkSubtree`. */

@@ -6,7 +6,7 @@ type: feature
 aliases: ["checkbox selection", "select rows", "tick rows", "remembered checks", "selected rows", "checked row ids"]
 ---
 
-A checked row is a row whose marker checkbox is on. Users check rows with the marker checkbox, the row number, the header checkbox, or keys. A sort or a new `data` array rebuilds the view, and checked rows follow their records. For a server grid, see [Select server rows](/docs/rows-live-data/select-server-rows).
+A checked row is a row whose marker checkbox is on. Users check rows with the marker checkbox, the row number, the header checkbox, or keys. A sort or a new `data` array rebuilds the view, and checked rows follow their records.
 
 <ComponentPreview name="data-grid-checked-rows-demo" />
 
@@ -151,7 +151,7 @@ Hidden checked rows stay out of the controlled `selection` and select all. Row o
 
 `useDataGridHiddenCheckedCount()` returns their number. [`DataGridStatusBar`](/docs/selection-shortcuts/status-bar) shows it as `(plus 3 hidden checked rows)` beside the selection stats. With fewer than two non-`undefined` cells selected, it shows `3 hidden checked rows`.
 
-The grid remembers at most 100,000 hidden checked rows. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. Development warns once about each. `useDataGridSelectionConfig()` returns the lifetime that applies.
+The grid remembers at most 100,000 hidden checked rows, with no cap on a tree without `checkSubtree`. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. Development warns once about each. `useDataGridSelectionConfig()` returns the lifetime that applies.
 
 ## Server mode
 
