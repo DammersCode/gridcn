@@ -710,7 +710,7 @@ export const OPTION_PURPOSE = {
   "multiSelect cell type.choices": "Sets the choices of the column, as strings or `{ value, label, color }` objects.",
   "multiSelect cell type.maxChips": "Sets the most chips that a cell shows. Without it, the cell shows each chip that fits whole, up to 20, then `+N`.",
   "multiSelect cell type.labels": "Overrides the text of the editor and the `+N` text of the cell.",
-  "multiSelect cell type.onCreateChoice": "Creates a choice from search text that matches no label or value.",
+  "multiSelect cell type.onCreateChoice": "Creates a choice from search text that equals no label or value, in any letter case.",
   "dateTime cell type.timeZone": "Sets the IANA zone or fixed offset that the cell shows and reads wall time in. Default `\"UTC\"`.",
   "dateTime cell type.displayFormat": "Sets the `Intl.DateTimeFormatOptions` of the shown value. Default `{ dateStyle: \"medium\", timeStyle: \"short\" }`.",
   "dateTime cell type.locale": "Sets the language of `displayFormat` and of the header filter days. Default: the grid `locale`.",
