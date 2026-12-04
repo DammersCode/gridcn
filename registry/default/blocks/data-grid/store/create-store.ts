@@ -260,8 +260,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSortMode = resolveSortMode(init);
   const initSortLocale = resolveSortLocale(init);
   const initFilterMode = resolveFilterMode(init);
-  const initPageSize = usablePageSize(init.pageSize !== undefined ? init.pageSize : init.defaultPageSize);
-  const initPage = init.page ?? init.defaultPage ?? 1;
+  const initPageSize = usablePageSize(init.pageSize !== undefined ? init.pageSize : plainSeed(init.defaultPageSize));
+  const initPage = init.page ?? plainSeed(init.defaultPage) ?? 1;
   const warnsUnhandledSpecAtMount = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortChange === undefined && init.onFilterChange === undefined && init.sortState === undefined && init.filterState === undefined;
   if (process.env.NODE_ENV !== "production" && warnsUnhandledSpecAtMount) {
     queueMicrotask(() => warnDev('totalRowCount makes sorting and filtering server-side by default, and nothing here handles onSortChange or onFilterChange, so the grid will not reorder or narrow its rows. Fetch rows for the spec, or set sortMode="client" and filterMode="client" to work on the loaded rows'));
@@ -489,7 +489,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const visibleColumns = computeVisibleColumns(effectiveLayout.columns, effectiveLayout.columnOrder, effectiveLayout.hiddenColumns, initPivot, initGroupBy);
   // `selection` wins over `defaultSelection`, and both resolve here (not in the provider), so the
   // server render and the first client paint already show them.
-  const initSelectionValue = init.selection ?? init.defaultSelection;
+  const initSelectionValue = init.selection ?? plainSeed(init.defaultSelection);
   if (process.env.NODE_ENV !== "production" && init.selection !== undefined && init.defaultSelection !== undefined) warnDev("both `selection` and `defaultSelection` were provided; `selection` wins (controlled) and `defaultSelection` is ignored");
   let initialSelection = emptySelection();
   let initialActiveCell: ViewCoord | null = null;

@@ -200,12 +200,12 @@ export type DataGridSyncProps<TData = unknown> = {
    * `pageSizeOptions` lists the sizes the footer offers (default 10, 25, 50, 100); the bar's own `pageSizeOptions` wins.
    */
   pageSize?: number | null | undefined;
-  defaultPageSize?: number | null | undefined;
+  defaultPageSize?: number | null | (() => number | null | undefined) | undefined;
   onPageSizeChange?: ((pageSize: number | null) => void) | undefined;
   pageSizeOptions?: readonly number[] | undefined;
   /** The current page, 1-based. Controls it with `onPageChange`; `defaultPage` seeds it. A page past the last one shows the last. Default 1. */
   page?: number | undefined;
-  defaultPage?: number | undefined;
+  defaultPage?: number | (() => number | null | undefined) | undefined;
   onPageChange?: ((page: number) => void) | undefined;
   /**
    * Aborts an async gate (`onBeforeDeleteRows`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `processPaste`, `processCellFromClipboard`, `processReplace`, the import `mapColumn`, an async `validate` holding a paste, fill, or clear) whose promise
@@ -440,7 +440,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * which also means a consumer `data` swap never re-applies it. Mutually exclusive with
    * `selection` - see that prop's doc for precedence.
    */
-  defaultSelection?: SelectionState | undefined;
+  defaultSelection?: SelectionState | (() => SelectionState | null | undefined) | undefined;
   /**
    * Fires on every committed selection change (click, extend step, range push, row/column/all selection, clear)
    * with the current selection in stable {@link SelectionState} terms plus a lazy `details.getValues()` accessor.
