@@ -131,6 +131,41 @@ describe("verify-docs-code, grid name", () => {
   });
 });
 
+describe("verify-docs-code, server sample shapes", () => {
+  it("flags a pages-mode server grid that renders no pager", () => {
+    const hook = "const server = useDataGridServerRows<User>({ getRowId, fetchRows });";
+    expect(codeMod.serverSampleProblem(`${hook}\nreturn <DataGrid {...server.gridProps} columns={columns} />;`)).toContain("pager");
+    expect(codeMod.serverSampleProblem(`${hook}\nreturn <><DataGrid {...server.gridProps} /><DataGridPaginationBar {...server.pager} /></>;`)).toBeUndefined();
+    expect(codeMod.serverSampleProblem('const server = useDataGridServerRows({ mode: "scroll", fetchRows });\nreturn <DataGrid {...server.gridProps} />;')).toBeUndefined();
+    expect(codeMod.serverSampleProblem("const server = useDataGridServerRows({ page, onPageChange, fetchRows });\nreturn <DataGrid {...server.gridProps} />;")).toBeUndefined();
+    expect(codeMod.serverSampleProblem("const server = useDataGridServerRows({ page: 2, fetchRows });\nreturn <DataGrid {...server.gridProps} />;")).toBeUndefined();
+    expect(codeMod.serverSampleProblem("const server = useDataGridServerRows({ fetchRows, ...url });\nreturn <DataGrid {...server.gridProps} />;")).toBeUndefined();
+    const nestedOnly = "const server = useDataGridServerRows({ onPageChange, fetchRows: ({ page, ...rest }) => load(page, rest) });\nreturn <DataGrid {...server.gridProps} />;";
+    expect(codeMod.serverSampleProblem(nestedOnly)).toContain("pager");
+  });
+
+  it("counts a block with a shape problem and a compile error once, and a pending entry covers both", () => {
+    const files = ["tests/fixtures/docs-verify/code-shape.mdx"];
+    const open = runCode({ files, pendingText: "" }) as Run & { failing: number; pending: number };
+    expect(open.failures.filter((f) => f.includes("renders no pager"))).toHaveLength(2);
+    expect(open.failures.some((f) => f.includes("TS2322"))).toBe(true);
+    expect(open.failing).toBe(2);
+    const page = files[0];
+    const parked = runCode({ files, pendingText: `${page}#1 fix-pending WP-1\n${page}#2 fix-pending WP-1\n` }) as Run & { failing: number; pending: number };
+    expect(parked.failures).toEqual([]);
+    expect(parked.pending).toBe(2);
+    expect(parked.failing).toBe(0);
+  }, 180_000);
+
+  it("flags a totals sample that sends filters or search text outside spec", () => {
+    const flat = 'fetchAggregates: ({ filters, searchText, signal }) =>\n  post("/api/orders/totals", { filters, searchText }, signal),';
+    expect(codeMod.serverSampleProblem(flat)).toContain("{ spec, columnIds }");
+    const nested = 'fetchAggregates: ({ spec, columnIds, signal }) =>\n  post("/api/orders/totals", { spec, columnIds }, signal),';
+    expect(codeMod.serverSampleProblem(nested)).toBeUndefined();
+    expect(codeMod.serverSampleProblem("fetchAggregates={({ signal, ...request }) => post(url, request, signal)}")).toBeUndefined();
+  });
+});
+
 describe("work list", () => {
   it("splits writer batches by wave, hands generated pages to generators, and reads a mapped URL", () => {
     const root = fixture({

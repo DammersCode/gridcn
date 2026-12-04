@@ -72,6 +72,32 @@ export function hasUnnamedGrid(code) {
   return false;
 }
 
+/** True when the options object of `useDataGridServerRows` sets `page` or spreads other options, which may set it. */
+function hookOptionsMaySetPage(code, hookCall) {
+  let depth = 0;
+  for (let i = hookCall.index + hookCall[0].length - 1; i < code.length; i++) {
+    const c = code[i];
+    if ("({[".includes(c)) depth++;
+    else if (")}]".includes(c) && --depth === 0) return false;
+    else if (depth === 2 && (code.startsWith("...", i) || (/^page\s*[:,}]/.test(code.slice(i, i + 12)) && !/[\w$]/.test(code[i - 1])))) return true;
+  }
+  return false;
+}
+
+/** A server sample shape that runs but misleads: a pages-mode grid without a pager, or flat totals filters. */
+export function serverSampleProblem(code) {
+  // Static twin of the hook's "nothing read `pager`" dev warning; a controlled `page` silences both.
+  // Known gaps: fragment and needs blocks are not checked, and an own-API totals body such as { filters: spec.filters } is flagged.
+  const hookCall = /useDataGridServerRows\s*(?:<[^(]*>)?\(/.exec(code);
+  const pagesMode = hookCall !== null && !/mode:\s*["']scroll["']/.test(code);
+  if (pagesMode && /<DataGrid/.test(code) && !/\bpager\b/.test(code) && !hookOptionsMaySetPage(code, hookCall)) return "a pages-mode server grid renders no pager; spread server.pager onto DataGridPaginationBar or set mode: \"scroll\"";
+  for (const m of code.matchAll(/fetchAggregates(?:\s*:|=\{)\s*(?:async\s*)?\(/g)) {
+    const call = code.slice(m.index, m.index + 300).split(/\n\s*\n|fetchRows|fetchFilterValues/)[0];
+    if (/(?<!spec\.)\b(?:filters|searchText)\b/.test(call)) return "fetchAggregates sends filters or searchText outside spec; the query layer reads { spec, columnIds }";
+  }
+  return undefined;
+}
+
 /** `fragment="reason"` -> reason; bare `fragment` -> ""; absent -> undefined. */
 export function fragmentReason(meta) {
   const match = /\bfragment(?:=(?:"([^"]*)"|'([^']*)'))?/.exec(meta);
@@ -151,6 +177,7 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
   const blocks = [];
   const failures = [];
   const externalModules = new Set();
+  const shapeProblems = [];
   let fragments = 0;
   const pendingFile = join(root, "scripts/docs-code-pending.txt");
   const pendingList = parsePending(pendingText ?? (existsSync(pendingFile) ? readFileSync(pendingFile, "utf8") : ""));
@@ -194,6 +221,8 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
       }
       if (/^\s*declare\s+(?:function|const|let|var|class)\b/m.test(block.code)) failures.push(`${path}:${start}: a declare statement is a placeholder that throws when pasted; write the real code or mark the block as a fragment`);
       if (hasUnnamedGrid(block.code)) failures.push(`${path}:${start}: a <DataGrid sample needs aria-label or aria-labelledby`);
+      const shape = serverSampleProblem(block.code);
+      if (shape) shapeProblems.push({ block: { key }, message: `${path}:${start}: ${shape}` });
       blocks.push({ ...block, lang, file, path, start, key, first: !blocks.some((b) => b.file === file && b.first) });
     }
     if (fragmentsHere > 1 && fragmentsHere / total > MAX_FRAGMENT_SHARE) failures.push(`${path}: ${fragmentsHere} of ${total} code blocks are fragments; the limit is ${MAX_FRAGMENT_SHARE * 100}%`);
@@ -256,18 +285,20 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
 
   let failing = 0;
   let external = 0;
-  let pendingCount = 0;
   const pendingSeen = new Set();
+  const counted = new Set();
   const reportBlock = (block, messages, isExternal = false) => {
     if (pendingList.entries.has(block.key)) {
       pendingSeen.add(block.key);
-      pendingCount++;
       return;
     }
     failures.push(...messages.map((m) => `${m} [${block.key}]`));
+    if (counted.has(block.key)) return;
+    counted.add(block.key);
     if (isExternal) external++;
     else failing++;
   };
+  for (const { block, message } of shapeProblems) reportBlock(block, [message]);
   for (const [name, allErrors] of errorsByBlock) {
     const block = byName.get(name);
     if (unknownApi.has(name)) {
@@ -289,9 +320,9 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
   }
   const checkedPages = new Set(pageFiles.map((f) => rel(root, f)));
   for (const key of pendingList.entries.keys()) {
-    if (!pendingSeen.has(key) && checkedPages.has(key.replace(/#\d+$/, ""))) failures.push(`${key}: stale pending entry, the sample compiles or no longer exists; remove the line from scripts/docs-code-pending.txt`);
+    if (!pendingSeen.has(key) && checkedPages.has(key.replace(/#\d+$/, ""))) failures.push(`${key}: stale pending entry, the sample passes every check or no longer exists; remove the line from scripts/docs-code-pending.txt`);
   }
-  return { name: "code", checked: blocks.length, fragments, failing, external, pending: pendingCount, failures, warnings: [] };
+  return { name: "code", checked: blocks.length, fragments, failing, external, pending: pendingSeen.size, failures, warnings: [] };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

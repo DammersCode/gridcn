@@ -31,6 +31,7 @@ import {
   defineColumns,
 } from "@/components/data-grid/data-grid";
 import { DataGridImportButton } from "@/components/data-grid-io/data-grid-io";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
 import { DataGridToolbar } from "@/components/data-grid-toolbar/data-grid-toolbar";
 import { api } from "./api";
@@ -72,6 +73,7 @@ export function OrdersGrid() {
       <DataGridRoot aria-label="Orders" {...server.rootProps}>
         <DataGridHeader />
         <DataGridBody />
+        <DataGridPaginationBar {...server.pager} />
       </DataGridRoot>
     </DataGridProvider>
   );
