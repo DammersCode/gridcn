@@ -222,8 +222,22 @@ function warnCap(s: Pick<CheckSource, "dataWrite">, cleared: boolean): void {
   if (process.env.NODE_ENV !== "production") warnerOf(s.dataWrite)(cleared ? "check cap cleared" : "check cap", cleared ? `checked rows are capped at ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so every check is cleared` : `a check would pass ${MAX_HIDDEN_CHECKED_ROWS} check decisions, so the grid ignores it`);
 }
 
+/** The rule of a flat tree whose row channel was written without one (a seed, a sync, a view that turns into a tree): each checked row decides itself. */
+function seeded(s: CheckSource): Rule | null {
+  if (s.checkSubtree || s.selection.rows.length === 0) return null;
+  const decisions = new Map<string, CheckDecision>();
+  for (const [from, to] of s.selection.rows.runs()) {
+    for (let v = from; v < to; v++) {
+      const i = dataIndexOf(s.viewIndex, v);
+      const row = i === undefined ? undefined : s.data[i];
+      if (row !== undefined) decisions.set(s.getRowId(row, i!), 1);
+    }
+  }
+  return { all: false, decisions, paths: new Map() };
+}
+
 /** Runs `gesture` on the own states of `base` (the current rule by default); a gesture that returns `true` sets `all` and clears every decision. */
-function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks, cleared = false): CheckPatch {
+function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeChecks ?? seeded(s), cleared = false): CheckPatch {
   const m = modelOf(s.data, s.viewIndex, s.getRowId, !s.checkSubtree);
   if (!m) return undefined;
   const prev = base ?? EMPTY_RULE;
@@ -234,7 +248,8 @@ function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeCheck
   if (gesture(m, own, desired, touched)) return patchOf(s, m, { all: true, decisions: new Map(), paths: new Map() });
   const rule = ruleOf(m, prev, dec, desired, touched, prev.all);
   if (!rule) warnCap(s, cleared);
-  return patchOf(s, m, rule);
+  // A flat gesture that leaves no row checked ends the rule, so the header reads unchecked; a carry keeps it for a later rename.
+  return patchOf(s, m, rule && m.flat && !cleared && !desired.includes(1) ? EMPTY_RULE : rule);
 }
 
 const setSubtree = (m: Model, desired: Int8Array, touched: Uint8Array, row: number, checked: boolean, whole = !m.flat) =>
@@ -250,7 +265,7 @@ function click(s: CheckSource, row: number, checked: boolean, reset = false): Ch
   return write(s, (m, _own, desired, touched) => {
     if (reset) desired.fill(0);
     if (m.inTree[row]) setSubtree(m, desired, touched, row, checked);
-  }, reset ? null : s.treeChecks);
+  }, reset ? null : undefined);
 }
 
 /** The range rule over the view rows `from` to `to` on `base`: each row takes `checked` with its subtree, and the shown descendants past the range take the opposite. */
@@ -334,7 +349,7 @@ function freeze(s: CheckSource): CheckPatch {
  * remembers no hidden rows a checked row that left the kept rows loses its check. A rule past the cap clears every check.
  */
 function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "getRowId">): NonNullable<CheckPatch> | undefined {
-  const rule = s.treeChecks;
+  const rule = s.treeChecks ?? seeded(s);
   const m = rule && modelOf(next.data, next.viewIndex, next.getRowId, !s.checkSubtree);
   if (!m) return undefined;
   let carried: Rule = rule;
@@ -358,6 +373,7 @@ function selectedRows(s: Pick<CheckSource, "data" | "viewIndex" | "getRowId" | "
   if (!m) return undefined;
   const checks = s.treeChecks;
   if (!m.server) {
+    if (!checks) return undefined;
     const ids = checks ? [...checks.checkedIds, ...checks.remembered] : [];
     return { mode: "ids", ids, excludedIds: [], count: ids.length };
   }

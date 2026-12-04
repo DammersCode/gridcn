@@ -96,7 +96,7 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
   /** The row channel and the hidden set carried into a rebuilt view; `visibleOnly` computes the channel when the hidden set is off. */
   const carryRows = (s: DataGridStoreState, next: CarryRowsInput): { rows: CompactSelectionLike; hiddenCheckedRowIds: ReadonlySet<string>; allMatching: boolean; treeChecks?: DataGridStoreState["treeChecks"] | undefined } => {
     const { rows, viewIndex, data, getRowId, sameRecords, visibleOnly } = next;
-    const tree = s.treeChecks ? treeChecksOf({ checkSubtree: s.checkSubtree, viewIndex })?.carry(s, { data, viewIndex, getRowId }) : undefined;
+    const tree = treeChecksOf({ checkSubtree: s.checkSubtree, viewIndex })?.carry(s, { data, viewIndex, getRowId });
     if (tree) {
       return { rows: tree.selection.rows, hiddenCheckedRowIds: s.hiddenCheckedRowIds, allMatching: s.allMatching, treeChecks: tree.treeChecks };
     }
