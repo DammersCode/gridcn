@@ -238,7 +238,7 @@ export const withGroupLayout: Derive = (s, patch) =>
 
 /** zustand's `setState` merge onto the live state, with `derive` applied to each patch, by spread: zustand's Object.assign leaves the 100-key state in slow dictionary mode (a drag step: 15.0 us, here 0.4 us). */
 export function spreadSet(set: SetState, get: () => DataGridStoreState, derive: Derive = (_, patch) => patch): SetState {
-  return ((partial: unknown, replace?: boolean) =>
+  return ((partial: Partial<DataGridStoreState> | ((state: DataGridStoreState) => Partial<DataGridStoreState>), replace?: boolean) =>
     set(
       replace ? (partial as DataGridStoreState) : (s) => {
         const patch = typeof partial === "function" ? partial(s) : partial;
