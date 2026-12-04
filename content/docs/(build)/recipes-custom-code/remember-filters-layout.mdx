@@ -6,7 +6,7 @@ type: task
 aliases: ["remember column layout", "restore view", "after reload", "keep layout", "persist layout"]
 ---
 
-Four default props seed the view once: `defaultSortState`, `defaultFilterState`, `defaultSearchText`, and `defaultColumnLayout`. Each one has a change callback. Save from the callbacks and seed from the saved value.
+Five default props seed the view once: `defaultSortState`, `defaultFilterState`, `defaultFilterJoin`, `defaultSearchText`, and `defaultColumnLayout`. Each one has a change callback. Save from the callbacks and seed from the saved value.
 
 ## Before you start
 
@@ -15,8 +15,8 @@ Four default props seed the view once: `defaultSortState`, `defaultFilterState`,
 
 ## Steps
 
-1. Pass a function to each of the four default props. It reads the saved part.
-2. Save the new value in each of the four callbacks.
+1. Pass a function to each of the five default props. It reads the saved part.
+2. Save the new value in each of the five callbacks.
 
 ## Save and restore the view
 

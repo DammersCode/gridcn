@@ -600,7 +600,7 @@ export type DataGridMultiSelectLabels = {
   selectedCount: (count: number) => string;
   /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. Autosize reserves the width of the column's own `moreCount`. */
   moreCount: (count: number) => string;
-  /** The last option while the search text matches no label or value and the column has `onCreateChoice`; receives the trimmed search text. */
+  /** The last option while the search text equals no label or value (in any letter case) and the column has `onCreateChoice`; receives the trimmed search text. */
   create: (text: string) => string;
   /** Read after Backspace on an empty search removes the last value; receives its label. */
   removed: (label: string) => string;
