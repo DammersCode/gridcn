@@ -4,7 +4,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, FilterNode } from "../types";
 import { DataGridProvider } from "../data-grid";
 import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
-import { viewFilters } from "../store/compute";
+import { viewFilters } from "../store/view-filters";
 
 type Row = { id: string; name: string };
 

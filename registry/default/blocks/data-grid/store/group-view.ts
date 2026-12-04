@@ -38,7 +38,7 @@ export type GroupingInput = {
   treeFeature?: TreeViewFeature | undefined;
 };
 
-type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "expandedRule" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState" | "tree"> & Partial<Pick<DataGridStoreState, "checkSubtree">>;
+type GroupingState = Pick<DataGridStoreState, "groupBy" | "expanded" | "expandedRule" | "totalRowCount" | "sortMode" | "dataWrite" | "groupMode" | "serverGroupLayout" | "pivotColumnIds" | "columns" | "groupLayout" | "getParentId" | "getRowId" | "filterState" | "filterMode" | "searchMode" | "searchText" | "tree"> & Partial<Pick<DataGridStoreState, "checkSubtree">>;
 
 const warners = new WeakMap<object, (key: string, message: string) => void>();
 

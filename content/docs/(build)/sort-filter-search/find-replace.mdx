@@ -55,7 +55,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## Find
 
-The Find field writes the grid's quick search. The highlights, the next and previous buttons, and the cells that Replace changes are the same cells. The toolbar search shows the same text. See [Quick search](/docs/sort-filter-search/quick-search).
+The Find field writes the grid's quick search. The highlights, the next and previous buttons, and the cells that Replace changes are the same cells. The toolbar search shows the same text. Under [`searchMode="filter"`](/docs/sort-filter-search/quick-search#search-mode), it also hides the rows without a match.
 
 The search is a literal text match. It ignores spaces at both ends of the Find text. Two toggles inside the Find field change the match:
 

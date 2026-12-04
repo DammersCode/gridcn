@@ -223,6 +223,7 @@ export type {
   FilterValueInputProps,
   ColumnDef,
   SortSpec,
+  SearchMode,
   SearchOptions,
   BuiltInFilterOperator,
   CustomFilterOperator,

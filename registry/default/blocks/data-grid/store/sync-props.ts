@@ -27,7 +27,6 @@ import {
   windowView,
   usablePageSize,
   viewSorts,
-  viewFilters,
   carryRuntimePins,
   firstChangedSeedField,
   pinsOf,
@@ -66,6 +65,7 @@ import { resolveSelectionState, selectionStatesEqual, type ResolveWarnFlag } fro
 import { pivotWidthsOf, withoutGeneratedWidths, type PivotView } from "./pivot-view";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
 import { syncInputsEqual, treeSyncInputs } from "./types";
+import { viewFilters, viewSearchOf } from "./view-filters";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
 import type { DataWriteContext } from "./data-write";
 import type { RowValidation } from "./row-validation";
@@ -385,7 +385,10 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
         }
         const nextSearchText = props.searchText ?? s.searchText;
-        const filterSpecChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin;
+        const nextSearchMode = props.searchMode === "filter" ? "filter" : "highlight";
+        const searchFilterKey = (mode: string, text: string) => (mode === "filter" && nextFilterMode === "client" ? text.trim() : "");
+        const searchFilterChanged = searchFilterKey(nextSearchMode, nextSearchText) !== searchFilterKey(s.searchMode, s.searchText);
+        const filterSpecChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged;
         const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize) : s.pageSize;
         let nextPage = props.page ?? (filterSpecChanged ? 1 : s.page);
         if (filterSpecChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
@@ -461,12 +464,14 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const nextGroupMode = groupModeOf(props);
         const nextRequestedGroupBy = nextGroupMode === "server" && nextGroup.groupByControlled ? nextGroup.requestedGroupBy : null;
         const nextServerLayout = props.groupLayout ?? null;
+        const nextSearch = viewSearchOf({ searchMode: nextSearchMode, filterMode: nextFilterMode, searchText: nextSearchText, searchOptions: s.searchOptions, columns: nextColumns, hiddenColumns: nextHiddenColumns, groupBy: nextGroup.groupBy, pivotColumnIds: nextPivotColumnIds });
+        const nextViewFilters = viewFilters(nextFilterMode, nextFilterState, nextFilterJoin, nextSearch);
         const nextSyncInputs: SyncInputs = {
           data: nextData,
           cellTypes: nextCellTypes,
           columns: nextColumns,
           sortState: nextViewSorts,
-          filterState: viewFilters(nextFilterMode, nextFilterState, nextFilterJoin),
+          filterState: nextViewFilters,
           searchText: nextSearchText,
           columnOrder: s.columnOrder,
           hiddenColumns: nextHiddenColumns,
@@ -489,12 +494,12 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         const unchanged = syncInputsEqual(nextSyncInputs, memory.lastSyncInputs) || echoOnly;
         memory.lastSyncInputs = nextSyncInputs;
 
-        const appendedLayout = !unchanged && dataOnly && foreignData ? appendedPivotLayout(s, nextData, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin)) : null;
+        const appendedLayout = !unchanged && dataOnly && foreignData ? appendedPivotLayout(s, nextData, nextViewFilters) : null;
         const nextViewIndex = unchanged || appendedLayout
           ? s.viewIndex
           : reflattened
             ? windowView(reflattened, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, s.viewIndex)
-            : computeViewIndex(nextData, nextColumns, nextViewSorts, viewFilters(nextFilterMode, nextFilterState, nextFilterJoin), s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, expandedRule: s.expandedRule, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState, tree: s.tree }), s.dataWrite);
+            : computeViewIndex(nextData, nextColumns, nextViewSorts, nextViewFilters, s.viewIndex, nextCellTypes, nextPageSize === null ? null : { page: nextPage, pageSize: nextPageSize }, nextSortLocale, groupingOf({ ...nextGroup, expandedRule: s.expandedRule, groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, totalRowCount: s.totalRowCount, sortMode: nextSortMode, dataWrite: s.dataWrite, pivotColumnIds: nextPivotColumnIds, columns: nextColumns, groupLayout: s.groupLayout, getParentId: nextGetParentId, getRowId: nextGetRowId, filterState: nextFilterState, filterMode: nextFilterMode, searchMode: nextSearchMode, searchText: nextSearchText, tree: s.tree }), s.dataWrite);
         const nextPivot = unchanged ? s.pivot : pivotOf(heldSetOf({ groupMode: nextGroupMode, serverGroupLayout: nextServerLayout, groupLayout: groupLayoutOfView(nextViewIndex) }), nextColumns, s.labels);
         const nextVisibleColumns = unchanged ? s.visibleColumns : computeVisibleColumns(nextColumns, s.columnOrder, nextHiddenColumns, nextPivot, nextGroup.groupBy);
         // Controlled columnLayout: the same echo/structural-equal rule as selection,
@@ -585,7 +590,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           else if (foreignData) nextStaleRowIds = staleStateAfterPrune(dataWrite, s.staleRowIds, pruneStaleRows(dataWrite, nextData, nextGetRowId as (row: unknown, index: number) => string));
         }
         const staleChanged = nextStaleRowIds !== s.staleRowIds;
-        const clientViewActive = viewSorts(nextSortMode, nextSortState).length > 0 || viewFilters(nextFilterMode, nextFilterState, nextFilterJoin).length > 0;
+        const clientViewActive = viewSorts(nextSortMode, nextSortState).length > 0 || nextViewFilters.length > 0;
         // An echo-only sync (every recompute input unchanged, selection/layout no-ops, flags
         // stable) returns the same state so zustand skips every listener: the controlled loop
         // pays zero store work per drag step.
@@ -599,6 +604,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           s.sortState !== nextSortState ||
           s.filterControlled !== (props.filterState !== undefined) ||
           s.searchControlled !== (props.searchText !== undefined) ||
+          s.searchMode !== nextSearchMode ||
           s.groupBy !== nextGroup.groupBy ||
           s.requestedGroupBy !== nextRequestedGroupBy ||
           s.expanded !== nextGroup.expanded ||
@@ -648,6 +654,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           filterState: nextFilterState,
           filterJoin: nextFilterJoin,
           searchText: nextSearchText,
+          searchMode: nextSearchMode,
           sortControlled: props.sortState !== undefined,
           filterControlled: props.filterState !== undefined,
           filterJoinControlled: props.filterJoin !== undefined,

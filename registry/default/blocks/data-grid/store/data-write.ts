@@ -1,4 +1,5 @@
-import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts, viewFilters } from "./compute";
+import { cellErrorKey, flashCellKey, clampIndex, clearErrorsForOps, computeSearchMatches, computeViewIndex, incrementalViewIndex, mergeCellErrors, pruneCellErrors, selectCellOf, pageStartOf, fullViewOf, viewWindowOf, windowView, sameElements, viewSorts } from "./compute";
+import { viewFiltersOf } from "./view-filters";
 import type { ValidateResult } from "../validation/validate-cell";
 import { createVerdictHold } from "./verdict-hold";
 import {
@@ -224,7 +225,7 @@ function flushEmits(ctx: DataWriteContext): void {
 export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[], pending: readonly number[] | null): number[] {
   const prevFull = fullViewOf(s.viewIndex);
   const incremental = pending && s.groupLayout === null && !treeViewActive(s)
-    ? incrementalViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), prevFull, pending, s.cellTypes, s.sortLocale, s.dataWrite)
+    ? incrementalViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFiltersOf(s), prevFull, pending, s.cellTypes, s.sortLocale, s.dataWrite)
     : null;
   if (incremental) return windowView(sameElements(incremental, prevFull) ? prevFull : incremental, viewWindowOf(s), s.viewIndex);
   return viewIndexOf(s, data);
@@ -232,7 +233,7 @@ export function resolveViewIndex(s: DataGridStoreState, data: readonly unknown[]
 
 /** The view of `data` under the sorts, filters, page, and grouping of `s`. */
 export function viewIndexOf(s: DataGridStoreState, data = s.data): number[] {
-  return computeViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFilters(s.filterMode, s.filterState, s.filterJoin), s.viewIndex, s.cellTypes, viewWindowOf(s), s.sortLocale, groupingOf(s), s.dataWrite);
+  return computeViewIndex(data, s.columns, viewSorts(s.sortMode, s.sortState), viewFiltersOf(s), s.viewIndex, s.cellTypes, viewWindowOf(s), s.sortLocale, groupingOf(s), s.dataWrite);
 }
 
 /**
@@ -244,7 +245,7 @@ export function viewIndexOf(s: DataGridStoreState, data = s.data): number[] {
  */
 export function reconcileAfterWrite(s: DataGridStoreState, nextData: readonly unknown[], ops: readonly DataOp<unknown>[]): Partial<DataGridStoreState> {
   const written = writtenCells(ops);
-  const touches = touchesViewInputs(written, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin)) || movesTreeCells(s, nextData, written);
+  const touches = touchesViewInputs(written, viewInputSorts(s), viewFiltersOf(s)) || movesTreeCells(s, nextData, written);
   const viewStale = s.viewStale || touches;
   // A pivot rebuild follows a write that moves a row between groups or keys; refreshing first would paint a frame that matches neither state.
   const groups = touches && s.groupLayout?.pivot ? {} : refreshedGroups(s, nextData, null, written);
@@ -261,7 +262,7 @@ const writtenCells = (ops: readonly DataOp<unknown>[]): CellPatch[] =>
 
 /** Whether `ops` move a row between the groups or keys of a client pivot, which then rebuilds at the next frame. */
 export function movesPivotRows(s: DataGridStoreState, ops: readonly DataOp<unknown>[]): boolean {
-  return s.groupLayout?.pivot !== undefined && touchesViewInputs(writtenCells(ops), viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin));
+  return s.groupLayout?.pivot !== undefined && touchesViewInputs(writtenCells(ops), viewInputSorts(s), viewFiltersOf(s));
 }
 
 /**
@@ -655,7 +656,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (process.env.NODE_ENV !== "production") warnGateOnce("reorder groups", "reorderRows is a no-op while groupBy groups the rows (the groups own the view order)");
       return "view-ordered";
     }
-    if (s.sortState.length > 0 || viewFilters(s.filterMode, s.filterState, s.filterJoin).length > 0) {
+    if (s.sortState.length > 0 || viewFiltersOf(s).length > 0) {
       if (process.env.NODE_ENV !== "production") warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
       return "view-ordered";
     }
@@ -805,7 +806,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const applied = batch.ops.reduce((n, op) => (op.type === "update" ? n + (op.cells?.length ?? 0) : n), 0);
 
     // Under a client pivot no row shows, so a write that moves a row between groups or keys rebuilds at the next frame.
-    const reorder = treeReorder(s, nextData, batch.touchedRows, options?.reorder, resolveReorder(options?.reorder ?? (s.groupLayout?.pivot ? "frame" : undefined), patches, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin)));
+    const reorder = treeReorder(s, nextData, batch.touchedRows, options?.reorder, resolveReorder(options?.reorder ?? (s.groupLayout?.pivot ? "frame" : undefined), patches, viewInputSorts(s), viewFiltersOf(s)));
     ctx.rowIndexCache.rebase(nextData);
     ctx.lastEmittedData = nextData;
     const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options?.reorder ?? "defer") !== "never");
@@ -839,7 +840,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     }
     // A tick that cannot touch a sort or filter input leaves a settled, search-free view where it is.
     const settled = !s.viewStale && ctx.deferredRows?.size === 0 && s.searchText.trim() === "";
-    if (settled && !marks.touched && !movesTreeRows(s, nextData, batch.touchedRows) && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFilters(s.filterMode, s.filterState, s.filterJoin))) {
+    if (settled && !marks.touched && !movesTreeRows(s, nextData, batch.touchedRows) && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFiltersOf(s))) {
       writeThenEmit(ctx, s, nextData, change, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches) }));
       emitStreamRejections(patches, batch.rejected, options?.source);
       return { applied, skipped: batch.skipped, pending: false };

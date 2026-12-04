@@ -50,6 +50,9 @@ export type ViewCellRef = CellRef & {
 /** How the quick search compares text: `matchCase` (default `false`) respects letter case, `wholeCell` (default `false`) matches only cells equal to the search text. */
 export type SearchOptions = { matchCase?: boolean | undefined; wholeCell?: boolean | undefined };
 
+/** What the quick search does to the rows: `"highlight"` marks the matches and keeps every row, `"filter"` also hides the rows without a match. */
+export type SearchMode = "highlight" | "filter";
+
 /** `T` with every member set: `Required` keeps an explicit `| undefined` under `exactOptionalPropertyTypes`. */
 export type Resolved<T> = { [K in keyof T]-?: Exclude<T[K], undefined> };
 

@@ -817,6 +817,16 @@
                "type": "registry:component",
                "target": "components/data-grid/store/follow-active-row.ts"
             },
+            {
+               "path": "registry/default/blocks/data-grid/store/search-actions.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/search-actions.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/view-filters.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/view-filters.ts"
+            },
              {
                 "path": "registry/default/blocks/data-grid/store/create-store.ts",
                 "type": "registry:component",

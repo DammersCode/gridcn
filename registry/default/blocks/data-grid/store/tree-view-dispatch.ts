@@ -17,12 +17,12 @@ export type TreeInput = {
   getParentId: (row: unknown, index: number) => string | null | undefined;
   getRowId: (row: unknown, index: number) => string;
   rowIndexCache: RowIndexCache;
-  /** True while any filter is set, also under `filterMode="server"`: the kept parents then render open. */
+  /** True while any filter is set, also under `filterMode="server"`, or a search hides rows: the kept parents then render open. */
   filterActive: boolean;
   warn: (key: string, message: string) => void;
 };
 
-type TreeGroupingState = Partial<Pick<DataGridStoreState, "checkSubtree">> & Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
+type TreeGroupingState = Partial<Pick<DataGridStoreState, "checkSubtree">> & Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "filterMode" | "searchMode" | "searchText" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
 
 /** The tree a rebuild applies; `null` without `getParentId`, and for a window of a larger result that no server tree lays out. */
 export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message: string) => void) {
@@ -36,7 +36,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
     if (process.env.NODE_ENV !== "production") warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows.");
     return null;
   }
-  const tree: TreeInput = { getParentId, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, filterActive: s.filterState.length > 0, warn };
+  const tree: TreeInput = { getParentId, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, filterActive: s.filterState.length > 0 || (s.searchMode === "filter" && s.filterMode === "client" && s.searchText.trim() !== ""), warn };
   return { groupBy: NO_GROUPS, isOpen, warn, tree };
 }
 

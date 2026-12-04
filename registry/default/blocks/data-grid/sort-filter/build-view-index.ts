@@ -63,6 +63,12 @@ export function readThrowChecks(accessor: CellAccessor, filters: readonly Filter
   return checks;
 }
 
+/** Keys the quick-search test of an internal filter spec; the view narrows by it under `searchMode="filter"`. */
+export const SEARCH_TEST: unique symbol = Symbol("searchTest");
+
+/** A filter spec that tests a row's quick-search text in one column. */
+export type SearchFilterSpec = FilterSpec & { readonly [SEARCH_TEST]: (text: string) => boolean };
+
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
 
@@ -73,6 +79,11 @@ const warnedUnwiredOperators = new Set<string>();
  * incremental path build through this so a custom predicate can never desync between them.
  */
 export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row: number) => boolean {
+  const searchTest = (filter as Partial<SearchFilterSpec>)[SEARCH_TEST];
+  if (searchTest) {
+    const readSearchText = searchTextReader(accessor);
+    return (row: number) => searchTest(readSearchText(row, filter.columnId));
+  }
   const custom = accessor.filterMatch?.(filter.columnId, filter.operator);
   const getValue = accessor.getValue;
   if (custom && getValue && isBuiltInOperator(filter.operator)) return (row: number) => custom(getValue(row, filter.columnId), filter);

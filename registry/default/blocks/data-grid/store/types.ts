@@ -4,7 +4,7 @@ import type { AutosizeFonts } from "../columns/autosize-columns";
 import type { ColumnGroupModel } from "../columns/column-groups";
 import type { SelectionChangeDetails } from "./selection-change";
 import type { ExpandedState, GroupStoreState, PivotSpec, ServerGroupLayout } from "../group-types";
-import type { ViewCellRef, ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnGroupDef, ColumnLayout, DataChange, DataGridApi, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridAction, GridCommand, GridEditEndEvent, CheckedRowsLifetime, GridSelection, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, Resolved, RowMarkersMode, SelectionState, SearchOptions, SortSpec } from "../types";
+import type { ViewCellRef, ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnGroupDef, ColumnLayout, DataChange, DataGridApi, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridAction, GridCommand, GridEditEndEvent, CheckedRowsLifetime, GridSelection, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, Resolved, RowMarkersMode, SelectionState, SearchMode, SearchOptions, SortSpec } from "../types";
 import type { DataGridLabels, DeepPartialLabels } from "../labels";
 import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
@@ -365,6 +365,8 @@ export type DataGridSyncProps<TData = unknown> = {
   defaultSearchText?: string | (() => string | null | undefined) | undefined;
   /** Fires after the user (or `actions.setSearch`) changes the search text: uncontrolled, after the grid writes it; controlled, with the next text. See `searchText`. */
   onSearchTextChange?: ((next: string) => void) | undefined;
+  /** Whether the quick search hides the rows without a match (`"filter"`) or only highlights the matches (`"highlight"`, default); a tree keeps the parents of a match, and under `filterMode="server"` or a pivot it only highlights. */
+  searchMode?: SearchMode | undefined;
   /**
    * Installed plugins (add-ons that reach into the grid): overlay layers, row bands, data-change
    * observers, commands, keymap bindings, and root mounts — one seam instead of one per add-on.
@@ -734,8 +736,10 @@ export type DataGridStoreState = Omit<
   filterMode: "client" | "server";
   filterState: FilterNode[];
   filterJoin: FilterJoinOperator;
-  /** Quick-search text; never affects `viewIndex` (search highlights + navigates, it doesn't filter). */
+  /** Quick-search text; narrows `viewIndex` only under `searchMode="filter"`. */
   searchText: string;
+  /** Mirrors the `searchMode` sync prop. */
+  searchMode: SearchMode;
   /** How `searchText` matches; set through `actions.setSearch` and kept across searches. */
   searchOptions: Resolved<SearchOptions>;
   /**

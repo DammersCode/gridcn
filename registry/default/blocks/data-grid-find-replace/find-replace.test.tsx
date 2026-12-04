@@ -32,7 +32,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
 
 afterEach(cleanup);
 
-function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationError?: (event: GridValidationErrorEvent) => void; columns?: readonly ColumnDef<Row, unknown>[]; replaceAllLimit?: number; processReplace?: UseDataGridFindReplaceOptions["processReplace"]; rows?: readonly Row[]; getParentId?: (row: Row) => string | null; gateTimeoutMs?: number; onGateAborted?: (ctx: { gate: string; reason: string }) => void } = {}) {
+function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationError?: (event: GridValidationErrorEvent) => void; columns?: readonly ColumnDef<Row, unknown>[]; replaceAllLimit?: number; processReplace?: UseDataGridFindReplaceOptions["processReplace"]; rows?: readonly Row[]; getParentId?: (row: Row) => string | null; searchMode?: "highlight" | "filter"; gateTimeoutMs?: number; onGateAborted?: (ctx: { gate: string; reason: string }) => void } = {}) {
   let data: readonly Row[] = props.rows ?? rows;
   let actions!: ReturnType<typeof useDataGridActions>;
   const changes: DataChange<Row>[] = [];
@@ -58,6 +58,7 @@ function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationEr
         tree={treeData} getParentId={props.getParentId}
         plugins={[history.plugin, findReplace.plugin]}
         readOnly={props.readOnly}
+        searchMode={props.searchMode}
         {...({ serverHeld: held } as object)}
         gateTimeoutMs={props.gateTimeoutMs}
         onGateAborted={props.onGateAborted as never}
@@ -73,7 +74,7 @@ function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationEr
     );
   }
   render(<Harness />);
-  return { data: () => data, changes, history: () => history, findReplace: () => findReplace, searchText: () => storeApi.getState().searchText, actions: () => actions, activeCell: () => storeApi.getState().activeCell, setHeld: (held: boolean) => act(() => setHeld(held)) };
+  return { data: () => data, changes, history: () => history, findReplace: () => findReplace, searchText: () => storeApi.getState().searchText, shownIds: () => storeApi.getState().viewIndex.map((i) => data[i]!.id), matchCount: () => storeApi.getState().searchMatches.length, actions: () => actions, activeCell: () => storeApi.getState().activeCell, setHeld: (held: boolean) => act(() => setHeld(held)) };
 }
 
 async function search(find: string, replacement: string) {
@@ -93,6 +94,29 @@ describe("useDataGridFindReplace", () => {
     expect(screen.getByRole("status").textContent).toBe("1 of 2 cells");
     fireEvent.click(screen.getByRole("button", { name: "Next match" }));
     expect({ status: screen.getByRole("status").textContent, active: harness.activeCell() }).toEqual({ status: "2 of 2 cells", active: { col: 0, row: 2 } });
+  });
+
+  it("under searchMode filter, Replace keeps the replaced row and moves to the next match", async () => {
+    const harness = setup({ searchMode: "filter" });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    expect(harness.shownIds()).toEqual(["a", "c"]);
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(harness.data().map((r) => r.name)).toEqual(["x one", "two", "Foo three"]));
+    expect(harness.shownIds()).toEqual(["a", "c"]);
+    await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 1 }));
+  });
+
+  it("under searchMode filter, undo of Replace all brings back the matches", async () => {
+    const harness = setup({ searchMode: "filter" });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+    expect(harness.data().map((r) => r.name)).toEqual(["x one", "two", "x three"]);
+    expect(harness.matchCount()).toBe(0);
+    act(() => harness.history().undo());
+    expect(harness.data().map((r) => r.name)).toEqual(["foo one", "two", "Foo three"]);
+    expect({ shown: harness.shownIds(), matches: harness.matchCount() }).toEqual({ shown: ["a", "c"], matches: 2 });
   });
 
   it("opens the panel and shows the match position", async () => {

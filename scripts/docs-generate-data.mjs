@@ -86,7 +86,7 @@ export const FEATURE_SINCE = {
   "1.2.0": ["find-replace", "filter-values", "column-groups", "touch"],
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
-  Unreleased: ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell"],
+  Unreleased: ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell", "search-mode"],
 };
 
 const F = (guide, reference, item) => ({ item, guide, reference });
@@ -95,6 +95,7 @@ export const FEATURES = {
   filter: F(["/docs/sort-filter-search/filtering"], ["/docs/events-state/sort-filter-events"]),
   "filter-values": F(["/docs/sort-filter-search/header-filter"], ["/docs/add-options/sort-filter-search/toolbar-options"], "data-grid-toolbar"),
   search: F(["/docs/sort-filter-search/quick-search"], ["/docs/add-options/sort-filter-search/toolbar-options"], "data-grid-toolbar"),
+  "search-mode": F(["/docs/sort-filter-search/quick-search#search-mode"], ["/docs/components-props/data-grid-props"]),
   "server-query": F(["/docs/data-modes/query-layer"], ["/docs/contracts/query-layer-reference"], "data-grid-server-query"),
   "server-search": F(["/docs/data-modes/query-server-rows"], ["/docs/add-options/server/server-rows-options"], "data-grid-server"),
   "row-check": F(["/docs/selection-shortcuts/checked-rows"], ["/docs/components-props/data-grid-props"]),
@@ -623,6 +624,7 @@ export const PROP_PAGES = {
   autosizeOnMount: "/docs/columns/column-sizing",
   cellTypes: "/docs/contracts/cell-type-contract",
   checkedRowsLifetime: "/docs/selection-shortcuts/checked-rows",
+  searchMode: "/docs/sort-filter-search/quick-search#search-mode",
   columnGroups: "/docs/columns/column-headers-groups",
   columns: "/docs/learning-path/define-columns",
   commands: "/docs/plugins/plugin-commands-shortcuts",
