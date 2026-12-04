@@ -6,6 +6,9 @@ import {
   EXPANDED,
   MAX_EXPANDED_IDS,
   expandedTest,
+  laidRuleOf,
+  recordingRule,
+  RULE,
   groupIdOf,
   groupKeyOf,
   isGroupRowId,
@@ -113,5 +116,22 @@ describe("aggregateValues", () => {
 
   it("passes every value and row to a function", () => {
     expect(aggregateValues((values, rows) => [values.length, rows.length], [1, null], [{}, {}])).toEqual([2, 2]);
+  });
+});
+
+describe("recordingRule", () => {
+  it("keeps the answers of the last layout only, so a long-lived grid does not grow them", () => {
+    const rule = vi.fn(({ rowId }: { rowId: string }) => rowId === "a");
+    const recording = recordingRule(rule);
+    const first = expandedTest(RULE, recording);
+    expect([first("a", 1), first("b", 1)]).toEqual([true, false]);
+    const second = expandedTest(RULE, recording);
+    expect(second("c", 1)).toBe(false);
+    rule.mockClear();
+    const laid = laidRuleOf(recording)!;
+    expect(laid({ rowId: "c", row: undefined, level: 1 })).toBe(false);
+    expect(rule).not.toHaveBeenCalled();
+    expect(laid({ rowId: "a", row: undefined, level: 1 })).toBe(true);
+    expect(rule).toHaveBeenCalledTimes(1);
   });
 });
