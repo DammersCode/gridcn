@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Changed `sortState`, `defaultSortState`, `filterState`, and `defaultFilterState` to take readonly arrays, such as an `as const` list. `onSortChange` and `onFilterChange` still hand a mutable array.
 - Added the `checkedRowIds`, `defaultCheckedRowIds`, and `onCheckedRowIdsChange` props: they control and report the checked rows by row id, the checks that a filter hides included.
 - Added the function form to `defaultPage`, `defaultPageSize`, and `defaultSelection`, as the other seeds have: the grid calls it once on the client after mount.
 - Added the `defaultColumn` prop: column fields that every column gets unless it sets them itself, such as `width`, `sortable`, or `resizable`. A column field replaces the default field whole.

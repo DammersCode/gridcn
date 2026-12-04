@@ -302,7 +302,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * source of truth: `onSortChange` still fires on every user-driven change (header click, `setSorts`), but the
    * displayed order moves only when the prop changes.
    */
-  sortState?: SortSpec[] | undefined;
+  sortState?: readonly SortSpec[] | undefined;
   /**
    * Who orders the rows. `"client"`: the grid sorts `data` by `sortState`. `"server"`:
    * the grid only tracks the spec (header click cycle, `aria-sort`, sort indicator, `onSortChange`)
@@ -316,7 +316,7 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   sortLocale?: string | undefined;
   /** Seeds the sort ONCE at store creation (uncontrolled, like `defaultData`); later changes are ignored. `sortState` wins when both are given. A function runs once on the client after mount, never on the server, so it can read `localStorage` without a hydration mismatch. */
-  defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined) | undefined;
+  defaultSortState?: readonly SortSpec[] | (() => readonly SortSpec[] | null | undefined) | undefined;
   /** Fires after the user (or `actions.toggleSort`/`setSorts`) changes the sort: uncontrolled, after the grid writes it; controlled, with the next sort. See `sortState`. */
   onSortChange?: ((next: SortSpec[]) => void) | undefined;
   /** Controlled group columns, outermost first. Unknown, `groupable: false`, and repeated ids drop; at most 4 levels. */
@@ -342,7 +342,7 @@ export type DataGridSyncProps<TData = unknown> = {
   /** Fires after the user (or `toggleGroup`, `setExpanded`, `expandAll`, `collapseAll`, `expandToDepth`, `reveal`) changes the open groups. */
   onExpandedChange?: ((next: ExpandedState) => void) | undefined;
   /** Controlled filter tree; same controlled/uncontrolled semantics as `sortState`. The top level combines with `filterJoin`; a {@link FilterGroup} has its own join. */
-  filterState?: FilterNode[] | undefined;
+  filterState?: readonly FilterNode[] | undefined;
   /** Controlled join of the top-level filters: `"and"` (default) matches every entry, `"or"` any one. Same controlled/uncontrolled semantics as `filterState`. */
   filterJoin?: FilterJoinOperator | undefined;
   /** Seeds the top-level join ONCE at store creation; see `defaultSortState`, also for the function form. Default: `"and"`. */
@@ -357,7 +357,7 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   filterMode?: "client" | "server" | undefined;
   /** Seeds the filters ONCE at store creation; see `defaultSortState`, also for the function form. */
-  defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined) | undefined;
+  defaultFilterState?: readonly FilterNode[] | (() => readonly FilterNode[] | null | undefined) | undefined;
   /** Fires after the user (or `actions.setFilters`) changes the filters: uncontrolled, after the grid writes them; controlled, with the next filters. See `filterState`. */
   onFilterChange?: ((next: FilterNode[]) => void) | undefined;
   /** Controlled quick-search text; same controlled/uncontrolled semantics as `sortState`. */
@@ -519,8 +519,8 @@ export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-c
 
 // Past this boundary TData erases to unknown: a column and its row always come from the same typed
 // `data`, so the ColumnDef functions take the store's `row: unknown` with no cast.
-/** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. */
-export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail"> & { getRowId: (row: unknown, dataRowIndex: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined };
+/** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. The grid never mutates the readonly sort and filter inputs. */
+export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail" | "sortState" | "defaultSortState" | "filterState" | "defaultFilterState"> & { getRowId: (row: unknown, dataRowIndex: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined; sortState?: SortSpec[] | undefined; defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined) | undefined; filterState?: FilterNode[] | undefined; defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined) | undefined };
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
