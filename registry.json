@@ -178,6 +178,11 @@
                "target": "components/data-grid/clipboard/use-data-grid-clipboard.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/clipboard/copy-scope.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/clipboard/copy-scope.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/clipboard/use-grid-clipboard.ts",
                "type": "registry:component",
                "target": "components/data-grid/clipboard/use-grid-clipboard.ts"

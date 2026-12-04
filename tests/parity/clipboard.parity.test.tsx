@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pasteText, serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
+import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
+import { serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/copy-scope";
 import { ALL_MODES, mountMode } from "./modes";
 
 describe.each(ALL_MODES)("paste in mode %s", (mode) => {

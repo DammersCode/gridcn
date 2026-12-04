@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
+import { serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/copy-scope";
 import { createDataGridStore } from "@/registry/default/blocks/data-grid/store/create-store";
 import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/store/types";
 import { buildCsv } from "@/registry/default/blocks/data-grid-io/export-grid";

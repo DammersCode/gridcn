@@ -6,7 +6,8 @@ import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, ty
 import { rowIdAtViewRow } from "../store/compute";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { useBulkGeneration } from "../validation/bulk-generation";
-import { copyCells, copyScopeCellIds, pasteGuards, pasteText, resolveCopyScope } from "./use-grid-clipboard";
+import { copyCells, pasteGuards, pasteText } from "./use-grid-clipboard";
+import { copyScopeCellIds, resolveCopyScope } from "./copy-scope";
 
 /** The paste result: `"ok"` (a paste started), `"permission-denied"`, `"empty"` (no text on the clipboard), or `"refused"` (the grid started no paste). */
 export type PasteFromClipboardResult = "ok" | "permission-denied" | "empty" | "refused";

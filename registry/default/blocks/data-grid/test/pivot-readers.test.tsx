@@ -3,7 +3,7 @@ import { buildCsv, buildExportHeaders, buildExportRows, buildXlsx } from "@/regi
 import { listZip } from "@/registry/default/blocks/data-grid-io/xlsx-fixtures.test-helper";
 import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
 import { serializeCells } from "../clipboard/serialize-cells";
-import { copyScopeCellIds, serializeCopyScope } from "../clipboard/use-grid-clipboard";
+import { copyScopeCellIds, serializeCopyScope } from "../clipboard/copy-scope";
 import type { GroupKey, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout } from "../group-types";
 import type { ServerAggregate } from "../server-spec";
 import { computeSearchMatches } from "../store/compute";
