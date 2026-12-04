@@ -68,6 +68,10 @@ describe("messages page", () => {
     expect(messages()).toContain("getRowId returned one id for more than one row of the tree");
   });
 
+  it("has a row for a duplicate row id outside a tree", () => {
+    expect(messages()).toContain("so a write by that id changes only the first of those rows");
+  });
+
   it("has a row for a detail toggle at the open id limit", () => {
     expect(messages()).toContain("so toggleDetail changed nothing");
   });

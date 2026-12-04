@@ -874,7 +874,7 @@ function optionsZ() {
 }
 
 // ---------------------------------------------------------------- messages
-const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnOnce|warnGateOnce|warnGroupOnce|pluginWarnOnce|warn|reportCallbackError|reportCallbackErrorOnce|callIsolated|new (?:Type|Range|ServerSpec)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
+const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnOnce|warnGateOnce|warnGroupOnce|pluginWarnOnce|warn|reportCallbackError|reportCallbackErrorOnce|callIsolated|warnStoreOnce|warnerOf\([^)]*\)|new (?:Type|Range|ServerSpec)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
 
 function walkSources(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -896,7 +896,8 @@ function scanMessageSites(rows) {
     const isCall = (line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && call.test(line);
     lines.forEach((line, i) => {
       if (!isCall(line)) return;
-      if (/^\s*(export )?(function|const) /.test(line) && !/throw|console/.test(line)) return;
+      // a declaration line counts only when a message call follows its name
+      if (!call.test(line.replace(/^\s*(export )?(function \w+|const \w+ =)/, ""))) return;
       // the window ends before the next message call, so the text of a later call never covers this one
       let end = i + 1;
       while (end < Math.min(i + 8, lines.length) && !isCall(lines[end])) end++;
