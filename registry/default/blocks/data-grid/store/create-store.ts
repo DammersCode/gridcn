@@ -161,14 +161,10 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initColumns = withGridLocale(init.columns, initLocale, initCellTypes, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
-  const warnedGroupIssues = new Set<string>();
+  const warnGroupIssueOnce = createWarnOnce();
   const warnGroupIssues = (model: ColumnGroupModel | null): void => {
     if (!model || process.env.NODE_ENV === "production") return;
-    for (const issue of model.issues) {
-      if (warnedGroupIssues.has(issue)) continue;
-      warnedGroupIssues.add(issue);
-      warnDev(issue);
-    }
+    for (const issue of model.issues) warnGroupIssueOnce(issue, issue);
   };
   warnGroupIssues(memory.groupModel);
   const applyDefaultColumnLayout = (columns: readonly AnyColumnDef[], hidden: string[], layout: Partial<ColumnLayout> | undefined) =>
@@ -315,12 +311,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     warnedSeedChange: false,
   } satisfies Partial<SyncMemory>);
   // Plugin-conflict dev warnings, once per key per store (resolution re-runs on list changes; a static conflict must not re-warn).
-  const pluginWarnedKeys = new Set<string>();
-  const pluginWarnOnce = (key: string, message: string): void => {
-    if (pluginWarnedKeys.has(key)) return;
-    pluginWarnedKeys.add(key);
-    warnDev(message);
-  };
+  const pluginWarnOnce = createWarnOnce();
   let warnedHiddenCheckedIgnored = false;
   const warnHiddenCheckedIgnored = (reason: string): void => {
     if (warnedHiddenCheckedIgnored) return;
