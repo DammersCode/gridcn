@@ -57,7 +57,7 @@ describe("selection stats with client pagination", () => {
       return null;
     }
     const grid = await mountMode("PC", { Child });
-    grid.act(() => grid.state().actions.selectColumn(1));
+    grid.act(() => grid.state().actions.selectColumnAt(1));
     expect(stats).toMatchObject({ numeric: 4, sum: 0 + 1 + 2 + 3 });
     grid.goToPage(2);
     expect(grid.state().selection.columns.toArray()).toEqual([1]);

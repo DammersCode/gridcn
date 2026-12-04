@@ -157,7 +157,7 @@ describe.each(["until-cleared", "across-filters"] as const)("checkedRowsLifetime
   it("across a column header click", () => {
     const { state, check } = mount({ checkedRowsLifetime });
     check(0, 1);
-    act(() => state().actions.selectColumn(0));
+    act(() => state().actions.selectColumnAt(0));
     expect(state().selection.rows.toArray()).toEqual([0, 1]);
   });
 
@@ -192,7 +192,7 @@ describe("checkedRowsLifetime until-click", () => {
     ["a Shift click", (m: ReturnType<typeof mount>) => m.state().actions.extendToAt({ col: 1, row: 4 })],
     ["a Ctrl click", (m: ReturnType<typeof mount>) => m.state().actions.pushRangeAt({ col: 0, row: 2 })],
     ["an arrow key", (m: ReturnType<typeof mount>) => getInternalActions(m.store())._moveActiveCell({ dx: 0, dy: 1 })],
-    ["a column header click", (m: ReturnType<typeof mount>) => m.state().actions.selectColumn(0)],
+    ["a column header click", (m: ReturnType<typeof mount>) => m.state().actions.selectColumnAt(0)],
   ])("clears the checks on %s", (_name, gesture) => {
     const m = mount({ checkedRowsLifetime: "until-click" });
     m.check(0, 1);

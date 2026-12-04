@@ -498,7 +498,7 @@ describe("atomic hook re-render counts", () => {
       const actions = useDataGridInternalActions();
       return (
         <>
-          <button onClick={() => actions.selectRow(0)}>select-0</button>
+          <button onClick={() => actions.selectRowAt(0)}>select-0</button>
           <SelectedProbe index={0} onRender={() => rendersRow0++} />
           <SelectedProbe index={2} onRender={() => rendersRow2++} />
         </>

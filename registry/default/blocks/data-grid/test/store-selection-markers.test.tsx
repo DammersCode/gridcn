@@ -232,7 +232,7 @@ describe("selection config defaults and gating", () => {
     const wrapper = makeConfigWrapper({ enableRowSelection: false });
     const { result } = renderHook(() => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection() }), { wrapper });
 
-    act(() => result.current.actions.selectRow(1));
+    act(() => result.current.actions.selectRowAt(1));
 
     expect(result.current.selection.rows.length).toBe(0);
   });
@@ -241,7 +241,7 @@ describe("selection config defaults and gating", () => {
     const wrapper = makeConfigWrapper({ enableColumnSelection: false });
     const { result } = renderHook(() => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection() }), { wrapper });
 
-    act(() => result.current.actions.selectColumn(1));
+    act(() => result.current.actions.selectColumnAt(1));
 
     expect(result.current.selection.columns.length).toBe(0);
   });
@@ -289,8 +289,8 @@ describe("selection config defaults and gating", () => {
     const { result } = renderHook(() => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection() }), { wrapper });
 
     act(() => {
-      result.current.actions.selectRow(0);
-      result.current.actions.selectRow(1, { additive: true });
+      result.current.actions.selectRowAt(0);
+      result.current.actions.selectRowAt(1, { additive: true });
     });
 
     // additive demoted to plain: row 1 replaces row 0 rather than joining it.

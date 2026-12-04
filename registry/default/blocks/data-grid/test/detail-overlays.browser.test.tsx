@@ -84,11 +84,11 @@ describe.each([false, true])("overlays over open detail rows (rtl %s)", (rtl) =>
   it("splits row and column bands at open rows", async () => {
     const api = await mount({ rtl });
     await toggleDetails(api, "row-2");
-    api.actions.selectColumn(3);
+    api.actions.selectColumnAt(3);
     await frame();
     expect(unpinned(ranges()).length).toBeGreaterThan(1);
     expectClearOfDetails(ranges());
-    api.actions.selectRow(2);
+    api.actions.selectRowAt(2);
     await frame();
     expect(ranges().length).toBeGreaterThan(0);
     expect(ranges().map((el) => boxFrom(2, el).height)).toEqual(ranges().map(() => ROW));

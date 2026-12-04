@@ -95,6 +95,6 @@ describe("a group row on the write paths", () => {
     const { store } = groupedStore();
     const api = apiHandleOf<Row>(store);
     expect(api.getViewRowIds()).toEqual(["a", "b", "c"]);
-    expect(api.getRow(1)).toBeUndefined();
+    expect(api.getRowAt(1)).toBeUndefined();
   });
 });

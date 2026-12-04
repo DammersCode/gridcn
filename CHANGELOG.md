@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- **Breaking:** the actions that take a view index end in `At`, like `selectCellAt` and `setRowCheckedAt`. `selectRow` is `selectRowAt`, `selectColumn` is `selectColumnAt`, and `checkRowRange` is `checkRowRangeAt`. The keymap action names `selectRow` and `selectColumn` stay. On the grid API, `getRow(rowId)` reads a row by id, shown or not, as `getRow` does in MUI X. `getRowAt(viewRowIndex)` is the 2.1 `getRow`. A number passed to `getRow` returns `undefined` and warns in development. <!-- row: at-action-names -->
 - **Breaking:** `getRowClassName` takes one context object, `{ row, rowId, viewRowIndex, dataRowIndex }`, like `getCellClassName`. In 2.1 it took `(row, viewRowIndex)`. Write `({ row }) => …` for the old first argument. The type `RowClassNameCtx` is exported. The second parameter of `getRowId` and `duplicateRow` is named `dataRowIndex`, as in the other row callbacks. <!-- row: row-class-ctx -->
 - **Breaking:** a plain header click sorts the column in every grid. In 2.1 it selected the column unless `totalRowCount` was set. A header drag and a group header click no longer select columns either. Ctrl+Space and the header menu still select a column. Set `headerClickBehavior="select"` for the old behavior. <!-- row: header-click-sorts -->
 - Changed the default texts of `labels.contextMenu.pasteBlocked` and `clipboardFailed` to sentences with a period, such as "Clipboard access failed. Use Ctrl+C or Ctrl+X."

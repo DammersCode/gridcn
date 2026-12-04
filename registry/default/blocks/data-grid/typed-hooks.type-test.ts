@@ -14,7 +14,10 @@ export function useTypedReads() {
   const ids = useDataGridSelector((state) => state.data.map((order) => order.id));
   const idList: string[] = ids;
   const api = useDataGridApi();
-  const first: Order | undefined = api.getRow(0);
+  const first: Order | undefined = api.getRowAt(0);
+  const byId: Order | undefined = api.getRow("o-1");
+  // @ts-expect-error getRow takes a row id, not a view index
+  api.getRow(0);
   return { total, missing, columns, all, idList, first };
 }
 export function usePublicStateOnly() {

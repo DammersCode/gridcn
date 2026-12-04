@@ -37,7 +37,7 @@ describe("copyHeaders", () => {
 
   it("puts the header of every column on a whole-row copy", () => {
     const store = makeStore(true);
-    store.getState().actions.selectRow(0);
+    store.getState().actions.selectRowAt(0);
     const s = store.getState();
     expect(copyCells(store as never, s, resolveCopyScope(s)!)[0]).toEqual(["Name", "=Qty", "Note"]);
   });

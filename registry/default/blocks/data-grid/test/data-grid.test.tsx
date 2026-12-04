@@ -1640,7 +1640,7 @@ describe("DataGridApi (imperative handle)", () => {
     rerender(<Harness count={3} />);
     // the callback ref re-fires on re-render (new callback identity), but with the SAME object
     expect(new Set(seen).size).toBe(1);
-    expect(seen[0]!.getRow(0)?.name).toBe("Row 0");
+    expect(seen[0]!.getRowAt(0)?.name).toBe("Row 0");
   });
 
   it("keeps one stable object across re-renders when called under the root (manual composition)", () => {
@@ -1721,15 +1721,23 @@ describe("DataGridApi (imperative handle)", () => {
     expect(typeof probe!.api.scrollTo).toBe("function");
   });
 
-  it("getRow and getViewRowIds read the current (sorted) view", () => {
+  it("getRowAt and getViewRowIds read the current (sorted) view, getRow reads by id", () => {
     const { ref } = renderWithHandle({ data: unsorted });
     act(() => ref.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
     // name-asc: Alice(0) view 0, Bob(1) view 1, Charlie(2) view 2 — data order is Charlie first
     expect(ref.current!.getViewRowIds()).toEqual(["0", "1", "2"]);
     expect(ref.current!.getViewRowIds({ loaded: true })).toEqual(["0", "1", "2"]);
-    expect(ref.current!.getRow(0)?.id).toBe("0");
-    expect(ref.current!.getRow(2)?.id).toBe("2");
-    expect(ref.current!.getRow(99)).toBeUndefined();
+    expect(ref.current!.getRowAt(0)?.id).toBe("0");
+    expect(ref.current!.getRowAt(2)?.id).toBe("2");
+    expect(ref.current!.getRowAt(99)).toBeUndefined();
+    expect(ref.current!.getRow("2")?.name).toBe("Charlie");
+    expect(ref.current!.getRow("missing")).toBeUndefined();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(ref.current!.getRow(0 as unknown as string)).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("call getRowAt"));
+    warn.mockRestore();
+    act(() => ref.current!.actions.setFilters([{ columnId: "name", operator: "equals", value: "Alice" }]));
+    expect(ref.current!.getRow("2")?.name).toBe("Charlie");
   });
 
   it("getViewRowIds maps an unloaded row (lazy hole) to its placeholder id without calling getRowId on it", () => {

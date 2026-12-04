@@ -171,11 +171,12 @@ export function OrderGrid() {
 | `focus()` | Scrolls the active cell into view and focuses it. With no active cell, it focuses the grid, and the first cell becomes active. It does nothing during an edit. |
 | `runShortcut(action)` | Runs what the key bound to a keymap action runs, whether or not a key is bound. A `commands` entry runs with its `when` and `scope`. Otherwise, or where `when` returns `false`, the built-in action runs with its guards. It does nothing before the grid mounts. |
 | `getSelection()` | Returns the selection as a snapshot. |
-| `getSelectedRows()` | Returns the checked rows as a `DataGridSelectedRows` value, the same value as `useDataGridSelectedRows()`. It includes checked rows that a filter hides. |
-| `getRow()` | Takes a view index and returns the row there, or `undefined`. |
-| `getViewRowIds()` | Returns the row id of every view row, in view order. With `pageSize`, it returns the rows of the shown page only. `getViewRowIds({ loaded: true })` leaves the placeholder ids out. |
+| `getSelectedRows()` | Returns the checked rows, the same value as `useDataGridSelectedRows()`. It includes checked rows that a filter hides. |
+| `getRow()` | Reads a row by id, or `undefined`. |
+| `getRowAt()` | Reads the row at a view index, or `undefined`. |
+| `getViewRowIds()` | Returns the row id of every view row, in view order. With `pageSize`, it returns the shown page only. `getViewRowIds({ loaded: true })` leaves the placeholder ids out. |
 
-- `getSelection`, `getRow`, and `getViewRowIds` read at call time. They never re-render the caller.
+- `getSelection`, `getRow`, `getRowAt`, and `getViewRowIds` read at call time. They never re-render the caller.
 - `getViewRowIds()[i]` is the id of view row `i`. In scroll mode, an unloaded row gets the placeholder id `__lazy-unloaded-<n>`, where `n` is its data index. `useDataGridRowIds(viewRowIndices)` returns the same ids for the view rows that you pass. `isPlaceholderRowId(id)` tells a placeholder id from a real id, so your code needs no prefix match.
 - `scrollTo`, `focus`, and `runShortcut` do nothing until a `DataGridRoot` mounts.
 

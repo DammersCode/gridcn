@@ -1028,7 +1028,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           return { selection: pushRange(s.selection, coord), activeCell: coord };
         });
       },
-      selectRow(index, opts = {}) {
+      selectRowAt(index, opts = {}) {
         const s = get();
         const { lastHighlightedRow, selection, enableRowSelection, enableMultiRange, enableRangeSelection } = s;
         if (!enableRowSelection || s.pivot) return;
@@ -1059,7 +1059,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         });
       },
       ...createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }),
-      selectColumn(index, opts = {}) {
+      selectColumnAt(index, opts = {}) {
         const s = get();
         const { lastHighlightedCol, selection, enableColumnSelection, enableMultiRange, enableRangeSelection } = s;
         if (!enableColumnSelection) return;

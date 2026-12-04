@@ -6,6 +6,9 @@ import { getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write";
 import { readSelectedRows } from "./selected-rows";
 import { dataIndexAt } from "./view-rows";
+import { warnDev } from "../is-dev";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const handles = new WeakMap<StoreApi<DataGridStoreState>, DataGridApi<unknown>>();
 const wrappers = new WeakMap<StoreApi<DataGridStoreState>, DataGridStoreWrapper>();
@@ -81,7 +84,16 @@ function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unk
     getSelectedRows() {
       return readSelectedRows(read());
     },
-    getRow(viewRowIndex) {
+    getRow(rowId) {
+      const s = read();
+      if (typeof rowId !== "string") {
+        if (process.env.NODE_ENV !== "production") warnDev("getRow takes a row id, and a number here is not a row id. To read the row at a view index, call getRowAt.");
+        return undefined;
+      }
+      const dataRowIndex = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
+      return dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
+    },
+    getRowAt(viewRowIndex) {
       const s = read();
       const dataRowIndex = dataIndexAt(s, viewRowIndex);
       return dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
