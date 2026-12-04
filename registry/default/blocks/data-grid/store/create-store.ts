@@ -1292,7 +1292,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         if (!s.filterControlled) {
           set((s2) => {
             const page = resetPage && !s2.pageControlled ? 1 : s2.page;
-            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, withIds), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf({ ...s2, filterState: withIds }), s2.dataWrite);
+            const viewIndex = computeViewIndex(s2.data, s2.columns, viewSorts(s2.sortMode, s2.sortState), viewFilters(s2.filterMode, withIds, s2.filterJoin), s2.viewIndex, s2.cellTypes, s2.pageSize === null ? null : { page, pageSize: s2.pageSize }, s2.sortLocale, groupingOf({ ...s2, filterState: withIds }), s2.dataWrite);
             resetDeferredRows(dataWrite);
             return {
               page,
