@@ -96,7 +96,7 @@ export type DataGridImportDialogProps<TData> = {
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Called with the fully-built rows on confirm; the consumer decides how to merge (replace, upsert, or a server call). Default: appends the rows to `data` as one undoable `"import"` change. A grid with `totalRowCount` holds a window of its result, so it has no default and needs this prop. Cells rejected by `validate` are already cleared in these rows. May be async (e.g. a server upsert) — the dialog stays pending until it settles and surfaces a rejection instead of closing. `ctx.signal` aborts when the user cancels or the dialog closes; pass it to your request. */
   onImport?: ((rows: TData[], ctx: ImportContext) => void | Promise<void>) | undefined;
-  /** Called once when `onImport` rejects, with the rejection. The dialog stays open. Without it, the grid's `onError` receives `import-failed`. */
+  /** Called once when the import fails, with the error: an `onImport` rejection or a refused default append. The dialog stays open. Without it, an `onImport` rejection goes to the grid's `onError` as `import-failed`. */
   onImportError?: ((error: unknown) => void) | undefined;
   /** Consumer-configurable preselection defaults (delimiter, header row, skip columns, mapping). Omit to keep the built-in detection. */
   importDefaults?: ImportDefaults | undefined;

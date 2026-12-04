@@ -3,15 +3,15 @@
 import { useLayoutEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { useDataGridEditing, useDataGridReadOnly, useDataGridSelection, type DataGridPlugin, type GridCommandCtx, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { createFillStore, useFillOnPointerDown, useFillPreview, type FillStoreApi } from "./fill-store";
+import { createFillStore, useFillOnPointerDown, useFillPreview, type FillStoreApi, type FillStoreOptions } from "./fill-store";
 import { renderFillOverlay } from "./fill-overlay";
 import { FillMount } from "./fill-mount";
 import { FILL_KEYMAP } from "./fill-keymap";
 import { detectSeries as detectSeriesBuiltIn } from "./detect-series";
 import type { ProcessFillContext, UseFillHandleOptions } from "./use-fill-handle";
 
-/** Options for {@link useDataGridFill} — the parts of `useFillHandle`'s options that don't need `scrollRef`/`layout` (only available inside `DataGridRoot`'s own subtree, where the plugin's `Mount` reads them). */
-export type UseDataGridFillOptions = Pick<UseFillHandleOptions, "disabled" | "processFill" | "detectSeries">;
+/** Options for {@link useDataGridFill}. */
+export type UseDataGridFillOptions = FillStoreOptions;
 
 /** Return value of {@link useDataGridFill}. */
 export type UseDataGridFillResult = {
@@ -41,25 +41,25 @@ export function useDataGridFill(options: UseDataGridFillOptions = {}): UseDataGr
       Mount: createFillMount(fillStore),
       commands: {
         fillDown: {
-          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).height > 1),
+          when: (ctx) => fillStore.getState().options.enableFill !== false && (ctx.readOnly || selectedRange(ctx).height > 1),
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillDown?.();
           },
         },
         fillRight: {
-          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).width > 1),
+          when: (ctx) => fillStore.getState().options.enableFill !== false && (ctx.readOnly || selectedRange(ctx).width > 1),
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillRight?.();
           },
         },
         fillSeriesDown: {
-          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).height > 1),
+          when: (ctx) => fillStore.getState().options.enableFill !== false && (ctx.readOnly || selectedRange(ctx).height > 1),
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillDown?.(true);
           },
         },
         fillSeriesRight: {
-          when: (ctx) => fillStore.getState().options.disabled !== true && (ctx.readOnly || selectedRange(ctx).width > 1),
+          when: (ctx) => fillStore.getState().options.enableFill !== false && (ctx.readOnly || selectedRange(ctx).width > 1),
           run: (ctx) => {
             if (!ctx.readOnly) fillStore.getState().fillRight?.(true);
           },
@@ -80,7 +80,7 @@ function createFillOverlay(fillStore: FillStoreApi): ComponentType<OverlayPlugin
     const onPointerDown = useFillOnPointerDown(fillStore);
     const selection = useDataGridSelection();
     const editing = useDataGridEditing();
-    const optionsDisabled = useStore(fillStore, (s) => s.options.disabled === true);
+    const optionsDisabled = useStore(fillStore, (s) => s.options.enableFill === false);
     // either disable source vetoes the fill, so the handle must vanish with it
     const disabled = useDataGridReadOnly() || optionsDisabled;
     const state = { fillPreview, onPointerDown, primaryRange: selection.current?.range ?? null, editing: editing !== null, disabled };
@@ -95,7 +95,7 @@ function createFillMount(fillStore: FillStoreApi): ComponentType {
   const processFill: NonNullable<UseDataGridFillOptions["processFill"]> = (ctx) => fillStore.getState().options.processFill?.(ctx) ?? ctx.cells;
   const detectSeries: NonNullable<UseDataGridFillOptions["detectSeries"]> = (values) => (fillStore.getState().options.detectSeries ?? detectSeriesBuiltIn)(values);
   function FillMountComponent(): ReactNode {
-    const disabled = useStore(fillStore, (s) => s.options.disabled);
+    const disabled = useStore(fillStore, (s) => s.options.enableFill === false);
     const hasProcessFill = useStore(fillStore, (s) => s.options.processFill !== undefined);
     const hasDetectSeries = useStore(fillStore, (s) => s.options.detectSeries !== undefined);
     return <FillMount fillStore={fillStore} disabled={disabled} processFill={hasProcessFill ? processFill : undefined} detectSeries={hasDetectSeries ? detectSeries : undefined} />;

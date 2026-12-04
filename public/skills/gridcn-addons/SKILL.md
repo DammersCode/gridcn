@@ -166,7 +166,7 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
 - Import hooks, in order: `parseFile`, `importDefaults.defaultHeaderRow` (a number is the header row index), `processImportRows`, `processCellFromText`, `onImport(rows, { signal, rejected, fileName, sheetName, mapping })`, `onImportError`. Hook results are re-checked against `importLimits`; `csvEncoding` takes only labels from `IMPORT_CSV_ENCODINGS`.
 - `useDataGridFindReplace({ processReplace })` can edit or veto (`false`) the plan before it is written.
 - Find & replace searches loaded rows only; on a counted or server-mode grid the panel says so.
-- Pass `onError` to `DataGridExportButton`. A throwing export is reported there. Without it, only a dev warning appears.
+- Pass `onError` to `DataGridExportButton`. A throwing export is reported there as an `export-failed` event with `format` and `retry`. Without it, the grid's `onError` gets the event, else a dev warning appears.
 - History `rollback(change)` is cell-level. It reverts only the cells that still hold the change's value and skips cells edited since.
 
 ## Grouping with add-ons
@@ -192,7 +192,7 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
     for a sparse (scroll mode) `data` array, rather than throwing.
 - **Fill/keyboard fill does nothing**: without `data-grid-fill`, the grid binds no `Mod+D` or
   `Mod+R`. Install the add-on and add `useDataGridFill().plugin` to `plugins`. A `readOnly` grid also
-  disables fill entirely, regardless of `disabled`.
+  disables fill entirely, regardless of `enableFill`.
 - **Toolbar piece invisible**: each toolbar child is independent — confirm it's actually rendered as
   a child of `<DataGridToolbar>`, not just imported.
 - **Context menu right-click does nothing**: `DataGridContextMenu` must wrap content that is inside

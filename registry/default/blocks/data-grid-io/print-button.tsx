@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
-import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useDataGridLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import { useDataGridPrint } from "./use-data-grid-print";
 import type { PrintGridOptions } from "./print-grid";
@@ -15,8 +15,8 @@ export type DataGridPrintButtonProps = {
   className?: string | undefined;
   /** Print options applied to the pass; default `{ scope: "view", includeHeaders: true }`. */
   options?: PrintGridOptions | undefined;
-  /** Receives the rejection when a print fails. Without it, the grid's `onError` receives `print-failed`; without both, the failure logs a dev-only warning. */
-  onError?: ((error: unknown) => void) | undefined;
+  /** Receives a failed print as a `print-failed` event with `retry`, in place of the grid's `onError`. Without both, the failure logs a dev-only warning. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
 /**
@@ -56,11 +56,7 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
     printGrid({ ...options, signal })
       .catch((error: unknown) => {
         if (signal.aborted) return;
-        if (onError) {
-          callIsolated("DataGridPrintButton onError threw:", () => onError(error));
-          return;
-        }
-        emitGridError(storeApi, { code: "print-failed", message: labels.io.printFailed, error, retry }, () => {
+        emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: "print-failed", message: labels.io.printFailed, error, retry }, () => {
           if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] print failed", error);
         });
       })

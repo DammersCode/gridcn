@@ -240,7 +240,7 @@ describe("useDataGridServerRows scroll mode: errors and retry", () => {
     failNext = true;
     window_(result, { start: 50, end: 60 });
     await waitFor(() => expect(result.current.status).toBe("error"));
-    expect(onError).toHaveBeenCalledWith(expect.any(Error));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "load-failed", error: expect.any(Error) })));
     expect(result.current.error).toBeInstanceOf(Error);
     expect(result.current.gridProps.error).toBe(result.current.error);
     expect(result.current.gridProps.data[55]).toBeUndefined();

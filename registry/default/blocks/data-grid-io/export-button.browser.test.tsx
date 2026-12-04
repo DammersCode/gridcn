@@ -2,7 +2,7 @@ import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, cellTypes, defineColumns, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridExportButton } from "./data-grid-io";
+import { DataGridExportButton, type ExportErrorEvent } from "./data-grid-io";
 // real stylesheet so Tailwind's `grid`/dropdown utilities actually apply
 import "@/app/global.css";
 
@@ -137,7 +137,7 @@ const boomCellType: CellType<unknown, string> = {
 
 describe("DataGridExportButton export failures (browser)", () => {
   /** Renders the button with the lazily-imported `hucre/xlsx` module mocked to fail on first use. */
-  async function renderWithFailingXlsx(onError?: (error: unknown, format: "xlsx" | "csv") => void): Promise<Error> {
+  async function renderWithFailingXlsx(onError?: (event: ExportErrorEvent) => void): Promise<Error> {
     vi.resetModules();
     const loadError = new Error("xlsx failed to load");
     // the browser mocker rejects mock factories that throw, so the failure is placed on first use
@@ -162,15 +162,17 @@ describe("DataGridExportButton export failures (browser)", () => {
     return loadError;
   }
 
-  it("calls onError with the rejection and the format when the xlsx module fails to load", async () => {
-    const onError = vi.fn();
+  it("calls onError with an export-failed event that carries the format, and a retry from onError exports again", async () => {
+    const onError = vi.fn((event: ExportErrorEvent) => {
+      if (onError.mock.calls.length === 1) event.retry?.();
+    });
     const loadError = await renderWithFailingXlsx(onError);
 
     await userEvent.click(page.getByRole("button", { name: "Export" }));
     await userEvent.click(page.getByText("Export as Excel (.xlsx)"));
 
-    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(onError).toHaveBeenCalledWith(loadError, "xlsx");
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "export-failed", message: "Export failed", error: loadError, format: "xlsx" });
 
     vi.doUnmock("hucre/xlsx");
   });
@@ -192,7 +194,7 @@ describe("DataGridExportButton export failures (browser)", () => {
     }
   });
 
-  it("calls onError with the error and 'csv' when a cell type's toText throws", async () => {
+  it("calls onError with an event of format 'csv' when a cell type's toText throws", async () => {
     const onError = vi.fn();
     await render(
       <DataGridProvider data={makeRows()} columns={boomColumns} cellTypes={{ ...cellTypes, boom: boomCellType }} getRowId={(r) => r.id}>
@@ -208,6 +210,6 @@ describe("DataGridExportButton export failures (browser)", () => {
     await userEvent.click(page.getByText("Export as CSV"));
 
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(onError).toHaveBeenCalledWith(expect.any(Error), "csv");
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "export-failed", error: expect.any(Error), format: "csv" });
   });
 });

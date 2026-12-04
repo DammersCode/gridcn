@@ -7,6 +7,7 @@ import {
   useDataGridFilterState,
   useDataGridSearchText,
   useDataGridSortState,
+  type GridErrorEvent,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitGridError, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
@@ -51,8 +52,8 @@ export type UseDataGridViewsOptions = {
   onValueChange?: ((id: string | null) => void) | undefined;
   /** Open the default view after load when the grid still holds its start state and `value` and `defaultValue` are unset. Default `true`. */
   enableDefaultView?: boolean | undefined;
-  /** Called with a load or save failure. Without it, the grid's `onError` receives `views-load-failed` or `views-save-failed`. */
-  onError?: ((error: unknown) => void) | undefined;
+  /** Receives a load or save failure as a `views-load-failed` or `views-save-failed` event with `retry`, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
 /** What `importView` returns: the added view, or why the import failed. */
@@ -216,11 +217,8 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
     setError(cause);
     setFailed(kind);
     const { onError } = latest.current;
-    if (onError) callSafely(onError, cause);
-    else {
-      const labels = storeApi.getState().labels.views;
-      emitGridError(storeApi, { code: kind === "load" ? "views-load-failed" : "views-save-failed", message: kind === "load" ? labels.loadFailed : labels.saveFailed, error: cause, retry: () => retryRef.current() });
-    }
+    const labels = storeApi.getState().labels.views;
+    emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: kind === "load" ? "views-load-failed" : "views-save-failed", message: kind === "load" ? labels.loadFailed : labels.saveFailed, error: cause, retry: () => retryRef.current() });
   }, [storeApi]);
 
   const clearError = useCallback(() => {

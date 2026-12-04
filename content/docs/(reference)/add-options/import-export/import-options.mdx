@@ -162,13 +162,13 @@ To build the rows, call `build(options)` from the hook. To build them yourself, 
 - `columns` and `cellTypes`: the values from the read state.
 - `createRow`: your own function.
 
-`setMapping(importColumnIndex, gridColumnId)` sets one menu, and `null` skips the column. It does not check for a grid column that another source column already holds. `setHasHeaderRow`, `setDelimiter`, and `setSheetName` are the calls for the header toggle, the delimiter menu, and the sheet picker of your UI. `previewRows` holds at most 10 rows.
+`setMapping(importColumnIndex, gridColumnId)` sets one menu, and `null` skips the column. It does not check for a grid column that another source column already holds. `setHasHeaderRow`, `setDelimiter`, and `setSheetName` drive the header toggle, the delimiter menu, and the sheet picker. `previewRows` holds at most 10 rows.
 
 ### checkImport [#checkimport]
 
 `checkImport` runs after the build and before `onImport`. The dialog writes nothing while it runs. An answer without `rejected` entries goes on to `onImport`. An answer with entries opens a check step. The step shows the summary and the first 100 entries as row, column, and message. Its buttons are "Import anyway", which calls `onImport`, and "Back".
 
-A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`. The import can be retried. The dialog keeps 1,000 entries and counts the rest as "and more". A `rowIndex` is an integer inside the built rows. A `columnId` that is not a grid column shows the entry without a column. A `message` is cut at 200 characters. `signal` aborts when the user cancels, closes the dialog, or loads a new file.
+A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`, and allows a retry. The dialog keeps 1,000 entries and counts the rest as "and more". A `rowIndex` is an integer inside the built rows. The step numbers rows from 1, and row 1 is the first built row, not the header row. An unknown `columnId` shows the entry without a column. A `message` is cut at 200 characters. `signal` aborts when the user cancels, closes the dialog, or loads a new file.
 
 On the server, `parseImportRows` gives the `rejected` list. See [Query layer reference](/docs/contracts/query-layer-reference#import-rows).
 
@@ -193,7 +193,7 @@ On the server, `parseImportRows` gives the `rejected` list. See [Query layer ref
 | `accessibleDescription` | `string` | The accepted types and the size limit, in English | Replaces the screen reader description of the accepted files. `DataGridImportDialog` sets it from `labels.io.dropzoneDescription`. |
 | `aria-labelledby` | `string` | none | Names the drop surface by the element with this id. It wins over `aria-label`. |
 
-A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult`: `accepted` holds the accepted files, and `rejections` holds the rejections. `matchesAccept(file, accept)` tests one file. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
+A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult` of `accepted` files and `rejections`. `matchesAccept(file, accept)` tests one file. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
 
 The root carries `data-drag-active` during a drag and `data-disabled` while `disabled` is `true`.
 

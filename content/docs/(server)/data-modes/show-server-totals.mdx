@@ -150,7 +150,7 @@ A band with a status other than `"ready"` dims. A band that loads or goes stale 
 | `fetchAggregates` | required | Resolves the values for a `{ spec, columnIds, signal }` request. |
 | `columnIds` | every column | The columns to ask for. |
 | `debounceMs` | `150` | Milliseconds to wait before each request starts. `0` starts it at once. |
-| `onError` | none | Called once per failed request. |
+| `onError` | none | Receives each failed request as an `aggregate-failed` event with `retry`. |
 | `cells` | none | Fixed cell values by column id, such as the id and a label. |
 | `refreshAfterSave` | `"settled"` | `false` skips the fetch after saves. The reporter and the hook take it too. |
 

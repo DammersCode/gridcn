@@ -38,7 +38,7 @@ export const scopedRoute = (req: Request) => handleGridRequest(req, scoped.fetch
 export const scopedRouteWithoutContext = (req: Request) => handleGridRequest(req, scoped.fetchRows);
 export const loggedRoute = (req: Request) =>
   handleGridRequest(req, plain.fetchRows, {
-    onError: ({ status, code }: GridRequestErrorContext) => void [status satisfies number, code satisfies QueryErrorCode | "server-error"],
+    onRequestError: ({ status, code }: GridRequestErrorContext) => void [status satisfies number, code satisfies QueryErrorCode | "server-error"],
   });
 export const routeWithBodyCap = (req: Request) => handleGridRequest(req, plain.fetchRows, { maxBodyBytes: 1024 });
 declare const thenableRun: (input: unknown) => PromiseLike<RowsAnswer<{ id: number }>>;
