@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Changed the default texts of `labels.contextMenu.pasteBlocked` and `clipboardFailed` to sentences with a period, such as "Clipboard access failed. Use Ctrl+C or Ctrl+X.", as the other messages of the grid.
 - **Breaking:** renamed the CSS variable `--data-grid-fallback-height` to `--grid-fallback-height`, so every grid variable starts with `--grid-`. It sets the height limit of a grid without a bounded height. Rename it in your CSS. <!-- row: grid-fallback-height -->
 - Listed in the style contract every structural data attribute, the internal ones, and the CSS rules that a Content Security Policy without inline styles blocks.
 - Fixed the `dateTime` warning for a `Date` in a column without `valueType: "date"`: each grid logs it once, when a cell of the column renders. Before, only the first grid on the page logged it. A `Date` that only reaches `toDisplayText`, such as in a group, pivot, or tree label, an export, or the status bar, no longer warns.
