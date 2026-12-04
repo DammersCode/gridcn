@@ -681,7 +681,7 @@ export const OPTION_PURPOSE = {
   "buildImportedRows.processCellFromText": "Parses one cell in place of `cellType.fromText`. Can return a promise, which makes the build asynchronous.",
   "DataGridToolbar.children": "Renders the toolbar controls inside the bar.",
   "DataGridSortList.className": "Adds a class name to the sort list.",
-  "DataGridPrintButton.onError": "Receives the rejection when a print fails.",
+  "DataGridPrintButton.onError": "Receives a failed print as a `print-failed` event with `retry`, in place of the grid's `onError`.",
   "DataGridPrintButton.className": "Adds a class name to the print button.",
   "DataGridImportDialog.open": "Shows the dialog when `true`.",
   "DataGridImportDialog.onOpenChange": "Fires with the new open state when the dialog opens or closes.",

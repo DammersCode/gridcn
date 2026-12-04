@@ -42,7 +42,7 @@ export function OrdersGrid() {
       const answer = await response.json();
       return { rows: answer.rows, totalRowCount: answer.total };
     },
-    onError: (error) => console.error("Could not load rows", error),
+    onError: (event) => console.error("Could not load rows", event.error),
   });
 
   return (

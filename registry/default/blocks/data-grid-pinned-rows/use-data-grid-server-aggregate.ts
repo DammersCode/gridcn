@@ -125,8 +125,10 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
   const statusRef = useRef<ServerAggregateStatus>("loading");
   const [tick, setTick] = useState(0);
 
+  const requestRef = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
+    requestRef.current = controller;
     setState((prev) => (prev.status === (hasValues.current ? "stale" : "loading") ? prev : { ...prev, status: hasValues.current ? "stale" : "loading", error: null }));
     const start = () => {
       const { options: o, spec: s, columnIds: ids } = latest.current;
@@ -141,7 +143,10 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
           if (controller.signal.aborted) return;
           setState((prev) => ({ ...prev, status: "error", error }));
           const { onError } = latest.current.options;
-          emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => setTick((t) => t + 1) });
+          emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => {
+            // a later request (a retry, a refresh, or a spec change) makes this event's retry stale
+            if (requestRef.current === controller) setTick((t) => t + 1);
+          } });
         });
     };
     if (debounceMs <= 0) {

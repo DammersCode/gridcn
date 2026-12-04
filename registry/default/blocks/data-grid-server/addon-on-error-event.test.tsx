@@ -72,6 +72,28 @@ describe("an add-on onError receives a GridErrorEvent with the grid's code and r
     expect(events[0]).toMatchObject({ code: "aggregate-failed", message: "Could not load the totals.", error: offline });
   });
 
+  it("useDataGridServerAggregate: a stale event retry does nothing after a later request", async () => {
+    const events: GridErrorEvent[] = [];
+    let calls = 0;
+    let result!: ServerAggregateResult;
+    function Probe() {
+      result = useDataGridServerAggregate({ fetchAggregates: () => (++calls === 1 ? Promise.reject(offline) : Promise.resolve({ name: "n" })), debounceMs: 0, onError: (event) => void events.push(event) });
+      return null;
+    }
+    render(
+      <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={[]}>
+        <Probe />
+      </DataGridProvider>,
+    );
+    await waitFor(() => expect(events).toHaveLength(1));
+    act(() => result.retry());
+    await waitFor(() => expect(result.status).toBe("ready"));
+    act(() => events[0]!.retry!());
+    await act(async () => {});
+    expect(calls).toBe(2);
+    expect(result.status).toBe("ready");
+  });
+
   it("a shared handler typed for the grid's onError fits every add-on", async () => {
     const shared = vi.fn((event: GridErrorEvent) => void event.message);
     renderHook(() => useDataGridServerRows<Row>({ getRowId: (row) => row.id, fetchRows: () => Promise.reject(offline), onError: shared }));
