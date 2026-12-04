@@ -481,9 +481,10 @@ function members(file, typeName) {
 }
 
 const GRID_PROPS = "/docs/components-props/data-grid-props";
+const GRID_REF = "/docs/components-props/data-grid-ref";
 const COLUMN_DEF = "/docs/components-props/column-def";
 const PROP_SOURCES = [
-  { title: "Provider props", id: "provider-props", file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps", fallback: `${GRID_PROPS}#all-props`, used: "DataGrid, DataGridProvider", parts: [{ file: `${BLOCKS}/data-grid/store/feature-props.ts`, type: "DataGridFeatureProps" }], accept: (e) => e.url !== COLUMN_DEF && !(e.url === GRID_PROPS && ["root-props", "imperative-handle"].includes(e.section)) },
+  { title: "Provider props", id: "provider-props", file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps", fallback: `${GRID_PROPS}#all-props`, used: "DataGrid, DataGridProvider", parts: [{ file: `${BLOCKS}/data-grid/store/feature-props.ts`, type: "DataGridFeatureProps" }], accept: (e) => e.url !== COLUMN_DEF && e.url !== GRID_REF && !(e.url === GRID_PROPS && e.section === "root-props") },
   { title: "Root props", id: "root-props", file: `${BLOCKS}/data-grid/root-props.ts`, type: "DataGridRootProps", fallback: `${GRID_PROPS}#root-props`, used: "DataGrid, DataGridRoot", accept: (e) => e.url === GRID_PROPS && e.section === "root-props" },
   { title: "Column fields", id: "column-fields", file: `${BLOCKS}/data-grid/types.ts`, type: "ColumnDef", fallback: `${COLUMN_DEF}#fields`, used: "ColumnDef", accept: (e) => e.url === COLUMN_DEF },
 ];
@@ -538,11 +539,16 @@ const PURPOSE = {
   "DataGridSyncProps.commands": "Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one.",
 };
 
+/** Sets each default value in code font; `200,000` is one value and `10, 25` is two. */
+export function codeDefault(text) {
+  return text.replace(/\bDefault ((?:true|false|-?\d+(?:,\d{3})*)(?:, -?\d+(?:,\d{3})*)*)(?=[.;]|,(?! ?\d)|$)/g, (_, values) => `Default ${values.split(", ").map((v) => `\`${v}\``).join(", ")}`);
+}
+
 function describe(src, name, entry) {
   const override = PURPOSE[`${src.type}.${name}`];
   const raw = override ?? (entry?.desc ? sentence(entry.desc) : srcJsdoc(src, name));
   if (override) for (const value of driftedDefaults(override, docsMentioning(src.file, name))) problems.push(`props: PURPOSE of ${src.type}.${name} says ${value}, which its JSDoc does not`);
-  const text = cell(override ? override : tidy(raw)).replace(/\bDefault (true|false|-?\d+)(?=[.,;]|$)/g, "Default `$1`");
+  const text = codeDefault(cell(override ? override : tidy(raw)));
   if (!text || text === ".") problems.push(`props: no purpose for ${src.type}.${name}`);
   checkCell(`props: ${src.type}.${name}`, text);
   return text;
@@ -589,6 +595,9 @@ const EVENT_PAGES = {
   pageSizeOptions: "/docs/rows-pages-menus/client-pagination#client-mode",
   onExpandedChange: "/docs/rows-pages-menus/tree-data#control",
   onDetailExpandedChange: "/docs/rows-pages-menus/master-detail#control",
+  onError: "/docs/events-state/event-shapes#operational-errors",
+  onGroupByChange: "/docs/rows-pages-menus/row-grouping",
+  onPivotChange: "/docs/rows-pages-menus/pivot",
 };
 
 function eventsZ() {

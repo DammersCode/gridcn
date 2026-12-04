@@ -149,6 +149,20 @@ describe("props page", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     expect(propTarget(undefined, undefined, "/docs/f").target).toBe("/docs/f");
   });
 
+  it("sets each default value in code font and keeps a thousands separator inside the value", async () => {
+    const { codeDefault } = await import("../scripts/docs-generate.mjs");
+    expect(codeDefault("Most cells. Default 200,000. `Infinity` lifts it.")).toBe("Most cells. Default `200,000`. `Infinity` lifts it.");
+    expect(codeDefault("Sizes. Default 10, 25, 50, 100.")).toBe("Sizes. Default `10`, `25`, `50`, `100`.");
+    expect(codeDefault("Wait. Default 200, then commit.")).toBe("Wait. Default `200`, then commit.");
+    expect(codeDefault("Flag. Default true.")).toBe("Flag. Default `true`.");
+  });
+
+  it("links every provider prop of props-z to a page other than the generic all-props table", () => {
+    const page = readFileSync("content/docs/(reference)/cheatsheets-messages/props-z.mdx", "utf8");
+    const provider = page.slice(page.indexOf("## Provider props"), page.indexOf("## Root props"));
+    expect(provider.split("\n").filter((line) => line.includes("#all-props"))).toEqual([]);
+  });
+
   it("flags a hand-written default that the JSDoc does not carry", async () => {
     const { driftedDefaults, docsMentioning } = await import("../scripts/docs-generate.mjs");
     expect(driftedDefaults("Waits. Default 200.", "Default 200.")).toEqual([]);

@@ -3,6 +3,7 @@
 // A block that imports packages the repo lacks carries `fragment="needs <pkg> [<pkg>...]"`; it compiles in full with each package as an untyped module.
 // The first sample of a page is checked alone; later blocks may also use `data`, `columns`, `rows`, `grid`, `api`, `setRows` and `Row`. Any other free name fails.
 // Every sample compiles under `strict`, noImplicitAny included.
+// A <DataGrid sample needs aria-label or aria-labelledby; on an example page and in README it also needs a height.
 // scripts/docs-code-pending.txt lists samples that fail today: `<page>#<n> fix-pending WP-nn`, where n is the 1-based position among the page's ts/tsx/js code blocks.
 // A pending sample that fails stays green. One that passes, or no longer exists, is a stale entry and fails the run.
 // Usage: node scripts/verify-docs-code.mjs [--root <dir>] [--files a.mdx,b.mdx]
@@ -11,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { capped, codeBlocks, readLf, rel, splitFrontmatter, walk } from "./docs-verify-lib.mjs";
+import { capped, codeBlocks, frontField, readLf, rel, splitFrontmatter, walk } from "./docs-verify-lib.mjs";
 
 const MAX_FRAGMENT_SHARE = 0.2;
 const CHECKED_LANGS = new Set(["ts", "tsx", "typescript", "jsx", "js", "javascript"]);
@@ -56,9 +57,9 @@ export function parsePending(text) {
   return { entries, problems };
 }
 
-/** True when a `<DataGrid` tag in the sample has no `aria-label` or `aria-labelledby`. */
-export function hasUnnamedGrid(code) {
-  for (const m of code.matchAll(/<DataGrid(?=[\s/>{])/g)) {
+/** The text of each `<DataGrid` opening tag in the sample. */
+function gridTags(code) {
+  return [...code.matchAll(/<DataGrid(?=[\s/>{])/g)].map((m) => {
     let depth = 0;
     let end = m.index + m[0].length;
     for (; end < code.length; end++) {
@@ -67,9 +68,22 @@ export function hasUnnamedGrid(code) {
       else if (c === "}") depth--;
       else if (depth === 0 && c === ">") break;
     }
-    if (!/aria-label(ledby)?=/.test(code.slice(m.index, end))) return true;
-  }
-  return false;
+    return code.slice(m.index, end);
+  });
+}
+
+/** True when a `<DataGrid` tag in the sample has no `aria-label` or `aria-labelledby`. */
+export function hasUnnamedGrid(code) {
+  return gridTags(code).some((tag) => !/aria-label(ledby)?=/.test(tag));
+}
+
+const FIXED_HEIGHT = /(?<![\w-])(?:max-)?h-(?!(?:auto|fit|min|max|full|screen|0)\b)[\w[\]./-]+|\b(?:max)?[hH]eight\s*:/;
+
+/** True when a `<DataGrid` tag sets no height; without one the grid draws at most 200 rows. `h-full` counts when the sample sizes a parent. */
+export function hasUnboundedGrid(code) {
+  const tags = gridTags(code);
+  const parentSized = FIXED_HEIGHT.test(tags.reduce((rest, tag) => rest.replace(tag, ""), code));
+  return tags.some((tag) => !FIXED_HEIGHT.test(tag) && !(parentSized && /(?<![\w-])h-full\b/.test(tag)));
 }
 
 /** True when the options object of `useDataGridServerRows` sets `page` or spreads other options, which may set it. */
@@ -183,8 +197,10 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
   const pendingList = parsePending(pendingText ?? (existsSync(pendingFile) ? readFileSync(pendingFile, "utf8") : ""));
   failures.push(...pendingList.problems);
   for (const file of pageFiles) {
-    const { body, bodyOffset } = splitFrontmatter(readLf(file));
+    const { front, body, bodyOffset } = splitFrontmatter(readLf(file));
     const path = rel(root, file);
+    // shortcut: the height rule covers example pages and README only, other pages fail it today; widen once they carry heights.
+    const isExample = frontField(front, "type") === "example";
     let total = 0;
     let ordinal = 0;
     let fragmentsHere = 0;
@@ -221,6 +237,7 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
       }
       if (/^\s*declare\s+(?:function|const|let|var|class)\b/m.test(block.code)) failures.push(`${path}:${start}: a declare statement is a placeholder that throws when pasted; write the real code or mark the block as a fragment`);
       if (hasUnnamedGrid(block.code)) failures.push(`${path}:${start}: a <DataGrid sample needs aria-label or aria-labelledby`);
+      if (isExample && hasUnboundedGrid(block.code)) failures.push(`${path}:${start}: a <DataGrid sample on an example page needs a height, such as className="h-80"`);
       const shape = serverSampleProblem(block.code);
       if (shape) shapeProblems.push({ block: { key }, message: `${path}:${start}: ${shape}` });
       blocks.push({ ...block, lang, file, path, start, key, first: !blocks.some((b) => b.file === file && b.first) });
@@ -231,7 +248,10 @@ export function run({ root = process.cwd(), files, pendingText, compilers = tscC
   const readme = join(root, "README.md");
   if (!files && existsSync(readme)) {
     for (const block of codeBlocks(readLf(readme))) {
-      if (CHECKED_LANGS.has(block.lang) && fragmentReason(block.meta) === undefined && hasUnnamedGrid(block.code)) failures.push(`README.md:${block.line}: a <DataGrid sample needs aria-label or aria-labelledby`);
+      if (CHECKED_LANGS.has(block.lang) && fragmentReason(block.meta) === undefined) {
+        if (hasUnnamedGrid(block.code)) failures.push(`README.md:${block.line}: a <DataGrid sample needs aria-label or aria-labelledby`);
+        if (hasUnboundedGrid(block.code)) failures.push(`README.md:${block.line}: a <DataGrid sample needs a height, such as className="h-80"`);
+      }
     }
   }
 

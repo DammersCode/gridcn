@@ -14,13 +14,20 @@
 .PARAMETER Port
   Local port to serve the built registry on. Default 3999.
 
+.PARAMETER Base
+  The component library that shadcn init sets up: base (default) or radix. gridcn needs Base UI,
+  so a radix run is expected to fail its typecheck; it shows what a Radix project gets.
+
 .EXAMPLE
   pwsh ./scripts/registry-smoke.ps1
   pwsh ./scripts/registry-smoke.ps1 -WorkDir C:/temp/gridcn-smoke -Port 4100
+  pwsh ./scripts/registry-smoke.ps1 -Base radix
 #>
 param(
   [string]$WorkDir = (Join-Path $env:TEMP "gridcn-registry-smoke"),
-  [int]$Port = 3999
+  [int]$Port = 3999,
+  [ValidateSet("base", "radix")]
+  [string]$Base = "base"
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,7 +65,7 @@ onlyBuiltDependencies:
 "@ | Set-Content pnpm-workspace.yaml -Encoding utf8
 }
 
-function Wait-ForHttp200([string]$url, [int]$timeoutSec = 20) {
+function Wait-ForHttp200([string]$url, [int]$timeoutSec = 90) {
   $deadline = (Get-Date).AddSeconds($timeoutSec)
   while ((Get-Date) -lt $deadline) {
     try {
@@ -179,13 +186,13 @@ try {
   Remove-Item -Recurse -Force $nextDir -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force -Path $nextDir | Out-Null
   Push-Location $nextDir
-  npx --yes create-next-app@latest . --ts --tailwind --app --no-eslint --use-pnpm --yes --skip-install
+  npx --yes create-next-app@latest . --ts --tailwind --app --src-dir --no-eslint --use-pnpm --yes --skip-install
   if ($LASTEXITCODE -ne 0) { throw "create-next-app failed." }
   Approve-NativeBuilds
   pnpm install
   if ($LASTEXITCODE -ne 0) { throw "pnpm install failed (Next)." }
 
-  npx --yes shadcn@latest init -y -b base -d
+  npx --yes shadcn@latest init -y -b $Base -d
   if ($LASTEXITCODE -ne 0) { throw "shadcn init failed (Next)." }
 
   npx --yes shadcn@latest registry add $namespaceArg
@@ -357,7 +364,7 @@ export default defineConfig({
   # does not follow "references". Vite's own docs already say to duplicate it; skipping the root
   # file causes `shadcn init` to write components.json with the LITERAL alias string unresolved,
   # which then makes `shadcn add` create files under a literal "~" directory instead of "src/".
-  npx --yes shadcn@latest init -y -f --reinstall -b base -p nova -t vite
+  npx --yes shadcn@latest init -y -f --reinstall -b $Base -p nova -t vite
   if ($LASTEXITCODE -ne 0) { throw "shadcn init failed (Vite)." }
 
   npx --yes shadcn@latest registry add $namespaceArg

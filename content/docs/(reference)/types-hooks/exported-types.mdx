@@ -20,7 +20,7 @@ The `data-grid` module exports these types next to the components and hooks. Imp
 | `CellErrorTarget` | `{ rowId, columnId }` | A cell that `clearCellErrors` names. |
 | `CellErrorEntry` | `CellErrorTarget & { message }` | A cell and its error message for `setCellErrors`. |
 
-[Data grid props](/docs/components-props/data-grid-props#imperative-handle) lists the handle members that take a `CellRef`, such as `scrollTo`. This sample keeps a `CellRef` across a sort and deletes the top two view rows through `viewIndexes`:
+[DataGrid ref handle](/docs/components-props/data-grid-ref#imperative-handle) lists the handle members that take a `CellRef`, such as `scrollTo`. This sample keeps a `CellRef` across a sort and deletes the top two view rows through `viewIndexes`:
 
 ```ts
 import {
@@ -122,7 +122,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `DataGridTreeFeature` | The type of `treeData` | The value of the `tree` prop. |
 | `DataGridDetailFeature` | The type of `detailRows` | The value of the `detail` prop. |
 
-[Data grid props](/docs/components-props/data-grid-props#imperative-handle) lists the members of the handle.
+[DataGrid ref handle](/docs/components-props/data-grid-ref#imperative-handle) lists the members of the handle.
 
 ## Plugins [#plugins]
 
