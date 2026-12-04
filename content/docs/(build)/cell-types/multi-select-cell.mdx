@@ -80,7 +80,7 @@ A click on a choice checks or unchecks it, and the editor stays open. A click ou
 
 ### Create a choice [#create]
 
-With `onCreateChoice`, search text that matches no label or value adds a "Create" option at the end of the list. <kbd>Enter</kbd> or a click calls your function. Return the new choice, or `null`. The editor checks the choice. Add it to `choices`, which your app owns:
+With `onCreateChoice`, search text that equals no label or value, in any letter case, adds a "Create" option at the end of the list. <kbd>Enter</kbd> on that option, or a click on it, calls your function. Return the new choice, or `null`. The editor checks the choice. Add it to `choices`, which your app owns:
 
 ```tsx
 import { useMemo, useState } from "react";
