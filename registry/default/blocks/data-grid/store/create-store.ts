@@ -274,7 +274,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSearchOptions = DEFAULT_SEARCH_OPTIONS;
   const initFilterState = withMatchCase(withFilterIds(init.filterState ?? dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns), warnStoreOnce), init.columns, initCellTypes);
   const initFilterJoin = (init.filterJoin ?? init.defaultFilterJoin) === "or" ? "or" : "and";
-  const initSearchMode = init.searchMode === "filter" ? "filter" : "highlight";
+  const initSearchMode = init.searchMode === "highlight" ? "highlight" : "filter";
   const initViewFilters = viewFilters(initFilterMode, initFilterState, initFilterJoin, viewSearchOf({ searchMode: initSearchMode, filterMode: initFilterMode, searchText: initSearchText, searchOptions: initSearchOptions, columns: effectiveLayout.columns, hiddenColumns: effectiveLayout.hiddenColumns, groupBy: initGroupBy, pivotColumnIds: initPivotColumnIds }));
   Object.assign(memory, {
     lastPropsCellTypes: init.cellTypes as unknown as ProvidedCellTypes,

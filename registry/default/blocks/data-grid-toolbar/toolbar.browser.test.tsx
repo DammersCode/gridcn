@@ -43,9 +43,9 @@ function ActiveCellProbe() {
   return <div data-testid="active-cell" data-row={active?.row} data-col={active?.col} />;
 }
 
-function renderGrid(rows: Row[] = makeRows(), extraColumns: readonly ColumnDef<Row, unknown>[] = columns) {
+function renderGrid(rows: Row[] = makeRows(), extraColumns: readonly ColumnDef<Row, unknown>[] = columns, searchMode?: "highlight") {
   return render(
-    <DataGridProvider data={rows} columns={extraColumns} getRowId={(r) => r.id}>
+    <DataGridProvider data={rows} columns={extraColumns} getRowId={(r) => r.id} searchMode={searchMode}>
       <DataGridToolbar>
         <DataGridSearch />
         <DataGridFilterMenu />
@@ -79,8 +79,16 @@ function gridCells(): HTMLElement[] {
 }
 
 describe("DataGridSearch", () => {
-  it("typing highlights matches and shows a match count without filtering rows", async () => {
+  it("by default, typing hides the rows without a match and highlights the rest", async () => {
     await renderGrid();
+    await page.getByRole("textbox", { name: "Search grid" }).fill("alic");
+    await expect.element(page.getByText("1/2")).toBeInTheDocument();
+    await expect.poll(() => gridCells().filter((c) => /Bob|Carol/.test(c.textContent ?? "")).length).toBe(0);
+    await expect.poll(() => gridCells().filter((c) => c.hasAttribute(GRID_ATTR.searchMatch)).length).toBe(2);
+  });
+
+  it("typing highlights matches and shows a match count without filtering rows", async () => {
+    await renderGrid(makeRows(), columns, "highlight");
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("alic");
     await expect.element(page.getByText("1/2")).toBeInTheDocument();
@@ -92,7 +100,7 @@ describe("DataGridSearch", () => {
   });
 
   it("Enter steps to the next match and moves the active cell", async () => {
-    await renderGrid();
+    await renderGrid(makeRows(), columns, "highlight");
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("alic");
     await expect.element(page.getByText("1/2")).toBeInTheDocument();
@@ -257,7 +265,7 @@ describe("DataGridSearch in a tree", () => {
   it("counts the hits under closed parents, opens their parents on Next and Previous, and wraps", async () => {
     const onExpandedChange = vi.fn();
     await render(
-      <DataGridProvider data={treeRows} columns={treeColumns} getRowId={(r) => r.id} tree={treeData} getParentId={(r) => r.parent} onExpandedChange={onExpandedChange}>
+      <DataGridProvider data={treeRows} columns={treeColumns} getRowId={(r) => r.id} tree={treeData} getParentId={(r) => r.parent} onExpandedChange={onExpandedChange} searchMode="highlight">
         <DataGridToolbar>
           <DataGridSearch />
         </DataGridToolbar>

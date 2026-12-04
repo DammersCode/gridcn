@@ -28,6 +28,12 @@ const shownIds = (s: StoreApi<DataGridStoreState>) => Array.from(s.getState().vi
 const matchedIds = (s: StoreApi<DataGridStoreState>) => [...new Set(s.getState().searchMatches.map((m) => m.rowId))];
 
 describe("searchMode", () => {
+  it("hides the rows without a match by default", () => {
+    const s = store();
+    act(() => s.getState().actions.setSearch("oslo"));
+    expect({ mode: s.getState().searchMode, shown: shownIds(s) }).toEqual({ mode: "filter", shown: ["a", "c", "d"] });
+  });
+
   it("highlights without hiding rows in highlight mode", () => {
     const s = store({ searchMode: "highlight" });
     act(() => s.getState().actions.setSearch("oslo"));

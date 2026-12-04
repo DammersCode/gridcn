@@ -54,7 +54,7 @@ The grid keeps a `viewIndex` array. Its entry at a view index is the data index 
 - A call to `actions.reconcileView()`.
 - A page or page-size change of a paged grid.
 
-A mode set to `"server"` skips its own step, because your backend applies the sort or the filter. A search never narrows the view. It highlights matches and moves between them.
+A mode set to `"server"` skips its own step, because your backend applies the sort or the filter. A client search narrows the view like a filter, unless `searchMode="highlight"`. It also highlights matches and moves between them.
 
 A rebuild changes the view index of rows. It never changes a row id.
 

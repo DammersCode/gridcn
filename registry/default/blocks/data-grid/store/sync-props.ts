@@ -385,7 +385,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           if (process.env.NODE_ENV !== "production") warnHiddenCheckedIgnored("with sortMode=\"server\" or filterMode=\"server\" (the grid does not hold every row)");
         }
         const nextSearchText = props.searchText ?? s.searchText;
-        const nextSearchMode = props.searchMode === "filter" ? "filter" : "highlight";
+        const nextSearchMode = props.searchMode === "highlight" ? "highlight" : "filter";
         const searchFilterKey = (mode: string, text: string) => (mode === "filter" && nextFilterMode === "client" ? text.trim() : "");
         const searchFilterChanged = searchFilterKey(nextSearchMode, nextSearchText) !== searchFilterKey(s.searchMode, s.searchText);
         const filterSpecChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged;

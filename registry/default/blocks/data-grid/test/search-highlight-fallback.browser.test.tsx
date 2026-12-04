@@ -40,7 +40,7 @@ describe("quick-search tint without the search-highlight theme color", () => {
     document.documentElement.style.setProperty("--search-highlight", "initial");
     document.documentElement.style.setProperty("--color-search-highlight", "initial");
     await render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchText="3">
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchMode="highlight" searchText="3">
         <DataGridRoot className="h-75 w-100">
           <DataGridHeader />
           <DataGridBody />
@@ -55,7 +55,7 @@ describe("quick-search tint without the search-highlight theme color", () => {
 
   it("puts the search-match classes on matching cells only", async () => {
     await render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchText="3">
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchMode="highlight" searchText="3">
         <DataGridRoot className="h-75 w-100">
           <DataGridHeader />
           <DataGridBody />
@@ -74,7 +74,7 @@ describe("quick-search tint without the search-highlight theme color", () => {
     document.documentElement.style.setProperty("--search-highlight", "initial");
     document.documentElement.style.setProperty("--color-search-highlight", "initial");
     await render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchText="3">
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchMode="highlight" searchText="3">
         <DataGridRoot className="h-75 w-100">
           <DataGridHeader />
           <DataGridBody />

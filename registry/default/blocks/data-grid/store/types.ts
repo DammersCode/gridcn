@@ -365,7 +365,7 @@ export type DataGridSyncProps<TData = unknown> = {
   defaultSearchText?: string | (() => string | null | undefined) | undefined;
   /** Fires after the user (or `actions.setSearch`) changes the search text: uncontrolled, after the grid writes it; controlled, with the next text. See `searchText`. */
   onSearchTextChange?: ((next: string) => void) | undefined;
-  /** Whether the quick search hides the rows without a match (`"filter"`) or only highlights the matches (`"highlight"`, default); a tree keeps the parents of a match, and under `filterMode="server"` or a pivot it only highlights. */
+  /** Whether the quick search hides the rows without a match (`"filter"`, default) or only highlights the matches (`"highlight"`); a tree keeps the parents of a match, and under `filterMode="server"` or a pivot it only highlights. */
   searchMode?: SearchMode | undefined;
   /**
    * Installed plugins (add-ons that reach into the grid): overlay layers, row bands, data-change

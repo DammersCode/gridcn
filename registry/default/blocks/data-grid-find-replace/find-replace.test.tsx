@@ -146,7 +146,7 @@ describe("useDataGridFindReplace", () => {
   });
 
   it("Replace all with matches under closed tree parents says that they stay unchanged", async () => {
-    const harness = setup({ getParentId: (row) => (row.id === "b" ? null : "b") });
+    const harness = setup({ getParentId: (row) => (row.id === "b" ? null : "b"), searchMode: "highlight" });
     act(() => harness.findReplace().open("replace"));
     await search("foo", "x");
     fireEvent.click(screen.getByRole("button", { name: "Replace all" }));

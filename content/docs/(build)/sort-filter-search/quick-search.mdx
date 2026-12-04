@@ -6,7 +6,7 @@ type: feature
 aliases: ["search box", "find in grid", "highlight matches", "search all columns"]
 ---
 
-Users type a word and the grid highlights every cell that holds it. `DataGridSearch` is the input. It counts the matches, and it moves the active cell from match to match. With `searchMode="filter"`, the search also hides the rows without a match.
+Users type a word and the grid highlights every cell that holds it. `DataGridSearch` is the input. It counts the matches, and it moves the active cell from match to match. By default, the search also hides the rows without a match.
 
 <ComponentPreview name="data-grid-quick-search-demo" />
 
@@ -65,7 +65,7 @@ Search keeps at most 1,000 matches. Past that cap the counter reads the current 
 
 ## Hide rows without a match [#search-mode]
 
-`searchMode` takes a `SearchMode` and sets what the search does to the rows. `"highlight"` keeps every row and marks the matches. `"filter"` also hides each row without a match. The default is `"highlight"`.
+`searchMode` takes a `SearchMode` and sets what the search does to the rows. `"filter"` marks the matches and hides each row without one. `"highlight"` keeps every row and only marks the matches. The default is `"filter"`.
 
 Under `"filter"`, the search and the [column filters](/docs/sort-filter-search/filtering) must both match. The search reads the same visible columns as the highlight. A [tree](/docs/rows-pages-menus/tree-data) keeps the parents of each match. A paged grid goes back to page 1 when the search changes.
 

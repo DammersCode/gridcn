@@ -102,7 +102,7 @@ describe("paging the view, controlled size", () => {
 
 describe("paging the view: search and reorder", () => {
   it("quick search counts matches on every page and highlights the shown page", () => {
-    const m = mount();
+    const m = mount({ searchMode: "highlight" });
     act(() => m.state().actions.setSearch("9"));
     expect(m.state().searchMatches).toEqual([{ row: 9, columnId: "n", rowId: "r9" }]);
     expect(m.state().searchMatchSet.size).toBe(0);

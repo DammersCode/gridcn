@@ -720,9 +720,13 @@ describe("hidden columns", () => {
   });
 });
 
-describe("search never filters viewIndex", () => {
+describe("searchMode highlight never filters viewIndex", () => {
   it("setSearch leaves viewIndex unchanged (highlight + navigate only)", () => {
-    const wrapper = makeWrapper();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={rows()} columns={columns} getRowId={(r) => r.id} searchMode="highlight">
+        {children}
+      </DataGridProvider>
+    );
     const { result, rerender } = renderHook(
       () => ({
         actions: useDataGridInternalActions(),
@@ -750,7 +754,7 @@ describe("search never filters viewIndex", () => {
     ];
     function Harness() {
       return (
-        <DataGridProvider data={rows()} columns={cols} getRowId={(r) => r.id}>
+        <DataGridProvider data={rows()} columns={cols} getRowId={(r) => r.id} searchMode="highlight">
           <Probe />
         </DataGridProvider>
       );

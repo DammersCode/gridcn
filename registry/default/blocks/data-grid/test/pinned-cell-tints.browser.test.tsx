@@ -24,7 +24,7 @@ async function mount(searchText?: string) {
   let actions!: ReturnType<typeof useDataGridActions>;
   await render(
     <div style={{ height: 300, width: 400 }}>
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchText={searchText}>
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchMode="highlight" searchText={searchText}>
         <ActionsCapture onActions={(a) => (actions = a)} />
         <DataGridRoot className="h-75 w-100">
           <DataGridHeader />

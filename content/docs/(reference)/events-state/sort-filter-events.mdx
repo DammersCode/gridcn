@@ -89,7 +89,7 @@ The callback runs after the grid writes the filters. If it throws, the filters s
 
 ## onSearchTextChange [#onsearchtextchange]
 
-The callback receives the new text. If the text equals the current text, it does not fire. Quick search highlights matches and moves between them. It never filters the rows.
+The callback receives the new text. If the text equals the current text, it does not fire. Quick search highlights matches and moves between them. By default, it also hides the rows without a match.
 
 The callback runs after the grid writes the text. If it throws, the text stays, and the error goes to `reportError`. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 

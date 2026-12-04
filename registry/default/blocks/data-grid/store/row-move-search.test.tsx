@@ -16,7 +16,7 @@ it("moves the search match with the row it matched", () => {
     return null;
   }
   render(
-    <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} defaultSearchText="needle">
+    <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} searchMode="highlight" defaultSearchText="needle">
       <Probe />
     </DataGridProvider>,
   );

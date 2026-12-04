@@ -290,7 +290,7 @@ describe("a tree grid", () => {
 
 describe("quick search in a tree", () => {
   it("finds and counts the hits under closed parents, keys every hit by row id, and highlights only the rows in view", () => {
-    const { state, actions } = make();
+    const { state, actions } = make({ searchMode: "highlight" });
     act(() => actions.setSearch("e"));
     expect(state().searchMatches).toEqual([
       { row: -1, columnId: "name", rowId: "a1" },
@@ -304,7 +304,7 @@ describe("quick search in a tree", () => {
 
   it("keeps the index of each hit when reveal opens its parents", () => {
     const onExpandedChange = vi.fn();
-    const { state, actions } = make({ onExpandedChange });
+    const { state, actions } = make({ onExpandedChange, searchMode: "highlight" });
     act(() => actions.setSearch("e"));
     act(() => actions.reveal(state().searchMatches[1]!.rowId!));
     expect(onExpandedChange).toHaveBeenCalledTimes(1);
@@ -318,7 +318,7 @@ describe("quick search in a tree", () => {
   });
 
   it("finds every hit in view under a filter, which holds the kept parents open", () => {
-    const { state, actions } = make();
+    const { state, actions } = make({ searchMode: "highlight" });
     act(() => actions.setFilters([{ columnId: "name", operator: "contains", value: "a" }]));
     act(() => actions.setSearch("e"));
     expect(state().searchMatches).toEqual([
@@ -329,7 +329,7 @@ describe("quick search in a tree", () => {
   });
 
   it("keeps full-view rows on a paged tree and highlights only the rows of the page", () => {
-    const { state, actions } = make({ defaultPageSize: 1 } as Partial<InternalSyncProps>);
+    const { state, actions } = make({ defaultPageSize: 1, searchMode: "highlight" } as Partial<InternalSyncProps>);
     act(() => actions.setSearch("e"));
     expect(state().searchMatches.map((m) => [m.row, m.rowId])).toEqual([[-1, "a1"], [-1, "a1x"], [1, "b"], [2, "c"]]);
     expect(state().searchMatchSet.size).toBe(0);

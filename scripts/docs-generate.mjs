@@ -521,7 +521,7 @@ const PURPOSE = {
   "DataGridSyncProps.onPageSizeChange": "Fires with the new page size after a change of the page size.",
   "DataGridSyncProps.onPageChange": "Fires with the new page after a page change, and with 1 after a filter change.",
   "DataGridSyncProps.onGateAborted": "Fires once for every async gate that the grid stopped waiting for, with its name and the reason.",
-  "DataGridSyncProps.searchMode": "What the quick search does to the rows: `\"highlight\"` marks the matches, `\"filter\"` also hides the rows without one. Default `\"highlight\"`.",
+  "DataGridSyncProps.searchMode": "What the quick search does to the rows: `\"highlight\"` marks the matches, `\"filter\"` also hides the rows without one. Default `\"filter\"`.",
   "DataGridSyncProps.sortMode": "Who sorts: `\"client\"` sorts `data`, `\"server\"` only tracks the sort. Default `\"server\"` with `totalRowCount`, else `\"client\"`.",
   "DataGridSyncProps.filterMode": "Who filters: `\"client\"` filters `data`, `\"server\"` only tracks the filters. Default `\"server\"` with `totalRowCount`, else `\"client\"`.",
   "DataGridSyncProps.enableColumnReorder": "Enables drag-to-reorder columns grid-wide. Default `true`. `false` makes `setColumnOrder` do nothing.",
