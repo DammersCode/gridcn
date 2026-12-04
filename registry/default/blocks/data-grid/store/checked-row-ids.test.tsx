@@ -55,9 +55,27 @@ describe("checkedRowIds", () => {
     expect(checkedIds(grid.state())).toEqual(["c"]);
     grid.rerender({ checkedRowIds: ["a", "c"], onCheckedRowIdsChange });
     expect(checkedIds(grid.state())).toEqual(["a", "c"]);
-    const calls = onCheckedRowIdsChange.mock.calls.length;
     grid.rerender({ checkedRowIds: ["c", "a"], onCheckedRowIdsChange });
-    expect(onCheckedRowIdsChange.mock.calls.length).toBe(calls);
+    expect(onCheckedRowIdsChange).not.toHaveBeenCalled();
+  });
+
+  it("checks exactly the named set when an id repeats", () => {
+    const grid = mount({ defaultCheckedRowIds: ["a", "b"] });
+    act(() => grid.state().actions.setCheckedRowIds(["a", "a"]));
+    expect(checkedIds(grid.state())).toEqual(["a"]);
+  });
+
+  it("seeds from a function once on the client", () => {
+    const grid = mount({ defaultCheckedRowIds: () => ["c"] });
+    expect(checkedIds(grid.state())).toEqual(["c"]);
+  });
+
+  it("drops ids hidden by a filter without across-filters, and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = mount({ checkedRowsLifetime: "until-cleared", defaultFilterState: hideBob, defaultCheckedRowIds: ["a", "b"] });
+    expect(checkedIds(grid.state())).toEqual(["a"]);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("not in the view"))).toBe(true);
+    warn.mockRestore();
   });
 
   it("resolves ids against the data of the same render", () => {

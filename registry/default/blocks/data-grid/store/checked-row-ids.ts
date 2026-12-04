@@ -19,9 +19,9 @@ export function checkedRowIdsOf(s: DataGridStoreState): readonly string[] | null
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  const set = new Set(a);
-  return b.every((id) => set.has(id));
+  const setA = new Set(a);
+  const setB = new Set(b);
+  return setA.size === setB.size && [...setB].every((id) => setA.has(id));
 }
 
 /** The store patch that checks exactly `ids`: shown rows in the row channel, the others remembered while `checkedRowsLifetime="across-filters"` keeps hidden checks. */
@@ -50,16 +50,22 @@ export function checkedRowIdsPatch(s: DataGridStoreState, ids: readonly string[]
   };
 }
 
-/** Calls `onCheckedRowIdsChange` when the set of checked ids changes, and applies a controlled `checkedRowIds` that differs from it. */
+/** Calls `onCheckedRowIdsChange` when the user or code changes the set of checked ids, and applies a controlled `checkedRowIds` without calling it. */
 export function useCheckedRowIds(store: StoreApi<DataGridStoreState>, checkedRowIds: readonly string[] | undefined, selectionControlled: boolean, owned: boolean): void {
   const warnedBoth = useRef(false);
+  const applyingProp = useRef(false);
   useEffect(() => {
     if (!owned || checkedRowIds === undefined) return;
     if (selectionControlled && !warnedBoth.current && process.env.NODE_ENV !== "production") {
       warnedBoth.current = true;
       warnDev("checkedRowIds and selection both set the checked rows, so the one that changed last wins. Pass the checked rows in one of them.");
     }
-    store.getState().actions.setCheckedRowIds(checkedRowIds);
+    applyingProp.current = true;
+    try {
+      store.getState().actions.setCheckedRowIds(checkedRowIds);
+    } finally {
+      applyingProp.current = false;
+    }
   }, [store, checkedRowIds, selectionControlled, owned]);
   useLayoutEffect(() => {
     if (!owned) return;
@@ -69,7 +75,7 @@ export function useCheckedRowIds(store: StoreApi<DataGridStoreState>, checkedRow
       const ids = checkedRowIdsOf(s);
       if (ids === null || (last !== null && sameIds(ids, last))) return;
       last = ids;
-      const onChange = s.onCheckedRowIdsChange;
+      const onChange = applyingProp.current ? undefined : s.onCheckedRowIdsChange;
       if (onChange) callIsolated("onCheckedRowIdsChange threw:", () => onChange([...ids]));
     });
   }, [store, owned]);
