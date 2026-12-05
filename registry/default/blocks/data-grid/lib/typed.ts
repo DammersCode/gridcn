@@ -23,7 +23,7 @@ export function getOrThrow<K, V>(map: { get(key: K): V | undefined; has(key: K):
 }
 
 /** `value[key]` read as a plain property access, for an object whose type declares no such key. */
-export function fieldOf(value: object, key: string): unknown {
+export function fieldOf(value: object, key: PropertyKey): unknown {
   return Reflect.get(value, key);
 }
 

@@ -139,7 +139,7 @@ function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTyp
     };
     // the loaded editor is modal, so a press on another cell or a Tab out ends the edit before it opens
     const onFocusOut = (event: FocusEvent) => {
-      if (!cell.contains(event.relatedTarget as Node | null)) cancel(); // relatedTarget on a focus event is a Node or null
+      if (!cell.contains(event.relatedTarget instanceof Node ? event.relatedTarget : null)) cancel();
     };
     cell.addEventListener("keydown", onKeyDown);
     cell.addEventListener("focusout", onFocusOut);

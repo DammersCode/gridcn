@@ -105,7 +105,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       const action = matchKeymap(keymapEvent, s.keymap, isMacPlatform(), (a) => (a === "toggleDetail" || a === "cancel") && s.commands?.[a]?.scope !== "editing");
       if (action === null) return;
       // a nested grid owns its Escape (it cancels its own edit or selection) and every key of its open editor
-      if (closestGridRoot(event.target as Node) !== closestGridRoot(event.currentTarget) && (action === "cancel" || isFromEditorInput(event))) return;
+      if (closestGridRoot(event.target) !== closestGridRoot(event.currentTarget) && (action === "cancel" || isFromEditorInput(event))) return;
       // a command whose `when` declines leaves the key to the detail's own path back to the row
       if (s.commands?.[action] && s.commands[action].when?.(commandCtxOf(storeApi)) !== false) {
         dispatchGridAction({ action, actions, storeApi, scrollRef: { current: null }, scrollCellIntoView: (coord) => s.scrollToCellImpl?.(coord), preventDefault: () => event.preventDefault(), whenAsked: true });
@@ -132,7 +132,8 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const onFocus = useCallback(
     (event: ReactFocusEvent<HTMLDivElement>) => {
       focusedRef.current = true;
-      gridRootRef.current = closestGridRoot(event.currentTarget) as HTMLElement | null; // closestGridRoot returns the grid root element
+      const root = closestGridRoot(event.currentTarget);
+      gridRootRef.current = root instanceof HTMLElement ? root : null;
       onFocusWithin?.(rowId, true);
     },
     [onFocusWithin, rowId],

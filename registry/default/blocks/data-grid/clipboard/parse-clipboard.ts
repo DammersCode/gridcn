@@ -28,8 +28,8 @@ function cellNodeToText(cell: Element): string {
   for (const node of Array.from(cell.childNodes)) {
     if (node.nodeType === Node.TEXT_NODE) {
       out += node.textContent ?? "";
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const el = node as Element; // nodeType ELEMENT_NODE was just checked
+    } else if (node instanceof Element) {
+      const el = node;
       if (el.tagName === "BR") {
         out += "\n";
       } else if (BLOCK_TAGS.has(el.tagName) && out !== "") {

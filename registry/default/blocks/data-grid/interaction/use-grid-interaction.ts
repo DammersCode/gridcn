@@ -145,11 +145,11 @@ function revealCell(env: RevealEnv, coord: ViewCoord, options?: ScrollCellOption
 }
 
 function contextMenuOnLongPress(env: PressEnv, event: ReactPointerEvent<HTMLElement>): () => void {
-  const target = event.target as Element; // a pointer event always targets an Element
+  const target = event.target instanceof Element ? event.target : null;
   const { clientX, clientY } = event;
   return () => {
     env.markSelectionPointer("touch");
-    if (target.isConnected) target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }));
+    if (target?.isConnected) target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }));
   };
 }
 
@@ -208,7 +208,7 @@ function mousePressCell(env: PressEnv, coord: ViewCoord, event: ReactPointerEven
   if (!ownsClick) getInternalActions(storeApi)._setSelectionPress(true);
   const state = storeApi.getState();
   const isMultiKey = isMultiKeyOf(env, event);
-  linkPressRef.current = !ownsClick && isMultiKey && (event.target as Element | null)?.closest("a") ? coord : null; // a pointer event always targets an Element
+  linkPressRef.current = !ownsClick && isMultiKey && event.target instanceof Element && event.target.closest("a") ? coord : null;
   // Excel activation model: a click NEVER starts editing — it only
   // selects; dblclick/Enter/F2/typing edit. Only checkbox cells resolve a stationary
   // click into a direct toggle (a control, not an editor).
@@ -232,7 +232,7 @@ function cellPointerDown(env: PressEnv, coord: ViewCoord, event: ReactPointerEve
   // React bubbles portaled events through the React tree, so a press in a cell's popup editor reaches this handler; the editor owns it.
   if (isCellEditorEvent(event)) return;
   // The toggle's own click opens or closes the row; the press only arms the long press.
-  if (event.pointerType === "touch" && (event.target as Element).closest(EXPAND_TOGGLE_SELECTOR)) {
+  if (event.pointerType === "touch" && event.target instanceof Element && event.target.closest(EXPAND_TOGGLE_SELECTOR)) {
     env.beginTouchPress(event, { tapKey: "toggle", onTap: () => {}, onLongPress: contextMenuOnLongPress(env, event) });
     return;
   }
@@ -378,7 +378,7 @@ function selectionHandleDrag(env: PressEnv, corner: "start" | "end", event: Reac
 }
 
 function rootPointerDown(env: PressEnv, event: ReactPointerEvent<HTMLElement>): void {
-  const handle = (event.target as Element).closest<HTMLElement>(gridAttrSelector("selectionHandle")); // a pointer event always targets an Element
+  const handle = event.target instanceof Element ? event.target.closest<HTMLElement>(gridAttrSelector("selectionHandle")) : null;
   if (handle && !isForeignEvent(event)) {
     selectionHandleDrag(env, handle.getAttribute(GRID_ATTR.selectionHandle) === "start" ? "start" : "end", event);
     return;
@@ -387,8 +387,7 @@ function rootPointerDown(env: PressEnv, event: ReactPointerEvent<HTMLElement>): 
   if (event.target !== event.currentTarget) return;
   // a press inside a portaled popover editor (select/date) is not a click-away, even if it
   // somehow bubbles here — data-grid-cell-editor is the marker both editors' content carries.
-  const target = event.target as HTMLElement;
-  if (target.closest(gridAttrSelector("cellEditor"))) return;
+  if (event.target instanceof Element && event.target.closest(gridAttrSelector("cellEditor"))) return;
   env.session.actions.clearCellSelection();
 }
 

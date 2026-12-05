@@ -64,7 +64,7 @@ const INTERACTIVE_CONTENT =
 /** Whether an event starts on interactive content inside a cell or header cell, which owns its own gestures. */
 export function fromInteractiveContent(event: { target: EventTarget | null; currentTarget: EventTarget }): boolean {
   const target = event.target instanceof Element ? event.target.closest(INTERACTIVE_CONTENT) : null;
-  return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target); // currentTarget is the element the handler is bound to
+  return target !== null && target !== event.currentTarget && event.currentTarget instanceof Node && event.currentTarget.contains(target);
 }
 
 export const EXPAND_TOGGLE_SELECTOR = "[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]";
@@ -81,7 +81,7 @@ const isActivationKey = (event: ReactKeyboardEvent<HTMLElement>) =>
   (event.key === "Enter" || event.key === " ") && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 // The marker header checkbox keeps the grid's keys.
-function isHostedControl(target: HTMLElement): boolean {
+function isHostedControl(target: Element): boolean {
   const control = target.closest(INTERACTIVE_CONTENT);
   const host = target.closest('[role="gridcell"], [role="columnheader"]:not([data-grid-marker-header])');
   return control !== null && host !== null && control !== host && host.contains(control);
@@ -89,12 +89,12 @@ function isHostedControl(target: HTMLElement): boolean {
 
 /** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger or control in a cell keeps only Enter and Space for its click. */
 export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boolean {
-  const target = event.target as HTMLElement | null; // the focused element; an SVG one reads isContentEditable as undefined, so false
+  const target = event.target instanceof Element ? event.target : null;
   return (
     target !== null &&
     target !== event.currentTarget &&
     (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) ||
-      target.isContentEditable ||
+      (target instanceof HTMLElement && target.isContentEditable) ||
       target.closest(gridAttrSelector("cellEditor")) !== null ||
       (isActivationKey(event) &&
         (isHostedControl(target) || target.closest(`${gridAttrSelector("headerMenuTrigger")}, ${gridAttrSelector("headerFilterTrigger")}, ${EXPAND_TOGGLE_SELECTOR}`) !== null)) ||

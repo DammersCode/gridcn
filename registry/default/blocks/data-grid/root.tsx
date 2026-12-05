@@ -46,7 +46,7 @@ import { GRID_ATTR } from "./data-attributes";
 import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
-import { at } from "./lib/typed";
+import { at, fieldOf } from "./lib/typed";
 import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 
@@ -68,7 +68,7 @@ const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSPr
  */
 function suppressNativeTouchContextMenu(event: ReactMouseEvent<HTMLElement>) {
   // portaled popups (comments, find and replace), nested grids, and the detail keep their native menu and their own handlers
-  if ((event.nativeEvent as PointerEvent).pointerType !== "touch" || isPortaledEvent(event) || isForeignEvent(event)) return;
+  if (fieldOf(event.nativeEvent, "pointerType") !== "touch" || isPortaledEvent(event) || isForeignEvent(event)) return;
   event.preventDefault();
   event.stopPropagation();
 }

@@ -300,7 +300,8 @@ const columnsByLocale = new WeakMap<AnyColumnDef, { key: string; resolved: AnyCo
 /** The option a column needs before it takes the grid locale: `null` when it needs none, `undefined` when it never takes it. */
 function localeTriggerOf(type: string | undefined, cellTypes: Record<string, CellType> | undefined): "format" | null | undefined {
   if (type === undefined) return undefined;
-  return type === "date" || (cellTypes?.[type] as { [FOLLOWS_GRID_LOCALE]?: unknown } | undefined)?.[FOLLOWS_GRID_LOCALE] === true ? null : LOCALE_FORMAT_KEYS.get(type); // the cell type registry erases its value type; the flag is a symbol-keyed marker
+  const cellType = cellTypes?.[type];
+  return type === "date" || (cellType !== undefined && fieldOf(cellType, FOLLOWS_GRID_LOCALE) === true) ? null : LOCALE_FORMAT_KEYS.get(type);
 }
 
 /**
