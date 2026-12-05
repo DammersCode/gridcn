@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CellBoundaryGate } from "./rows/render-boundary";
 import {
   useDataGridActions,
   useDataGridInternalActions,
@@ -98,6 +99,9 @@ export type DataGridBodyProps = {
 };
 
 /** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */
+/** The rows under one {@link CellBoundaryGate}; without a report scope a throw goes on to the app. */
+const wrapRows = (scope: object | undefined, rows: ReactNode): ReactNode => (scope ? <CellBoundaryGate>{rows}</CellBoundaryGate> : rows);
+
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const {
     scrollRef,
@@ -363,7 +367,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     <>
       <div style={canvasStyle} className={className} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
         <CanvasOffsetAnchor scrollElement={scrollElement} baseOffset={canvasBaseOffset} />
-        {viewRowIndices.map((viewRowIndex, i) => {
+        {wrapRows(cellErrorScope, viewRowIndices.map((viewRowIndex, i) => {
           const key = rowIds[i] ?? viewRowIndex;
           const rowId = rowIds[i];
           const state = shapeKey === null ? null : storeApi.getState();
@@ -429,7 +433,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
             )}
             </Fragment>
           );
-        })}
+        }))}
         <DataGridOverlays
           windowStart={gridOrigin}
           rowCount={viewRowIndices.length}

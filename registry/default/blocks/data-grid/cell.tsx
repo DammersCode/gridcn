@@ -2,6 +2,7 @@
 
 import {
   memo,
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -23,7 +24,7 @@ import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./
 import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
-import { CellRenderError, RenderBoundary, RenderFunction } from "./rows/render-boundary";
+import { CellBoundaryContext, CellRenderError, RenderBoundary, RenderFunction } from "./rows/render-boundary";
 import { useDataGridRootContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
@@ -193,6 +194,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     detail,
   } = props;
   const { interaction, cellErrorScope } = useDataGridRootContext();
+  // an Editor keeps its own boundary: a remount by the gate would lose the draft state that threw
+  const perCellBoundary = use(CellBoundaryContext);
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
   const storeApi = useDataGridStoreApi();
   const { actions, tree: treeFeature, detail: detailFeature } = storeApi.getState();
@@ -399,10 +402,12 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     // never rendered for checkbox/select cells specially — one shape covers every column type since
     // there's no real value to shape it around yet.
     <div className="h-4 w-3/4 motion-safe:animate-pulse rounded-md bg-muted" />
-  ) : (
+  ) : perCellBoundary || isEditing ? (
     <RenderBoundary scope={cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? cancel : undefined}>
       {content}
     </RenderBoundary>
+  ) : (
+    content
   );
 
   const cell = (
