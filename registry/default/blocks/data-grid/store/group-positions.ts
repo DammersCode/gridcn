@@ -75,7 +75,7 @@ function buildIndex(s: PositionState, layout: GroupLayout): GroupIndex {
   const frames: { group: number; left: number; count: number }[] = [];
   let topLevel = 0;
   for (let viewRow = 0; viewRow < view.length; viewRow++) {
-    const entry = itemAt(view, viewRow); // viewRow < length by loop condition
+    const entry = itemAt(view, viewRow);
     const node: GroupNode | undefined = entry < 0 ? rows[-entry - 1] : undefined;
     for (let top = frames.at(-1); top !== undefined && (top.left === 0 || (node !== undefined && node.depth < frames.length)); top = frames.at(-1)) frames.pop();
     const frame = frames.at(-1);

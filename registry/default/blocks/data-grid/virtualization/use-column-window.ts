@@ -27,7 +27,7 @@ function cumulativeRights(widths: number[]): number[] {
   const rights = new Array<number>(widths.length);
   let acc = 0;
   for (let i = 0; i < widths.length; i++) {
-    acc += at(widths, i); // hot loop (per-scroll-tick): i < widths.length by loop condition
+    acc += at(widths, i);
     rights[i] = acc;
   }
   return rights;
@@ -39,7 +39,7 @@ function findFirstIndexPast(rights: number[], x: number): number {
   let hi = rights.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (at(rights, mid) <= x) lo = mid + 1; // hot loop: mid in [lo, hi) which is within [0, rights.length)
+    if (at(rights, mid) <= x) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -51,7 +51,7 @@ function findLastIndexAt(rights: number[], x: number): number {
   let hi = rights.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (at(rights, mid) < x) lo = mid + 1; // hot loop: mid in [lo, hi) which is within [0, rights.length)
+    if (at(rights, mid) < x) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -87,7 +87,6 @@ function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindow
   let pinnedLeftWidth = 0;
   let pinnedRightWidth = 0;
   for (let i = 0; i < widths.length; i++) {
-    // hot loop (per-scroll-tick): i < widths.length by loop condition, pins is same-length parallel array
     if (pins[i] === "start") pinnedLeftWidth += at(widths, i);
     if (pins[i] === "end") pinnedRightWidth += at(widths, i);
   }

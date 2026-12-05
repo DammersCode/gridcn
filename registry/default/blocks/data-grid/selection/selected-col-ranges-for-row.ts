@@ -13,7 +13,6 @@ function rectCoversRow(rect: GridRect, viewRow: number): boolean {
 function mergeRange(ranges: ColRange[], start: number, end: number): void {
   if (start >= end) return;
   let i = 0;
-  // hot path (per-row selector): ranges[i]! guarded by i < ranges.length in the loop condition
   while (i < ranges.length && at(ranges, i)[1] < start) i++;
   let mergedStart = start;
   let mergedEnd = end;

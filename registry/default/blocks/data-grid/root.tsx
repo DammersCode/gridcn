@@ -196,7 +196,6 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     let pinnedLeftWidth = layout.markerWidth;
     let pinnedRightWidth = 0;
     for (let i = 0; i < widths.length; i++) {
-      // i < widths.length by loop condition, pins is same-length parallel array
       if (pins[i] === "start") pinnedLeftWidth += at(widths, i);
       if (pins[i] === "end") pinnedRightWidth += at(widths, i);
     }
