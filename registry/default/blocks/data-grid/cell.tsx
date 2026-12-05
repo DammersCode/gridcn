@@ -19,7 +19,7 @@ import { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector } from "./data-attribut
 import type { CellType, ViewCoord } from "./types";
 import { safeClass, type CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
-import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./store";
+import { useDataGridCellTypes, useDataGridStoreApi, type AnyCellType, type AnyColumnDef } from "./store";
 import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
@@ -291,7 +291,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   );
 
   const cellTypesRegistry = useDataGridCellTypes();
-  const cellType = cellTypesRegistry[column.type ?? "text"] ?? cellTypesRegistry["text"] ?? defaultCellTypes.text;
+  const cellType: AnyCellType = cellTypesRegistry[column.type ?? "text"] ?? cellTypesRegistry["text"] ?? defaultCellTypes.text;
   const align = cellType.align ?? "start";
   const isNumberOrDate = cellType.numeric === true;
 
@@ -344,21 +344,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
 
   let content: ReactNode;
   if (isEditing) {
-    const Editor = cellType.Editor as unknown as (p: {
-      value: unknown;
-      initialText?: string | undefined;
-      row: unknown;
-      rowId: string;
-      columnId: string;
-      column: AnyColumnDef;
-      options: unknown;
-      onChange: (v: unknown) => void;
-      commit: (movement?: { dx: number; dy: number }) => void;
-      commitValue: (value: unknown, movement?: { dx: number; dy: number }) => void;
-      cancel: () => void;
-      pending?: boolean | undefined;
-      rejectionCount?: number | undefined;
-    }) => ReactNode;
+    const Editor = cellType.Editor;
     content = (
       <EditingCellTypeContext value={cellType}>
       <Editor
@@ -382,16 +368,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   } else if (column.renderCell) {
     content = <RenderFunction render={column.renderCell} ctx={{ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }} />;
   } else {
-    const Cell = cellType.Cell as unknown as (p: {
-      value: unknown;
-      row: unknown;
-      rowId: string;
-      columnId: string;
-      viewRowIndex: number;
-      column: AnyColumnDef;
-      options: unknown;
-      isActive: boolean;
-    }) => ReactNode;
+    const Cell = cellType.Cell;
     content = <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />;
   }
   const shown = isSkeleton ? (

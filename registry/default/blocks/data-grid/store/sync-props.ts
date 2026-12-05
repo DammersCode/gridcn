@@ -63,7 +63,7 @@ import { clearStaleRows, pruneStaleRows, serverSpecChanged, staleStateAfterPrune
 import { mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList, warnPluginComponentRemounts } from "./plugins";
 import { resolveSelectionState, selectionStatesEqual, type ResolveWarnFlag } from "./selection-state";
 import { pivotWidthsOf, withoutGeneratedWidths, type PivotView } from "./pivot-view";
-import type { AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
+import type { AnyCellType, AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
 import { syncInputsEqual, treeSyncInputs } from "./types";
 import { viewFilters, viewSearchOf } from "./view-filters";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
@@ -83,8 +83,9 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
  * the consumer provides only custom types.
  */
 export function resolveCellTypes(provided: Record<string, CellType | null> | undefined): Record<string, CellType> {
-  if (provided === undefined) return defaultCellTypes as unknown as Record<string, CellType>;
-  const out: Record<string, CellType> = { ...(defaultCellTypes as unknown as Record<string, CellType>) };
+  const defaults: Record<string, AnyCellType> = defaultCellTypes;
+  if (provided === undefined) return defaults;
+  const out: Record<string, CellType> = { ...defaults };
   for (const [key, value] of Object.entries(provided)) {
     if (value === null) delete out[key];
     else out[key] = value;
@@ -99,7 +100,7 @@ export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: 
   const current = cellTypes["checkbox"] as CellType;
   const known = checkboxBases.get(current);
   const base = known?.base ?? current;
-  if (base !== (defaultCellTypes["checkbox"] as unknown as CellType)) return cellTypes;
+  if (base !== defaultCellTypes.checkbox) return cellTypes;
   const { filterValueTrue: yes, filterValueFalse: no } = labels.toolbar;
   if (known?.yes === yes && known.no === no) return cellTypes;
   const checkbox: CellType = { ...base, toDisplayText: (value) => (value ? yes : no) };
@@ -366,8 +367,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
     syncProps(rawProps: InternalSyncProps): void {
       const props = rawProps.getRowId ? { ...rawProps, getRowId: holeSafeRowId(rawProps.getRowId) } : rawProps;
       set((s) => {
-        // Widens each typed CellType to the untyped registry shape.
-        const propsCellTypes = props.cellTypes as unknown as ProvidedCellTypes;
+        const propsCellTypes: ProvidedCellTypes = props.cellTypes;
         const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : withCheckboxLabels(resolveCellTypes(propsCellTypes), s.labels);
         memory.lastPropsCellTypes = propsCellTypes;
         // A defined controlled prop is the source of truth; otherwise the store keeps its own state.

@@ -158,7 +158,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup.
   const mergeLabels = memoizedMergeLabels();
   const initLabels = mergeLabels(init.labels, initLocale);
-  const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes as unknown as ProvidedCellTypes), initLabels);
+  const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes), initLabels);
   const initColumns = withGridLocale(init.columns, initLocale, initCellTypes, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
   const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
@@ -278,7 +278,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSearchMode = init.searchMode === "highlight" ? "highlight" : "filter";
   const initViewFilters = viewFilters(initFilterMode, initFilterState, initFilterJoin, viewSearchOf({ searchMode: initSearchMode, filterMode: initFilterMode, searchText: initSearchText, searchOptions: initSearchOptions, columns: effectiveLayout.columns, hiddenColumns: effectiveLayout.hiddenColumns, groupBy: initGroupBy, pivotColumnIds: initPivotColumnIds }));
   Object.assign(memory, {
-    lastPropsCellTypes: init.cellTypes as unknown as ProvidedCellTypes,
+    lastPropsCellTypes: init.cellTypes,
     lastSyncInputs: {
       data: initData,
       cellTypes: initCellTypes,
