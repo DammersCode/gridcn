@@ -151,8 +151,8 @@ export function keepsFocusOutsideGrid(cell: Element): boolean {
 // bubble through the DOM, and the portaled popovers (date/select/long-text) bubble up the React
 // tree from outside the cell's div.
 function isEditorEvent(event: { currentTarget: Element; target: EventTarget | null }): boolean {
-  const el = event.target as HTMLElement | null; // a DOM event target inside the grid root is an HTMLElement
-  return isCellEditorEvent(event) || (el !== null && el.closest("input, textarea, select, [contenteditable]") !== null);
+  const el = event.target;
+  return isCellEditorEvent(event) || (el instanceof Element && el.closest("input, textarea, select, [contenteditable]") !== null);
 }
 
 // The grid scroller clips the inline error line: flip it above the cell at the bottom edge and

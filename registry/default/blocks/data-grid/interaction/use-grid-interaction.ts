@@ -372,7 +372,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   const openContextMenuFromPress = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
-      const target = event.target as Element; // a DOM event target inside the grid root is an Element
+      const target = event.target as Element; // a pointer event always targets an Element
       const { clientX, clientY } = event;
       return () => {
         markSelectionPointer("touch");
@@ -447,7 +447,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       if (!ownsClick) getInternalActions(storeApi)._setSelectionPress(true);
       const state = storeApi.getState();
       const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      linkPressRef.current = !ownsClick && isMultiKey && (event.target as HTMLElement | null)?.closest("a") ? coord : null; // a DOM event target inside the grid root is an HTMLElement
+      linkPressRef.current = !ownsClick && isMultiKey && (event.target as Element | null)?.closest("a") ? coord : null; // a pointer event always targets an Element
 
       // Excel activation model: a click NEVER starts editing — it only
       // selects; dblclick/Enter/F2/typing edit. Only checkbox cells resolve a stationary
@@ -671,7 +671,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   const onRootPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
-      const handle = (event.target as HTMLElement).closest<HTMLElement>(gridAttrSelector("selectionHandle")); // a DOM event target inside the grid root is an HTMLElement
+      const handle = (event.target as Element).closest<HTMLElement>(gridAttrSelector("selectionHandle")); // a pointer event always targets an Element
       if (handle && !isForeignEvent(event)) {
         beginSelectionHandleDrag(handle.getAttribute(GRID_ATTR.selectionHandle) === "start" ? "start" : "end", event);
         return;

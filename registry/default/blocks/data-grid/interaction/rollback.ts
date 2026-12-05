@@ -1,6 +1,7 @@
 import type { DataChange } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import { invertChange } from "./history";
+import { fieldOf } from "../lib/typed";
 
 /** What {@link buildRollback} reads from the store. */
 export type RollbackSource<TData> = { data: readonly unknown[]; getRowId: (row: TData, index: number) => string; columns: readonly { id: string }[] };
@@ -20,7 +21,7 @@ function shallowEqualRows(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => Object.is((a as never)[k], (b as never)[k])); // rows are compared by own keys; never stands for any key
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.is(fieldOf(a, k), fieldOf(b, k)));
 }
 
 /**

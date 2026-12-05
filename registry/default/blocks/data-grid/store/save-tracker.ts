@@ -390,7 +390,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
 
   return {
     renameRow(oldId, newId) {
-      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts, conflictRounds] as Map<string, unknown>[]) { // the maps hold different value types; only delete(key) is used
+      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts, conflictRounds] as Map<string, unknown>[]) { // the maps hold different value types; a value only moves to the new key
         if (!map.has(oldId)) continue;
         map.set(newId, map.get(oldId));
         map.delete(oldId);

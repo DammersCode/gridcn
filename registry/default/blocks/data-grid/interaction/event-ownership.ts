@@ -89,7 +89,7 @@ function isHostedControl(target: HTMLElement): boolean {
 
 /** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger or control in a cell keeps only Enter and Space for its click. */
 export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boolean {
-  const target = event.target as HTMLElement | null; // a DOM event target inside the grid root is an HTMLElement
+  const target = event.target as HTMLElement | null; // the focused element; an SVG one reads isContentEditable as undefined, so false
   return (
     target !== null &&
     target !== event.currentTarget &&
