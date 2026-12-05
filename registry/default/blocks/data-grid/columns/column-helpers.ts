@@ -98,7 +98,7 @@ export function defineColumns<TData, TExtra extends ExtraCellTypes = {}>(): <con
     if (process.env.NODE_ENV !== "production") {
       for (const column of columns) {
         if (!column.accessorKey && !column.accessorFn) {
-          warnDevOnce(`column "${column.id}" has neither accessorKey nor accessorFn. Set one of them.`);
+          warnDevOnce(`column "${column.id}" has neither accessorKey nor accessorFn: set one`);
         }
       }
     }
