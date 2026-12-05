@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CellBoundaryGate } from "./rows/render-boundary";
 import { AUTO_HEIGHT_ATTR } from "./rows/auto-row-height";
+import { getInternalActions } from "./store/internal-actions";
 import {
   useDataGridActions,
   useDataGridInternalActions,
@@ -138,6 +139,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
   // Null while the rows are uniform (no getRowHeight, no open detail row in view).
   const variableGeometry = rowGeometry.uniform === null ? rowGeometry : null;
+  // the body renders again with each geometry, which a new getRowHeight lays out
+  const autoMinHeight = variableGeometry && getInternalActions(storeApi)._usesGetRowHeight() ? rowHeight : undefined;
   // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
   // the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
@@ -418,7 +421,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupLevel={position?.level}
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
-              autoMinHeight={variableGeometry ? rowHeight : undefined}
+              autoMinHeight={autoMinHeight}
             />)}
             {(detailHeight > 0 || keptHidden) && DetailRow && rowId !== undefined && renderDetail && (
               <DetailRow

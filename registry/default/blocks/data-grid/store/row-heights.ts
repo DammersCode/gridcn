@@ -50,6 +50,8 @@ export type RowHeightsInternalActions = {
   _measureDetails(reports: ReadonlyMap<string, number>): void;
   /** @internal Whether a data row can open a detail row by the latest `hasDetail`; false for `undefined`. Cheaper than `_detailAt` for a selector. */
   _hasDetail(s: Pick<DataGridStoreState, "viewIndex" | "data">, viewRow: number): boolean;
+  /** @internal Whether the grid has a `getRowHeight`, so a row may size itself to its cells. */
+  _usesGetRowHeight(): boolean;
   /** @internal Whether `getRowHeight` sizes the row at `dataIndex` to its cells. */
   _rowIsAuto(row: unknown, dataIndex: number): boolean;
   /** @internal Takes the measured px of "auto" rows by row id. */
@@ -264,6 +266,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
           if (detail.measure(reports)) set(applyGeometry);
         },
         _hasDetail: detail.hasDetail,
+        _usesGetRowHeight: () => fn !== undefined,
         _rowIsAuto(row, dataIndex) {
           try {
             return fn?.(row, dataIndex, ctx) === "auto";

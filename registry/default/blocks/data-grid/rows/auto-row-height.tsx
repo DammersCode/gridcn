@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { useDataGridStoreApi } from "../store";
+import { useDataGridStore, useDataGridStoreApi } from "../store";
 import { getInternalActions } from "../store/internal-actions";
 import type { DataGridStoreState } from "../store/types";
 import { dataIndexAt } from "../store/view-rows";
@@ -34,8 +34,15 @@ function reportRowHeight(storeApi: StoreApi<DataGridStoreState>, rowId: string, 
 export function AutoRowHeight({ row, rowId, viewRowIndex, minHeight }: { row: unknown; rowId: string; viewRowIndex: number; minHeight: number }): ReactNode {
   const storeApi = useDataGridStoreApi();
   const markerRef = useRef<HTMLSpanElement>(null);
-  const dataIndex = dataIndexAt(storeApi.getState(), viewRowIndex);
-  const auto = dataIndex !== undefined && getInternalActions(storeApi)._rowIsAuto(row, dataIndex);
+  // read again only with a new geometry or row: a switch between "auto" and a number lays the rows out again
+  const read = useRef<{ geometry: unknown; row: unknown; auto: boolean } | null>(null);
+  const auto = useDataGridStore((s) => {
+    if (read.current?.geometry !== s.rowGeometry || read.current.row !== row) {
+      const dataIndex = dataIndexAt(s, viewRowIndex);
+      read.current = { geometry: s.rowGeometry, row, auto: dataIndex !== undefined && getInternalActions(storeApi)._rowIsAuto(row, dataIndex) };
+    }
+    return read.current.auto;
+  });
   useLayoutEffect(() => {
     const rowElement = markerRef.current?.parentElement;
     if (!auto || !rowElement) return undefined;
