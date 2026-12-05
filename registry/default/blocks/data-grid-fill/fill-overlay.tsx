@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { GridRect, OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
 import { GRID_LAYER, hasAnyPin } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { FillHandleHandlers } from "./use-fill-handle";
+import { at } from "./typed";
 
 type RowTrack = ReturnType<OverlayPluginCtx["rowTracks"]>[number];
 
@@ -119,7 +120,7 @@ export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx
         clampedPrimary.x + clampedPrimary.width === state.primaryRange.x + state.primaryRange.width && (
           <FillHandle
             rect={state.primaryRange}
-            tracks={rowTracks({ ...state.primaryRange, y: state.primaryRange.y + state.primaryRange.height - 1, height: 1 })[0]!}
+            tracks={at(rowTracks({ ...state.primaryRange, y: state.primaryRange.y + state.primaryRange.height - 1, height: 1 }), 0)}
             colOffset={colOffset}
             pinStyle={fillHandlePinStyle}
             onPointerDown={onPointerDown}

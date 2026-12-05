@@ -37,6 +37,7 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
+import { at, isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -116,7 +117,7 @@ function cellText(s: DataGridReadState, viewRow: number, colIndex: number): stri
   if (!cellType) return "";
   // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
   const value = getCellValue<unknown, typeof column>(row, column);
-  const decimals = (column.options as { decimals?: unknown } | undefined)?.decimals;
+  const decimals = isRecord(column.options) ? column.options["decimals"] : undefined;
   if (cellType.toText !== numberCellType.toText || decimals === undefined || typeof value !== "number" || !Number.isFinite(value)) return cellType.toText(value, column.options);
   // the stored number, not the text rounded to `decimals`; 15 digits drop float noise such as 0.1 + 0.2, and `fromText` rounds each result again
   return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(15)));
@@ -239,7 +240,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
           value = sourceCell.value;
           validate = resolveColumnValidate(entry.column, entry.cellType);
         } else if (rejected) {
-          ({ value, validate } = safeFromText(entry.cellType, plain.tiled[entry.row]![entry.col]!, fillTextOptions(entry.cellType, entry.column.options), resolveColumnValidate(entry.column, entry.cellType)));
+          ({ value, validate } = safeFromText(entry.cellType, at(at(plain.tiled, entry.row), entry.col), fillTextOptions(entry.cellType, entry.column.options), resolveColumnValidate(entry.column, entry.cellType)));
         }
       }
     }
@@ -449,6 +450,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
   const teardownDrag = useCallback(() => {
     const drag = dragRef.current;
     const pointerId = drag?.pointerId;
+    // optional methods: jsdom elements have no pointer capture
     const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined }) | null;
     if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
       captureEl.releasePointerCapture?.(pointerId);

@@ -1574,6 +1574,11 @@
                "target": "components/data-grid-fill/use-data-grid-fill.tsx"
             },
             {
+               "path": "registry/default/blocks/data-grid-fill/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-fill/typed.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-fill/use-fill-handle.ts",
                "type": "registry:component",
                "target": "components/data-grid-fill/use-fill-handle.ts"
