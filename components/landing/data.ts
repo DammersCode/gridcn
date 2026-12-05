@@ -17,7 +17,7 @@ export const perfStats = [
     href: "/docs/performance/benchmark-results#sort-speed",
   },
   {
-    value: "215 KiB",
+    value: "227 KiB",
     title: "Core grid, gzip",
     detail: "A minified esbuild build of the core import, with React left out. Add-ons add their own source.",
     source: "Bundle size: core",
