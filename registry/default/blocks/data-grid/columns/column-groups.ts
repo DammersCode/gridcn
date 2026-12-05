@@ -209,6 +209,11 @@ export function moveWithinGroups(orderedIds: readonly string[], model: ColumnGro
   );
 }
 
+/** The column a drop indicator sits on for a drop unit: its first column before, its last after; `undefined` for an empty unit. */
+export function dropBoundaryId(unit: readonly string[], position: "before" | "after"): string | undefined {
+  return position === "before" ? unit[0] : unit.at(-1);
+}
+
 /**
  * The columns a drop next to `targetId` lands beside when `id` (a column id or a group id) moves:
  * the whole sibling group, or the target column itself. `null` when the move would leave the

@@ -16,7 +16,7 @@ import { useColumnReorder } from "./columns/use-column-reorder";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { GRID_LAYER } from "./layers";
 import { isInlineStartHalf } from "./virtualization/direction";
-import { dropUnit, groupPathOf, type HeaderSegment } from "./columns/column-groups";
+import { dropBoundaryId, dropUnit, groupPathOf, type HeaderSegment } from "./columns/column-groups";
 import { DataGridGroupHeaderCell } from "./columns/group-header-cell";
 import { at } from "./lib/typed";
 
@@ -104,7 +104,9 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     if (columnGroupModel) {
       const unit = dropUnit(columns.map((c) => c.id), columnGroupModel, dragState.draggingId, dragState.overId);
       if (!unit) return null;
-      boundaryId = dragState.position === "before" ? at(unit, 0) : at(unit, unit.length - 1);
+      const id = dropBoundaryId(unit, dragState.position);
+      if (id === undefined) return null;
+      boundaryId = id;
     }
     const over = renderedColumns.find(({ column }) => column.id === boundaryId);
     if (!over) return null;

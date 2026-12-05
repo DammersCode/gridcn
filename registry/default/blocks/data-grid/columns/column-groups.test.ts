@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { createElement, type ReactNode } from "react";
 import type { ColumnGroupDef } from "../types";
-import { MAX_GROUP_DEPTH, buildColumnGroupModel, columnGroupModelsEqual, computeHeaderRows, groupPathOf, moveGroupBlock, moveWithinGroups, repairGroupOrder } from "./column-groups";
+import { MAX_GROUP_DEPTH, buildColumnGroupModel, columnGroupModelsEqual, computeHeaderRows, dropBoundaryId, groupPathOf, moveGroupBlock, moveWithinGroups, repairGroupOrder } from "./column-groups";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const ids = (...list: string[]) => list;
 const col = (id: string, pin?: "start" | "end") => ({ id, pin });
+
+describe("dropBoundaryId", () => {
+  it("takes the first column before, the last after, and nothing for an empty unit", () => {
+    expect(dropBoundaryId(ids("a", "b"), "before")).toBe("a");
+    expect(dropBoundaryId(ids("a", "b"), "after")).toBe("b");
+    expect(dropBoundaryId([], "before")).toBeUndefined();
+    expect(dropBoundaryId([], "after")).toBeUndefined();
+  });
+});
 
 describe("buildColumnGroupModel", () => {
   it("returns null for no groups", () => {
