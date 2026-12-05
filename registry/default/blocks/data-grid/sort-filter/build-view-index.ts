@@ -247,8 +247,9 @@ export function sortRows(indices: readonly number[], rowCount: number, accessor:
 
     // Empty sorts last in both directions; only the non-empty order flips.
     return (a: number, b: number) => {
-      const textA = at(keys, a);
-      const textB = at(keys, b);
+      // every compared row has a key; `?? ""` only answers noUncheckedIndexedAccess in this per-comparison path
+      const textA = keys[a] ?? "";
+      const textB = keys[b] ?? "";
       if (textA === "") return textB === "" ? 0 : 1;
       if (textB === "") return -1;
       return dir * collator.compare(textA, textB);

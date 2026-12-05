@@ -141,7 +141,7 @@ export function buildPivot(input: PivotBuildInput): PivotBuild | PivotTooLarge |
 
   const rankOf = new Int32Array(byText.size).fill(-1);
   held.forEach((key, rank) => (rankOf[key.id] = rank));
-  const reducer = pivotReducer(accessor, values, width, (row) => rankOf[at(keyIdOf, row)] ?? -1);
+  const reducer = pivotReducer(accessor, values, width, (row) => rankOf[keyIdOf[row] ?? 0] ?? -1);
   for (const root of tree.roots) reducer.finish(root, reducer.fill(root, null));
   tree.pivot = pivot;
   return { tree, pivot };
@@ -189,28 +189,30 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
     return { cells, counted: hasAvg ? new Float64Array(width) : null };
   };
 
+  // Float64Array reads stay in range; `?? 0` only answers noUncheckedIndexedAccess, where `at()` cost a call per cell.
   const addValue = (into: Cells, slot: number, reducer: ServerAggregate["reducer"], v: unknown): void => {
     if (reducer === "count") {
-      if (isCounted(v)) into.cells[slot] = at(into.cells, slot) + 1;
+      if (isCounted(v)) into.cells[slot] = (into.cells[slot] ?? 0) + 1;
       return;
     }
     if (typeof v !== "number" || !Number.isFinite(v)) return;
-    if (reducer === "avg" && into.counted) into.counted[slot] = at(into.counted, slot) + 1;
-    into.cells[slot] = combine(reducer, at(into.cells, slot), v);
+    if (reducer === "avg" && into.counted) into.counted[slot] = (into.counted[slot] ?? 0) + 1;
+    into.cells[slot] = combine(reducer, (into.cells[slot] ?? 0), v);
   };
 
   const merge = (into: Cells, from: Cells): void => {
     for (let slot = 0; slot < width; slot++) {
-      const v = at(from.cells, slot);
+      const v = from.cells[slot] ?? 0;
       if (Number.isNaN(v)) continue;
-      const reducer = at(reducers, slot % valueCount);
-      if (reducer === "avg" && into.counted && from.counted) into.counted[slot] = at(into.counted, slot) + at(from.counted, slot);
-      into.cells[slot] = combine(reducer, at(into.cells, slot), v);
+      const reducer = reducers[slot % valueCount];
+      if (!reducer) continue;
+      if (reducer === "avg" && into.counted && from.counted) into.counted[slot] = (into.counted[slot] ?? 0) + (from.counted[slot] ?? 0);
+      into.cells[slot] = combine(reducer, (into.cells[slot] ?? 0), v);
     }
   };
 
   const finish = (bucket: GroupBucket, own: Cells): void => {
-    if (own.counted) for (let slot = 0; slot < width; slot++) if (reducers[slot % valueCount] === "avg" && at(own.counted, slot) > 0) own.cells[slot] = at(own.cells, slot) / at(own.counted, slot);
+    if (own.counted) for (let slot = 0; slot < width; slot++) if (reducers[slot % valueCount] === "avg" && (own.counted[slot] ?? 0) > 0) own.cells[slot] = (own.cells[slot] ?? 0) / (own.counted[slot] ?? 0);
     bucket.node = { ...bucket.node, pivotCells: own.cells, ...(bucket.leaves ? { childCount: 0 } : null) };
   };
 
@@ -222,7 +224,11 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
       for (const row of bucket.leaves) {
         const k = rankOfRow(row);
         if (k < 0) continue;
-        for (let a = 0; a < valueCount; a++) addValue(own, k * valueCount + a, at(reducers, a), at(readers, a)(row));
+        for (let a = 0; a < valueCount; a++) {
+          const reducer = reducers[a];
+          const read = readers[a];
+          if (reducer && read) addValue(own, k * valueCount + a, reducer, read(row));
+        }
       }
     } else {
       for (const child of bucket.groups ?? []) {
