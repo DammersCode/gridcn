@@ -34,6 +34,31 @@ describe('getRowHeight "auto"', () => {
     expect(grid.heights()).toEqual([36, 36, 36, 72]);
   });
 
+  it("ignores a late measure of a row that a write replaced", () => {
+    const grid = makeStore(() => "auto");
+    grid.store.getState().actions.replaceRowId("r1", { id: "x1", note: "x" });
+    grid.internal()._measureRows(new Map([["r1", 80]]));
+    expect(grid.heights()).toEqual([36, 36, 36, 36]);
+  });
+
+  it("forgets the measure of a row that left the data", () => {
+    const grid = makeStore(() => "auto");
+    grid.internal()._measureRows(new Map([["r1", 80]]));
+    const { refreshRowHeights } = grid.store.getState().actions;
+    grid.store.setState({ data: rows.filter((row) => row.id !== "r1") });
+    refreshRowHeights();
+    grid.store.setState({ data: rows });
+    refreshRowHeights();
+    expect(grid.heights()).toEqual([36, 36, 36, 36]);
+  });
+
+  it("lays a measured row out at least at a raised rowHeight", () => {
+    const grid = makeStore(() => "auto");
+    grid.internal()._measureRows(new Map([["r1", 40]]));
+    grid.internal()._setRowHeight(48);
+    expect(grid.heights()).toEqual([48, 48, 48, 48]);
+  });
+
   it("tells which rows are auto", () => {
     const grid = makeStore((row) => (row.id === "r3" ? 50 : "auto"));
     expect(grid.internal()._rowIsAuto(rows[0], 0)).toBe(true);

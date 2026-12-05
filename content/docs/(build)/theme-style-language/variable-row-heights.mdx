@@ -54,7 +54,7 @@ A number sets the height of the row. Return `"auto"` to let the grid measure the
 
 ## Measured rows [#auto]
 
-An `"auto"` row takes `rowHeight` until it renders. Then the grid measures its cells and lays the row out at that height, at least `rowHeight`. The grid measures again when the content of the row changes size. It keeps the measure of up to 10,000 rows, so a row that scrolls back in does not jump. This function measures the rows with a note:
+An `"auto"` row takes `rowHeight` until it renders. Then the grid measures its cells and lays the row out at that height, at least `rowHeight`. The grid measures again when the content of the row changes size. It keeps the measure of each row while the row is in the data, so a row that scrolls back in does not jump. This function measures the rows with a note:
 
 ```tsx
 type Task = { id: string; title: string; note: string };

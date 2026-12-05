@@ -20,9 +20,6 @@ export const MIN_VARIABLE_ROW_HEIGHT_PX = 16;
 /** A cached height that takes `rowHeight`: a hole or an invalid `getRowHeight` result. */
 const FALLBACK = 0;
 
-/** Measured "auto" rows kept by row id; the oldest measure goes first. */
-const MAX_MEASURED_ROWS = 10_000;
-
 /** More changed rows than this rebuild the whole layout. */
 const MAX_REUSED_ROWS = 256;
 
@@ -96,7 +93,8 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     if (raw === "auto") {
       const id = rowIdOf(row, index);
       autoIndex.set(id, index);
-      return measured.get(id) ?? FALLBACK;
+      const px = measured.get(id);
+      return px === undefined ? FALLBACK : Math.max(rowHeight, px);
     }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(MIN_VARIABLE_ROW_HEIGHT_PX, Math.round(raw)));
     if (process.env.NODE_ENV !== "production") warnOnce("row height invalid", () => `getRowHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the row takes the grid row height. Return a finite number >= 1 for every row.`);
@@ -108,6 +106,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     const next = new Float64Array(data.length);
     autoIndex.clear();
     for (let i = 0; i < data.length; i++) if (data[i] !== undefined) next[i] = read(data[i], i);
+    for (const id of measured.keys()) if (!autoIndex.has(id)) measured.delete(id);
     const previous = heights;
     heights = next;
     if (!previous || previous.length !== next.length) return true;
@@ -121,6 +120,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     let rows: number[] | null = [];
     for (let i = 0; i < data.length; i++) {
       if (data[i] === readFrom[i]) continue;
+      if (autoIndex.size > 0 && readFrom[i] !== undefined) autoIndex.delete(rowIdOf(readFrom[i], i));
       const height = data[i] === undefined ? FALLBACK : read(data[i], i);
       if (height === cache[i]) continue;
       cache[i] = height;
@@ -281,9 +281,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
             const index = autoIndex.get(id);
             const next = Math.min(MAX_ROW_HEIGHT_PX, Math.max(rowHeight, Math.round(px)));
             if (index === undefined || !(px >= 1) || measured.get(id) === next) continue;
-            measured.delete(id);
             measured.set(id, next);
-            if (measured.size > MAX_MEASURED_ROWS) measured.delete(measured.keys().next().value!);
             if (cache[index] !== next) {
               cache[index] = next;
               measuredRows.push(index);
