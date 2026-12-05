@@ -191,11 +191,11 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
 
   const addValue = (into: Cells, slot: number, reducer: ServerAggregate["reducer"], v: unknown): void => {
     if (reducer === "count") {
-      if (isCounted(v)) into.cells[slot]!++;
+      if (isCounted(v)) into.cells[slot] = at(into.cells, slot) + 1;
       return;
     }
     if (typeof v !== "number" || !Number.isFinite(v)) return;
-    if (reducer === "avg") into.counted![slot]!++;
+    if (reducer === "avg" && into.counted) into.counted[slot] = at(into.counted, slot) + 1;
     into.cells[slot] = combine(reducer, at(into.cells, slot), v);
   };
 
@@ -204,13 +204,13 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
       const v = at(from.cells, slot);
       if (Number.isNaN(v)) continue;
       const reducer = at(reducers, slot % valueCount);
-      if (reducer === "avg") into.counted![slot]! += at(from.counted!, slot);
+      if (reducer === "avg" && into.counted && from.counted) into.counted[slot] = at(into.counted, slot) + at(from.counted, slot);
       into.cells[slot] = combine(reducer, at(into.cells, slot), v);
     }
   };
 
   const finish = (bucket: GroupBucket, own: Cells): void => {
-    if (own.counted) for (let slot = 0; slot < width; slot++) if (reducers[slot % valueCount] === "avg" && at(own.counted, slot) > 0) own.cells[slot]! /= at(own.counted, slot);
+    if (own.counted) for (let slot = 0; slot < width; slot++) if (reducers[slot % valueCount] === "avg" && at(own.counted, slot) > 0) own.cells[slot] = at(own.cells, slot) / at(own.counted, slot);
     bucket.node = { ...bucket.node, pivotCells: own.cells, ...(bucket.leaves ? { childCount: 0 } : null) };
   };
 
@@ -226,8 +226,9 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
       }
     } else {
       for (const child of bucket.groups ?? []) {
-        if (stale && !stale.has(child) && !hasAvg) {
-          merge(own, { cells: child.node.pivotCells!, counted: null });
+        const keptCells = child.node.pivotCells;
+        if (stale && !stale.has(child) && !hasAvg && keptCells) {
+          merge(own, { cells: keptCells, counted: null });
           continue;
         }
         const sub = fill(child, stale);

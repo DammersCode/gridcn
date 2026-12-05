@@ -1055,12 +1055,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const written = unchanged && next.columns.equals(selection.columns) && next.current === selection.current ? selection : { ...next, rows };
         // A plain number click checks only this row, so it cannot leave every unloaded row selected.
         const endsAllMatching = s.allMatching && !additive && !extendFromLast;
-        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
+        const checks = treeChecksOf(s);
+        const tree = checks?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
         if (tree === null) return;
         set({
           ...tree,
           selection: tree ? { ...written, rows: tree.selection.rows } : written,
-          ...(tree ? treeChecksOf(s)!.announce(s, tree.treeChecks) : announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) })),
+          ...(tree && checks ? checks.announce(s, tree.treeChecks) : announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) })),
           ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}),
           lastHighlightedRow: index,
           rowRangeGesture: extendFromLast

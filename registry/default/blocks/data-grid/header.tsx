@@ -66,8 +66,8 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       }
       if (!el) return null;
       const rect = el.getBoundingClientRect();
-      // guaranteed present: the closest() selector above only matches elements with [data-column-id]
-      const columnId = el.dataset["columnId"]!;
+      const columnId = el.dataset["columnId"];
+      if (columnId === undefined) return null;
       // "before"/"after" stay logical (reading order): the inline-START half is "before" in both
       // directions, which under RTL is the header's physical RIGHT half.
       const position: "before" | "after" = isInlineStartHalf(clientX, rect, direction) ? "before" : "after";

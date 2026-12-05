@@ -169,8 +169,9 @@ export function copyScopeCellIds(s: DataGridStoreState, scope: CopyScope): { row
   const rowIds: string[] = [];
   forEachMember(viewRows, (viewRow) => {
     const dataRowIndex = dataIndexAt(s, viewRow);
-    const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
-    if (row !== undefined) rowIds.push(s.getRowId(row, dataRowIndex!));
+    if (dataRowIndex === undefined) return;
+    const row = s.data[dataRowIndex];
+    if (row !== undefined) rowIds.push(s.getRowId(row, dataRowIndex));
   }, maxRows);
   const columnIds = viewCols.flatMap((col) => {
     const column = s.visibleColumns[col];

@@ -272,7 +272,7 @@ export function movesPivotRows(s: DataGridStoreState, ops: readonly DataOp<unkno
  * stays `true` only while pushed stale rows remain, mirroring `setColumnHidden`. The caller owns
  * `activeCell` (it follows or clears the cursor itself).
  */
-export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> {
+export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> & Pick<DataGridStoreState, "viewIndex"> {
   const viewIndex = viewIndexOf(s, nextData);
   const staleRowIds = s.dataWrite.staleRows.size > 0 ? staleStateAfterPrune(s.dataWrite, s.staleRowIds, pruneStaleRows(s.dataWrite, nextData, s.getRowId)) : s.staleRowIds;
   return {
@@ -492,7 +492,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     ctx.lastEmittedData = batch.nextData;
     pruneRowValidationKeys(batch.nextData, s.getRowId);
     const view = rebuildRowOpView(s, batch.nextData);
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
+    const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, batch.nextData, s.getRowId);
     const survivingEdit = "editing" in editRemap ? editRemap.editing : s.editing;
     const cursor = survivingEdit
       ? { selection: selectCellPure(survivingEdit.coord), activeCell: survivingEdit.coord }
@@ -899,13 +899,13 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const view = rebuildRowOpView(s, nextData);
     if (!movesRows) {
       writeThenEmit(ctx, s, nextData, change, () =>
-        set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex!, s.visibleColumns, nextData, s.getRowId, true) }),
+        set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true) }),
       );
       return;
     }
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, nextData, s.getRowId);
-    const followed = followActiveRow(s, nextData, view.viewIndex!);
-    const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex!, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
+    const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId);
+    const followed = followActiveRow(s, nextData, view.viewIndex);
+    const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
     const base = editRemap.selection ?? followed.selection;
     writeThenEmit(ctx, s, nextData, withMoveNeighbors(change, nextData, s.getRowId), () =>
       set({
@@ -1106,7 +1106,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (updates.length === 0) return rejected ? emitBulkRejections(source, rejected) : undefined;
       const grown = appended?.length ? withAppendedRows(s, appended) : null;
       const edits = computeRowEditsBatch(grown ?? s, updates);
-      const batch = grown ? foldAppendedRows(grown, appended!.length, edits) : edits;
+      const batch = grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits;
       if (!batch) return;
       if (grown) ctx.rowIndexCache.invalidate();
       else ctx.rowIndexCache.rebase(batch.nextData);
@@ -1190,8 +1190,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const anchorRow = anchor === undefined ? undefined : s.data[anchor];
       // An anchor at level 1 shows at the top, also when its parent id names no row, itself, or a cycle.
       const nested = anchorRow !== undefined && treeViewActive(s) && (viewPositionAt(s, viewRowIndex)?.level ?? 1) > 1;
-      const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnerOf(s.dataWrite)) || null : null;
-      const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId, source: "insert" as const };
+      const parentId = nested && s.getParentId && anchor !== undefined ? parentIdOf(s.getParentId, anchorRow, anchor, warnerOf(s.dataWrite)) || null : null;
+      const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined || anchor === undefined ? null : s.getRowId(anchorRow, anchor), position, parentId, source: "insert" as const };
       const rows = startCreatedRows(s.createRow, dataRowIndex, count, gateCtx, run);
       if (!rows) return skippedBy("insertRows", "gate-threw");
       if (rows.some((row) => isThenable(row))) {
@@ -1316,7 +1316,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const expanded = s.getParentId && renamed.length > 0 ? renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) : s.expanded;
       // A new id orphans the rows that name the old one and adopts the rows that name the new one.
       const reshapesTree = renamed.length > 0 && treeViewActive(s);
-      const editingSwap = s.editing ? renamed.find((entry) => entry.oldId === s.editing!.rowId) : undefined;
+      const editingRowId = s.editing?.rowId;
+      const editingSwap = editingRowId === undefined ? undefined : renamed.find((entry) => entry.oldId === editingRowId);
       const editing = editingSwap && s.editing ? { ...s.editing, rowId: editingSwap.newId } : s.editing;
       const change: DataChange<unknown> = { source: "id-swap", ops: plan.map(({ oldId, row, index }) => ({ type: "update" as const, rowId: oldId, row, prev: s.data[index] })) };
       ctx.rowIndexCache.invalidate();

@@ -711,7 +711,8 @@ export function defaultLabelsFor(locale: string): DataGridLabels {
   let labels = labelsByLocale.get(key);
   if (!labels) {
     labels = buildDefaultLabels(key);
-    if (labelsByLocale.size >= MAX_CACHED_LOCALES) labelsByLocale.delete(labelsByLocale.keys().next().value!);
+    const oldest = labelsByLocale.keys().next();
+    if (labelsByLocale.size >= MAX_CACHED_LOCALES && !oldest.done) labelsByLocale.delete(oldest.value);
     labelsByLocale.set(key, labels);
   }
   return labels;

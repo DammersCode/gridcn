@@ -302,8 +302,10 @@ function growForPaste(
 ): boolean {
   const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
   const run = new GateRun("createRow", (now) => now.readOnly || now.editing !== null);
+  const createRow = s.createRow;
+  if (!createRow) return false;
   const lastIndex = s.data.length - 1;
-  const rows = startCreatedRows(s.createRow!, s.data.length, missing, { signal: run.signal, anchorRowId: lastIndex < 0 ? null : s.getRowId(s.data[lastIndex], lastIndex), position: "below", parentId: null, source: "paste" }, run);
+  const rows = startCreatedRows(createRow, s.data.length, missing, { signal: run.signal, anchorRowId: lastIndex < 0 ? null : s.getRowId(s.data[lastIndex], lastIndex), position: "below", parentId: null, source: "paste" }, run);
   if (!rows) return false;
   if (!rows.some(isThenable)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
   latch.gate = "createRow";

@@ -13,7 +13,7 @@ export function at<T>(items: ArrayLike<T>, index: number): T {
 }
 
 /** `map.get(key)` for a key the caller knows is present; throws instead of returning `undefined`. */
-export function getOrThrow<K, V>(map: ReadonlyMap<K, V>, key: K): V {
+export function getOrThrow<K, V>(map: { get(key: K): V | undefined; has(key: K): boolean }, key: K): V {
   const value = map.get(key);
   if (value === undefined && !map.has(key)) throw new RangeError("Missing map key");
   return value as V;

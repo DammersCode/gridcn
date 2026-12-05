@@ -203,7 +203,10 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
         measured.set(id, next);
         changed = true;
       }
-      while (measured.size > MAX_MEASURED) measured.delete(measured.keys().next().value!);
+      for (const oldest of measured.keys()) {
+        if (measured.size <= MAX_MEASURED) break;
+        measured.delete(oldest);
+      }
       if (changed) stale = true;
       return changed;
     },

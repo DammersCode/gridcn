@@ -176,7 +176,8 @@ export function remapRowChannel(
   });
   const found: number[] = [];
   for (let viewRow = 0; viewRow < nextViewIndex.length && found.length < wanted.size; viewRow++) {
-    if (wanted.has(recordKeyAt(nextViewIndex, viewRow)!)) found.push(viewRow);
+    const key = recordKeyAt(nextViewIndex, viewRow);
+    if (key !== undefined && wanted.has(key)) found.push(viewRow);
   }
   const next = CompactSelection.fromArray(found);
   return rows.equals(next) ? rows : next;
@@ -726,8 +727,9 @@ export function getSelectedRowIds(s: DataGridStoreState): string[] {
     const checked = s.selection.rows.hasIndex(viewRow);
     if (checks ? checked || !inRange(viewRow) : !checked && !inRange(viewRow)) continue;
     const dataRowIndex = dataIndexOf(s.viewIndex, viewRow);
-    const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
-    if (row !== undefined) out.push(s.getRowId(row, dataRowIndex!));
+    if (dataRowIndex === undefined) continue;
+    const row = s.data[dataRowIndex];
+    if (row !== undefined) out.push(s.getRowId(row, dataRowIndex));
   }
   return out;
 }

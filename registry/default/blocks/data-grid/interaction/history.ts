@@ -166,7 +166,7 @@ export function applyChangeWith<TData>(
   for (let i = 1; i <= total; i++) bit[i] = i & -i;
   const insertAt = new Int32Array(total).fill(-1);
   const addFree = (pos: number) => {
-    for (let i = pos + 1; i <= total; i += i & -i) bit[i]!--;
+    for (let i = pos + 1; i <= total; i += i & -i) bit[i] = (bit[i] ?? 0) - 1;
   };
   const findFreeSlot = (rank: number): number => {
     let idx = 0;

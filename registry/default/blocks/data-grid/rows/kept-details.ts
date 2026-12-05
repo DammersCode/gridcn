@@ -37,7 +37,10 @@ const keptByGrid = new WeakMap<object, Kept>();
 export function keepDetails(grid: { getState: () => { keepDetailsMounted?: number | undefined } }, indices: readonly number[], ids: readonly (string | undefined)[], geometry: RowGeometry | null, rowOfId: ReadonlyMap<string, number>): KeptRows | null {
   const keep = ReactActivity === undefined ? 0 : Math.min(MAX_KEPT_DETAILS, Math.max(0, Math.floor(grid.getState().keepDetailsMounted ?? 0)));
   const shown = new Set<string>();
-  for (let i = 0; keep > 0 && i < indices.length; i++) if (ids[i] !== undefined && (geometry?.detailOf(at(indices, i)) ?? 0) > 0) shown.add(ids[i]!);
+  for (let i = 0; keep > 0 && i < indices.length; i++) {
+    const id = ids[i];
+    if (id !== undefined && (geometry?.detailOf(at(indices, i)) ?? 0) > 0) shown.add(id);
+  }
   const prev = keptByGrid.get(grid) ?? { order: [], shown: new Set<string>() };
   const next = nextKept(prev, shown, keep, (id) => rowOfId.has(id));
   keptByGrid.set(grid, next);

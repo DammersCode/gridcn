@@ -56,10 +56,12 @@ export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options:
     if (width === undefined) measured.set(key, (width = measureTextWidths([text], font)));
     return width;
   };
+  const { chips } = cellType;
   return (value) => {
+    if (!chips) return null;
     // consumer code: a throw or a result of the wrong shape measures the value as text
     try {
-      const spec = cellType.chips!(value, options);
+      const spec = chips(value, options);
       if (!spec || !Array.isArray(spec.labels)) return null;
       const widths = spec.labels.slice(0, MAX_MEASURED_CHIPS).map((label) => widthOf(toSafeText(label).slice(0, MAX_CHIP_TEXT_LENGTH), metrics.font) + metrics.chrome);
       if (typeof spec.overflow === "string" && spec.overflow !== "") widths.push(widthOf(spec.overflow.slice(0, MAX_CHIP_TEXT_LENGTH), metrics.overflowFont));

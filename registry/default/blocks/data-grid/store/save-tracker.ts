@@ -319,7 +319,8 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         for (const rowId of refusedRows) if (!pendingByRow.has(rowId)) dropChains(rowId);
         for (const { rowId } of rejected) {
           if (latestWriteOfRow.get(rowId) !== seq) continue;
-          if (failedRows.size >= MAX_FAILED_ROWS) failedRows.delete(failedRows.values().next().value!);
+          const oldest = failedRows.values().next();
+          if (failedRows.size >= MAX_FAILED_ROWS && !oldest.done) failedRows.delete(oldest.value);
           failedRows.add(rowId);
         }
         const liveIds = new Set(rowIds.map(liveId));

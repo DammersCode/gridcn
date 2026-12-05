@@ -101,7 +101,7 @@ export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly un
   if (placed.length === 0) return layout;
   const owners = ownersOf(tree);
   for (const { bucket, row } of placed) {
-    bucket.leaves!.push(row);
+    bucket.leaves?.push(row);
     owners.set(row, bucket);
     for (let at: GroupBucket | null = bucket; at; at = at.parent) at.node = { ...at.node, count: at.node.count + 1 };
   }

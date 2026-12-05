@@ -20,7 +20,7 @@ import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { compareIsoDates } from "../sort-filter/builtin-compare";
 import { lazyPart } from "./lazy-part";
-import { at as itemAt } from "../lib/typed";
+import { at as itemAt, invariant } from "../lib/typed";
 
 const IMPLIED_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 // react-day-picker and date-fns load on the first calendar open, not with every grid
@@ -243,7 +243,8 @@ function DateEditor({
   rejectionCount,
   initialText,
 }: CellEditorProps<unknown, string | null, GridCellTypes["date"]["options"]>) {
-  const store = use(DataGridStoreContext)!;
+  const store = use(DataGridStoreContext);
+  invariant(store, "The date editor renders inside a data grid.");
   const labels = useStore(store, (state) => state.labels);
   const gridLocale = useStore(store, (state) => state.locale);
   const rejectDraft = useRejectDraft();

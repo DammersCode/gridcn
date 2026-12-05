@@ -36,9 +36,9 @@ export function createRowInserts({ set, get, ctx, remapEditing, pruneRowValidati
     forgetDeferredRows(ctx);
     ctx.lastEmittedData = batch.nextData;
     const view = rebuildRowOpView(s, batch.nextData);
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
+    const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, batch.nextData, s.getRowId);
     // In a tree a row below an open parent lands after its subtree, so the rows follow by id.
-    const followed = viewReordersRows(s) ? followActiveRow(s, batch.nextData, view.viewIndex!) : null;
+    const followed = viewReordersRows(s) ? followActiveRow(s, batch.nextData, view.viewIndex) : null;
     pruneRowValidationKeys(batch.nextData, s.getRowId);
     writeThenEmit(ctx, s, batch.nextData, { source: "row-operation", ops: batch.ops }, () =>
       set({

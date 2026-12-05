@@ -90,9 +90,9 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
   for (let i = 0; i < n; i++) {
     const parent = itemAt(parentIndex, i);
     if (parent === -1) rootCount++;
-    else childStart[parent + 1]!++;
+    else childStart[parent + 1] = itemAt(childStart, parent + 1) + 1;
   }
-  for (let i = 0; i < n; i++) childStart[i + 1]! += itemAt(childStart, i);
+  for (let i = 0; i < n; i++) childStart[i + 1] = itemAt(childStart, i + 1) + itemAt(childStart, i);
   const childList = new Int32Array(n - rootCount);
   const roots = new Int32Array(rootCount);
   const fill = childStart.slice(0, n);
@@ -100,7 +100,11 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
   for (let i = 0; i < n; i++) {
     const parent = itemAt(parentIndex, i);
     if (parent === -1) roots[rootAt++] = i;
-    else childList[fill[parent]!++] = i;
+    else {
+      const slot = itemAt(fill, parent);
+      fill[parent] = slot + 1;
+      childList[slot] = i;
+    }
   }
 
   const depth = new Int32Array(n).fill(-1);
