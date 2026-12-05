@@ -2435,6 +2435,11 @@
                "target": "components/data-grid-io/import-dialog.tsx"
             },
             {
+               "path": "registry/default/blocks/data-grid-io/import-dialog-steps.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid-io/import-dialog-steps.tsx"
+            },
+            {
                "path": "registry/default/blocks/data-grid-io/import-button.tsx",
                "type": "registry:component",
                "target": "components/data-grid-io/import-button.tsx"
@@ -2600,6 +2605,16 @@
                "target": "components/data-grid-server/use-group-blocks.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid-server/group-engine.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/group-engine.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-server/group-refresh.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/group-refresh.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-server/use-scroll-rows.ts",
                "type": "registry:component",
                "target": "components/data-grid-server/use-scroll-rows.ts"
@@ -2653,6 +2668,11 @@
                "path": "registry/default/blocks/data-grid-server/use-data-grid-server-rows.ts",
                "type": "registry:component",
                "target": "components/data-grid-server/use-data-grid-server-rows.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-server/pages-requests.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/pages-requests.ts"
             }
          ],
          "categories": [
@@ -2784,6 +2804,16 @@
                "target": "components/data-grid-views/use-data-grid-views.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid-views/use-views-storage.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-views/use-views-storage.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-views/use-view-actions.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-views/use-view-actions.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-views/view-state.ts",
                "type": "registry:component",
                "target": "components/data-grid-views/view-state.ts"
@@ -2905,6 +2935,16 @@
                "path": "registry/default/blocks/data-grid-find-replace/find-replace-panel.tsx",
                "type": "registry:component",
                "target": "components/data-grid-find-replace/find-replace-panel.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-find-replace/apply-replace.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-find-replace/apply-replace.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-find-replace/find-replace-rows.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid-find-replace/find-replace-rows.tsx"
             },
             {
                "path": "registry/default/blocks/data-grid-find-replace/result-walk.ts",
@@ -4498,6 +4538,21 @@
                "path": "registry/default/blocks/data-grid-comments/comment-engine.ts",
                "type": "registry:component",
                "target": "components/data-grid-comments/comment-engine.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-comments/comment-context.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-comments/comment-context.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-comments/comment-writes.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-comments/comment-writes.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-comments/comment-observe.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-comments/comment-observe.ts"
             },
             {
                "path": "registry/default/blocks/data-grid-comments/comments-overlay.tsx",
