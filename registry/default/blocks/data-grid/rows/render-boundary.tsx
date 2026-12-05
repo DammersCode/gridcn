@@ -47,9 +47,8 @@ export class RenderBoundary extends Component<RenderBoundaryProps, RenderBoundar
 export const CellBoundaryContext = createContext(true);
 
 /**
- * One boundary for the body rows instead of one per cell, which a plain mount paid for every cell.
- * The first throw that reaches it gives every cell its own boundary; the throwing cell renders again and its boundary catches.
- * A throw outside a cell throws again in the same render, so React passes it on to the app.
+ * One boundary for a body row instead of one per built-in cell. The first throw that reaches it remounts the row with a boundary
+ * per cell; the throwing cell renders again and its boundary catches. A throw outside a cell throws again, so React passes it on.
  */
 export class CellBoundaryGate extends Component<{ children: ReactNode }, { perCell: boolean }> {
   override state = { perCell: false };

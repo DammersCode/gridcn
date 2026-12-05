@@ -100,9 +100,10 @@ export type DataGridBodyProps = {
   className?: string | undefined;
 };
 
+/** A data row under its own {@link CellBoundaryGate}; without a report scope a throw goes on to the app. */
+const gated = (scope: object | undefined, row: ReactNode): ReactNode => (scope ? <CellBoundaryGate>{row}</CellBoundaryGate> : row);
+
 /** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */
-/** The rows under one {@link CellBoundaryGate}; without a report scope a throw goes on to the app. */
-const wrapRows = (scope: object | undefined, rows: ReactNode): ReactNode => (scope ? <CellBoundaryGate>{rows}</CellBoundaryGate> : rows);
 
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const {
@@ -369,7 +370,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     <>
       <div style={canvasStyle} className={className} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
         <CanvasOffsetAnchor scrollElement={scrollElement} baseOffset={canvasBaseOffset} />
-        {wrapRows(cellErrorScope, viewRowIndices.map((viewRowIndex, i) => {
+        {viewRowIndices.map((viewRowIndex, i) => {
           const key = rowIds[i] ?? viewRowIndex;
           const rowId = rowIds[i];
           const state = shapeKey === null ? null : storeApi.getState();
@@ -395,7 +396,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           const keptHidden = rowId !== undefined && kept?.hidden.has(rowId) === true;
           return (
             <Fragment key={key}>
-            {kept?.parked.has(viewRowIndex) ? null : <Row
+            {kept?.parked.has(viewRowIndex) ? null : gated(cellErrorScope, <Row
               viewRowIndex={viewRowIndex}
               rowId={rowId}
               renderedColumns={renderedColumns}
@@ -418,7 +419,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
               autoMinHeight={variableGeometry ? rowHeight : undefined}
-            />}
+            />)}
             {(detailHeight > 0 || keptHidden) && DetailRow && rowId !== undefined && renderDetail && (
               <DetailRow
                 viewRowIndex={viewRowIndex}
@@ -436,7 +437,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
             )}
             </Fragment>
           );
-        }))}
+        })}
         <DataGridOverlays
           windowStart={gridOrigin}
           rowCount={viewRowIndices.length}
