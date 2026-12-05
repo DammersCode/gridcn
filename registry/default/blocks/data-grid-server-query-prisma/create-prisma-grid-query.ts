@@ -169,7 +169,8 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
   };
   const many = async (method: "findMany" | "groupBy", args: Row): Promise<unknown[]> => {
     const found = await run(method, args);
-    return Array.isArray(found) ? found : [];
+    const rows: unknown[] = Array.isArray(found) ? found : [];
+    return rows;
   };
   const where = (node: PrismaNode): PrismaWhere => toWhere(node);
   const select = (fields: readonly PlanColumn[]): Row => {
