@@ -1,4 +1,4 @@
-import type { AnyColumnDef, CellType, ColumnDefOf, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
+import type { AccessorLike, AnyColumnDef, CellType, ColumnDefOf, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, UNPARSEABLE_MESSAGE, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -185,8 +185,7 @@ async function validateBuiltRows<TData>(
           flagged.push({ rowIndex, importColumnIndex: -1, gridColumnId: column.id, message });
           continue;
         }
-        // as never: setCellValue is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here
-        rows[rowIndex] = setCellValue(rows[rowIndex] as never, column as never, clearedValue(cellType, column) as never) as TData;
+        rows[rowIndex] = setCellValue<TData, AccessorLike<TData>>(at(rows, rowIndex), column, clearedValue(cellType, column));
         rejected.push({ rowIndex, importColumnIndex, gridColumnId: column.id, message });
       }
     });
@@ -321,8 +320,7 @@ function buildCellsForRange<TData>(
       const parsed = processCellFromText
         ? parseWithHook("processCellFromText", () => processCellFromText(text, { row, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, { scope: processCellFromText, aborted: () => signal.aborted })
         : safeFromText(cellType, parseText, options, columnValidate);
-      // as never: the batch takes row-erased validators; this one reads this import's TData
-      items.push({ validate: parsed.validate as never, value: parsed.value, row });
+      items.push({ validate: parsed.validate, value: parsed.value, row });
       cells.push({ rowIndex, importColumnIndex, column, cellType, warn: column.validationMode === "warn" });
     }
   }
@@ -475,8 +473,7 @@ function writeCells<TData>(
       continue;
     }
     flush();
-    // as never: setCellValue is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
-    rows[cell.rowIndex] = setCellValue(rows[cell.rowIndex] as never, cell.column as never, value as never) as TData;
+    rows[cell.rowIndex] = setCellValue<TData, AccessorLike<TData>>(at(rows, cell.rowIndex), cell.column, value);
   }
   flush();
   return rows;
