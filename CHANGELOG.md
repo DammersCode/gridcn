@@ -22,6 +22,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - **Breaking:** renamed two add-on label keys to the `*Failed` form of `comments.loadFailed`: `labels.lookup.error` and the lookup column `options.labels.error` are `loadFailed`, and `labels.comments.failed` and the `labels` option of `useDataGridComments` `failed` are `saveFailed`. Rename the keys in your labels. <!-- row: addon-failed-label-keys -->
 - **Breaking:** renamed two CSS variables to the `--grid-` prefix: `--data-grid-comment-marker-inset` is `--grid-comment-marker-inset`, and `--presence-label-foreground` is `--grid-presence-label-foreground`. Rename them in your CSS. <!-- row: addon-grid-css-variables -->
 - **Breaking:** the `options` of a `lookup` column type `request.row` as `never` unless you type them. In 2.1 the row was `any`. Type the options with your row, as `LookupOptions<Order>`, to read `request.row`. <!-- row: lookup-options-row-type -->
+- Added `isPresenceHighlightEntry(value)` to the presence add-on: it checks a parsed peer message before `setPresenceHighlights`.
+- Changed the `db` option of `createKyselyGridQuery` to type `QueryExecutorProvider`, so any `Kysely` instance or transaction passes without `any`.
 - `labels.filterOperators` takes a key per custom operator `id`, so a translated grid names its custom operators without rebuilding the columns. That text wins over the operator `label`.
 - The empty search of a `multiSelect` editor says "No results", as the lookup editor and the grid do. It said "No matches".
 - The lookup and comments load failures end with a period: "Could not load options." and "Could not load comments.", as "Could not load rows." does.

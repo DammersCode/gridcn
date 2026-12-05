@@ -77,7 +77,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * instead of being silently misrouted to the rowId path.
  */
 export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdPresenceHighlight {
-  return "rowId" in entry && isNonEmptyString(entry.rowId);
+  return isRecord(entry) && "rowId" in entry && isNonEmptyString(entry.rowId);
 }
 
 /**
@@ -87,7 +87,7 @@ export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry i
  * misrouted.
  */
 export function isRowIdRangePresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdRangePresenceHighlight {
-  return "rowIds" in entry && isStringArray(entry.rowIds);
+  return isRecord(entry) && "rowIds" in entry && isStringArray(entry.rowIds);
 }
 
 /** A well-formed view-index `range`: all four coordinates finite (catches missing, null, and NaN). */
@@ -167,9 +167,10 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
   return { ...base, range: { x, y, width, height } };
 }
 
-/** True when `setPresenceHighlights` keeps `value`: use it to check a parsed peer message. */
+/** True when `value` is a well-formed entry that `setPresenceHighlights` keeps unrepaired: use it to check a parsed peer message. */
 export function isPresenceHighlightEntry(value: unknown): value is PresenceHighlightEntry {
-  return typeof sanitizeEntry(value) !== "string";
+  const kept = sanitizeEntry(value);
+  return typeof kept !== "string" && isRecord(value) && value["color"] === kept.color && value["label"] === kept.label;
 }
 
 /**

@@ -6,7 +6,7 @@ describe("presence guards on foreign JSON", () => {
     expect(isPresenceHighlightEntry({ id: "a", color: "red", rowId: "r1", columnId: "c1" })).toBe(true);
     expect(isPresenceHighlightEntry({ id: "b", color: "red", rowIds: ["r1"], columnIds: ["c1"] })).toBe(true);
     expect(isPresenceHighlightEntry({ id: "c", color: "red", range: { x: 0, y: 0, width: 1, height: 1 } })).toBe(true);
-    for (const bad of [null, 1, "x", [], { color: "red" }, { id: "d", rowId: "r1" }, { id: "e", rowIds: ["r1"], columnIds: [1] }, { id: "f", range: { x: 0, y: 0, width: Number.NaN, height: 1 } }]) {
+    for (const bad of [null, 1, "x", [], { color: "red" }, { id: "d", rowId: "r1" }, { id: "e", rowIds: ["r1"], columnIds: [1] }, { id: "f", color: "red", range: { x: 0, y: 0, width: Number.NaN, height: 1 } }, { id: "g", color: 42, range: { x: 0, y: 0, width: 1, height: 1 } }, { id: "h", color: "red", label: 7, range: { x: 0, y: 0, width: 1, height: 1 } }]) {
       expect(isPresenceHighlightEntry(bad)).toBe(false);
     }
   });
@@ -18,5 +18,7 @@ describe("presence guards on foreign JSON", () => {
     expect(isRowIdPresenceHighlight(foreign({ id: "a", color: "red", rowId: null, range: {} }))).toBe(false);
     expect(isRowIdRangePresenceHighlight(foreign({ id: "a", color: "red", rowIds: ["r1"], columnIds: [] }))).toBe(true);
     expect(isRowIdRangePresenceHighlight(foreign({ id: "a", color: "red", rowIds: [1], columnIds: [] }))).toBe(false);
+    expect(isRowIdPresenceHighlight(JSON.parse('"rowId"'))).toBe(false);
+    expect(isRowIdRangePresenceHighlight(JSON.parse('"rowIds"'))).toBe(false);
   });
 });
