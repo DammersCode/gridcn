@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { cdp, page, userEvent } from "vitest/browser";
+import { cdp, page, server, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
@@ -514,7 +514,7 @@ describe("multiSelect writes through the grid", () => {
   });
 });
 
-describe("multiSelect editor in forced-colors mode", () => {
+describe.skipIf(server.browser !== "chromium")("multiSelect editor in forced-colors mode", () => {
   afterEach(async () => {
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "none" }] });
   });

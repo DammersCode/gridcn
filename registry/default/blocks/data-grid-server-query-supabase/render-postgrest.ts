@@ -132,7 +132,7 @@ function leafNode(column: PlanColumn, t: Test, twoValued: boolean): Filter {
       if (t.op === "null" || !t.value) return isNull(column);
       return twoValuedLeaf(column, { c, op: t.op, v: value(column, t.value) }, twoValued);
     case "custom":
-      throw new QueryError("unsupported", [column.id]);
+      throw new QueryError("unsupported", [column.id], "the Supabase adapter cannot render a custom filter on the column; answer it in your own handler");
   }
 }
 

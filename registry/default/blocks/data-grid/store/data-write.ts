@@ -21,7 +21,7 @@ import {
 } from "./commit";
 import { toSafeText } from "../cell-types/safe-text";
 import { UNPARSEABLE_MESSAGE } from "../cell-types/safe-from-text";
-import { createWarnOnce, warnDev } from "../is-dev";
+import { createWarnOnce, warnDev, warnDevOnce } from "../is-dev";
 import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
 import { holdInSlot, supersede, type GateRun, type GateSlot, type GateTracker } from "./gate-signal";
@@ -1055,7 +1055,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const cells = rectsArea(rects);
       const max = resolveMaxWriteCells(s.maxWriteCells);
       if (cells > max) {
-        warnDev(`Delete changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
+        if (process.env.NODE_ENV !== "production") warnDevOnce(`Delete changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
         set({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "tooManyCells", cells) });
         return;
       }

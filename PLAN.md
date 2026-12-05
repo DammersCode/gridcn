@@ -45,7 +45,7 @@ million-row datasets (target: smooth at 100k rows), React Native.
 | Docs | Fumadocs (Next.js), which also hosts/serves the registry |
 | Stack | React 19, TypeScript strict, Tailwind v4, pnpm, Node 22+ |
 | Repo | Single Next.js app (docs + registry in one), no monorepo |
-| Browser floor | Evergreen with CSS subgrid: Chrome 117+, Safari 16+, Firefox 71+; row cap ~1M (Chromium grid-track limit) — documented |
+| Browser floor | Evergreen with CSS subgrid: Chrome 117+, Safari 16.4+, Firefox 128+; row cap ~1M (Chromium grid-track limit) — documented |
 | Interaction state | **Zustand**, per-grid instance: vanilla `createStore` factory + context provider (multiple grids per page is a hard requirement). Store is module-private — consumers get only atomic selector hooks + one actions hook (the author's fifes-web pattern, see §4.2) |
 | URL state | **nuqs** in an optional `data-grid-url-state` registry item (syncs sort/filter/search to the URL); core stays router-agnostic |
 | Other libs | Considered and rejected for core: immer (manual spreads, matching the store pattern), @tanstack/react-virtual (windowing is tied to our grid tracks), date-fns (Intl suffices), zod (a `validate` fn suffices). Core npm deps: `zustand` only |

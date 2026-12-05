@@ -46,6 +46,7 @@ const LEAF = ["spec", "filters", 0];
 async function refused(capabilities: Partial<AdapterCapabilities>, run: (query: ReturnType<typeof make>["query"]) => Promise<unknown>, code: string, path: readonly unknown[]) {
   const { query, calls } = make(capabilities);
   await expect(run(query)).rejects.toMatchObject({ code, path });
+  if (code === "unsupported") await expect(run(query)).rejects.toThrow(/: [a-z]/);
   expect(calls()).toBe(0);
 }
 async function accepted(capabilities: Partial<AdapterCapabilities>, run: (query: ReturnType<typeof make>["query"]) => Promise<unknown>) {

@@ -6,6 +6,7 @@
     "layout-display-types",
     "typescript-generics",
     "store-hooks",
+    "sdk-helpers",
     "use-debounce",
     "use-debounced-input",
     "is-composing-key"

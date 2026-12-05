@@ -61,7 +61,7 @@ function specFields(spec: unknown): Raw {
 export function parseSelection(input: unknown, options: ParseSelectionOptions): ParsedSelection {
   const limits = resolveLimits(options.limits);
   const key = [...mapOf(options.columns).byId.values()].find((column) => column.primaryKey);
-  if (!key || (key.kind !== "number" && key.kind !== "text" && key.kind !== "select")) throw new QueryError("unsupported", ["selection"]);
+  if (!key || (key.kind !== "number" && key.kind !== "text" && key.kind !== "select")) throw new QueryError("unsupported", ["selection"], "a selection needs one primaryKey column of kind number, text, or select; mark one in the column map");
   if (!isRecord(input)) throw new QueryError("invalid-request", []);
   const { selection, include } = input;
   if (!isRecord(selection)) throw new QueryError("invalid-request", ["selection"]);
@@ -74,7 +74,7 @@ export function parseSelection(input: unknown, options: ParseSelectionOptions): 
   const { capabilities } = options;
   if (values.length > (capabilities?.maxBoundIds ?? Infinity)) throw new QueryError("limit-exceeded", ["selection", listName]);
   // An excluded uuid stays excluded in any case only through a folded comparison.
-  if (mode === "allMatching" && values.length > 0 && key.native === "uuid" && capabilities?.caseInsensitiveText === "like-only") throw new QueryError("unsupported", ["selection", listName]);
+  if (mode === "allMatching" && values.length > 0 && key.native === "uuid" && capabilities?.caseInsensitiveText === "like-only") throw new QueryError("unsupported", ["selection", listName], "the adapter cannot compare uuid ids by case; send ids in lower case, or answer the selection in your own handler");
   const spec = mode === "allMatching" ? specFields(selection["spec"]) : {};
   const start = input["start"] ?? 0;
   const end = input["end"] ?? (typeof start === "number" ? start + limits.maxPageSize : undefined);
