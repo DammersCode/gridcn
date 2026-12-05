@@ -41,6 +41,22 @@ describe('getRowHeight "auto"', () => {
     expect(grid.heights()).toEqual([36, 36, 36, 36]);
   });
 
+  it("measures a row that a move took to a new index", () => {
+    const grid = makeStore(() => "auto");
+    grid.store.getState().actions.moveRowsBy([0], 1);
+    grid.internal()._measureRows(new Map([["r1", 90]]));
+    expect(grid.heights()).toEqual([90, 36, 36, 36]);
+  });
+
+  it("measures every row after controlled data comes back reversed", () => {
+    const getRowHeight = () => "auto" as const;
+    const props = (data: Row[]) => ({ columns, getRowId: (row: Row) => row.id, data, getRowHeight }) as unknown as InternalSyncProps;
+    const store = createDataGridStore(props(rows));
+    getInternalActions(store)._syncProps(props([...rows].reverse()));
+    getInternalActions(store)._measureRows(new Map(rows.map((row, i) => [row.id, 40 + i])));
+    expect(Array.from({ length: 4 }, (_, i) => store.getState().rowGeometry.heightOf(i))).toEqual([43, 42, 41, 40]);
+  });
+
   it("forgets the measure of a row that left the data", () => {
     const grid = makeStore(() => "auto");
     grid.internal()._measureRows(new Map([["r1", 80]]));

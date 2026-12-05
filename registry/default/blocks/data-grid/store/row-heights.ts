@@ -120,7 +120,11 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     let rows: number[] | null = [];
     for (let i = 0; i < data.length; i++) {
       if (data[i] === readFrom[i]) continue;
-      if (autoIndex.size > 0 && readFrom[i] !== undefined) autoIndex.delete(rowIdOf(readFrom[i], i));
+      // a moved row may already sit at its new index, set earlier in this loop
+      if (autoIndex.size > 0 && readFrom[i] !== undefined) {
+        const oldId = rowIdOf(readFrom[i], i);
+        if (autoIndex.get(oldId) === i) autoIndex.delete(oldId);
+      }
       const height = data[i] === undefined ? FALLBACK : read(data[i], i);
       if (height === cache[i]) continue;
       cache[i] = height;
