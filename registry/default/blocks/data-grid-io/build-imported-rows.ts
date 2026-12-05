@@ -300,7 +300,8 @@ function buildCellsForRange<TData>(
   const cells: ImportCell<TData>[] = [];
   for (let rowIndex = start; rowIndex < end; rowIndex++) {
     const sourceRow = at(dataRows, rowIndex);
-    const row = at(rows, rowIndex);
+    // createRow output is unchecked: an undefined row still parses, as the merged write spreads over it
+    const row = rows[rowIndex] as TData;
     for (const { importColumnIndex, gridColumnId } of activeMappings) {
       const column = columnsById.get(gridColumnId);
       if (!column) continue;
