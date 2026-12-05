@@ -115,7 +115,7 @@ function insertGateContext(s: DataGridStoreState, { viewRowIndex, anchor, positi
   return { signal, anchorRowId: anchorRow === undefined || anchor === undefined ? null : s.getRowId(anchorRow, anchor), position, parentId, source: "insert" as const };
 }
 
-export function insertRows(env: WriteEnv, viewRowIndex: number, count: number, position: "above" | "below" = "below"): RowActionResult {
+export function insertRowsImpl(env: WriteEnv, viewRowIndex: number, count: number, position: "above" | "below" = "below"): RowActionResult {
   const s = env.get();
   const skipped = insertSkipped(env, s, count);
   if (skipped || !s.createRow) return skipped ?? OK;

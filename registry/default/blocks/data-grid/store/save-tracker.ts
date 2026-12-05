@@ -295,7 +295,7 @@ function answersOf(run: WriteRun, ask: ConflictAsk, currentRows: Map<string, unk
   return answers;
 }
 
-/** Commits the revert of the refused ops and the merges the resolver asked for; reports whether a revert ran and which rows merge. */
+/** Commits the revert of the refused operations and the merges the resolver asked for; reports whether a revert ran and which rows merge. */
 function revertRefused(run: WriteRun, s: DataGridStoreState, plan: { view: RefusalView; reverting: Rejections; ask: ConflictAsk }): { reverted: boolean; merged: Set<string> } {
   const { env, change } = run;
   const { view, reverting, ask } = plan;

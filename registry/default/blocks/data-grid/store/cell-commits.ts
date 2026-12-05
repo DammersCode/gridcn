@@ -72,7 +72,7 @@ function cursorAfterCommit(s: DataGridStoreState, editing: Editing, movement: Mo
   return { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
 }
 
-export function commitCellEdit(env: WriteEnv, value: unknown, movement?: Movement, { verdict, untouched = false }: { verdict?: ValidateResult | undefined; untouched?: boolean | undefined } = {}): void {
+export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Movement, { verdict, untouched = false }: { verdict?: ValidateResult | undefined; untouched?: boolean | undefined } = {}): void {
   const { get, set, ctx, endEditSession } = env;
   const s = get();
   const editing = s.editing;
@@ -84,7 +84,7 @@ export function commitCellEdit(env: WriteEnv, value: unknown, movement?: Movemen
   }
   const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(s, editing.coord, value, verdict);
   if ("pending" in result) {
-    void env.verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEdit(env, value, movement, { verdict: settled }));
+    void env.verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitCellEditImpl(env, value, movement, { verdict: settled }));
     return;
   }
   const restoreSelection = cursorAfterCommit(s, editing, movement);

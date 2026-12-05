@@ -208,7 +208,7 @@ function flashApplied(env: WriteEnv, patches: readonly CellPatch[], verdict: Upd
   state.actions.flashCells(cells);
 }
 
-export function updateCells(env: WriteEnv, patches: readonly CellPatch[], options?: UpdateCellsOptions): UpdateCellsVerdict {
+export function updateCellsImpl(env: WriteEnv, patches: readonly CellPatch[], options?: UpdateCellsOptions): UpdateCellsVerdict {
   const verdict = updateCellsCore(env, patches, options);
   if (options?.flash) {
     if (verdict.settled) void verdict.settled.then((settled) => flashApplied(env, patches, settled), () => {});

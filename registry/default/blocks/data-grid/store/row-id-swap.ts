@@ -74,7 +74,7 @@ function renameKeyedState(env: WriteEnv, s: DataGridStoreState, renamed: readonl
   return { cellErrors, flashingCells, hiddenCheckedRowIds };
 }
 
-export function replaceRowIds(env: WriteEnv, swaps: readonly { oldId: string; row: unknown }[]): void {
+export function replaceRowIdsImpl(env: WriteEnv, swaps: readonly { oldId: string; row: unknown }[]): void {
   const { get, set, ctx } = env;
   const s = get();
   if (s.readOnly || swaps.length === 0) return;

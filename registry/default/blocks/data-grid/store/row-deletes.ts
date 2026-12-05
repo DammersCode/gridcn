@@ -110,7 +110,7 @@ function requestDelete(env: WriteEnv, requested: number[]): RowActionResult {
   return confirmThenDelete(env, s, dataRowIndexes, confirm);
 }
 
-export function deleteRowsAt(env: WriteEnv, viewRowIndexes: readonly number[]): RowActionResult {
+export function deleteRowsAtImpl(env: WriteEnv, viewRowIndexes: readonly number[]): RowActionResult {
   const s = env.get();
   return requestDelete(env, viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter(isDefined));
 }
@@ -134,7 +134,7 @@ function streamDelete(env: WriteEnv, s: DataGridStoreState, rowIds: readonly str
   return OK;
 }
 
-export function deleteRows(env: WriteEnv, rowIds: readonly string[], options?: DeleteRowsOptions): RowActionResult {
+export function deleteRowsImpl(env: WriteEnv, rowIds: readonly string[], options?: DeleteRowsOptions): RowActionResult {
   const s = env.get();
   warnViewIndexIds(env.ctx, rowIds, "deleteRows");
   const dataRowIndexByRowId = env.ctx.rowIndexCache.resolve(s.data, s.getRowId);

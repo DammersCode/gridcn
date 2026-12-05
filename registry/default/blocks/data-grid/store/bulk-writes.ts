@@ -71,7 +71,7 @@ function pushRectClears(writes: ClearWrite[], rect: { x: number; y: number; widt
   }
 }
 
-export function deleteSelection(env: WriteEnv): void {
+export function deleteSelectionImpl(env: WriteEnv): void {
   const s = checkedRowsView(env.get());
   const unloaded = checkedRowsUnloaded(s, true);
   if (unloaded) return void env.set(unloaded);
@@ -151,7 +151,7 @@ function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended
   return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown };
 }
 
-export function applyCellUpdates(env: WriteEnv, updates: CellUpdate[], source: DataChange<unknown>["source"], { rejected, warnings, appended }: CellUpdatesExtras): void {
+export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], source: DataChange<unknown>["source"], { rejected, warnings, appended }: CellUpdatesExtras): void {
   const { get, set, ctx, applyRowValidation } = env;
   const s = get();
   if (s.readOnly || (s.serverHeld && HELD_GESTURE_SOURCES.has(source))) return;

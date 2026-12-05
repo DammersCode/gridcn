@@ -4,15 +4,15 @@ import { createWarnOnce } from "../is-dev";
 import { createSaveTracker } from "./save-tracker";
 import type { DataChange, GridBulkValidationError, GridValidationErrorEvent, ViewCoord } from "../types";
 import { emitAfterWrites, reconcileNow, resolveRefOrWarn, skippedBy, type DataWriteContext, type DataWriteDeps, type GetState, type SetState, type WriteEnv } from "./data-write-core";
-import { applyCellUpdates, deleteCellsById, deleteSelection } from "./bulk-writes";
-import { updateCells } from "./update-cells";
-import { insertRows } from "./row-inserts";
-import { deleteRows, deleteRowsAt } from "./row-deletes";
-import { duplicateRows, duplicateRowsAt } from "./row-duplicates";
-import { moveRowsBy, reorderRows } from "./row-moves";
-import { commitCellEdit, commitValueAt } from "./cell-commits";
+import { applyCellUpdatesImpl, deleteCellsById, deleteSelectionImpl } from "./bulk-writes";
+import { updateCellsImpl } from "./update-cells";
+import { insertRowsImpl } from "./row-inserts";
+import { deleteRowsImpl, deleteRowsAtImpl } from "./row-deletes";
+import { duplicateRowsImpl, duplicateRowsAtImpl } from "./row-duplicates";
+import { moveRowsByImpl, reorderRowsImpl } from "./row-moves";
+import { commitCellEditImpl, commitValueAt } from "./cell-commits";
 import { commitChangeCore } from "./commit-change";
-import { replaceRowIds } from "./row-id-swap";
+import { replaceRowIdsImpl } from "./row-id-swap";
 import type { CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
 export {
   createDataWriteContext,
@@ -80,8 +80,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     emitBulkRejections: (source, rejected) => emitBulkRejections(get(), ctx, source, rejected),
   };
   return {
-    _commitCellEdit: (value, movement, verdict) => commitCellEdit(env, value, movement, { verdict }),
-    _closeCellEdit: (movement) => commitCellEdit(env, undefined, movement, { untouched: true }),
+    _commitCellEdit: (value, movement, verdict) => commitCellEditImpl(env, value, movement, { verdict }),
+    _closeCellEdit: (movement) => commitCellEditImpl(env, undefined, movement, { untouched: true }),
     commitCellValue(ref, value) {
       const coord = resolveRefOrWarn(ctx, get(), ref);
       if (coord) get().actions.commitCellValueAt(coord, value);
@@ -90,13 +90,13 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       void commitValueAt(env, coord, value, { reportRejection: false });
     },
     _commitActivation: (coord, value) => commitValueAt(env, coord, value, { reportRejection: true }),
-    deleteSelection: () => deleteSelection(env),
+    deleteSelection: () => deleteSelectionImpl(env),
     _skipRowAction(action, reason) {
       skippedBy(env, action, reason);
     },
     _deleteCellsById: (rowIds, columnIds) => deleteCellsById(env, rowIds, columnIds),
-    applyCellUpdates: (updates, source, rejected, warnings, appended) => applyCellUpdates(env, updates, source, { rejected, warnings, appended }),
-    updateCells: (patches, options) => updateCells(env, patches, options),
+    applyCellUpdates: (updates, source, rejected, warnings, appended) => applyCellUpdatesImpl(env, updates, source, { rejected, warnings, appended }),
+    updateCells: (patches, options) => updateCellsImpl(env, patches, options),
     updateRows(updates, options) {
       if (updates.length === 0) return { applied: 0, skipped: [], pending: false };
       const patches: CellPatch[] = [];
@@ -117,17 +117,17 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       // single implementation path: the 1-row case of the batch action (same one undo step).
       return get().actions.insertRows(viewRowIndex, 1, position);
     },
-    insertRows: (viewRowIndex, count, position) => insertRows(env, viewRowIndex, count, position),
-    deleteRowsAt: (viewRowIndexes) => deleteRowsAt(env, viewRowIndexes),
-    deleteRows: (rowIds, options) => deleteRows(env, rowIds, options),
-    duplicateRows: (rowIds) => duplicateRows(env, rowIds),
-    duplicateRowsAt: (viewRowIndexes) => duplicateRowsAt(env, viewRowIndexes),
-    reorderRows: (rows, to) => reorderRows(env, rows, to),
-    moveRowsBy: (rows, delta) => moveRowsBy(env, rows, delta),
+    insertRows: (viewRowIndex, count, position) => insertRowsImpl(env, viewRowIndex, count, position),
+    deleteRowsAt: (viewRowIndexes) => deleteRowsAtImpl(env, viewRowIndexes),
+    deleteRows: (rowIds, options) => deleteRowsImpl(env, rowIds, options),
+    duplicateRows: (rowIds) => duplicateRowsImpl(env, rowIds),
+    duplicateRowsAt: (viewRowIndexes) => duplicateRowsAtImpl(env, viewRowIndexes),
+    reorderRows: (rows, to) => reorderRowsImpl(env, rows, to),
+    moveRowsBy: (rows, delta) => moveRowsByImpl(env, rows, delta),
     replaceRowId(oldId, row) {
       get().actions.replaceRowIds([{ oldId, row }]);
     },
-    replaceRowIds: (swaps) => replaceRowIds(env, swaps),
+    replaceRowIds: (swaps) => replaceRowIdsImpl(env, swaps),
     clearSaveStatus() {
       saveTracker.clearFailed();
     },

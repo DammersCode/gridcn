@@ -112,14 +112,14 @@ function applyRowMoves(env: WriteEnv, s: DataGridStoreState, viewPlan: RowMovePl
   return true;
 }
 
-export function reorderRows(env: WriteEnv, rows: number | readonly number[], to: number): boolean {
+export function reorderRowsImpl(env: WriteEnv, rows: number | readonly number[], to: number): boolean {
   const s = env.get();
   const blocked = moveBlockedReason(env, s);
   if (blocked) return skippedBy(env, "moveRows", blocked).ok;
   return applyRowMoves(env, s, planBlockMove(movableRowCount(s), typeof rows === "number" ? [rows] : rows, to));
 }
 
-export function moveRowsBy(env: WriteEnv, rows: readonly number[], delta: number): boolean {
+export function moveRowsByImpl(env: WriteEnv, rows: readonly number[], delta: number): boolean {
   const s = env.get();
   const blocked = moveBlockedReason(env, s);
   if (blocked) return skippedBy(env, "moveRows", blocked).ok;

@@ -81,14 +81,14 @@ function duplicateDataRows(env: WriteEnv, dataRowIndexes: number[], onGroupRow: 
   return OK;
 }
 
-export function duplicateRows(env: WriteEnv, rowIds: readonly string[]): RowActionResult {
+export function duplicateRowsImpl(env: WriteEnv, rowIds: readonly string[]): RowActionResult {
   const s = env.get();
   warnViewIndexIds(env.ctx, rowIds, "duplicateRows");
   const dataRowIndexByRowId = env.ctx.rowIndexCache.resolve(s.data, s.getRowId);
   return duplicateDataRows(env, rowIds.flatMap((rowId) => dataRowIndexByRowId.get(rowId) ?? []), false);
 }
 
-export function duplicateRowsAt(env: WriteEnv, viewRowIndexes: readonly number[]): RowActionResult {
+export function duplicateRowsAtImpl(env: WriteEnv, viewRowIndexes: readonly number[]): RowActionResult {
   const s = env.get();
   const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter(isDefined);
   return duplicateDataRows(env, dataRowIndexes, dataRowIndexes.length === 0 && viewRowIndexes.length > 0 && s.groupLayout !== null);
