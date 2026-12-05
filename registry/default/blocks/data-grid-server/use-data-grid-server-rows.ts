@@ -247,7 +247,7 @@ export function useDataGridServerRows<TData, TCursor = never>(options: (UseDataG
   // oxlint-disable-next-line react-hooks/rules-of-hooks
   const [pagerWatch] = useState(() => new PagerWatch());
   const resolved = options.getRowId ? options : { ...options, getRowId: defaultGetRowId };
-  // the engines call isExpandedByDefault with rows of TData but type it over unknown rows, so the rule's row type is erased here
+  // as: the spread over defaultGetRowId does not narrow getRowId to required, nor resolved to one member of the mode union
   return resolved.mode === "scroll" ? useScrollRows(resolved as WithRowId<UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>) : pagerWatch.attach(usePagesRows(resolved as WithRowId<UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>, pagerWatch));
 }
 

@@ -64,7 +64,7 @@ type ResolvedSpecLimits = { [K in keyof ServerSpecLimits]-?: Exclude<ServerSpecL
 
 type Budget = { filters: number; groups: number };
 
-type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown };
+type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown; groupPath?: unknown; childKind?: unknown; key?: unknown; tree?: unknown; parentId?: unknown; reducer?: unknown; columnIds?: unknown };
 
 export const isRecord = (value: unknown): value is Raw & Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -104,7 +104,7 @@ export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limi
   const groupBy = spec.groupBy ?? [];
   const limits = limitsOf(options);
   const body = isRecord(input) ? input : undefined;
-  const rawPath = body?.["groupPath"] ?? [];
+  const rawPath = body?.groupPath ?? [];
   if (!Array.isArray(rawPath)) throw new ServerSpecError("groupPath", "must be an array");
   if (rawPath.length > groupBy.length) throw new ServerSpecError("groupPath", "is longer than groupBy");
   const groupPath = rawPath.map((segment: unknown, index): GroupPathSegment => {
@@ -112,10 +112,10 @@ export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limi
     if (!isRecord(segment)) throw new ServerSpecError(path, "must be an object");
     const columnId = groupBy[index];
     if (columnId === undefined || segment.columnId !== columnId) throw new ServerSpecError(`${path}.columnId`, "must follow groupBy in order");
-    return { columnId, key: groupKey(segment["key"], `${path}.key`, limits) };
+    return { columnId, key: groupKey(segment.key, `${path}.key`, limits) };
   });
   const childKind = groupPath.length < groupBy.length ? "groups" : "rows";
-  const rawKind = body?.["childKind"];
+  const rawKind = body?.childKind;
   if (rawKind !== undefined && rawKind !== childKind) throw new ServerSpecError("childKind", `must be "${childKind}" for a path of ${groupPath.length} of ${groupBy.length} levels`);
   return { groupPath, childKind };
 }
@@ -128,9 +128,9 @@ export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limi
  * const parentId = parseTreeParent(body);
  */
 export function parseTreeParent(input: unknown): string | null {
-  const tree = isRecord(input) ? input["tree"] : undefined;
+  const tree = isRecord(input) ? input.tree : undefined;
   if (tree === undefined || tree === null) return null;
-  const parentId = isRecord(tree) ? tree["parentId"] : undefined;
+  const parentId = isRecord(tree) ? tree.parentId : undefined;
   if (parentId === null) return null;
   if (typeof parentId !== "string" || parentId === "") throw new ServerSpecError("tree.parentId", "must be null or a non-empty string");
   if (parentId.length > MAX_PARENT_ID_LENGTH) throw new ServerSpecError("tree.parentId", `is longer than ${MAX_PARENT_ID_LENGTH}`);
@@ -198,14 +198,14 @@ function parseAggregates(value: unknown, grouped: boolean, rules: ReadonlyMap<st
     if (column.aggregatable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be aggregated`);
     if (seen.has(columnId)) throw new ServerSpecError(`${path}.columnId`, `repeats "${columnId}"`);
     seen.add(columnId);
-    const reducer = REDUCERS.find((known) => known === entry["reducer"]);
+    const reducer = REDUCERS.find((known) => known === entry.reducer);
     if (reducer === undefined) throw new ServerSpecError(`${path}.reducer`, `must be one of ${REDUCERS.join(", ")}`);
     return { columnId, reducer };
   });
 }
 
 function parsePivot(value: unknown, groupBy: readonly string[], aggregated: boolean, rules: ReadonlyMap<string, ServerSpecColumnRules>): ServerSpec["pivot"] {
-  const columnIds = isRecord(value) ? value["columnIds"] : undefined;
+  const columnIds = isRecord(value) ? value.columnIds : undefined;
   const empty = Array.isArray(value) ? value.length === 0 : isRecord(value) && (Object.keys(value).length === 0 || (Array.isArray(columnIds) && columnIds.length === 0));
   if (value === undefined || value === null || empty) return undefined;
   if (!isRecord(value)) throw new ServerSpecError("pivot", "must be an object");

@@ -618,6 +618,13 @@ describe("createGridQuery pivot", () => {
     const { executor } = fakeExecutor();
     expect(() => createGridQuery({ columns: pivotColumns, executor: { ...executor, capabilities: { ...executor.capabilities, pivot: true } } })).toThrow(/selectPivotKeys/);
   });
+
+  it("refuses a pivot when the keys query is removed after creation", async () => {
+    const { executor } = pivotExecutor(["a"], 1, () => [[1]]);
+    const query = createGridQuery({ columns: pivotColumns, executor });
+    delete executor.selectPivotKeys;
+    await expect(query.fetchRows(ask())).rejects.toMatchObject({ code: "unsupported", path: ["spec"] });
+  });
 });
 
 describe("handleGridRequest", () => {

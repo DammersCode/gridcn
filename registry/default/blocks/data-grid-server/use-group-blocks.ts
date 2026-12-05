@@ -182,7 +182,11 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
   const overscan = () => positiveInteger(live.current.options.overscan, DEFAULT_OVERSCAN, 0);
   const idOf = (row: TData, index: number) => live.current.options.getRowId(row, index);
 
-  const syncError = () => setError([...getEngine().failed.values()].at(-1)?.error ?? null);
+  const syncError = () => {
+    const last = [...getEngine().failed.values()].at(-1);
+    // a fetch may reject with undefined, which still counts as an error
+    setError(last === undefined ? null : last.error);
+  };
 
   const hold = (loading: boolean) => setView((prev) => (prev.loading === loading && prev.held ? prev : { ...prev, loading, held: true }));
 
@@ -314,11 +318,11 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
   };
 
   const land = (key: string, flight: Flight<TData>, answer: unknown, range: RowRange) => {
+    getEngine().flight.delete(key);
+    getEngine().stale.delete(key);
     const store = getEngine().store;
     if (!store) return;
     const { list } = flight;
-    getEngine().flight.delete(key);
-    getEngine().stale.delete(key);
     let failure: unknown = null;
     try {
       failure = writeAnswer(store, list, flight, answer, range);

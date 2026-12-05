@@ -834,7 +834,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     }
     commit();
     const size = blockSize();
-    if (core.kind === "sequence") {
+    const total = core.count;
+    if (core.kind === "sequence" || total === null) {
       abortRequests();
       resetQueues(core);
       core.failed.clear();
@@ -845,8 +846,6 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       runFetch({ start: 0, end: size });
       return;
     }
-    const total = core.count;
-    if (total === null) return;
     const keep = core.lastWindow ? expandRange(core.lastWindow, { overscan: overscanOf(), blockSize: size, total }) : { start: 0, end: Math.min(size, total) };
     abortRequests();
     resetQueues(core);

@@ -34,8 +34,9 @@ export function seedGroupStore<TData>(answer: unknown, groupBy: readonly string[
     const store = createGroupStore<TData>(groupBy, blockSize, pivot !== undefined);
     if (store.pivot && hold) store.pivot = { ...hold, pending: true };
     const top = listFor(store, [], null);
-    if (pivot === undefined) landGroups(store, top, block, read.groups, read.groupCount, 0);
-    else if (landPivotGroups(store, top, block, answer, read, { columnId: pivot, values: aggregates }, 0, warn) === "failed") return null;
+    if (pivot === undefined) {
+      if (landGroups(store, top, block, read.groups, read.groupCount, 0) === "failed") return null;
+    } else if (landPivotGroups(store, top, block, answer, read, { columnId: pivot, values: aggregates }, 0, warn) === "failed") return null;
     if (read.totalRowCount !== undefined) store.leafCount = read.totalRowCount;
     return store;
   } catch {
