@@ -50,3 +50,9 @@ export const descriptor = describeFilterOperators(columns);
 // @ts-expect-error an aggregate is one of sum, avg, min, max, count
 export const unknownKind: ColumnMap = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true, aggregate: "median" } });
 export const error = new QueryError("unknown-column", ["spec", 0]);
+const narrowMap: ColumnMap<"id" | "name"> = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, name: { type: "text" } });
+export const widenedMap: ColumnMap<string> = narrowMap;
+// @ts-expect-error a map of any ids is not a map of the ids "id" and "name"
+export const narrowedMap: ColumnMap<"id" | "name"> = columns;
+// @ts-expect-error only defineColumnMap builds a ColumnMap
+export const handMadeMap: ColumnMap = { byId: new Map(), visible: [], tieBreaker: [] };

@@ -89,11 +89,12 @@ export type ColumnMapOptions<Id extends string = string> = {
   tieBreaker?: readonly Id[] | undefined;
 };
 
-declare const columnMapBrand: unique symbol;
+// module-private, so only defineColumnMap builds a ColumnMap; `Id | null` keeps the brand covariant in Id
+const columnMapBrand: unique symbol = Symbol("ColumnMap");
 
 /** The allow-list, the projection, and the semantics of the columns a request may name. */
 export type ColumnMap<Id extends string = string> = {
-  readonly [columnMapBrand]: Id;
+  readonly [columnMapBrand]: Id | null;
   /** Every column, `serverOnly` included, by id. */
   readonly byId: ReadonlyMap<string, PlanColumn>;
   /** The columns the client sees, in map order. */
@@ -214,10 +215,10 @@ export function defineColumnMap<const C extends Record<string, ColumnSpec>>(colu
   const searchable = [...byId.values()].filter((column) => column.searchable && !column.serverOnly);
   if (searchable.length > MAX_SEARCH_COLUMNS) throw new Error(`defineColumnMap: at most ${MAX_SEARCH_COLUMNS} searchable columns`);
   const visible = [...byId.values()].filter((column) => !column.serverOnly);
-  return Object.freeze({ byId, visible, tieBreaker }) as unknown as ColumnMap<keyof C & string>;
+  return Object.freeze({ [columnMapBrand]: null, byId, visible, tieBreaker });
 }
 
-/** The internal view of a map; the brand type hides it from callers. */
+/** The internal view of a map. */
 export function mapOf(columns: ColumnMap): { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly PlanColumn[] } {
-  return columns as unknown as { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly PlanColumn[] };
+  return columns;
 }
