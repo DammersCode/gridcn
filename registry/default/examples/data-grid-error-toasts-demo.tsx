@@ -14,6 +14,13 @@ const columns = defineColumns<Task>()([
   { id: "owner", header: "Owner", accessorKey: "owner", type: "text", width: 140 },
 ] as const);
 
+/** `items[index]`, or a RangeError when it is missing, which would be a bug in this fixed data. */
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new RangeError(`No item at index ${index}`);
+  return item;
+}
+
 const OWNERS = ["Ada", "Grace", "Linus"];
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -22,7 +29,7 @@ function showErrorToast(event: GridErrorEvent) {
   toast.error(event.message, { id: event.code, action: event.retry ? { label: "Retry", onClick: event.retry } : undefined });
 }
 
-const SEED_TASKS = Array.from({ length: 30 }, (_, i): Task => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, owner: OWNERS[i % OWNERS.length]! }));
+const SEED_TASKS = Array.from({ length: 30 }, (_, i): Task => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, owner: at(OWNERS, i % OWNERS.length) }));
 
 /**
  * One `onError` callback shows a toast for each failed operation of the grid. "Fail next load" makes the next request of

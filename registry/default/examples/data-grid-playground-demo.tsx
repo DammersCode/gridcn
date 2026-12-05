@@ -235,11 +235,12 @@ function StreamingFeed({ enabled, reorder, rowIds }: { enabled: boolean; reorder
     const id = setInterval(() => {
       const ids = rowIdsRef.current;
       if (ids.length === 0) return;
-      const patches: CellPatch[] = Array.from({ length: 3 }, () => ({
-        rowId: ids[Math.floor(Math.random() * ids.length)]!,
-        columnId: "score",
-        value: Math.floor(Math.random() * 100),
-      }));
+      const patches: CellPatch[] = [];
+      for (let n = 0; n < 3; n++) {
+        const rowId = ids[Math.floor(Math.random() * ids.length)];
+        const value = Math.floor(Math.random() * 100);
+        if (rowId !== undefined) patches.push({ rowId, columnId: "score", value });
+      }
       updateCellsRef.current(patches, { source: "stream", reorder: reorderRef.current });
     }, 250);
     return () => clearInterval(id);
@@ -342,7 +343,7 @@ function VirtualizedGrid({ controls }: { controls: PlaygroundControls }): ReactN
 
 /** The paginated subtree: `defaultPageSize` pages the view, so sort, filter, search, and totals cover every row. */
 function PaginatedGrid({ controls }: { controls: PlaygroundControls }): ReactNode {
-  const [rows, setRows] = useState(() => generateDemoRows(120));
+  const [rows, setRows] = useState<readonly DemoRow[]>(() => generateDemoRows(120));
   const { plugin: fillPlugin } = useDataGridFill();
   const { plugin: presencePlugin, setPresenceHighlights } = useDataGridPresence();
   const keybindings = useDataGridKeybindings();
@@ -352,7 +353,7 @@ function PaginatedGrid({ controls }: { controls: PlaygroundControls }): ReactNod
 
   usePresenceDriver(setPresenceHighlights, controls.presence);
 
-  const onDataChange = useCallback((next: readonly DemoRow[]) => setRows(next as DemoRow[]), []);
+  const onDataChange = useCallback((next: readonly DemoRow[]) => setRows(next), []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -393,6 +394,10 @@ const LAZY_TOTAL_COUNT = 5_000;
 /** Simulated latency (ms), slow enough that skeleton rows are visibly on-screen during a fast scroll. */
 const LAZY_LATENCY_MS = 300;
 
+function isDemoRowKey(row: DemoRow, key: string): key is keyof DemoRow {
+  return key in row;
+}
+
 function lazyRowAt(index: number): DemoRow {
   return {
     id: `lazy-${index}`,
@@ -423,8 +428,9 @@ async function fetchLazyRows(start: number, end: number, signal: AbortSignal, so
   const all = Array.from({ length: LAZY_TOTAL_COUNT }, (_, i) => lazyRowAt(i));
   all.sort((a, b) => {
     for (const { columnId, direction } of sorts) {
-      const av = a[columnId as keyof DemoRow];
-      const bv = b[columnId as keyof DemoRow];
+      if (!isDemoRowKey(a, columnId)) continue;
+      const av = a[columnId];
+      const bv = b[columnId];
       if (av === bv) continue;
       const cmp = typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv), undefined, { numeric: true });
       return direction === "asc" ? cmp : -cmp;
@@ -550,7 +556,7 @@ export default function DataGridPlaygroundDemo(): ReactNode {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <label className="flex items-center gap-2">
           Mode
-          <Select value={mode} onValueChange={(value) => setMode(value as RowSupplyMode)}>
+          <Select value={mode} onValueChange={(value) => value !== null && setMode(value)}>
             <SelectTrigger aria-label="Mode" className="w-32">
               <SelectValue />
             </SelectTrigger>
@@ -565,7 +571,7 @@ export default function DataGridPlaygroundDemo(): ReactNode {
         </label>
         <label className="flex items-center gap-2">
           Row markers
-          <Select value={rowMarkers} onValueChange={(value) => setRowMarkers(value as RowMarkersMode)}>
+          <Select value={rowMarkers} onValueChange={(value) => value !== null && setRowMarkers(value)}>
             <SelectTrigger aria-label="Row markers" className="w-28">
               <SelectValue />
             </SelectTrigger>
@@ -580,7 +586,7 @@ export default function DataGridPlaygroundDemo(): ReactNode {
         </label>
         <label className="flex items-center gap-2">
           Header click
-          <Select value={headerClickBehavior} onValueChange={(value) => setHeaderClickBehaviorState(value as HeaderClickBehavior)}>
+          <Select value={headerClickBehavior} onValueChange={(value) => value !== null && setHeaderClickBehaviorState(value)}>
             <SelectTrigger aria-label="Header click" className="w-24">
               <SelectValue />
             </SelectTrigger>
@@ -595,7 +601,7 @@ export default function DataGridPlaygroundDemo(): ReactNode {
         </label>
         <label className="flex items-center gap-2">
           Density
-          <Select value={density} onValueChange={(value) => setDensity(value as DensityMode)}>
+          <Select value={density} onValueChange={(value) => value !== null && setDensity(value)}>
             <SelectTrigger aria-label="Density" className="w-32">
               <SelectValue />
             </SelectTrigger>

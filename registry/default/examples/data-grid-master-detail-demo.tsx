@@ -7,6 +7,13 @@ import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 type Line = { id: string; product: string; quantity: number; price: number };
 type Order = { id: string; order: string; customer: string; city: string; date: string; status: "Open" | "Shipped" | "Paid"; items: number; total: number; rep: string; lines: readonly Line[] };
 
+/** `items[index]`, or a RangeError when it is missing, which would be a bug in this fixed data. */
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new RangeError(`No item at index ${index}`);
+  return item;
+}
+
 const CUSTOMERS = ["Northwind", "Contoso", "Fabrikam", "Tailspin", "Wingtip", "Litware", "Adatum", "Proseware"];
 const CITIES = ["Berlin", "Lisbon", "Oslo", "Madrid", "Vienna", "Dublin", "Prague"];
 const PRODUCTS = ["Desk lamp", "Office chair", "Standing desk", "Monitor arm", "Keyboard", "Headset", "Webcam", "Cable kit"];
@@ -20,18 +27,18 @@ function generateOrders(): Order[] {
     const lines = Array.from({ length: 1 + ((i * 7) % 5) }, (_, l) => {
       const quantity = 1 + ((i + l * 3) % 6);
       const price = 20 + ((i * 13 + l * 29) % 380);
-      return { id: `o${i}-l${l}`, product: PRODUCTS[(i + l) % PRODUCTS.length]!, quantity, price };
+      return { id: `o${i}-l${l}`, product: at(PRODUCTS, (i + l) % PRODUCTS.length), quantity, price };
     });
     return {
       id: `o${i}`,
       order: `SO-${String(10_001 + i)}`,
-      customer: CUSTOMERS[i % CUSTOMERS.length]!,
-      city: CITIES[(i * 3) % CITIES.length]!,
+      customer: at(CUSTOMERS, i % CUSTOMERS.length),
+      city: at(CITIES, (i * 3) % CITIES.length),
       date: `2026-${String(1 + (i % 12)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`,
-      status: STATUSES[i % STATUSES.length]!,
+      status: at(STATUSES, i % STATUSES.length),
       items: lines.reduce((sum, line) => sum + line.quantity, 0),
       total: lines.reduce((sum, line) => sum + amountOf(line), 0),
-      rep: REPS[i % REPS.length]!,
+      rep: at(REPS, i % REPS.length),
       lines,
     };
   });

@@ -73,7 +73,7 @@ const TRANSLATIONS: Record<Locale, Translation> = {
   },
 };
 
-const LOCALES = Object.keys(TRANSLATIONS) as Locale[];
+const LOCALES: readonly Locale[] = ["en", "de", "ar"];
 
 function useTranslation(locale: Locale) {
   return TRANSLATIONS[locale];
@@ -103,7 +103,7 @@ export default function DataGridI18nDemo(): ReactNode {
   return (
     <div className="w-full flex h-[420px] flex-col gap-3" dir={dir}>
       <div className="flex flex-wrap items-center gap-4">
-        <Select value={locale} onValueChange={(value) => setLocale(value as Locale)}>
+        <Select value={locale} onValueChange={(value) => value !== null && setLocale(value)}>
           <SelectTrigger aria-label="Locale" className="w-36">
             <SelectValue />
           </SelectTrigger>

@@ -97,7 +97,7 @@ export default function DataGridStylingPatternsDemo(): ReactNode {
 
   return (
     <div className="w-full flex h-[420px] flex-col gap-2">
-      <Select value={density} onValueChange={(value) => setDensity(value as DensityMode)}>
+      <Select value={density} onValueChange={(value) => value !== null && setDensity(value)}>
         <SelectTrigger aria-label="Density" className="w-40">
           <SelectValue />
         </SelectTrigger>

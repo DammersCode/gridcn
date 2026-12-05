@@ -16,10 +16,15 @@ const columns = defineColumns<DemoRow>()([
 
 const STORAGE_KEY = "gridcn-comments-demo";
 
+// The hook validates every comment it gets and drops bad ones, so an object check is enough here.
+function isCommentObject(value: unknown): value is CellComment {
+  return typeof value === "object" && value !== null;
+}
+
 function loadComments(): CellComment[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(stored) ? (stored as CellComment[]) : [];
+    return Array.isArray(stored) ? stored.filter(isCommentObject) : [];
   } catch {
     return [];
   }

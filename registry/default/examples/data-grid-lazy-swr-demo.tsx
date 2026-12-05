@@ -59,7 +59,7 @@ function LazySwrGrid(): ReactNode {
   const server = useDataGridServerRows<LazyRow>({
     mode: "scroll",
     fetchRows: async ({ start, end }) => ({
-      rows: await preload(["rows", start, end] as [string, number, number], (key) => api.fetchRows(key[1], key[2])),
+      rows: await preload(["rows", start, end] satisfies [string, number, number], (key) => api.fetchRows(key[1], key[2])),
       totalRowCount: TOTAL_COUNT,
     }),
   });

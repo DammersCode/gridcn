@@ -20,7 +20,7 @@ export default function DataGridColorsRadiusDemo(): ReactNode {
   const [radius, setRadius] = useState<(typeof RADII)[number]>("0.625rem");
   const [tinted, setTinted] = useState(false);
   const [dark, setDark] = useState(false);
-  const style = { "--radius": radius, ...(tinted ? { "--primary": TINT } : {}) } as CSSProperties;
+  const style: CSSProperties & { [name: `--${string}`]: string } = { "--radius": radius, ...(tinted ? { "--primary": TINT } : {}) };
 
   return (
     <div className="flex w-full flex-col gap-3">
