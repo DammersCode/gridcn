@@ -70,10 +70,9 @@ const indexes = new WeakMap<readonly Choice[], ChoiceIndex>();
 export const choicesOf = (options: MultiSelectOptions | undefined): readonly Choice[] => resolveSelectChoices(options?.choices);
 
 /** `options` with the `extra` choices whose value `choices` lacks appended, so the app's own choice wins; `options` itself when none is added. */
-export function withChoices<T extends MultiSelectOptions | undefined>(options: T, extra: readonly Choice[]): T {
+export function withChoices(options: MultiSelectOptions | undefined, extra: readonly Choice[]): MultiSelectOptions | undefined {
   const added = extra.filter((choice) => !isKnown(choice.value, options));
-  // as T: the spread keeps every key of T and replaces choices with a value of the same type
-  return added.length === 0 ? options : ({ ...options, choices: [...choicesOf(options), ...added] } as T);
+  return added.length === 0 ? options : { ...options, choices: [...choicesOf(options), ...added] };
 }
 
 function choiceIndexOf(options: MultiSelectOptions | undefined): ChoiceIndex {

@@ -33,6 +33,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - **Breaking:** the `options` of a `lookup` column type `request.row` as `never` unless you type them. In 2.1 the row was `any`. Type the options with your row, as `LookupOptions<Order>`, to read `request.row`. <!-- row: lookup-options-row-type -->
 - Added `isPresenceHighlightEntry(value)` to the presence add-on: it checks a parsed peer message before `setPresenceHighlights`.
 - Fixed `applyImportOptions` returning a promise as the mapping when `mapColumn` answers with one: it throws and asks for a synchronous answer. The import dialog still awaits a promised `mapColumn`.
+- Fixed `buildExportRows`, `buildCsv`, and the CSV export writing a non-string cell text: when a cell type `toText` returns a value that is not a string, they throw a `TypeError` that asks for a string.
+- Fixed `useDataGridUrlPagination` with an empty `pageSizeOptions` and no `defaultPageSize`: the default page size is 10, not `undefined`.
 - Changed the add-on types to accept more: `buildImportedRows` takes `existingRows` of any row type, and `labelForAction` and `categoryForAction` take any action name. A `ColumnMap` reads its `tieBreaker` as a non-empty list.
 - Changed the `db` option of `createKyselyGridQuery` to type `QueryExecutorProvider`, so any `Kysely` instance or transaction passes without `any`.
 - `labels.filterOperators` takes a key per custom operator `id`, so a translated grid names its custom operators without rebuilding the columns. That text wins over the operator `label`.
