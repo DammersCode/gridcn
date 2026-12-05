@@ -248,8 +248,9 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
     return [{ viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" }];
   });
   if (skippedHoleRows > 0 && process.env.NODE_ENV !== "production") {
-    console.warn(
-      `[data-grid-fill] the fill target skipped ${skippedHoleRows} unloaded row(s) (lazy grid): unloaded cells are never filled and the selection still expands over them. Fill over a lazy grid covers loaded rows only.`,
+    warnDevOnce(
+      `the fill target skipped ${skippedHoleRows} unloaded row(s) (lazy grid): unloaded cells are never filled and the selection still expands over them. Fill over a lazy grid covers loaded rows only.`,
+      "[data-grid-fill]",
     );
   }
   return candidates;

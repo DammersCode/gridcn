@@ -1,3 +1,4 @@
+import { warnDevOnce } from "../is-dev";
 import { isPromise, refusePromise } from "../store/async-gate";
 import type { AnyCellType } from "../store/types";
 import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef, ColumnFilter } from "../types";
@@ -97,7 +98,7 @@ export function defineColumns<TData, TExtra extends ExtraCellTypes = {}>(): <con
     if (process.env.NODE_ENV !== "production") {
       for (const column of columns) {
         if (!column.accessorKey && !column.accessorFn) {
-          console.warn(`[data-grid] column "${column.id}" has neither accessorKey nor accessorFn`);
+          warnDevOnce(`column "${column.id}" has neither accessorKey nor accessorFn. Set one of them.`);
         }
       }
     }
