@@ -126,3 +126,13 @@ describe("anchoredScrollTop", () => {
     expect(anchoredScrollTop(alternating(), alternating(10, 100), 40_036)).toBe(alternating(10, 100).total);
   });
 });
+
+describe("anchoredScrollTop on a scroll back up", () => {
+  it("holds the first whole row when the row cut by the top edge grows, and the cut row without a viewport", () => {
+    const before = variableGeometry(10, () => 50, 36);
+    const after = variableGeometry(10, (i) => (i === 2 ? 150 : 50), 36);
+    // scrollTop 120 cuts row 2 (100-150); it grows by 100
+    expect(anchoredScrollTop(before, after, 120, 400)).toBe(220);
+    expect(anchoredScrollTop(before, after, 120)).toBeNull();
+  });
+});

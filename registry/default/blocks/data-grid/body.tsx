@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CellBoundaryGate } from "./rows/render-boundary";
+import { AUTO_HEIGHT_ATTR } from "./rows/auto-row-height";
 import {
   useDataGridActions,
   useDataGridInternalActions,
@@ -78,7 +79,8 @@ function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowInd
   const height = geometry && detail > 0 ? `${geometry.heightOf(viewRowIndex) - detail}px` : "";
   if (el.style.height !== height) {
     el.style.height = height;
-    el.style.alignSelf = height && "start";
+    // a measured "auto" row stays at its content height when its detail closes
+    el.style.alignSelf = height || el.hasAttribute(AUTO_HEIGHT_ATTR) ? "start" : "";
   }
   const ariaRowIndex = String((geometry ? geometry.ariaIndexOf(viewRowIndex) : viewRowIndex + 1) + 1 + ariaRowIndexOffset);
   if (el.getAttribute("aria-rowindex") !== ariaRowIndex) el.setAttribute("aria-rowindex", ariaRowIndex);
