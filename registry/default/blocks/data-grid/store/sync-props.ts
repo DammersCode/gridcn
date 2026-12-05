@@ -72,6 +72,7 @@ import type { RowValidation } from "./row-validation";
 import type { RowIndexCache } from "./row-index";
 import type { RowHeights } from "./row-heights";
 import { resolveMaxWriteCells } from "./write-cap";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -272,7 +273,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
           const unbound = (Object.keys(ADDON_COMMAND_KEYS) as (keyof typeof ADDON_COMMAND_KEYS)[]).filter((name) => name in commands && !props.keymap?.[name as keyof Keymap] && !keymap[name]?.length);
           if (unbound.length > 0) {
             memory.warnedMovedCommands = true;
-            warnDev(`commands ${unbound.join(", ")} have no key: the add-on that binds the key is not mounted; bind the action in the keymap, for example keymap={{ ${unbound[0]}: ["${ADDON_COMMAND_KEYS[unbound[0]!]}"] }}`);
+            warnDev(`commands ${unbound.join(", ")} have no key: the add-on that binds the key is not mounted; bind the action in the keymap, for example keymap={{ ${unbound[0]}: ["${ADDON_COMMAND_KEYS[at(unbound, 0)]}"] }}`);
           }
         }
       }

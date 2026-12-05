@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { SortSpec } from "../types";
 import { useOptionalDataGridStore } from "../store/provider";
+import { at } from "../lib/typed";
 
 /** Props for {@link DataGridSortIndicator}. */
 export type DataGridSortIndicatorProps = {
@@ -26,7 +27,7 @@ export function DataGridSortIndicator(props: DataGridSortIndicatorProps): ReactN
   if (!sortState) return null;
   const index = sortState.findIndex((s) => s.columnId === columnId);
   if (index === -1) return null;
-  const { direction } = sortState[index]!; // index !== -1 checked above, so it's a valid position
+  const { direction } = at(sortState, index);
   const Icon = direction === "asc" ? ChevronUp : ChevronDown;
   return (
     <span className={cn("ms-1 inline-flex items-center gap-0.5 text-muted-foreground", className)} data-grid-sort-indicator={direction}>

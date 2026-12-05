@@ -1,3 +1,4 @@
+import { at } from "../lib/typed";
 /** Half-open integer slice [start, end). */
 type Slice = readonly [start: number, end: number];
 
@@ -36,10 +37,10 @@ export class CompactSelection {
     const sorted = [...indices].sort((a, b) => a - b);
     const slices: Slice[] = [];
     // sorted.length > 0 per the guard above, so index 0 is always present
-    let start = sorted[0]!;
+    let start = at(sorted, 0);
     let end = start + 1;
     for (let i = 1; i < sorted.length; i++) {
-      const v = sorted[i]!; // i < sorted.length, in-bounds by loop condition
+      const v = at(sorted, i);
       if (v <= end) {
         if (v + 1 > end) end = v + 1;
       } else {
@@ -131,9 +132,9 @@ export class CompactSelection {
     let count = 0;
     let sliceIndex = 0;
     for (const [start, end] of spans) {
-      while (sliceIndex < this.slices.length && this.slices[sliceIndex]![1] <= start) sliceIndex++;
+      while (sliceIndex < this.slices.length && at(this.slices, sliceIndex)[1] <= start) sliceIndex++;
       for (let i = sliceIndex; i < this.slices.length; i++) {
-        const [s, e] = this.slices[i]!;
+        const [s, e] = at(this.slices, i);
         if (s >= end) break;
         count += Math.min(e, end) - Math.max(s, start);
       }
@@ -210,8 +211,8 @@ export class CompactSelection {
     if (this === other) return true;
     if (this.slices.length !== other.slices.length) return false;
     for (let i = 0; i < this.slices.length; i++) {
-      const a = this.slices[i]!; // i < length by loop condition, both arrays same length (checked above)
-      const b = other.slices[i]!;
+      const a = at(this.slices, i);
+      const b = at(other.slices, i);
       if (a[0] !== b[0] || a[1] !== b[1]) {
         return false;
       }
@@ -228,7 +229,7 @@ export function compactSelectionFromRuns(runs: readonly Slice[]): CompactSelecti
   const merged: Slice[] = [];
   let [start, end] = first;
   for (let i = 1; i < sorted.length; i++) {
-    const [s, e] = sorted[i]!; // i < sorted.length by loop condition
+    const [s, e] = at(sorted, i);
     if (s <= end) {
       if (e > end) end = e;
     } else {

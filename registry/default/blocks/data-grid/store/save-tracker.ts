@@ -7,6 +7,7 @@ import { emitGridError } from "./grid-error";
 import { callIsolated, EMPTY_SAVE_STATUS, MAX_CONFLICT_ROUNDS, readRejections, refusedOps, reportCallbackError, reportCallbackErrorOnce, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -215,7 +216,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         publishSaveStatus();
         return;
       }
-      const originOf = new Map(ids.map((id, i) => [id, rowIds[i]!] as const));
+      const originOf = new Map(ids.map((id, i) => [id, at(rowIds, i)] as const));
       const view = () => {
         const retarget = write.alias.size > 0;
         const rejected = retarget ? rejectedAtSettle.map((entry) => ({ ...entry, rowId: liveId(entry.rowId) })) : rejectedAtSettle;

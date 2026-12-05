@@ -18,6 +18,7 @@ import { GRID_LAYER } from "./layers";
 import { isInlineStartHalf } from "./virtualization/direction";
 import { dropUnit, groupPathOf, type HeaderSegment } from "./columns/column-groups";
 import { DataGridGroupHeaderCell } from "./columns/group-header-cell";
+import { at } from "./lib/typed";
 
 export type { HeaderCellRenderCtx, HeaderCellRenderer } from "./header-cell";
 
@@ -103,7 +104,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     if (columnGroupModel) {
       const unit = dropUnit(columns.map((c) => c.id), columnGroupModel, dragState.draggingId, dragState.overId);
       if (!unit) return null;
-      boundaryId = dragState.position === "before" ? unit[0]! : unit[unit.length - 1]!;
+      boundaryId = dragState.position === "before" ? at(unit, 0) : at(unit, unit.length - 1);
     }
     const over = renderedColumns.find(({ column }) => column.id === boundaryId);
     if (!over) return null;
@@ -160,7 +161,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       key={column.id}
       column={column}
       index={index}
-      width={layout.widths[index]!} // index is a real index into columns; layout.widths is columns.map(...), same length
+      width={at(layout.widths, index)}
       gridColOffset={markerColOffset}
       rowStart={rowStart}
       rowSpan={headerRowCount - rowStart + 1}
@@ -188,14 +189,14 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     );
   }
 
-  const pinnedStartEdge = layout.pins.reduce((edge, pin, i) => (pin === "start" ? edge + layout.widths[i]! : edge), layout.markerWidth);
+  const pinnedStartEdge = layout.pins.reduce((edge, pin, i) => (pin === "start" ? edge + at(layout.widths, i) : edge), layout.markerWidth);
   return (
     <div role="rowgroup" style={layerStyle} className={className} data-grid-header-layer="">
       {Array.from({ length: headerRowCount }, (_, level) => (
         <div key={level} role="row" aria-rowindex={level + 1} style={{ display: "contents" }}>
           {level === 0 && marker}
           {level < headerRows.length &&
-            renderedSegments(headerRows[level]!, renderedColumns).map((segment) => {
+            renderedSegments(at(headerRows, level), renderedColumns).map((segment) => {
               const group = columnGroupModel?.groups.get(segment.groupId);
               if (!group) return null;
               return (
@@ -204,8 +205,8 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
                   segment={segment}
                   group={group.def}
                   gridColOffset={markerColOffset}
-                  width={layout.trackRights[segment.end - 1]! - layout.trackLefts[segment.start]!} // segment ranges are real column indices
-                  trackLeft={layout.trackLefts[segment.start]!}
+                  width={at(layout.trackRights, segment.end - 1) - at(layout.trackLefts, segment.start)}
+                  trackLeft={at(layout.trackLefts, segment.start)}
                   pinnedStartEdge={pinnedStartEdge}
                   headerClickBehavior={headerClickBehavior}
                   onSelect={interaction.onGroupHeaderPointerDown}
@@ -228,9 +229,9 @@ function renderedSegments(segments: readonly HeaderSegment[], rendered: readonly
     let hi = rendered.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
-      if (rendered[mid]!.index < start) lo = mid + 1; // mid is in [lo, hi), inside rendered
+      if (at(rendered, mid).index < start) lo = mid + 1;
       else hi = mid;
     }
-    return lo < rendered.length && rendered[lo]!.index < end;
+    return lo < rendered.length && at(rendered, lo).index < end;
   });
 }

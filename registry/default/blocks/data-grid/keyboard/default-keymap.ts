@@ -1,4 +1,5 @@
 import type { GridAction, Keymap } from "../types";
+import { at } from "../lib/typed";
 
 /**
  * Default keyboard bindings. `mod` resolves to Cmd on
@@ -102,7 +103,7 @@ export function keymapContentEqual(a: Keymap | undefined, b: Keymap | undefined)
   const kb = b ? Object.keys(b) : [];
   if (ka.length !== kb.length) return false;
   for (let i = 0; i < ka.length; i++) {
-    const key = ka[i]! as GridAction;
+    const key = at(ka, i) as GridAction;
     if (key !== kb[i]) return false;
     const ba = a?.[key] ?? [];
     const bb = b?.[key] ?? [];

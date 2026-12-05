@@ -2,6 +2,7 @@ import { toSafeText } from "../cell-types/safe-text";
 import type { GroupKey, GroupLayout, GroupNode, ServerGroupLayout } from "../group-types";
 import type { GroupedView } from "../sort-filter/build-group-view";
 import { groupIdOf } from "./group-state";
+import { at } from "../lib/typed";
 
 const MAX_KEY_LENGTH = 1024;
 
@@ -70,7 +71,7 @@ const nodeOfSlot = new WeakMap<Slot, GroupNode>();
 function nodeOf(slot: Slot, id: string): GroupNode {
   const cached = nodeOfSlot.get(slot);
   if (cached?.id === id) return cached;
-  const last = slot.path[slot.path.length - 1]!;
+  const last = at(slot.path, slot.path.length - 1);
   const node: GroupNode = {
     id,
     depth: slot.path.length - 1,

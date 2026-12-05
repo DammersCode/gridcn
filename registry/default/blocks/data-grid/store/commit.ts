@@ -13,6 +13,7 @@ import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, Inter
 import { dataIndexAt } from "./view-rows";
 import { parentIdOf } from "./feature-slots";
 import { warnerOf } from "./group-view";
+import { at, getOrThrow } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -385,7 +386,7 @@ export function computeCellPatchBatch(
       }))).get(columnId);
 
   for (let patchIndex = 0; patchIndex < patches.length; patchIndex++) {
-    const patch = patches[patchIndex]!;
+    const patch = at(patches, patchIndex);
     const dataRowIndex = rowIndex.get(patch.rowId);
     if (dataRowIndex === undefined) {
       skipped.push({ patchIndex, reason: "unknown-row" });
@@ -510,8 +511,8 @@ export function prevalidatePatches(
     };
   });
 
-  const contexts = validateContextsFor(s.data, s.columns, patches.flatMap((patch, i) => (items[i]!.row === undefined ? [] : [{ columnId: patch.columnId, row: items[i]!.row, value: patch.value }])));
-  for (let i = 0; i < items.length; i++) items[i]!.ctx = contexts.get(patches[i]!.columnId);
+  const contexts = validateContextsFor(s.data, s.columns, patches.flatMap((patch, i) => (at(items, i).row === undefined ? [] : [{ columnId: patch.columnId, row: at(items, i).row, value: patch.value }])));
+  for (let i = 0; i < items.length; i++) at(items, i).ctx = contexts.get(at(patches, i).columnId);
   const results = runValidateBatch(items);
   if (results instanceof Promise) return results.then((resolved) => keepAccepted(patches, resolved, warnByPatch));
   return keepAccepted(patches, results, warnByPatch);
@@ -528,10 +529,10 @@ function keepAccepted(patches: readonly CellPatch[], results: readonly ValidateR
   const warned = new Map<string, CellErrorEntry>();
   for (let i = 0; i < patches.length; i++) {
     const result = results[i];
-    const cellKey = cellErrorKey(patches[i]!.rowId, patches[i]!.columnId);
+    const cellKey = cellErrorKey(at(patches, i).rowId, at(patches, i).columnId);
     if (result && "error" in result && warnByPatch[i] && !result.thrown) {
-      warned.set(cellKey, { rowId: patches[i]!.rowId, columnId: patches[i]!.columnId, message: result.error });
-      out.accepted.push(patches[i]!);
+      warned.set(cellKey, { rowId: at(patches, i).rowId, columnId: at(patches, i).columnId, message: result.error });
+      out.accepted.push(at(patches, i));
       out.acceptedIndexes.push(i);
       continue;
     }
@@ -540,7 +541,7 @@ function keepAccepted(patches: readonly CellPatch[], results: readonly ValidateR
       out.rejected.push({ patchIndex: i, message: result?.error ?? "" });
       continue;
     }
-    out.accepted.push({ ...patches[i]!, value: result.value }); // i < patches.length by loop condition
+    out.accepted.push({ ...at(patches, i), value: result.value });
     out.acceptedIndexes.push(i);
   }
   out.warnings = Array.from(warned.values());
@@ -556,7 +557,7 @@ export function computeInsertRowsBatch(
   const nextData = s.data.slice(0, dataRowIndex).concat(rows, s.data.slice(dataRowIndex));
   const ops: DataOp<unknown>[] = [];
   for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]!;
+    const row = at(rows, i);
     ops.push({ type: "insert", rowId: s.getRowId(row, dataRowIndex + i), row, index: dataRowIndex + i });
   }
   return { nextData, ops };
@@ -637,7 +638,7 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
   const sourceById = new Map(getParentId ? uniqueAscending.flatMap((i) => (s.data[i] === undefined ? [] : [[getRowId(s.data[i], i), i] as const])) : []);
   const positionOf = new Map(uniqueAscending.map((sourceIndex, i) => [sourceIndex, i] as const));
   const callCopy = (i: number, sourceIndex: number, parentCopyId: string | null | undefined): unknown => {
-    const sourceRow = s.data[sourceIndex]!;
+    const sourceRow = at(s.data, sourceIndex);
     const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
     if (process.env.NODE_ENV === "production" || !getParentId) return copy;
     const check = (row: unknown) => {
@@ -652,14 +653,14 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
     const seen = new Set<number>();
     for (let current: number | undefined = start; current !== undefined && !copies.has(current) && !seen.has(current); ) {
       seen.add(current);
-      const parentId: string | null | undefined = getParentId ? parentIdOf(getParentId, s.data[current]!, current, s) || null : undefined;
+      const parentId: string | null | undefined = getParentId ? parentIdOf(getParentId, at(s.data, current), current, s) || null : undefined;
       const parentSource: number | undefined = parentId == null ? undefined : sourceById.get(parentId);
       chain.push({ sourceIndex: current, parentId, parentSource });
       current = parentSource;
     }
     for (let k = chain.length - 1; k >= 0; k--) {
-      const { sourceIndex, parentId, parentSource } = chain[k]!;
-      const i = positionOf.get(sourceIndex)!;
+      const { sourceIndex, parentId, parentSource } = at(chain, k);
+      const i = getOrThrow(positionOf, sourceIndex);
       if (parentSource === undefined || !copies.has(parentSource)) {
         copies.set(sourceIndex, callCopy(i, sourceIndex, parentId));
         continue;
@@ -670,7 +671,7 @@ export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: read
     }
   };
   for (let i = uniqueAscending.length - 1; i >= 0; i--) {
-    const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
+    const sourceIndex = at(uniqueAscending, i);
     if (s.data[sourceIndex] === undefined) continue;
     try {
       copyOf(sourceIndex);
@@ -703,7 +704,7 @@ export function computeDuplicateBatch(
   const nextData: unknown[] = [];
   for (let index = 0, next = 0; index < s.data.length; index++) {
     appendSlot(nextData, s.data, index);
-    if (landing[next] === index) nextData.push(copies.get(landing[next++]!));
+    if (landing[next] === index) nextData.push(copies.get(at(landing, next++)));
   }
   // Each copy lands after its source, shifted by the copies of the sources above it.
   const ops = landing.map<DataOp<unknown>>((sourceIndex, i) => {

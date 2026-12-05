@@ -1,3 +1,4 @@
+import { at as itemAt } from "../lib/typed";
 /** One batch of row moves as a single permutation of the `count` view rows. */
 export type RowMovePlan = {
   /** Distinct moved rows, ascending, as view indices before the move. */
@@ -33,7 +34,7 @@ function buildPlan(count: number, sources: readonly number[], targets: readonly 
   let slot = 0;
   for (let row = 0; row < count; row++) {
     if (nextSource < sources.length && sources[nextSource] === row) {
-      newIndexOf[row] = targets[nextSource++]!;
+      newIndexOf[row] = itemAt(targets, nextSource++);
       continue;
     }
     while (nextTarget < targets.length && targets[nextTarget] === slot) {
@@ -63,6 +64,6 @@ export function planBlockMove(count: number, rows: readonly number[], to: number
 export function planShiftMove(count: number, rows: readonly number[], delta: number): RowMovePlan | null {
   const sources = distinctSources(count, rows);
   if (!sources || !Number.isInteger(delta) || delta === 0) return null;
-  if (sources[0]! + delta < 0 || sources[sources.length - 1]! + delta >= count) return null;
+  if (itemAt(sources, 0) + delta < 0 || itemAt(sources, sources.length - 1) + delta >= count) return null;
   return buildPlan(count, sources, sources.map((source) => source + delta));
 }

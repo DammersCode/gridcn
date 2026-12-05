@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { ComponentType, ReactNode } from "react";
 import type { RowGeometry } from "../virtualization/row-geometry";
+import { at, getOrThrow } from "../lib/typed";
 
 /** `Activity` of React 19.2; `undefined` on older 19.x, where a named import would not type-check. */
 export const ReactActivity = (React as unknown as { Activity?: ComponentType<{ mode: "visible" | "hidden"; children?: ReactNode | undefined }> | undefined }).Activity;
@@ -36,7 +37,7 @@ const keptByGrid = new WeakMap<object, Kept>();
 export function keepDetails(grid: { getState: () => { keepDetailsMounted?: number | undefined } }, indices: readonly number[], ids: readonly (string | undefined)[], geometry: RowGeometry | null, rowOfId: ReadonlyMap<string, number>): KeptRows | null {
   const keep = ReactActivity === undefined ? 0 : Math.min(MAX_KEPT_DETAILS, Math.max(0, Math.floor(grid.getState().keepDetailsMounted ?? 0)));
   const shown = new Set<string>();
-  for (let i = 0; keep > 0 && i < indices.length; i++) if (ids[i] !== undefined && (geometry?.detailOf(indices[i]!) ?? 0) > 0) shown.add(ids[i]!);
+  for (let i = 0; keep > 0 && i < indices.length; i++) if (ids[i] !== undefined && (geometry?.detailOf(at(indices, i)) ?? 0) > 0) shown.add(ids[i]!);
   const prev = keptByGrid.get(grid) ?? { order: [], shown: new Set<string>() };
   const next = nextKept(prev, shown, keep, (id) => rowOfId.has(id));
   keptByGrid.set(grid, next);
@@ -48,7 +49,7 @@ export function keepDetails(grid: { getState: () => { keepDetailsMounted?: numbe
   for (const id of next.order) {
     if (shown.has(id)) continue;
     hidden.add(id);
-    const row = rowOfId.get(id)!;
+    const row = getOrThrow(rowOfId, id);
     if (present.has(row)) continue;
     extraIndices.push(row);
     extraIds.push(id);

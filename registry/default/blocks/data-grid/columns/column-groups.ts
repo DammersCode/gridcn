@@ -1,5 +1,6 @@
 import { isValidElement } from "react";
 import type { ColumnGroupDef, ColumnPin } from "../types";
+import { at as itemAt } from "../lib/typed";
 
 /** Deepest nesting a group tree keeps; a deeper group is dropped with an issue. */
 export const MAX_GROUP_DEPTH = 8;
@@ -46,7 +47,7 @@ export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefine
   const paths = new Map<string, readonly string[]>();
   const visited = new Set<object>();
   const stack: Frame[] = [];
-  for (let i = defs.length - 1; i >= 0; i--) stack.push({ def: defs[i]!, parentId: null, depth: 0, path: NO_PATH });
+  for (let i = defs.length - 1; i >= 0; i--) stack.push({ def: itemAt(defs, i), parentId: null, depth: 0, path: NO_PATH });
   let budget = MAX_GROUP_NODES;
   for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
     const { def, parentId, depth, path } = frame;
@@ -89,7 +90,7 @@ export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefine
         frames.push({ def: child, parentId: def.id, depth: depth + 1, path: nextPath });
       }
     }
-    for (let i = frames.length - 1; i >= 0; i--) stack.push(frames[i]!);
+    for (let i = frames.length - 1; i >= 0; i--) stack.push(itemAt(frames, i));
   }
   if (paths.size === 0) return issues.length > 0 ? { groups: new Map(), paths, depth: 0, issues } : null;
   const used = new Set<string>();
@@ -175,7 +176,7 @@ function insertAtUnit(rest: string[], moving: readonly string[], unit: readonly 
   let first = -1;
   let last = -1;
   for (let i = 0; i < rest.length; i++) {
-    if (!unitSet.has(rest[i]!)) continue;
+    if (!unitSet.has(itemAt(rest, i))) continue;
     if (first === -1) first = i;
     last = i;
   }
@@ -270,7 +271,7 @@ export function computeHeaderRows(
     const row: HeaderSegment[] = [];
     let open: HeaderSegment | null = null;
     for (let index = 0; index < visibleColumns.length; index++) {
-      const column = visibleColumns[index]!;
+      const column = itemAt(visibleColumns, index);
       const groupId = model.paths.get(column.id)?.[level];
       const pin = column.pin === "start" || column.pin === "end" ? column.pin : undefined;
       if (groupId === undefined) {

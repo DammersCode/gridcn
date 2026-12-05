@@ -46,6 +46,7 @@ import type {
   InternalSyncProps,
   SelectionChangeDetails,
 } from "./types";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -86,7 +87,7 @@ export function visibleColumnsMoved(oldColumns: readonly AnyColumnDef[], nextCol
   if (oldColumns === nextColumns) return false;
   if (nextColumns.length < oldColumns.length) return true;
   for (let i = 0; i < oldColumns.length; i++) {
-    if (oldColumns[i]!.id !== nextColumns[i]!.id) return true;
+    if (at(oldColumns, i).id !== at(nextColumns, i).id) return true;
   }
   return false;
 }

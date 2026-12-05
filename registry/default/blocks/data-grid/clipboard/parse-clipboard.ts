@@ -70,7 +70,7 @@ export function parseClipboardHtml(html: string, maxCells?: number): string[][] 
     const cells: string[] = [];
     const overCap = () => maxCells !== undefined && cellCount + cells.length > maxCells;
     const skipCovered = () => {
-      while (coveredThrough[cells.length]! >= rowIndex && !overCap()) cells.push("");
+      while ((coveredThrough[cells.length] ?? -1) >= rowIndex && !overCap()) cells.push("");
     };
     for (const cell of Array.from(tableRow.cells)) {
       skipCovered();

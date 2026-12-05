@@ -9,6 +9,7 @@ import { aggregateSpecs, reducerErrorReporter, warnerOf } from "./group-view";
 import { parentIdOf, treeFeatureOf, treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState, UpdateCellsReorder } from "./types";
 import { registerGroupLayout } from "./view-rows";
+import { at as itemAt } from "../lib/typed";
 
 /**
  * The sorts that decide where a row sits: the sorts the grid applies, then the group columns. A write to one of them leaves the view stale.
@@ -76,7 +77,7 @@ export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly un
   const keep = filters.length === 0 ? null : makeFilterPredicate(accessor, filters);
   const valueCount = pivot.values.length;
   const held = new Set<string>();
-  for (let at = 0; at < pivot.columns.length; at += valueCount) held.add(groupKeyText(pivot.columns[at]!.path[0] ?? null));
+  for (let at = 0; at < pivot.columns.length; at += valueCount) held.add(groupKeyText(itemAt(pivot.columns, at).path[0] ?? null));
   const keyText = (row: number, columnId: string): string => {
     const key = groupKeyOf(accessor.getValue ? accessor.getValue(row, columnId) : accessor.getText(row, columnId));
     return typeof key === "string" ? key : groupKeyText(key);

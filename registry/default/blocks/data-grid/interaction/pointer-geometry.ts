@@ -2,6 +2,7 @@ import { type ColumnPin, type ViewCoord } from "../types";
 import { applyInlineScrollDelta, inlineStartX, normalizeScrollLeft, type GridDirection } from "../virtualization/direction";
 import { dataHeightOf, type RowGeometry } from "../virtualization/row-geometry";
 import { getElementStore } from "../virtualization/use-scroll-snapshot";
+import { at } from "../lib/typed";
 
 /** Column/row layout the interaction hook needs to translate pointer px <-> view coords and to scroll a cell into view. */
 export type InteractionLayout = {
@@ -60,7 +61,7 @@ function columnAtX(
     // which is numerically the same as trackLefts/trackRights restricted to that prefix.
     // trackLefts/trackRights/pins are same-length parallel arrays (built together by the caller)
     for (let i = 0; i < trackLefts.length; i++) {
-      if (pins[i] === "start" && inlineX >= trackLefts[i]! && inlineX < trackRights[i]!) return i;
+      if (pins[i] === "start" && inlineX >= at(trackLefts, i) && inlineX < at(trackRights, i)) return i;
     }
   } else if (inlineX >= viewportWidth - pinnedRightWidth) {
     // pinned-right band: mirror the same static-position reasoning from the inline-END edge.
@@ -68,17 +69,17 @@ function columnAtX(
     let acc = 0;
     for (let i = trackLefts.length - 1; i >= 0; i--) {
       if (pins[i] !== "end") continue;
-      const width = trackRights[i]! - trackLefts[i]!;
+      const width = at(trackRights, i) - at(trackLefts, i);
       if (fromRight >= acc && fromRight < acc + width) return i;
       acc += width;
     }
   }
   for (let i = 0; i < trackLefts.length; i++) {
     if (pins[i]) continue;
-    if (contentX >= trackLefts[i]! && contentX < trackRights[i]!) return i;
+    if (contentX >= at(trackLefts, i) && contentX < at(trackRights, i)) return i;
   }
   if (trackLefts.length === 0) return 0;
-  return contentX < trackLefts[0]! ? 0 : trackLefts.length - 1;
+  return contentX < at(trackLefts, 0) ? 0 : trackLefts.length - 1;
 }
 
 /** Resolves the view-index row index at content-space `y` (already offset by scrollTop, header-relative). */

@@ -17,6 +17,7 @@ import { viewRowOfDataIndex } from "./row-index";
 import { holeRowId, holeRowIndex } from "./compute";
 import { warnDev } from "../is-dev";
 import { dataIndexAt } from "./view-rows";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -53,7 +54,7 @@ export function selectionStatesEqual(a: SelectionState, b: SelectionState): bool
   if (!cellRefsEqual(a.anchor, b.anchor)) return false;
   if (!rangeEqual(a.range, b.range)) return false;
   if (a.rangeStack.length !== b.rangeStack.length) return false;
-  for (let i = 0; i < a.rangeStack.length; i++) if (!rangeEqual(a.rangeStack[i]!, b.rangeStack[i]!)) return false;
+  for (let i = 0; i < a.rangeStack.length; i++) if (!rangeEqual(at(a.rangeStack, i), at(b.rangeStack, i))) return false;
   if (a.rowIds.length !== b.rowIds.length) return false;
   for (let i = 0; i < a.rowIds.length; i++) if (a.rowIds[i] !== b.rowIds[i]) return false;
   if (a.columnIds.length !== b.columnIds.length) return false;
@@ -71,7 +72,7 @@ export function gridSelectionsEqual(a: GridSelection, b: GridSelection): boolean
   if (ca.cell.row !== cb.cell.row || ca.cell.col !== cb.cell.col) return false;
   if (!rectsEqual(ca.range, cb.range)) return false;
   if (ca.rangeStack.length !== cb.rangeStack.length) return false;
-  for (let i = 0; i < ca.rangeStack.length; i++) if (!rectsEqual(ca.rangeStack[i]!, cb.rangeStack[i]!)) return false;
+  for (let i = 0; i < ca.rangeStack.length; i++) if (!rectsEqual(at(ca.rangeStack, i), at(cb.rangeStack, i))) return false;
   return a.rows.equals(b.rows) && a.columns.equals(b.columns);
 }
 

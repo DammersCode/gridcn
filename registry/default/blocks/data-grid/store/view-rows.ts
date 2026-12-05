@@ -1,5 +1,6 @@
 import type { GroupLayout } from "../group-types";
 import type { DataGridStoreState } from "./types";
+import { at as itemAt } from "../lib/typed";
 
 const layoutsByView = new WeakMap<object, GroupLayout>();
 
@@ -63,7 +64,7 @@ export function viewEntryAt(s: ViewRowsState, viewRow: number): ViewEntry {
 /** Calls `fn` for every entry of `view` that names a data row, in view order. */
 export function forEachDataIndex(view: ArrayLike<number>, fn: (dataIndex: number, viewRow: number) => void): void {
   for (let viewRow = 0; viewRow < view.length; viewRow++) {
-    const dataIndex = view[viewRow]!; // viewRow < length by loop condition
+    const dataIndex = itemAt(view, viewRow);
     if (dataIndex >= 0) fn(dataIndex, viewRow);
   }
 }

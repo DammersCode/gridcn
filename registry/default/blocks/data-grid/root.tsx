@@ -59,6 +59,7 @@ import { closestGridRoot } from "./interaction/closest-grid-root";
 import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
+import { at } from "./lib/typed";
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
@@ -196,8 +197,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     let pinnedRightWidth = 0;
     for (let i = 0; i < widths.length; i++) {
       // i < widths.length by loop condition, pins is same-length parallel array
-      if (pins[i] === "start") pinnedLeftWidth += widths[i]!;
-      if (pins[i] === "end") pinnedRightWidth += widths[i]!;
+      if (pins[i] === "start") pinnedLeftWidth += at(widths, i);
+      if (pins[i] === "end") pinnedRightWidth += at(widths, i);
     }
     return {
       trackLefts: lefts,
@@ -413,7 +414,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // Virtualized columns, in display order, with their real index preserved for grid placement.
   // columnIndices are indices into visibleColumns by useColumnWindow's contract.
   const renderedColumns = useMemo(
-    () => columnIndices.map((index) => ({ column: visibleColumns[index]!, index })),
+    () => columnIndices.map((index) => ({ column: at(visibleColumns, index), index })),
     [columnIndices, visibleColumns],
   );
 

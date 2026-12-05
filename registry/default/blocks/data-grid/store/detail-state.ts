@@ -13,6 +13,7 @@ import { sampleDiffers } from "./row-samples";
 import { treeRowLabel } from "./tree-label";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps, RowHeightCtx } from "./types";
 import { dataIndexAt } from "./view-rows";
+import { at as itemAt } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -98,7 +99,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     if (mode === "collapsed") {
       if (ids.length === 0) return false;
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
-      const at = (k: number) => index.get(ids[k]!);
+      const at = (k: number) => index.get(itemAt(ids, k));
       const activeAt = s.data[activeDataIndex] === undefined ? -1 : ids.indexOf(s.getRowId(s.data[activeDataIndex], activeDataIndex));
       return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => {
         const d = at(k);

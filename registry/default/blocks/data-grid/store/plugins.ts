@@ -11,6 +11,7 @@ import type {
   ResolvedPlugins,
   PluginDataChangeObserver,
 } from "./types";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -37,8 +38,8 @@ export function pluginsListEqual(a: readonly DataGridPlugin[] | undefined, b: re
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    const pa = a[i]!;
-    const pb = b[i]!;
+    const pa = at(a, i);
+    const pb = at(b, i);
     if (pa.name !== pb.name || pa.Overlay !== pb.Overlay || pa.rowBands !== pb.rowBands || pa.onDataChange !== pb.onDataChange) {
       return false;
     }
