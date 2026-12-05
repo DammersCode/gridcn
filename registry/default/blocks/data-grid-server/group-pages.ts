@@ -5,6 +5,7 @@ import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-paginati
 import type { ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createGroupStore, landGroups, landPivotGroups, listFor, type GroupStore, type PivotHold } from "./group-lists";
 import { readGroupsAnswer, type ServerGroupsAnswer } from "./read-groups-answer";
+import { isRecord } from "./typed";
 
 /** Pages mode of the group engine: the top level is one page of groups, and a block of any list holds `pageSize` entries. */
 export type GroupPagesConfig = {
@@ -18,7 +19,7 @@ export type GroupPagesConfig = {
 export const pageWindowOf = (pages: GroupPagesConfig | undefined) => (pages ? { start: (pages.page - 1) * pages.pageSize, end: pages.page * pages.pageSize } : undefined);
 
 export function isGroupsAnswer(answer: unknown): answer is ServerGroupsAnswer {
-  return typeof answer === "object" && answer !== null && Array.isArray((answer as { groups?: unknown }).groups);
+  return isRecord(answer) && Array.isArray(answer["groups"]);
 }
 
 /**

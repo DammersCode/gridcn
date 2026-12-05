@@ -14,6 +14,7 @@ import type { UseDataGridServerRowsScrollResult } from "./scroll-types";
 import { useScrollRows } from "./use-scroll-rows";
 import { groupsEnabled, useGroupBlocks, type UseDataGridServerRowsGroupOptions } from "./use-group-blocks";
 import { treeEnabled } from "./tree-lists";
+import { isDefined } from "./typed";
 import { emittedWhenSame, keepProtectedRows, pruneIds, trackDeletes, unionIds, useRefreshGuard, type ProtectedRows } from "./refresh-guard";
 import { useSaveRefresh, type SaveRefreshOptions, type SaveRefreshPolicy } from "./save-refresh";
 import { isolate, reportLoadFailure, scheduleFrame, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, useServerSpec } from "./server-state";
@@ -282,7 +283,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     if (initial === null) return empty;
     const { read } = initial;
     const cursorAnswer = read.nextCursor !== undefined;
-    const rows = read.rows.filter((row) => row !== undefined) as TData[];
+    const rows = read.rows.filter(isDefined);
     // A fresh chain knows only page 1, so only a first-page cursor answer reaches page 2.
     const furthest = cursorAnswer && initial.page === 1 && read.nextCursor !== null ? 2 : 1;
     return { ...empty, key: initial.key, view: initial.view, rows, totalRowCount: read.totalRowCount ?? null, hasMore: cursorAnswer ? read.nextCursor !== null : read.hasMore, chainKey, furthestPage: furthest, cursorSource: cursorAnswer };
@@ -325,7 +326,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       const furthest = furthestPage(chain.current.cursors);
       const guarded = unionIds(unionIds(landing.guard, savedSince(landing.mark)), protectedRows());
       const gone = deleted.current.size > 0 ? new Set(deleted.current) : deleted.current;
-      const answerRows = overlayPushed(read.rows.filter((row) => row !== undefined) as TData[], landing.mark, 0, live.current.options.getRowId);
+      const answerRows = overlayPushed(read.rows.filter(isDefined), landing.mark, 0, live.current.options.getRowId).filter(isDefined);
       setSettled((prev) => ({
         key: landing.key,
         view: landing.view,
@@ -467,7 +468,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
         }
         const maxAge = readRevalidateInterval(live.current.options.revalidateIntervalMs).interval ?? PREFETCH_MAX_AGE;
         entry.expiry = setTimeout(dropPrefetch, maxAge);
-        setLanded({ view: ahead, rows: read.rows.filter((row) => row !== undefined) as TData[], read, guard: entry.guard, mark: entry.mark });
+        setLanded({ view: ahead, rows: read.rows.filter(isDefined), read, guard: entry.guard, mark: entry.mark });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;

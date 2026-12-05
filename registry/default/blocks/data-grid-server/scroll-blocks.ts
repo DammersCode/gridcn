@@ -184,7 +184,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     const core = getCore();
     const pending = core.pending.splice(0);
     if (pending.length === 0) return;
-    const batch = pending.map(({ start, rows, guard, mark }) => ({ start, rows: overlayPushed(rows, mark, start, live.current.options.getRowId as (row: TData | undefined, index: number) => string), guard: unionIds(guard, savedSince(mark)) }));
+    const batch = pending.map(({ start, rows, guard, mark }) => ({ start, rows: overlayPushed(rows, mark, start, live.current.options.getRowId), guard: unionIds(guard, savedSince(mark)) }));
     const final = pending[pending.length - 1]!.final === true || core.inFlight.size === 0;
     const displaced = core.displaced;
     const memory = { orphans: core.orphans, carried: core.carried };

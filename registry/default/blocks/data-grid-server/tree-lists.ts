@@ -3,6 +3,7 @@ import { expandedTest, reportCallbackErrorOnce, type ExpandedRule, type Expanded
 import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type RowsList, type TreeStore } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
+import { isThenable } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -84,8 +85,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
   }
   const refusedUnder = new Map<number, number>();
   let capped = false;
-  while (stack.length > 0) {
-    const frame = stack[stack.length - 1]!;
+  for (let frame = stack.at(-1); frame !== undefined; frame = stack.at(-1)) {
     if (frame.offset >= frame.end) {
       stack.pop();
       if (frame.id !== null) ancestors.delete(frame.id);
@@ -116,7 +116,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
     posInSet.push(offset + 1 - frame.first - frame.refused);
     setSize.push(frame.size);
     parentViewRow.push(frame.parentRow);
-    if (id === null) {
+    if (row === undefined || id === null) {
       view.holes++;
       expandable.push(0);
       expanded.push(0);
@@ -126,7 +126,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
       continue;
     }
     const childList = store.lists.get(treeListId(id));
-    const hint = childList?.count ?? hintOf(options, row!, warn);
+    const hint = childList?.count ?? hintOf(options, row, warn);
     const count = Math.abs(hint);
     const opens = count > 0 && openable(id, stack.length, warn);
     const shown = opens ? statusOf(treeListId(id)) : undefined;
@@ -143,7 +143,11 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
   }
   if (capped) onCapped?.();
   // A refusal is known only when its frame reaches it: a sibling's subtree can place the row first.
-  if (refusedUnder.size > 0) for (let row = 0; row < setSize.length; row++) setSize[row]! -= refusedUnder.get(parentViewRow[row]!) ?? 0;
+  if (refusedUnder.size > 0)
+    parentViewRow.forEach((parent, row) => {
+      const size = setSize[row];
+      if (size !== undefined) setSize[row] = size - (refusedUnder.get(parent) ?? 0);
+    });
   const tree: ServerTreeLayout = {
     level: Int32Array.from(level),
     posInSet: Int32Array.from(posInSet),
@@ -162,7 +166,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
 function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: TreeLayoutOptions<TData>["warn"]): number {
   try {
     const answer = options.hasChildren(row);
-    if (process.env.NODE_ENV !== "production" && typeof (answer as PromiseLike<unknown> | null)?.then === "function") warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
+    if (process.env.NODE_ENV !== "production" && isThenable(answer)) warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
     return answer === true ? -1 : childHint(answer);
   } catch (error) {
     reportCallbackErrorOnce(warn, "hasChildren", "hasChildren threw, so the row shows as a leaf:", error);

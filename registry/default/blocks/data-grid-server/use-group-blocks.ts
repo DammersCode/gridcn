@@ -11,7 +11,7 @@ import { assertRowIdsNotReserved, readGroupsAnswer } from "./read-groups-answer"
 import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerFetchAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type WithRowId } from "./read-answer";
 import { unionIds, useRefreshGuard } from "./refresh-guard";
 import { groupListsAbove, groupSaveScope } from "./group-save-scope";
-import { useSaveRefresh, type SaveRefreshReport } from "./save-refresh";
+import { useSaveRefresh, type SaveRefreshReportOf } from "./save-refresh";
 import { clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, latestFailures, startRefresh, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
 import { checkTreeAnswer, EMPTY_TREE, landTreeBlock } from "./tree-blocks";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
@@ -332,7 +332,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     const shifted = isTreeStore(store) ? checkTreeAnswer(store, list, flight.block, read.rows, range.start) : null;
     if (shifted) return shifted;
     const { displaced } = getEngine();
-    const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
+    const pushed = overlayPushed(read.rows, flight.mark, range.start, idOf);
     const rows = displaced.size === 0 || guarded === null ? pushed : pushed.map((row, index) => (row !== undefined && guarded.has(idOf(row, range.start + index)) ? (displaced.get(idOf(row, range.start + index)) ?? row) : row));
     const keep = (existing: TData, offset: number) => guarded?.has(idOf(existing, offset)) === true;
     if (store.tree) landTreeBlock(store, list, { block: flight.block, rows, start: range.start, total: count, stamp, keep, warn, getParentId: live.current.options.getParentId });
@@ -499,7 +499,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     pump();
   };
 
-  const refreshForSaves = (report: SaveRefreshReport) => {
+  const refreshForSaves = (report: SaveRefreshReportOf<TData>) => {
     if (!live.current.active) return void specState.refreshElsewhere?.();
     const engine = getEngine();
     const store = engine.store;
@@ -509,7 +509,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     if (!store.tree && scope === "none") return;
     const index = engine.idIndex ?? indexRows(store, idOf);
     engine.idIndex = index;
-    const lists = store.tree ? treeSaveLists(report.changes as DataChange<TData>[], index, (row, rowId) => live.current.options.getParentId?.(row, index.get(rowId)?.offset ?? 0) || null) : groupListsAbove(scope, index);
+    const lists = store.tree ? treeSaveLists(report.changes, index, (row, rowId) => live.current.options.getParentId?.(row, index.get(rowId)?.offset ?? 0) || null) : groupListsAbove(scope, index);
     if (lists === "all") return refreshFor("save");
     engine.reason = "save";
     for (const id of lists) for (const block of store.lists.get(id)?.blocks.keys() ?? []) engine.stale.add(`${id}|${block}`);
@@ -517,7 +517,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
   };
 
   const loading = view.loading;
-  const apiRef = useRef({ seedStore: noop, pump: noop, pumpSoon: noopFlag, publish: noop, reset: noop, refreshFor: noopReason, refreshForSaves: noopReport, staleGroupBlocks: noop, retry: noopRetry, applyUpdates: noopChange<TData>, evictRange: noopRange });
+  const apiRef = useRef({ seedStore: noop, pump: noop, pumpSoon: noopFlag, publish: noop, reset: noop, refreshFor: noopReason, refreshForSaves: noopReport<TData>, staleGroupBlocks: noop, retry: noopRetry, applyUpdates: noopChange<TData>, evictRange: noopRange });
   const { request: requestReshape, cancel: cancelReshape } = useReshape({ delay: active ? options.reshapeDelayMs : false, ordered: spec.sorts.length + spec.filters.length > 0, run: () => apiRef.current.refreshFor("refresh"), busy: loading, resetKey: requestKey, warn });
   const restartClock = useRevalidation({ interval: active ? options.revalidateIntervalMs : undefined, onTick: () => apiRef.current.refreshFor("refresh"), busy: loading, resetKey: requestKey });
 
@@ -732,7 +732,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     [],
   );
 
-  const refreshAfterSave = useCallback((report: SaveRefreshReport) => apiRef.current.refreshForSaves(report), []);
+  const refreshAfterSave = useCallback((report: SaveRefreshReportOf<TData>) => apiRef.current.refreshForSaves(report), []);
   const { onSave, wrapSave } = useSaveRefresh({ onSave: options.onSave, refreshAfterSave: options.refreshAfterSave }, refreshAfterSave);
   const paged = pages !== undefined;
   const ownPlugins = useMemo(() => (paged ? [...guardPlugins, ...pagerPlugins] : guardPlugins), [paged, guardPlugins, pagerPlugins]);
@@ -744,15 +744,18 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
 
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
-      data: view.data as TData[],
+      // group rows and unloaded rows are `undefined`; getRowId gives them hole ids
+      data: view.data as readonly TData[],
       getRowId,
       onDataChange,
       ...(onSave ? { onSave } : {}),
       onRenderedRowsChange,
       sortMode: "server",
       filterMode: "server",
+      // the result type keeps a mutable array for compatibility; the grid never writes it
       sortState: spec.sorts as UseDataGridServerRowsScrollProviderProps<TData>["sortState"],
       onSortChange,
+      // the result type keeps a mutable array for compatibility; the grid never writes it
       filterState: spec.filters as UseDataGridServerRowsScrollProviderProps<TData>["filterState"],
       onFilterChange,
       filterJoin: spec.filterJoin ?? "and",
@@ -805,7 +808,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
 function noop() {}
 const noopFlag = (_immediate: boolean) => {};
 const noopReason = (_reason: FetchReason) => {};
-const noopReport = (_report: SaveRefreshReport) => {};
+function noopReport<TData>(_report: SaveRefreshReportOf<TData>) {}
 function noopChange<TData>(_change: DataChange<TData>, _next?: readonly TData[]) {}
 const noopRange = (_range: RowRange) => {};
 const noopRetry = (_listId?: string) => {};

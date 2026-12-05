@@ -1,6 +1,7 @@
 import type { RowRange } from "@/registry/default/blocks/data-grid/data-grid";
 import { groupKeyText, toSafeText, type GroupKey, type GroupPathSegment, type PivotColumnDescriptor, type ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_ROW_COUNT } from "./read-answer";
+import { isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -77,11 +78,12 @@ function isAggregateText(value: string, reducer: ServerAggregate["reducer"]): bo
 }
 
 function readAggregates(raw: unknown, aggregates: readonly ServerAggregate[], field: string, warn: Warn): Record<string, unknown> | undefined {
-  if (typeof raw !== "object" || raw === null) return undefined;
+  if (!isRecord(raw)) return undefined;
+  // a null prototype keeps an id such as `__proto__` a plain key; Object.create is typed `any`
   const out = Object.create(null) as Record<string, unknown>;
   for (const { columnId: id, reducer } of aggregates) {
     if (!Object.hasOwn(raw, id)) continue;
-    const value = (raw as Record<string, unknown>)[id];
+    const value = raw[id];
     if (typeof value === "number" && Number.isFinite(value)) out[id] = value;
     else if (typeof value === "string" && isAggregateText(value, reducer)) out[id] = toSafeText(value);
     else {
@@ -98,13 +100,14 @@ function readAggregates(raw: unknown, aggregates: readonly ServerAggregate[], fi
  * answer has no `groups` array, a key is invalid or repeated (`1` and `"1"` repeat), a count is invalid, or the top level lacks `totalRowCount`.
  */
 export function readGroupsAnswer(answer: unknown, range: RowRange, options: { topLevel: boolean; aggregates: readonly ServerAggregate[] }, warn: Warn): ReadGroupsAnswer {
-  const raw = answer as { groups?: unknown; groupCount?: unknown; totalRowCount?: unknown; rows?: unknown } | null | undefined;
-  if (!Array.isArray(raw?.groups)) {
-    const kind = Array.isArray(raw?.rows) ? " (it answered rows)" : "";
+  const raw = isRecord(answer) ? answer : undefined;
+  const sent = raw?.["groups"];
+  if (raw === undefined || !Array.isArray(sent)) {
+    const kind = Array.isArray(raw?.["rows"]) ? " (it answered rows)" : "";
     throw new TypeError(`fetchRows must resolve with { groups, groupCount } for childKind "groups"${kind}`);
   }
   const limit = range.end - range.start;
-  let list: unknown[] = raw.groups;
+  let list: unknown[] = sent;
   if (list.length > limit) {
     if (process.env.NODE_ENV !== "production") warn("long", `fetchRows returned ${list.length} groups for a request of ${limit}; only the first ${limit} are used`);
     list = list.slice(0, limit);
@@ -112,29 +115,30 @@ export function readGroupsAnswer(answer: unknown, range: RowRange, options: { to
   const seen = new Set<string>();
   const groups = list.map((entry, index): ServerGroupRow => {
     const field = `groups[${index}]`;
-    if (typeof entry !== "object" || entry === null) throw new TypeError(`fetchRows answered ${field} that is not an object`);
-    const item = entry as { key?: unknown; label?: unknown; childCount?: unknown; totalRowCount?: unknown; aggregates?: unknown };
-    const key = readKey(item.key, `${field}.key`);
+    if (!isRecord(entry)) throw new TypeError(`fetchRows answered ${field} that is not an object`);
+    const key = readKey(entry["key"], `${field}.key`);
     const keyText = groupKeyText(key);
     if (seen.has(keyText)) throw new TypeError(`fetchRows answered the key ${JSON.stringify(keyText.slice(0, 40))} twice (${field}.key); null and "" are one group, and 1 and "1" are one group`);
     seen.add(keyText);
     let label: string | undefined;
-    if (typeof item.label === "string") {
-      label = item.label.slice(0, MAX_GROUP_TEXT_LENGTH);
-      if (process.env.NODE_ENV !== "production" && label.length !== item.label.length) warn("label", `${field}.label is longer than ${MAX_GROUP_TEXT_LENGTH}; cut`);
+    const sentLabel = entry["label"];
+    if (typeof sentLabel === "string") {
+      label = sentLabel.slice(0, MAX_GROUP_TEXT_LENGTH);
+      if (process.env.NODE_ENV !== "production" && label.length !== sentLabel.length) warn("label", `${field}.label is longer than ${MAX_GROUP_TEXT_LENGTH}; cut`);
     }
-    const aggregates = readAggregates(item.aggregates, options.aggregates, field, warn);
+    const aggregates = readAggregates(entry["aggregates"], options.aggregates, field, warn);
     return {
       key,
       ...(label === undefined ? null : { label }),
-      childCount: count(item.childCount, `${field}.childCount`, warn),
-      totalRowCount: count(item.totalRowCount, `${field}.totalRowCount`, warn),
+      childCount: count(entry["childCount"], `${field}.childCount`, warn),
+      totalRowCount: count(entry["totalRowCount"], `${field}.totalRowCount`, warn),
       ...(aggregates ? { aggregates } : null),
     };
   });
-  const groupCount = count(raw.groupCount, "groupCount", warn);
-  if (options.topLevel && raw.totalRowCount === undefined) throw new TypeError("fetchRows must answer totalRowCount with the top level of groups");
-  return { groups, groupCount, totalRowCount: raw.totalRowCount === undefined ? undefined : count(raw.totalRowCount, "totalRowCount", warn) };
+  const groupCount = count(raw["groupCount"], "groupCount", warn);
+  const total = raw["totalRowCount"];
+  if (options.topLevel && total === undefined) throw new TypeError("fetchRows must answer totalRowCount with the top level of groups");
+  return { groups, groupCount, totalRowCount: total === undefined ? undefined : count(total, "totalRowCount", warn) };
 }
 
 /** Throws when a row id starts with a prefix the grid reserves for group rows, pinned rows, and unloaded rows. */

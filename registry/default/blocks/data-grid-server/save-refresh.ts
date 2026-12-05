@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { DataChange, SaveAck, SaveContext } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -31,6 +32,20 @@ export type SaveRefreshReport = {
  *
  * Only a promise from `onSave` counts as a save: a handler that returns nothing has not told the grid when the server has the change, so it never triggers a refresh (call `refresh()` yourself). A refresh needs at least one save the server answered; saves that all threw skip it.
  */
+/** The report as the hook sees it, with the changes typed by the row. */
+export type SaveRefreshReportOf<TData> = Omit<SaveRefreshReport, "changes"> & { changes: readonly DataChange<TData>[] };
+
+type SaveState<TData> = {
+  inflight: number;
+  counts: { saved: number; rejected: number; failed: number };
+  changes: DataChange<TData>[];
+  scheduled: boolean;
+  settleTimer: ReturnType<typeof setTimeout> | null;
+  mounted: boolean;
+  waitExpired: boolean;
+  maxWait: ReturnType<typeof setTimeout> | null;
+};
+
 export type SaveRefreshPolicy = false | "each" | "settled" | ((report: SaveRefreshReport) => boolean);
 
 export type SaveRefreshOptions<TData> = {
@@ -39,8 +54,6 @@ export type SaveRefreshOptions<TData> = {
   /** Default `"settled"` while `onSave` is set. */
   refreshAfterSave?: SaveRefreshPolicy | undefined;
 };
-
-const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === "function";
 
 /** Longest wait for saves in flight before the `"settled"` policies decide anyway, so one save that never settles cannot stop every later refresh. */
 export const SAVE_REFRESH_MAX_WAIT_MS = 10_000;
@@ -51,12 +64,12 @@ type SaveFn<TData> = (change: DataChange<TData>, ctx: SaveContext) => void | Pro
  * Wraps the caller's `onSave` so the hook refreshes after saves settle by the caller's policy. `onSave` is `undefined` without an
  * `onSave` option, so spreading `gridProps` never overrides a provider `onSave` of your own. `wrapSave` tracks a provider `onSave` the same way.
  */
-export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, refresh: (report: SaveRefreshReport) => void): { onSave: SaveFn<TData> | undefined; wrapSave: (save: SaveFn<TData>) => SaveFn<TData> } {
+export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, refresh: (report: SaveRefreshReportOf<TData>) => void): { onSave: SaveFn<TData> | undefined; wrapSave: (save: SaveFn<TData>) => SaveFn<TData> } {
   const live = useRef({ options, refresh });
   useLayoutEffect(() => {
     live.current = { options, refresh };
   });
-  const state = useRef({ inflight: 0, counts: { saved: 0, rejected: 0, failed: 0 }, changes: [] as DataChange<unknown>[], scheduled: false, settleTimer: null as ReturnType<typeof setTimeout> | null, mounted: true, waitExpired: false, maxWait: null as ReturnType<typeof setTimeout> | null });
+  const state = useRef<SaveState<TData>>({ inflight: 0, counts: { saved: 0, rejected: 0, failed: 0 }, changes: [], scheduled: false, settleTimer: null, mounted: true, waitExpired: false, maxWait: null });
   useEffect(() => {
     state.current.mounted = true;
     return () => {
@@ -93,7 +106,7 @@ export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, r
       return;
     }
     current.waitExpired = (force || current.waitExpired) && current.inflight > 0;
-    const report: SaveRefreshReport = { ...current.counts, changes: current.changes, pending: current.inflight };
+    const report: SaveRefreshReportOf<TData> = { ...current.counts, changes: current.changes, pending: current.inflight };
     current.counts = { saved: 0, rejected: 0, failed: 0 };
     current.changes = [];
     if (typeof policy === "function") {
