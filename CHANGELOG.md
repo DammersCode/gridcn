@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Changed `fieldOf` of `data-grid-sdk-shared` to take any property key, also a symbol, so a symbol marker on an object reads without a cast.
 - Exported the named types that the signatures of `data-grid-sdk` and `DataGridStoreState` reach, so add-on code can import each one by name. This adds the store state parts such as `GroupStoreState`, `TreeFeature`, `DetailFeature`, and `DataWriteContext`, the tree and detail feature types, and the input and result types of SDK helpers such as `GroupBuildInput` and `ViewShape`. The column group node is exported as `ColumnGroupNode`, because `GroupNode` names the row group node. `data-grid-server-query-sdk` adds `BuiltInOperatorName`, `PivotKey`, and `ResolvedQueryLimits`. The SDK pages list each type.
 - Exported the named types that a public signature reaches from the barrel of its block, so you can import each one by name. This adds the address, selection, data change, plugin menu, Standard Schema, prop group, and column key types listed on the exported types page.
 - Renamed three types that were not exported before, so they are not a break for code that imports from a barrel: `Method` is now `BivariantMethod`, `CallArgs` is now `GridQueryCallArgs`, and `Slice` is now `CompactSelectionSlice`. The new names say what each type is.
