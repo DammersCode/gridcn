@@ -34,6 +34,7 @@ function choiceBoundsOf(columns: readonly { id: string; options?: unknown }[], s
 const DEFAULT_LAYOUT_PARTS: readonly UrlLayoutPart[] = ["order", "hidden"];
 
 const LAYOUT_KEYS: Record<UrlLayoutPart, string> = { order: "cols", hidden: "hide", widths: "widths", pins: "pins" };
+const isUrlLayoutPart = (part: string): part is UrlLayoutPart => Object.hasOwn(LAYOUT_KEYS, part);
 
 function readUrlParams(prefix: string | undefined): UrlParams {
   const query = new URLSearchParams(window.location.search);
@@ -192,7 +193,7 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
     const knownIds = new Set(allColumns.map((c) => c.id));
     const layoutPatch: Partial<ColumnLayout> = {};
     let unknownLayoutIds = 0;
-    for (const part of layoutParts ? (layoutParts.split(",") as UrlLayoutPart[]) : []) {
+    for (const part of layoutParts ? layoutParts.split(",").filter(isUrlLayoutPart) : []) {
       const parsed = parseLayoutPart(part, params[part]);
       if (parsed[part] !== undefined) {
         unknownLayoutIds += countUnknownLayoutIds(parsed, knownIds);
@@ -320,7 +321,7 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
     const initialLayout = storeApi.getInitialState().columnLayout;
     const previous = lastWrittenLayoutRef.current;
     const next: Partial<Record<UrlLayoutPart, string>> = {};
-    for (const part of layoutParts ? (layoutParts.split(",") as UrlLayoutPart[]) : []) {
+    for (const part of layoutParts ? layoutParts.split(",").filter(isUrlLayoutPart) : []) {
       const value = serializeLayoutPart(part, columnLayout);
       next[part] = value === serializeLayoutPart(part, initialLayout) ? "" : value;
       if (previous && part in previous && previous[part] !== next[part]) noteWrite(layoutSettersRef.current[part](next[part] || null));

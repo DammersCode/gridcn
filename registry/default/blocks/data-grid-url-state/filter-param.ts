@@ -199,11 +199,14 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
   let leaves = 0;
   let groups = 0;
   const loseChild = () => stack.forEach((frame) => (frame.lostChild = true));
+  // root is never popped, so the fallback is never taken
+  const top = () => stack[stack.length - 1] ?? root;
   const closeTop = (closed: boolean) => {
-    const frame = stack.pop()!;
+    const frame = stack.pop();
+    if (frame === undefined) return;
     // a negated group missing a term would match different rows, so it goes whole
     if (frame.dropped || frame.filters.length === 0 || (frame.not && (frame.lostChild || !closed))) return loseChild();
-    stack[stack.length - 1]!.filters.push(frame.not ? { join: frame.join, not: true, filters: frame.filters } : { join: frame.join, filters: frame.filters });
+    top().filters.push(frame.not ? { join: frame.join, not: true, filters: frame.filters } : { join: frame.join, filters: frame.filters });
   };
   let start = 0;
   for (let read = 0; read < MAX_URL_FILTER_SEGMENTS && start <= raw.length; read++) {
@@ -217,7 +220,7 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
     }
     if (segment.startsWith("[")) {
       const join = segment === "[or" || segment === "[notor" ? "or" : segment === "[and" || segment === "[notand" ? "and" : undefined;
-      const parent = stack[stack.length - 1]!;
+      const parent = top();
       const dropped = parent.dropped || join === undefined || stack.length > MAX_FILTER_GROUP_DEPTH || groups >= MAX_URL_FILTER_GROUPS;
       if (!dropped) groups++;
       stack.push({ join: join ?? "and", not: segment.startsWith("[not"), filters: [], dropped, lostChild: false });
@@ -236,7 +239,7 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
     if (input === undefined) { loseChild(); continue; }
     const value = decodeFilterValue(decodedOperator, input, rawValue, options.maxChoices?.(decodedId) ?? DEFAULT_MAX_ANYOF_CHOICES, stack.some((open) => open.not));
     if (value === DECODE_FAILED) { loseChild(); continue; }
-    const frame = stack[stack.length - 1]!;
+    const frame = top();
     if (frame.dropped) { loseChild(); continue; }
     const known = knownChoices(decodedId, decodedOperator, value, options);
     if (known === null) { loseChild(); continue; }
