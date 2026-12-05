@@ -670,7 +670,7 @@ export const OMITTED = [
     ["data-grid-status-bar/use-data-grid-selection-stats.ts", 'throw new TypeError("[data-grid-status-bar] the grid has no text cell'],
     ["data-grid-toolbar/filter-menu.tsx", 'throw new RangeError("[data-grid-toolbar] a filter node has no'],
   ].map(([file, line]) => ({ file: `${B}/${file}`, line, reason: "an internal invariant that narrows a type: a throw is a bug, never a user message" })),
-  ...["fill", "find-replace", "io", "status-bar", "toolbar"].map((name) => ({ file: `${B}/data-grid-${name}/typed.ts`, line: "throw new RangeError(", reason: "an internal bounds check: a miss is a bug, never a user message" })),
+  ...["fill", "find-replace", "io", "server", "status-bar", "toolbar"].map((name) => ({ file: `${B}/data-grid-${name}/typed.ts`, line: "throw new RangeError(", reason: "an internal bounds check: a miss is a bug, never a user message" })),
   { file: `${B}/data-grid/store/write-ack.ts`, line: "reportCallbackError(message, error)", reason: FORWARD },
   ...["store/data-write.ts"].map((file) => ({ file: `${B}/data-grid/${file}`, line: 'reportCallbackError("a callback threw during the write, so the write is cancelled:"', reason: "prints the message of the verdict-hold row above" })),
   { file: `${B}/data-grid/store/async-gate.ts`, line: "throw new TypeError(`[data-grid] ${message}`);", reason: "forwards the setValue and clearValue messages" },

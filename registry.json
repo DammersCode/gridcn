@@ -2348,6 +2348,11 @@
          ],
          "files": [
             {
+               "path": "registry/default/blocks/data-grid-server/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/typed.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-server/data-grid-server.ts",
                "type": "registry:component",
                "target": "components/data-grid-server/data-grid-server.ts"
