@@ -20,7 +20,7 @@ import { useCheckedRowIds } from "./checked-row-ids";
 import { applyFunctionSeeds } from "./function-seed";
 import type { AnyColumnDef, DataGridActions, DataGridProviderProps, DataGridStoreState, DataGridStoreStateOf, DataGridSyncProps, InternalSyncProps } from "./types";
 import type { ViewCellRef, ViewCoord } from "../types";
-import { dataIndexAt } from "./view-rows";
+import { dataIndexAt } from "./view-rows";
 import { fieldOf } from "../lib/typed";
 
 /** The event payload for a cursor: the record's stable id (the index-derived placeholder id for an unloaded hole) plus its view position. */

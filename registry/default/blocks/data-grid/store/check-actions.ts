@@ -13,7 +13,7 @@ import { nextAnnouncement } from "./announcements";
 import { matchingRowTotal } from "./matching-total";
 import { checkedTotal } from "./selected-rows";
 import type { DataGridActions, DataGridStoreState } from "./types";
-import { dataIndexAt } from "./view-rows";
+import { dataIndexAt } from "./view-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

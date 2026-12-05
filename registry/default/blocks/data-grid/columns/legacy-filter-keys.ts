@@ -1,5 +1,5 @@
 import { createWarnOnce } from "../is-dev";
-import type { AnyColumnDef } from "../store/types";
+import type { AnyColumnDef } from "../store/types";
 import { fieldOf } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
