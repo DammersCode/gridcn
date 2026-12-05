@@ -173,11 +173,10 @@ export const isColumnLayoutObject = (layout: unknown): layout is Partial<ColumnL
 
 /** A stored layout with every wrong-shaped part set to `undefined`, so the caller's `??` fallbacks keep the current state. */
 export function sanitizeColumnLayout(layout: Partial<ColumnLayout>): { [K in keyof ColumnLayout]?: ColumnLayout[K] | undefined } {
-  const record = (value: unknown) => (typeof value === "object" && value !== null && !Array.isArray(value) ? value : undefined);
   return {
-    widths: record(layout.widths) as ColumnLayout["widths"] | undefined, // record() proves a plain object; the entries are the persisted ColumnLayout's
+    widths: isRecord(layout.widths) ? layout.widths : undefined,
     order: layout.order === null || Array.isArray(layout.order) ? layout.order : undefined,
-    pins: record(layout.pins) as ColumnLayout["pins"] | undefined, // same persisted shape
+    pins: isRecord(layout.pins) ? layout.pins : undefined,
     hidden: Array.isArray(layout.hidden) ? layout.hidden : undefined,
   };
 }
