@@ -76,7 +76,7 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
     },
   };
   const renderer = createSqlRenderer(algebra, new Map(Object.entries<CustomHandler>(options.customOperators ?? {})));
-  // DrizzleDatabase stays wide so test doubles assign; every Drizzle database has this shape (create-drizzle-grid-query.type-test.ts)
+  // DrizzleDatabase stays wide so test doubles assign; every Drizzle database has this shape
   const queryDb = db as DrizzleQueryDatabase;
   const selectFrom = (fields: Record<string, unknown>) => queryDb.select(fields).from(table);
   const capabilities = sqlCapabilities(dialect);

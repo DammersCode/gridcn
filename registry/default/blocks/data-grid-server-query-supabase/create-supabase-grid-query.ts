@@ -145,7 +145,7 @@ export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
 export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string> {
   const { table, columns, rpc } = options;
-  // SupabaseClientLike stays wide so test doubles assign; postgrest-js clients have this shape (create-supabase-grid-query.type-test.ts)
+  // SupabaseClientLike stays wide so test doubles assign; postgrest-js clients have this shape
   const client = options.client as SupabaseClientCalls;
   const maxUrlLength = options.maxUrlLength ?? DEFAULT_MAX_URL_LENGTH;
   const timeZone = options.timeZone ?? "UTC";

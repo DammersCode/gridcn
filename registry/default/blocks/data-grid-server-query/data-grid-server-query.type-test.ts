@@ -55,4 +55,4 @@ export const widenedMap: ColumnMap<string> = narrowMap;
 // @ts-expect-error a map of any ids is not a map of the ids "id" and "name"
 export const narrowedMap: ColumnMap<"id" | "name"> = columns;
 // @ts-expect-error only defineColumnMap builds a ColumnMap
-export const handMadeMap: ColumnMap = { byId: new Map(), visible: [], tieBreaker: [] };
+export const handMadeMap: ColumnMap = { byId: columns.byId, visible: columns.visible, tieBreaker: columns.tieBreaker };

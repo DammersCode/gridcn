@@ -160,7 +160,7 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
   const renderer = createPrismaRenderer(provider, nullableColumnIds(columns));
   const pg = provider === "postgresql";
 
-  // a generated delegate types each argument by its model, which no shared Row assigns to (create-prisma-grid-query.type-test.ts)
+  // a generated delegate types each argument by its model, which no shared Row assigns to
   const calls = model as PrismaModelCalls;
   const run = async (method: keyof PrismaModelDelegate, args: Row): Promise<unknown> => {
     for (const key of Object.keys(args)) boundValues(args[key]);

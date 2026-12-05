@@ -120,8 +120,10 @@ export function nativeValue(column: PlanColumn, operand: Operand): unknown {
 /** A validated write value as the Prisma field type takes it: integers as numbers or `BigInt`, dates as `Date`. */
 export function writeValue(column: PlanColumn, value: unknown): unknown {
   if (value === null) return null;
-  const integer = column.kind === "number" && column.numeric !== "float" && column.numeric !== "decimal";
-  if (integer && (typeof value === "number" || typeof value === "string" || typeof value === "bigint")) return nativeValue(column, { kind: "bigint", v: BigInt(value) });
+  if (column.kind === "number" && column.numeric !== "float" && column.numeric !== "decimal") {
+    // `String()` keeps a value of another type failing in `BigInt`, never written raw
+    return nativeValue(column, { kind: "bigint", v: BigInt(typeof value === "number" || typeof value === "bigint" ? value : String(value)) });
+  }
   if (column.kind === "date" && typeof value === "string") return nativeValue(column, { kind: column.time ? "instant" : "date", v: value });
   return value;
 }
