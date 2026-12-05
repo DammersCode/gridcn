@@ -29,7 +29,6 @@ import { useDataGridRootContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
 import { cellTypes as defaultCellTypes } from "./cell-types/cell-types";
-
 import { resolveColumnValidate } from "./cell-types/capabilities";
 import { useAsyncValidate } from "./interaction/use-async-validate";
 import { EditingCellTypeContext } from "./interaction/editing-cell-type";
