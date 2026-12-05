@@ -933,9 +933,19 @@
                 "target": "components/data-grid/store/spec-actions.ts"
              },
              {
-                "path": "registry/default/blocks/data-grid/store/store-internals.ts",
+                "path": "registry/default/blocks/data-grid/store/lifecycle-internals.ts",
                 "type": "registry:component",
-                "target": "components/data-grid/store/store-internals.ts"
+                "target": "components/data-grid/store/lifecycle-internals.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/registrations.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/registrations.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/selection-internals.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/selection-internals.ts"
              },
              {
                 "path": "registry/default/blocks/data-grid/store/store-watch.ts",
