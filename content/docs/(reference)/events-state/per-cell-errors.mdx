@@ -13,7 +13,9 @@ A function that the grid calls for each row, cell, or render reports only its fi
 
 ## Cell functions [#cell-functions]
 
-The cell functions `renderCell`, `Cell`, `Editor`, `cellClassName`, `getRowClassName`, `getCellClassName`, `renderMarker`, and `renderGroupLabel` report their first throw per grid too. A render throw stays in its cell, which shows `labels.grid.cellRenderError` or its built-in content until its value, row, or column changes. An `Editor` throw ends the edit and keeps the old value. A `readOnly` throw makes the cell read-only. It reports once per grid and column. `enableCellErrorBoundary={false}` sends render throws to your error boundary. React logs each throw that the grid catches in a cell to `console.error`.
+The cell functions `renderCell`, `Cell`, `Editor`, `cellClassName`, `getRowClassName`, `getCellClassName`, `renderMarker`, and `renderGroupLabel` report their first throw per grid too. A render throw stays in its cell, which shows `labels.grid.cellRenderError` or its built-in content until its value, row, or column changes. An `Editor` throw ends the edit and keeps the old value. A `readOnly` throw makes the cell read-only. It reports once per grid and column. `enableCellErrorBoundary={false}` sends render throws to your error boundary.
+
+React logs each throw that the grid catches in a cell to `console.error`. A throw in a built-in cell type, such as a `url` column `label` function, renders its row again, so React logs it twice.
 
 An `accessorFn` that throws leaves its cell empty and reports once per grid there. A sort, filter, search, group, copy, or autosize reads its value as empty and reports once per grid and column. A filter on its column fails the row, also inside a `not` group.
 

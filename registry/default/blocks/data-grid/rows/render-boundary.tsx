@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, type ReactNode } from "react";
+import { Component, createContext, type ReactNode } from "react";
 import { useDataGridLabels } from "../store";
 import { reportOnce } from "../store/write-ack";
 
@@ -40,6 +40,25 @@ export class RenderBoundary extends Component<RenderBoundaryProps, RenderBoundar
     if (!this.state.failed) return this.props.children;
     if (!this.props.scope) throw this.state.error;
     return this.props.fallback;
+  }
+}
+
+/** Whether a cell wraps its content in its own {@link RenderBoundary}: true outside a {@link CellBoundaryGate}. */
+export const CellBoundaryContext = createContext(true);
+
+/**
+ * One boundary for a body row instead of one per built-in cell. The first throw that reaches it remounts the row with a boundary
+ * per cell; the throwing cell renders again and its boundary catches. A throw outside a cell throws again, so React passes it on.
+ */
+export class CellBoundaryGate extends Component<{ children: ReactNode }, { perCell: boolean }> {
+  override state = { perCell: false };
+
+  static getDerivedStateFromError(): { perCell: boolean } {
+    return { perCell: true };
+  }
+
+  override render(): ReactNode {
+    return <CellBoundaryContext value={this.state.perCell}>{this.props.children}</CellBoundaryContext>;
   }
 }
 

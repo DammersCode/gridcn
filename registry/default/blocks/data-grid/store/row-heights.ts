@@ -10,7 +10,7 @@ import type { DataGridActions, DataGridStoreState, InternalSyncProps, RowHeightC
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-type GetRowHeight = (row: unknown, dataRowIndex: number, ctx: RowHeightCtx) => number;
+type GetRowHeight = (row: unknown, dataRowIndex: number, ctx: RowHeightCtx) => number | "auto";
 type Inputs = Pick<DataGridStoreState, "viewIndex" | "data" | "getRowId" | "dataWrite" | "detailExpanded"> & { rowGeometry?: RowGeometry | undefined };
 type HeightProps = Pick<InternalSyncProps, "getRowHeight" | "detailHeight" | "hasDetail">;
 
@@ -47,6 +47,12 @@ export type RowHeightsInternalActions = {
   _measureDetails(reports: ReadonlyMap<string, number>): void;
   /** @internal Whether a data row can open a detail row by the latest `hasDetail`; false for `undefined`. Cheaper than `_detailAt` for a selector. */
   _hasDetail(s: Pick<DataGridStoreState, "viewIndex" | "data">, viewRow: number): boolean;
+  /** @internal Whether the grid has a `getRowHeight`, so a row may size itself to its cells. */
+  _usesGetRowHeight(): boolean;
+  /** @internal Whether `getRowHeight` sizes the row at `dataIndex` to its cells. */
+  _rowIsAuto(row: unknown, dataIndex: number): boolean;
+  /** @internal Takes the measured px of "auto" rows by row id. */
+  _measureRows(reports: ReadonlyMap<string, number>): void;
 };
 
 const DETAIL_PROPS = ["detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange", "detailHeight", "hasDetail", "detailToggleColumn", "keepDetailsMounted"] as const;
@@ -69,6 +75,12 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   // Without renderDetail no detail row renders, so open ids keep their state but take no height.
   let showsDetails = init.renderDetail !== undefined;
   let stale = true;
+  // "auto" rows: the measured px by row id, outliving a scroll out; the data index of each read id; the indices a measure changed
+  const measured = new Map<string, number>();
+  const autoIndex = new Map<string, number>();
+  let measuredRows: number[] = [];
+  // replaced by the grid getRowId on the first layout, which runs before any read
+  let rowIdOf: Inputs["getRowId"] = (_, index) => String(index);
 
   const read = (row: unknown, index: number): number => {
     let raw: unknown;
@@ -78,6 +90,12 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
       reportCallbackErrorOnce(warnOnce, "getRowHeight", "getRowHeight threw, so the row takes the grid row height:", error);
       return FALLBACK;
     }
+    if (raw === "auto") {
+      const id = rowIdOf(row, index);
+      autoIndex.set(id, index);
+      const px = measured.get(id);
+      return px === undefined ? FALLBACK : Math.max(rowHeight, px);
+    }
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) return Math.min(MAX_ROW_HEIGHT_PX, Math.max(MIN_VARIABLE_ROW_HEIGHT_PX, Math.round(raw)));
     if (process.env.NODE_ENV !== "production") warnOnce("row height invalid", () => `getRowHeight returned ${typeof raw === "number" ? raw : typeof raw} for data row ${index}, which is not a finite number >= 1; the row takes the grid row height. Return a finite number >= 1 for every row.`);
     return FALLBACK;
@@ -86,7 +104,9 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   /** Reads every row into the cache; true when some height differs from the cache it replaces. */
   const readAll = (data: readonly unknown[]): boolean => {
     const next = new Float64Array(data.length);
+    autoIndex.clear();
     for (let i = 0; i < data.length; i++) if (data[i] !== undefined) next[i] = read(data[i], i);
+    for (const id of measured.keys()) if (!autoIndex.has(id)) measured.delete(id);
     const previous = heights;
     heights = next;
     if (!previous || previous.length !== next.length) return true;
@@ -100,6 +120,11 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     let rows: number[] | null = [];
     for (let i = 0; i < data.length; i++) {
       if (data[i] === readFrom[i]) continue;
+      // a moved row may already sit at its new index, set earlier in this loop
+      if (autoIndex.size > 0 && readFrom[i] !== undefined) {
+        const oldId = rowIdOf(readFrom[i], i);
+        if (autoIndex.get(oldId) === i) autoIndex.delete(oldId);
+      }
       const height = data[i] === undefined ? FALLBACK : read(data[i], i);
       if (height === cache[i]) continue;
       cache[i] = height;
@@ -109,12 +134,25 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     return rows;
   };
 
-  const sampledHeightsDiffer = (cache: Float64Array, activeDataIndex: number): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => read(readFrom[i], i) !== cache[i], activeDataIndex);
+  const isAuto = (row: unknown, index: number): boolean => {
+    try {
+      return fn?.(row, index, ctx) === "auto";
+    } catch {
+      return false;
+    }
+  };
+  // A row that turns "auto" or back changes its styling, also when its px stays.
+  const sampleChanged = (cache: Float64Array, i: number): boolean => {
+    const wasAuto = autoIndex.size > 0 && autoIndex.has(rowIdOf(readFrom[i], i));
+    return read(readFrom[i], i) !== cache[i] || wasAuto !== isAuto(readFrom[i], i);
+  };
+  const sampledHeightsDiffer = (cache: Float64Array, activeDataIndex: number): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => sampleChanged(cache, i), activeDataIndex);
 
   /** The geometry for `s`, and the open ids after an id swap renamed some (null: none renamed). */
   const geometryOf = (s: Inputs): { rowGeometry: RowGeometry; renamed: DetailRowsState["detailExpanded"] | null } => {
     const prev = s.rowGeometry;
     const view = s.viewIndex;
+    rowIdOf = s.getRowId;
     const details = detail.openOf(s);
     const open = showsDetails ? details.open : null;
     const uniform = () => {
@@ -140,6 +178,11 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
       const touched = readTouched(s.data, heights);
       changed ||= touched === null || touched.length > 0;
       rows = rows && touched && rows.concat(touched);
+    }
+    if (measuredRows.length > 0) {
+      changed = true;
+      rows = rows && rows.concat(measuredRows);
+      measuredRows = [];
     }
     stale = false;
     readFrom = s.data;
@@ -200,6 +243,8 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
       fn = next;
       if (next && previous && heights && !sampledHeightsDiffer(heights, activeDataIndex)) return detailStale;
       stale = true;
+      // a new geometry also when the px stay, so the rows read their "auto" state again
+      builtView = null;
       return true;
     },
     /** The `setState` derive step: a write that lands a view, data, or open detail rows gets the geometry of the same write. */
@@ -239,6 +284,23 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
           if (detail.measure(reports)) set(applyGeometry);
         },
         _hasDetail: detail.hasDetail,
+        _usesGetRowHeight: () => fn !== undefined,
+        _rowIsAuto: isAuto,
+        _measureRows(reports) {
+          const cache = heights;
+          if (!cache) return;
+          for (const [id, px] of reports) {
+            const index = autoIndex.get(id);
+            const next = Math.min(MAX_ROW_HEIGHT_PX, Math.max(rowHeight, Math.round(px)));
+            if (index === undefined || !(px >= 1) || measured.get(id) === next) continue;
+            measured.set(id, next);
+            if (cache[index] !== next) {
+              cache[index] = next;
+              measuredRows.push(index);
+            }
+          }
+          if (measuredRows.length > 0) set(applyGeometry);
+        },
       };
     },
   };

@@ -583,6 +583,16 @@
                "target": "components/data-grid/rows/render-boundary.tsx"
             },
             {
+               "path": "registry/default/blocks/data-grid/rows/auto-row-height.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid/rows/auto-row-height.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/rows/measure-size.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/rows/measure-size.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/rows/detail-toggle.tsx",
                "type": "registry:component",
                "target": "components/data-grid/rows/detail-toggle.tsx"
@@ -1744,10 +1754,12 @@
          "dependencies": [
             "lucide-react@^1.46.0"
          ],
+         "docs": "Optional: wrap your app in TooltipProvider (components/ui/tooltip) so grid tooltips open at once. See https://gridcn.vercel.app/docs/terms-help/fix-install-problems#tooltips",
          "registryDependencies": [
             "DammersCode/gridcn/data-grid",
             "input",
-            "popover"
+            "popover",
+            "tooltip"
          ],
          "files": [
             {

@@ -392,8 +392,9 @@ export function getElementStore(element: HTMLElement): ElementStore {
       if (element.scrollTop === before) commit(snapshot.isScrolling);
     },
     setScaling(scaled, height) {
-      const keep = readVirtualTop();
       const toggled = scaled !== (scaler !== null);
+      // read only on a toggle: the scrollTop read forces a layout, on every mount too
+      const keep = toggled ? readVirtualTop() : 0;
       const resized = height !== contentHeight;
       contentHeight = height;
       if (toggled) {

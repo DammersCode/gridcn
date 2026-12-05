@@ -2,6 +2,7 @@
 
 import {
   memo,
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -23,7 +24,7 @@ import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./
 import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
-import { CellRenderError, RenderBoundary, RenderFunction } from "./rows/render-boundary";
+import { CellBoundaryContext, CellRenderError, RenderBoundary, RenderFunction } from "./rows/render-boundary";
 import { useDataGridRootContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
@@ -37,6 +38,11 @@ import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent, isOwnEvent } from "./in
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import type { DetailCellMeta } from "./rows/detail-cell-meta";
+
+// by Cell, not by type object: the grid copies the built-in checkbox type to add its labels
+const builtInCells: ReadonlySet<unknown> = new Set(Object.values(defaultCellTypes).map((type) => type.Cell));
+/** Consumer render code (renderCell, an Editor, a cell type of the app) gets its own boundary, so a throw there remounts nothing else; built-in cells share the gate. */
+const isBuiltInCellType = (cellType: { Cell?: unknown }): boolean => builtInCells.has(cellType.Cell);
 
 /** The "highlight-what-changed" fade pulse `flashCells` plays on the cells it marks; the keyframes `DataGridBody` injects once per grid (self-contained, no app global.css step). Duration reads `--grid-flash-duration` (default 1.2s; `0s` disables the pulse). */
 export const FLASH_ANIMATION = "grid-cell-flash var(--grid-flash-duration, 1.2s) ease-out";
@@ -193,6 +199,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     detail,
   } = props;
   const { interaction, cellErrorScope } = useDataGridRootContext();
+  const gateThrew = use(CellBoundaryContext);
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
   const storeApi = useDataGridStoreApi();
   const { actions, tree: treeFeature, detail: detailFeature } = storeApi.getState();
@@ -399,10 +406,12 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     // never rendered for checkbox/select cells specially — one shape covers every column type since
     // there's no real value to shape it around yet.
     <div className="h-4 w-3/4 motion-safe:animate-pulse rounded-md bg-muted" />
-  ) : (
+  ) : gateThrew || isEditing || column.renderCell !== undefined || !isBuiltInCellType(cellType) ? (
     <RenderBoundary scope={cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? cancel : undefined}>
       {content}
     </RenderBoundary>
+  ) : (
+    content
   );
 
   const cell = (

@@ -9,6 +9,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- A throw in a built-in cell type, such as a `url` column `label` function, renders its row again with an error boundary per cell, so a plain row mounts no boundary per cell. React logs such a throw twice. A throw in `renderCell`, an `Editor`, or a cell type of the app stays in its own boundary as before.
+- Added `"auto"` as a result of `getRowHeight`, as in MUI X: the grid measures the cells of the row and lays the row out at that height, at least `rowHeight`. A row measures again when its content changes size.
+- While the user scrolls up, a row that grows at the top edge of the view no longer pushes the rows below it down: the first whole row stays still, as in TanStack Virtual. At rest and on other height changes the first visible row stays still, as before.
 - Added the `warnDevOnce` export to `data-grid-sdk` and the SDK helpers docs page, which lists the exports that had no page.
 - Changed the development warnings of `getRow` with a number, `autosizeColumns` with unknown ids, and the copy, paste, delete, fill, export, `record()`, and replace cut-offs: each prints once for each distinct text. Add-on warnings carry the `[data-grid]` prefix.
 - Changed the `unsupported` query errors: the message names the fix, such as answering the request in your own handler.
@@ -29,6 +32,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - The empty search of a `multiSelect` editor says "No results", as the lookup editor and the grid do. It said "No matches".
 - The lookup and comments load failures end with a period: "Could not load options." and "Could not load comments.", as "Could not load rows." does.
 - The `+N` indicator of a `multiSelect` cell writes its count in the grid `locale`, as the editor does. It used Western digits in every locale.
+- The `+N` indicator of a `multiSelect` cell lists the hidden labels in a tooltip while the cell has focus, and Escape closes it. Before, only a mouse hover showed them.
 - Fixed a plain-text paste over the character ceiling: it now announces `labels.grid.tooManyCells` instead of doing nothing.
 - **Breaking:** every add-on `onError` receives the `GridErrorEvent` of the grid's `onError`, with the same `code`, `message`, and `retry`. This covers `useDataGridServerRows`, `useDataGridServerAggregate`, `serverAggregateRow`, `useDataGridViews`, `DataGridExportButton`, and `DataGridPrintButton`. The export event adds `format`. The raw error is `event.error`. The add-on `onError` runs on a microtask, like the grid's. One handler, such as `onError={(e) => toast(e.message)}`, now fits the grid and every add-on. <!-- row: addon-on-error-event -->
 - **Breaking:** renamed the `onError` option of `handleGridRequest` to `onRequestError`. It still receives a `GridRequestErrorContext`. <!-- row: on-request-error -->
