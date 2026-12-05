@@ -538,6 +538,11 @@
                "target": "components/data-grid/root.tsx"
             },
             {
+               "path": "registry/default/blocks/data-grid/use-root-registrations.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/use-root-registrations.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/root-props.ts",
                "type": "registry:component",
                "target": "components/data-grid/root-props.ts"
