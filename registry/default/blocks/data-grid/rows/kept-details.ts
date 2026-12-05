@@ -5,8 +5,8 @@ import { at, fieldOf, getOrThrow } from "../lib/typed";
 
 type ActivityComponent = ComponentType<{ mode: "visible" | "hidden"; children?: ReactNode | undefined }>;
 
-// React 19.2 exports Activity as an element type symbol, so presence is the only check
-const isActivity = (value: unknown): value is ActivityComponent => value !== undefined;
+// React exports Activity as its element type symbol, like Fragment
+const isActivity = (value: unknown): value is ActivityComponent => value === Symbol.for("react.activity");
 
 /** `Activity` of React 19.2; `undefined` on older 19.x, where a named import would not type-check. */
 const activity = fieldOf(React, "Activity");
