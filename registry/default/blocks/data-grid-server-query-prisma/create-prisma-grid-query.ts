@@ -1,5 +1,5 @@
 import { type AdapterCapabilities, type ColumnMap, type GridQuery, QueryError, type QueryLimits, type RowCountMode, type RowScope } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type AggregatesPlan, type GroupsPlan, type PlanColumn, type RawGroupRow, createGridQuery, mapOf, serializeValue, toSafeText } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { type AggregatesPlan, type GroupsPlan, type PlanColumn, type RawGroupRow, createGridQuery, mapOf, serializeValue, toSafeText, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import {
   type PrismaNode,
   type PrismaOrderBy,
@@ -21,7 +21,6 @@ import {
   writeValue,
 } from "./render-prisma";
 import { nullableColumnIds } from "./columns";
-import { isRecord } from "./typed";
 
 type Method = (...args: never[]) => unknown;
 

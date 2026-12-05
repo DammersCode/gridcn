@@ -1,6 +1,6 @@
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import { detectSeries, type SeriesDescriptor } from "./detect-series";
-import { at } from "./typed";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

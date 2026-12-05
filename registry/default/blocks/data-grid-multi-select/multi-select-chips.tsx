@@ -3,8 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useOptionalDataGridLabels, useOptionalDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS, ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useOptionalDataGridLabels, useOptionalDataGridStoreApi, CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS, ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { chipTextsOf, choiceOf, DEFAULT_LABELS, joinLabels, resolveMultiSelectLabels, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
 import { countFittingChips, measureChips, observeSize, predictFit, rememberMeasures, sizeOf, type Fit } from "./multi-select-chip-fit";
 

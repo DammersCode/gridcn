@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_SERVER_SPEC, applyChangeWith, defaultGetRowId, type ExpandedRuleCtx, type ExpandedState, type PivotSpec, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isDefined } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type GridErrorEvent, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, type DataGridPaginationControls } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { DEFAULT_PAGE_SIZES, usablePageSize } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
@@ -14,7 +15,6 @@ import type { UseDataGridServerRowsScrollResult } from "./scroll-types";
 import { useScrollRows } from "./use-scroll-rows";
 import { groupsEnabled, useGroupBlocks, type UseDataGridServerRowsGroupOptions } from "./use-group-blocks";
 import { treeEnabled } from "./tree-lists";
-import { isDefined } from "./typed";
 import { emittedWhenSame, keepProtectedRows, pruneIds, trackDeletes, unionIds, useRefreshGuard, type ProtectedRows } from "./refresh-guard";
 import { useSaveRefresh, type SaveRefreshOptions, type SaveRefreshPolicy } from "./save-refresh";
 import { isolate, reportLoadFailure, scheduleFrame, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, useServerSpec } from "./server-state";
@@ -328,7 +328,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       const furthest = furthestPage(chain.current.cursors);
       const guarded = unionIds(unionIds(landing.guard, savedSince(landing.mark)), protectedRows());
       const gone = deleted.current.size > 0 ? new Set(deleted.current) : deleted.current;
-      const answerRows = overlayPushed(read.rows.filter(isDefined), landing.mark, 0, live.current.options.getRowId).filter(isDefined);
+      const answerRows = overlayPushed(read.rows.filter(isDefined), landing.mark, 0, live.current.options.getRowId);
       setSettled((prev) => ({
         key: landing.key,
         view: landing.view,

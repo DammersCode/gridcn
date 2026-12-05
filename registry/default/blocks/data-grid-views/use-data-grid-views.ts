@@ -10,6 +10,7 @@ import {
   type GridErrorEvent,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitGridError, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import {
   MAX_DOCUMENT_LENGTH,
   MAX_VIEW_FILE_LENGTH,
@@ -34,7 +35,6 @@ import {
 } from "./view-state";
 import { createLocalStorageViewsStorage, DEFAULT_VIEWS_KEY, type DataGridViewsStorage } from "./view-storage";
 import { useWarnSharedViewsKey } from "./shared-key";
-import { isRecord } from "./typed";
 
 /** The numeric entries of a widths key this hook wrote with `JSON.stringify`. */
 function parseWidths(json: string): Record<string, number> {

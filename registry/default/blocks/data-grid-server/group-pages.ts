@@ -5,7 +5,7 @@ import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-paginati
 import type { ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createGroupStore, landGroups, landPivotGroups, listFor, type GroupStore, type PivotHold } from "./group-lists";
 import { readGroupsAnswer, type ServerGroupsAnswer } from "./read-groups-answer";
-import { isRecord } from "./typed";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Pages mode of the group engine: the top level is one page of groups, and a block of any list holds `pageSize` entries. */
 export type GroupPagesConfig = {

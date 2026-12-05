@@ -671,7 +671,7 @@ export const OMITTED = [
     ["data-grid-status-bar/use-data-grid-selection-stats.ts", 'throw new TypeError("[data-grid-status-bar] the grid has no text cell'],
     ["data-grid-toolbar/filter-menu.tsx", 'throw new RangeError("[data-grid-toolbar] a filter node has no'],
   ].map(([file, line]) => ({ file: `${B}/${file}`, line, reason: "an internal invariant that narrows a type: a throw is a bug, never a user message" })),
-  ...["fill", "find-replace", "io", "server", "server-query-drizzle", "status-bar", "toolbar"].map((name) => ({ file: `${B}/data-grid-${name}/typed.ts`, line: "throw new RangeError(", reason: "an internal bounds check: a miss is a bug, never a user message" })),
+  { file: `${B}/data-grid-server-query/typed.ts`, line: 'throw new RangeError("Missing map key");', reason: INVARIANT },
   ...['throw new Error(message);', 'throw new RangeError(`Index ${index} out of range`);', 'throw new RangeError("Missing map key");'].map((line) => ({ file: `${B}/data-grid/lib/typed.ts`, line, reason: INVARIANT })),
   { file: `${B}/data-grid/cell-types/date.tsx`, line: 'invariant(store, "The date editor renders inside a data grid.");', reason: INVARIANT },
   { file: `${B}/data-grid/store/group-patch.ts`, line: `invariant(bucket.leaves, "A placed row's bucket holds leaves.");`, reason: INVARIANT },

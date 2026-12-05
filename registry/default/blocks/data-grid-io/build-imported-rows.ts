@@ -2,9 +2,9 @@ import type { AnyColumnDef, CellType, ColumnDefOf, GateContext } from "@/registr
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, UNPARSEABLE_MESSAGE, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { cellOriginOf } from "./cell-origin";
 import { yieldToEventLoop } from "./export-source";
-import { at, isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

@@ -1,6 +1,6 @@
 import { numberCellType, type AnyColumnDef, type CellPatch, type CellRef, type SearchOptions } from "@/registry/default/blocks/data-grid/data-grid";
 import { createTextMatcher, dataIndexOf, fullViewOf, isColumnReadOnly, isUnparseable, reportCallbackErrorOnce, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { at, isRecord } from "./typed";
+import { fieldOf, at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Longest find or replacement text; longer input is cut. */
 export const MAX_REPLACE_INPUT_LENGTH = 1_000;
@@ -60,7 +60,7 @@ function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]):
   const { accessorFn, accessorKey } = column;
   return {
     column,
-    readValue: accessorFn ? (row) => accessorFn(row) : (row) => (isRecord(row) && accessorKey !== undefined ? row[accessorKey] : undefined),
+    readValue: accessorFn ? (row) => accessorFn(row) : (row) => (typeof row === "object" && row !== null && accessorKey !== undefined ? fieldOf(row, accessorKey) : undefined),
     readText: (value) => {
       if (value == null) return "";
       try {

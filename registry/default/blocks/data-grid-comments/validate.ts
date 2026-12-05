@@ -1,6 +1,6 @@
 import { toSafeText } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import type { AckOutcome } from "./comment-state";
-import { isRecord } from "./typed";
 import type { CellComment, CommentAuthor, CommentChange } from "./types";
 
 const MAX_ID_LENGTH = 128;

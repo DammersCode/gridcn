@@ -1,6 +1,6 @@
 import { MAX_PIVOT_COLUMNS, pivotColumnId, type PivotColumnDescriptor, type ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { readKey } from "./read-groups-answer";
-import { at, isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

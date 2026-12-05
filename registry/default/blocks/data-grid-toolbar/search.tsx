@@ -37,7 +37,7 @@ import {
   pageStartOf,
   pageUnitsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { at } from "./typed";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Props for {@link DataGridSearch}. */
 export type DataGridSearchProps = {

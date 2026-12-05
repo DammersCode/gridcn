@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper } from "@/registry/default/blocks/data-grid/data-grid";
 import { reportCallbackErrorOnce, rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { isRecord } from "./typed";
+import { fieldOf } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /**
  * The rule: a block that lands (refresh, retry or window load) replaces every row it carries, except a row that has a pending
@@ -223,13 +223,13 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
     [holder],
   );
   const overlayPushed = useCallback(
-    <TData,>(rows: readonly (TData | undefined)[], mark: number, start: number, idOf: (row: TData, index: number) => string): readonly (TData | undefined)[] => {
+    <TRow,>(rows: readonly TRow[], mark: number, start: number, idOf: (row: Exclude<TRow, undefined>, index: number) => string): readonly TRow[] => {
       const pushed = pushedSinceOn(holder, mark);
       const columns = holder.store?.getState().columns;
       if (pushed === null || !columns) return rows;
       const byId = new Map(columns.map((column) => [column.id, column] as const));
       return rows.map((row, index) => {
-        if (row === undefined) return row;
+        if (!isLoaded(row)) return row;
         const cells = pushed.get(idOf(row, start + index));
         if (!cells) return row;
         let next = row;
@@ -249,7 +249,11 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
 type WritableColumn = { id: string; accessorKey?: unknown; setValue?: unknown };
 type UpdateOp<TData> = Extract<DataChange<TData>["ops"][number], { type: "update" }>;
 
-const shallowEqualRows = (a: unknown, b: unknown) => Object.is(a, b) || (isRecord(a) && isRecord(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is(a[key], b[key])));
+// an array row is a row too, so this checks objects, not records
+const shallowEqualRows = (a: unknown, b: unknown) => Object.is(a, b) || (typeof a === "object" && a !== null && typeof b === "object" && b !== null && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is(fieldOf(a, key), fieldOf(b, key))));
+
+/** A loaded slot of a block array, whose holes are `undefined`. */
+const isLoaded = <T,>(row: T): row is Exclude<T, undefined> => row !== undefined;
 
 /** `op.cells` written onto `row` through the column setters; `null` when a cell names no writable column or a setter throws. */
 function writeCells<TData>(row: TData, cells: NonNullable<UpdateOp<TData>["cells"]>, byId: ReadonlyMap<string, WritableColumn>, grid: object | undefined): TData | null {

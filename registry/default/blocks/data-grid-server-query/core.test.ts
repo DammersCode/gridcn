@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { operatorsForColumnType } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_FILTER_GROUP_DEPTH } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { operatorsForColumnType, MAX_FILTER_GROUP_DEPTH } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { defineColumnMap } from "./column-map";
 import { assertCustomOperatorHandlers, createGridQuery, type GroupsAnswer, type QueryExecutor, type RowsAnswer } from "./create-grid-query";
 import { defaultOperatorsFor, describeFilterOperators } from "./describe-filter-operators";

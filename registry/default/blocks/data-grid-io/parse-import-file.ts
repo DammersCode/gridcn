@@ -3,7 +3,7 @@ import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
 import { markFileTextCell, markFileTextRow, markStoredValue } from "./cell-origin";
 import { sanitizeFormulaCell } from "@/registry/default/blocks/data-grid/data-grid";
-import { at } from "./typed";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Drops the quote that the formula guard of a CSV export put in front of formula-like text. */
 const unguardFormula = (text: string) => (text.startsWith("'") && sanitizeFormulaCell(text.slice(1)) === text ? text.slice(1) : text);

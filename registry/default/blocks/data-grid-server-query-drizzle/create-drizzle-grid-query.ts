@@ -9,8 +9,8 @@ import {
   createSqlRenderer,
   sqlCapabilities,
   mapOf,
+  getOrThrow,
 } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
-import { getOrThrow } from "./typed";
 
 type Rows = Record<string, unknown>[];
 // a Drizzle select drops each clause method once called, so each stage lists only the calls that follow it

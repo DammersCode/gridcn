@@ -36,9 +36,9 @@ import {
   GRID_ROLE_SELECTOR,
   warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
-import { at, isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

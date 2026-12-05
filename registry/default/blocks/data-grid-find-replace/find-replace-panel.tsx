@@ -47,7 +47,7 @@ import {
   reportCallbackError,
   warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { at, isRecord } from "./typed";
+import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { useFindResultWalk } from "./use-find-result-walk";
 import { MAX_REPLACE_INPUT_LENGTH, parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplaceOptions, type ReplacePlan } from "./plan-replace";
 // file-local declaration, so the literal below typechecks in consumers without @types/node

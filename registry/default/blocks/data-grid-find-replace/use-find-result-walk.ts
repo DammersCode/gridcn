@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDataGridApi, useDataGridScrollToCellAt } from "@/registry/default/blocks/data-grid/data-grid";
 import { reportCallbackError, viewEntryAt } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { useStashedPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { matchPast, nextHoleRow, type WalkDirection } from "./result-walk";
-import { at } from "./typed";
 
 const WAIT_LIMIT_MS = 15_000;
 

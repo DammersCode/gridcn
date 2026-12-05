@@ -10,8 +10,8 @@ import {
   type AnyColumnDef,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { pivotCellAt, rowAtViewRow, selectionRects, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { computeSelectionStats, EMPTY_SELECTION_STATS, type SelectionStats } from "./compute-selection-stats";
-import { at } from "./typed";
 
 /** Total rect area up to which the walk runs at once; above it, the settle timer defers it. */
 export const IMMEDIATE_SELECTION_CELL_LIMIT = 5_000;

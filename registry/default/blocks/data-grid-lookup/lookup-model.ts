@@ -1,5 +1,5 @@
 import { mergeLabelLayers, toSafeText, type DataGridLookupLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { isRecord } from "./typed";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** One choice a server offers: `value` is the stored key, `label` the text the user sees. */
 export type LookupOption = { value: string; label: string };

@@ -1,9 +1,8 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { expandedTest, reportCallbackErrorOnce, type ExpandedRule, type ExpandedState, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { expandedTest, reportCallbackErrorOnce, type ExpandedRule, type ExpandedState, type ServerTreeLayout, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type RowsList, type TreeStore } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
-import { isThenable } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

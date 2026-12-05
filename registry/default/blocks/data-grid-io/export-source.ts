@@ -1,7 +1,6 @@
 import { getCellValue, type AnyColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { warnDevOnce, callIsolated, computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { warnDevOnce, callIsolated, computeVisibleColumns, serverSpecOf, displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
-import { displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

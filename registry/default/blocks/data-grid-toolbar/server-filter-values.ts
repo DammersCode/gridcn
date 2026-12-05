@@ -3,10 +3,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDataGridLabels, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitGridError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { columnMatchCase, customOperatorsOf, narrowingFilters } from "./distinct-values";
 import type { SetFilterOption } from "./set-filter-list";
-import { isRecord } from "./typed";
 
 const MAX_LABEL_LENGTH = 1000;
 

@@ -1,7 +1,7 @@
 import type { CommentStore } from "./comment-store";
 import type { ReduceResult, CommentEvent } from "./comment-state";
 import type { CellComment, UseDataGridCommentsOptions } from "./types";
-import { isRecord } from "./typed";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { validateComment, type Bounds } from "./validate";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };

@@ -1,6 +1,5 @@
 import { QueryError } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type Operand, type OrderTerm, type PlanColumn, type Predicate, type Test, escapeLike, isTextual } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
-import { isRecord } from "./typed";
+import { type Operand, type OrderTerm, type PlanColumn, type Predicate, type Test, escapeLike, isTextual, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 
 /** A Prisma `where` input of the model. */
 export type PrismaWhere = Record<string, unknown>;

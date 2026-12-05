@@ -1,7 +1,7 @@
 import type { RowRange } from "@/registry/default/blocks/data-grid/data-grid";
 import { groupKeyText, toSafeText, type GroupKey, type GroupPathSegment, type PivotColumnDescriptor, type ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_ROW_COUNT } from "./read-answer";
-import { isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

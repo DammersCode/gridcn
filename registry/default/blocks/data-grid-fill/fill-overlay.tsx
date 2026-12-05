@@ -3,8 +3,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { GridRect, OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
 import { GRID_LAYER, hasAnyPin } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import type { FillHandleHandlers } from "./use-fill-handle";
-import { at } from "./typed";
 
 type RowTrack = ReturnType<OverlayPluginCtx["rowTracks"]>[number];
 

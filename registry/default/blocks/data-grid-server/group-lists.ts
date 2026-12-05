@@ -1,8 +1,8 @@
 import { groupIdOf, groupKeyText, type GroupPathSegment, type ServerAggregate, type ServerGroupSlot, type ServerPivotLayout, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_ROW_COUNT } from "./read-answer";
 import type { ReadGroupsAnswer, ServerGroupRow } from "./read-groups-answer";
 import { readPivotAnswer } from "./read-pivot-answer";
-import { at } from "./typed";
 
 /** The children of one group: its groups of the next level, or its rows. The top level has the id `""`; a tree child list has the id `tree:<parentId>`. */
 type ListBase = {

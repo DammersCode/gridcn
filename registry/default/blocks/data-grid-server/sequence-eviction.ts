@@ -4,7 +4,7 @@ import { subtractRanges } from "./range-math";
 import type { ProtectedRows } from "./refresh-guard";
 import type { Core } from "./scroll-core";
 import { protectedSlotsIn } from "./scroll-eviction";
-import { at } from "./typed";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** One landed block of a sequential chain: where its rows sit in `data` and the request that fetches it again. */
 export type SeqBlock = { local: number; length: number; server: number; serverEnd: number; cursor: unknown; evicted: boolean };

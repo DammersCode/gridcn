@@ -8,9 +8,8 @@ import {
   type RowCountMode,
   type RowScope,
 } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type PlanColumn, createGridQuery, likePattern, mapOf, resolveLimits, toSafeText } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { type PlanColumn, createGridQuery, likePattern, mapOf, resolveLimits, toSafeText, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import { type Filter, isTextual, renderFilter, treeText } from "./render-postgrest";
-import { isRecord } from "./typed";
 
 type Method = (...args: never[]) => unknown;
 

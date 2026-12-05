@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { DataChange, SaveAck, SaveContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { isThenable } from "./typed";
+import { callIsolated, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 

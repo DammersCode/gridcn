@@ -1,5 +1,5 @@
 import type { ApplyRemoteVerdict, CellComment, CommentChange, CommentRejectedCtx, CommentRejectReason, CommentSource } from "./types";
-import { isRecord } from "./typed";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { validateComment } from "./validate";
 import { authorChangeAllowed } from "./default-gate";
 import {

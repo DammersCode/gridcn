@@ -1,6 +1,6 @@
 import type { AggregateSpecs, UseDataGridAggregateOptions } from "./use-data-grid-aggregate";
 import type { UseDataGridServerAggregateOptions } from "./use-data-grid-server-aggregate";
-import { isRecord } from "./typed";
+import { fieldOf } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Options of {@link aggregateRow}. */
 export type AggregateRowOptions = UseDataGridAggregateOptions & {
@@ -22,13 +22,13 @@ export type PinnedRowSource =
 /** Equal own keys and values; with `skipFunctions`, any two functions count as equal. */
 export function shallowEqual(a: object | undefined, b: object | undefined, skipFunctions = false): boolean {
   if (a === b) return true;
-  if (!isRecord(a) || !isRecord(b)) return false;
+  if (a === undefined || b === undefined) return false;
   const keysA = Object.keys(a);
   const keysB = Object.keys(b);
   return (
     keysA.length === keysB.length &&
     keysA.every((key) => {
-      const [valueA, valueB] = [a[key], b[key]];
+      const [valueA, valueB] = [fieldOf(a, key), fieldOf(b, key)];
       return Object.hasOwn(b, key) && (Object.is(valueA, valueB) || (skipFunctions && typeof valueA === "function" && typeof valueB === "function"));
     })
   );

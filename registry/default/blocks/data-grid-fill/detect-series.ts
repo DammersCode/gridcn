@@ -1,4 +1,4 @@
-import { at } from "./typed";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Extrapolates a detected series to any index; `null` for a non-series (falls back to tiling). */
 export type SeriesDescriptor = {

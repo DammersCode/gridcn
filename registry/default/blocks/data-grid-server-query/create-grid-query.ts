@@ -227,9 +227,11 @@ function isColumn(value: object): boolean {
 }
 
 function deepFreeze<T>(value: T): T {
-  if (isRecord(value) && !Object.isFrozen(value)) {
+  // arrays freeze too, so this checks objects, not records
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
     Object.freeze(value);
-    for (const item of Object.values(value)) deepFreeze(item);
+    const items: readonly unknown[] = Object.values(value);
+    for (const item of items) deepFreeze(item);
   }
   return value;
 }

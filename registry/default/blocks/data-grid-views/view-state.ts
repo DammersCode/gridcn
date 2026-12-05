@@ -1,6 +1,6 @@
 import type { ColumnLayout, ColumnPin, BuiltInFilterOperator, FilterNode, FilterOperatorInput, FilterSpec, SearchOptions, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_FILTER_GROUP_DEPTH, MAX_PIVOT_COLUMNS, MAX_SPEC_SEARCH_LENGTH, MAX_GROUP_LEVELS, MAX_SPEC_SORTS, countFilterSpecs, isFilterGroup, pruneFilterSpecs } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { isRecord } from "./typed";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 export const MAX_VIEWS = 50;
 /** Largest stored document, in characters; a save over it is refused so the next load can read it. */

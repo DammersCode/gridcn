@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { isRecord } from "./typed";
+import { getOrThrow, isRecord } from "./typed";
 
-describe("data-grid-server-query typed helpers", () => {
-  it("isRecord is true only for non-null objects", () => {
-    expect(isRecord({ cursor: "x" })).toBe(true);
-    expect(isRecord([])).toBe(true);
-    expect(isRecord(new Date(0))).toBe(true);
-    for (const value of [null, undefined, 1, "x", true, 1n]) expect(isRecord(value)).toBe(false);
+describe("server-query typed helpers", () => {
+  it("isRecord is true only for non-null, non-array objects", () => {
+    expect(isRecord({ a: 1 })).toBe(true);
+    expect(isRecord(Object.create(null))).toBe(true);
+    for (const value of [null, undefined, 1, "x", [], [1]]) expect(isRecord(value)).toBe(false);
+  });
+
+  it("getOrThrow returns a stored value, undefined included, and throws on a missing key", () => {
+    const map = new Map<string, number | undefined>([["a", 1], ["u", undefined]]);
+    expect(getOrThrow(map, "a")).toBe(1);
+    expect(getOrThrow(map, "u")).toBeUndefined();
+    expect(() => getOrThrow(map, "b")).toThrow(RangeError);
   });
 });

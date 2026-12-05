@@ -1,7 +1,7 @@
 import type { RowRange, ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupPathSegment } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
-import { isRecord } from "./typed";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
