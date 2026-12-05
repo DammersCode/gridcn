@@ -885,7 +885,7 @@ function optionsZ() {
 }
 
 // ---------------------------------------------------------------- messages
-const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnOnce|warnGateOnce|warnGroupOnce|pluginWarnOnce|warn|reportCallbackError|reportCallbackErrorOnce|callIsolated|warnStoreOnce|warnerOf\([^)]*\)|new (?:Type|Range|ServerSpec)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
+const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnDevOnce|warnOnce|warnGateOnce|warnGroupOnce|pluginWarnOnce|warn|reportCallbackError|reportCallbackErrorOnce|callIsolated|warnStoreOnce|warnerOf\([^)]*\)|new (?:Type|Range|ServerSpec)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
 
 function walkSources(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

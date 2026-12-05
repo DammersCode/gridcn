@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { callIsolated, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { warnDevOnce, callIsolated, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -364,6 +364,6 @@ function withoutPresentInserts<TData>(state: { data: readonly unknown[]; getRowI
   const present = new Set(state.data.map((row, index) => (row === undefined ? "" : state.getRowId(row, index))));
   const ops = change.ops.filter((op) => op.type !== "insert" || !present.has(op.rowId));
   if (ops.length === change.ops.length) return change;
-  if (process.env.NODE_ENV !== "production") console.warn("[data-grid-history] record() skipped an insert of a row that data already holds. record() writes the change itself, so the call is safe, but you do not need to apply it to your own array first.");
+  if (process.env.NODE_ENV !== "production") warnDevOnce("record() skipped an insert of a row that data already holds. record() writes the change itself, so the call is safe, but you do not need to apply it to your own array first.", "[data-grid-history]");
   return { ...change, ops };
 }

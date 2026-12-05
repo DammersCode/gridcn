@@ -25,7 +25,7 @@ The buttons above the grid try the other paths:
 - **Grace edits a comment (force a conflict)** changes your first comment on the server. Write a comment first, press the button, and then edit your comment. The server refuses the save as stale, and the popover offers Save my version and Discard.
 - **Go offline** makes every save throw. The popover keeps your text and offers Retry.
 
-Your own `onCommentSave` posts the change to a route and returns the answer, such as `{ comment }` or `{ rejected }`:
+Your own `onCommentSave` posts the change to a route and returns the answer, as `{ comment }`, `{ rejected }`, or an empty body. The body must have one of those shapes:
 
 ```tsx
 import {

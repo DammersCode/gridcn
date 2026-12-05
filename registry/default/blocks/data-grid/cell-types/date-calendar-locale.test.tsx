@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildDefaultLabels } from "../label-defaults";
-import DateCalendar from "./date-calendar";
+import DateCalendar, { firstWeekdayOfRegion, SATURDAY_REGIONS, SUNDAY_REGIONS } from "./date-calendar";
 import DateTimeCalendar from "@/registry/default/blocks/data-grid-date-time/date-time-calendar";
 import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/data-grid-date-time";
 import { DataGridProvider } from "../store";
@@ -57,5 +57,21 @@ describe.each([
     );
     await waitFor(() => expect(screen.getByRole("grid").getAttribute("aria-label")).toBe("Dezember 2026"));
     expect(screen.getByRole("button", { name: "Nächster Monat" })).toBeTruthy();
+  });
+});
+
+describe("firstWeekdayOfRegion", () => {
+  it("starts the week on Sunday, Monday, Friday, or Saturday by region", () => {
+    expect(["US", "DE", "EG", "MV", "SA", "AE", "IR", "AU"].map(firstWeekdayOfRegion)).toEqual([0, 1, 6, 5, 0, 1, 6, 1]);
+    expect(firstWeekdayOfRegion(undefined)).toBe(1);
+  });
+
+  it("agrees with the week info of the engine", () => {
+    const infoOf = (region: string) => {
+      const tag = new Intl.Locale(`und-${region}`) as Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined };
+      return tag.getWeekInfo?.() ?? tag.weekInfo;
+    };
+    if (!infoOf("DE")) return;
+    for (const region of [...SUNDAY_REGIONS, ...SATURDAY_REGIONS, "DE", "GB", "AU", "MV"]) expect(firstWeekdayOfRegion(region), region).toBe(infoOf(region)!.firstDay % 7);
   });
 });

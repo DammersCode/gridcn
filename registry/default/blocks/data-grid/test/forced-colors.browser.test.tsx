@@ -1,4 +1,4 @@
-import { cdp, page } from "vitest/browser";
+import { cdp, page, server } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
@@ -44,7 +44,7 @@ const outline = (el: Element) => {
   return { style: style.outlineStyle, width: style.outlineWidth };
 };
 
-describe("forced-colors mode", () => {
+describe.skipIf(server.browser !== "chromium")("forced-colors mode", () => {
   it("outlines a cell error and a search match with different styles, and the active cell with a solid outline", async () => {
     const getApi = await renderGrid();
     await setForcedColors("active");

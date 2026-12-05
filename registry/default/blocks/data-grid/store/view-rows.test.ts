@@ -107,6 +107,8 @@ describe("a group row on the write paths", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(api.getRow(0 as unknown as string)).toBeUndefined();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("call getRowAt"));
+    expect(api.getRow(1 as unknown as string)).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
 });

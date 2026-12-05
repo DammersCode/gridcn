@@ -13,6 +13,7 @@ import { isPortaledEvent, markPortaledDetailEvent } from "../interaction/portale
 import { apiHandleOf } from "../store/api";
 import { getInternalActions } from "../store/internal-actions";
 import { reportDetailHeight, takeDetailFocusRequest } from "../store/detail-state";
+import { observeSize } from "./measure-size";
 import { viewRowOfDataIndex } from "../store/row-index";
 import { dataIndexAt } from "../store/view-rows";
 import { isExpanded } from "../store/group-state";
@@ -124,9 +125,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     if (!auto || !content) return;
     const report = () => content.offsetHeight > 0 && reportDetailHeight(storeApi, rowId, content.offsetHeight + PANEL_BORDER_PX);
     report();
-    const observer = new ResizeObserver(report);
-    observer.observe(content);
-    return () => observer.disconnect();
+    return observeSize(storeApi, content, report);
   }, [auto, storeApi, rowId]);
   const focusedRef = useRef(false);
   const gridRootRef = useRef<HTMLElement | null>(null);

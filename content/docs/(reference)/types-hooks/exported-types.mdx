@@ -113,7 +113,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `DataGridApi<TData>` | `{ actions, store, scrollTo, focus, runShortcut, getSelection, getSelectedRows, getRow, getViewRowIds }` | The handle that `ref` and `useDataGridApi` give. |
+| `DataGridApi<TData>` | `{ actions, store, scrollTo, focus, runShortcut, getSelection, getSelectedRows, getRow, getRowAt, getViewRowIds }` | The handle that `ref` and `useDataGridApi` give. |
 | `DataGridActions` | The mutations of one grid | The `actions` member of `DataGridApi`. `useDataGridActions` returns the same object. [Actions A to Z](/docs/cheatsheets-messages/actions-z) lists its methods. |
 | `DataGridStoreWrapper` | `{ getState, getInitialState, subscribe }` | The `store` member of `DataGridApi`. |
 | `DataGridStore` | The state of one grid | The full state of one grid, callbacks included, as the store of `useDataGridStoreProps` holds it. `data` is typed as `readonly unknown[]`. |
@@ -136,7 +136,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `OverlayRectProps` | `{ ctx, rect, className?, style? }` | The props of `OverlayRect`, which paints one `GridRect` of an `Overlay`. `data-grid-sdk` exports both. |
 | `PinTrackData` | `{ pins, trackLefts, trackRights, renderedUnpinnedRange }` | The pin and track data per column that an overlay segment needs to sit over a pinned cell. |
 | `RectSegment` | `{ rect, pin?, pinStyle? }` | One pin zone of a `GridRect`, with the style of a pinned zone. The unpinned middle segment has no `pin`. |
-| `LiveAnnouncementKind` | `"rowMove"`, `"results"`, `"groupExpanded"`, and 12 more | The `kind` of a live region announcement. `data-grid-sdk` exports it. [Live region messages](/docs/accessibility/live-region-messages#read-message) lists every kind. |
+| `LiveAnnouncementKind` | `"rowMove"`, `"results"`, `"groupExpanded"`, and 14 more | The `kind` of a live region announcement. `data-grid-sdk` exports it. [Live region messages](/docs/accessibility/live-region-messages#read-message) lists every kind. |
 | `RowTrack` | `{ gridRowStart, gridRowEnd, marginBlockEnd? }` | The grid-row placement of one overlay piece that `rowTracks` returns. `marginBlockEnd` is the px of an open detail row that the piece leaves out at its end. |
 
 [Plugin API](/docs/plugins/plugin-contract) covers the members.

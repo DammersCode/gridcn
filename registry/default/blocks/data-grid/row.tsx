@@ -17,6 +17,7 @@ import type { GridColumnLayout, MarkerCellRenderer, RenderedColumn } from "./lay
 import type { RowMarkersMode } from "./types";
 import { dataHeightOf } from "./virtualization/row-geometry";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
+import { AutoRowHeight } from "./rows/auto-row-height";
 
 export type DataGridRowProps = {
   viewRowIndex: number;
@@ -58,6 +59,8 @@ export type DataGridRowProps = {
   tree?: TreeCellMeta | null | undefined;
   /** The detail cell meta of this row; set only in a grid with `renderDetail`. */
   detail?: DetailCellMeta | undefined;
+  /** The grid row height while the rows can have their own heights: rows whose `getRowHeight` returns "auto" measure their cells. */
+  autoMinHeight?: number | undefined;
 };
 
 /**
@@ -89,6 +92,7 @@ export const DataGridRow = memo(function DataGridRow({
   groupSetSize,
   tree,
   detail,
+  autoMinHeight,
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   // One subscription for the row and its data index; the index counts only with a row class hook, so a grid without one never re-renders a row for an index shift.
@@ -189,6 +193,7 @@ export const DataGridRow = memo(function DataGridRow({
           />
         );
       })}
+      {autoMinHeight !== undefined && !isSkeleton && <AutoRowHeight row={row} rowId={rowId} viewRowIndex={viewRowIndex} minHeight={autoMinHeight} />}
     </div>
   );
 });

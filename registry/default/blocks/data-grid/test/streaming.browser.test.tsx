@@ -12,7 +12,7 @@ import {
 } from "../data-grid";
 import { StoreProbe } from "./store-probe.test-helper";
 import { type DataGridStoreState } from "../data-grid-sdk";
-import { budget } from "./perf-budget.test-helper";
+import { budget, plainLoopMs } from "./perf-budget.test-helper";
 // real stylesheet — virtualization/layout must be real for these numbers to mean anything
 import "@/app/global.css";
 
@@ -204,12 +204,12 @@ describe("updateCells: per-tick cost at 100k rows", () => {
     );
     console.log(`[streaming] 20 cells/tick @100k — sorted ${sorted.toFixed(3)} ms, unsorted ${unsorted.toFixed(3)} ms`);
 
-    // Budget: ≤3 ms/tick sorted, ≤2 ms unsorted. These are dev-build browser-mode numbers,
-    // so they sit well inside those bars; the production headline lives in the report.
-    expect(sorted).toBeLessThan(3);
-    expect(unsorted).toBeLessThan(2);
+    // Idle dev-build baselines: sorted 0.08 ms/tick, unsorted 0.009 ms/tick; the floors are 6x and 11x that, widened toward the cap when the same-run CPU probe is slow.
+    const cpu = plainLoopMs();
+    expect(sorted).toBeLessThan(budget({ floor: 0.5, cap: 3, k: 0.2, reference: cpu, ciFactor: 1 }));
+    expect(unsorted).toBeLessThan(budget({ floor: 0.1, cap: 2, k: 0.05, reference: cpu, ciFactor: 1 }));
     // The whole point: an active sort must no longer be a cliff. Pre-API the ratio was ~35x.
-    expect(sorted).toBeLessThan(unsorted * 4 + 1);
+    expect(sorted).toBeLessThan(unsorted * 20 + 0.05);
   });
 
   it("scales with touched cells, not row count", { timeout: 180_000 }, async () => {
