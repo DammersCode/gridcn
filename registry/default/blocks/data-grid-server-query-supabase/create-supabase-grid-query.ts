@@ -11,10 +11,9 @@ import {
 import { type PlanColumn, createGridQuery, likePattern, mapOf, resolveLimits, toSafeText, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import { type Filter, isTextual, renderFilter, treeText } from "./render-postgrest";
 
-type Method = (...args: never[]) => unknown;
 
 /** The caller's Supabase client, such as the one `createClient` returns, typed by shape so the adapter imports no client. */
-export type SupabaseClientLike = { from: Method; rpc: Method };
+export type SupabaseClientLike = { from: (...args: never[]) => unknown; rpc: (...args: never[]) => unknown };
 
 /** The order of a plan as `.order(column, { ascending, nullsFirst })` calls take it. */
 export type SupabaseOrder = { column: string; ascending: boolean; nullsFirst: false }[];

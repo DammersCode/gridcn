@@ -75,7 +75,7 @@ type ExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly u
  * literals. An unknown key turns this into a required argument, so the call fails to compile and
  * the missing argument's type names the key.
  */
-type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = [ExcessColumnKeys<TData, TExtra, T>] extends [never]
+export type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = [ExcessColumnKeys<TData, TExtra, T>] extends [never]
   ? []
   : [unknownColumnKey: `unknown column key: ${ExcessColumnKeys<TData, TExtra, T> & string}`];
 

@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Method } from "./types";
+import type { BivariantMethod } from "./types";
 import type { AnyColumnDef, ColumnDefOf } from "./store/types";
 import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, FilterSpec, FilterValue } from "./filter-spec";
 
@@ -78,7 +78,7 @@ export type FilterValueInputProps = {
  */
 export type CellTypeFilter<TOptions = unknown> = {
   operators?: readonly (BuiltInFilterOperator | CustomFilterOperator)[] | undefined;
-  match?: Method<(value: unknown, filter: FilterSpec, options?: TOptions) => boolean> | undefined;
+  match?: BivariantMethod<(value: unknown, filter: FilterSpec, options?: TOptions) => boolean> | undefined;
   compare?: ((text: string, bound: string) => number) | undefined;
   valueInput?: CellTypeValueInput | ComponentType<FilterValueInputProps> | undefined;
   /** The built-in text and set operators, and the header filter's value list, respect letter case. Default `false`. */
@@ -90,7 +90,7 @@ export type CellTypeFilter<TOptions = unknown> = {
    * several set rows keep their operator, and it writes nothing until a value is toggled. Declare `filter.match` for `isAnyOf` and `isNoneOf` beside it: the built-in set
    * match reads the whole cell text.
    */
-  setValues?: Method<(value: unknown, options: TOptions | undefined) => readonly FilterValue[]> | undefined;
+  setValues?: BivariantMethod<(value: unknown, options: TOptions | undefined) => readonly FilterValue[]> | undefined;
 };
 
 /** The filter capabilities of one column: the shape of {@link CellTypeFilter}. */

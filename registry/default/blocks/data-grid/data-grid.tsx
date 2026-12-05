@@ -47,7 +47,24 @@ export { useCellEditor, useRejectDraft, useCellTextInsets, CELL_INPUT_CLASS, typ
 export type { GridDirection } from "./virtualization/direction";
 /** The `plugins` prop's surface: one entry per add-on that reaches into the grid — overlay painter, row-band contribution, data-change observer, commands/keymap, and root mount. `DataGridReadState` is what `api.store` exposes. */
 export type { DataGridPlugin, PluginRowBands, DataGridPluginCtx, DataGridReadState, DataGridStoreWrapper } from "./types";
-export type { DataGridKeyDownCtx, OnCellKeyDown } from "./store/key-props";
+export type { DataGridKeyDownCtx, DataGridKeyProps, OnCellKeyDown } from "./store/key-props";
+export type { DataGridFeatureProps } from "./store/feature-props";
+export type { DataGridScrollProps } from "./store/scroll-props";
+export type { DeleteRowsOptions, SelectAllMatchingResult } from "./store/action-types";
+export type { ExtendDirection } from "./selection/extend-selection";
+export type { SelectLineOptions } from "./selection/select-line-options";
+export type { ColRange } from "./selection/selected-col-ranges-for-row";
+export type { GroupLabelRenderer } from "./layout-context";
+export type { PluginCellMenuCtx, PluginCellMenuItems, PluginMenuItem } from "./plugin-menu-types";
+export type {
+  StandardSchemaV1FailureResult,
+  StandardSchemaV1Issue,
+  StandardSchemaV1PathSegment,
+  StandardSchemaV1Props,
+  StandardSchemaV1Result,
+  StandardSchemaV1SuccessResult,
+  StandardSchemaV1Types,
+} from "./standard-schema";
 export { type RowBandRenderCtx } from "./layout-context";
 /** The custom row-marker render slots (`DataGridRootProps.renderMarker`/`renderMarkerHeader`) and their ctx types. */
 export { type HeaderFilterRenderer, type HeaderMenuRenderer, type MarkerCellRenderCtx, type MarkerHeaderRenderCtx, type MarkerCellRenderer, type MarkerHeaderRenderer } from "./layout-context";
@@ -164,11 +181,11 @@ export { rejectText } from "./cell-types/safe-from-text";
 export { unique, type CellValidateContext, type UniqueOptions } from "./validation/validate-context";
 export { CellSpan } from "./cell-types/cell-span";
 
-export { CompactSelection } from "./selection/compact-selection";
+export { CompactSelection, type CompactSelectionSlice } from "./selection/compact-selection";
 export { viewIndex, viewIndexes } from "./types";
 export { getCellValue } from "./columns/column-helpers";
 export { defineColumns } from "./data-grid-shared";
-export type { KeysMatching, TypedColumnDef, TypedTextColumnDef, AnyTypedColumn, AccessorLike, InferredValue } from "./columns/column-helpers";
+export type { KeysMatching, TypedColumnDef, TypedTextColumnDef, AnyTypedColumn, AccessorLike, InferredValue, RejectExcessColumnKeys } from "./columns/column-helpers";
 /** A column's sort-direction arrow + multi-sort priority number — string headers get it automatically while the column is sorted and not `sortable: false`; embed it inside a custom (ReactNode) header when you want it there. */
 export { DataGridSortIndicator, type DataGridSortIndicatorProps } from "./columns/sort-indicator";
 
@@ -258,6 +275,8 @@ export type {
   ColumnLayout,
   ColumnPin,
   StandardSchemaV1,
+  AccessorKeyOf,
+  BivariantMethod,
   GetRowClassName,
   GetCellClassName,
   CellClassNameCtx,

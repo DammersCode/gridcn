@@ -22,10 +22,9 @@ import {
 } from "./render-prisma";
 import { nullableColumnIds } from "./columns";
 
-type Method = (...args: never[]) => unknown;
 
 /** The model delegate of a generated Prisma client, such as `prisma.user`, typed by shape so the adapter imports no client. */
-export type PrismaModelDelegate = { findMany: Method; count: Method; groupBy: Method; aggregate: Method };
+export type PrismaModelDelegate = { findMany: (...args: never[]) => unknown; count: (...args: never[]) => unknown; groupBy: (...args: never[]) => unknown; aggregate: (...args: never[]) => unknown };
 
 /** The calls the adapter makes on a model delegate. */
 export type PrismaModelCalls = Record<keyof PrismaModelDelegate, (args: Record<string, unknown>) => PromiseLike<unknown>>;

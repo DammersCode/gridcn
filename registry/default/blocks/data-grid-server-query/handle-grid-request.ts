@@ -1,5 +1,6 @@
 import { QueryError, statusForCode, type QueryErrorCode } from "./errors";
 import { isRecord } from "./typed";
+import type { GridQueryCallArgs } from "./create-grid-query";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -29,8 +30,6 @@ export type HandleGridRequestOptions = {
    */
   onRequestError?: ((ctx: GridRequestErrorContext) => void | Promise<void>) | undefined;
 };
-
-type CallArgs<TContext> = [TContext] extends [never] ? [opts?: { signal?: AbortSignal | undefined }] : [opts: { signal?: AbortSignal | undefined; context: TContext }];
 
 const DEFAULT_MAX_BODY_BYTES = 512 * 1024;
 
@@ -73,7 +72,7 @@ async function readBody(req: Request, maxBytes: number): Promise<string | null> 
  */
 export async function handleGridRequest<TContext = never, TAnswer = unknown>(
   req: Request,
-  run: (input: unknown, ...opts: CallArgs<TContext>) => PromiseLike<TAnswer>,
+  run: (input: unknown, ...opts: GridQueryCallArgs<TContext>) => PromiseLike<TAnswer>,
   ...opts: [TContext] extends [never] ? [opts?: HandleGridRequestOptions] : [opts: HandleGridRequestOptions & { context: TContext }]
 ): Promise<Response> {
   // both branches of the deferred conditional `opts` hold these options; TS cannot match them for a generic TContext
@@ -102,7 +101,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
       return await fail(400, "invalid-request", error);
     }
     const callOptions = { signal: req.signal, ...(options.context === undefined ? {} : { context: options.context }) };
-    // `callOptions` is the one argument of `CallArgs<TContext>`, which TS cannot resolve for a generic TContext
+    // `callOptions` is the one argument of `GridQueryCallArgs<TContext>`, which TS cannot resolve for a generic TContext
     const answer = await (run as (input: unknown, opts: unknown) => PromiseLike<TAnswer>)(body, callOptions);
     return json(200, answer);
   } catch (error) {

@@ -10,4 +10,5 @@ export type {
   GridMenuItemSpec,
   HeaderMenuItemsCtx,
   HeaderMenuItemsResolver,
+  MenuItemId,
 } from "./menu-items";

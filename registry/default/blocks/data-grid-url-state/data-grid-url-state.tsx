@@ -8,6 +8,7 @@ export {
   useDataGridUrlState,
   type UseDataGridUrlStateOptions,
   type UseDataGridUrlStateResult,
+  type UrlSpecPart,
 } from "./use-data-grid-url-state";
 export type { UrlLayoutPart } from "./layout-param";
 export {

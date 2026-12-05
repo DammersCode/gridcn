@@ -15,4 +15,5 @@ export {
   type RowIdRangePresenceHighlight,
   type PresenceHighlightEntry,
   type PresenceStoreApi,
+  type PresenceStoreState,
 } from "./presence-store";
