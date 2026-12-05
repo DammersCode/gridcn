@@ -244,9 +244,9 @@ export function buildExportRows(state: DataGridReadState, scope: ExportScope, op
   return textRows(buildPlanRows(state, maxRows === undefined ? plan : { ...plan, rows: plan.rows.slice(0, maxRows) }, text, state.visibleColumns, undefined, false));
 }
 
-/** Rows built with `typed` off, whose cells are all text; a typed cell is a bug of the row builder. */
+/** Rows built with `typed` off, whose cells are all text; a non-string comes from a cell type `toText` that breaks its contract. */
 function textRows(rows: ExportCell[][]): string[][] {
-  if (!isTextRows(rows)) throw new TypeError("[data-grid-io] a text export built a cell that is not text");
+  if (!isTextRows(rows)) throw new TypeError("[data-grid-io] a cell type toText returned a value that is not a string, so the text export stops. Return a string from toText.");
   return rows;
 }
 

@@ -167,10 +167,11 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
   return { ...base, range: { x, y, width, height } };
 }
 
-/** True when `value` is a well-formed entry that `setPresenceHighlights` keeps unrepaired: use it to check a parsed peer message. */
+/** True when `setPresenceHighlights` keeps `value` and its `color` and `label` have the entry types: use it to check a parsed peer message. */
 export function isPresenceHighlightEntry(value: unknown): value is PresenceHighlightEntry {
-  const kept = sanitizeEntry(value);
-  return typeof kept !== "string" && isRecord(value) && value["color"] === kept.color && value["label"] === kept.label;
+  if (typeof sanitizeEntry(value) === "string" || !isRecord(value)) return false;
+  const label = value["label"];
+  return typeof value["color"] === "string" && (label === undefined || typeof label === "string");
 }
 
 /**
