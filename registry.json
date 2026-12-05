@@ -878,6 +878,16 @@
                 "target": "components/data-grid/store/sync-props.ts"
              },
              {
+                "path": "registry/default/blocks/data-grid/store/sync-helpers.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/sync-helpers.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/sync-recompute.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/sync-recompute.ts"
+             },
+             {
                 "path": "registry/default/blocks/data-grid/store/scroll-props.ts",
                 "type": "registry:component",
                 "target": "components/data-grid/store/scroll-props.ts"
