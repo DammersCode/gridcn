@@ -1,23 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { EMPTY_SERVER_SPEC, applyChangeWith, defaultGetRowId, type ExpandedRuleCtx, type ExpandedState, type PivotSpec, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { isDefined } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { EMPTY_SERVER_SPEC, defaultGetRowId, type ExpandedRuleCtx, type ExpandedState, type PivotSpec, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type GridErrorEvent, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, type DataGridPaginationControls } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { DEFAULT_PAGE_SIZES, usablePageSize } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
-import { readRevalidateInterval } from "./fetch-hygiene";
-import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, type ServerRowsAnswer, type ServerRowsPageRequest, type WithRowId } from "./read-answer";
-import { isGroupsAnswer } from "./group-pages";
+import { MAX_ROW_COUNT, type FetchReason, type ReadAnswer, type ServerFetchAnswer, type ServerRowsAnswer, type ServerRowsPageRequest, type WithRowId } from "./read-answer";
+import { abortPrefetch, adoptLanded, applyPageChange, initialSettled, refreshOnSettle, landPage, prefetchNext, readInitial, requestPage, shownPage, type CursorChain, type Landed, type PrefetchEntry, type Settled } from "./pages-requests";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
 import type { UseDataGridServerRowsScrollResult } from "./scroll-types";
 import { useScrollRows } from "./use-scroll-rows";
 import { groupsEnabled, useGroupBlocks, type UseDataGridServerRowsGroupOptions } from "./use-group-blocks";
 import { treeEnabled } from "./tree-lists";
-import { emittedWhenSame, keepProtectedRows, pruneIds, trackDeletes, unionIds, useRefreshGuard, type ProtectedRows } from "./refresh-guard";
+import { pruneIds, useRefreshGuard, type ProtectedRows } from "./refresh-guard";
 import { useSaveRefresh, type SaveRefreshOptions, type SaveRefreshPolicy } from "./save-refresh";
-import { isolate, reportLoadFailure, scheduleFrame, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, useServerSpec } from "./server-state";
+import { reportLoadFailure, useControlled, useMountedPlugins, useRegisteredWiring, useReshape, useRevalidation, useServerSpec } from "./server-state";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -186,42 +184,6 @@ export type UseDataGridServerRowsRootProps = {
   onRetry: () => void;
 };
 
-type CursorChain<TCursor> = { key: string; cursors: Map<number, TCursor | undefined> };
-
-const furthestPage = (cursors: ReadonlyMap<number, unknown>) => [...cursors.keys()].reduce((a, b) => Math.max(a, b), 1);
-
-function resetChain<TCursor>(chain: CursorChain<TCursor>, key: string) {
-  if (chain.key === key) return;
-  chain.key = key;
-  chain.cursors.clear();
-  chain.cursors.set(1, undefined);
-}
-
-/** Stores the cursor of the page after `page`, and drops the cursors that hung off the old one. */
-function recordCursor<TCursor>(cursors: Map<number, TCursor | undefined>, page: number, nextCursor: TCursor | null) {
-  if (!cursors.has(page) || Object.is(cursors.get(page + 1), nextCursor)) return;
-  for (const known of cursors.keys()) if (known > page) cursors.delete(known);
-  if (nextCursor !== null) cursors.set(page + 1, nextCursor);
-}
-
-type Settled<TData> = { key: string; view: string; rows: readonly TData[]; totalRowCount: number | null; hasMore: boolean; error: unknown; chainKey: string; furthestPage: number; cursorSource: boolean };
-
-const PREFETCH_MAX_AGE = 30_000;
-
-/** A landed prefetch waiting for the pager to reach its page. */
-type Landed<TData, TCursor> = { view: string; rows: TData[]; read: ReadAnswer<TData, TCursor>; guard: ProtectedRows; mark: number };
-
-/** The page request after the current page. `adopted` is set when the user reached the page while the request ran. */
-type PrefetchEntry = {
-  view: string;
-  controller: AbortController;
-  guard: ProtectedRows;
-  mark: number;
-  landed: boolean;
-  expiry: ReturnType<typeof setTimeout> | null;
-  adopted: { key: string } | null;
-};
-
 /**
  * One server data source for the grid. It owns the sort, filter, and search unless you control them, aborts the request a
  * newer state replaces, and keeps the last good rows on screen while the next request runs or after an error. The state is
@@ -273,23 +235,8 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const grouped = grouping && (tree || (spec.groupBy?.length ?? 0) > 0);
   const chainKey = `${serverSpecKey(spec)}|${pageSize}`;
   const chain = useRef<CursorChain<TCursor>>({ key: chainKey, cursors: new Map([[1, undefined]]) });
-  const [initial] = useState(() => {
-    if (options.initialAnswer === undefined || isGroupsAnswer(options.initialAnswer)) return null;
-    const start = (wantedPage - 1) * pageSize;
-    const read = readAnswer<TData, TCursor>(options.initialAnswer, { start, end: start + pageSize }, (_, message) => process.env.NODE_ENV !== "production" && console.warn(`[data-grid-server] ${message}`), options.getRowId);
-    const view = `${serverSpecKey(spec)}|${wantedPage}|${pageSize}`;
-    return { read, view, key: `${view}|0`, page: wantedPage };
-  });
-  const [settled, setSettled] = useState<Settled<TData>>(() => {
-    const empty: Settled<TData> = { key: "", view: "", rows: [], totalRowCount: null, hasMore: false, error: null, chainKey: "", furthestPage: 1, cursorSource: false };
-    if (initial === null) return empty;
-    const { read } = initial;
-    const cursorAnswer = read.nextCursor !== undefined;
-    const rows = read.rows.filter(isDefined);
-    // A fresh chain knows only page 1, so only a first-page cursor answer reaches page 2.
-    const furthest = cursorAnswer && initial.page === 1 && read.nextCursor !== null ? 2 : 1;
-    return { ...empty, key: initial.key, view: initial.view, rows, totalRowCount: read.totalRowCount ?? null, hasMore: cursorAnswer ? read.nextCursor !== null : read.hasMore, chainKey, furthestPage: furthest, cursorSource: cursorAnswer };
-  });
+  const [initial] = useState(() => readInitial<TData, TCursor>(options, spec, wantedPage, pageSize));
+  const [settled, setSettled] = useState<Settled<TData>>(() => initialSettled(initial, chainKey));
   const cursorSource = settled.chainKey === chainKey && settled.cursorSource;
   const awaitingChain = !cursorSource && settled.cursorSource;
   const page = cursorSource ? Math.min(wantedPage, settled.furthestPage) : awaitingChain ? 1 : wantedPage;
@@ -321,28 +268,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   }, [pruneSaves, savingRows]);
 
   const commitLanding = useCallback(
-    (read: ReadAnswer<TData, TCursor>, landing: { key: string; view: string; page: number; start: number; guard: ProtectedRows; mark: number }) => {
-      live.current.settledOnce = true;
-      const cursorAnswer = read.nextCursor !== undefined;
-      if (read.nextCursor !== undefined) recordCursor(chain.current.cursors, landing.page, read.nextCursor);
-      const furthest = furthestPage(chain.current.cursors);
-      const guarded = unionIds(unionIds(landing.guard, savedSince(landing.mark)), protectedRows());
-      const gone = deleted.current.size > 0 ? new Set(deleted.current) : deleted.current;
-      const answerRows = overlayPushed(read.rows.filter(isDefined), landing.mark, 0, live.current.options.getRowId);
-      setSettled((prev) => ({
-        key: landing.key,
-        view: landing.view,
-        rows: keepProtectedRows(answerRows, prev.rows, guarded, gone, prev.view === landing.view, live.current.options.getRowId),
-        totalRowCount: read.totalRowCount === undefined ? prev.totalRowCount : read.totalRowCount,
-        hasMore: cursorAnswer ? read.nextCursor !== null : read.hasMore,
-        error: null,
-        chainKey,
-        furthestPage: furthest,
-        cursorSource: cursorAnswer,
-      }));
-      const onLoaded = live.current.options.onLoaded;
-      if (onLoaded) isolate("onLoaded", () => onLoaded({ start: landing.start, end: landing.start + read.rows.length }));
-    },
+    (read: ReadAnswer<TData, TCursor>, landing: { key: string; view: string; page: number; start: number; guard: ProtectedRows; mark: number }) => landPage({ live, chain, deleted, setSettled, chainKey, savedSince, protectedRows, overlayPushed }, read, landing),
     [savedSince, protectedRows, overlayPushed, chainKey],
   );
 
@@ -382,112 +308,19 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
 
   useEffect(() => {
     if (!specReady || grouped) return;
-    const reason = nextReason.current;
-    nextReason.current = "load";
-    const adoptedRequest = adoptedKey.current === key;
-    adoptedKey.current = null;
-    if (adoptedRequest) return;
-    if (initial !== null && !live.current.leftInitial && key === initial.key) {
-      if (initial.read.nextCursor !== undefined) recordCursor(chain.current.cursors, initial.page, initial.read.nextCursor);
-      live.current.settledOnce = true;
-      live.current.requested = true;
-      return;
-    }
-    live.current.leftInitial = true;
-    const ahead = prefetch.current;
-    if (ahead !== null && ahead.view === view && !ahead.landed) {
-      ahead.adopted = { key };
-      live.current.requested = true;
-      return () => {
-        if (prefetch.current !== ahead || ahead.adopted?.key !== key) return;
-        ahead.controller.abort();
-        prefetch.current = null;
-        openMarks.current.prefetch = null;
-        releaseMarks();
-      };
-    }
-    if (ahead !== null) dropPrefetch();
-    const controller = new AbortController();
-    const { page: requestPage, pageSize: requestSize } = live.current;
-    const requestSpec = spec;
-    resetChain(chain.current, chainKey);
-    const protectedAtStart = savingRows();
-    const markAtStart = saveMark();
-    openMarks.current.main = markAtStart;
-    releaseMarks();
-    pruneIds(deleted.current, protectedAtStart);
-    const start = (requestPage - 1) * requestSize;
-    const range: RowRange = { start, end: start + requestSize };
-    const settleMountState = live.current.requested ? Promise.resolve() : new Promise<void>((resolve) => setTimeout(resolve, 0));
-    live.current.requested = true;
-    // A state restored in a mount effect (URL state) replaces this request before it leaves.
-    settleMountState
-      .then(() => {
-        if (controller.signal.aborted) return Promise.reject(controller.signal.reason);
-        return live.current.options.fetchRows({ spec: requestSpec, page: requestPage, pageSize: requestSize, start, end: range.end, cursor: chain.current.cursors.get(requestPage), reason, signal: controller.signal });
-      })
-      .then((answer) => {
-        if (controller.signal.aborted) return;
-        const read = readAnswer<TData, TCursor>(answer, range, warn, live.current.options.getRowId);
-        commitLanding(read, { key, view, page: requestPage, start, guard: protectedAtStart, mark: markAtStart });
-        openMarks.current.main = null;
-        releaseMarks();
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        openMarks.current.main = null;
-        releaseMarks();
-        failRequest(key, error);
-      });
-    return () => controller.abort();
+    return requestPage({ key, view, spec, chainKey, initial, live, chain, deleted, prefetch, openMarks, adoptedKey, nextReason, savingRows, saveMark, releaseMarks, dropPrefetch, commitLanding, failRequest, warn });
     // `key` stands for spec, page, pageSize, and tick.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   const prefetchOn = options.prefetchNextPage === true && !grouped;
-  const startPrefetch = useCallback(() => {
-    const { page: current, pageSize: size, spec: currentSpec } = live.current;
-    const ahead = `${serverSpecKey(currentSpec)}|${current + 1}|${size}`;
-    if (prefetch.current?.view === ahead || savingRows() !== null) return;
-    dropPrefetch();
-    const controller = new AbortController();
-    const entry: PrefetchEntry = { view: ahead, controller, guard: savingRows(), mark: saveMark(), landed: false, expiry: null, adopted: null };
-    prefetch.current = entry;
-    openMarks.current.prefetch = entry.mark;
-    const start = current * size;
-    const range: RowRange = { start, end: start + size };
-    new Promise<ServerFetchAnswer<TData, TCursor>>((resolve) => resolve(live.current.options.fetchRows({ spec: currentSpec, page: current + 1, pageSize: size, start, end: range.end, cursor: chain.current.cursors.get(current + 1), reason: "load", signal: controller.signal })))
-      .then((answer) => {
-        if (controller.signal.aborted) return;
-        const read = readAnswer<TData, TCursor>(answer, range, warn, live.current.options.getRowId);
-        entry.landed = true;
-        if (entry.adopted !== null) {
-          commitLanding(read, { key: entry.adopted.key, view: ahead, page: current + 1, start, guard: entry.guard, mark: entry.mark });
-          prefetch.current = null;
-          openMarks.current.prefetch = null;
-          releaseMarks();
-          return;
-        }
-        const maxAge = readRevalidateInterval(live.current.options.revalidateIntervalMs).interval ?? PREFETCH_MAX_AGE;
-        entry.expiry = setTimeout(dropPrefetch, maxAge);
-        setLanded({ view: ahead, rows: read.rows.filter(isDefined), read, guard: entry.guard, mark: entry.mark });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (entry.adopted === null) {
-          dropPrefetch();
-          return;
-        }
-        prefetch.current = null;
-        openMarks.current.prefetch = null;
-        releaseMarks();
-        failRequest(entry.adopted.key, error);
-      });
-  }, [dropPrefetch, savingRows, saveMark, commitLanding, failRequest, releaseMarks, warn]);
+  const startPrefetch = useCallback(
+    () => prefetchNext({ live, chain, prefetch, openMarks, savingRows, saveMark, releaseMarks, dropPrefetch, commitLanding, failRequest, warn, setLanded }),
+    [dropPrefetch, savingRows, saveMark, commitLanding, failRequest, releaseMarks, warn],
+  );
 
   const adoptable = landed !== null && landed.view === view && settled.key !== key ? landed : null;
-  const shown: Settled<TData> =
-    adoptable === null ? settled : { key, view, rows: adoptable.rows, totalRowCount: adoptable.read.totalRowCount === undefined ? settled.totalRowCount : adoptable.read.totalRowCount, hasMore: adoptable.read.nextCursor !== undefined ? adoptable.read.nextCursor !== null : adoptable.read.hasMore, error: null, chainKey: settled.chainKey, furthestPage: settled.furthestPage, cursorSource: settled.cursorSource };
+  const shown = shownPage(settled, adoptable, key, view);
 
   const loading = shown.key !== key;
   const error = shown.key === key ? shown.error : null;
@@ -495,19 +328,8 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     Object.assign(live.current, { options, spec, page, pageSize, error });
   });
 
-  // The pager reached the prefetched page: the landing runs without a request.
   useLayoutEffect(() => {
-    const entry = prefetch.current;
-    if (adoptable === null || entry === null || entry.view !== adoptable.view) return;
-    adoptedKey.current = key;
-    if (entry.expiry !== null) clearTimeout(entry.expiry);
-    prefetch.current = null;
-    pruneIds(deleted.current, savingRows());
-    const { page: landedPage, pageSize: landedSize } = live.current;
-    commitLanding(adoptable.read, { key, view, page: landedPage, start: (landedPage - 1) * landedSize, guard: adoptable.guard, mark: adoptable.mark });
-    openMarks.current.prefetch = null;
-    releaseMarks();
-    setLanded(null);
+    adoptLanded({ key, view, live, deleted, prefetch, openMarks, adoptedKey, savingRows, releaseMarks, commitLanding, setLanded }, adoptable);
     // The effect adopts once per landed entry and key.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [adoptable]);
@@ -525,16 +347,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [prefetchOn, settled.key, settled.error, settled.totalRowCount, settled.hasMore, key, savesSettled]);
 
-  useEffect(
-    () => () => {
-      const entry = prefetch.current;
-      prefetch.current = null;
-      if (entry === null) return;
-      if (entry.expiry !== null) clearTimeout(entry.expiry);
-      entry.controller.abort();
-    },
-    [],
-  );
+  useEffect(() => () => abortPrefetch(prefetch), []);
 
   const status = error !== null ? "error" : loading ? "loading" : "ready";
   const pagerNeeded = options.page === undefined && settled.key !== "" && (cursorSource ? settled.hasMore : settled.totalRowCount !== null && settled.totalRowCount > pageSize);
@@ -596,22 +409,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   useLayoutEffect(() => {
     keyRef.current = key;
   }, [key]);
-  // A settled insert or delete moves rows between pages; one frame later the page loads again, unless a request of its own already ran.
-  useEffect(() => {
-    let cancel: (() => void) | null = null;
-    setSettleListener(() => {
-      if (cancel !== null || live.current.options.refreshAfterSave === false) return;
-      const keyAtSettle = keyRef.current;
-      cancel = scheduleFrame(() => {
-        cancel = null;
-        if (keyRef.current === keyAtSettle) refreshRef.current("save");
-      });
-    });
-    return () => {
-      setSettleListener(null);
-      cancel?.();
-    };
-  }, [setSettleListener]);
+  useEffect(() => refreshOnSettle({ setSettleListener, live, keyRef, refreshRef }), [setSettleListener]);
   const restartClock = useRevalidation({ interval: grouped ? undefined : options.revalidateIntervalMs, onTick: () => refreshRef.current("refresh"), busy: loading, resetKey: specKey });
   useLayoutEffect(() => {
     restartClockRef.current = restartClock;
@@ -619,18 +417,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
 
   const handledChanges = useRef(new WeakSet<object>());
   const onDataChange = useCallback(
-    (next: readonly TData[], change: DataChange<TData>) => {
-      if (handledChanges.current.has(change)) return;
-      handledChanges.current.add(change);
-      trackDeletes(deleted.current, change);
-      // a change from plain JS can come without `ops`
-      const { ops = [] } = change;
-      if (ops.some((op) => op.type !== "update")) dropPrefetch();
-      // `next` is the grid's snapshot and can predate a page that landed since; replaying the operations on the latest rows keeps it.
-      setSettled((prev) => ({ ...prev, rows: ops.length ? emittedWhenSame(applyChangeWith(prev.rows, change, live.current.options.getRowId, { rowOfUpdate: updateRowOf(change) }), next) : next }));
-      if (change.source === "stream" && ops.some((op) => op.type === "delete")) requestReshape("soon");
-      live.current.options.onDataChange?.(next, change);
-    },
+    (next: readonly TData[], change: DataChange<TData>) => applyPageChange({ handledChanges, deleted, live, setSettled, dropPrefetch, requestReshape, updateRowOf }, next, change),
     [dropPrefetch, requestReshape, updateRowOf],
   );
   const getRowId = useCallback((row: TData, index: number) => live.current.options.getRowId(row, index), []);
