@@ -33,7 +33,7 @@ export type InteractionLayout = {
 /**
  * Resolves the view-index column index under `inlineX` — the pointer's distance from the viewport's
  * INLINE-START edge (the left edge in LTR, the right edge in RTL), not a physical screen x. Pinned
- * columns render at a fixed inline offset independent of scrollLeft (see pinnedInsetStyle), so
+ * columns render at a fixed inline offset independent of scrollLeft, so
  * they're hit-tested directly in that space; only the unpinned middle band needs the content-space
  * (scrollLeft-adjusted) `contentX`.
  *

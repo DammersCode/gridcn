@@ -1,5 +1,5 @@
 /**
- * Decaying-max velocity estimator (Phase 4): the window rendered after tick N must already cover
+ * Decaying-max velocity estimator: the window rendered after tick N must already cover
  * tick N+1's jump, but tick N+1's magnitude is unknown when tick N commits, and scrollbar-drag deltas
  * don't trend smoothly tick-to-tick (a slow tick can be immediately followed by a hard jump) — so
  * predicting "the next delta" from recent magnitudes alone can't be made reliable; a run of merely

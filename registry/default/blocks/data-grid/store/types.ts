@@ -298,7 +298,7 @@ export type DataGridStoreState = Omit<
   searchMatchRows: ReadonlyMap<number, ReadonlySet<number>>;
   /** True when more than 1000 cells match; `searchMatches` then holds the first 1000. */
   searchMatchesCapped: boolean;
-  /** Recomputed by _syncProps/toggleSort/setSorts/setFilters only — search no longer affects it. With `groupBy` set, an entry below 0 names a group row (`groupLayout.rows[-entry - 1]`); read a row through `dataIndexAt`. */
+  /** Recomputed by _syncProps/toggleSort/setSorts/setFilters only — search does not affect it. With `groupBy` set, an entry below 0 names a group row (`groupLayout.rows[-entry - 1]`); read a row through `dataIndexAt`. */
   viewIndex: number[];
   /**
    * Bumped at every row-moving or row-replacing write (insert/delete/duplicate/reorder, a

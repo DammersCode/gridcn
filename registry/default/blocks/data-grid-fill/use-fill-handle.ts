@@ -282,7 +282,7 @@ export function buildFillWrites(
   return { resolution: resolveBulkWrites(candidates, s), filled };
 }
 
-/** Handlers for the fill-handle drag gesture (see fill-overlay.tsx's handle square) and the fillDown/fillRight shortcuts. */
+/** Handlers for the fill-handle drag gesture and the fillDown/fillRight shortcuts. */
 export type FillHandleHandlers = {
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   /** mod+D: fills the selection's top row downward across the rest of the range (no-op when height <= 1). */

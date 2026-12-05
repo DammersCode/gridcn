@@ -29,9 +29,9 @@ export type DataGridRowProps = {
   /** 'none' renders no marker cell for this row. */
   rowMarkers: RowMarkersMode;
   onMarkerPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
-  /** Attach to the marker's checkbox pointerdown ('checkbox'/'both' modes) — see use-grid-interaction.ts' onMarkerCheckboxPointerDown. */
+  /** Attach to the marker's checkbox pointerdown ('checkbox'/'both' modes). */
   onMarkerCheckboxPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
-  /** Attach to the marker cell's reorder-drag pointerdown — see rows/use-row-reorder.ts. Stable identity (body's hook instance). */
+  /** Attach to the marker cell's reorder-drag pointerdown. Stable identity (body's hook instance). */
   onMarkerReorderPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Custom marker renderer; passed down so the memoized marker cell never reads the column-window-sensitive root context. */
   renderMarker?: MarkerCellRenderer | undefined;
