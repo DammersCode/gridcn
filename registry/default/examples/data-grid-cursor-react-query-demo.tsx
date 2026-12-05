@@ -16,9 +16,9 @@ const columns = defineColumns<DemoRow>()([
 
 const getRowId = (row: DemoRow) => row.id;
 
-/** A keyset source through `useInfiniteQuery`: each page's `next` cursor is the next `pageParam`. */
 const NO_CURSOR: string | undefined = undefined;
 
+/** A keyset source through `useInfiniteQuery`: each page's `next` cursor is the next `pageParam`. */
 function useCursorRows(limit: number) {
   const server = useMemo(() => createRemoteServer(), []);
   return useInfiniteQuery({

@@ -24,6 +24,7 @@ import type {
   StandardSchemaV1SuccessResult,
   StandardSchemaV1Types,
 } from "@/registry/default/blocks/data-grid/data-grid";
+import type * as Sdk from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { RejectExcessColumnKeys as SharedRejectExcessColumnKeys } from "@/registry/default/blocks/data-grid/data-grid-shared";
 import type { CommentMenuSeparator } from "@/registry/default/blocks/data-grid-comments/data-grid-comments";
 import type { MenuItemId } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
@@ -96,3 +97,9 @@ export const accessorKey: AccessorKeyOf<Row> = "name";
 export const badAccessorKey: AccessorKeyOf<Row> = "missing";
 
 export type ColumnKeyCheck = [RejectExcessColumnKeys<Row, never, []>, SharedRejectExcessColumnKeys<Row, never, []>];
+
+export function pluginMenuItems(read: ReturnType<typeof Sdk.useDataGridPluginCellMenuItems>, ctx: PluginCellMenuCtx): PluginMenuItem[] {
+  return read(ctx);
+}
+// @ts-expect-error the SDK reads plugin menu items through useDataGridPluginCellMenuItems only
+export type RemovedPluginCellMenuItems = typeof Sdk.pluginCellMenuItems;
