@@ -46,6 +46,7 @@ describe("group view perf (100k rows, 2 levels, 1,000 groups, 3 aggregates)", ()
     expect(grouped).toBeLessThan(Math.max(150, flat * 12) * CI_FACTOR);
   });
 
+  // idle baselines: toggle 0.002-0.009 ms, expand all 0.9 ms, 100k-row flat build 0.9 ms. Ceilings guard the order of magnitude.
   it("toggles one group in at most 8 ms by flattening the kept buckets", () => {
     const first = tree.roots[0]!.node.id;
     expect(fastest(() => flattenGroupTree(tree, expandedTest({ mode: "collapsed", ids: [first] })))).toBeLessThan(8 * CI_FACTOR);

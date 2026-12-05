@@ -7,6 +7,10 @@
     "typescript-generics",
     "store-hooks",
     "sdk-helpers",
+    "sdk-rows-groups-pivots",
+    "sdk-filters-validation-history",
+    "sdk-store-hooks-gates",
+    "sdk-layout-selection-columns",
     "use-debounce",
     "use-debounced-input",
     "is-composing-key"

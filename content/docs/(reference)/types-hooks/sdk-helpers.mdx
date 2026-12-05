@@ -6,7 +6,7 @@ type: reference
 aliases: ["sdk exports", "safeFromText", "group id helpers", "mergeLabelLayers", "pivot view type"]
 ---
 
-`data-grid-sdk` exports the engine pieces that add-ons and plugins build on. Most have their own page. This page lists the rest. The version policy covers every export.
+`data-grid-sdk` exports the engine pieces that add-ons and plugins build on. Most have their own page. This page lists the rest. Four more pages list the helpers by family: [rows, groups, and pivots](/docs/types-hooks/sdk-rows-groups-pivots), [filters, validation, and history](/docs/types-hooks/sdk-filters-validation-history), [store, gates, and plugins](/docs/types-hooks/sdk-store-hooks-gates), and [layout, selection, and columns](/docs/types-hooks/sdk-layout-selection-columns). The version policy covers every export.
 
 ## Cell text parsing [#cell-text]
 
@@ -64,6 +64,7 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | Export | Shape | Meaning |
 | --- | --- | --- |
 | `warnDevOnce` | `(message) => void` | Prints a development warning once for each distinct text. It does nothing in production. |
+| `createWarnOnce` | `() => (key, message) => void` | Returns a development warning that prints once for each key. Each call makes its own memory. |
 
 ## Related
 

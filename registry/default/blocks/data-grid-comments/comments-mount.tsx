@@ -4,7 +4,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import { formatShortcut, useDataGridActiveCell, useDataGridApi, useDataGridKeymap, useDataGridLabels, useDataGridReadOnly, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, GRID_ATTR, rowIdAtViewRow, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitGridError, GRID_ATTR, rowIdAtViewRow, useDataGridContainer, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CommentPopoverHost } from "./comment-popover";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
 import { cellComments } from "./comment-state";
@@ -101,7 +101,7 @@ function waitForCell(engine: CommentEngine, scroll: HTMLElement | null, viewRow:
     return;
   }
   if (frame >= OPEN_WAIT_FRAMES) {
-    if (process.env.NODE_ENV !== "production") console.warn("[data-grid-comments] openComments dropped: the cell did not render within 10 frames");
+    if (process.env.NODE_ENV !== "production") warnDevOnce("openComments dropped: the cell did not render within 10 frames. Scroll the cell into view first, or check that its row and column exist.", "[data-grid-comments]");
     return;
   }
   requestAnimationFrame(() => waitForCell(engine, scroll, viewRow, ref, by, frame + 1));
