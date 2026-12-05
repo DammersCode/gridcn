@@ -111,7 +111,7 @@ export function applyChangeWith<TData>(
       postDelete.push(updated !== undefined ? updated : itemAt(data, i));
     }
   } else {
-    // Duplicate row ids are invalid; when they occur, each op targets the first occurrence not yet deleted.
+    // Duplicate row ids are invalid; when they occur, each operation targets the first occurrence not yet deleted.
     const indicesById = new Map<string, number[]>();
     for (let i = 0; i < data.length; i++) {
       const id = itemAt(idByIndex, i);
