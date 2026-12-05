@@ -220,7 +220,7 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
     nextValue = validated.value;
   }
   const prevValue = getCellValue(row, column);
-  if (sameCellValue(s.cellTypes, column, prevValue, nextValue)) {
+  if (sameCellValue(s.cellTypes, column, prevValue, nextValue, cellType)) {
     // re-committing the SAME invalid value is a deliberate keep: the flag (re)lands
     return warning === undefined
       ? { noop: true }
@@ -248,11 +248,11 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
     : { data: nextData, change, warnings: [{ rowId, columnId: column.id, message: warning }] };
 }
 
-/** Whether a write of `next` over `prev` changes nothing: `Object.is`, else the cell type's `isEqual`. */
-function sameCellValue(cellTypes: DataGridStoreState["cellTypes"], column: AnyColumnDef, prev: unknown, next: unknown): boolean {
+/** Whether a write of `next` over `prev` changes nothing: `Object.is`, else the cell type's `isEqual`; `resolved` is the column's cell type when the caller has it. */
+function sameCellValue(cellTypes: DataGridStoreState["cellTypes"], column: AnyColumnDef, prev: unknown, next: unknown, resolved?: CellType): boolean {
   if (Object.is(prev, next)) return true;
   // looked up after Object.is: a 200k no-op batch pays no registry read per write
-  const cellType: CellType | undefined = cellTypes[column.type ?? "text"];
+  const cellType: CellType | undefined = resolved ?? cellTypes[column.type ?? "text"];
   if (!cellType?.isEqual) return false;
   // a throw counts as a change, so the write is never dropped
   try {
