@@ -20,6 +20,7 @@ import { prefixedKey, useWarnSharedPrefix } from "./prefixed-key";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
+/** A part of the view spec that the URL state carries. */
 export type UrlSpecPart = "sort" | "filter" | "search" | "group";
 
 type UrlParams = Record<"sort" | "group" | "pivot" | "filter" | "join" | "q" | UrlLayoutPart, string>;

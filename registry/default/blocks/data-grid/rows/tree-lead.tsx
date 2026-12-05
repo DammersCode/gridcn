@@ -8,6 +8,7 @@ import type { CellType } from "../types";
 import { ExpandToggle } from "./expand-toggle";
 import type { TreeCellMeta } from "./tree-cell-meta";
 
+/** The props of the lead of a tree column cell: its indent and its toggle. */
 export type DataGridTreeLeadProps = { rowId: string; tree: TreeCellMeta; value: unknown; column: AnyColumnDef; cellType: CellType | undefined };
 
 /** The indent and the open/close button in front of a tree column cell; a leaf gets a spacer so its text aligns with a parent's. */

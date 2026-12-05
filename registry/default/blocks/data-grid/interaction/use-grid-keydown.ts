@@ -94,7 +94,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       if (lastKeyEvent.current === event.nativeEvent) return;
       lastKeyEvent.current = event.nativeEvent;
 
-      const target = event.target as HTMLElement | null; // a key event targets the focused element; grid focus targets are HTML elements
+      const target = event.target instanceof HTMLElement ? event.target : null;
       const fromEditorInput = isFromEditorInput(event);
 
       const state = storeApi.getState();

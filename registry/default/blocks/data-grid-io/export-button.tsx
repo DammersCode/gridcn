@@ -17,6 +17,7 @@ import type { ExportGridOptions, ExportResult } from "./export-grid";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
+/** A file format that the export button writes. */
 export type ExportFormat = "xlsx" | "csv";
 
 /** The `export-failed` event of {@link DataGridExportButton}: a {@link GridErrorEvent} with the format that failed. */

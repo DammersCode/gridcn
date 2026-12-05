@@ -4,6 +4,7 @@ import { fullViewOf } from "./compute";
 import { treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState } from "./types";
 
+/** The store fields that tell a grouped view from a flat one. */
 export type GroupedState = Pick<DataGridStoreState, "viewIndex" | "groupLayout">;
 
 /** Every data row of the result in view order: the rows of collapsed groups and of closed tree parents included, group rows left out. The view itself when the grid does not group. */

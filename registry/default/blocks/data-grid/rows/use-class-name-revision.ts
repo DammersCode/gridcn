@@ -13,10 +13,12 @@ type ClassNameHooks = {
   getCellClassName: GetCellClassName<unknown> | undefined;
 };
 
+/** Reads the row class; `revision` changes when the class hooks return different classes. */
 export type RowClassNameReader = (ctx: RowClassNameCtx<unknown>, revision: number) => string | undefined;
 /** Reads the cell class; `revision` changes when the class hooks return different classes, so a memoized cell that passes it re-reads. */
 export type CellClassNameReader = (ctx: Parameters<GetCellClassName<unknown>>[0], revision?: number) => string | undefined;
 
+/** The rows and columns that a render pass paints, for the class name revision. */
 export type RenderedRows = { viewRowIndices: readonly number[]; rowIds: readonly (string | undefined)[]; columns: readonly AnyColumnDef[] };
 
 /** A class name hook that throws gives no extra class. */

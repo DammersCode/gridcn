@@ -30,6 +30,7 @@ const PANEL_BORDER_PX = 1;
 
 type DetailRenderer = NonNullable<DataGridStoreState["renderDetail"]>;
 
+/** The props of the detail row that renders below a data row. */
 export type DataGridDetailRowProps = {
   viewRowIndex: number;
   rowId: string;

@@ -7,6 +7,7 @@ export const MAX_GROUP_DEPTH = 8;
 /** Most group nodes and column references one build walks; the rest is ignored with an issue. */
 export const MAX_GROUP_NODES = 5000;
 
+/** One column group of a `columnGroups` model, with its parent and depth. */
 export type GroupNode = { id: string; def: ColumnGroupDef; parentId: string | null; depth: number };
 
 /** The validated shape of a `columnGroups` prop: which group each column sits in, root-first. */

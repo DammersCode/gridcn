@@ -17,6 +17,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type Rule = CheckRule;
 
+/** The store fields that a tree check decision reads. */
 export type CheckSource = { viewIndex: readonly number[] } & Pick<
   DataGridStoreState,
   "data" | "getRowId" | "treeChecks" | "checkSubtree" | "selection" | "dataWrite" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText" | "searchMode"

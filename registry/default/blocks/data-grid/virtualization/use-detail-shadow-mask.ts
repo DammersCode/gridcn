@@ -54,6 +54,7 @@ export function useDetailShadowMask(scrollElement: HTMLElement | null, viewportR
   }, [scrollElement, viewportRef, geometry, dataRowTop]);
 }
 
+/** The props of the mask that clips the pin edge shadow at a detail row. */
 export type DataGridDetailShadowMaskProps = { scrollElement: HTMLElement | null; viewportRef: RefObject<HTMLElement | null>; geometry: RowGeometry | null; dataRowTop: number };
 
 /** Renders {@link useDetailShadowMask}, so only a grid with the detail feature runs it. */
