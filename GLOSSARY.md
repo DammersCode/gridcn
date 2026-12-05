@@ -83,7 +83,7 @@ mirror the change there.
 | grid origin | The row that anchors the rows canvas. It trails the first rendered row and moves only when the rendered rows drift far from it. | |
 | jump | A scroll of more than the viewport height plus 1,600 px in one scroll tick. After a jump, the grid mounts only the base overscan. | |
 | row geometry | The height and offset of each view row: `count`, `total`, `uniform`, `offsetOf`, `heightOf`, `detailOf`, `ariaIndexOf`, `indexAt`. Without `getRowHeight`, it is plain arithmetic on `rowHeight`. | row metrics |
-| auto row | A row for which `getRowHeight` returns `"auto"`. It takes `rowHeight` until it renders, then the grid measures its cells and keeps that height, at least `rowHeight`. The only rows the grid measures, with `"auto"` detail rows. | measured row, dynamic row |
+| auto row | A row for which `getRowHeight` returns `"auto"`. It takes `rowHeight` until it renders, then the grid measures its cells and keeps that height, at least `rowHeight`. With `"auto"` detail rows, these are the only rows the grid measures. | measured row, dynamic row |
 | detail row | The full-width panel that an open row shows below it (`renderDetail`). It is its own `role="row"`, never enters `viewIndex`, the clipboard, or fill. | expansion row |
 
 ## Structure
