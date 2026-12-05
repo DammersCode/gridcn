@@ -57,6 +57,21 @@ describe('getRowHeight "auto"', () => {
     expect(Array.from({ length: 4 }, (_, i) => store.getState().rowGeometry.heightOf(i))).toEqual([43, 42, 41, 40]);
   });
 
+  it("lays the rows out again when getRowHeight turns from \"auto\" to a number equal to the measures, and not for a new arrow", () => {
+    const props = (getRowHeight: () => number | "auto") => ({ columns, getRowId: (row: Row) => row.id, defaultData: rows, getRowHeight }) as unknown as InternalSyncProps;
+    const store = createDataGridStore(props(() => "auto"));
+    const internal = getInternalActions(store);
+    internal._measureRows(new Map(rows.map((row) => [row.id, 50])));
+    const measuredGeometry = store.getState().rowGeometry;
+    internal._syncProps(props(() => 50));
+    const fixedGeometry = store.getState().rowGeometry;
+    expect(fixedGeometry).not.toBe(measuredGeometry);
+    internal._measureRows(new Map([["r1", 90]]));
+    expect(store.getState().rowGeometry.heightOf(1)).toBe(50);
+    internal._syncProps(props(() => 50));
+    expect(store.getState().rowGeometry).toBe(fixedGeometry);
+  });
+
   it("forgets the measure of a row that left the data", () => {
     const grid = makeStore(() => "auto");
     grid.internal()._measureRows(new Map([["r1", 80]]));

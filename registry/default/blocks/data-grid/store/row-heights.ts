@@ -134,7 +134,19 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     return rows;
   };
 
-  const sampledHeightsDiffer = (cache: Float64Array, activeDataIndex: number): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => read(readFrom[i], i) !== cache[i], activeDataIndex);
+  const isAuto = (row: unknown, index: number): boolean => {
+    try {
+      return fn?.(row, index, ctx) === "auto";
+    } catch {
+      return false;
+    }
+  };
+  // A row that turns "auto" or back changes its styling, also when its px stays.
+  const sampleChanged = (cache: Float64Array, i: number): boolean => {
+    const wasAuto = autoIndex.size > 0 && autoIndex.has(rowIdOf(readFrom[i], i));
+    return read(readFrom[i], i) !== cache[i] || wasAuto !== isAuto(readFrom[i], i);
+  };
+  const sampledHeightsDiffer = (cache: Float64Array, activeDataIndex: number): boolean => sampleDiffers(readFrom.length, (i) => readFrom[i] !== undefined, (i) => sampleChanged(cache, i), activeDataIndex);
 
   /** The geometry for `s`, and the open ids after an id swap renamed some (null: none renamed). */
   const geometryOf = (s: Inputs): { rowGeometry: RowGeometry; renamed: DetailRowsState["detailExpanded"] | null } => {
@@ -231,6 +243,8 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
       fn = next;
       if (next && previous && heights && !sampledHeightsDiffer(heights, activeDataIndex)) return detailStale;
       stale = true;
+      // a new geometry also when the px stay, so the rows read their "auto" state again
+      builtView = null;
       return true;
     },
     /** The `setState` derive step: a write that lands a view, data, or open detail rows gets the geometry of the same write. */
@@ -271,13 +285,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
         },
         _hasDetail: detail.hasDetail,
         _usesGetRowHeight: () => fn !== undefined,
-        _rowIsAuto(row, dataIndex) {
-          try {
-            return fn?.(row, dataIndex, ctx) === "auto";
-          } catch {
-            return false;
-          }
-        },
+        _rowIsAuto: isAuto,
         _measureRows(reports) {
           const cache = heights;
           if (!cache) return;
