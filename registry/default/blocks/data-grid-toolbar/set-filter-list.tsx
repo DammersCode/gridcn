@@ -13,10 +13,14 @@ const VIEWPORT_ROWS = 8;
 const VIEWPORT_HEIGHT = SET_FILTER_ROW_HEIGHT * VIEWPORT_ROWS;
 
 const countFormats = new Map<string, Intl.NumberFormat>();
+const MAX_COUNT_FORMATS = 16;
 
 function formatCount(count: number, locale: string): string {
   let format = countFormats.get(locale);
-  if (!format) countFormats.set(locale, (format = new Intl.NumberFormat(locale)));
+  if (!format) {
+    if (countFormats.size >= MAX_COUNT_FORMATS) countFormats.clear();
+    countFormats.set(locale, (format = new Intl.NumberFormat(locale)));
+  }
   return format.format(count);
 }
 

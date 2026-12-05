@@ -47,12 +47,16 @@ export function resolveMultiSelectLabels(grid: { locale: string; labels: { multi
 }
 
 const listFormats = new Map<string, Intl.ListFormat>();
+const MAX_LIST_FORMATS = 16;
 
 /** The labels as one list in the separator of the column locale: `a, b` in English, `a、b` in Japanese. */
 export function joinLabels(labels: readonly string[], options: MultiSelectOptions | undefined): string {
   const locale = options?.locale ?? "en-US";
   let format = listFormats.get(locale);
-  if (!format) listFormats.set(locale, (format = new Intl.ListFormat(canonicalLocale(locale), { type: "unit" })));
+  if (!format) {
+    if (listFormats.size >= MAX_LIST_FORMATS) listFormats.clear();
+    listFormats.set(locale, (format = new Intl.ListFormat(canonicalLocale(locale), { type: "unit" })));
+  }
   return format.format(labels);
 }
 
