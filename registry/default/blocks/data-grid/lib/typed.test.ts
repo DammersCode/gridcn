@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allSync, at, getOrThrow, invariant, isDefined, isRecord } from "./typed";
+import { allSync, at, fieldOf, getOrThrow, invariant, isDefined, isRecord } from "./typed";
 
 describe("invariant", () => {
   it("passes a truthy condition and throws the message on a falsy one", () => {
@@ -29,6 +29,14 @@ describe("getOrThrow", () => {
 
   it("throws for a missing key", () => {
     expect(() => getOrThrow(new Map<string, number>(), "a")).toThrow(RangeError);
+  });
+});
+
+describe("fieldOf", () => {
+  it("reads own and inherited keys like a property access", () => {
+    expect(fieldOf({ a: 1 }, "a")).toBe(1);
+    expect(fieldOf({}, "a")).toBeUndefined();
+    expect(fieldOf([], "length")).toBe(0);
   });
 });
 
