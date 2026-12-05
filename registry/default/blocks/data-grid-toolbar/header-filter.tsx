@@ -57,7 +57,7 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
       if (isFilterGroup(node)) forEachFilterSpec([node], (f) => void (inGroup = inGroup || f.columnId === column.id));
     }
     if (serverEnabled) {
-      return { values: [], capped: false, hasHoles: false, inGroup, partial: false, keys: [] as string[], texts: new Map<string, string>(), openFilters: state.filterState, initiallyChecked: new Set<string>() };
+      return { values: [], capped: false, hasHoles: false, inGroup, partial: false, keys: Array.of<string>(), texts: new Map<string, string>(), openFilters: state.filterState, initiallyChecked: new Set<string>() };
     }
     const distinct = distinctColumnValues(state, column.id, false);
     const keys = distinct.values.map((value) => value.key);
@@ -219,9 +219,10 @@ export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNod
       open={open}
       onOpenChange={(next, details) => {
         if (next) {
-          keyboardOpenedRef.current = (details.event?.target as HTMLElement | null)?.hasAttribute(GRID_ATTR.keyboardOpen) ?? false;
-          const focused = document.activeElement as HTMLElement | null;
-          openerRef.current = keyboardOpenedRef.current && focused?.closest("[role='columnheader']") ? focused : null;
+          const target = details.event?.target;
+          keyboardOpenedRef.current = target instanceof Element && target.hasAttribute(GRID_ATTR.keyboardOpen);
+          const focused = document.activeElement;
+          openerRef.current = keyboardOpenedRef.current && focused instanceof HTMLElement && focused.closest("[role='columnheader']") ? focused : null;
         }
         setOpen(next);
       }}

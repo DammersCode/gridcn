@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { useDataGridInputDebounce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDebounce } from "@/registry/default/hooks/use-debounce";
+import { at } from "./typed";
 
 export const SET_FILTER_ROW_HEIGHT = 28;
 const OVERSCAN = 8;
@@ -106,7 +107,7 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
 
   const rows = Array.from({ length: Math.max(0, last - first + 1) }, (_, offset) => {
     const index = first + offset;
-    const option = options[index]!;
+    const option = at(options, index);
     return (
       <SetFilterRow
         key={option.key}

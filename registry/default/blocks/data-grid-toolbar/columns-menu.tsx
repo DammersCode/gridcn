@@ -102,7 +102,7 @@ export function DataGridColumnsMenu(props: DataGridColumnsMenuProps): ReactNode 
           section.heading === null ? (
             section.columns.map((column) => <ColumnRow key={column.id} column={column} />)
           ) : (
-            <DropdownMenuGroup key={`${section.key}:${section.columns[0]!.id}`}>
+            <DropdownMenuGroup key={`${section.key}:${section.columns[0]?.id ?? ""}`}>
               <DropdownMenuLabel>{section.heading}</DropdownMenuLabel>
               {section.columns.map((column) => (
                 <ColumnRow key={column.id} column={column} />

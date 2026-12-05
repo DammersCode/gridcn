@@ -223,6 +223,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
 
   const custom = column ? resolveCustomFilterOperators(column, column.type ? cellTypes[column.type] : undefined) : undefined;
   if (operatorIsAnyOf(operator, custom)) {
+    // a column with an any-of input carries select options
     const choices = resolveSelectChoices((column?.options as GridCellTypes["select"]["options"] | undefined)?.choices);
     const selected = Array.isArray(value) ? value : [];
     if (column && choices.length === 0) {
@@ -286,6 +287,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
   }
 
   if (valueInput === "choices") {
+    // a column with a choices input carries select options
     const choices = resolveSelectChoices((column?.options as GridCellTypes["select"]["options"] | undefined)?.choices);
     return (
       <Select items={choices} value={textValue || null} onValueChange={(next) => onValueChange(next ?? "")}>

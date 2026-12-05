@@ -4,6 +4,7 @@ import { isFilterGroup } from "@/registry/default/blocks/data-grid/data-grid-sdk
 export const MAX_SET_FILTER_ENTRIES = 1000;
 
 type SetOperator = "isAnyOf" | "isNoneOf";
+type SetFilterSpec = FilterSpec & { operator: SetOperator };
 
 /** `"auto"` writes the shorter of the checked and unchecked lists; the others always write that operator when the column allows it. */
 export type SetFilterOperatorChoice = "auto" | SetOperator;
@@ -31,13 +32,13 @@ export type SetFilterPlanInput = {
 /** The set-filter key of a text: the text itself under `matchCase`, else its lowercase form. */
 export const setFilterKey = (text: string, matchCase = false): string => (matchCase ? text : text.toLowerCase());
 
-const isSetFilterOf = (node: FilterNode, columnId: string): node is FilterSpec =>
+const isSetFilterOf = (node: FilterNode, columnId: string): node is SetFilterSpec =>
   !isFilterGroup(node) && node.columnId === columnId && (node.operator === "isAnyOf" || node.operator === "isNoneOf");
 
-const listOf = (filter: FilterSpec): string[] => (Array.isArray(filter.value) ? (filter.value as string[]) : []);
+const listOf = (filter: FilterSpec): string[] => (Array.isArray(filter.value) ? filter.value : []);
 
 export function checkedKeysFromFilters(filters: readonly FilterNode[], columnId: string, keys: readonly string[], matchCase = false): Set<string> {
-  const entries = filters.filter((f): f is FilterSpec => isSetFilterOf(f, columnId)).map((f) => ({ operator: f.operator, values: new Set(listOf(f).map((v) => setFilterKey(v, matchCase))) }));
+  const entries = filters.filter((f): f is SetFilterSpec => isSetFilterOf(f, columnId)).map((f) => ({ operator: f.operator, values: new Set(listOf(f).map((v) => setFilterKey(v, matchCase))) }));
   const checked = new Set<string>();
   for (const key of keys) {
     if (entries.every((e) => (e.operator === "isAnyOf") === e.values.has(key))) checked.add(key);
@@ -77,14 +78,15 @@ function keepOutsideValues(existing: readonly FilterSpec[], columnId: string, ke
 }
 
 /** Replaces the column's set entries with `entry` at the first one's position (or appends it); `undefined` removes them. */
-function placeSetEntry(filters: readonly FilterNode[], existing: readonly FilterSpec[], entry: FilterSpec | undefined, matchCase: boolean): SetFilterPlan {
-  if (!entry) return existing.length === 0 ? { status: "unchanged" } : { status: "apply", filters: filters.filter((f) => !existing.includes(f as FilterSpec)) };
-  if (existing.length === 1 && existing[0]!.operator === entry.operator && sameList(listOf(existing[0]!), entry.value as string[], matchCase)) return { status: "unchanged" };
+function placeSetEntry(filters: readonly FilterNode[], existing: readonly FilterNode[], entry: FilterSpec | undefined, matchCase: boolean): SetFilterPlan {
+  if (!entry) return existing.length === 0 ? { status: "unchanged" } : { status: "apply", filters: filters.filter((f) => !existing.includes(f)) };
+  const only = existing.length === 1 ? existing[0] : undefined;
+  if (only !== undefined && !isFilterGroup(only) && only.operator === entry.operator && sameList(listOf(only), listOf(entry), matchCase)) return { status: "unchanged" };
 
   const next: FilterNode[] = [];
   let placed = false;
   for (const filter of filters) {
-    if (!existing.includes(filter as FilterSpec)) next.push(filter);
+    if (!existing.includes(filter)) next.push(filter);
     else if (!placed) {
       next.push(entry);
       placed = true;
@@ -102,7 +104,7 @@ function placeSetEntry(filters: readonly FilterNode[], existing: readonly Filter
 export function planSetFilter(input: SetFilterPlanInput): SetFilterPlan {
   const { filters, columnId, keys, checked, allowed, matchCase = false, operator: choice = "auto" } = input;
   const textOf = (key: string) => input.texts?.get(key) ?? key;
-  const existing = filters.filter((f): f is FilterSpec => isSetFilterOf(f, columnId));
+  const existing = filters.filter((f): f is SetFilterSpec => isSetFilterOf(f, columnId));
   const checkedKeys = keys.filter((key) => checked.has(key));
   const uncheckedKeys = keys.filter((key) => !checked.has(key));
 
@@ -112,10 +114,10 @@ export function planSetFilter(input: SetFilterPlanInput): SetFilterPlan {
   let entry: FilterSpec | undefined;
   if (uncheckedKeys.length === 0) {
     entry = keepOutsideValues(existing, columnId, keys.map(textOf), known, matchCase);
-    if (entry && entry.value!.length > MAX_SET_FILTER_ENTRIES) return { status: "blocked", reason: "too-many" };
+    if (entry && listOf(entry).length > MAX_SET_FILTER_ENTRIES) return { status: "blocked", reason: "too-many" };
   } else {
-    const operator = chooseOperator(checkedKeys.length, uncheckedKeys.length, allowed, existing[0]?.operator as SetOperator | undefined, choice);
-    const outside = existing.length === 1 && existing[0]!.operator === operator ? outsideValues(existing, known, matchCase) : [];
+    const operator = chooseOperator(checkedKeys.length, uncheckedKeys.length, allowed, existing[0]?.operator, choice);
+    const outside = existing.length === 1 && existing[0]?.operator === operator ? outsideValues(existing, known, matchCase) : [];
     const value = [...(operator === "isAnyOf" ? checkedKeys : uncheckedKeys).map(textOf), ...outside];
     if (value.length > MAX_SET_FILTER_ENTRIES) return { status: "blocked", reason: "too-many" };
     entry = { columnId, operator, value };
@@ -142,7 +144,7 @@ export type SetValuesTogglePlanInput = {
  */
 export function planSetValuesToggles(input: SetValuesTogglePlanInput): SetFilterPlan | undefined {
   const { filters, columnId, known, toggles, matchCase = false } = input;
-  const existing = filters.filter((f): f is FilterSpec => isSetFilterOf(f, columnId));
+  const existing = filters.filter((f): f is SetFilterSpec => isSetFilterOf(f, columnId));
   if (existing.length < 2) return undefined;
   const rows = existing.map((spec) => ({ spec, list: new Map(listOf(spec).map((v) => [setFilterKey(v, matchCase), v])) }));
   const firstNone = rows.find((row) => row.spec.operator === "isNoneOf");
@@ -169,7 +171,7 @@ export function planSetValuesToggles(input: SetValuesTogglePlanInput): SetFilter
   const kept = next.filter((row) => row.spec.operator === "isAnyOf" || row.values.length > 0);
   if (kept.some((row) => row.values.length === 0) || checkedKeysFromFilters(kept.map((row) => row.spec), columnId, [...known.keys()], matchCase).size === 0) return { status: "blocked", reason: "none-checked" };
   if (next.every((row) => sameList(row.values, listOf(row.before), matchCase))) return { status: "unchanged" };
-  const nextOf = new Map(next.map((row) => [row.before as FilterNode, row]));
+  const nextOf = new Map<FilterNode, (typeof next)[number]>(next.map((row) => [row.before, row]));
   return {
     status: "apply",
     filters: filters.flatMap((f) => {
@@ -198,12 +200,12 @@ export type ServerSetFilterPlanInput = {
  */
 export function planServerSetFilter(input: ServerSetFilterPlanInput): SetFilterPlan {
   const { filters, columnId, known, checked, allowed, matchCase = false, operator: choice = "auto" } = input;
-  const existing = filters.filter((f): f is FilterSpec => isSetFilterOf(f, columnId));
-  const keepsNone = existing.length === 1 && existing[0]!.operator === "isNoneOf";
+  const existing = filters.filter((f): f is SetFilterSpec => isSetFilterOf(f, columnId));
+  const keepsNone = existing.length === 1 && existing[0]?.operator === "isNoneOf";
   const wanted: SetOperator = choice === "auto" ? (keepsNone ? "isNoneOf" : "isAnyOf") : choice;
   const operator: SetOperator = allowed.includes("isNoneOf") && (wanted === "isNoneOf" || !allowed.includes("isAnyOf")) ? "isNoneOf" : "isAnyOf";
   const picked = [...known].filter(([key]) => checked.has(key) === (operator === "isAnyOf")).map(([, text]) => text);
-  const outside = existing.length === 1 && existing[0]!.operator === operator ? outsideValues(existing, new Set(known.keys()), matchCase) : [];
+  const outside = existing.length === 1 && existing[0]?.operator === operator ? outsideValues(existing, new Set(known.keys()), matchCase) : [];
   const value = [...picked, ...outside];
   if (value.length > MAX_SET_FILTER_ENTRIES) return { status: "blocked", reason: "too-many" };
   if (operator === "isAnyOf" && value.length === 0) return { status: "blocked", reason: "none-checked" };
