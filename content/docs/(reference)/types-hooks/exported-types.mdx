@@ -19,6 +19,9 @@ The `data-grid` module exports these types next to the components and hooks. Imp
 | `ViewIndex` | A branded `number` | A row position in the current view. `viewIndex(index)` and `viewIndexes(list)` mark a number as a view row position. The `At` actions also take plain numbers. A number passed to an id action warns in development and does nothing. |
 | `CellErrorTarget` | `{ rowId, columnId }` | A cell that `clearCellErrors` names. |
 | `CellErrorEntry` | `CellErrorTarget & { message }` | A cell and its error message for `setCellErrors`. |
+| `AccessorKeyOf<TData>` | `keyof TData & string` | The keys an `accessorKey` takes. It is `string` when the row type is `unknown`. |
+| `ColRange` | `readonly [start, end]` | A half-open range of view column indexes. `selectedColRanges` lists them for one row. |
+| `CompactSelectionSlice` | `readonly [start, end]` | A half-open range of indexes that a `CompactSelection` holds. |
 
 [DataGrid ref handle](/docs/components-props/data-grid-ref#imperative-handle) lists the handle members that take a `CellRef`, such as `scrollTo`. This sample keeps a `CellRef` across a sort and deletes the top two view rows through `viewIndexes`:
 
@@ -46,6 +49,9 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `SelectionState` | `{ anchor, range, rangeStack, rowIds, columnIds }` | The selection in stable terms. It is the payload of `onSelectionChange`. The active cell is not part of it. The `selection` and `defaultSelection` props, `getSelection`, and `setSelection` use it too. |
 | `GridSelection` | `{ current, rows, columns }` | The selection in view index. `current` holds `cell`, `range`, and `rangeStack`. |
 | `SelectLineActionOptions` | `{ additive?, extendFromLast?, from? }` | The options of `selectRowAt` and `selectColumnAt`. `additive` toggles the line and keeps the rest. `extendFromLast` selects from the last line. `from` names that line. |
+| `SelectLineOptions` | `{ additive?, extendFromLast?, from? }` | The options that `selectLine` reads, with the same fields as `SelectLineActionOptions`. |
+| `ExtendDirection` | `"up" \| "down" \| "left" \| "right"` | The direction that `extendSelection` grows the range in. |
+| `SelectAllMatchingResult` | `{ ok: true } \| { ok: false, reason }` | What `selectAllMatching` returns. `reason` says why it checked no rows. |
 
 [Selection and cell events](/docs/events-state/selection-cell-events) lists the callbacks.
 
@@ -57,6 +63,8 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `RowPatch` | `{ rowId, changes }` | One whole-row update for `actions.updateRows`. `changes` maps column ids to new values. |
 | `CellPatch` | `{ rowId, columnId, value }` | One cell write for `actions.updateCells`, addressed by row id and column id. The grid skips an unknown id. |
 | `DataChange<TData>` | `{ ops, source, label?, reverts?, serverRowIds? }` | One batch of operations with its origin. |
+| `DeleteRowsOptions` | `{ source? }` | The options of `deleteRows`. `"stream"` marks a push from the server, so the delete gate does not run. |
+| `StandardSchemaV1Props`, `StandardSchemaV1Result`, `StandardSchemaV1SuccessResult`, `StandardSchemaV1FailureResult`, `StandardSchemaV1Issue`, `StandardSchemaV1PathSegment`, `StandardSchemaV1Types` | The Standard Schema v1 parts | The members of `StandardSchemaV1`, as the `@standard-schema/spec` package names them. |
 
 [Operation engine contract](/docs/contracts/operation-engine-contract) covers `applyChange` and `invertChange`. [Data change events](/docs/events-state/data-change-events) covers `source`.
 
@@ -121,41 +129,13 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `DataGridReadState` | The state that `store.getState()` returns | The argument of `exportGrid` and `printGrid`. |
 | `DataGridTreeFeature` | The type of `treeData` | The value of the `tree` prop. |
 | `DataGridDetailFeature` | The type of `detailRows` | The value of the `detail` prop. |
+| `DataGridFeatureProps<TData>`, `DataGridKeyProps<TData>`, `DataGridScrollProps` | Prop groups | The feature, key, and scroll props that `DataGridProviderProps` and `DataGridRootProps` take. |
+| `GroupLabelRenderer` | `(ctx) => ReactNode` | The `renderGroupLabel` prop: it renders the label of a group row. |
+| `RejectExcessColumnKeys` | A tuple type | The check of `defineColumns` that rejects a column field that no column type knows. |
 
 [DataGrid ref handle](/docs/components-props/data-grid-ref#imperative-handle) lists the members of the handle.
 
-## Plugins [#plugins]
-
-| Type | Shape | Meaning |
-| --- | --- | --- |
-| `DataGridPlugin<TData>` | `{ name, Overlay?, rowBands?, onDataChange?, commands?, keymap?, Mount? }` | One entry of the `plugins` prop. |
-| `PluginRowBands` | `{ top?, bottom?, render }` | The rows a plugin adds above and below the data. |
-| `RowBandRenderCtx` | The layout of one band | The argument of `render`. |
-| `DataGridPluginCtx<TData>` | `{ api }` | The context of the `onDataChange` observer. |
-| `OverlayPluginCtx` | The window and pin helpers | The props of an `Overlay` component. |
-| `OverlayRectProps` | `{ ctx, rect, className?, style? }` | The props of `OverlayRect`, which paints one `GridRect` of an `Overlay`. `data-grid-sdk` exports both. |
-| `PinTrackData` | `{ pins, trackLefts, trackRights, renderedUnpinnedRange }` | The pin and track data per column that an overlay segment needs to sit over a pinned cell. |
-| `RectSegment` | `{ rect, pin?, pinStyle? }` | One pin zone of a `GridRect`, with the style of a pinned zone. The unpinned middle segment has no `pin`. |
-| `LiveAnnouncementKind` | `"rowMove"`, `"results"`, `"groupExpanded"`, and 14 more | The `kind` of a live region announcement. `data-grid-sdk` exports it. [Live region messages](/docs/accessibility/live-region-messages#read-message) lists every kind. |
-| `RowTrack` | `{ gridRowStart, gridRowEnd, marginBlockEnd? }` | The grid-row placement of one overlay piece that `rowTracks` returns. `marginBlockEnd` is the px of an open detail row that the piece leaves out at its end. |
-
-[Plugin API](/docs/plugins/plugin-contract) covers the members.
-
-## Events [#events]
-
-| Type | Shape | Meaning |
-| --- | --- | --- |
-| `GridEditEndEvent` | `ViewCellRef & { result }` | The argument of `onEditEnd`. `result` is `"commit"`, `"cancel"`, or `"rejected"`. |
-| `GridBulkValidationError` | `{ rowId, columnId, viewRowIndex, value, message }` | One cell that a bulk write refused. |
-| `GridErrorEvent` | `{ code, message, error, rowIds?, columnId?, retry? }` | The argument of `onError`: one failed load, save, or add-on request. See [Operational errors](/docs/events-state/event-shapes#operational-errors). |
-| `GridErrorCode` | A string union that stays open | The `code` of a `GridErrorEvent`, such as `"load-failed"` or `"save-refused"`. A plugin can send a code of its own. |
-| `GridValidationErrorEvent` | `{ source, rejected }` | The argument of `onValidationError`. `source` is `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. |
-| `DetailRenderCtx<TData>` | `{ row, rowId, viewRowIndex, dataRowIndex, close }` | The argument of `renderDetail`. |
-| `RowHeightCtx` | `{ rowHeight }` | The last argument of `getRowHeight` and `detailHeight`. |
-| `ClipboardProcessCtx<TData>` | `{ row, column }` | The row and the column that `processCellForClipboard` and `processCellFromClipboard` share. |
-| `UseDataGridClipboardOptions` | `{ sanitizeFormulas? }` | The options of `useDataGridClipboard`. `sanitizeFormulas` prefixes formula-like cells with `'` in the copied text. |
-
-[Edit and validation events](/docs/events-state/edit-validation-events) lists the moment each one fires.
+See [Plugin and event types](/docs/types-hooks/plugin-event-types) for the plugin, event, detail, and clipboard types.
 
 ## Related
 

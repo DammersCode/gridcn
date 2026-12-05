@@ -9,6 +9,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Exported the named types that a public signature reaches from the barrel of its block, so you can import each one by name. This adds the address, selection, data change, plugin menu, Standard Schema, prop group, and column key types listed on the exported types page.
+- Renamed three types that were not exported before, so they are not a break for code that imports from a barrel: `Method` is now `BivariantMethod`, `CallArgs` is now `GridQueryCallArgs`, and `Slice` is now `CompactSelectionSlice`. The new names say what each type is.
 - Changed `ColumnDefOf` to take an optional value type, `ColumnDefOf<TData, TValue>`. The `column` field of the cell render, cell class name, editor, and key-down contexts uses it, with the same shape as before.
 - Added typed helpers to `data-grid-sdk-shared` for add-on code. `at` reads an index like `Array.prototype.at` and throws when it is out of range. `getOrThrow` reads a map key and throws when the key is missing. `invariant` throws when a condition is false and narrows it after the call. `fieldOf` reads a property that the object type does not declare. `isRecord` is true for a non-null object that is not an array. `isDefined` is true for a value that is not `null` or `undefined`. `allSync` is true when no item in a list is a thenable.
 - Added `getOrThrow` and `isRecord` to `data-grid-server-query-sdk`, with the semantics of the `data-grid-sdk-shared` helpers, for adapter code that cannot import the client grid.
