@@ -1,5 +1,6 @@
 import { toSafeText } from "../cell-types/safe-text";
 import { parentIdOf } from "./feature-slots";
+import { at as itemAt } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -68,13 +69,13 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     while (node !== -1 && state[node] === 0) {
       state[node] = 1;
       walk.push(node);
-      node = parentIndex[node]!;
+      node = itemAt(parentIndex, node);
     }
     if (node !== -1 && state[node] === 1) {
       if (misuseAt < 0) misuseAt = node;
       let member = node;
       do {
-        const next = parentIndex[member]!;
+        const next = itemAt(parentIndex, member);
         parentIndex[member] = -1;
         member = next;
       } while (member !== node);
@@ -87,17 +88,17 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
   const childStart = new Int32Array(n + 1);
   let rootCount = 0;
   for (let i = 0; i < n; i++) {
-    const parent = parentIndex[i]!;
+    const parent = itemAt(parentIndex, i);
     if (parent === -1) rootCount++;
     else childStart[parent + 1]!++;
   }
-  for (let i = 0; i < n; i++) childStart[i + 1]! += childStart[i]!;
+  for (let i = 0; i < n; i++) childStart[i + 1]! += itemAt(childStart, i);
   const childList = new Int32Array(n - rootCount);
   const roots = new Int32Array(rootCount);
   const fill = childStart.slice(0, n);
   let rootAt = 0;
   for (let i = 0; i < n; i++) {
-    const parent = parentIndex[i]!;
+    const parent = itemAt(parentIndex, i);
     if (parent === -1) roots[rootAt++] = i;
     else childList[fill[parent]!++] = i;
   }
@@ -108,9 +109,9 @@ export function buildTreeIndex<TData>(rows: readonly (TData | undefined)[], opti
     let node = i;
     while (node !== -1 && depth[node] === -1) {
       pending.push(node);
-      node = parentIndex[node]!;
+      node = itemAt(parentIndex, node);
     }
-    let level = node === -1 ? 0 : depth[node]! + 1;
+    let level = node === -1 ? 0 : itemAt(depth, node) + 1;
     for (let member = pending.pop(); member !== undefined; member = pending.pop()) depth[member] = level++;
   }
 

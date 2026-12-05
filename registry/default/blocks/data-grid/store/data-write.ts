@@ -57,6 +57,7 @@ import { dataIndexAt, viewEntryAt } from "./view-rows";
 import { createRowInserts } from "./row-inserts";
 import { followActiveRow, viewReordersRows } from "./follow-active-row";
 import type { CarryRowsInput } from "./view-follow";
+import { at as itemAt } from "../lib/typed";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
@@ -400,7 +401,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const rowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId);
     const dataRows = new Set<number>();
     for (const { patchIndex } of rejected) {
-      const dataRowIndex = rowIndex.get(patches[patchIndex]!.rowId);
+      const dataRowIndex = rowIndex.get(itemAt(patches, patchIndex).rowId);
       if (dataRowIndex !== undefined) dataRows.add(dataRowIndex);
     }
     const viewRowOf = new Map<number, number>();
@@ -415,7 +416,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const event: GridValidationErrorEvent = {
       source: batchSource === "replace" || batchSource === "edit" ? batchSource : "stream",
       rejected: rejected.map(({ patchIndex, message }) => {
-        const { rowId, columnId, value } = patches[patchIndex]!;
+        const { rowId, columnId, value } = itemAt(patches, patchIndex);
         const dataRowIndex = rowIndex.get(rowId);
         const viewRowIndex = dataRowIndex === undefined ? undefined : viewRowOf.get(dataRowIndex);
         return { rowId, columnId, viewRowIndex: viewRowIndex ?? -1, value, message };
@@ -668,8 +669,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const { markers } = s.labels;
     const total = movableRowCount(s);
     return plan.sources.length === 1
-      ? markers.reorderAnnouncement(plan.sources[0]! + 1, plan.targets[0]! + 1, total)
-      : markers.reorderRowsAnnouncement(plan.sources.length, plan.targets[0]! + 1, total);
+      ? markers.reorderAnnouncement(itemAt(plan.sources, 0) + 1, itemAt(plan.targets, 0) + 1, total)
+      : markers.reorderRowsAnnouncement(plan.sources.length, itemAt(plan.targets, 0) + 1, total);
   };
 
   /** The rows a move plans over: the shown page on a paged grid, else every data row. */
@@ -701,16 +702,16 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       }
     }
     const nextData = new Array<unknown>(data.length);
-    for (let i = 0; i < data.length; i++) nextData[newIndexOf[i]!] = data[i];
+    for (let i = 0; i < data.length; i++) nextData[itemAt(newIndexOf, i)] = data[i];
     const neighborId = (index: number): string | undefined => (nextData[index] === undefined ? undefined : getRowId(nextData[index], index));
     const ops = plan.sources.map<DataOp<unknown>>((from, i) => {
-      const to = plan.targets[i]!;
+      const to = itemAt(plan.targets, i);
       const beforeRowId = neighborId(to + 1);
       const afterRowId = neighborId(to - 1);
       return {
         type: "move",
-        rowId: getRowId(data[from]!, from),
-        row: data[from]!,
+        rowId: getRowId(itemAt(data, from), from),
+        row: itemAt(data, from),
         from,
         to,
         ...(beforeRowId !== undefined && { beforeRowId }),
@@ -781,7 +782,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         const verdict = accepted.length === 0 ? null : updateCellsCore(accepted, { ...options, skipValidation: true }, warnings);
         emitStreamRejections(patches, rejected, options?.source);
         if (!verdict) return { applied: 0, skipped: invalid, pending: false };
-        const remapped = verdict.skipped.map((skip) => ({ ...skip, patchIndex: acceptedIndexes[skip.patchIndex]! }));
+        const remapped = verdict.skipped.map((skip) => ({ ...skip, patchIndex: itemAt(acceptedIndexes, skip.patchIndex) }));
         return { ...verdict, skipped: [...invalid, ...remapped].sort((a, b) => a.patchIndex - b.patchIndex) };
       };
       if (validated instanceof Promise) {
@@ -1215,7 +1216,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         const ops: DataOp<unknown>[] = [];
         const seen = new Set<string>();
         for (let i = 0; i < Math.min(rowIds.length, MAX_STREAM_PATCHES); i++) {
-          const rowId = rowIds[i]!;
+          const rowId = itemAt(rowIds, i);
           const index = dataRowIndexByRowId.get(rowId);
           const row = index === undefined ? undefined : s.data[index];
           if (index === undefined || row === undefined || seen.has(rowId)) continue;

@@ -3,6 +3,7 @@ import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from ".
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type FilterMatcherOptions, type ScopedFilterMatcherOptions } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -118,7 +119,7 @@ export function makeFilterNodeTest(accessor: CellAccessor, node: FilterNode): (r
   if (!isFilterGroup(node)) return makeFilterTest(accessor, node);
   const tests = groupChildren(node).map((child) => makeFilterNodeTest(accessor, child));
   if (tests.length === 0) return () => true;
-  const match = tests.length === 1 ? tests[0]! : node.join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
+  const match = tests.length === 1 ? at(tests, 0) : node.join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
   return node.not === true ? (row) => !match(row) : match;
 }
 
@@ -246,8 +247,8 @@ export function sortRows(indices: readonly number[], rowCount: number, accessor:
 
     // Empty sorts last in both directions; only the non-empty order flips.
     return (a: number, b: number) => {
-      const textA = keys[a]!;
-      const textB = keys[b]!;
+      const textA = at(keys, a);
+      const textB = at(keys, b);
       if (textA === "") return textB === "" ? 0 : 1;
       if (textB === "") return -1;
       return dir * collator.compare(textA, textB);

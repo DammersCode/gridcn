@@ -84,44 +84,51 @@ export function variableGeometry(
   const openAbove = detailOf ? new Uint32Array(count + 1) : null;
   const before = reuse && partsOf.get(reuse.prev);
   const reused = before && reuse.prev.count === count && (before.details !== null) === (detailOf !== undefined) ? before : null;
-  const from = reused ? reuse!.from : 0;
-  const to = reused ? reuse!.to : count - 1;
-  if (reused) {
-    prefix.set(reused.prefix.subarray(0, from + 1));
-    details?.set(reused.details!.subarray(0, from));
-    openAbove?.set(reused.openAbove!.subarray(0, from + 1));
+  const kept = reused && reuse ? { parts: reused, from: reuse.from, to: reuse.to } : null;
+  const from = kept ? kept.from : 0;
+  const to = kept ? kept.to : count - 1;
+  if (kept) {
+    prefix.set(kept.parts.prefix.subarray(0, from + 1));
+    if (details && kept.parts.details) details.set(kept.parts.details.subarray(0, from));
+    if (openAbove && kept.parts.openAbove) openAbove.set(kept.parts.openAbove.subarray(0, from + 1));
   }
+  // Typed-array reads below stay in range by construction; `?? 0` only answers noUncheckedIndexedAccess.
+  let top = prefix[from] ?? 0;
+  let open = openAbove?.[from] ?? 0;
   for (let i = from; i <= to; i++) {
     const raw: unknown = heightOf(i);
     let height = fallback;
     if (typeof raw === "number" && Number.isFinite(raw) && raw >= 1) height = sanitize(raw);
-    if (details) {
-      const detail = detailOf!(i);
+    if (detailOf && details && openAbove) {
+      const detail = detailOf(i);
       const px = detail > 0 ? Math.min(MAX_ROW_HEIGHT_PX, Math.round(detail)) : 0;
       details[i] = px;
       height += px;
-      openAbove![i + 1] = openAbove![i]! + (px > 0 ? 1 : 0);
+      if (px > 0) open++;
+      openAbove[i + 1] = open;
     }
-    prefix[i + 1] = prefix[i]! + height;
+    top += height;
+    prefix[i + 1] = top;
   }
-  if (reused && to < count - 1) {
-    const shift = prefix[to + 1]! - reused.prefix[to + 1]!;
-    details?.set(reused.details!.subarray(to + 1), to + 1);
-    for (let i = to + 2; i <= count; i++) prefix[i] = reused.prefix[i]! + shift;
-    if (openAbove) {
-      const openShift = openAbove[to + 1]! - reused.openAbove![to + 1]!;
-      for (let i = to + 2; i <= count; i++) openAbove[i] = reused.openAbove![i]! + openShift;
+  if (kept && to < count - 1) {
+    const before = kept.parts;
+    const shift = (prefix[to + 1] ?? 0) - (before.prefix[to + 1] ?? 0);
+    if (details && before.details) details.set(before.details.subarray(to + 1), to + 1);
+    for (let i = to + 2; i <= count; i++) prefix[i] = (before.prefix[i] ?? 0) + shift;
+    if (openAbove && before.openAbove) {
+      const openShift = (openAbove[to + 1] ?? 0) - (before.openAbove[to + 1] ?? 0);
+      for (let i = to + 2; i <= count; i++) openAbove[i] = (before.openAbove[i] ?? 0) + openShift;
     }
   }
-  const total = prefix[count]!;
+  const total = prefix[count] ?? 0;
   const geometry: RowGeometry = {
     count,
     total,
     uniform: null,
-    offsetOf: (viewRow) => (viewRow > 0 ? (viewRow < count ? prefix[viewRow]! : total) : 0),
-    heightOf: (viewRow) => (viewRow >= 0 && viewRow < count ? prefix[viewRow + 1]! - prefix[viewRow]! : fallback),
-    detailOf: details ? (viewRow) => (viewRow >= 0 && viewRow < count ? details[viewRow]! : 0) : () => 0,
-    ariaIndexOf: openAbove ? (viewRow) => viewRow + 1 + openAbove[Math.max(0, Math.min(count, viewRow))]! : (viewRow) => viewRow + 1,
+    offsetOf: (viewRow) => (viewRow > 0 ? (viewRow < count ? (prefix[viewRow] ?? 0) : total) : 0),
+    heightOf: (viewRow) => (viewRow >= 0 && viewRow < count ? (prefix[viewRow + 1] ?? 0) - (prefix[viewRow] ?? 0) : fallback),
+    detailOf: details ? (viewRow) => (viewRow >= 0 && viewRow < count ? (details[viewRow] ?? 0) : 0) : () => 0,
+    ariaIndexOf: openAbove ? (viewRow) => viewRow + 1 + (openAbove[Math.max(0, Math.min(count, viewRow))] ?? 0) : (viewRow) => viewRow + 1,
     indexAt: (y) => {
       if (count === 0 || !(y > 0)) return 0;
       if (y >= total) return count - 1;
@@ -130,7 +137,7 @@ export function variableGeometry(
       let hi = count - 1;
       while (lo < hi) {
         const mid = (lo + hi + 1) >>> 1;
-        if (prefix[mid]! <= y) lo = mid;
+        if ((prefix[mid] ?? 0) <= y) lo = mid;
         else hi = mid - 1;
       }
       return lo;

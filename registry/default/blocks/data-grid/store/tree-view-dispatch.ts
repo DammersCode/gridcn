@@ -10,6 +10,7 @@ import { treeViewShape } from "./tree-shape";
 import type { DataGridStoreState } from "./types";
 import { clientSearchNarrows } from "./view-filters";
 import { registerViewShape } from "./view-shape";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -100,7 +101,7 @@ export function treeChildCount(full: readonly number[], rowId: string): number |
   const build = buildsByView.get(full);
   if (!build) return null;
   const dataIndex = build.idToIndex.get(rowId);
-  return dataIndex === undefined ? 0 : build.siblings.start[dataIndex + 1]! - build.siblings.start[dataIndex]!;
+  return dataIndex === undefined ? 0 : at(build.siblings.start, dataIndex + 1) - at(build.siblings.start, dataIndex);
 }
 
 /** Every row the tree view `full` keeps, in view order with each parent open; `null` when `full` is no tree view. */
@@ -131,7 +132,7 @@ export function treeRowOf(full: readonly number[], rowId: string): { level: numb
   const dataIndex = build.idToIndex.get(rowId);
   if (dataIndex === undefined) return null;
   let level = 1;
-  for (let parent = build.parentIndex[dataIndex]!; parent !== -1; parent = build.parentIndex[parent]!) level++;
+  for (let parent = at(build.parentIndex, dataIndex); parent !== -1; parent = at(build.parentIndex, parent)) level++;
   return { level, dataIndex };
 }
 
@@ -141,6 +142,6 @@ export function treeAncestorIds(full: readonly number[], rowId: string): string[
   const dataIndex = build?.idToIndex.get(rowId);
   if (!build || dataIndex === undefined) return null;
   const ids: string[] = [];
-  for (let parent = build.parentIndex[dataIndex]!; parent !== -1; parent = build.parentIndex[parent]!) ids.push(build.rowId(parent));
+  for (let parent = at(build.parentIndex, dataIndex); parent !== -1; parent = at(build.parentIndex, parent)) ids.push(build.rowId(parent));
   return ids;
 }
