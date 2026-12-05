@@ -11,7 +11,6 @@ import {
   putDraft,
   type AckOutcome,
   type Conflict,
-  type Draft,
   type DraftInput,
   type Emit,
 } from "./comment-state";
