@@ -12,6 +12,7 @@ import { serializeRow, serializeValue, significantDigits } from "./serialize-row
 import { toSafeText } from "./safe-text";
 import { type SaveAnswer, type ValidatedChange, type WriteCounts, saveAnswer, scopeWrites, validateChange } from "./validate-change";
 import { type ParsedImportRows, readImportRows } from "./parse-import-rows";
+import { isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -208,15 +209,17 @@ export type CreateGridQueryOptions<TContext, TWhere, TOrder> = {
   paging?: Paging | undefined;
 };
 
+function cloneValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cloneValue);
+  if (!isRecord(value) || isColumn(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) out[key] = cloneValue(item);
+  return out;
+}
+
 function clone<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(clone) as T;
-  if (typeof value === "object" && value !== null) {
-    if (isColumn(value)) return value;
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value)) out[key] = clone((value as Record<string, unknown>)[key]);
-    return out as T;
-  }
-  return value;
+  // a structural deep copy has the shape of its input
+  return cloneValue(value) as T;
 }
 
 function isColumn(value: object): boolean {
@@ -224,9 +227,9 @@ function isColumn(value: object): boolean {
 }
 
 function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+  if (isRecord(value) && !Object.isFrozen(value)) {
     Object.freeze(value);
-    for (const key of Object.keys(value)) deepFreeze((value as Record<string, unknown>)[key]);
+    for (const item of Object.values(value)) deepFreeze(item);
   }
   return value;
 }
@@ -252,9 +255,10 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   const map = mapOf(columns);
   const { capabilities } = executor;
   // A partial executor that only serves `validateChange` carries no capabilities.
-  const maxBoundIds = (capabilities as AdapterCapabilities | undefined)?.maxBoundIds;
+  const declared: AdapterCapabilities | undefined = capabilities;
+  const maxBoundIds = declared?.maxBoundIds;
   if (maxBoundIds !== undefined && !(Number.isSafeInteger(maxBoundIds) && maxBoundIds > 0)) throw new Error("createGridQuery: `capabilities.maxBoundIds` must be a positive integer");
-  if ((capabilities as AdapterCapabilities | undefined)?.pivot && !executor.selectPivotKeys) throw new Error("createGridQuery: `capabilities.pivot` needs the executor's `selectPivotKeys`");
+  if (declared?.pivot && !executor.selectPivotKeys) throw new Error("createGridQuery: `capabilities.pivot` needs the executor's `selectPivotKeys`");
   assertLimits(limits);
   const cursorPaging = options.paging === "cursor";
   if (cursorPaging) assertCursorColumns(columns, resolveLimits(limits));
@@ -269,12 +273,12 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   const resolvedLimits = resolveLimits(limits);
   const groupKeyCap = Math.min(resolvedLimits.maxGroupKeyLength, 1024);
 
-  const scoped = (callOptions: { context?: unknown } | undefined): Predicate | undefined => {
+  const scoped = (callOptions: { context?: TContext | undefined } | undefined): Predicate | undefined => {
     if (!rowScope) return undefined;
     if (callOptions?.context === undefined) throw new Error("rowScope: the call has no `context`; pass `{ context }` to every call of a query that sets rowScope");
-    return rowScopePredicate(columns, rowScope(callOptions.context as TContext), resolveLimits(limits).maxNumberLength);
+    return rowScopePredicate(columns, rowScope(callOptions.context), resolveLimits(limits).maxNumberLength);
   };
-  const withScope = <P extends { where: Predicate }>(plan: P, callOptions: { context?: unknown } | undefined): P => {
+  const withScope = <P extends { where: Predicate }>(plan: P, callOptions: { context?: TContext | undefined } | undefined): P => {
     const scope = scoped(callOptions);
     return scope ? { ...plan, where: combine("and", [plan.where, scope]) } : plan;
   };
@@ -282,9 +286,9 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     internal.set(plan, deepFreeze(clone(plan)));
     return plan;
   };
-  const parse = (input: unknown, callOptions?: { context?: unknown }): RowsPlan =>
+  const parse = (input: unknown, callOptions?: { context?: TContext | undefined }): RowsPlan =>
     register(deepFreeze(withScope(parseQuery(input, { columns, request: "rows", rowCount, limits, timeZone, capabilities }), callOptions)));
-  const parseSelected = (input: unknown, callOptions: { context?: unknown } | undefined) => {
+  const parseSelected = (input: unknown, callOptions: { context?: TContext | undefined } | undefined) => {
     const parsed = parseSelection(input, { columns, limits, timeZone, capabilities });
     return { include: parsed.include, plan: deepFreeze(withScope(parsed.plan, callOptions)) };
   };
@@ -299,7 +303,8 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   const withPivotKeys = async (plan: GroupsPlan, pivot: NonNullable<GroupsPlan["pivot"]>, signal: AbortSignal | undefined): Promise<GroupsPlan> => {
     const kept = Math.floor(resolvedLimits.maxPivotColumns / plan.aggregates.length);
     const keysPlan: GroupsPlan = { ...plan, level: pivot.column, nextLevel: undefined, direction: pivot.direction, rowRange: { start: 0, end: kept }, countRows: false, pivot: undefined };
-    const found = (await executor.selectPivotKeys!(keysPlan, { limit: kept, signal })).slice(0, kept);
+    if (!executor.selectPivotKeys) throw new QueryError("unsupported", ["spec"], NO_CAPABILITY);
+    const found = (await executor.selectPivotKeys(keysPlan, { limit: kept, signal })).slice(0, kept);
     // A stored key without an exact test drops, and the omitted count includes it.
     const keys = found.flatMap((entry) => {
       const key = groupKeyValue(entry.key, pivot.column);
@@ -307,7 +312,8 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
       const test = pivotKeyTest(pivot.column, key, resolvedLimits);
       return test === null ? [] : [{ key, test }];
     });
-    const total = found.length === 0 ? 0 : (countOf(found[0]!.total) ?? 0);
+    const [first] = found;
+    const total = first === undefined ? 0 : (countOf(first.total) ?? 0);
     return { ...plan, pivot: { ...pivot, keys, omitted: Math.max(0, total - keys.length) * plan.aggregates.length } };
   };
 
@@ -315,12 +321,14 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     const cells = entry.pivotCells;
     const expected = keyCount * plan.aggregates.length;
     if (!Array.isArray(cells) || cells.length !== expected) throw new Error(`gridcn query layer: the executor answered ${Array.isArray(cells) ? cells.length : "no"} pivot cells for ${expected} generated columns`);
-    return cells.map((raw: unknown, index) => {
-      const { column, reducer } = plan.aggregates[index % plan.aggregates.length]!;
-      const value = aggregateValue(raw, column, reducer);
-      if (typeof value === "number") return value;
-      return column.kind === "number" && typeof value === "string" ? Number(value) : null;
-    });
+    const out: (number | null)[] = [];
+    for (let start = 0; start < cells.length; start += plan.aggregates.length) {
+      for (const [offset, { column, reducer }] of plan.aggregates.entries()) {
+        const value = aggregateValue(cells[start + offset], column, reducer);
+        out.push(typeof value === "number" ? value : column.kind === "number" && typeof value === "string" ? Number(value) : null);
+      }
+    }
+    return out;
   };
 
   const fetchGroups = async (plan: GroupsPlan, signal: AbortSignal | undefined): Promise<GroupsAnswer> => {
@@ -363,7 +371,10 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     return answer;
   };
 
-  const fetchRows = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<RowsAnswer<TRow> | GroupsAnswer> => {
+  // TRow is the row shape the caller declares for the projected columns
+  const toRow = (row: Record<string, unknown>, projection: readonly PlanColumn[]): TRow => serializeRow(row, projection) as TRow;
+
+  const fetchRows = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<RowsAnswer<TRow> | GroupsAnswer> => {
     const planned = deepFreeze(withScope(parseQuery(input, { columns, request: "page", rowCount, limits, timeZone, capabilities }), callOptions));
     if (planned.kind === "groups") return fetchGroups(planned, callOptions?.signal);
     const plan = planned;
@@ -373,23 +384,25 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
       executor.selectRows(plan, { offset: plan.rowRange.start, limit: plan.runCount ? size : size + 1, signal: callOptions?.signal }),
       plan.runCount ? executor.countRows(plan, callOptions?.signal) : Promise.resolve(undefined),
     ]);
-    const page = rows.slice(0, size).map((row) => serializeRow(row, plan.projection) as TRow);
+    const page = rows.slice(0, size).map((row) => toRow(row, plan.projection));
     if (plan.runCount) return { rows: page, totalRowCount: countOf(count) };
     return { rows: page, hasMore: rows.length > size };
   };
 
-  const fetchCursorPage = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<RowsAnswer<TRow, string>> => {
+  const fetchCursorPage = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<RowsAnswer<TRow, string>> => {
     const parsed = parseQuery(input, { columns, request: "rows", limits, timeZone, paging: "cursor", capabilities });
     const resolved = resolveLimits(limits);
     const terms = parsed.orderBy;
-    const timeTerms = terms.filter(({ column }) => keyTextAlias.has(column));
-    if (timeTerms.length > 0 && capabilities.exactInstantKeys === false) throw new QueryError("unsupported", ["spec", "sorts"]);
+    const keyText = terms.flatMap(({ column }) => {
+      const as = keyTextAlias.get(column);
+      return as === undefined ? [] : [{ column, as }];
+    });
+    if (keyText.length > 0 && capabilities.exactInstantKeys === false) throw new QueryError("unsupported", ["spec", "sorts"]);
     if ((cursorBytes(terms.map((term) => term.column), resolved) ?? Infinity) > resolved.maxCursorBytes) throw new QueryError("limit-exceeded", ["spec", "sorts"]);
     const ctx = { terms, hash: planHash(parsed), limits: resolved, nonNull };
-    const sent = Object.hasOwn(input as object, "cursor") ? (input as Record<string, unknown>)["cursor"] : undefined;
+    const sent = isRecord(input) && Object.hasOwn(input, "cursor") ? input["cursor"] : undefined;
     const keys = sent === undefined || sent === null ? null : decodeCursor(sent, ctx);
     const scoped = withScope(parsed, callOptions);
-    const keyText = timeTerms.map(({ column }) => ({ column, as: keyTextAlias.get(column)! }));
     const plan: RowsPlan = deepFreeze({
       ...scoped,
       where: keys ? combine("and", [scoped.where, resumePredicate(terms, keys, nonNull)]) : scoped.where,
@@ -401,10 +414,10 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     const hasMore = rows.length > size;
     const last = hasMore && size > 0 ? rows[size - 1] : undefined;
     const nextCursor = last ? cursorAfter(last, keyTextAlias, ctx) : null;
-    return { rows: rows.slice(0, size).map((row) => serializeRow(row, plan.projection) as TRow), hasMore, nextCursor };
+    return { rows: rows.slice(0, size).map((row) => toRow(row, plan.projection)), hasMore, nextCursor };
   };
 
-  const filterValues = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<ValuesAnswer> => {
+  const filterValues = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<ValuesAnswer> => {
     const plan = withScope(parseQuery(input, { columns, request: "values", limits, timeZone, capabilities }), callOptions);
     alive(callOptions?.signal);
     if (plan.column.time && !executor.capabilities.localDayGrouping && (timeZone ?? "UTC") !== "UTC") throw new QueryError("unsupported", ["columnId"], 'the adapter lists set values of a time column by UTC day only; pass timeZone: "UTC"');
@@ -420,7 +433,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     return { values: values.slice(0, MAX_VALUES) };
   };
 
-  const aggregates = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<AggregatesAnswer> => {
+  const aggregates = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<AggregatesAnswer> => {
     const plan = withScope(parseQuery(input, { columns, request: "aggregates", limits, timeZone, capabilities }), callOptions);
     if (!executor.capabilities.aggregates) throw new QueryError("unsupported", [], NO_CAPABILITY);
     if (plan.columns.length === 0) return {};
@@ -434,12 +447,12 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     return out;
   };
 
-  const selection = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<SelectionAnswer<TRow>> => {
+  const selection = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<SelectionAnswer<TRow>> => {
     const { plan, include } = parseSelected(input, callOptions);
     const signal = callOptions?.signal;
     alive(signal);
     if (!include) return { count: countOf(await executor.countRows(plan, signal)) ?? 0 };
-    const key = map.tieBreaker[0]!;
+    const key = map.tieBreaker[0];
     const projection = include === "ids" ? [key] : plan.projection;
     const size = plan.rowRange.end - plan.rowRange.start;
     const [rows, count] = await Promise.all([
@@ -449,11 +462,11 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     const page = rows.slice(0, size);
     const answer: SelectionAnswer<TRow> = { count: countOf(count) ?? 0, hasMore: rows.length > size };
     if (include === "ids") answer.ids = page.map((row) => toSafeText(serializeValue(Object.hasOwn(row, key.id) ? row[key.id] : null, key)));
-    else answer.rows = page.map((row) => serializeRow(row, projection) as TRow);
+    else answer.rows = page.map((row) => toRow(row, projection));
     return answer;
   };
 
-  const validate = (input: unknown, callOptions?: { context?: unknown }): ValidatedChange<TWhere> => {
+  const validate = (input: unknown, callOptions?: { context?: TContext | undefined }): ValidatedChange<TWhere> => {
     const change = validateChange(input, { columns, limits, scope: scoped(callOptions), nativeValue: executor.nativeValue?.bind(executor) });
     const where = (predicate: Predicate) => executor.where({ where: predicate });
     return {
@@ -469,7 +482,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     };
   };
 
-  return {
+  const query: GridQuery<TRow, TContext, TWhere, TOrder, TCursor> = {
     fetchRows: cursorPaging ? fetchCursorPage : fetchRows,
     filterValues,
     aggregates,
@@ -479,23 +492,25 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     validateChange: validate,
     save: (apply: ApplyChange<TWhere, TContext>) =>
       Object.assign(
-        async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: unknown }): Promise<SaveAnswer> => {
+        async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<SaveAnswer> => {
           const change = validate(input, callOptions);
           alive(callOptions?.signal);
+          // the call arrived as CallArgs<TContext>, whose deferred conditional TS cannot match to QueryCallOptions<TContext>
           return saveAnswer(change, await apply(change, (callOptions ?? {}) as QueryCallOptions<TContext>));
         },
         { maxBodyBytes: resolveLimits(limits).maxChangeBytes },
       ),
     selection: Object.assign(selection, { maxBodyBytes: selectionBodyBytes(resolveLimits(limits)) }),
-    selectionPlan: (input: unknown, callOptions?: { context?: unknown }) => register(parseSelected(input, callOptions).plan),
-    parseImportRows: (input: unknown, callOptions?: { context?: unknown }) => readImportRows(input, { columns, limits }, { nativeValue: executor.nativeValue?.bind(executor), scope: scopeWrites(scoped(callOptions)) }),
+    selectionPlan: (input: unknown, callOptions?: { context?: TContext | undefined }) => register(parseSelected(input, callOptions).plan),
+    parseImportRows: (input: unknown, callOptions?: { context?: TContext | undefined }) => readImportRows(input, { columns, limits }, { nativeValue: executor.nativeValue?.bind(executor), scope: scopeWrites(scoped(callOptions)) }),
     capabilities: executor.capabilities,
-  } as unknown as GridQuery<TRow, TContext, TWhere, TOrder, TCursor>;
+  };
+  return query;
 }
 
 function groupKeyValue(raw: unknown, column: PlanColumn): string | number | boolean | null {
   const key = serializeValue(raw, column);
-  return key === "" || key === undefined ? null : (key as string | number | boolean | null);
+  return key === "" ? null : key;
 }
 
 const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/;

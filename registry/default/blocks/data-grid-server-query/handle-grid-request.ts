@@ -1,4 +1,5 @@
 import { QueryError, statusForCode, type QueryErrorCode } from "./errors";
+import { isRecord } from "./typed";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -6,7 +7,8 @@ const warnedRefusals = new Set<string>();
 const MAX_WARNED_REFUSALS = 50;
 
 function warnRefusalOnce(code: string, body: unknown): void {
-  const path = (body as { path?: readonly (string | number)[] | undefined } | null)?.path?.join(".") ?? "";
+  const sent = isRecord(body) ? body["path"] : undefined;
+  const path = Array.isArray(sent) ? sent.join(".") : "";
   const key = `${code} ${path}`;
   if (warnedRefusals.has(key) || warnedRefusals.size >= MAX_WARNED_REFUSALS) return;
   warnedRefusals.add(key);
@@ -74,6 +76,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
   run: (input: unknown, ...opts: CallArgs<TContext>) => PromiseLike<TAnswer>,
   ...opts: [TContext] extends [never] ? [opts?: HandleGridRequestOptions] : [opts: HandleGridRequestOptions & { context: TContext }]
 ): Promise<Response> {
+  // both branches of the deferred conditional `opts` hold these options; TS cannot match them for a generic TContext
   const options = (opts[0] ?? {}) as HandleGridRequestOptions & { context?: TContext | undefined };
   const fail = async (status: number, code: GridRequestErrorContext["code"], error: unknown, body: unknown = { error: code }): Promise<Response> => {
     if (!req.signal.aborted) {
@@ -89,7 +92,7 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
     return json(status, body);
   };
   try {
-    const ownCap: unknown = (run as { maxBodyBytes?: unknown }).maxBodyBytes;
+    const ownCap = "maxBodyBytes" in run ? run.maxBodyBytes : undefined;
     const text = await readBody(req, options.maxBodyBytes ?? (typeof ownCap === "number" ? ownCap : DEFAULT_MAX_BODY_BYTES));
     if (text === null) return await fail(413, "payload-too-large", undefined);
     let body: unknown;
@@ -99,7 +102,8 @@ export async function handleGridRequest<TContext = never, TAnswer = unknown>(
       return await fail(400, "invalid-request", error);
     }
     const callOptions = { signal: req.signal, ...(options.context === undefined ? {} : { context: options.context }) };
-    const answer = await (run as (input: unknown, opts: unknown) => Promise<TAnswer>)(body, callOptions);
+    // `callOptions` is the one argument of `CallArgs<TContext>`, which TS cannot resolve for a generic TContext
+    const answer = await (run as (input: unknown, opts: unknown) => PromiseLike<TAnswer>)(body, callOptions);
     return json(200, answer);
   } catch (error) {
     if (error instanceof QueryError) return fail(statusForCode(error.code), error.code, error, { error: error.code, path: error.path });

@@ -61,7 +61,7 @@ export function significantDigits(text: string): number {
 }
 
 /** One cell value in the wire form: JSON-safe, with numbers, dates, and booleans in the shapes the grid cells hold. */
-export function serializeValue(value: unknown, column: PlanColumn): unknown {
+export function serializeValue(value: unknown, column: PlanColumn): string | number | boolean | null {
   if (value === null || value === undefined) return null;
   switch (column.kind) {
     case "number":

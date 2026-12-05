@@ -147,8 +147,9 @@ export function holdsInstant(column: { storage?: string | undefined }, instant: 
 /** An ISO instant with an explicit offset as a canonical `toISOString` text, else `null`, also for a nonzero digit past the millisecond. */
 export function parseInstant(text: string): string | null {
   const match = instantMatch(text);
-  if (!match || parseDate(match[1]!) === null || pastMillisecond(match[5])) return null;
+  if (!match) return null;
   const [, day, hour, minute, second = "00", fraction = "0", zone = "Z"] = match;
+  if (day === undefined || parseDate(day) === null || pastMillisecond(match[5])) return null;
   if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return null;
   let offset = "Z";
   if (zone.toUpperCase() !== "Z") {
@@ -187,7 +188,7 @@ export function assertTimeZone(timeZone: string): void {
 function localParts(instant: number, timeZone: string): { day: string; wall: number } {
   const parts: Record<string, string> = {};
   for (const part of zoneFormat(timeZone).formatToParts(new Date(instant))) parts[part.type] = part.value;
-  const year = parts["year"]!.padStart(4, "0");
+  const year = (parts["year"] ?? "").padStart(4, "0");
   const wall = Date.UTC(Number(parts["year"]), Number(parts["month"]) - 1, Number(parts["day"]), Number(parts["hour"]), Number(parts["minute"]), Number(parts["second"]));
   return { day: `${year}-${parts["month"]}-${parts["day"]}`, wall };
 }
@@ -200,7 +201,7 @@ const DAY_MS = 86_400_000;
 
 /** The first instant of the local day `day` (`YYYY-MM-DD`) in `timeZone`; a DST gap at midnight starts the day at the transition. */
 export function startOfLocalDay(day: string, timeZone: string): string {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const [year = NaN, month = NaN, date = NaN] = day.split("-").map(Number);
   const guess = new Date(0).setUTCFullYear(year, month - 1, date);
   const candidates = [-DAY_MS, 0, DAY_MS].map((shift) => guess - offsetAt(guess + shift, timeZone));
   const onDay = candidates.filter((instant) => localParts(instant, timeZone).day === day);
@@ -211,7 +212,7 @@ export function startOfLocalDay(day: string, timeZone: string): string {
 
 /** The calendar day after `day`. */
 export function nextDay(day: string): string {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const [year = NaN, month = NaN, date = NaN] = day.split("-").map(Number);
   const next = new Date(0);
   next.setUTCFullYear(year, month - 1, date + 1);
   return next.toISOString().slice(0, 10);

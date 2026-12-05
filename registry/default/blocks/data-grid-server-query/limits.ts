@@ -81,11 +81,13 @@ type ResolvedQueryLimits = { [K in keyof QueryLimits]-?: Exclude<QueryLimits[K],
 /** Every query limit with a value, as `resolveLimits` returns them. */
 export type ResolvedLimits = Readonly<ResolvedQueryLimits>;
 
+const isLimitKey = (key: string): key is keyof QueryLimits => Object.hasOwn(DEFAULT_LIMITS, key);
+
 /** Every query limit: a valid entry of `limits`, else the default. `maxPivotColumns` never exceeds its default. */
 export function resolveLimits(limits: QueryLimits | undefined): ResolvedLimits {
   const resolved: ResolvedQueryLimits = { ...DEFAULT_LIMITS };
   if (limits) {
-    for (const key of Object.keys(DEFAULT_LIMITS) as (keyof QueryLimits)[]) {
+    for (const key of Object.keys(DEFAULT_LIMITS).filter(isLimitKey)) {
       const wanted = limits[key];
       if (typeof wanted === "number" && wanted >= 0) resolved[key] = wanted;
     }
@@ -97,8 +99,8 @@ export function resolveLimits(limits: QueryLimits | undefined): ResolvedLimits {
 /** Throws for a known entry that `resolveLimits` would swap for the default: a non-number, `NaN`, or a negative number. `Infinity` means no cap. `maxPageSize` also refuses 0. */
 export function assertLimits(limits: QueryLimits | undefined): void {
   if (!limits) return;
-  for (const key of Object.keys(DEFAULT_LIMITS)) {
-    const wanted: unknown = limits[key as keyof QueryLimits];
+  for (const key of Object.keys(DEFAULT_LIMITS).filter(isLimitKey)) {
+    const wanted: unknown = limits[key];
     if (wanted === undefined) continue;
     if (typeof wanted !== "number" || Number.isNaN(wanted) || wanted < 0 || (key === "maxPageSize" && wanted === 0)) throw new Error(`createGridQuery: \`limits.${key}\` must be a number of 0 or more${key === "maxPageSize" ? ", and a page size above 0" : ""}`);
   }
