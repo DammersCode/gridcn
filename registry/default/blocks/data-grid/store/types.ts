@@ -10,6 +10,7 @@ import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
+import { fieldOf } from "../lib/typed";
 import type { DetailFeature, TreeFeature } from "./feature-slots";
 import type { DataGridFeatureProps } from "./feature-props";
 import type { TreeCheckState } from "./checked-rows";
@@ -555,7 +556,7 @@ export type AnyCellType = CellType<any, any, any>; // eslint-disable-line @types
 
 /** Row id used when `getRowId` is omitted: the row's `id` field. */
 export function defaultGetRowId(row: unknown, dataRowIndex?: number): string {
-  const id = (row as { id?: unknown } | null | undefined)?.id;
+  const id = row !== null && typeof row === "object" ? fieldOf(row, "id") : undefined;
   if (typeof id === "string" || typeof id === "number") return String(id);
   const names = row !== null && typeof row === "object" ? Object.keys(row) : [typeof row];
   const keys = names.slice(0, 20).join(", ") + (names.length > 20 ? ` and ${names.length - 20} more` : "");
@@ -563,7 +564,8 @@ export function defaultGetRowId(row: unknown, dataRowIndex?: number): string {
 }
 
 export function toInternalSyncProps<TData>(props: DataGridSyncProps<TData>): InternalSyncProps {
-  return (props.getRowId ? props : { ...props, getRowId: defaultGetRowId }) as unknown as InternalSyncProps;
+  // the row-generic boundary: callbacks that take TData are stored as taking unknown rows
+  return (props.getRowId ? props : { ...props, getRowId: defaultGetRowId }) as InternalSyncProps;
 }
 
 /** Full per-grid interaction + derived state; internally typed over `unknown` rows. */
