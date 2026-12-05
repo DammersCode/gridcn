@@ -55,16 +55,13 @@ export type Conflict = {
   discardOnly: boolean;
 };
 
-export type Draft = {
-  key: string;
-  kind: "new" | "edit";
-  commentId?: string | undefined;
-  rowId: string;
-  columnId: string;
-  text: string;
-  baseVersion: number;
-  baseWriteId: string | undefined;
-};
+/** A draft without its key: a `"new"` draft has no comment yet, an `"edit"` draft names the comment it edits. */
+export type DraftInput = { rowId: string; columnId: string; text: string; baseVersion: number; baseWriteId: string | undefined } & (
+  | { kind: "new"; commentId?: undefined }
+  | { kind: "edit"; commentId: string }
+);
+
+export type Draft = DraftInput & { key: string };
 
 export type Tombstone = { id: string; rowId: string; columnId: string; version: number; expiresAt: number };
 

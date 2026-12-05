@@ -493,6 +493,7 @@ describe("generateFill with a custom detect", () => {
     const promised = Promise.resolve(null);
     const detect = (): SeriesDescriptor | null => Object.assign(promised, { extrapolate: () => "x" });
     expect(generateFill(source, down, "down", { detect })).toEqual([["a"], ["b"]]);
+    expect(generateFill(source, down, "down", { detect })).toEqual([["a"], ["b"]]);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });

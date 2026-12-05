@@ -3,7 +3,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { GridRect, OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
 import { GRID_LAYER, hasAnyPin } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import type { FillHandleHandlers } from "./use-fill-handle";
 
 type RowTrack = ReturnType<OverlayPluginCtx["rowTracks"]>[number];
@@ -103,6 +102,7 @@ export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx
   const onPointerDown = state.onPointerDown;
   const showFillHandle = onPointerDown && !state.editing && state.primaryRange && !state.disabled && selectionPointer !== "touch";
   const clampedPrimary = state.primaryRange ? clampRectToWindow(state.primaryRange, clampRowStart, clampRowEnd, colCount) : null;
+  const cornerTrack = state.primaryRange ? rowTracks({ ...state.primaryRange, y: state.primaryRange.y + state.primaryRange.height - 1, height: 1 })[0] : undefined;
   const cornerCol = state.primaryRange ? state.primaryRange.x + state.primaryRange.width - 1 : null;
   const fillHandlePinStyle =
     cornerCol !== null && pinned && pinned.pins[cornerCol] ? segment({ x: cornerCol, y: 0, width: 1, height: 1 })[0]?.pinStyle : undefined;
@@ -115,12 +115,12 @@ export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx
             <FillPreviewOverlay key={`fill-preview-${j}-${t}`} rect={seg.rect} tracks={tracks} colOffset={colOffset} pinStyle={seg.pinStyle} />
           )),
         )}
-      {showFillHandle && clampedPrimary && state.primaryRange &&
+      {showFillHandle && clampedPrimary && state.primaryRange && cornerTrack &&
         clampedPrimary.y + clampedPrimary.height === state.primaryRange.y + state.primaryRange.height &&
         clampedPrimary.x + clampedPrimary.width === state.primaryRange.x + state.primaryRange.width && (
           <FillHandle
             rect={state.primaryRange}
-            tracks={at(rowTracks({ ...state.primaryRange, y: state.primaryRange.y + state.primaryRange.height - 1, height: 1 }), 0)}
+            tracks={cornerTrack}
             colOffset={colOffset}
             pinStyle={fillHandlePinStyle}
             onPointerDown={onPointerDown}

@@ -197,7 +197,7 @@ The cell calls your `fetchOptions` in every data mode, because the options live 
 - `LookupResolveRequest` is the argument of `resolveLabels`: `labels` and `signal`.
 - `LookupLabels` holds the strings of the editor: `searching`, `noResults`, `loadFailed`, `retry`, and `typeMore`.
 
-Type the column with `defineColumns`. `accessorKey` takes `LookupValue`, and `options` takes `LookupOptions<Row>`.
+Type the column with `defineColumns`. `accessorKey` takes `LookupValue`, and `options` takes `LookupOptions<Row>`. Inline `options` on a column without a row type read `row` as `never`.
 
 ## Related
 

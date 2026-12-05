@@ -12,6 +12,7 @@ import {
   type AckOutcome,
   type Conflict,
   type Draft,
+  type DraftInput,
   type Emit,
 } from "./comment-state";
 import { createFetchScheduler } from "./comment-fetch";
@@ -86,7 +87,7 @@ export type CommentEngine = {
   retry(id: string, text?: string): Promise<WriteResult>;
   saveMine(id: string, text: string): Promise<WriteResult>;
   discard(id: string): void;
-  setDraft(draft: Omit<Draft, "key"> & { key?: string | undefined }): void;
+  setDraft(draft: DraftInput & { key?: string | undefined }): void;
   discardDraft(key: string): void;
   isRowBusy(rowId: string): boolean;
   fetchState(rowId: string): "idle" | "loading" | "failed" | "ready";
@@ -647,7 +648,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       store.bumpDrafts();
     },
     setDraft(draft) {
-      putDraft(core, { ...draft, key: draft.key ?? (draft.kind === "new" ? newDraftKey(draft.rowId, draft.columnId) : draft.commentId === undefined ? newDraftKey(draft.rowId, draft.columnId) : editDraftKey(draft.commentId)) });
+      putDraft(core, { ...draft, key: draft.key ?? (draft.kind === "new" ? newDraftKey(draft.rowId, draft.columnId) : editDraftKey(draft.commentId)) });
       store.bumpDrafts();
     },
     discardDraft(key) {

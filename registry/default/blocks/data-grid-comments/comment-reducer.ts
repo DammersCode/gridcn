@@ -215,7 +215,7 @@ function rollback(c: Ctx, p: Pending, ctx: { reason: CommentRejectReason; messag
   if (text !== undefined) {
     const asNew = p.action === "create" || !st.confirmed.has(id);
     const key = asNew ? newDraftKey(p.record.rowId, p.record.columnId) : editDraftKey(id);
-    putDraft(st, { key, kind: asNew ? "new" : "edit", commentId: asNew ? undefined : id, rowId: p.record.rowId, columnId: p.record.columnId, text, baseVersion: asNew ? 0 : p.baseVersion, baseWriteId: asNew ? undefined : p.baseWriteId });
+    putDraft(st, { key, ...(asNew ? { kind: "new" } : { kind: "edit", commentId: id }), rowId: p.record.rowId, columnId: p.record.columnId, text, baseVersion: asNew ? 0 : p.baseVersion, baseWriteId: asNew ? undefined : p.baseWriteId });
   }
   const rejected: CommentRejectedCtx = { action: p.action, change: p.change, reason: ctx.reason };
   if (ctx.message !== undefined) rejected.message = ctx.message;

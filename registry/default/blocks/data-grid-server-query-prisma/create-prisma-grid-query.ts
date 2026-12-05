@@ -167,8 +167,9 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
     return calls[method](args);
   };
   const many = async (method: "findMany" | "groupBy", args: Row): Promise<unknown[]> => {
-    const found = await run(method, args);
-    const rows: unknown[] = Array.isArray(found) ? found : [];
+    const found: unknown = await run(method, args);
+    if (!Array.isArray(found)) throw new TypeError(`createPrismaGridQuery: \`${method}\` answered a value that is not an array, so the page has no rows. Pass the Prisma model delegate, such as \`prisma.order\`.`);
+    const rows: unknown[] = found;
     return rows;
   };
   const where = (node: PrismaNode): PrismaWhere => toWhere(node);
