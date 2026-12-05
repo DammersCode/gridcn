@@ -79,13 +79,14 @@ export function distributeFlexWidths(
   // positions derived from flexes/baseWidths, so every indexed access here is in-bounds by construction.
   const exact = baseWidths.slice(); // fractional target width per column, refined each pass
   let active = flexIndices.slice();
+  const flexOf = flexes.map((flex) => (isFlex(flex) ? flex : 0));
   let remainingLeftover = totalLeftover;
   while (active.length > 0 && remainingLeftover > 1e-9) {
-    const totalFlex = active.reduce((sum, i) => sum + (flexes[i] as number), 0); // i indexes active, so flexes[i] exists (noUncheckedIndexedAccess)
+    const totalFlex = active.reduce((sum, i) => sum + at(flexOf, i), 0);
     const stillActive: number[] = [];
     let clampedAway = 0;
     for (const i of active) {
-      const share = (remainingLeftover * (flexes[i] as number)) / totalFlex; // same in-range index
+      const share = (remainingLeftover * at(flexOf, i)) / totalFlex;
       const uncapped = at(exact, i) + share;
       // whole px: the fraction of a cap goes to the other flex columns, so rounding never passes a cap or grows a fixed column
       const capped = Math.min(uncapped, Math.floor(at(maxWidths, i)));
