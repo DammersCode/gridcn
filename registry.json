@@ -2515,6 +2515,26 @@
                "target": "components/data-grid-server/scroll-blocks.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid-server/scroll-engine.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/scroll-engine.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-server/scroll-land.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/scroll-land.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-server/scroll-fetch.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/scroll-fetch.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-server/scroll-refresh.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-server/scroll-refresh.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-server/scroll-sequence.ts",
                "type": "registry:component",
                "target": "components/data-grid-server/scroll-sequence.ts"
