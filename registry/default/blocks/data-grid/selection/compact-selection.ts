@@ -1,4 +1,5 @@
 import { at } from "../lib/typed";
+
 /** Half-open integer slice [start, end). */
 type Slice = readonly [start: number, end: number];
 

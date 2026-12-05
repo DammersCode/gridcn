@@ -1,4 +1,5 @@
 import { at as itemAt } from "../lib/typed";
+
 /** One batch of row moves as a single permutation of the `count` view rows. */
 export type RowMovePlan = {
   /** Distinct moved rows, ascending, as view indices before the move. */

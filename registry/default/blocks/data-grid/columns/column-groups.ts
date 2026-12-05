@@ -1,7 +1,6 @@
 import { isValidElement } from "react";
 import type { ColumnGroupDef, ColumnPin } from "../types";
-import { at as itemAt } from "../lib/typed";
-import { fieldOf } from "../lib/typed";
+import { fieldOf, at as itemAt } from "../lib/typed";
 
 /** Deepest nesting a group tree keeps; a deeper group is dropped with an issue. */
 export const MAX_GROUP_DEPTH = 8;

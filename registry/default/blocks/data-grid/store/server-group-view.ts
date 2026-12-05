@@ -2,8 +2,7 @@ import { toSafeText } from "../cell-types/safe-text";
 import type { GroupKey, GroupLayout, GroupNode, ServerGroupLayout } from "../group-types";
 import type { GroupedView } from "../sort-filter/build-group-view";
 import { groupIdOf } from "./group-state";
-import { at } from "../lib/typed";
-import { fieldOf } from "../lib/typed";
+import { at, fieldOf } from "../lib/typed";
 
 const MAX_KEY_LENGTH = 1024;
 
