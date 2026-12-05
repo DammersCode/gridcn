@@ -438,7 +438,9 @@ const FULL_VIEW = new WeakMap<readonly number[], number[]>();
 const PAGE_START = new WeakMap<readonly number[], number>();
 
 /** The whole sorted and filtered list behind a paged `viewIndex`; a view without a window is its own full list. */
-export function fullViewOf<V extends readonly number[]>(viewIndex: V): V | number[] {
+export function fullViewOf(viewIndex: number[]): number[];
+export function fullViewOf(viewIndex: readonly number[]): readonly number[];
+export function fullViewOf(viewIndex: readonly number[]): readonly number[] {
   return FULL_VIEW.get(viewIndex) ?? viewIndex;
 }
 

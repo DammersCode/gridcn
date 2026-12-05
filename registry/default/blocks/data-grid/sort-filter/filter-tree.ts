@@ -55,7 +55,9 @@ export function countFilterSpecs(nodes: readonly FilterNode[]): number {
  * Keeps the rows `keep` accepts at every level and drops groups left empty. Returns the input array
  * itself when nothing changes, so a stable tree stays a stable reference. With `dropLossyNegated`, a negated group that loses any descendant goes whole, because fewer terms inside a negation match other rows.
  */
-export function pruneFilterSpecs(nodes: FilterNode[], keep: (spec: FilterSpec) => boolean, dropLossyNegated = false): FilterNode[] {
+export function pruneFilterSpecs(nodes: FilterNode[], keep: (spec: FilterSpec) => boolean, dropLossyNegated?: boolean): FilterNode[];
+export function pruneFilterSpecs(nodes: readonly FilterNode[], keep: (spec: FilterSpec) => boolean, dropLossyNegated?: boolean): readonly FilterNode[];
+export function pruneFilterSpecs(nodes: readonly FilterNode[], keep: (spec: FilterSpec) => boolean, dropLossyNegated = false): readonly FilterNode[] {
   let changed = false;
   const next: FilterNode[] = [];
   for (const node of nodes) {
