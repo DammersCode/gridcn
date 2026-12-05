@@ -65,7 +65,7 @@ export function FillMount(props: FillMountProps): ReactNode {
   }, [props.fillStore, handlers.fillDown, handlers.fillRight]);
 
   // The plugin's rendered handle square reads the live pointerdown handler from the SAME store —
-  // the only way the two ends meet (see fill-store.ts).
+  // the only way the two ends meet.
   useEffect(() => {
     props.fillStore.getState().setOnPointerDown(handlers.onPointerDown);
     return () => props.fillStore.getState().setOnPointerDown(null);

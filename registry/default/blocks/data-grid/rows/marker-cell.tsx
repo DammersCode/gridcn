@@ -145,7 +145,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
             actions.setRowChecked(rowId, checked === true);
           }}
-          // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed (see use-grid-interaction.ts).
+          // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed.
           onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
           aria-label={labels.markers.selectRow(viewRowIndex + 1)}
         />

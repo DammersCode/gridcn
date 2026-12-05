@@ -111,7 +111,7 @@ export function applyChangeWith<TData>(
       postDelete.push(updated !== undefined ? updated : itemAt(data, i));
     }
   } else {
-    // Duplicate row ids are invalid, but this path preserves the legacy first-occurrence scan.
+    // Duplicate row ids are invalid; when they occur, each op targets the first occurrence not yet deleted.
     const indicesById = new Map<string, number[]>();
     for (let i = 0; i < data.length; i++) {
       const id = itemAt(idByIndex, i);
@@ -161,7 +161,7 @@ export function applyChangeWith<TData>(
   const total = postDelete.length + sorted.length;
   if (total === 0) return [];
 
-  // Fenwick slot placement reproduces the legacy clamped insert order.
+  // Fenwick slot placement keeps the clamped insert order.
   const bit = new Int32Array(total + 1);
   for (let i = 1; i <= total; i++) bit[i] = i & -i;
   const insertAt = new Int32Array(total).fill(-1);

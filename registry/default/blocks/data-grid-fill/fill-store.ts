@@ -12,7 +12,7 @@ import type { FillHandleHandlers, UseFillHandleOptions } from "./use-fill-handle
  * past the generic `plugins` seam. The handlers are registered here (not read directly by the
  * plugin closures) because the plugin is created by `useDataGridFill` ABOVE `DataGridProvider`,
  * while the real handlers come from the plugin's `Mount`, which renders INSIDE `DataGridRoot`'s
- * own subtree (see fill-mount.tsx) — the store is what bridges them.
+ * own subtree — the store is what bridges them.
  */
 export type FillStoreOptions = Pick<UseFillHandleOptions, "processFill" | "detectSeries"> & {
   /** `false` turns the whole fill feature off: the handle hides, and `fillDown` and `fillRight` do nothing. Default `true`. A read-only grid turns fill off whatever this is. */

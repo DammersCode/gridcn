@@ -68,7 +68,7 @@ function FillHandle({
  * Everything {@link renderFillOverlay} needs beyond the plugin `ctx` — the live selection/editing
  * state and drag preview, plus `onPointerDown` itself (sourced from the add-on's `fillStore`,
  * since the real handler is produced by the plugin's `Mount`, which renders in a different part of
- * the tree than this overlay — see fill-store.ts's doc comment on `onPointerDown`).
+ * the tree than this overlay).
  */
 export type FillOverlayState = {
   fillPreview: GridRect | null;

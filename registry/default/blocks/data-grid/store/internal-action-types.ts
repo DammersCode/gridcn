@@ -30,7 +30,7 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
    * @internal Sets `editingError` and bumps `editingRejectionCount` (the editors' commit-guard re-arm
    * nonce) without touching `editing`/`data`. An async `validate` resolves after `commitCellEdit` would
    * have run, so the editor-commit layer calls this instead. No-op if editing has since ended; the
-   * caller's generation counter guards the race (see use-async-validate.ts).
+   * caller's generation counter guards the race.
    */
   _setEditingError(message: string): void;
   /**

@@ -389,7 +389,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       // a superseded (aborted) load must not clear the newer load's parsing state
       if (parseControllerRef.current === controller) setIsParsing(false);
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself may be a fresh object each render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself is often a fresh object each render.
   }, [columnFallback, initialHasHeaderRow, defaultSkipColumns, mapColumn, mapGate, parse, startParse]);
 
   const mapForReparse = useCallback(

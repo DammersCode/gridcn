@@ -17,7 +17,7 @@ export type RowWindow = {
    * measured it (`computeWindow`'s `!element` fallback) — that render's `{start,end}` is a guess
    * (empty on a client mount, a 30-row preview on the server and during hydration), and is always immediately
    * superseded by a real one in the same effect flush. Consumers gating `onRenderedRowsChange` on this
-   * (see body.tsx) skip notifying for it, so a fresh mount fires the callback once (the real window),
+   * skip notifying for it, so a fresh mount fires the callback once (the real window),
    * not twice (guess, then correction) — same data either way, just the transient guess suppressed.
    */
   measured: boolean;

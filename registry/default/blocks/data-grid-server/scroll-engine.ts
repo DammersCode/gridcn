@@ -67,7 +67,7 @@ export function notifyLoaded<TData, TCursor>(env: ScrollEnv<TData, TCursor>, sta
   if (end > start && onLoaded) isolate("onLoaded", () => onLoaded({ start, end }));
 }
 
-// A copy: a commit reads the set later, inside its state update, after the hold may have cleared it.
+// A copy: a commit reads the set later, inside its state update, when the hold can already have cleared it.
 export const guardedNow = <TData, TCursor>(env: ScrollEnv<TData, TCursor>): ProtectedRows =>
   unionIds(env.guard.protectedRows(), env.heldEdits.current.size > 0 ? new Set(env.heldEdits.current) : null);
 

@@ -623,7 +623,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       if (handledChanges.current.has(change)) return;
       handledChanges.current.add(change);
       trackDeletes(deleted.current, change);
-      // a change from plain JS may come without `ops`
+      // a change from plain JS can come without `ops`
       const { ops = [] } = change;
       if (ops.some((op) => op.type !== "update")) dropPrefetch();
       // `next` is the grid's snapshot and can predate a page that landed since; replaying the operations on the latest rows keeps it.
