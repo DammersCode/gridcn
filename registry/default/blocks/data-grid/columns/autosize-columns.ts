@@ -1,7 +1,6 @@
-import type { AnyCellType, AnyColumnDef } from "../store";
+import type { AnyColumnDef } from "../store";
 import type { AutosizeOptions, CellType, SortSpec } from "../types";
 import { offersSetFilter } from "../cell-types/capabilities";
-import { cellTypes as defaultCellTypes } from "../cell-types/cell-types";
 import { displayText, reportTextThrow } from "../cell-types/display-text";
 import { toSafeText } from "../cell-types/safe-text";
 import { reportColumnOnce } from "../store/write-ack";
@@ -163,9 +162,9 @@ export function computeAutosizeWidths(
   const detailToggleWidth = fonts.detailToggleWidth ?? DEFAULT_DETAIL_TOGGLE_WIDTH;
   const result: [string, number][] = [];
   let chipMetrics: ChipMetrics | undefined;
-  const textFallback: AnyCellType = defaultCellTypes.text;
   for (const column of targets) {
-    const cellType: CellType = cellTypes[column.type ?? "text"] ?? cellTypes["text"] ?? textFallback;
+    const cellType = cellTypes[column.type ?? "text"] ?? cellTypes["text"];
+    if (!cellType) continue;
     const cellTexts = new Set<string>();
     const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, (chipMetrics ??= fonts.chip())) : null;
     let chipWidth = 0;
