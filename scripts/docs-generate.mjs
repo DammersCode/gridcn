@@ -292,9 +292,9 @@ function keyboardShortcuts() {
   for (const m of body.matchAll(/^\s*(\w+): \[(.*?)\],/gm)) keymap.set(m[1], [...m[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((b) => b[1]));
   const groups = new Map([...read(`${BLOCKS}/data-grid-keybindings/action-groups.ts`).matchAll(/^\s*(\w+): "(\w+)",$/gm)].map((m) => [m[1], m[2]]));
   const labelsText = read(`${BLOCKS}/data-grid/label-defaults.ts`);
-  const actionsBlock = labelsText.slice(labelsText.indexOf("      actions: {\n        moveUp:"), labelsText.indexOf("    markers: {"));
-  const labels = new Map([...actionsBlock.matchAll(/^\s{8}(\w+): "(.*)",$/gm)].map((m) => [m[1], m[2]]));
-  const categories = new Map([...labelsText.slice(labelsText.indexOf("      categories: {"), labelsText.indexOf("      nativeCopy")).matchAll(/^\s{8}(\w+): "(.*)",$/gm)].map((m) => [m[1], m[2]]));
+  const actionsBlock = labelsText.slice(labelsText.indexOf("function keybindingActionLabels("), labelsText.indexOf("function keybindingsLabels("));
+  const labels = new Map([...actionsBlock.matchAll(/^\s{4}(\w+): "(.*)",\r?$/gm)].map((m) => [m[1], m[2]]));
+  const categories = new Map([...labelsText.slice(labelsText.indexOf("    categories: {"), labelsText.indexOf("    nativeCopy")).matchAll(/^\s{6}(\w+): "(.*)",\r?$/gm)].map((m) => [m[1], m[2]]));
   const bindings = new Map(keymap);
   for (const addOnKeymap of ["data-grid-history/history-keymap.ts", "data-grid-fill/fill-keymap.ts"]) {
     for (const m of read(`${BLOCKS}/${addOnKeymap}`).matchAll(/^\s*(\w+): \[(.*?)\],/gm)) bindings.set(m[1], [...m[2].matchAll(/"([^"]*)"/g)].map((b) => b[1]));
