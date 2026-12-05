@@ -66,12 +66,12 @@ export function safeFromText(
 
 /** True when {@link safeFromText} caught a throw for this cell. */
 export function isUnparseable(parsed: ParsedCellText): boolean {
-  return rejectionValidators.has(parsed.validate as object); // a WeakSet holds objects; validate is a function
+  return parsed.validate !== undefined && rejectionValidators.has(parsed.validate);
 }
 
 /** True when the cell type rejected the text on purpose with {@link UnparseableTextError}. */
 export function isRejectedText(parsed: ParsedCellText): boolean {
-  return deliberateRejections.has(parsed.validate as object); // same WeakSet key
+  return parsed.validate !== undefined && deliberateRejections.has(parsed.validate);
 }
 
 const HOOK_FAILED = Symbol("hookFailed");
