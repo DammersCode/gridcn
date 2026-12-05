@@ -72,6 +72,8 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
     const cell = boxRef.current?.closest<HTMLElement>('[role="gridcell"]');
     if (!cell) return undefined;
     const sync = (event: FocusEvent) => setCellFocused(event.type === "focusin" && event.target === cell);
+    // chips that mount in a focused cell, such as after the editor closes
+    setCellFocused(cell.ownerDocument.activeElement === cell);
     cell.addEventListener("focusin", sync);
     cell.addEventListener("focusout", sync);
     return () => {

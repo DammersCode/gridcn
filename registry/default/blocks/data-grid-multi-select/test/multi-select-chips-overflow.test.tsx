@@ -26,4 +26,23 @@ describe("MultiSelectChips hidden chips", () => {
     act(() => cell.blur());
     expect(tooltip()).toBeNull();
   });
+
+  it("opens the tooltip when the chips mount in a cell that already has focus", () => {
+    const { cell, rerender } = mountInCell();
+    act(() => cell.focus());
+    rerender(<div role="gridcell" tabIndex={0} />);
+    expect(tooltip()).toBeNull();
+    rerender(
+      <div role="gridcell" tabIndex={0}>
+        <MultiSelectChips value={["a", "b", "c"]} options={options} />
+      </div>,
+    );
+    expect(tooltip()?.textContent).toContain("B, C");
+  });
+
+  it("keeps data-slot chip-overflow on the +N text inside the tooltip trigger", () => {
+    const { cell } = mountInCell();
+    act(() => cell.focus());
+    expect(cell.querySelector('[data-slot="chip-overflow"]')?.textContent).toBe("+2");
+  });
 });
