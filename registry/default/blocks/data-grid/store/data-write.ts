@@ -1316,8 +1316,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const expanded = s.getParentId && renamed.length > 0 ? renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) : s.expanded;
       // A new id orphans the rows that name the old one and adopts the rows that name the new one.
       const reshapesTree = renamed.length > 0 && treeViewActive(s);
-      const editingRowId = s.editing?.rowId;
-      const editingSwap = editingRowId === undefined ? undefined : renamed.find((entry) => entry.oldId === editingRowId);
+      const editingSwap = renamed.find((entry) => entry.oldId === s.editing?.rowId);
       const editing = editingSwap && s.editing ? { ...s.editing, rowId: editingSwap.newId } : s.editing;
       const change: DataChange<unknown> = { source: "id-swap", ops: plan.map(({ oldId, row, index }) => ({ type: "update" as const, rowId: oldId, row, prev: s.data[index] })) };
       ctx.rowIndexCache.invalidate();
