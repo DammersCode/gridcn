@@ -3,10 +3,9 @@ import type { DataGridApi, DataGridStoreWrapper } from "../types";
 import type { DataGridStoreState } from "./types";
 import { holeRowId } from "./compute";
 import { getInternalActions } from "./internal-actions";
-import { resolveRefOrWarn } from "./data-write";
+import { resolveRefOrWarn, warnViewIndexIds } from "./data-write";
 import { readSelectedRows } from "./selected-rows";
 import { dataIndexAt } from "./view-rows";
-import { warnDev } from "../is-dev";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -87,7 +86,7 @@ function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unk
     getRow(rowId) {
       const s = read();
       if (typeof rowId !== "string") {
-        if (process.env.NODE_ENV !== "production") warnDev("getRow takes a row id, and a number here is not a row id. To read the row at a view index, call getRowAt.");
+        warnViewIndexIds(s.dataWrite, [rowId], "getRow");
         return undefined;
       }
       const dataRowIndex = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);

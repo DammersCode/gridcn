@@ -154,7 +154,7 @@ describe("serializeCopyScope cell-count cap", () => {
   it("dev-warns once when a copy truncates at DEFAULT_MAX_WRITE_CELLS (parity with the paste cap warn)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const rowCap = Math.floor(DEFAULT_MAX_WRITE_CELLS / columns.length);
-    const totalRows = rowCap + 10;
+    const totalRows = rowCap + 7;
     const data = bigRows(totalRows);
     const s = fakeState({
       data,
@@ -163,6 +163,7 @@ describe("serializeCopyScope cell-count cap", () => {
     const scope = resolveCopyScope(s)!;
     const result = serializeCopyScope(s, scope);
     expect(result.length).toBe(rowCap);
+    serializeCopyScope(s, scope);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(`[data-grid] copy covers ${totalRows * columns.length} cells, more than maxWriteCells (${DEFAULT_MAX_WRITE_CELLS}); only the first ${rowCap} rows were copied. Raise maxWriteCells.`);
   });

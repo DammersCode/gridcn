@@ -25,3 +25,12 @@ export function createWarnOnce(): (key: string, message: string | (() => string)
     warnDev(typeof message === "function" ? message() : message);
   };
 }
+
+const warnedTexts = new Set<string>();
+
+/** A dev warning that prints once for each distinct text. */
+export function warnDevOnce(message: string): void {
+  if (warnedTexts.has(message)) return;
+  warnedTexts.add(message);
+  warnDev(message);
+}

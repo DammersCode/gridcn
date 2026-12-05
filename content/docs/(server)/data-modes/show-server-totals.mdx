@@ -69,7 +69,7 @@ export function OrdersGrid() {
 
   return (
     <DataGridProvider {...server.providerProps} columns={columns}>
-      <DataGridRoot {...server.rootProps}>
+      <DataGridRoot aria-label="Orders" {...server.rootProps}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

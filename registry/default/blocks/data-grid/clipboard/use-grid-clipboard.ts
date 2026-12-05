@@ -13,7 +13,7 @@ import { nextAnnouncement } from "../store/announcements";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
-import { createWarnOnce } from "../is-dev";
+import { createWarnOnce, warnDevOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
 import { emitGridError } from "../store/grid-error";
 import { reportCallbackError } from "../store/write-ack";
@@ -62,7 +62,7 @@ function refuseOversizedText(storeApi: PasteStore | undefined, text: string | un
 }
 
 function warnPasteTruncated(kept: number, rows: number, max: number): void {
-  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
+  warnDevOnce(`paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
 }
 
 /** Serializes a copy scope for the clipboard; a copy over `maxWriteCells` cells keeps the first rows and reads `labels.grid.clipboardTruncated`. */

@@ -131,7 +131,7 @@ If another client changed the comment first, answer `{ rejected: { reason: "stal
 
 ## Share changes with other clients [#share-changes]
 
-`onCommentLocalChange` fires once for each confirmed local write. Forward its change to your channel, and pass each change that arrives to `applyRemote`. The add-on matches the echo of its own write by the write id, so a write never shows twice. To load comments on demand, pass `fetchComments`.
+`onCommentLocalChange` fires once for each local write. Forward it to your channel, and pass the changes that arrive to `applyRemote` as an array. The add-on matches the echo of its own write by the write id. To load comments on demand, pass `fetchComments({ rowIds, signal })`.
 
 ## Limits and privacy [#limits]
 

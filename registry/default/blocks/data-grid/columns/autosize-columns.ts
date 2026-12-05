@@ -120,15 +120,17 @@ export function computeAutosizeWidths(
   if (options?.columnIds) {
     const byId = new Map(columns.map((column) => [column.id, column] as const));
     targets = [];
+    const unknownIds: string[] = [];
     for (const id of options.columnIds) {
       const column = byId.get(id);
       if (!column) {
-        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] autosizeColumns: unknown column id "${id}"`);
+        unknownIds.push(id);
         continue;
       }
       if (hiddenColumns.includes(id) || !enableColumnResize || column.resizable === false) continue;
       targets.push(column);
     }
+    if (unknownIds.length > 0 && process.env.NODE_ENV !== "production") console.warn(`[data-grid] autosizeColumns: unknown column id ${unknownIds.map((id) => `"${id}"`).join(", ")}`);
   } else {
     targets = visibleColumns.filter((column) => enableColumnResize && column.resizable !== false);
   }

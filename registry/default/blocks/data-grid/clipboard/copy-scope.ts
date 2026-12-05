@@ -7,6 +7,7 @@ import { exportText } from "../cell-types/display-text";
 import { dataIndexAt } from "../store/view-rows";
 import { pivotCellText } from "../store/pivot-view";
 import { cellCap, copyRowCap } from "../store/write-cap";
+import { warnDevOnce } from "../is-dev";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -78,7 +79,7 @@ export function serializeRect(s: DataGridStoreState, rect: GridRect): string[][]
 }
 
 function warnCopyTruncated(cells: number, max: number, rows: number): void {
-  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] copy covers ${cells} cells, more than maxWriteCells (${max}); only the first ${rows} rows were copied. Raise maxWriteCells.`);
+  warnDevOnce(`copy covers ${cells} cells, more than maxWriteCells (${max}); only the first ${rows} rows were copied. Raise maxWriteCells.`);
 }
 
 /**

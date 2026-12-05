@@ -1,5 +1,5 @@
 import { getCellValue, type AnyColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { warnDevOnce, callIsolated, computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
 import { displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -212,7 +212,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
     void Promise.resolve(iterator?.return?.()).catch(() => {});
   }
 
-  if (truncated && process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`);
+  if (truncated) warnDevOnce(`export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`);
   return { rowCount, truncated };
 }
 

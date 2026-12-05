@@ -45,6 +45,7 @@ import {
   pageStartOf,
   pageUnitsOf,
   reportCallbackError,
+  warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useFindResultWalk } from "./use-find-result-walk";
 import { MAX_REPLACE_INPUT_LENGTH, parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplaceOptions, type ReplacePlan } from "./plan-replace";
@@ -396,7 +397,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
             return;
           }
           if (!isUsablePlan(result, limit)) {
-            if (process.env.NODE_ENV !== "production") console.warn("[data-grid-find-replace] processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled");
+            warnDevOnce("processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled");
             setStatus({ kind: "cancelled" });
             return;
           }

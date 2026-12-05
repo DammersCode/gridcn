@@ -197,6 +197,15 @@ describe("autosizeOnMount", () => {
     const snapshot = onColumnLayoutChange.mock.calls[0]![0] as { widths: Record<string, number> };
     expect(snapshot.widths).toEqual({ b: MEASURED.b }); // a untouched → not in the saved widths
   });
+
+  it("warns once for all unknown column ids of one call", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(compose({ autosizeOnMount: { columnIds: ["b", "nope", "ghost"] } }));
+    const unknown = warn.mock.calls.filter(([text]) => String(text).includes("unknown column id"));
+    warn.mockRestore();
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0]![0]).toContain('"nope", "ghost"');
+  });
 });
 
 describe("the lead in front of the cell text", () => {

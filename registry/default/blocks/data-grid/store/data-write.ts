@@ -1055,7 +1055,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const cells = rectsArea(rects);
       const max = resolveMaxWriteCells(s.maxWriteCells);
       if (cells > max) {
-        warnDev(`Delete changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
+        warnGateOnce("delete-too-many", () => `Delete changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
         set({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "tooManyCells", cells) });
         return;
       }

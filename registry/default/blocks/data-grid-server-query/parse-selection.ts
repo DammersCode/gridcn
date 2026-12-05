@@ -61,7 +61,7 @@ function specFields(spec: unknown): Raw {
 export function parseSelection(input: unknown, options: ParseSelectionOptions): ParsedSelection {
   const limits = resolveLimits(options.limits);
   const key = [...mapOf(options.columns).byId.values()].find((column) => column.primaryKey);
-  if (!key || (key.kind !== "number" && key.kind !== "text" && key.kind !== "select")) throw new QueryError("unsupported", ["selection"]);
+  if (!key || (key.kind !== "number" && key.kind !== "text" && key.kind !== "select")) throw new QueryError("unsupported", ["selection"], "a selection needs one primaryKey column of kind number, text, or select; mark one in the column map");
   if (!isRecord(input)) throw new QueryError("invalid-request", []);
   const { selection, include } = input;
   if (!isRecord(selection)) throw new QueryError("invalid-request", ["selection"]);

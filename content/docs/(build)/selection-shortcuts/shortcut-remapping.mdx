@@ -39,7 +39,7 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 
   return (
     <DataGridProvider
-      data={orders}
+      defaultData={orders}
       columns={columns}
       plugins={[keys.plugin]}
     >
@@ -153,7 +153,7 @@ const commands: Record<string, GridCommand<Order>> = {
 export function OrdersGrid({ orders }: { orders: Order[] }) {
   return (
     <DataGridProvider
-      data={orders}
+      defaultData={orders}
       columns={columns}
       commands={commands}
     >

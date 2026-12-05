@@ -1,5 +1,5 @@
 import { sanitizeFormulaCell } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, dataIndexAt, getSelectedViewRows, groupIndexAt, isPivotColumn, keepsCheckedRows, leafViewOf, pivotCellAt, pivotCellText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { warnDevOnce, columnLabelText, dataIndexAt, getSelectedViewRows, groupIndexAt, isPivotColumn, keepsCheckedRows, leafViewOf, pivotCellAt, pivotCellText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
 import type { CsvDelimiter } from "./parse-import-file";
 import {
@@ -287,7 +287,7 @@ function cappedExportPlan(state: DataGridReadState, scope: ExportScope, rawMaxRo
   const maxRows = rawMaxRows === undefined ? undefined : normalizeLimit(rawMaxRows, Number.POSITIVE_INFINITY);
   const columns = resolveExportColumns(state, columnIds);
   const plan = exportRowPlan(state, scope);
-  if (maxRows !== undefined && plan.rows.length > maxRows && process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] export truncated to ${maxRows} of ${plan.rows.length} rows (${cap})`);
+  if (maxRows !== undefined && plan.rows.length > maxRows) warnDevOnce(`export truncated to ${maxRows} of ${plan.rows.length} rows (${cap})`);
   return { columns, plan: maxRows === undefined ? plan : { ...plan, rows: plan.rows.slice(0, maxRows) } };
 }
 

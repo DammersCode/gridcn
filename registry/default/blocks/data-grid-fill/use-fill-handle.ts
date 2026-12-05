@@ -34,6 +34,7 @@ import {
   type InteractionLayout,
   type DataGridReadState,
   GRID_ROLE_SELECTOR,
+  warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
@@ -407,7 +408,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       const cells = source.width * source.height + strip.width * strip.height;
       const max = s.maxWriteCells ?? Infinity;
       if (cells > max) {
-        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-fill] fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
+        warnDevOnce(`fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
         announce("tooManyCells", cells);
         return;
       }
