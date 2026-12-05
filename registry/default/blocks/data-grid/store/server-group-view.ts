@@ -3,6 +3,7 @@ import type { GroupKey, GroupLayout, GroupNode, ServerGroupLayout } from "../gro
 import type { GroupedView } from "../sort-filter/build-group-view";
 import { groupIdOf } from "./group-state";
 import { at } from "../lib/typed";
+import { fieldOf } from "../lib/typed";
 
 const MAX_KEY_LENGTH = 1024;
 
@@ -18,7 +19,7 @@ function readAggregates(raw: unknown): Readonly<Record<string, unknown>> {
   const out = Object.create(null) as Record<string, unknown>;
   if (typeof raw !== "object" || raw === null) return out;
   for (const id of Object.keys(raw).filter((key) => key !== "__proto__")) {
-    const value = (raw as Record<string, unknown>)[id];
+    const value = fieldOf(raw, id);
     if (typeof value === "number") out[id] = Number.isFinite(value) ? value : null;
     else out[id] = typeof value === "string" && value.length <= MAX_KEY_LENGTH ? toSafeText(value) : null;
   }

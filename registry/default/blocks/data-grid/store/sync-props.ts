@@ -73,6 +73,7 @@ import type { RowIndexCache } from "./row-index";
 import type { RowHeights } from "./row-heights";
 import { resolveMaxWriteCells } from "./write-cap";
 import { at } from "../lib/typed";
+import { isBuiltInAction } from "../keyboard/default-keymap";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -229,7 +230,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
       memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined;
       if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, warnStoreOnce);
       if (props.commands && !memory.warnedCommandShadow && process.env.NODE_ENV !== "production") {
-        const shadowed = Object.keys(props.commands).filter((name) => (BUILTIN_ACTIONS as readonly string[]).includes(name));
+        const shadowed = Object.keys(props.commands).filter((name) => isBuiltInAction(name));
         if (shadowed.length > 0) {
           memory.warnedCommandShadow = true;
           warnDev(`commands shadows built-in action(s) ${shadowed.join(", ")}; the command wins, and the built-in runs only where its when returns false`);

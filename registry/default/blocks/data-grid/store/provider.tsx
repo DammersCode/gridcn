@@ -20,7 +20,8 @@ import { useCheckedRowIds } from "./checked-row-ids";
 import { applyFunctionSeeds } from "./function-seed";
 import type { AnyColumnDef, DataGridActions, DataGridProviderProps, DataGridStoreState, DataGridStoreStateOf, DataGridSyncProps, InternalSyncProps } from "./types";
 import type { ViewCellRef, ViewCoord } from "../types";
-import { dataIndexAt } from "./view-rows";
+import { dataIndexAt } from "./view-rows";
+import { fieldOf } from "../lib/typed";
 
 /** The event payload for a cursor: the record's stable id (the index-derived placeholder id for an unloaded hole) plus its view position. */
 function activeCellEvent(s: DataGridStoreState, coord: ViewCoord): ViewCellRef {
@@ -187,7 +188,7 @@ export function sameLabels(a: unknown, b: unknown): boolean {
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => Object.hasOwn(b, key) && sameLabels((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+  return keys.every((key) => Object.hasOwn(b, key) && sameLabels(fieldOf(a, key), fieldOf(b, key)));
 }
 
 /**

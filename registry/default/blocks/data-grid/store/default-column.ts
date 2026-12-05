@@ -1,8 +1,9 @@
+import { fieldOf } from "../lib/typed";
 const merged = new WeakMap<readonly object[], { defaults: object; columns: readonly object[] }>();
 
 function sameFields(a: object, b: object): boolean {
   const keysA = Object.keys(a);
-  return keysA.length === Object.keys(b).length && keysA.every((key) => Object.is((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+  return keysA.length === Object.keys(b).length && keysA.every((key) => Object.is(fieldOf(a, key), fieldOf(b, key)));
 }
 
 /** `columns` with `defaults` under each column field by field; the result keeps its identity while the columns and the default fields stay the same. */

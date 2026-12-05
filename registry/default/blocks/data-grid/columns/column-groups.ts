@@ -1,6 +1,7 @@
 import { isValidElement } from "react";
 import type { ColumnGroupDef, ColumnPin } from "../types";
 import { at as itemAt } from "../lib/typed";
+import { fieldOf } from "../lib/typed";
 
 /** Deepest nesting a group tree keeps; a deeper group is dropped with an issue. */
 export const MAX_GROUP_DEPTH = 8;
@@ -108,10 +109,11 @@ function headerContentEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, i) => headerContentEqual(item, b[i]));
   if (!isValidElement(a) || !isValidElement(b) || a.type !== b.type || a.key !== b.key) return false;
-  const propsA = a.props as Record<string, unknown>;
-  const propsB = b.props as Record<string, unknown>;
+  const propsA = a.props;
+  const propsB = b.props;
+  if (typeof propsA !== "object" || propsA === null || typeof propsB !== "object" || propsB === null) return false;
   const keys = Object.keys(propsA);
-  return keys.length === Object.keys(propsB).length && keys.every((key) => key in propsB && headerContentEqual(propsA[key], propsB[key]));
+  return keys.length === Object.keys(propsB).length && keys.every((key) => key in propsB && headerContentEqual(fieldOf(propsA, key), fieldOf(propsB, key)));
 }
 
 /** Whether two models hold the same structure and the same header content (the store keeps the old model when so). */

@@ -19,6 +19,11 @@ export function getOrThrow<K, V>(map: { get(key: K): V | undefined; has(key: K):
   return value as V;
 }
 
+/** `value[key]` read as a plain property access, for an object whose type declares no such key. */
+export function fieldOf(value: object, key: string): unknown {
+  return Reflect.get(value, key);
+}
+
 /** A non-null object that is not an array. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

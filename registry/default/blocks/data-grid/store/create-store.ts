@@ -1215,7 +1215,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       setColumnOrder(id, targetId, position) {
         const { result, order } = planColumnOrder(get(), memory.groupModel, id, targetId, position);
-        if (order) commitLayout({ order });
+        if (order) commitLayout({ order: [...order] });
         return result;
       },
       canSetColumnOrder(id, targetId, position) {

@@ -12,6 +12,7 @@ import type {
   PluginDataChangeObserver,
 } from "./types";
 import { at } from "../lib/typed";
+import { isBuiltInAction } from "../keyboard/default-keymap";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -175,7 +176,7 @@ export function mergePluginCommands(
   for (const plugin of plugins) {
     if (!plugin.commands) continue;
     for (const [name, command] of Object.entries(plugin.commands)) {
-      if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
+      if (isBuiltInAction(name)) {
         if (process.env.NODE_ENV !== "production") warn(
           `cmd-builtin:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s command "${name}" names a built-in action and is dropped — plugins cannot replace core behavior`,
@@ -228,7 +229,7 @@ export function mergePluginKeymaps(
   for (const plugin of plugins) {
     const entries = { ...commandKeys(plugin.commands), ...plugin.keymap };
     for (const [name, bindings] of Object.entries(entries)) {
-      if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
+      if (isBuiltInAction(name)) {
         if (process.env.NODE_ENV !== "production") warn(
           `keymap-unpluggable:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s keymap binds "${name}", which is a built-in action; the entry is dropped — a plugin keymap binds the plugin's own commands`,

@@ -652,15 +652,15 @@ export function reorderColumnIds(
   targetId: string,
   position: "before" | "after",
   groups?: ColumnGroupModel | null,
-): string[] {
-  if (id === targetId) return orderedIds as string[];
+): readonly string[] {
+  if (id === targetId) return orderedIds;
   const byId = new Map(columns.map((c) => [c.id, c] as const));
-  if (pinZone(byId.get(id)) !== pinZone(byId.get(targetId))) return orderedIds as string[];
-  if (groups) return moveWithinGroups(orderedIds, groups, id, targetId, position) ?? (orderedIds as string[]);
+  if (pinZone(byId.get(id)) !== pinZone(byId.get(targetId))) return orderedIds;
+  if (groups) return moveWithinGroups(orderedIds, groups, id, targetId, position) ?? orderedIds;
 
   const withoutId = orderedIds.filter((c) => c !== id);
   const targetIndex = withoutId.indexOf(targetId);
-  if (targetIndex === -1) return orderedIds as string[];
+  if (targetIndex === -1) return orderedIds;
   const insertAt = position === "before" ? targetIndex : targetIndex + 1;
   return [...withoutId.slice(0, insertAt), id, ...withoutId.slice(insertAt)];
 }
@@ -677,12 +677,12 @@ export function reorderGroupBlock(
   groupId: string,
   targetId: string,
   position: "before" | "after",
-): string[] {
+): readonly string[] {
   const byId = new Map(columns.map((c) => [c.id, c] as const));
   const zone = pinZone(byId.get(targetId));
   const members = orderedIds.filter((id) => groups.paths.get(id)?.includes(groupId));
-  if (members.length === 0 || members.some((id) => pinZone(byId.get(id)) !== zone)) return orderedIds as string[];
-  return moveGroupBlock(orderedIds, groups, groupId, targetId, position) ?? (orderedIds as string[]);
+  if (members.length === 0 || members.some((id) => pinZone(byId.get(id)) !== zone)) return orderedIds;
+  return moveGroupBlock(orderedIds, groups, groupId, targetId, position) ?? orderedIds;
 }
 
 /**

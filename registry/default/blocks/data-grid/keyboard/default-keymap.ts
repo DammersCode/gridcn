@@ -92,6 +92,12 @@ export const DEFAULT_KEYMAP: Keymap = {
  * binding (the implicit printable-key fallback) but is still shadowable by a `commands` entry.
  */
 export const BUILTIN_ACTIONS: readonly GridAction[] = [...(Object.keys(DEFAULT_KEYMAP) as GridAction[]), "typeToReplace"];
+const BUILTIN_ACTION_SET: ReadonlySet<string> = new Set(BUILTIN_ACTIONS);
+
+/** Whether `name` is one of {@link BUILTIN_ACTIONS}. */
+export function isBuiltInAction(name: string): name is GridAction {
+  return BUILTIN_ACTION_SET.has(name);
+}
 
 /**
  * Content equality for `keymap` props: the same action keys and the same binding strings in the

@@ -13,7 +13,7 @@ import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, Inter
 import { dataIndexAt } from "./view-rows";
 import { parentIdOf } from "./feature-slots";
 import { warnerOf } from "./group-view";
-import { at, getOrThrow } from "../lib/typed";
+import { at, fieldOf, getOrThrow } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -107,11 +107,11 @@ function sameColumnValue(a: unknown, b: unknown, depth = 0): boolean {
 function columnsStructurallyEqual(a: readonly AnyColumnDef[], b: readonly AnyColumnDef[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i] as Record<string, unknown>;
-    const y = b[i] as Record<string, unknown>;
+    const x = at(a, i);
+    const y = at(b, i);
     const keys = Object.keys(x);
     if (keys.length !== Object.keys(y).length) return false;
-    for (const key of keys) if (!sameColumnValue(x[key], y[key])) return false;
+    for (const key of keys) if (!sameColumnValue(fieldOf(x, key), fieldOf(y, key))) return false;
   }
   return true;
 }
