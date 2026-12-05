@@ -6,10 +6,11 @@ import { DataGridBody, DataGridProvider, DataGridRoot, type ColumnDef } from "..
 import { RenderBoundary } from "./render-boundary";
 import { cellTypes } from "../cell-types/cell-types";
 
-type Row = { id: string; a: string; b: string };
-const rows: Row[] = Array.from({ length: 5 }, (_, i) => ({ id: `r${i}`, a: `a${i}`, b: `b${i}` }));
+type Row = { id: string; a: string; b: string; c: boolean };
+const rows: Row[] = Array.from({ length: 5 }, (_, i) => ({ id: `r${i}`, a: `a${i}`, b: `b${i}`, c: i % 2 === 0 }));
 const columns: ColumnDef<Row, unknown>[] = [
   { id: "a", header: "A", accessorKey: "a" },
+  { id: "c", header: "C", accessorKey: "c", type: "checkbox" },
   { id: "b", header: "B", accessorKey: "b", renderCell: ({ value }) => String(value) },
 ];
 
@@ -33,15 +34,15 @@ describe("CellBoundaryGate", () => {
         </DataGridRoot>
       </DataGridProvider>,
     );
-    expect(container.querySelectorAll('[role="gridcell"]').length).toBe(10);
-    // column b has renderCell: 5 rows; the built-in text cells of column a mount none
+    expect(container.querySelectorAll('[role="gridcell"]').length).toBe(15);
+    // column b has renderCell: 5 rows; the built-in text and checkbox cells mount none
     expect(renders).toHaveBeenCalledTimes(5);
   });
 
   it("keeps an open editor, its typed draft, and its focus when a cell of another row throws", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("reportError", vi.fn());
-    const throwing: ColumnDef<Row, unknown>[] = [columns[0]!, { ...columns[1]!, renderCell: ({ value }) => { if (value === "boom") throw new Error("bad cell"); return String(value); } }];
+    const throwing: ColumnDef<Row, unknown>[] = [columns[0]!, { ...columns[2]!, renderCell: ({ value }) => { if (value === "boom") throw new Error("bad cell"); return String(value); } }];
     let api!: StoreApi<DataGridStoreState>;
     function Probe() {
       api = useDataGridStoreApi();
