@@ -1,3 +1,5 @@
+import { isThenable } from "../store/async-gate";
+
 /** Throws when `condition` is falsy; narrows it to truthy after the call. */
 export function invariant(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -29,8 +31,4 @@ export function isDefined<T>(value: T | null | undefined): value is T {
 /** True when no item is a thenable, so the list needs no `await`. */
 export function allSync<T>(items: readonly (T | PromiseLike<T>)[]): items is readonly T[] {
   return items.every((item) => !isThenable(item));
-}
-
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (typeof value === "object" || typeof value === "function") && value !== null && "then" in value && typeof value.then === "function";
 }

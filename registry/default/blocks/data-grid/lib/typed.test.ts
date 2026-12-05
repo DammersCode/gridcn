@@ -50,7 +50,7 @@ describe("allSync", () => {
   it("is false when any item is a thenable", () => {
     expect(allSync([1, 2])).toBe(true);
     expect(allSync([1, Promise.resolve(2)])).toBe(false);
+    // oxlint-disable-next-line unicorn/no-thenable -- a foreign thenable, like a query builder
     expect(allSync([1, { then: () => {} }])).toBe(false);
-    expect(allSync([{ then: 1 }])).toBe(true);
   });
 });

@@ -9,6 +9,7 @@ import type { AggregateReducer } from "./group-types";
 import type { CellEditorProps, CellTypeFilter, ColumnFilter } from "./cell-type-types";
 import type { DataGridApi } from "./plugin-types";
 import type { ColumnPin } from "./column-layout-types";
+import type { ColumnDefOf } from "./store/types";
 
 export type { KeyBinding };
 
@@ -204,9 +205,7 @@ export type CellRenderProps<TData, TValue, TOptions = unknown> = {
   viewRowIndex: number;
   /** The column's `options`, typed through `TOptions` (your declared options type) when the cell type is parameterized with it. A cell type's `Cell` and `renderCell` receive it. */
   options?: TOptions | undefined;
-  // `any` options keep validate's union from poisoning renderCell's bivariance when TValue erases
-  // to `unknown` at the array boundary.
-  column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  column: ColumnDefOf<TData, TValue>;
   /** True while this cell is the active cell. */
   isActive: boolean;
 };
@@ -219,9 +218,7 @@ export type CellClassNameCtx<TData, TValue> = {
   rowId: string;
   /** The column's id. With `rowId`, addresses this cell stably. */
   columnId: string;
-  // `any` options keep validate's union from poisoning this type's bivariance when TValue erases
-  // to `unknown` at the array boundary.
-  column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  column: ColumnDefOf<TData, TValue>;
   /** Display (view-index) row index — the sorted/filtered position, matching what the user sees. */
   viewRowIndex: number;
 };

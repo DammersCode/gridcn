@@ -2,7 +2,7 @@ import type { InternalSyncProps } from "./types";
 
 /** Whether an event-time gate answered with a promise instead of a plain value. */
 export function isThenable<T = unknown>(value: unknown): value is PromiseLike<T> {
-  return typeof value === "object" && value !== null && typeof (value as { then?: unknown }).then === "function";
+  return typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
 }
 
 /** Whether `value` is a native promise, also one from another realm; a foreign thenable, such as a query builder, is a plain value. */
