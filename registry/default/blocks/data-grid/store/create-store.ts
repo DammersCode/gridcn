@@ -161,7 +161,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes), initLabels);
   const initColumns = withGridLocale(init.columns, initLocale, initCellTypes, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
-  const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory; // the other SyncMemory fields are filled by the first sync
+  const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory; // createDataGridStore fills the other fields below (Object.assign, the selection and layout lines)
   const warnGroupIssueOnce = createWarnOnce();
   const warnGroupIssues = (model: ColumnGroupModel | null): void => {
     if (!model || process.env.NODE_ENV === "production") return;
