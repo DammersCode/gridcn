@@ -228,7 +228,7 @@ All green before committing — a red gate gets fixed, not committed around. Run
 4. `npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project conformance --coverage`
 5. `npx vitest run --project browser --bail=1` (about 2 minutes; `--bail=1` stops a failure cascade early)
 
-Fast check while you work: `npx vitest run <file> --project unit` for a unit file, `npx vitest run <file> --project browser` for a browser file. Run the full gates before you commit.
+Fast check while you work: `npx vitest run <file> --project unit` for a unit file, `npx vitest run <file> --project browser` for a browser file. `pnpm test:changed` runs only the unit tests that depend on your uncommitted changes. `pnpm gates:fast` runs types, lint and the unit project side by side (no coverage, so it is not the commit gate). Run the full gates before you commit.
 
 Browser runs share one port. Take the lock before a `--project browser` or `browser-compiled` run: loop `mkdir R:/repos/danny/.review-browser-lock` until it succeeds, run, then `rmdir` it, also on failure. Use `--maxWorkers=3` under load.
 
