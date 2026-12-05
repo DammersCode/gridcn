@@ -1,10 +1,16 @@
 import * as React from "react";
 import type { ComponentType, ReactNode } from "react";
 import type { RowGeometry } from "../virtualization/row-geometry";
-import { at, getOrThrow } from "../lib/typed";
+import { at, fieldOf, getOrThrow } from "../lib/typed";
+
+type ActivityComponent = ComponentType<{ mode: "visible" | "hidden"; children?: ReactNode | undefined }>;
+
+// React 19.2 exports Activity as an element type symbol, so presence is the only check
+const isActivity = (value: unknown): value is ActivityComponent => value !== undefined;
 
 /** `Activity` of React 19.2; `undefined` on older 19.x, where a named import would not type-check. */
-export const ReactActivity = (React as unknown as { Activity?: ComponentType<{ mode: "visible" | "hidden"; children?: ReactNode | undefined }> | undefined }).Activity;
+const activity = fieldOf(React, "Activity");
+export const ReactActivity = isActivity(activity) ? activity : undefined;
 
 /** The most that `keepDetailsMounted` keeps. */
 export const MAX_KEPT_DETAILS = 50;
