@@ -13,6 +13,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
 import { COLUMN_BORDER } from "./columns/column-border";
@@ -171,6 +172,192 @@ function placeInlineAlert(alert: HTMLElement | null): void {
   alert.toggleAttribute("data-end", rtl ? box.left < left : box.right > left + scroller.clientWidth);
 }
 
+type CellColumn = DataGridCellProps["column"];
+
+function cellStyleOf(cell: { pinned: CellColumn["pin"]; viewColumnIndex: number; gridColOffset: number; isActive: boolean; hasError: boolean; isFlashing: boolean }): CSSProperties {
+  const style: CSSProperties = {
+    gridColumnStart: cell.viewColumnIndex + cell.gridColOffset,
+    ...pinnedInsetStyle(cell.pinned, cell.viewColumnIndex),
+  };
+  // pinned outranks active-unpinned: pinning is a spatial guarantee, active is a focus state.
+  style.zIndex = cellLayer(Boolean(cell.pinned), cell.isActive);
+  if (cell.hasError && style.zIndex === GRID_LAYER.cell) style.zIndex = GRID_LAYER.cell + 1;
+  // One-shot pulse on a freshly written cell; the animation overrides `background-color` only while
+  // running, so the cell's own bg/hover classes take over again the moment the key lifts.
+  if (cell.isFlashing) style.animation = FLASH_ANIMATION;
+  return style;
+}
+
+/**
+ * Focuses the active cell imperatively (never scrollIntoView — cells live in the transformed canvas layer) once it becomes active,
+ * unless the editor owns focus. errorMessage re-triggers because the tooltip mount remounts the cell div, dropping DOM focus.
+ * Returns the editor's focus handler.
+ */
+function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActive: boolean; isEditing: boolean; errorMessage: string | null }) {
+  const { isActive, isEditing, errorMessage } = cell;
+  const focusLeftGridRef = useRef(false);
+  useEffect(() => {
+    if (!isEditing) return;
+    const onFocusOut = (event: FocusEvent) => {
+      const target = event.relatedTarget;
+      // focus moving into this grid's detail or a nested grid leaves the grid, like a move outside it
+      focusLeftGridRef.current = target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
+    };
+    document.addEventListener("focusout", onFocusOut, true);
+    return () => document.removeEventListener("focusout", onFocusOut, true);
+  }, [isEditing, cellRef]);
+  // React delivers a guard's focus late; a stale event must not undo a Tab out
+  const onEditorFocus = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
+    if (isPortaledEvent(event) && event.target === event.target.ownerDocument.activeElement) focusLeftGridRef.current = false;
+  }, []);
+  // A commit caused by focus moving to a control outside the grid (Tab) must not pull focus back.
+  useLayoutEffect(() => {
+    const focusLeftGrid = focusLeftGridRef.current;
+    focusLeftGridRef.current = false;
+    if (!isActive || isEditing || focusLeftGrid || !cellRef.current) return;
+    // a seeded active cell must not steal focus on page load, so Tab starts at the page start
+    if (cellRef.current.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
+    if (!cellRef.current.contains(cellRef.current.ownerDocument.activeElement) && !keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
+  }, [isActive, isEditing, errorMessage, cellRef]);
+  return onEditorFocus;
+}
+
+type EditSessionInput = { storeApi: ReturnType<typeof useDataGridStoreApi>; column: CellColumn; cellType: CellType; value: unknown; isEditing: boolean; editSession: number | undefined };
+
+/** The editor callbacks of one cell: `onChange` and `commit` share the pending value, and an untouched edit closes without validating. */
+function useCellEditSession({ storeApi, column, cellType, value, isEditing, editSession }: EditSessionInput) {
+  // An editor calls onChange then commit synchronously; commit reads the ref onChange last wrote.
+  const pendingValueRef = useRef<unknown>(value);
+  // no onChange or commitValue since the edit opened: commit closes without validating or writing, so an app write during the edit stays
+  const untouchedRef = useRef(true);
+  // the reset runs as the cleanup of the ending session, before the next editor's mount effects, so their onChange stays
+  useLayoutEffect(
+    () => () => {
+      untouchedRef.current = true;
+    },
+    [isEditing, editSession],
+  );
+  const onChange = useCallback((nextValue: unknown) => {
+    pendingValueRef.current = nextValue;
+    untouchedRef.current = false;
+  }, []);
+  // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
+  const internalActions = getInternalActions(storeApi);
+  // the column and cell type reach the render boundary with their row and value types erased
+  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined, storeApi.getState().labels), editSession);
+  const commit = useCallback(
+    (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
+    [asyncValidate, internalActions],
+  );
+  const commitValue = useCallback(
+    (nextValue: unknown, movement?: { dx: number; dy: number }) => {
+      pendingValueRef.current = nextValue;
+      untouchedRef.current = false;
+      asyncValidate.commit(nextValue, movement);
+    },
+    [asyncValidate],
+  );
+  const { actions } = storeApi.getState();
+  const cancel = useCallback(() => {
+    asyncValidate.cancelPending();
+    actions.cancelEditing();
+  }, [actions, asyncValidate]);
+  return { onChange, commit, commitValue, cancel, pending: asyncValidate.pending };
+}
+
+type CellContentInput = Pick<DataGridCellProps, "row" | "rowId" | "initialText" | "editSession"> & {
+  column: CellColumn;
+  cellType: CellType;
+  value: unknown;
+  viewRowIndex: number;
+  isActive: boolean;
+  isEditing: boolean;
+  isSkeleton: boolean;
+  gateThrew: boolean;
+  rejectionCount: number;
+  cellErrorScope: object | undefined;
+  edit: ReturnType<typeof useCellEditSession>;
+};
+
+/** The editor, `renderCell`, or the cell type's `Cell`, under a render boundary unless it is a built-in cell; a skeleton block for a hole. */
+function cellContentOf(input: CellContentInput): ReactNode {
+  const { row, rowId, column, cellType, value, viewRowIndex, isActive, isEditing, edit } = input;
+  if (input.isSkeleton) {
+    // Static shimmer block (CSS animate-pulse only, no per-frame JS) sized to roughly a text line;
+    // one shape covers every column type since there's no real value to shape it around yet.
+    return <div className="h-4 w-3/4 motion-safe:animate-pulse rounded-md bg-muted" />;
+  }
+  let content: ReactNode;
+  if (isEditing) {
+    const Editor = cellType.Editor;
+    content = (
+      <EditingCellTypeContext value={cellType}>
+      <Editor
+        key={input.editSession}
+        value={value}
+        initialText={input.initialText}
+        row={row}
+        rowId={rowId}
+        columnId={column.id}
+        column={column}
+        options={column.options}
+        onChange={edit.onChange}
+        commit={edit.commit}
+        commitValue={edit.commitValue}
+        cancel={edit.cancel}
+        pending={edit.pending}
+        rejectionCount={input.rejectionCount}
+      />
+      </EditingCellTypeContext>
+    );
+  } else if (column.renderCell) {
+    content = <RenderFunction render={column.renderCell} ctx={{ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }} />;
+  } else {
+    const Cell = cellType.Cell;
+    content = <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />;
+  }
+  if (!input.gateThrew && !isEditing && column.renderCell === undefined && isBuiltInCellType(cellType)) return content;
+  return (
+    <RenderBoundary scope={input.cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? edit.cancel : undefined}>
+      {content}
+    </RenderBoundary>
+  );
+}
+
+type CellClassInput = { isEditing: boolean; opaque: boolean; isSearchMatch: boolean; isPinnedRow: boolean; align: string; isNumberOrDate: boolean; errorMessage: string | null; gridCellClassName: string | undefined; columnCellClassName: string | undefined };
+
+function cellClassOf({ isEditing, opaque, isSearchMatch, isPinnedRow, align, isNumberOrDate, errorMessage, gridCellClassName, columnCellClassName }: CellClassInput): string {
+  return cn(
+    "relative flex items-center border-b border-border px-2 outline-none",
+    // the editing cell does not clip, so the inline error line can leave it
+    !isEditing && "overflow-hidden",
+    COLUMN_BORDER,
+    // Pinned cells sit opaque above the scrolled canvas, so they carry their own hover tint
+    // (pre-composited with color-mix). Every other cell stays transparent and shows the row's tint:
+    // a hover rule on each cell restyles the whole row on every hover change, which costs a scroll frame.
+    opaque && "bg-background [--grid-flash-base:var(--color-background)] group-data-hovered/row:bg-[color-mix(in_srgb,var(--color-muted)_50%,var(--color-background))]",
+    // own token, not accent/muted; presets without it fall back to a primary tint stronger than the selection fill.
+    isSearchMatch &&
+      (opaque
+        ? `${SEARCH_MATCH_COLOR} data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_60%,var(--color-background))] dark:data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_25%,var(--color-background))]`
+        : SEARCH_MATCH_PAINT),
+    // Pinned-row bands are opaque too; color-mix() keeps their 30% tint opaque.
+    isPinnedRow && "bg-[color-mix(in_oklch,var(--color-muted)_30%,var(--color-background))] font-medium",
+    align === "start" && "justify-start text-start",
+    align === "center" && "justify-center text-center",
+    align === "end" && "justify-end text-end",
+    isNumberOrDate && !isEditing && "tabular-nums",
+    // A `validate` rejection and a `cellErrors` entry share the shadcn aria-invalid ring, inset; the z-index lifts it above overlays.
+    errorMessage && "aria-invalid:ring-3 aria-invalid:ring-inset aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:-outline-offset-2 forced-colors:aria-invalid:outline-dashed forced-colors:aria-invalid:outline-[CanvasText]",
+    errorMessage &&
+      (opaque
+        ? "aria-invalid:bg-[color-mix(in_oklch,var(--color-destructive)_10%,var(--color-background))] dark:aria-invalid:bg-[color-mix(in_oklch,var(--color-destructive)_15%,var(--color-background))]"
+        : "aria-invalid:bg-destructive/10 dark:aria-invalid:bg-destructive/15"),
+    gridCellClassName,
+    columnCellClassName,
+  );
+}
+
 /** Renders via the column's cell type (`Cell`/`Editor`), or `column.renderCell` for a display-only override. */
 function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const {
@@ -202,7 +389,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const gateThrew = use(CellBoundaryContext);
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
   const storeApi = useDataGridStoreApi();
-  const { actions, tree: treeFeature, detail: detailFeature } = storeApi.getState();
+  const { tree: treeFeature, detail: detailFeature } = storeApi.getState();
   const TreeLead = treeFeature?.Lead;
   const DetailToggle = detailFeature?.Toggle;
   const cellRef = useRef<HTMLDivElement | null>(null);
@@ -215,45 +402,9 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const readOnly = isPinnedRow || Boolean(gridReadOnly || columnReadOnly);
   const opaque = pinned || isPinnedRow;
 
-  const style: CSSProperties = {
-    gridColumnStart: viewColumnIndex + gridColOffset,
-    ...pinnedInsetStyle(pinned, viewColumnIndex),
-  };
-  // pinned outranks active-unpinned: pinning is a spatial guarantee, active is a focus state.
-  style.zIndex = cellLayer(Boolean(pinned), isActive);
-  if (errorMessage && style.zIndex === GRID_LAYER.cell) style.zIndex = GRID_LAYER.cell + 1;
-  // One-shot pulse on a freshly written cell; the animation overrides `background-color` only while
-  // running, so the cell's own bg/hover classes take over again the moment the key lifts.
-  if (isFlashing) style.animation = FLASH_ANIMATION;
+  const style = cellStyleOf({ pinned, viewColumnIndex, gridColOffset, isActive, hasError: Boolean(errorMessage), isFlashing });
 
-  // Focus the active cell imperatively (never scrollIntoView — cells live in the transformed
-  // canvas layer) once it becomes active, unless the editor owns focus. errorMessage re-triggers
-  // because the tooltip mount remounts this div, dropping DOM focus.
-  const focusLeftGridRef = useRef(false);
-  useEffect(() => {
-    if (!isEditing) return;
-    const onFocusOut = (event: FocusEvent) => {
-      const target = event.relatedTarget;
-      // focus moving into this grid's detail or a nested grid leaves the grid, like a move outside it
-      focusLeftGridRef.current = target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
-    };
-    document.addEventListener("focusout", onFocusOut, true);
-    return () => document.removeEventListener("focusout", onFocusOut, true);
-  }, [isEditing]);
-  // React delivers a guard's focus late; a stale event must not undo a Tab out
-  const onEditorFocus = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
-    if (isPortaledEvent(event) && event.target === event.target.ownerDocument.activeElement) focusLeftGridRef.current = false;
-  }, []);
-
-  // A commit caused by focus moving to a control outside the grid (Tab) must not pull focus back.
-  useLayoutEffect(() => {
-    const focusLeftGrid = focusLeftGridRef.current;
-    focusLeftGridRef.current = false;
-    if (!isActive || isEditing || focusLeftGrid || !cellRef.current) return;
-    // a seeded active cell must not steal focus on page load, so Tab starts at the page start
-    if (cellRef.current.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
-    if (!cellRef.current.contains(cellRef.current.ownerDocument.activeElement) && !keepsFocusOutsideGrid(cellRef.current)) cellRef.current.focus({ preventScroll: true });
-  }, [isActive, isEditing, errorMessage]);
+  const onEditorFocus = useCellFocus(cellRef, { isActive, isEditing, errorMessage });
   const onControlFocus = useControlFocus(coord);
 
   // Pinned rows get no handlers. Skeleton cells keep pointerdown (the store's edit paths skip a missing row)
@@ -315,83 +466,9 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
         ? undefined
         : safeClass(cellErrorScope, "cellClassName", () => cellClassName.call(column, classNameCtx));
 
-  // An editor calls onChange then commit synchronously; commit reads the ref onChange last wrote.
-  const pendingValueRef = useRef<unknown>(value);
-  // no onChange or commitValue since the edit opened: commit closes without validating or writing, so an app write during the edit stays
-  const untouchedRef = useRef(true);
-  // the reset runs as the cleanup of the ending session, before the next editor's mount effects, so their onChange stays
-  useLayoutEffect(
-    () => () => {
-      untouchedRef.current = true;
-    },
-    [isEditing, editSession],
-  );
-  const onChange = useCallback((nextValue: unknown) => {
-    pendingValueRef.current = nextValue;
-    untouchedRef.current = false;
-  }, []);
-  // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
-  const internalActions = getInternalActions(storeApi);
-  // the column and cell type reach the render boundary with their row and value types erased
-  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined, storeApi.getState().labels), editSession);
-  const commit = useCallback(
-    (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
-    [asyncValidate, internalActions],
-  );
-  const commitValue = useCallback(
-    (nextValue: unknown, movement?: { dx: number; dy: number }) => {
-      pendingValueRef.current = nextValue;
-      untouchedRef.current = false;
-      asyncValidate.commit(nextValue, movement);
-    },
-    [asyncValidate],
-  );
-  const cancel = useCallback(() => {
-    asyncValidate.cancelPending();
-    actions.cancelEditing();
-  }, [actions, asyncValidate]);
+  const edit = useCellEditSession({ storeApi, column, cellType, value, isEditing, editSession });
 
-  let content: ReactNode;
-  if (isEditing) {
-    const Editor = cellType.Editor;
-    content = (
-      <EditingCellTypeContext value={cellType}>
-      <Editor
-        key={editSession}
-        value={value}
-        initialText={initialText}
-        row={row}
-        rowId={rowId}
-        columnId={column.id}
-        column={column}
-        options={column.options}
-        onChange={onChange}
-        commit={commit}
-        commitValue={commitValue}
-        cancel={cancel}
-        pending={asyncValidate.pending}
-        rejectionCount={editingRejectionCount}
-      />
-      </EditingCellTypeContext>
-    );
-  } else if (column.renderCell) {
-    content = <RenderFunction render={column.renderCell} ctx={{ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }} />;
-  } else {
-    const Cell = cellType.Cell;
-    content = <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />;
-  }
-  const shown = isSkeleton ? (
-    // Static shimmer block (CSS animate-pulse only, no per-frame JS) sized to roughly a text line;
-    // never rendered for checkbox/select cells specially — one shape covers every column type since
-    // there's no real value to shape it around yet.
-    <div className="h-4 w-3/4 motion-safe:animate-pulse rounded-md bg-muted" />
-  ) : gateThrew || isEditing || column.renderCell !== undefined || !isBuiltInCellType(cellType) ? (
-    <RenderBoundary scope={cellErrorScope} slot={isEditing ? "Editor" : column.renderCell ? "renderCell" : "Cell"} row={row} value={value} column={column} fallback={<CellRenderError />} onError={isEditing ? cancel : undefined}>
-      {content}
-    </RenderBoundary>
-  ) : (
-    content
-  );
+  const shown = cellContentOf({ row, rowId, column, cellType, value, viewRowIndex, isActive, isEditing, isSkeleton, gateThrew, initialText, editSession, rejectionCount: editingRejectionCount, cellErrorScope, edit });
 
   const cell = (
     <div
@@ -416,35 +493,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       data-search-match={isSearchMatch || undefined}
       data-flash={isFlashing || undefined}
       data-invalid={Boolean(errorMessage) || undefined}
-      className={cn(
-        "relative flex items-center border-b border-border px-2 outline-none",
-        // the editing cell does not clip, so the inline error line can leave it
-        !isEditing && "overflow-hidden",
-        COLUMN_BORDER,
-        // Pinned cells sit opaque above the scrolled canvas, so they carry their own hover tint
-        // (pre-composited with color-mix). Every other cell stays transparent and shows the row's tint:
-        // a hover rule on each cell restyles the whole row on every hover change, which costs a scroll frame.
-        opaque && "bg-background [--grid-flash-base:var(--color-background)] group-data-hovered/row:bg-[color-mix(in_srgb,var(--color-muted)_50%,var(--color-background))]",
-        // own token, not accent/muted; presets without it fall back to a primary tint stronger than the selection fill.
-        isSearchMatch &&
-          (opaque
-            ? `${SEARCH_MATCH_COLOR} data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_60%,var(--color-background))] dark:data-[search-match]:bg-[color-mix(in_oklch,var(--grid-search-color)_25%,var(--color-background))]`
-            : SEARCH_MATCH_PAINT),
-        // Pinned-row bands are opaque too; color-mix() keeps their 30% tint opaque.
-        isPinnedRow && "bg-[color-mix(in_oklch,var(--color-muted)_30%,var(--color-background))] font-medium",
-        align === "start" && "justify-start text-start",
-        align === "center" && "justify-center text-center",
-        align === "end" && "justify-end text-end",
-        isNumberOrDate && !isEditing && "tabular-nums",
-        // A `validate` rejection and a `cellErrors` entry share the shadcn aria-invalid ring, inset; the z-index below lifts it above overlays.
-        errorMessage && "aria-invalid:ring-3 aria-invalid:ring-inset aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:-outline-offset-2 forced-colors:aria-invalid:outline-dashed forced-colors:aria-invalid:outline-[CanvasText]",
-        errorMessage &&
-          (opaque
-            ? "aria-invalid:bg-[color-mix(in_oklch,var(--color-destructive)_10%,var(--color-background))] dark:aria-invalid:bg-[color-mix(in_oklch,var(--color-destructive)_15%,var(--color-background))]"
-            : "aria-invalid:bg-destructive/10 dark:aria-invalid:bg-destructive/15"),
-        gridCellClassName,
-        columnCellClassName,
-      )}
+      className={cellClassOf({ isEditing, opaque: Boolean(opaque), isSearchMatch, isPinnedRow: Boolean(isPinnedRow), align, isNumberOrDate, errorMessage, gridCellClassName, columnCellClassName })}
       style={style}
       onPointerDown={isPinnedRow ? undefined : onPointerDown}
       onClick={isPinnedRow || isSkeleton ? undefined : onClick}
