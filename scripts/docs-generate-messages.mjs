@@ -662,6 +662,7 @@ const CODE = "throws an internal code that the import dialog maps to a label in 
 
 /** Call sites that print or throw a message without a row. `line` is a fragment of the call line. */
 export const OMITTED = [
+  ...['throw new Error(message);', 'throw new RangeError(`Index ${index} out of range`);', 'throw new RangeError("Missing map key");'].map((line) => ({ file: `${B}/data-grid/lib/typed.ts`, line, reason: "an internal invariant that only a grid bug breaks" })),
   { file: `${B}/data-grid/store/write-ack.ts`, line: "reportCallbackError(message, error)", reason: FORWARD },
   ...["store/data-write.ts"].map((file) => ({ file: `${B}/data-grid/${file}`, line: 'reportCallbackError("a callback threw during the write, so the write is cancelled:"', reason: "prints the message of the verdict-hold row above" })),
   { file: `${B}/data-grid/store/async-gate.ts`, line: "throw new TypeError(`[data-grid] ${message}`);", reason: "forwards the setValue and clearValue messages" },
