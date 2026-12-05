@@ -1,11 +1,11 @@
-/** The only protocols a cell link may use; a type cannot widen the list. */
+/** The only protocols a cell link can use; a type cannot widen the list. */
 const SAFE_HREF_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 
 /** Bounds the input before parsing, so one huge stored value cannot force a URL parse per cell render. */
 const MAX_SAFE_HREF_LENGTH = 2_048;
 
 /**
- * Resolves a candidate link to a safe href, or `null` when it may not be rendered or opened.
+ * Resolves a candidate link to a safe href, or `null` when it cannot be rendered or opened.
  * Only `http:`, `https:`, and `mailto:` survive. The input is parsed with `new URL` without a
  * base, so relative (`//evil`) and scheme-less values fail; `javascript:`, `data:`, `file:`, an
  * over-long input, and a parse failure (NUL-injected schemes) all return `null`. The normalized

@@ -89,7 +89,7 @@ function writeCell(column: PlanColumn, value: unknown, limits: Limits, path: (st
   return readCell(column, value, limits, path);
 }
 
-/** Why a row id gives no key: `shape`, no value of the physical type looks like it; `declined`, the type could hold it but it exceeds a length or digit limit. */
+/** Why a row id gives no key: `shape`, no value of the physical type looks like it; `declined`, the type can hold it but it exceeds a length or digit limit. */
 export type KeyMiss = "shape" | "declined";
 
 /**

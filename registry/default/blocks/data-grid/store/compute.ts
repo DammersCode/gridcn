@@ -349,7 +349,7 @@ export function genFilterId(): string {
 
 /**
  * Backfills a missing `filterId` on any {@link FilterNode} that lacks one, at every level
- * (backward-compat: consumers may still pass plain `{columnId, operator, value}` via the controlled
+ * (backward-compat: consumers can still pass plain `{columnId, operator, value}` via the controlled
  * `filterState` prop) while preserving every id that already exists, so list rendering keyed on
  * `filterId` never jitters when `_syncProps` runs again with the same logical filters. Returns the
  * input array itself when nothing is missing, so a stable prop reference stays a stable sync input.

@@ -8,7 +8,7 @@ export function cellErrorKey(rowId: string, columnId: string): string {
 
 /**
  * Whether `key` belongs to a row in `liveRowIds`. The key is `"${rowId}:${columnId}"` and BOTH ids
- * may contain colons, so the split point is ambiguous — every colon is a candidate and the key is
+ * can contain colons, so the split point is ambiguous — every colon is a candidate and the key is
  * live when any prefix before one is a live rowId. Splitting on the last colon alone silently
  * mis-parses `("t1:o9", "meta:sku")` as rowId `"t1:o9:meta"` and prunes an error whose row is alive.
  */

@@ -1,12 +1,12 @@
 /**
- * Decaying-max velocity estimator (Phase 4): the window rendered after tick N must already cover
+ * Decaying-max velocity estimator: the window rendered after tick N must already cover
  * tick N+1's jump, but tick N+1's magnitude is unknown when tick N commits, and scrollbar-drag deltas
  * don't trend smoothly tick-to-tick (a slow tick can be immediately followed by a hard jump) — so
  * predicting "the next delta" from recent magnitudes alone can't be made reliable; a run of merely
  * average ticks gives no warning before an unprecedented one. Instead: any tick whose delta exceeds
  * {@link VELOCITY_TRIGGER_PX} (a real drag, not sub-row jitter) ramps the estimate toward the cap over
  * ~{@link VELOCITY_RAMP_TICKS} ticks, on the theory that once a drag is confirmed fast, ANY subsequent
- * tick could be the hard one — holding near the cap for the gesture's duration is what "must hold near
+ * tick can be the hard one — holding near the cap for the gesture's duration is what "must hold near
  * the MAX of recent deltas, not the mean" means in practice once deltas are this bursty. A small delta
  * WHILE STILL SCROLLING decays the estimate by {@link VELOCITY_DECAY_FACTOR} (gradual, not an instant
  * snap) — a mid-fling pause must not erode the buffer before the next hard jump. The settle commit

@@ -16,7 +16,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
  * Copy scope: the primary range if one exists (ignoring the range
  * stack — multi-rect copy is document-scoped to the primary range only), else the selected rows
  * (full width) as their disjoint `[start, end)` runs or the selected columns (full height) as their
- * disjoint member list — a CompactSelection from Ctrl-click is RLE and may hold non-contiguous
+ * disjoint member list — a CompactSelection from Ctrl-click is RLE and can hold non-contiguous
  * members, so this must not collapse to a min..max bounding rect (that would silently include
  * unselected rows/columns in between).
  */

@@ -1,6 +1,7 @@
 import type { ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
-import { type ParseServerSpecOptions, ServerSpecError, isRecord, parseServerSpec } from "./parse-server-spec";
+import { type ParseServerSpecOptions, ServerSpecError, parseServerSpec } from "./parse-server-spec";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Most ids the four lists of a tree selection hold together: the grid's cap on check decisions. */
 const MAX_TREE_SELECTION_IDS = 100_000;

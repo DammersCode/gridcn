@@ -8,6 +8,6 @@ declare module "../data-grid/types" {
   }
 }
 
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 export { lookupCellType } from "./lookup-cell-type";
 export type { LookupFetchRequest, LookupLabels, LookupOption, LookupOptions, LookupResolveRequest, LookupValue } from "./lookup-model";

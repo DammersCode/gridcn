@@ -30,7 +30,7 @@ const SPEC_FIELDS = ["sorts", "filters", "filterJoin", "searchText"] as const;
 /**
  * The parsed keys of one id list; the count is bounded before any id is read. An id no key can hold (a draft or stale id)
  * is dropped. An id the layer declines (a length or digit limit) is dropped from the selected ids and refused in the excluded ids,
- * where dropping it would put a row the key may hold back into the selection.
+ * where dropping it would put a row the key can hold back into the selection.
  */
 function keyOperands(key: PlanColumn, list: unknown, limits: ResolvedLimits, path: (string | number)[], excluded: boolean): Operand[] {
   if (!Array.isArray(list)) throw new QueryError("invalid-request", path);

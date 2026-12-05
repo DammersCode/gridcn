@@ -15,7 +15,7 @@
   "files": [
     {
       "path": "registry/default/blocks/data-grid-keybindings/data-grid-keybindings.ts",
-      "content": "/** Public entry point — the only module consumers/docs should import from. */\r\n\r\nexport { DataGridKeybindingsDialog, type DataGridKeybindingsDialogProps } from \"./keybindings-dialog\";\r\nexport {\r\n  useDataGridKeybindings,\r\n  type UseDataGridKeybindingsOptions,\r\n  type UseDataGridKeybindingsResult,\r\n} from \"./use-data-grid-keybindings\";\r\nexport { BindingChips } from \"./binding-label\";\r\n\r\n// Relative on purpose: the shadcn CLI rewrites import paths, never augmentation module names.\r\ndeclare module \"../data-grid/types\" {\r\n  interface GridActions {\r\n    openKeybindings: true;\r\n  }\r\n}\r\n",
+      "content": "/** Public entry point — the only module consumers/docs import from. */\r\n\r\nexport { DataGridKeybindingsDialog, type DataGridKeybindingsDialogProps } from \"./keybindings-dialog\";\r\nexport {\r\n  useDataGridKeybindings,\r\n  type UseDataGridKeybindingsOptions,\r\n  type UseDataGridKeybindingsResult,\r\n} from \"./use-data-grid-keybindings\";\r\nexport { BindingChips } from \"./binding-label\";\r\n\r\n// Relative on purpose: the shadcn CLI rewrites import paths, never augmentation module names.\r\ndeclare module \"../data-grid/types\" {\r\n  interface GridActions {\r\n    openKeybindings: true;\r\n  }\r\n}\r\n",
       "type": "registry:component",
       "target": "components/data-grid-keybindings/data-grid-keybindings.ts"
     },

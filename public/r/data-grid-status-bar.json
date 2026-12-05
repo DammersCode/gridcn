@@ -11,7 +11,7 @@
   "files": [
     {
       "path": "registry/default/blocks/data-grid-status-bar/data-grid-status-bar.ts",
-      "content": "/** Public entry point — the only module consumers/docs should import from. */\r\n\r\nexport {\r\n  DataGridStatusBar,\r\n  type DataGridStatusBarProps,\r\n  type StatusBarAggregate,\r\n} from \"./status-bar\";\r\nexport { useDataGridSelectionStats } from \"./use-data-grid-selection-stats\";\r\nexport { MAX_STATUS_CELLS, type SelectionStats } from \"./compute-selection-stats\";\r\n",
+      "content": "/** Public entry point — the only module consumers/docs import from. */\r\n\r\nexport {\r\n  DataGridStatusBar,\r\n  type DataGridStatusBarProps,\r\n  type StatusBarAggregate,\r\n} from \"./status-bar\";\r\nexport { useDataGridSelectionStats } from \"./use-data-grid-selection-stats\";\r\nexport { MAX_STATUS_CELLS, type SelectionStats } from \"./compute-selection-stats\";\r\n",
       "type": "registry:component",
       "target": "components/data-grid-status-bar/data-grid-status-bar.ts"
     },

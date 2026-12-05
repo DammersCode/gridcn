@@ -29,7 +29,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * that prop's doc for precedence.
    */
   defaultData?: readonly TData[] | undefined;
-  // ColumnDef's 3rd param (TValidate) erases to `any`, not `unknown` (see AnyColumnDef): `validate`'s function-or-schema
+  // ColumnDef's 3rd param (TValidate) erases to `any`, not `unknown`: `validate`'s function-or-schema
   // union can't stay bivariant as a plain property, so a defineColumns literal's narrow-TValue `validate` needs this widening.
   columns: readonly ColumnDefOf<TData>[];
   /** Fields every column gets unless it sets them itself, such as `width`, `sortable`, or `resizable`; a column field replaces the default field whole. */
@@ -181,7 +181,7 @@ export type DataGridSyncProps<TData = unknown> = {
   onPageChange?: ((page: number) => void) | undefined;
   /**
    * Aborts an async gate (`onBeforeDeleteRows`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `processPaste`, `processCellFromClipboard`, `processReplace`, the import `mapColumn`, an async `validate` holding a paste, fill, or clear) whose promise
-   * has not settled after this many ms (one number for every gate, or a number per gate name): its `signal` aborts, the action is cancelled, and the next action may start. Default: off
+   * has not settled after this many ms (one number for every gate, or a number per gate name): its `signal` aborts, the action is cancelled, and the next action can start. Default: off
    * (a gate waits for its promise).
    */
   gateTimeoutMs?: number | Partial<Record<Exclude<GateName, "import">, number>> | undefined;

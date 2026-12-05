@@ -48,7 +48,7 @@ export type FilterJoinOperator = "and" | "or";
  * One filter row: `{ columnId: "age", operator: "gt", value: "30" }`. `value` holds text for every operator,
  * numbers and dates included (`"30"`, `"2025-01-31"`); the operators `empty` and `notEmpty` take no value.
  * `value` is a single string for most operators. `isBetween` carries an inclusive `[min, max]`
- * tuple (either bound may be `""` for an open-ended range); `isAnyOf` carries a `string[]` of
+ * tuple (either bound can be `""` for an open-ended range); `isAnyOf` carries a `string[]` of
  * accepted values and matches when the cell text equals any of them; `isNoneOf` carries a
  * `string[]` of excluded values and matches when the cell text equals none of them (an empty list
  * matches every row). `filterId` is a stable

@@ -30,7 +30,7 @@ export type DataGridApi<TData> = {
   getSelection(): SelectionState;
   /** The checked rows for a bulk action, the same value `useDataGridSelectedRows()` returns: the remembered hidden checked rows included, or "all matching except these ids". */
   getSelectedRows(): DataGridSelectedRows;
-  /** The data row with this row id, shown or not (a filter, a page, or a closed parent may hide it); `undefined` for an id not in `data`. */
+  /** The data row with this row id, shown or not (a filter, a page, or a closed parent can hide it); `undefined` for an id not in `data`. */
   getRow(rowId: string): TData | undefined;
   /** The data row at a view (display) row index — the same read `useDataGridRow` performs, without a subscription. */
   getRowAt(viewRowIndex: number): TData | undefined;

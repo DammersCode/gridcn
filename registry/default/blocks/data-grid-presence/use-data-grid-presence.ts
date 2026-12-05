@@ -20,7 +20,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Options for {@link useDataGridPresence}. */
 export type UseDataGridPresenceOptions = {
-  /** Cap on the rects one range entry may paint (default {@link MAX_RESOLVED_RECTS}, 1024). Lower it to protect a dense overlay, raise it for a known-large remote selection. */
+  /** Cap on the rects one range entry can paint (default {@link MAX_RESOLVED_RECTS}, 1024). Lower it to protect a dense overlay, raise it for a known-large remote selection. */
   maxRects?: number | undefined;
   /**
    * Called after the overlay commits (not while it renders), once each time a range entry's
@@ -67,7 +67,7 @@ export type UseDataGridPresenceResult = {
  *
  * A hook (not a `<DataGridPresence>` component) is the simplest wiring here: the plugin must be
  * threaded into `plugins` on `DataGridProvider`, which sits ABOVE anywhere a child component
- * could register it — a hook called once in the consumer's own component (before rendering the
+ * can register it — a hook called once in the consumer's own component (before rendering the
  * provider) avoids that inversion entirely, with no new context needed.
  */
 export function useDataGridPresence(options: UseDataGridPresenceOptions = {}): UseDataGridPresenceResult {

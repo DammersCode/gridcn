@@ -21,7 +21,7 @@ export type { AutosizeOptions, ColumnGroupDef, ColumnLayout, ColumnPin } from ".
 
 // `keyof unknown & string` is `never`, so the erased `ColumnDef<unknown, ...>` needs this case,
 // else `accessorKey` collapses to an uninhabited `undefined` field.
-/** The keys of a row type that a column `accessorKey` may name; any string for an untyped row. */
+/** The keys of a row type that a column `accessorKey` can name; any string for an untyped row. */
 export type AccessorKeyOf<TData> = unknown extends TData ? string : keyof TData & string;
 
 declare const viewIndexBrand: unique symbol;
@@ -66,7 +66,7 @@ export type CellRange = { start: CellRef; end: CellRef };
  * ctrl-click range stack, and the whole-row/whole-column channels. The active cell is
  * deliberately not part of it — it moves on every arrow key, and controlling it would push every
  * keystroke through the consumer's render; it stays uncontrolled with `onActiveCellChange`.
- * `anchor` may lie inside the range (Ctrl+A puts the active cell as the anchor inside the
+ * `anchor` can lie inside the range (Ctrl+A puts the active cell as the anchor inside the
  * region); a resolved anchor outside its range resets to `range.start`.
  */
 export type SelectionState = {
@@ -413,10 +413,10 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
   /**
    * Rejects a value: the function form returns an error message (`null` accepts) and gets `ctx` (the rows before the write, the cells this write sets, `valueOf`; `unique()` uses it), or any
    * `StandardSchemaV1` for `TValue` (Zod/Valibot/ArkType/...) — detected at the call site via
-   * `"~standard" in validate`. A schema's `validate` may resolve async: the single-cell editor
+   * `"~standard" in validate`. A schema's `validate` can resolve async: the single-cell editor
    * commit waits for it with the editor open, `commitCellValue` and a checkbox toggle wait before they write, and a bulk write (paste, fill, `updateCells`) holds
    * the batch until every cell settles (at most 32 validations run at once).
-   * On success the COMMITTED value is `result.value`: a schema may transform, but its output type is its input type, so a transform to another type does not type-check.
+   * On success the COMMITTED value is `result.value`: a schema can transform, but its output type is its input type, so a transform to another type does not type-check.
    * `TValidate` keeps `defineColumns` columns with a narrow `TValue` assignable to the shared `ColumnDef<TData, unknown>` array; it erases only at the store boundary (see `AnyColumnDef`).
    */
   validate?: ((value: TValidate, row: TData, ctx: CellValidateContext<TData, TValidate>) => string | null) | StandardSchemaV1<TValidate> | undefined;

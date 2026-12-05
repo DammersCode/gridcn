@@ -17,7 +17,7 @@ const reduce = (reducer: string, values: number[]): number | null => {
   return reducer === "avg" ? sum / values.length : sum;
 };
 
-/** A server that implements the grouping contract over fixed rows: the oracle of the group tests. `rows` may change between requests. */
+/** A server that implements the grouping contract over fixed rows: the oracle of the group tests. `rows` can change between requests. */
 export function fakeServer<T extends { id: string }>(rows: T[], answerFor?: (request: ServerRowsRequest<never>) => Answer<T> | undefined) {
   const calls: ServerRowsRequest<never>[] = [];
   const valueOf = (row: T, columnId: string) => (row as Record<string, unknown>)[columnId];

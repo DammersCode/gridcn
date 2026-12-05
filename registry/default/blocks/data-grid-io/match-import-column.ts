@@ -95,7 +95,7 @@ export function applyImportOptions(
   return mapping;
 }
 
-/** {@link applyImportOptions} for a `mapColumn` that may answer with a promise: a Promise when any column does, else the plain array. */
+/** {@link applyImportOptions} for a `mapColumn` that can answer with a promise: a Promise when any column does, else the plain array. */
 export function resolveImportMapping(
   importHeaders: readonly string[],
   gridColumns: readonly ImportTargetColumn[],

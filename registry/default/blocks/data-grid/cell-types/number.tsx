@@ -25,7 +25,7 @@ const COMMA_GROUPS = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
 const DOT_GROUPS_COMMA_DECIMAL = /^[+-]?\d{1,3}(?:\.\d{3})+,\d+$/;
 const SINGLE_GROUP_AMBIGUOUS = /^[+-]?\d{1,3},\d{3}$/;
 
-/** Reads a pasted number to the text `Number()` parses; throws for text that could mean two numbers or none. */
+/** Reads a pasted number to the text `Number()` parses; throws for text that can mean two numbers or none. */
 function normalizeNumberText(text: string): string {
   const trimmed = text.trim();
   if (SINGLE_GROUP_AMBIGUOUS.test(trimmed)) throw new UnparseableTextError(`"${trimmed}" is ambiguous`);

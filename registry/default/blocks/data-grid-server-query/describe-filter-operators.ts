@@ -5,7 +5,7 @@ export type BuiltInOperatorName =
   | "contains" | "notContains" | "equals" | "notEquals" | "startsWith" | "endsWith" | "empty" | "notEmpty"
   | "gt" | "gte" | "lt" | "lte" | "isBetween" | "isAnyOf" | "isNoneOf";
 
-/** What the client may offer for one column. */
+/** What the client can offer for one column. */
 export type ColumnDescriptor = {
   operators: (BuiltInOperatorName | ColumnOperator)[];
   filterable: boolean;

@@ -66,7 +66,7 @@ export type BuildImportedRowsOptions<TData> = {
   cellTypes: Record<string, CellType<TData, unknown, unknown>>;
   /** Builds a fresh row for import row `index`; required — the dialog never writes to the grid store directly. A promise makes the build a Promise; a rejection rejects it. `ctx.signal` is `options.signal`. */
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
-  /** Parses one cell instead of `cellType.fromText`; may return a promise, which makes the build asynchronous. Its value is validated like any other. */
+  /** Parses one cell instead of `cellType.fromText`; can return a promise, which makes the build asynchronous. Its value is validated like any other. */
   processCellFromText?: ProcessCellFromText<TData> | undefined;
   /** Checked between chunks on the chunked path (above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows, or with `processCellFromText`) and after an async `createRow`; an aborted signal throws `"import-cancelled"`. A small synchronous build ignores it. */
   signal?: AbortSignal | undefined;

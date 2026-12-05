@@ -28,9 +28,9 @@ export type DataGridMarkerCellProps = {
   viewRowIndex: number;
   /** The row's stable id; a placeholder id on an unloaded (lazy) hole. */
   rowId: string;
-  /** Number/rest zone of the cell: resolves the plain/shift/ctrl click-select gesture and starts a row-range drag (see use-grid-interaction.ts' onMarkerPointerDown). */
+  /** Number/rest zone of the cell: resolves the plain/shift/ctrl click-select gesture and starts a row-range drag. */
   onPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLDivElement>) => void;
-  /** Arms the same row-range drag from a press on the checkbox glyph itself, without pre-empting its own click->toggle (see use-grid-interaction.ts' onMarkerCheckboxPointerDown). */
+  /** Arms the same row-range drag from a press on the checkbox glyph itself, without pre-empting its own click->toggle. */
   onCheckboxPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Arms the row-reorder drag from a press on the drag handle zone; a stable callback from the body's useRowReorder instance. */
   onReorderPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;

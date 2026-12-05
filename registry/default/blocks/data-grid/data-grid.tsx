@@ -20,7 +20,7 @@ import { DATA_GRID_ROOT_PROP_KEYS, type DataGridRootProps } from "./root-props";
 import { DataGridHeader, type HeaderCellRenderer } from "./header";
 import { DataGridBody } from "./body";
 
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 export { DataGridRoot } from "./root";
 export type { DataGridRootProps, EmptyStateReason, EmptyStateRenderer, LoadingStateReason, LoadingStateRenderer, ErrorStateContext, ErrorStateRenderer } from "./root-props";
 export type { GridErrorCode, GridErrorEvent } from "./store/grid-error";

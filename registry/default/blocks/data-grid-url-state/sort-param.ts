@@ -6,7 +6,7 @@ const MAX_URL_SORT_SEGMENTS = 256;
 
 /**
  * Compact URL encoding for {@link SortSpec}[]: comma-separated `columnId:direction` pairs,
- * column id percent-encoded (ids are consumer-controlled and may contain `,`/`:`).
+ * column id percent-encoded (ids are consumer-controlled and can contain `,`/`:`).
  *
  * @example serializeSortState([{ columnId: "name", direction: "asc" }, { columnId: "age", direction: "desc" }])
  * // => "name:asc,age:desc"

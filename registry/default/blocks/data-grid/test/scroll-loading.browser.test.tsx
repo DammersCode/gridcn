@@ -117,7 +117,7 @@ describe("skeleton rows for undefined data holes", () => {
   });
 });
 
-/** Resolves once the spy stays silent for 20 frames, which outlasts the 150ms isScrolling debounce whose settle commit may still notify. */
+/** Resolves once the spy stays silent for 20 frames, which outlasts the 150ms isScrolling debounce whose settle commit can still notify. */
 async function untilQuiet(spy: { mock: { calls: unknown[] } }) {
   let calls = spy.mock.calls.length;
   for (let quiet = 0; quiet < 20; quiet++) {

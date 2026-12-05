@@ -32,7 +32,7 @@ export function unloadRows<TData>(prev: readonly (TData | undefined)[], targets:
 
 /**
  * Removes unloaded slots from the ranges the hook claims. A kept slot (a protected row that stays) moves from `loaded` to `stale`,
- * so the next window fetches its block whole and the answer replaces or moves the row. Idempotent: a StrictMode updater may run twice.
+ * so the next window fetches its block whole and the answer replaces or moves the row. Idempotent: a StrictMode updater can run twice.
  */
 export function forgetUnloaded<TData>(core: Core<TData>, cleared: readonly RowRange[], kept: readonly RowRange[] = []) {
   if (cleared.length === 0 && kept.length === 0) return;

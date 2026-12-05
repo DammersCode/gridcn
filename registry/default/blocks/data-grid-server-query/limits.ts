@@ -22,7 +22,7 @@ export type QueryLimits = {
   maxValueQueryLength?: number | undefined;
   /** Most rows of one request. Default 1000. */
   maxPageSize?: number | undefined;
-  /** Largest `start` a request may carry. Default: none. */
+  /** Largest `start` a request can carry. Default: none. */
   maxOffset?: number | undefined;
   /** Most column ids of one aggregates request. Default 10000. */
   maxColumnIds?: number | undefined;

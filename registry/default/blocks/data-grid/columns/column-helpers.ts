@@ -34,7 +34,7 @@ export type TypedColumnDef<TData, K extends CellTypeKey> = Omit<
   accessorKey?: KeysMatching<TData, CellValueOf<K>> | undefined;
 };
 
-/** `TypedColumnDef` for the default "text" branch, where `type` may be omitted. */
+/** `TypedColumnDef` for the default "text" branch, where `type` can be omitted. */
 export type TypedTextColumnDef<TData> = Omit<TypedColumnDef<TData, "text">, "type"> & {
   type?: "text" | undefined;
 };
@@ -62,7 +62,7 @@ export type AnyTypedColumn<TData, TExtra extends ExtraCellTypes = {}> =
   | { [K in Exclude<CellTypeKey, "text">]: TypedColumnDef<TData, K> }[Exclude<CellTypeKey, "text">]
   | { [K in Exclude<keyof TExtra & string, CellTypeKey>]: ExtraTypedColumnDef<TData, TExtra, K> }[Exclude<keyof TExtra & string, CellTypeKey>];
 
-/** All keys any `AnyTypedColumn<TData>` branch may carry (for excess-property rejection). */
+/** All keys any `AnyTypedColumn<TData>` branch can carry (for excess-property rejection). */
 type KnownColumnKey<TData, TExtra extends ExtraCellTypes> = keyof AnyTypedColumn<TData, TExtra>;
 
 /** Every key of a column literal in `T` that lies outside the known column shape. */

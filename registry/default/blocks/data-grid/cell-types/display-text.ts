@@ -6,7 +6,7 @@ import { reportCallbackErrorOnce } from "../store/write-ack";
 export const reportTextThrow = (format: object, error: unknown): void =>
   reportCallbackErrorOnce(format, "toText", "a cell type's toText threw, so the raw value is shown:", error);
 
-/** Generic display-text resolution: any {@link CellType} may define `toDisplayText` for a formatted read view; falls back to `toText`. Clipboard and CSV/XLSX export call `toText`; print and `buildExportRows({ text: "display" })` read this. */
+/** Generic display-text resolution: any {@link CellType} can define `toDisplayText` for a formatted read view; falls back to `toText`. Clipboard and CSV/XLSX export call `toText`; print and `buildExportRows({ text: "display" })` read this. */
 export function displayText<TValue, TOptions>(
   cellType: Pick<CellType<unknown, TValue, TOptions>, "toText" | "toDisplayText">,
   value: TValue,

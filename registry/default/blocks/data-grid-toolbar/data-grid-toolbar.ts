@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 
 export { DataGridToolbar, type DataGridToolbarProps } from "./toolbar";
 export { DataGridSearch, type DataGridSearchProps } from "./search";

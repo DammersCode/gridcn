@@ -110,7 +110,7 @@ export function lowerBound(view: readonly number[], row: number, compare: (a: nu
  * Rebuilds `prevViewIndex` for a value patch that touched `touchedRows` (data indices), instead of
  * re-sorting all `n` rows. Per touched row: remove it from the order, re-test filter membership
  * against the NEW values, and binary-search it back in under the identical comparator chain — so a
- * value change may also add a row to, or drop it from, the filtered set.
+ * value change can also add a row to, or drop it from, the filtered set.
  *
  * `touchedRows` must name EVERY row whose values changed since `prevViewIndex` was built (a caller
  * holding deferred batches has to pass their rows too) — every other row's key is assumed unchanged,

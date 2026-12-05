@@ -4,12 +4,12 @@ import { fieldOf, at, isRecord } from "@/registry/default/blocks/data-grid/data-
 
 /** Longest find or replacement text; longer input is cut. */
 export const MAX_REPLACE_INPUT_LENGTH = 1_000;
-/** Longest text one replaced cell may reach. */
+/** Longest text one replaced cell can reach. */
 export const MAX_REPLACED_CELL_LENGTH = 100_000;
 const DEFAULT_REPLACE_ALL_LIMIT = 10_000;
 const MAX_REPLACE_ALL_LIMIT = 100_000;
 
-/** The most cells one plan may target after `replaceAllLimit` is applied: default 10,000, clamped to 1..100,000. */
+/** The most cells one plan can target after `replaceAllLimit` is applied: default 10,000, clamped to 1..100,000. */
 export function resolveReplaceLimit(replaceAllLimit: number | undefined): number {
   return Math.min(Math.max(Math.floor(replaceAllLimit ?? DEFAULT_REPLACE_ALL_LIMIT) || 1, 1), MAX_REPLACE_ALL_LIMIT);
 }

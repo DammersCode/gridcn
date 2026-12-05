@@ -91,7 +91,7 @@ function holdInsertedRows(env: WriteEnv, s: DataGridStoreState, run: GateRun, re
   );
 }
 
-/** Why `insertRows` does nothing on `s`, or `null` when it may run. */
+/** Why `insertRows` does nothing on `s`, or `null` when it can run. */
 function insertSkipped(env: WriteEnv, s: DataGridStoreState, count: number): RowActionResult | null {
   if (s.readOnly || s.serverHeld) return skippedBy(env, "insertRows", s.readOnly ? "readOnly" : "server-held");
   if (serverOwnsGroups(s)) return skippedBy(env, "insertRows", "server-groups");

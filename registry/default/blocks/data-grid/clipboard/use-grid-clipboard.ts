@@ -86,7 +86,7 @@ export function copyCells(storeApi: Required<PasteStore>, s: DataGridStoreState,
  *
  * A touched column with an ASYNC schema makes the write list a Promise: the batch is held, and the
  * single `applyCellUpdates` runs on resolution — still one commit, one DataChange; the rejected
- * cells skip the write and reach `onValidationError`. `guard` then decides whether that resolution may land at all; without one
+ * cells skip the write and reach `onValidationError`. `guard` then decides whether that resolution can land at all; without one
  * (a direct call in a test) a resolved batch always applies. `true` here means "a paste started",
  * which for an async batch is not yet "cells changed".
  */
@@ -185,7 +185,7 @@ function pasteAnchor(s: DataGridStoreState, target: ViewCoord): PasteAnchor | nu
   return { rowId: s.getRowId(row, dataRowIndex), columnId: column.id };
 }
 
-/** The paste target as it sits NOW, or `null` when the paste may not land any more. */
+/** The paste target as it sits NOW, or `null` when the paste cannot land any more. */
 function stillPastable(
   current: DataGridStoreState,
   anchor: PasteAnchor | null,
@@ -283,7 +283,7 @@ function runPaste(
   return applyResolution(grown, actions, candidates, guard, storeApi, gateToken, false, grow);
 }
 
-/** The rows a paste needs past the last row: only when `createRow` may add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, which the user may have moved. */
+/** The rows a paste needs past the last row: only when `createRow` can add them, the view is the data in order, and the paste starts from one cell; a re-check after a wait skips the selection, because the user can move it during the wait. */
 function rowsMissingForPaste(s: DataGridStoreState, cells: string[][], target: ViewCoord, fromOneCell = true): number {
   const addable = s.createRow && s.enablePasteNewRows && !s.serverHeld && s.groupMode !== "server" && (s.totalRowCount ?? null) === null && !viewReordersRows(s) && s.viewIndex.length === s.data.length && (!fromOneCell || targetHeight(s) === 1);
   return addable ? Math.max(0, target.row + cells.length - s.viewIndex.length) : 0;

@@ -23,7 +23,7 @@ const MAX_URL_FILTER_SEGMENTS = MAX_URL_FILTERS * 4;
 
 const GROUP_CLOSE = "]";
 
-/** Longest decoded filter value (or choice, or range bound) a URL may carry; a segment above it is dropped, never cut, so a link cannot mean another filter. */
+/** Longest decoded filter value (or choice, or range bound) a URL can carry; a segment above it is dropped, never cut, so a link cannot mean another filter. */
 const MAX_URL_FILTER_VALUE_LENGTH = 1000;
 
 /** Bound for one `isAnyOf` or `isNoneOf` list parsed from a URL when the caller names no per-column limit. */
@@ -31,11 +31,11 @@ const DEFAULT_MAX_ANYOF_CHOICES = 1000;
 
 /** Options for {@link parseFilterState}. */
 export type ParseFilterStateOptions = {
-  /** Most entries an `isAnyOf` or `isNoneOf` list of this column may hold, usually its number of `choices`. Returns `undefined` for the 1000 default. */
+  /** Most entries an `isAnyOf` or `isNoneOf` list of this column can hold, usually its number of `choices`. Returns `undefined` for the 1000 default. */
   maxChoices?: ((columnId: string) => number | undefined) | undefined;
   /** The value shape of a custom operator registered on the column, or `undefined` when the column does not register it; a segment with an unregistered operator is dropped. */
   operatorInput?: ((columnId: string, operator: string) => FilterOperatorInput | undefined) | undefined;
-  /** The lowercased values an `isAnyOf` or `isNoneOf` list of the column may keep, or `undefined` to check nothing. An entry whose lowercased text is outside the set is dropped; the blank entry stays. */
+  /** The lowercased values an `isAnyOf` or `isNoneOf` list of the column can keep, or `undefined` to check nothing. An entry whose lowercased text is outside the set is dropped; the blank entry stays. */
   choiceValues?: ((columnId: string) => ReadonlySet<string> | undefined) | undefined;
   /** Receives the number of list entries dropped for falling outside {@link ParseFilterStateOptions.choiceValues}. */
   onUnknownChoices?: ((columnId: string, count: number) => void) | undefined;

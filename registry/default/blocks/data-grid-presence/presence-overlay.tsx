@@ -17,7 +17,7 @@ function presenceStyle(style: CSSProperties & { "--presence-color"?: string | un
   return style;
 }
 
-/** Default cap on the rects ONE range entry may paint (per contiguous fragment): a remote selection of scattered rows must not turn the overlay layer into thousands of divs. Override it with `useDataGridPresence({ maxRects })`; excess fragments are dropped and reported via the `onExcessRects` option. */
+/** Default cap on the rects ONE range entry can paint (per contiguous fragment): a remote selection of scattered rows must not turn the overlay layer into thousands of divs. Override it with `useDataGridPresence({ maxRects })`; excess fragments are dropped and reported via the `onExcessRects` option. */
 export const MAX_RESOLVED_RECTS = 1024;
 
 const FALLBACK_PRESENCE_COLOR = "var(--color-primary)";

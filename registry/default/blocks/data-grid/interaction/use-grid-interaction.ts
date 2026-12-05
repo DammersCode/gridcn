@@ -82,7 +82,7 @@ export type GridInteractionHandlers = {
    * itself on pointerdown — a stationary press still resolves as the checkbox's own native `click`
    * (Base UI's `onCheckedChange`, an additive membership toggle), while a press that moves extends
    * the row range exactly like a drag started elsewhere on the marker. This is what lets checkbox
-   * markers drag-select at all: the checkbox no longer stops the pointerdown from propagating.
+   * markers drag-select at all: the checkbox lets the pointerdown propagate.
    */
   onMarkerCheckboxPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Attach to the root's pointerdown to clear selection on click-outside-cells. */

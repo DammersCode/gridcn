@@ -3,7 +3,7 @@
 import { Suspense, type ReactNode } from "react";
 import { useDataGridUrlState, type UseDataGridUrlStateOptions } from "./use-data-grid-url-state";
 
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 export {
   useDataGridUrlState,
   type UseDataGridUrlStateOptions,

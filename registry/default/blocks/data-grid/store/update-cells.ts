@@ -48,7 +48,7 @@ function emitStreamRejections({ get, ctx }: WriteEnv, patches: readonly CellPatc
 
 const skipAll = (patches: readonly CellPatch[], reason: UpdateCellsSkip["reason"]): UpdateCellsVerdict => ({ applied: 0, skipped: patches.map((_, patchIndex) => ({ patchIndex, reason })), pending: false });
 
-/** The verdict of a call refused as a whole (no source, read-only, or held by the server), or `null` when it may write. */
+/** The verdict of a call refused as a whole (no source, read-only, or held by the server), or `null` when it can write. */
 function refusedVerdict(env: WriteEnv, s: DataGridStoreState, patches: readonly CellPatch[], options: UpdateCellsOptions | undefined): UpdateCellsVerdict | null {
   if (options?.source === undefined) {
     if (process.env.NODE_ENV !== "production") env.warnGateOnce("updateCells source", 'updateCells and updateRows need a source, so this call is refused. Pass source: "stream" for a push from your server, or source: "edit" for a user edit');

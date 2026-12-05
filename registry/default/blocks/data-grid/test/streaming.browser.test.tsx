@@ -244,7 +244,7 @@ describe("updateCells: per-tick cost at 100k rows", () => {
 
 describe("updateCells: wasted-render bar", () => {
   /**
-   * The regression bar is 6 DOM mutations per single-cell tick. Only the touched visible cell may change; every other mounted row must be
+   * The regression bar is 6 DOM mutations per single-cell tick. Only the touched visible cell can change; every other mounted row must be
    * dropped by its own memo without a DOM write.
    */
   it("mutates at most 6 DOM nodes per single-cell tick", { timeout: 120_000 }, async () => {

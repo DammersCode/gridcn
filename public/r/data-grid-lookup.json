@@ -15,7 +15,7 @@
   "files": [
     {
       "path": "registry/default/blocks/data-grid-lookup/data-grid-lookup.ts",
-      "content": "import type { LookupOptions, LookupValue } from \"./lookup-model\";\r\n\r\n// Relative on purpose: the shadcn CLI rewrites import paths, never augmentation module names.\r\ndeclare module \"../data-grid/types\" {\r\n  interface GridCellTypes {\r\n    // `never` row: any `LookupOptions<Row>` is assignable, and an untyped inline `fetchOptions` reads no row\r\n    lookup: { value: LookupValue; options: LookupOptions<never> };\r\n  }\r\n}\r\n\r\n/** Public entry point — the only module consumers/docs should import from. */\r\nexport { lookupCellType } from \"./lookup-cell-type\";\r\nexport type { LookupFetchRequest, LookupLabels, LookupOption, LookupOptions, LookupResolveRequest, LookupValue } from \"./lookup-model\";\r\n",
+      "content": "import type { LookupOptions, LookupValue } from \"./lookup-model\";\r\n\r\n// Relative on purpose: the shadcn CLI rewrites import paths, never augmentation module names.\r\ndeclare module \"../data-grid/types\" {\r\n  interface GridCellTypes {\r\n    // `never` row: any `LookupOptions<Row>` is assignable, and an untyped inline `fetchOptions` reads no row\r\n    lookup: { value: LookupValue; options: LookupOptions<never> };\r\n  }\r\n}\r\n\r\n/** Public entry point — the only module consumers/docs import from. */\r\nexport { lookupCellType } from \"./lookup-cell-type\";\r\nexport type { LookupFetchRequest, LookupLabels, LookupOption, LookupOptions, LookupResolveRequest, LookupValue } from \"./lookup-model\";\r\n",
       "type": "registry:component",
       "target": "components/data-grid-lookup/data-grid-lookup.ts"
     },

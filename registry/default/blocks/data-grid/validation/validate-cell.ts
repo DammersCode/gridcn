@@ -11,7 +11,7 @@ export const lonelyContext = (row: unknown, value: unknown): CellValidateContext
 
 /**
  * `error`: rejected, message to show; `thrown` marks a validator that threw, which blocks even an
- * `validationMode: "warn"` column. `value`: accepted — the value to COMMIT (a schema may transform it).
+ * `validationMode: "warn"` column. `value`: accepted — the value to COMMIT (a schema can transform it).
  */
 export type ValidateResult = { error: string; thrown?: true | undefined } | { value: unknown };
 

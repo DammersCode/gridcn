@@ -282,7 +282,7 @@ export function buildFillWrites(
   return { resolution: resolveBulkWrites(candidates, s), filled };
 }
 
-/** Handlers for the fill-handle drag gesture (see fill-overlay.tsx's handle square) and the fillDown/fillRight shortcuts. */
+/** Handlers for the fill-handle drag gesture and the fillDown/fillRight shortcuts. */
 export type FillHandleHandlers = {
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   /** mod+D: fills the selection's top row downward across the rest of the range (no-op when height <= 1). */
@@ -395,7 +395,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
 
   /**
    * Runs the shared fill pipeline: generates the fill text for `strip` (extending `source`), runs
-   * `processFill` (which can rewrite or veto, and may answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
+   * `processFill` (which can rewrite or veto, and can answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
    * the selection to `combineRects(source, strip)`.
    *
    * With an async schema on a filled column the write batch is HELD: the selection still expands

@@ -143,7 +143,7 @@ function aggregateValues(found: unknown, columns: AggregatesPlan["columns"]): Ro
  */
 export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
 export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy>;
-/** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
+/** A `paging` known only at run time can page by cursor, so the answer's cursor is typed. */
 export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
 export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string> {
   const { model, provider, columns } = options;

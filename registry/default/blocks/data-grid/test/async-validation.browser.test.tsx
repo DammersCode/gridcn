@@ -44,7 +44,7 @@ let validations = 0;
 /**
  * Async Standard Schema over the name column: uppercases what it accepts, rejects "bad". The delay
  * makes the hold observable — without it the batch would resolve within the same microtask drain and
- * the "nothing applied yet" assertion could not distinguish held from applied.
+ * the "nothing applied yet" assertion cannot distinguish held from applied.
  */
 function asyncNameSchema(ms = 30) {
   return {

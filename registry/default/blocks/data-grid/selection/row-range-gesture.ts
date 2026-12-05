@@ -35,7 +35,7 @@ export function applyRowRange(gesture: Pick<RowRangeGesture, "anchor" | "base" |
   return gesture.checked ? gesture.base.add(span) : gesture.base.remove(span);
 }
 
-/** True when a keyboard row step may extend the checked range: the cell selection is empty or only the active cell. */
+/** True when a keyboard row step can extend the checked range: the cell selection is empty or only the active cell. */
 export function selectionIsCursorOnly(selection: GridSelection): boolean {
   const current = selection.current;
   if (current === null) return true;
