@@ -41,6 +41,7 @@ function build() {
 describe("buildPivotColumns perf", () => {
   it("builds 200 columns and the header rows of 50 groups within 2 ms", () => {
     expect(build()[0]).toHaveLength(KEYS);
+    // idle baseline 0.3 ms: the 2 ms ceiling is about 6x, a guard for the order of magnitude
     expect(fastest(build)).toBeLessThan(2 * CI_FACTOR);
   });
 });

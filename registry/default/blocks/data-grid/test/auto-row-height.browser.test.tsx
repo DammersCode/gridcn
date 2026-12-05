@@ -95,8 +95,7 @@ describe('getRowHeight "auto"', () => {
     const below = document.elementFromPoint(grid.getBoundingClientRect().left + 20, edge + 1)!.closest<HTMLElement>('[role="row"]')!;
     const index = Number(below.dataset["gridRowIndex"]) - 1;
     grid.scrollTop += rowAt(index).getBoundingClientRect().top - edge + 10;
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await settle();
+    await settle(20);
     const before = rowAt(index).getBoundingClientRect().top;
     expect(before).toBeLessThan(edge);
     apiRef.current!.actions.updateCells([{ rowId: `r${index}`, columnId: "text", value: words(80) }], { source: "stream" });
