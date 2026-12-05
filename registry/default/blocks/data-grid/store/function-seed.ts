@@ -12,6 +12,9 @@ type Seed<T> = T | (() => T | null | undefined) | undefined;
 /** A seed prop's value, or nothing for a function seed: the store starts empty and {@link applyFunctionSeeds} fills it after mount. */
 export const plainSeed = <T>(seed: Seed<T>): T | undefined => (isSeedFunction(seed) ? undefined : seed);
 
+// Array.isArray narrows a readonly array union to any[]
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
 function isSeedFunction<T>(seed: Seed<T>): seed is () => T | null | undefined {
   return typeof seed === "function";
 }
@@ -39,9 +42,9 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   warnIgnoredSeeds(init);
   const { actions } = store.getState();
   const sorts = init.sortState === undefined ? readSeed("defaultSortState", init.defaultSortState) : undefined;
-  if (Array.isArray(sorts)) actions.setSorts(sorts);
+  if (isList(sorts)) actions.setSorts(sorts);
   const groupBy = init.groupBy === undefined ? readSeed("defaultGroupBy", init.defaultGroupBy) : undefined;
-  if (Array.isArray(groupBy)) actions.setGroupBy(groupBy);
+  if (isList(groupBy)) actions.setGroupBy(groupBy);
   const pivot = init.pivot === undefined ? readSeed("defaultPivot", init.defaultPivot) : undefined;
   if (pivot !== null && typeof pivot === "object") actions.setPivot(pivot);
   const expanded = init.expanded === undefined ? readSeed("defaultExpanded", init.defaultExpanded) : undefined;
@@ -49,7 +52,7 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   const detailExpanded = init.detailExpanded === undefined ? readSeed("defaultDetailExpanded", init.defaultDetailExpanded) : undefined;
   if (detailExpanded !== null && typeof detailExpanded === "object") actions.setDetailExpanded(detailExpanded);
   const filters = init.filterState === undefined ? readSeed("defaultFilterState", init.defaultFilterState) : undefined;
-  if (Array.isArray(filters)) actions.setFilters(filters);
+  if (isList(filters)) actions.setFilters(filters);
   const filterJoin = init.filterJoin === undefined ? readSeed("defaultFilterJoin", init.defaultFilterJoin) : undefined;
   if (filterJoin === "or" || filterJoin === "and") actions.setFilterJoin(filterJoin);
   const search = init.searchText === undefined ? readSeed("defaultSearchText", init.defaultSearchText) : undefined;
@@ -64,7 +67,7 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   const selection = init.selection === undefined ? readSeed("defaultSelection", init.defaultSelection) : undefined;
   if (selection !== null && typeof selection === "object") actions.setSelection(selection);
   const checkedIds = init.checkedRowIds === undefined ? readSeed("defaultCheckedRowIds", init.defaultCheckedRowIds) : undefined;
-  if (Array.isArray(checkedIds)) actions.setCheckedRowIds(checkedIds);
+  if (isList(checkedIds)) actions.setCheckedRowIds(checkedIds);
 }
 
 const CONTROLLED_SEEDS = [
