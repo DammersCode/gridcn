@@ -1,0 +1,40 @@
+---
+title: Server query helpers
+icon: Server
+description: Look up the exports of data-grid-server-query-sdk that other pages skip, such as parseQuery, resolveLimits, serializeRow, and createSqlRenderer.
+type: reference
+aliases: ["server query sdk", "sql renderer", "like escape"]
+---
+
+`data-grid-server-query-sdk` exports the pieces that an adapter, or a test of one, builds on. Most apps never call them. The [query layer reference](/docs/contracts/query-layer-reference) covers the contract.
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `parseQuery` | `(input, options) => plan` | Checks an untrusted request and returns its plan. A bad request throws a `QueryError`. |
+| `statusForCode` | `(code) => number` | The HTTP status that `handleGridRequest` answers for a `QueryError` code. |
+| `DEFAULT_LIMITS` | `{ maxFilterNodes, maxPageSize, ... }` | The default of each query limit. |
+| `resolveLimits` | `(limits?) => ResolvedLimits` | Fills the limits you set with the defaults and checks them. |
+| `MAX_FILTER_DEPTH` | `2` | The deepest nesting of filter groups. |
+| `MAX_TOTAL_ROW_COUNT` | `10_000_000` | The largest `totalRowCount` that an answer carries. The grid clamps to the same bound. |
+| `mapOf` | `(columns) => { byId, visible, tieBreaker }` | The lookup tables of a column map. |
+| `isTextual` | `(column) => boolean` | True for a `text` or `select` column. |
+| `isBuiltInOperatorId` | `(id) => boolean` | True when the id names one of the 15 built-in filter operators. |
+| `defaultOperatorsFor` | `(typeName) => operator ids` | The operators that the client offers for a cell type name. |
+| `assertCustomOperatorHandlers` | `(columns, handlers) => void` | Throws when a column declares a custom operator with no handler, or a handler has no operator. |
+| `rowScopePredicate` | `(columns, scope, maxNumberLength?) => predicate` | Turns the result of `rowScope` into a filter. It throws on anything but a plain equality set, so a bad scope never widens the answer. |
+| `serializeValue` | `(value, column) => wire value` | One cell value in its JSON-safe wire form. |
+| `serializeRow` | `(row, projection) => wire row` | A wire row with only the projected columns. |
+| `instantText` | `(value, column) => string \| null` | A driver timestamp as ISO text that ends in `Z`. |
+| `createSqlRenderer` | `(algebra, customHandlers) => renderer` | The SQL renderer of an adapter. An ORM supplies the few SQL pieces in the algebra. |
+| `sqlCapabilities` | `(dialect) => AdapterCapabilities` | What a SQL adapter that uses `createSqlRenderer` supports on that dialect. |
+| `LIKE_ESCAPE` | `"!"` | The escape character of the `LIKE` helpers. |
+| `escapeLike` | `(text, escapeChar?) => string` | Escapes `%`, `_`, and the escape character in text. |
+| `likePattern` | `(mode, text, escapeChar?) => string` | The `LIKE` pattern for `contains`, `startsWith`, `endsWith`, or `equals`. |
+| `getOrThrow` | `(map, key) => value` | `map.get(key)` for a key that is present. It throws instead of returning `undefined`. |
+| `isRecord` | `(value) => boolean` | True for an object that is not an array. |
+
+
+## Related
+
+- [Query layer reference](/docs/contracts/query-layer-reference)
+- [SDK helpers](/docs/types-hooks/sdk-helpers)
