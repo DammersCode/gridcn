@@ -76,9 +76,17 @@ function inputNamesDate(input: string, year: number, month: number, day: number)
 type DatePart = "year" | "month" | "day";
 const partOrders = new Map<string, DatePart[]>();
 const monthNameTables = new Map<string, Map<string, number>>();
+const MAX_CACHED_LOCALES = 16;
 const NUMERIC_DATE_RE = /^(\d{1,4})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,4})\.?$/;
 const DEFAULT_READ_LOCALE = "en-US";
 const GRID_LOCALE = Symbol.for("gridcn.grid-locale");
+
+/** Caches one value per locale; the 16 most recent stay. */
+function cacheForLocale<T>(cache: Map<string, T>, locale: string, value: T): void {
+  const oldest = cache.keys().next();
+  if (cache.size >= MAX_CACHED_LOCALES && !oldest.done) cache.delete(oldest.value);
+  cache.set(locale, value);
+}
 
 function datePartOrder(locale: string): DatePart[] {
   let order = partOrders.get(locale);
@@ -90,27 +98,32 @@ function datePartOrder(locale: string): DatePart[] {
       order = [];
     }
     if (order.length !== 3) order = ["month", "day", "year"];
-    partOrders.set(locale, order);
+    cacheForLocale(partOrders, locale, order);
   }
   return order;
+}
+
+function readMonthNames(locale: string): Map<string, number> {
+  const table = new Map<string, number>();
+  try {
+    for (const options of [{ month: "long" }, { month: "short" }, { day: "numeric", month: "long" }, { day: "numeric", month: "short" }] as const) {
+      const formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+      for (let month = 0; month < 12; month++) {
+        const name = formatter.formatToParts(new Date(Date.UTC(2006, month, 15))).find((part) => part.type === "month")?.value;
+        if (name) table.set(name.toLowerCase().replace(/\.$/, ""), month + 1);
+      }
+    }
+  } catch {
+    // an invalid locale reads no month names; the Date fallback still applies
+  }
+  return table;
 }
 
 function monthNames(locale: string): Map<string, number> {
   let table = monthNameTables.get(locale);
   if (!table) {
-    table = new Map();
-    try {
-      for (const options of [{ month: "long" }, { month: "short" }, { day: "numeric", month: "long" }, { day: "numeric", month: "short" }] as const) {
-        const formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
-        for (let month = 0; month < 12; month++) {
-          const name = formatter.formatToParts(new Date(Date.UTC(2006, month, 15))).find((part) => part.type === "month")?.value;
-          if (name) table.set(name.toLowerCase().replace(/\.$/, ""), month + 1);
-        }
-      }
-    } catch {
-      // an invalid locale reads no month names; the Date fallback still applies
-    }
-    monthNameTables.set(locale, table);
+    table = readMonthNames(locale);
+    cacheForLocale(monthNameTables, locale, table);
   }
   return table;
 }

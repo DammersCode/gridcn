@@ -8,7 +8,7 @@ import { apiHandleOf } from "./api";
 import { DataGridStoreContext } from "./store-context";
 import { checkDevGuardrails, checkDuplicateColumnIds, checkUnresolvableColumnTypes, warnExternalStoreSyncPropsOnce, type GuardrailWarnings } from "./commit";
 import { holeRowId, rowIdAtViewRow } from "./compute";
-import { emitFromListener } from "./data-write";
+import { emitFromListener } from "./data-write-core";
 import { getInternalActions } from "./internal-actions";
 import { createDataGridStore } from "./create-store";
 import { watchClientViewOverHoles } from "./hole-view-guard";

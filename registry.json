@@ -388,6 +388,16 @@
                "target": "components/data-grid/interaction/use-grid-interaction.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/interaction/drag-session.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/interaction/drag-session.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/interaction/use-drag-session.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/interaction/use-drag-session.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/interaction/use-grid-keydown.ts",
                "type": "registry:component",
                "target": "components/data-grid/interaction/use-grid-keydown.ts"
@@ -526,6 +536,11 @@
                "path": "registry/default/blocks/data-grid/root.tsx",
                "type": "registry:component",
                "target": "components/data-grid/root.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/use-root-registrations.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/use-root-registrations.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/root-props.ts",
@@ -883,6 +898,16 @@
                 "target": "components/data-grid/store/sync-props.ts"
              },
              {
+                "path": "registry/default/blocks/data-grid/store/sync-helpers.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/sync-helpers.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/sync-recompute.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/sync-recompute.ts"
+             },
+             {
                 "path": "registry/default/blocks/data-grid/store/scroll-props.ts",
                 "type": "registry:component",
                 "target": "components/data-grid/store/scroll-props.ts"
@@ -896,6 +921,51 @@
                 "path": "registry/default/blocks/data-grid/store/data-write.ts",
                 "type": "registry:component",
                 "target": "components/data-grid/store/data-write.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/data-write-core.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/data-write-core.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/bulk-writes.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/bulk-writes.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/update-cells.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/update-cells.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-deletes.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-deletes.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-duplicates.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-duplicates.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-moves.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-moves.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/cell-commits.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/cell-commits.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/commit-change.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/commit-change.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-id-swap.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-id-swap.ts"
              },
              {
                 "path": "registry/default/blocks/data-grid/store/deferred-rows.ts",
@@ -1336,6 +1406,11 @@
                "path": "registry/default/blocks/data-grid/store/types.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/types.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/store/sync-props-types.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/sync-props-types.ts"
             },
             {
                "path": "registry/default/blocks/data-grid/store/feature-props.ts",

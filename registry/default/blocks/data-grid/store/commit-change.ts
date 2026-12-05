@@ -1,0 +1,75 @@
+import { clearErrorsForOps, mergeCellErrors, pruneCellErrors } from "./compute";
+import { warnFlagsForOps } from "./commit";
+import { withMoveNeighbors } from "./move-neighbors";
+import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
+import { applyChange } from "../interaction/history";
+import { forgetDeferredRows } from "./deferred-rows";
+import { followStaleRows } from "./server-stale";
+import { followActiveRow } from "./follow-active-row";
+import type { DataChange } from "../types";
+import { HELD_GESTURE_SOURCES, rebuildRowOpView, rowsToValidate, UNVALIDATED_SOURCE, writeThenEmit, type WriteEnv } from "./data-write-core";
+import type { CellErrorEntry, DataGridStoreState } from "./types";
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+/** Whether `next` differs from `prev`; applyChange keeps row references for untouched rows, so an all-skipped batch comes back element-identical. */
+function rowsChanged(prev: readonly unknown[], next: readonly unknown[]): boolean {
+  if (next.length !== prev.length) return true;
+  for (let i = 0; i < next.length; i++) if (next[i] !== prev[i]) return true;
+  return false;
+}
+
+/** The cell errors after `change`: its flags merged over the cleared map, pruned to the rows left, then the row verdicts unless the change is a server push. */
+function changeCellErrors(env: WriteEnv, s: DataGridStoreState, change: DataChange<unknown>, { nextData, flags }: { nextData: readonly unknown[]; flags: readonly CellErrorEntry[] | undefined }): ReadonlyMap<string, string> {
+  const cleared = clearErrorsForOps(s.cellErrors, change.ops);
+  const opFlags = change.source !== UNVALIDATED_SOURCE ? warnFlagsForOps(s, change.ops, nextData) : [];
+  const allFlags = flags ? [...opFlags, ...flags] : opFlags;
+  const pruned = pruneCellErrors(allFlags.length > 0 ? mergeCellErrors(cleared, allFlags) : cleared, nextData, s.getRowId);
+  return change.source !== UNVALIDATED_SOURCE ? env.applyRowValidation(s, pruned, nextData, rowsToValidate(change.ops)) : pruned;
+}
+
+export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void {
+  const { get, set, ctx, followView, remapEditing, carryRows } = env;
+  const s = get();
+  if (s.readOnly && change.source !== "stream" && change.source !== "rollback") return;
+  if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) {
+    if (process.env.NODE_ENV !== "production") env.warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`);
+    return;
+  }
+  if (change.ops.length === 0) return;
+  const nextData = applyChange(s.data, change, s.getRowId);
+  followStaleRows(ctx, change.ops);
+  if (!rowsChanged(s.data, nextData)) return;
+  const movesRows = change.ops.some((op) => op.type !== "update");
+  ctx.rowIndexCache.invalidate();
+  forgetDeferredRows(ctx);
+  ctx.lastEmittedData = nextData;
+  env.pruneRowValidationKeys(nextData, s.getRowId);
+  const cellErrors = changeCellErrors(env, s, change, { nextData, flags });
+  const view = rebuildRowOpView(s, nextData);
+  if (!movesRows) {
+    writeThenEmit(ctx, s, { next: nextData, change }, () =>
+      set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true) }),
+    );
+    return;
+  }
+  const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId);
+  const followed = followActiveRow(s, nextData, view.viewIndex);
+  const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
+  const base = editRemap.selection ?? followed.selection;
+  writeThenEmit(ctx, s, { next: nextData, change: withMoveNeighbors(change, nextData, s.getRowId) }, () =>
+    set({
+      data: nextData,
+      rowIdentityVersion: s.rowIdentityVersion + 1,
+      cellErrors,
+      ...followed,
+      ...view,
+      ...editRemap,
+      selection: carried.rows === base.rows ? base : { ...base, rows: carried.rows },
+      hiddenCheckedRowIds: withoutHiddenCheckedRows(
+        carried.hiddenCheckedRowIds,
+        change.ops.flatMap((op) => (op.type === "delete" ? [op.rowId] : [])),
+      ),
+      allMatching: carried.allMatching,
+    }),
+  );
+}

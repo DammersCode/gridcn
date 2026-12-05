@@ -11,7 +11,7 @@ const DOCS_ONLY_BASELINE_FILE = "research/parity-docs-only-baseline.json";
 const PAGE_FILE = "content/docs/(server)/data-modes/data-mode-support.mdx";
 const BLOCKS = "registry/default/blocks";
 const OPTION_SOURCES = [
-  { file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps" },
+  { file: `${BLOCKS}/data-grid/store/sync-props-types.ts`, type: "DataGridSyncProps" },
   { file: `${BLOCKS}/data-grid/store/feature-props.ts`, type: "DataGridFeatureProps" },
   { file: `${BLOCKS}/data-grid/store/key-props.ts`, type: "DataGridKeyProps" },
   { file: `${BLOCKS}/data-grid-server/use-data-grid-server-rows.ts`, type: "UseDataGridServerRowsOptions" },

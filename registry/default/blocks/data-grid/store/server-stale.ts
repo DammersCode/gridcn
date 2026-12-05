@@ -1,7 +1,7 @@
 import { forEachFilterSpec } from "../sort-filter/filter-tree";
 import { serverSpecKey, serverSpecOf } from "../server-spec";
 import type { DataOp, FilterJoinOperator, FilterNode, SortSpec } from "../types";
-import type { DataWriteContext } from "./data-write";
+import type { DataWriteContext } from "./data-write-core";
 import type { DataGridStoreState } from "./types";
 import { at as itemAt } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node

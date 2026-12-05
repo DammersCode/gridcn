@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sampledRowIdsDiffer } from "./sync-props";
+import { sampledRowIdsDiffer } from "./sync-helpers";
 
 const rows = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `r${i}` }));
 const byId = (row: unknown) => (row as { id: string }).id;

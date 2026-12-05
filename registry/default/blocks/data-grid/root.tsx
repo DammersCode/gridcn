@@ -1,20 +1,8 @@
 "use client";
 
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-} from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { computeHeaderRows } from "./columns/column-groups";
-import { readChipMetrics } from "./columns/measure-chips";
-import { canvasFont } from "./columns/measure-column-text";
 import { cn } from "@/lib/utils";
 import type { GetCellClassName, GetRowClassName } from "./types";
 import type { DataGridRootProps, EmptyStateReason } from "./root-props";
@@ -40,7 +28,7 @@ import { BROWSER_HEIGHT_CAP_PX, exceedsBrowserCap } from "./virtualization/row-g
 import { directionSign, readResolvedDirection, type GridDirection } from "./virtualization/direction";
 import { useColumnWindow } from "./virtualization/use-column-window";
 import { useRowHover } from "./virtualization/use-row-hover";
-import { dispatchGridAction, useGridInteraction, type InteractionLayout } from "./interaction/use-grid-interaction";
+import { useGridInteraction, type InteractionLayout } from "./interaction/use-grid-interaction";
 import { useGridClipboard } from "./clipboard/use-grid-clipboard";
 import { useColumnLayout, DataGridRootContext } from "./layout-context";
 import { useContentHeight } from "./virtualization/use-content-height";
@@ -54,12 +42,13 @@ import { Button } from "@/components/ui/button";
 import { useDensityWarning, useHeightLimitWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
 import { useClassNameRevision, type RenderedRows } from "./rows/use-class-name-revision";
 import { useLatestRenderer } from "./rows/use-latest-renderer";
-import { GRID_ATTR, gridAttrSelector } from "./data-attributes";
-import { closestGridRoot } from "./interaction/closest-grid-root";
+import { GRID_ATTR } from "./data-attributes";
 import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
 import { at } from "./lib/typed";
+import type { ResolvedPlugins } from "./store/types";
+import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
@@ -82,6 +71,243 @@ function suppressNativeTouchContextMenu(event: ReactMouseEvent<HTMLElement>) {
   if ((event.nativeEvent as PointerEvent).pointerType !== "touch" || isPortaledEvent(event) || isForeignEvent(event)) return;
   event.preventDefault();
   event.stopPropagation();
+}
+
+/** The pinned-left and pinned-right band widths for pointer hit-testing; the marker column is always part of the left band. */
+function pinnedBandWidths(markerWidth: number, widths: readonly number[], pins: readonly (string | null | undefined)[]): { pinnedLeftWidth: number; pinnedRightWidth: number } {
+  let pinnedLeftWidth = markerWidth;
+  let pinnedRightWidth = 0;
+  for (let i = 0; i < widths.length; i++) {
+    if (pins[i] === "start") pinnedLeftWidth += at(widths, i);
+    if (pins[i] === "end") pinnedRightWidth += at(widths, i);
+  }
+  return { pinnedLeftWidth, pinnedRightWidth };
+}
+
+type BoxDimensions = { clientWidth: number; clientHeight: number };
+
+function scrollBoxStyles(input: { unbounded: boolean; unmeasured: boolean; contentHeight: number; totalWidth: number; dimensions: BoxDimensions }) {
+  const { unbounded, unmeasured, contentHeight, totalWidth, dimensions } = input;
+  const rootStyle: CSSProperties = {
+    ...(unbounded && { maxHeight: "var(--grid-fallback-height, 100dvh)" }),
+    contain: "content",
+    // Explicit, not incidental: paint containment also creates a stacking context, but the grid
+    // relies on isolation, so no GRID_LAYER value competes with the page's (shadcn dialogs sit at z-50).
+    isolation: "isolate",
+  };
+  const contentStyle: CSSProperties = {
+    position: "relative",
+    display: "flow-root", // keeps the track's top margin inside this box
+    height: contentHeight,
+    ...(unmeasured ? { width: "100%", containerType: "inline-size", containIntrinsicInlineSize: `${totalWidth}px` } : { width: totalWidth, minWidth: dimensions.clientWidth }),
+    minHeight: dimensions.clientHeight, overflowAnchor: "none",
+  };
+  // In flow, never absolute or clipped: Firefox skips painting a sticky viewport in such a box. The margin stops at the last scroll position, so shrunken content cannot extend the range.
+  const trackTop = "min(var(--grid-track-top, 0px), var(--grid-track-limit))";
+  const stickyTrackStyle: CSSProperties & Record<string, string> = { position: "relative", "--grid-track-top": "0px", marginTop: trackTop, height: `calc(100% - ${trackTop})`, "--grid-track-limit": `${Math.max(0, contentHeight - dimensions.clientHeight)}px`, ...(unmeasured && { minWidth: `${totalWidth}px` }) };
+  return { rootStyle, contentStyle, stickyTrackStyle };
+}
+
+function viewportStyleOf(input: { dimensions: BoxDimensions; unmeasured: boolean; rowHeight: number; layout: ReturnType<typeof useColumnLayout>; direction: GridDirection; columnCount: number }): CSSProperties & Record<string, string | number> {
+  const { dimensions, unmeasured, rowHeight, layout, direction, columnCount } = input;
+  const viewportStyle: CSSProperties & Record<string, string | number> = {
+    position: "sticky",
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    display: "block",
+    width: dimensions.clientWidth || "100%",
+    height: dimensions.clientHeight || "100%",
+    overflow: "hidden",
+    "--grid-track-top": "initial", "--grid-track-limit": "initial", // stops the track variables restyling the cells
+    "--grid-row-height": `${rowHeight}px`,
+    "--grid-viewport-width": unmeasured ? "100cqi" : `${dimensions.clientWidth}px`,
+    "--grid-content-width": layout.unmeasuredCss?.contentWidth ?? `${layout.totalWidth}px`,
+    // Sign of the horizontal scroll transform: grid tracks and inset-inline-* mirror under dir=rtl but `transform` stays physical,
+    // so the transforms multiply the scroll offset by this and the per-tick scroll write is identical in both directions.
+    "--grid-dir": directionSign(direction),
+  };
+  for (let i = 0; i < columnCount; i++) {
+    // Recomputed meaning: static parts only — the live scroll term is added in
+    // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
+    viewportStyle[`--grid-pin-left-${i}`] = layout.unmeasuredCss?.pinLefts[i] ?? `${layout.leftOffsets[i]}px`;
+    viewportStyle[`--grid-pin-right-${i}`] = layout.unmeasuredCss?.pinRights[i] ?? `${layout.rightOffsets[i]}px`;
+    viewportStyle[`--grid-track-left-${i}`] = layout.unmeasuredCss?.trackLefts[i] ?? `${layout.trackLefts[i]}px`;
+    viewportStyle[`--grid-track-right-${i}`] = layout.unmeasuredCss?.trackRights[i] ?? `${layout.trackRights[i]}px`;
+  }
+  return viewportStyle;
+}
+
+type BandSegment = ResolvedPlugins["bands"]["top"][number];
+type BandRenderInput = Parameters<BandSegment["render"]>[0];
+
+function RowBandSegments({ position, segments, ariaRowIndexBase, shared }: { position: BandRenderInput["position"]; segments: readonly { segment: BandSegment; offset: number }[]; ariaRowIndexBase: number; shared: Pick<BandRenderInput, "renderedColumns" | "layout" | "rowHeight" | "template" | "headerHeight"> }): ReactNode {
+  return segments.map(({ segment, offset }) => (
+    <Fragment key={segment.name}>{segment.render({ position, rows: segment.rows, rowOffset: offset, ...shared, ariaRowIndexBase: ariaRowIndexBase + offset })}</Fragment>
+  ));
+}
+
+type RootStatusProps = Pick<DataGridRootProps<unknown>, "emptyState" | "errorState" | "loadingState" | "error" | "onRetry"> & {
+  rowCount: number;
+  loading: boolean;
+  hasError: boolean;
+  emptyReason: EmptyStateReason;
+  emptyStateLabel: ReactNode;
+  gridLabels: ReturnType<typeof useDataGridLabels>["grid"];
+  insetBlockStart: number;
+  focusGrid: () => void;
+  skeleton: { rowCount: number; columnCount: number; rowHeight: number } | null;
+  showLoadingBar: boolean;
+};
+
+/** The empty state, the error bar, and the loading skeleton or bar, each placed under the header track. */
+function RootStatusLayers(props: RootStatusProps): ReactNode {
+  const { rowCount, loading, hasError, error, onRetry, emptyState, emptyReason, emptyStateLabel, errorState, loadingState, gridLabels, insetBlockStart, skeleton } = props;
+  const customLoading = (reason: "no-data" | "rows-present") => (
+    <div data-grid-loading-state="" className="absolute" style={{ insetInlineStart: 0, insetBlockStart, width: "100%" }}>
+      {typeof loadingState === "function" ? loadingState({ reason }) : loadingState}
+    </div>
+  );
+  return (
+    <>
+      {/* the empty state never shows while loading — a zero-row loading grid renders the skeleton below instead */}
+      {rowCount === 0 && !loading && !hasError && (
+        <div
+          data-grid-empty-state=""
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground *:pointer-events-auto"
+          style={{ insetBlockStart }}
+        >
+          {(typeof emptyState === "function" ? emptyState({ reason: emptyReason }) : emptyState) ?? emptyStateLabel}
+        </div>
+      )}
+      {hasError && (
+        <ErrorBar
+          focusGrid={props.focusGrid}
+          className={cn(
+            "absolute flex items-center justify-center gap-2 text-sm",
+            rowCount === 0 ? "inset-x-0 bottom-0 text-muted-foreground" : "inset-x-0 border-b border-destructive/30 bg-destructive/10 px-3 py-1 text-destructive",
+          )}
+          style={{ insetBlockStart, zIndex: GRID_LAYER.overlay }}
+        >
+          {errorState === undefined ? (
+            <>
+              <span>{gridLabels.errorState}</span>
+              {onRetry && (
+                <Button type="button" variant="secondary" size="xs" className="border border-border" onClick={onRetry}>
+                  {gridLabels.errorRetry}
+                </Button>
+              )}
+            </>
+          ) : typeof errorState === "function" ? (
+            errorState({ error, retry: onRetry })
+          ) : (
+            errorState
+          )}
+        </ErrorBar>
+      )}
+      {skeleton &&
+        (loadingState !== undefined ? customLoading("no-data") : <DataGridLoadingSkeleton rowCount={skeleton.rowCount} columnCount={skeleton.columnCount} rowHeight={skeleton.rowHeight} headerHeight={insetBlockStart} />)}
+      {props.showLoadingBar && (loadingState !== undefined ? customLoading("rows-present") : <DataGridLoadingBar headerHeight={insetBlockStart} />)}
+    </>
+  );
+}
+
+type PinShadowProps = {
+  pinnedLeftWidth: number;
+  pinnedRightWidth: number;
+  topInset: ReturnType<typeof tuckUnderBand>;
+  bottomInset: ReturnType<typeof tuckUnderBand>;
+  pinned: { start: boolean; end: boolean; top: boolean; bottom: boolean };
+};
+
+/** The four edge shadows; each shows while its edge has scrolled content or a pinned band. */
+function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomInset, pinned }: PinShadowProps): ReactNode {
+  const startX = `var(--grid-pin-shadow-start-x, ${pinnedLeftWidth}px)`;
+  const endX = `var(--grid-pin-shadow-end-x, ${pinnedRightWidth}px)`;
+  return (
+    <>
+      <div
+        data-grid-pin-shadow="start"
+        data-pinned={pinned.start ? "" : undefined}
+        aria-hidden="true"
+        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-start])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb"
+        // A gradient, not box-shadow: a box-shadow's blur paints its darkest pixels off the pinned edge.
+        // The gradient is a utility class, so a plain rule can restyle it.
+        style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.start)), zIndex: GRID_LAYER.pinShadow }}
+      />
+      <div
+        data-grid-pin-shadow="end"
+        data-pinned={pinned.end ? "" : undefined}
+        aria-hidden="true"
+        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-end])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb"
+        style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.end)), zIndex: GRID_LAYER.pinShadow }}
+      />
+      <div
+        data-grid-pin-shadow="top"
+        data-pinned={pinned.top ? "" : undefined}
+        aria-hidden="true"
+        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-top])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-b/srgb"
+        style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.top)), zIndex: GRID_LAYER.pinShadow }}
+      />
+      <div
+        data-grid-pin-shadow="bottom"
+        data-pinned={pinned.bottom ? "" : undefined}
+        aria-hidden="true"
+        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-bottom])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-t/srgb"
+        style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.bottom)), zIndex: GRID_LAYER.pinShadow }}
+      />
+    </>
+  );
+}
+
+/** `ltr` until the parent is measured. The root sets its own `dir`, so the inherited direction is read from the parent. */
+function useGridDirection(directionProp: GridDirection | undefined, scrollRef: RefObject<HTMLDivElement | null>): GridDirection {
+  const [domDirection, setDomDirection] = useState<GridDirection>("ltr");
+  useLayoutEffect(() => {
+    if (directionProp !== undefined) return;
+    const read = () => setDomDirection(readResolvedDirection(scrollRef.current?.parentElement ?? null));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"], subtree: true });
+    return () => observer.disconnect();
+  }, [directionProp, scrollRef]);
+  return directionProp ?? domDirection;
+}
+
+const rowsIn = (segments: readonly BandSegment[]): number => segments.reduce((n, seg) => n + seg.rows.length, 0);
+
+// No render-scope accumulator: the compiler bails on a `let` reassigned inside the map callback.
+const placeSegments = (segments: readonly BandSegment[]) => segments.map((segment, index) => ({ segment, offset: rowsIn(segments.slice(0, index)) }));
+
+/** Every plugin's row-band segments in plugin array order, each with its ARIA row offset: the rows the earlier segments take. */
+function usePlacedRowBands() {
+  // an empty shared identity when no plugin contributes bands
+  const bands = useDataGridPluginBands();
+  return { topSegments: placeSegments(bands.top), bottomSegments: placeSegments(bands.bottom), topBandRowCount: rowsIn(bands.top), bottomBandRowCount: rowsIn(bands.bottom) };
+}
+
+/** The window's column indices, plus the active cell's column when it sits outside the window, so focus survives scroll. */
+function useRenderedColumnIndices(scrollRef: RefObject<HTMLDivElement | null>, windowOptions: Parameters<typeof useColumnWindow>[1], columnCount: number): readonly number[] {
+  const { indices: columnWindowIndices } = useColumnWindow(scrollRef, windowOptions);
+  // Moves inside the window never re-render the root.
+  const offWindowActiveColumn = useDataGridStore((s) => {
+    const col = s.activeCell?.col;
+    return col === undefined || columnWindowIndices.includes(col) ? null : col;
+  });
+  return useMemo(() => {
+    if (offWindowActiveColumn !== null && offWindowActiveColumn < columnCount) return [...columnWindowIndices, offWindowActiveColumn].sort((a, b) => a - b);
+    return columnWindowIndices;
+  }, [columnWindowIndices, offWindowActiveColumn, columnCount]);
+}
+
+/** The content height, capped at the browser's limit when scroll scaling is on; the scroll snapshot learns the scale before paint. */
+function useScaledContentHeight(scrollRef: RefObject<HTMLDivElement | null>, enableScrollScaling: boolean, input: Parameters<typeof useContentHeight>[0]) {
+  const content = useContentHeight(input);
+  const rowsContentHeight = content.contentHeight;
+  const scaled = enableScrollScaling && exceedsBrowserCap(rowsContentHeight);
+  useLayoutEffect(() => {
+    if (scrollRef.current) getElementStore(scrollRef.current).setScaling(scaled, rowsContentHeight);
+  }, [scrollRef, scaled, rowsContentHeight]);
+  return { ...content, contentHeight: scaled ? BROWSER_HEIGHT_CAP_PX : rowsContentHeight };
 }
 
 /** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
@@ -121,17 +347,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // The roving-tabindex bootstrap (root onFocus below) fires only for a keyboard Tab in: a captured pointerdown marks the next focus as pointer-originated,
   // so a header or marker click does not reset the row or column selection to (0,0).
   const pointerInteractionRef = useRef(false);
-  // `ltr` until the parent is measured. The root sets its own `dir`, so the inherited direction is read from the parent.
-  const [domDirection, setDomDirection] = useState<GridDirection>("ltr");
-  useLayoutEffect(() => {
-    if (directionProp !== undefined) return;
-    const read = () => setDomDirection(readResolvedDirection(scrollRef.current?.parentElement ?? null));
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"], subtree: true });
-    return () => observer.disconnect();
-  }, [directionProp]);
-  const direction = directionProp ?? domDirection;
+  const direction = useGridDirection(directionProp, scrollRef);
   const visibleColumns = useDataGridVisibleColumns();
   const columnGroupModel = useHeaderGroupModel();
   const headerRows = useMemo(() => computeHeaderRows(visibleColumns, columnGroupModel), [visibleColumns, columnGroupModel]);
@@ -150,22 +366,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const emptyReason: EmptyStateReason = dataLength === 0 && !serverFiltered ? "no-data" : "filtered";
   const emptyStateLabel = emptyReason === "filtered" ? gridLabels.noResults : gridLabels.emptyState;
   useLoadAnnouncement(loading, error);
-  // The resolved row-band segments (every plugin's `rowBands`, in plugin array order); an empty
-  // shared identity when no plugin contributes bands.
-  const bands = useDataGridPluginBands();
-  const topBandRowCount = bands.top.reduce((n, seg) => n + seg.rows.length, 0);
-  const bottomBandRowCount = bands.bottom.reduce((n, seg) => n + seg.rows.length, 0);
+  const { topSegments, bottomSegments, topBandRowCount, bottomBandRowCount } = usePlacedRowBands();
   const mounts = useDataGridPluginMounts();
-  // A band's segments stack in plugin array order; a segment's ARIA row offset is the rows the earlier segments take.
-  // No render-scope accumulator: the compiler bails on a `let` reassigned inside the map callback.
-  const topSegments = bands.top.map((segment, index) => ({
-    segment,
-    offset: bands.top.slice(0, index).reduce((n, seg) => n + seg.rows.length, 0),
-  }));
-  const bottomSegments = bands.bottom.map((segment, index) => ({
-    segment,
-    offset: bands.bottom.slice(0, index).reduce((n, seg) => n + seg.rows.length, 0),
-  }));
   const pinnedTopHeight = topBandRowCount * rowHeight;
   const pinnedBottomHeight = bottomBandRowCount * rowHeight;
   // Where data row 0 starts: the header track plus the pinned-top band.
@@ -185,32 +387,15 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => setMounted(true), []);
   const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted);
-  const { template, leftOffsets, rightOffsets, trackLefts: lefts, trackRights: rights, widths, pins, totalWidth } =
+  const { template, trackLefts: lefts, trackRights: rights, widths, pins, totalWidth } =
     layout;
 
   const keymap = useDataGridKeymap();
   const readOnly = useDataGridReadOnly();
-  const interactionLayout: InteractionLayout = useMemo(() => {
-    // the marker column (when present) is always pinned-left before every data column, so it's
-    // part of the static-pinned-left band for pointer hit-testing (pointerToCoord's columnAtX).
-    let pinnedLeftWidth = layout.markerWidth;
-    let pinnedRightWidth = 0;
-    for (let i = 0; i < widths.length; i++) {
-      if (pins[i] === "start") pinnedLeftWidth += at(widths, i);
-      if (pins[i] === "end") pinnedRightWidth += at(widths, i);
-    }
-    return {
-      trackLefts: lefts,
-      trackRights: rights,
-      rowGeometry,
-      dataRowTop: effectiveHeaderHeight,
-      pinnedBottomHeight,
-      pinnedLeftWidth,
-      pinnedRightWidth,
-      pins,
-      direction,
-    };
-  }, [lefts, rights, rowGeometry, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction]);
+  const interactionLayout: InteractionLayout = useMemo(
+    () => ({ trackLefts: lefts, trackRights: rights, rowGeometry, dataRowTop: effectiveHeaderHeight, pinnedBottomHeight, ...pinnedBandWidths(layout.markerWidth, widths, pins), pins, direction }),
+    [lefts, rights, rowGeometry, pins, widths, layout.markerWidth, effectiveHeaderHeight, pinnedBottomHeight, direction],
+  );
   const hasPinnedLeft = interactionLayout.pinnedLeftWidth > 0;
   const hasPinnedRight = interactionLayout.pinnedRightWidth > 0;
   const interaction = useGridInteraction({
@@ -220,102 +405,17 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   });
   useGridClipboard({ rootRef: scrollRef });
 
-  // Registers this mount's scroll-into-view on the store so add-ons outside this subtree (e.g.
-  // data-grid-toolbar's search, a DataGridRoot sibling) can reach it; cleared on unmount.
   const warnSecondRoot = useSecondRootWarning();
   const actions = useDataGridActions();
   const internalActions = useDataGridInternalActions();
-  // Before paint: group rows, holes, and invalid heights take this height in the geometry.
-  useLayoutEffect(() => internalActions._setRowHeight(rowHeight), [internalActions, rowHeight]);
-  useEffect(() => {
-    warnSecondRoot(storeApi.getState().scrollToCellImpl !== null);
-    internalActions._registerScrollToCell(interaction.scrollCellIntoView);
-    scrollRef.current?.setAttribute(GRID_ATTR.settled, "");
-    return () => internalActions._registerScrollToCell(null);
-  }, [internalActions, interaction.scrollCellIntoView]);
+  useScrollToCellRegistration({ scrollRef, storeApi, internalActions, rowHeight, scrollCellIntoView: interaction.scrollCellIntoView, warnSecondRoot });
 
   useUnnamedGridWarning(ariaLabel, ariaLabelledBy);
   useRowHeightWarning(rowHeightProp, rowHeight);
   useDensityWarning(density);
   useToggleColumnWarning();
 
-  useEffect(() => {
-    internalActions._registerFocus(() => {
-      const root = scrollRef.current;
-      if (!root) return;
-      const active = Array.from(root.querySelectorAll<HTMLElement>(gridAttrSelector("active"))).find((el) => closestGridRoot(el) === root);
-      (active ?? root).focus({ preventScroll: true });
-    });
-    return () => internalActions._registerFocus(null);
-  }, [internalActions]);
-
-  // Read at dispatch time, so a layout change does not register the shortcut runner again.
-  const pageLayoutRef = useRef(interactionLayout);
-  useLayoutEffect(() => {
-    pageLayoutRef.current = interactionLayout;
-  }, [interactionLayout]);
-
-  useEffect(() => {
-    internalActions._registerRunShortcut((action, event) => {
-      const state = storeApi.getState();
-      const scope = state.commands?.[action]?.scope;
-      if (state.editing ? scope !== "editing" && scope !== "always" : scope === "editing") return;
-      dispatchGridAction({
-        action,
-        actions,
-        storeApi,
-        scrollRef,
-        scrollCellIntoView: interaction.scrollCellIntoView,
-        triggerKey: event?.triggerKey,
-        preventDefault: event?.preventDefault ?? (() => {}),
-        layout: pageLayoutRef.current,
-      });
-    });
-    return () => internalActions._registerRunShortcut(null);
-  }, [internalActions, actions, storeApi, interaction.scrollCellIntoView]);
-
-  // Registers the autosize measure context (fonts, mounted row window, header-menu flag) so
-  // store actions can size columns with canvas `measureText` without their own DOM query;
-  // cleared on unmount.
-  useEffect(() => {
-    internalActions._registerMeasureFonts(() => {
-      const root = scrollRef.current;
-      if (!root) return null;
-      const canvas = root.querySelector<HTMLElement>("[data-grid-rows-canvas]");
-      const cell = root.querySelector<HTMLElement>('[role="gridcell"][data-column-id]');
-      const header = root.querySelector<HTMLElement>('[role="columnheader"]');
-      // Body cells inherit the root's font; with no row mounted yet the root stands in.
-      const cellStyle = getComputedStyle(cell ?? root);
-      const toggle = root.querySelector<HTMLElement>("[data-grid-group-toggle]");
-      // A probe resolves `--grid-group-indent` with its 1rem fallback, from a value the scroll root inherits.
-      const indentProbe = root.ownerDocument.createElement("div");
-      indentProbe.style.cssText = "position:absolute;visibility:hidden;width:var(--grid-group-indent, 1rem)";
-      root.append(indentProbe);
-      const groupIndent = indentProbe.getBoundingClientRect().width;
-      indentProbe.remove();
-      const treeLead = root.querySelector<HTMLElement>("[data-grid-tree-lead]");
-      const treeToggle = treeLead?.lastElementChild;
-      return {
-        groupIndent,
-        treeToggleWidth: treeLead && treeToggle ? treeToggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(treeLead).marginInlineEnd) || 0) : undefined,
-        detailToggleWidth: root.querySelector("[data-grid-detail-toggle]")?.getBoundingClientRect().width,
-        groupToggleWidth: toggle?.parentElement ? toggle.getBoundingClientRect().width + (parseFloat(getComputedStyle(toggle.parentElement).columnGap) || 0) : undefined,
-        cellFont: canvasFont(cellStyle),
-        cellPadding: cell ? parseFloat(cellStyle.paddingLeft) + parseFloat(cellStyle.paddingRight) : undefined,
-        chip: () => readChipMetrics(root),
-        headerFont: header ? canvasFont(getComputedStyle(header)) : "",
-        window: canvas
-          ? {
-              start: Number(canvas.dataset["gridWindowStart"] ?? 0),
-              end: Number(canvas.dataset["gridWindowEnd"] ?? 0),
-            }
-          : null,
-        hasHeaderMenu: Boolean(renderHeaderMenu),
-        hasHeaderFilter: Boolean(renderHeaderFilter),
-      };
-    });
-    return () => internalActions._registerMeasureFonts(null);
-  }, [internalActions, renderHeaderMenu, renderHeaderFilter]);
+  useStoreRegistrations({ scrollRef, storeApi, actions, internalActions, interactionLayout, scrollCellIntoView: interaction.scrollCellIntoView, hasHeaderMenu: Boolean(renderHeaderMenu), hasHeaderFilter: Boolean(renderHeaderFilter) });
 
   useViewportElement(scrollRef, viewportRef);
   // Imperative data-scrolled-start/end writer (for the pinned-edge shadows) — no React re-render per tick.
@@ -325,27 +425,9 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // The signature holds the layout: a new marker column moves the pinned header without a resize the observer sees.
   usePinShadowEdges(viewportRef, hasPinnedLeft, hasPinnedRight, direction, `${pins.join(",")}|${layout.markerWidth}|${widths.join(",")}`);
 
-  const { indices: columnWindowIndices } = useColumnWindow(scrollRef, {
-    widths,
-    pins,
-    markerWidth: layout.markerWidth,
-    contentWidth: totalWidth,
-    overscan: columnOverscan,
-  });
-  // The active column only when it sits outside the rendered window: moves inside the window never re-render the root.
-  const offWindowActiveColumn = useDataGridStore((s) => {
-    const col = s.activeCell?.col;
-    return col === undefined || columnWindowIndices.includes(col) ? null : col;
-  });
-  const columnIndices = useMemo(() => {
-    // the active cell's column always renders, even off-window, so focus survives scroll
-    if (offWindowActiveColumn !== null && offWindowActiveColumn < visibleColumns.length) {
-      return [...columnWindowIndices, offWindowActiveColumn].sort((a, b) => a - b);
-    }
-    return columnWindowIndices;
-  }, [columnWindowIndices, offWindowActiveColumn, visibleColumns.length]);
+  const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: columnOverscan }, visibleColumns.length);
 
-  const { contentHeight: rowsContentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useContentHeight({
+  const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useScaledContentHeight(scrollRef, enableScrollScaling, {
     effectiveHeaderHeight,
     pinnedBottomHeight,
     rowCount,
@@ -355,60 +437,13 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     loading,
     hasError,
   });
-  const scaled = enableScrollScaling && exceedsBrowserCap(rowsContentHeight);
-  const contentHeight = scaled ? BROWSER_HEIGHT_CAP_PX : rowsContentHeight;
-  useLayoutEffect(() => {
-    if (scrollRef.current) getElementStore(scrollRef.current).setScaling(scaled, rowsContentHeight);
-  }, [scaled, rowsContentHeight]);
 
   useHeightLimitWarning(enableScrollScaling, rowCount, rowHeight, rowGeometry);
 
-  const rootStyle: CSSProperties = {
-    ...(unbounded && { maxHeight: "var(--grid-fallback-height, 100dvh)" }),
-    contain: "content",
-    // Explicit, not incidental: paint containment also creates a stacking context, but the grid
-    // relies on isolation, so no GRID_LAYER value competes with the page's (shadcn dialogs sit at z-50).
-    isolation: "isolate",
-  };
-
   // Unmeasured (server HTML, hydration): `100cqi` of the content box stands in for clientWidth; the intrinsic size and the track keep the width and the scroll range.
   const unmeasured = !mounted && !dimensions.clientWidth;
-  const contentStyle: CSSProperties = {
-    position: "relative",
-    display: "flow-root", // keeps the track's top margin inside this box
-    height: contentHeight,
-    ...(unmeasured ? { width: "100%", containerType: "inline-size", containIntrinsicInlineSize: `${totalWidth}px` } : { width: totalWidth, minWidth: dimensions.clientWidth }),
-    minHeight: dimensions.clientHeight, overflowAnchor: "none",
-  };
-
-  // In flow, never absolute or clipped: Firefox skips painting a sticky viewport in such a box. The margin stops at the last scroll position, so shrunken content cannot extend the range.
-  const trackTop = "min(var(--grid-track-top, 0px), var(--grid-track-limit))";
-  const stickyTrackStyle: CSSProperties & Record<string, string> = { position: "relative", "--grid-track-top": "0px", marginTop: trackTop, height: `calc(100% - ${trackTop})`, "--grid-track-limit": `${Math.max(0, contentHeight - dimensions.clientHeight)}px`, ...(unmeasured && { minWidth: `${totalWidth}px` }) };
-
-  const viewportStyle: CSSProperties & Record<string, string | number> = {
-    position: "sticky",
-    insetBlockStart: 0,
-    insetInlineStart: 0,
-    display: "block",
-    width: dimensions.clientWidth || "100%",
-    height: dimensions.clientHeight || "100%",
-    overflow: "hidden",
-    "--grid-track-top": "initial", "--grid-track-limit": "initial", // stops the track variables restyling the cells
-    "--grid-row-height": `${rowHeight}px`,
-    "--grid-viewport-width": unmeasured ? "100cqi" : `${dimensions.clientWidth}px`,
-    "--grid-content-width": layout.unmeasuredCss?.contentWidth ?? `${totalWidth}px`,
-    // Sign of the horizontal scroll transform: grid tracks and inset-inline-* mirror under dir=rtl but `transform` stays physical,
-    // so the transforms multiply the scroll offset by this and the per-tick scroll write is identical in both directions.
-    "--grid-dir": directionSign(direction),
-  };
-  visibleColumns.forEach((_, i) => {
-    // Recomputed meaning: static parts only — the live scroll term is added in
-    // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
-    viewportStyle[`--grid-pin-left-${i}`] = layout.unmeasuredCss?.pinLefts[i] ?? `${leftOffsets[i]}px`;
-    viewportStyle[`--grid-pin-right-${i}`] = layout.unmeasuredCss?.pinRights[i] ?? `${rightOffsets[i]}px`;
-    viewportStyle[`--grid-track-left-${i}`] = layout.unmeasuredCss?.trackLefts[i] ?? `${lefts[i]}px`;
-    viewportStyle[`--grid-track-right-${i}`] = layout.unmeasuredCss?.trackRights[i] ?? `${rights[i]}px`;
-  });
+  const { rootStyle, contentStyle, stickyTrackStyle } = scrollBoxStyles({ unbounded, unmeasured, contentHeight, totalWidth, dimensions });
+  const viewportStyle = viewportStyleOf({ dimensions, unmeasured, rowHeight, layout, direction, columnCount: visibleColumns.length });
 
   // Virtualized columns, in display order, with their real index preserved for grid placement.
   // columnIndices are indices into visibleColumns by useColumnWindow's contract.
@@ -416,6 +451,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     () => columnIndices.map((index) => ({ column: at(visibleColumns, index), index })),
     [columnIndices, visibleColumns],
   );
+  const bandShared = { renderedColumns, layout, rowHeight, template, headerHeight };
 
   const renderedRowsRef = useRef<RenderedRows | null>(null);
   const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
@@ -529,159 +565,31 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
               {mounts.map(({ name, Mount }) => (
                 <Mount key={name} />
               ))}
-              {topSegments.map(({ segment, offset }) => (
-                <Fragment key={segment.name}>
-                  {segment.render({
-                    position: "top",
-                    rows: segment.rows,
-                    rowOffset: offset,
-                    renderedColumns,
-                    layout,
-                    rowHeight,
-                    template,
-                    headerHeight,
-                    ariaRowIndexBase: 1 + headerRowCount + offset,
-                  })}
-                </Fragment>
-              ))}
-              {bottomSegments.map(({ segment, offset }) => (
-                <Fragment key={segment.name}>
-                  {segment.render({
-                    position: "bottom",
-                    rows: segment.rows,
-                    rowOffset: offset,
-                    renderedColumns,
-                    layout,
-                    rowHeight,
-                    template,
-                    headerHeight,
-                    ariaRowIndexBase: headerRowCount + topBandRowCount + rowGeometry.ariaIndexOf(rowCount) + offset,
-                  })}
-                </Fragment>
-              ))}
-              {/* the empty state never shows while loading — a zero-row loading grid renders the skeleton below instead */}
-              {rowCount === 0 && !loading && !hasError && (
-                <div
-                  data-grid-empty-state=""
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground *:pointer-events-auto"
-                  style={{ insetBlockStart: effectiveHeaderHeight }}
-                >
-                  {(typeof emptyState === "function"
-                    ? emptyState({ reason: emptyReason })
-                    : emptyState) ?? emptyStateLabel}
-                </div>
-              )}
-              {hasError && (
-                <ErrorBar
-                  focusGrid={() => storeApi.getState().focusImpl?.()}
-                  className={cn(
-                    "absolute flex items-center justify-center gap-2 text-sm",
-                    rowCount === 0 ? "inset-x-0 bottom-0 text-muted-foreground" : "inset-x-0 border-b border-destructive/30 bg-destructive/10 px-3 py-1 text-destructive",
-                  )}
-                  style={{ insetBlockStart: effectiveHeaderHeight, zIndex: GRID_LAYER.overlay }}
-                >
-                  {errorState === undefined ? (
-                    <>
-                      <span>{gridLabels.errorState}</span>
-                      {onRetry && (
-                        <Button type="button" variant="secondary" size="xs" className="border border-border" onClick={onRetry}>
-                          {gridLabels.errorRetry}
-                        </Button>
-                      )}
-                    </>
-                  ) : typeof errorState === "function" ? (
-                    errorState({ error, retry: onRetry })
-                  ) : (
-                    errorState
-                  )}
-                </ErrorBar>
-              )}
-              {showLoadingSkeleton &&
-                (loadingState !== undefined ? (
-                  <div
-                    data-grid-loading-state=""
-                    className="absolute"
-                    style={{ insetInlineStart: 0, insetBlockStart: effectiveHeaderHeight, width: "100%" }}
-                  >
-                    {typeof loadingState === "function" ? loadingState({ reason: "no-data" }) : loadingState}
-                  </div>
-                ) : (
-                  <DataGridLoadingSkeleton
-                    rowCount={skeletonRowCount}
-                    columnCount={visibleColumns.length}
-                    rowHeight={rowHeight}
-                    headerHeight={effectiveHeaderHeight}
-                  />
-                ))}
-              {showLoadingBar &&
-                (loadingState !== undefined ? (
-                  <div
-                    data-grid-loading-state=""
-                    className="absolute"
-                    style={{ insetInlineStart: 0, insetBlockStart: effectiveHeaderHeight, width: "100%" }}
-                  >
-                    {typeof loadingState === "function" ? loadingState({ reason: "rows-present" }) : loadingState}
-                  </div>
-                ) : (
-                  <DataGridLoadingBar headerHeight={effectiveHeaderHeight} />
-                ))}
-              <div
-                data-grid-pin-shadow="start"
-                data-pinned={hasPinnedLeft ? "" : undefined}
-                aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-start])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb"
-                style={{
-                  insetInlineStart: `var(--grid-pin-shadow-start-x, ${interactionLayout.pinnedLeftWidth}px)`,
-                  insetBlockStart: tuckUnderBand(effectiveHeaderHeight),
-                  insetBlockEnd: tuckUnderBand(pinnedBottomHeight),
-                  width: SHADOW_SIZE,
-                  // A gradient, not box-shadow: a box-shadow's blur paints its darkest pixels off the pinned edge.
-                  // The gradient is a utility class, so a plain rule can restyle it.
-                  ...shadowVar(shadowColor(hasPinnedLeft)),
-                  zIndex: GRID_LAYER.pinShadow,
-                }}
+              <RowBandSegments position="top" segments={topSegments} ariaRowIndexBase={1 + headerRowCount} shared={bandShared} />
+              <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + rowGeometry.ariaIndexOf(rowCount)} shared={bandShared} />
+              <RootStatusLayers
+                rowCount={rowCount}
+                loading={loading}
+                hasError={hasError}
+                error={error}
+                onRetry={onRetry}
+                emptyState={emptyState}
+                emptyReason={emptyReason}
+                emptyStateLabel={emptyStateLabel}
+                errorState={errorState}
+                loadingState={loadingState}
+                gridLabels={gridLabels}
+                insetBlockStart={effectiveHeaderHeight}
+                focusGrid={() => storeApi.getState().focusImpl?.()}
+                skeleton={showLoadingSkeleton ? { rowCount: skeletonRowCount, columnCount: visibleColumns.length, rowHeight } : null}
+                showLoadingBar={showLoadingBar}
               />
-              <div
-                data-grid-pin-shadow="end"
-                data-pinned={hasPinnedRight ? "" : undefined}
-                aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-end])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb"
-                style={{
-                  insetInlineEnd: `var(--grid-pin-shadow-end-x, ${interactionLayout.pinnedRightWidth}px)`,
-                  insetBlockStart: tuckUnderBand(effectiveHeaderHeight),
-                  insetBlockEnd: tuckUnderBand(pinnedBottomHeight),
-                  width: SHADOW_SIZE,
-                  ...shadowVar(shadowColor(hasPinnedRight)),
-                  zIndex: GRID_LAYER.pinShadow,
-                }}
-              />
-              <div
-                data-grid-pin-shadow="top"
-                data-pinned={topBandRowCount > 0 ? "" : undefined}
-                aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-top])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-b/srgb"
-                style={{
-                  insetBlockStart: tuckUnderBand(effectiveHeaderHeight),
-                  insetInlineStart: `var(--grid-pin-shadow-start-x, ${interactionLayout.pinnedLeftWidth}px)`,
-                  insetInlineEnd: `var(--grid-pin-shadow-end-x, ${interactionLayout.pinnedRightWidth}px)`,
-                  height: SHADOW_SIZE,
-                  ...shadowVar(shadowColor(topBandRowCount > 0)),
-                  zIndex: GRID_LAYER.pinShadow,
-                }}
-              />
-              <div
-                data-grid-pin-shadow="bottom"
-                data-pinned={bottomBandRowCount > 0 ? "" : undefined}
-                aria-hidden="true"
-                className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-bottom])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-t/srgb"
-                style={{
-                  insetBlockEnd: tuckUnderBand(pinnedBottomHeight),
-                  insetInlineStart: `var(--grid-pin-shadow-start-x, ${interactionLayout.pinnedLeftWidth}px)`,
-                  insetInlineEnd: `var(--grid-pin-shadow-end-x, ${interactionLayout.pinnedRightWidth}px)`,
-                  height: SHADOW_SIZE,
-                  ...shadowVar(shadowColor(bottomBandRowCount > 0)),
-                  zIndex: GRID_LAYER.pinShadow,
-                }}
+              <PinShadowLayers
+                pinnedLeftWidth={interactionLayout.pinnedLeftWidth}
+                pinnedRightWidth={interactionLayout.pinnedRightWidth}
+                topInset={tuckUnderBand(effectiveHeaderHeight)}
+                bottomInset={tuckUnderBand(pinnedBottomHeight)}
+                pinned={{ start: hasPinnedLeft, end: hasPinnedRight, top: topBandRowCount > 0, bottom: bottomBandRowCount > 0 }}
               />
             </div>
           </div>
