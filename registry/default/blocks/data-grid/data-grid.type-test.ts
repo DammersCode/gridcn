@@ -447,7 +447,7 @@ declare const ageColumn: ColumnDef<Row, number>;
 const patchFromTypedColumn: CellPatch = { rowId: "r1", columnId: ageColumn.id, value: 42 };
 void patchFromTypedColumn;
 
-// --- GRID_ATTR: SET-site literals stay in sync with the barrel constant (data-attributes.ts) ---
+// --- GRID_ATTR: SET-site literals stay in sync with the barrel constant ---
 // Tailwind `data-[foo]:` variants need static strings, so the JSX keeps literals pinned here.
 
 assertEqual<"data-pinned", typeof GRID_ATTR.pinned>(true);
