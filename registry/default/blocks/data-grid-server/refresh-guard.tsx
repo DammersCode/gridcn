@@ -222,10 +222,10 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
     [holder],
   );
   const overlayPushed = useCallback(
-    <TData,>(rows: readonly TData[], mark: number, start: number, idOf: (row: TData, index: number) => string): TData[] => {
+    <TData,>(rows: readonly TData[], mark: number, start: number, idOf: (row: TData, index: number) => string): readonly TData[] => {
       const pushed = pushedSinceOn(holder, mark);
       const columns = holder.store?.getState().columns;
-      if (pushed === null || !columns) return rows as TData[];
+      if (pushed === null || !columns) return rows;
       const byId = new Map(columns.map((column) => [column.id, column] as const));
       return rows.map((row, index) => {
         const cells = row === undefined ? undefined : pushed.get(idOf(row, start + index));
@@ -233,6 +233,7 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
         let next = row;
         for (const [columnId, value] of cells) {
           const column = byId.get(columnId);
+          // the store's columns are erased over TData, and a pushed value has the column's own type
           if (column) next = setCellValue(next, column as never, value as never);
         }
         return next;
@@ -246,23 +247,24 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
 type WritableColumn = { id: string; accessorKey?: unknown; setValue?: unknown };
 type UpdateOp<TData> = Extract<DataChange<TData>["ops"][number], { type: "update" }>;
 
-const shallowEqualRows = (a: unknown, b: unknown) =>
-  Object.is(a, b) || (typeof a === "object" && typeof b === "object" && a !== null && b !== null && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is((a as never)[key], (b as never)[key])));
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+const shallowEqualRows = (a: unknown, b: unknown) => Object.is(a, b) || (isObject(a) && isObject(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is(a[key], b[key])));
 
 /** `op.cells` written onto `row` through the column setters; `null` when a cell names no writable column or a setter throws. */
-function writeCells<TData>(row: TData, op: UpdateOp<TData>, byId: ReadonlyMap<string, WritableColumn>, grid: object | undefined): TData | null {
-  let column: WritableColumn | undefined;
-  try {
-    for (const cell of op.cells!) {
-      column = byId.get(cell.columnId);
-      if (!column || (!column.setValue && !column.accessorKey)) return null;
+function writeCells<TData>(row: TData, cells: NonNullable<UpdateOp<TData>["cells"]>, byId: ReadonlyMap<string, WritableColumn>, grid: object | undefined): TData | null {
+  for (const cell of cells) {
+    const column = byId.get(cell.columnId);
+    if (!column || (!column.setValue && !column.accessorKey)) return null;
+    try {
+      // an erased column of the store: the cell value has the column's own type
       row = setCellValue(row, column as never, cell.value as never);
+    } catch (error) {
+      reportCallbackErrorOnce(grid ?? column, `setValue ${column.id}`, "a column setValue threw, so the whole changed row is written:", error);
+      return null;
     }
-    return row;
-  } catch (error) {
-    reportCallbackErrorOnce(grid ?? column!, `setValue ${column!.id}`, "a column setValue threw, so the whole changed row is written:", error);
-    return null;
   }
+  return row;
 }
 
 /**
@@ -275,23 +277,25 @@ export function rowOfUpdate<TData>(change: DataChange<TData>, columns: readonly 
   const byId = new Map(columns.map((column) => [column.id, column] as const));
   const stream = change.source === "stream";
   return (op: UpdateOp<TData>, current: TData): TData => {
-    if (!op.cells || op.cells.length === 0 || current === op.prev) return op.row;
+    const { cells } = op;
+    if (!cells || cells.length === 0 || current === op.prev) return op.row;
     if (stream) {
       let row = current;
-      for (const cell of op.cells) {
+      for (const cell of cells) {
         const column = byId.get(cell.columnId);
+        // an erased column of the store: the cell value has the column's own type
         if (column) row = setCellValue(row, column as never, cell.value as never);
       }
       return row;
     }
-    if (!shallowEqualRows(writeCells(op.prev, op, byId, grid), op.row)) return op.row;
-    return writeCells(current, op, byId, grid) ?? op.row;
+    if (!shallowEqualRows(writeCells(op.prev, cells, byId, grid), op.row)) return op.row;
+    return writeCells(current, cells, byId, grid) ?? op.row;
   };
 }
 
 /** `next` itself when the replayed rows hold the same row objects: the grid then knows its own array and keeps a late copy of it out. */
-export function emittedWhenSame<T>(replayed: T[], next: readonly unknown[]): T[] {
-  return replayed.length === next.length && replayed.every((row, index) => row === next[index]) ? (next as T[]) : replayed;
+export function emittedWhenSame<T>(replayed: readonly T[], next: readonly T[]): readonly T[] {
+  return replayed.length === next.length && replayed.every((row, index) => row === next[index]) ? next : replayed;
 }
 
 /** Applies the rule to an incoming page: a deleted row is dropped, a protected row keeps its local value by id, and a protected row the page lacks stays at the end. */
@@ -302,8 +306,8 @@ export function keepProtectedRows<TData>(
   deleted: ReadonlySet<string>,
   keepMissing: boolean,
   idOf: (row: TData, index: number) => string,
-): TData[] {
-  if (guarded === null && deleted.size === 0) return incoming as TData[];
+): readonly TData[] {
+  if (guarded === null && deleted.size === 0) return incoming;
   const local = new Map<string, TData>();
   current.forEach((row, index) => {
     const id = idOf(row, index);
@@ -322,8 +326,8 @@ export function keepProtectedRows<TData>(
 }
 
 /** Notes the rows a change deleted, and forgets a row that a change inserted again. */
-export function trackDeletes(deleted: Set<string>, change: { ops: readonly { type: string; rowId: string }[] }) {
-  for (const op of (change.ops as typeof change.ops | undefined) ?? []) {
+export function trackDeletes(deleted: Set<string>, change: { ops?: readonly { type: string; rowId: string }[] | undefined }) {
+  for (const op of change.ops ?? []) {
     if (op.type === "delete") deleted.add(op.rowId);
     else if (op.type === "insert") deleted.delete(op.rowId);
   }
@@ -413,9 +417,9 @@ export function writeBlocks<TData>(
       if (incomingId !== undefined) carried.add(incomingId);
       if (incomingId !== undefined && guarded.has(incomingId)) {
         if (occupantId === incomingId) continue;
-        if (occupantId !== undefined && guarded.has(occupantId)) {
-          displaced.set(occupantId, occupant as TData);
-          overwritten.set(occupantId, { row: occupant as TData, slot });
+        if (occupant !== undefined && occupantId !== undefined && guarded.has(occupantId)) {
+          displaced.set(occupantId, occupant);
+          overwritten.set(occupantId, { row: occupant, slot });
         }
         const from = findSlot(next, ranges, incomingId, idOf, slot);
         const local = from >= 0 ? next[from] : displaced.get(incomingId);
@@ -426,9 +430,9 @@ export function writeBlocks<TData>(
         }
         continue;
       }
-      if (occupantId !== undefined && guarded.has(occupantId)) {
-        displaced.set(occupantId, occupant as TData);
-        overwritten.set(occupantId, { row: occupant as TData, slot });
+      if (occupant !== undefined && occupantId !== undefined && guarded.has(occupantId)) {
+        displaced.set(occupantId, occupant);
+        overwritten.set(occupantId, { row: occupant, slot });
       }
       next[slot] = incoming;
     }

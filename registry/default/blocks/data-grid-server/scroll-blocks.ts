@@ -122,14 +122,14 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   }, []);
   const [seed] = useState(() => readScrollSeed(isGroupsAnswer(options.initialAnswer) ? undefined : (options.initialAnswer as ServerRowsAnswer<TData, TCursor> | undefined), serverSpecKey(spec), positiveInteger(options.blockSize, DEFAULT_BLOCK_SIZE, 1), options.source));
   const seedRef = useRef(seed);
-  const [rows, setRows] = useState<(TData | undefined)[]>(() => seed?.rows ?? []);
+  const [rows, setRows] = useState<readonly (TData | undefined)[]>(() => seed?.rows ?? []);
   const [count, setCount] = useState<number | null>(() => seed?.count ?? null);
   const [loadedCount, setLoadedCount] = useState(() => seed?.loadedCount ?? 0);
   const [skeletons, setSkeletons] = useState<number | null>(() => seed?.skeletons ?? null);
   const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows } = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores });
   const [loading, setLoading] = useState(seed === null);
   const [error, setError] = useState<unknown>(null);
-  const [held, setHeld] = useState<{ rows: (TData | undefined)[]; count: number | null } | null>(null);
+  const [held, setHeld] = useState<{ rows: readonly (TData | undefined)[]; count: number | null } | null>(null);
   const shown = useRef({ rows, count });
   const holding = useRef(false);
   // Rows a user wrote while the old rows were held: the answers asked for before the write keep the written values.
@@ -915,7 +915,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       const core = getCore();
       commit();
       // `next` is the grid's snapshot and can predate rows a landed block wrote; replaying the operations on the latest rows keeps them.
-      const replay = (prev: (TData | undefined)[]) => (change.ops.length > 0 ? emittedWhenSame(applyChangeWith(prev as TData[], change, getRowId, { rowOfUpdate: updateRowOf(change) }) as (TData | undefined)[], next) : (next.slice() as (TData | undefined)[]));
+      // holes are `undefined`, and getRowId gives them a hole id, so the change applies over them as rows
+      const replay = (prev: readonly (TData | undefined)[]) => (change.ops.length > 0 ? emittedWhenSame<TData | undefined>(applyChangeWith(prev as readonly TData[], change, getRowId, { rowOfUpdate: updateRowOf(change) }), next) : next.slice());
       // A write during the hold changes the held rows only: their indexes mean nothing in the rows of the new spec. A push reaches the
       // answer through the refresh guard; a user write is kept as the local copy of its row, and the answers of the new spec keep it.
       if (holding.current) {

@@ -203,7 +203,7 @@ function recordCursor<TCursor>(cursors: Map<number, TCursor | undefined>, page: 
   if (nextCursor !== null) cursors.set(page + 1, nextCursor);
 }
 
-type Settled<TData> = { key: string; view: string; rows: TData[]; totalRowCount: number | null; hasMore: boolean; error: unknown; chainKey: string; furthestPage: number; cursorSource: boolean };
+type Settled<TData> = { key: string; view: string; rows: readonly TData[]; totalRowCount: number | null; hasMore: boolean; error: unknown; chainKey: string; furthestPage: number; cursorSource: boolean };
 
 const PREFETCH_MAX_AGE = 30_000;
 
