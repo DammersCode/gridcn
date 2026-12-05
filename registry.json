@@ -388,6 +388,16 @@
                "target": "components/data-grid/interaction/use-grid-interaction.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/interaction/drag-session.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/interaction/drag-session.ts"
+            },
+            {
+               "path": "registry/default/blocks/data-grid/interaction/use-drag-session.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/interaction/use-drag-session.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/interaction/use-grid-keydown.ts",
                "type": "registry:component",
                "target": "components/data-grid/interaction/use-grid-keydown.ts"

@@ -11,29 +11,24 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
+import type { StoreApi } from "zustand/vanilla";
 import { type ViewCoord } from "../types";
-import type { SelectionPointer } from "../store/types";
+import type { DataGridStoreState, SelectionPointer } from "../store/types";
 import { isMacPlatform } from "../keyboard";
 import type { Keymap } from "../types";
 import { safeSetPointerCapture } from "./safe-set-pointer-capture";
 import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent } from "./event-ownership";
 import { useDataGridActions, useDataGridStoreApi } from "../store";
-import {
-  AUTO_SCROLL_STEP,
-  AUTO_SCROLL_ZONE,
-  applyInlineScrollDelta,
-  inlineAutoScrollStep,
-} from "../virtualization/direction";
-import { scrollContentBy } from "../virtualization/use-scroll-snapshot";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown } from "./portaled-events";
-import { type RowRangeGesture } from "../selection/row-range-gesture";
 import { getInternalActions } from "../store/internal-actions";
 import { dispatchGridAction, hasActivateCell } from "./dispatch-grid-action";
-import { pointerToCell, pointerToCoord, scrollCellIntoView, type InteractionLayout, type ScrollCellOptions } from "./pointer-geometry";
+import { scrollCellIntoView, type InteractionLayout, type ScrollCellOptions } from "./pointer-geometry";
 import { useGridKeyDown } from "./use-grid-keydown";
 import { useTouchPress } from "./use-touch-press";
 import { useClickOutsideClear } from "./use-click-outside-clear";
+import { swallowNextClick, type DragSession, type DragStart } from "./drag-session";
+import { useDragSession } from "./use-drag-session";
 
 export { dispatchGridAction, jumpToDataBoundary, type JumpDirection } from "./dispatch-grid-action";
 export { pointerToCoord, type InteractionLayout } from "./pointer-geometry";
@@ -110,6 +105,293 @@ export type GridInteractionHandlers = {
   scrollCellIntoView: (coord: ViewCoord, options?: ScrollCellOptions) => void;
 };
 
+/** What the press handlers of one grid share: the drag session and the hook callbacks they start gestures with. */
+type PressEnv = {
+  session: DragSession;
+  isMacRef: RefObject<boolean>;
+  pressedCoordRef: RefObject<ViewCoord | null>;
+  beginDrag: (start: DragStart) => void;
+  beginTouchPress: ReturnType<typeof useTouchPress>;
+  markSelectionPointer: (pointer: SelectionPointer) => void;
+  scrollActiveCellIntoView: (coord: ViewCoord, options?: ScrollCellOptions) => void;
+};
+
+type RevealEnv = {
+  scrollRef: RefObject<HTMLElement | null>;
+  layoutRef: RefObject<InteractionLayout>;
+  pendingScrollRef: RefObject<{ coord: ViewCoord; options?: ScrollCellOptions | undefined } | null>;
+  storeApi: StoreApi<DataGridStoreState>;
+};
+
+const isMultiKeyOf = (env: PressEnv, event: { metaKey: boolean; ctrlKey: boolean }): boolean => (env.isMacRef.current ? event.metaKey : event.ctrlKey);
+
+const isActiveCell = (state: DataGridStoreState, coord: ViewCoord): boolean =>
+  state.activeCell !== null && state.activeCell.col === coord.col && state.activeCell.row === coord.row && !state.editing;
+
+const pointerKind = (pointerType: string): SelectionPointer => (pointerType === "touch" ? "touch" : pointerType === "pen" ? "pen" : "mouse");
+
+function revealCell(env: RevealEnv, coord: ViewCoord, options?: ScrollCellOptions): void {
+  const { scrollRef, layoutRef, pendingScrollRef, storeApi } = env;
+  const scrollElement = scrollRef.current;
+  if (!scrollElement) return;
+  pendingScrollRef.current = null;
+  // A reveal or page change in this tick has a new geometry, but the old content height would clamp the scroll: wait for its commit.
+  if (!options?.withDetail && storeApi.getState().rowGeometry !== layoutRef.current.rowGeometry) {
+    pendingScrollRef.current = { coord, options };
+    return;
+  }
+  // A detail that opened in this commit is in the store geometry before the layout ref catches up.
+  scrollCellIntoView(scrollElement, coord, options?.withDetail ? { ...layoutRef.current, rowGeometry: storeApi.getState().rowGeometry } : layoutRef.current, options);
+}
+
+function contextMenuOnLongPress(env: PressEnv, event: ReactPointerEvent<HTMLElement>): () => void {
+  const target = event.target as Element; // a pointer event always targets an Element
+  const { clientX, clientY } = event;
+  return () => {
+    env.markSelectionPointer("touch");
+    if (target.isConnected) target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }));
+  };
+}
+
+function editCellAt(env: PressEnv, coord: ViewCoord): void {
+  const { storeApi, actions, pendingActiveClickRef, resolvedByClickRef } = env.session;
+  const state = storeApi.getState();
+  if (state.readOnly) return;
+  pendingActiveClickRef.current = null;
+  actions.selectCellAt(coord);
+  // this gesture's first click can have resolved the action via onCellClick already.
+  const alreadyResolved = resolvedByClickRef.current?.col === coord.col && resolvedByClickRef.current?.row === coord.row;
+  resolvedByClickRef.current = null;
+  if (alreadyResolved) return;
+  // checkbox has no edit mode; direct-toggle instead of entering edit mode.
+  if (hasActivateCell(state, coord)) getInternalActions(storeApi)._activateCellAt(coord);
+  else actions.startEditingAt(coord);
+}
+
+function cellTouchPress(env: PressEnv, coord: ViewCoord, event: ReactPointerEvent<HTMLElement>): void {
+  const { storeApi, actions, resolvedByClickRef } = env.session;
+  const ownsClick = fromInteractiveContent(event);
+  const hitsCheckbox = pointerHitsCheckboxBox(event);
+  env.beginTouchPress(event, {
+    tapKey: `${coord.row}:${coord.col}`,
+    onTap: (doubleTap) => {
+      env.markSelectionPointer("touch");
+      if (ownsClick) {
+        actions.selectCellAt(coord);
+        return;
+      }
+      if (doubleTap && !hitsCheckbox) {
+        editCellAt(env, coord);
+        resolvedByClickRef.current = coord;
+        return;
+      }
+      actions.selectCellAt(coord);
+      const state = storeApi.getState();
+      if (hitsCheckbox && !state.readOnly && hasActivateCell(state, coord)) getInternalActions(storeApi)._activateCellAt(coord);
+    },
+    onLongPress: contextMenuOnLongPress(env, event),
+  });
+}
+
+function selectByPress(env: PressEnv, coord: ViewCoord, event: ReactPointerEvent<HTMLElement>): void {
+  const { actions } = env.session;
+  if (event.shiftKey) actions.extendToAt(coord);
+  else if (isMultiKeyOf(env, event)) actions.pushRangeAt(coord);
+  else actions.selectCellAt(coord);
+}
+
+function mousePressCell(env: PressEnv, coord: ViewCoord, event: ReactPointerEvent<HTMLElement>): void {
+  const { storeApi, pendingActiveClickRef, linkPressRef } = env.session;
+  env.markSelectionPointer(event.pointerType === "pen" ? "pen" : "mouse");
+  // A capture would retarget the click to the cell, so a control in the cell only selects it.
+  const ownsClick = fromInteractiveContent(event);
+  if (!ownsClick) getInternalActions(storeApi)._setSelectionPress(true);
+  const state = storeApi.getState();
+  const isMultiKey = isMultiKeyOf(env, event);
+  linkPressRef.current = !ownsClick && isMultiKey && (event.target as Element | null)?.closest("a") ? coord : null; // a pointer event always targets an Element
+  // Excel activation model: a click NEVER starts editing — it only
+  // selects; dblclick/Enter/F2/typing edit. Only checkbox cells resolve a stationary
+  // click into a direct toggle (a control, not an editor).
+  const plainPress = !event.shiftKey && !isMultiKey;
+  const wasActive = plainPress && isActiveCell(state, coord);
+  selectByPress(env, coord, event);
+  if (ownsClick) {
+    pendingActiveClickRef.current = null;
+    return;
+  }
+  if ((wasActive || (plainPress && !state.editing && pointerHitsCheckboxBox(event))) && !state.readOnly && hasActivateCell(state, coord)) {
+    // Resolved on the cell's native `click` — pointerdown can't yet tell a click from a drag.
+    pendingActiveClickRef.current = coord;
+  }
+  safeSetPointerCapture(event.currentTarget, event.pointerId);
+  env.beginDrag({ mode: "range", pointerId: event.pointerId, captureElement: event.currentTarget });
+}
+
+function cellPointerDown(env: PressEnv, coord: ViewCoord, event: ReactPointerEvent<HTMLElement>): void {
+  if (event.button !== 0) return;
+  // React bubbles portaled events through the React tree, so a press in a cell's popup editor reaches this handler; the editor owns it.
+  if (isCellEditorEvent(event)) return;
+  // The toggle's own click opens or closes the row; the press only arms the long press.
+  if (event.pointerType === "touch" && (event.target as Element).closest(EXPAND_TOGGLE_SELECTOR)) {
+    env.beginTouchPress(event, { tapKey: "toggle", onTap: () => {}, onLongPress: contextMenuOnLongPress(env, event) });
+    return;
+  }
+  env.pressedCoordRef.current = coord;
+  if (event.pointerType === "touch") cellTouchPress(env, coord, event);
+  else mousePressCell(env, coord, event);
+}
+
+function cellClick(env: PressEnv, coord: ViewCoord, event: ReactMouseEvent<HTMLElement>): void {
+  const { storeApi, actions, scrollRef, linkPressRef, pendingActiveClickRef, resolvedByClickRef } = env.session;
+  const pressed = env.pressedCoordRef.current;
+  env.pressedCoordRef.current = null;
+  if ((!pressed || pressed.col !== coord.col || pressed.row !== coord.row) && !storeApi.getState().editing && !isCellEditorEvent(event)) actions.selectCellAt(coord);
+  const linkPress = linkPressRef.current;
+  linkPressRef.current = null;
+  const pending = pendingActiveClickRef.current;
+  pendingActiveClickRef.current = null;
+  if (linkPress && isMultiKeyOf(env, event) && event.detail < 2 && !storeApi.getState().editing) {
+    dispatchGridAction({ action: "openLink", actions, storeApi, scrollRef, scrollCellIntoView: env.scrollActiveCellIntoView, preventDefault: () => event.preventDefault() });
+    return;
+  }
+  // detail >= 2 is a dblclick's second click — onCellDoubleClick resolves that case instead.
+  if (!pending || pending.col !== coord.col || pending.row !== coord.row || event.detail >= 2) return;
+  // Excel model: only checkbox cells act on a stationary click; text/number/etc. never edit here.
+  if (!hasActivateCell(storeApi.getState(), coord)) return;
+  getInternalActions(storeApi)._activateCellAt(coord);
+  resolvedByClickRef.current = coord;
+}
+
+function headerPointerDown(env: PressEnv, columnIndex: number, event: ReactPointerEvent<HTMLElement>): void {
+  if (event.button !== 0) return;
+  const { storeApi, actions } = env.session;
+  const state = storeApi.getState();
+  const selects = state.enableColumnSelection && state.headerClickBehavior === "select";
+  if (event.pointerType === "touch") {
+    // iOS fires no native contextmenu, so the long press opens the header menu in every click behavior.
+    env.beginTouchPress(event, {
+      tapKey: `h:${columnIndex}`,
+      onTap: () => {
+        if (!selects) return;
+        env.markSelectionPointer("touch");
+        actions.selectColumnAt(columnIndex);
+      },
+      onLongPress: contextMenuOnLongPress(env, event),
+    });
+    return;
+  }
+  if (!selects) return;
+  getInternalActions(storeApi)._setSelectionPress(true);
+  if (event.shiftKey) actions.selectColumnAt(columnIndex, { extendFromLast: true });
+  else if (isMultiKeyOf(env, event)) actions.selectColumnAt(columnIndex, { additive: true });
+  else actions.selectColumnAt(columnIndex);
+  safeSetPointerCapture(event.currentTarget, event.pointerId);
+  env.beginDrag({ mode: "column", pointerId: event.pointerId, captureElement: event.currentTarget });
+}
+
+function groupHeaderPointerDown(env: PressEnv, span: { start: number; end: number }, event: ReactPointerEvent<HTMLElement>): void {
+  if (event.button !== 0) return;
+  const { storeApi, actions } = env.session;
+  const state = storeApi.getState();
+  if (!state.enableColumnSelection) return;
+  const { start } = span;
+  const last = span.end - 1;
+  if (event.pointerType === "touch") {
+    env.beginTouchPress(event, {
+      tapKey: `g:${start}:${span.end}`,
+      onTap: () => {
+        env.markSelectionPointer("touch");
+        actions.selectColumnAt(start);
+        if (last > start) actions.selectColumnAt(last, { extendFromLast: true });
+      },
+    });
+    return;
+  }
+  const anchor = state.lastHighlightedCol;
+  if (event.shiftKey && anchor !== null) {
+    actions.selectColumnAt(anchor < start ? last : start, { extendFromLast: true });
+    return;
+  }
+  if (isMultiKeyOf(env, event)) actions.selectColumnAt(start, { additive: true });
+  else actions.selectColumnAt(start);
+  if (last > start) actions.selectColumnAt(last, { extendFromLast: true });
+}
+
+function markerPointerDown(env: PressEnv, viewRowIndex: number, event: ReactPointerEvent<HTMLElement>): void {
+  if (event.button !== 0) return;
+  const { storeApi, actions } = env.session;
+  if (!storeApi.getState().enableRowSelection) return;
+  if (event.pointerType === "touch") {
+    env.beginTouchPress(event, {
+      tapKey: `m:${viewRowIndex}`,
+      onTap: () => {
+        env.markSelectionPointer("touch");
+        actions.selectRowAt(viewRowIndex);
+      },
+    });
+    return;
+  }
+  getInternalActions(storeApi)._setSelectionPress(true);
+  const isMultiKey = isMultiKeyOf(env, event);
+  // only a plain press swallows the click that follows a drag; a modified press keeps its own click handling
+  const anchor = isMultiKey || event.shiftKey ? undefined : viewRowIndex;
+  if (event.shiftKey) actions.checkRowRangeAt(viewRowIndex, { commit: isMultiKey });
+  else if (isMultiKey) actions.selectRowAt(viewRowIndex, { additive: true });
+  else actions.selectRowAt(viewRowIndex);
+  safeSetPointerCapture(event.currentTarget, event.pointerId);
+  env.beginDrag({ mode: "row", pointerId: event.pointerId, captureElement: event.currentTarget, anchor, pendingOffAnchor: anchor !== undefined });
+}
+
+function markerCheckboxPointerDown(env: PressEnv, viewRowIndex: number, event: ReactPointerEvent<HTMLElement>): void {
+  if (event.button !== 0) return;
+  const { storeApi, dragRef } = env.session;
+  if (!storeApi.getState().enableRowSelection || event.pointerType === "touch") return;
+  if (event.shiftKey) {
+    markerPointerDown(env, viewRowIndex, event);
+    // the checkbox would toggle on the click after the press and undo the range step
+    if (dragRef.current) dragRef.current.swallowClick = true;
+    return;
+  }
+  // arms the range gesture without writing `selection.rows` — a stationary press+release
+  // still resolves purely via the checkbox's own click->toggle. lastPointerRef stays unseeded,
+  // so the first drag frame is a no-op; only a real pointermove extends from this anchor.
+  getInternalActions(storeApi)._setSelectionPress(true);
+  const before = storeApi.getState().rowRangeGesture;
+  getInternalActions(storeApi)._armRowDragAnchor(viewRowIndex);
+  const armed = storeApi.getState().rowRangeGesture;
+  safeSetPointerCapture(event.currentTarget, event.pointerId);
+  env.beginDrag({ mode: "row", pointerId: event.pointerId, captureElement: event.currentTarget, anchor: viewRowIndex, pendingOffAnchor: true });
+  if (dragRef.current) dragRef.current.armed = { before, armed };
+}
+
+function selectionHandleDrag(env: PressEnv, corner: "start" | "end", event: ReactPointerEvent<HTMLElement>): void {
+  const { storeApi, actions, scrollRef } = env.session;
+  const range = storeApi.getState().selection.current?.range;
+  const scrollElement = scrollRef.current;
+  if (event.button !== 0 || !range || !scrollElement) return;
+  const opposite = corner === "end" ? { col: range.x, row: range.y } : { col: range.x + range.width - 1, row: range.y + range.height - 1 };
+  env.markSelectionPointer(pointerKind(event.pointerType));
+  getInternalActions(storeApi)._setSelectionPress(true);
+  actions.selectCellAt(opposite);
+  safeSetPointerCapture(scrollElement, event.pointerId);
+  env.beginDrag({ mode: "range", pointerId: event.pointerId, captureElement: scrollElement });
+}
+
+function rootPointerDown(env: PressEnv, event: ReactPointerEvent<HTMLElement>): void {
+  const handle = (event.target as Element).closest<HTMLElement>(gridAttrSelector("selectionHandle")); // a pointer event always targets an Element
+  if (handle && !isForeignEvent(event)) {
+    selectionHandleDrag(env, handle.getAttribute(GRID_ATTR.selectionHandle) === "start" ? "start" : "end", event);
+    return;
+  }
+  // only fires when the pointerdown wasn't already handled (and stopped) by a cell/header
+  if (event.target !== event.currentTarget) return;
+  // a press inside a portaled popover editor (select/date) is not a click-away, even if it
+  // somehow bubbles here — data-grid-cell-editor is the marker both editors' content carries.
+  const target = event.target as HTMLElement;
+  if (target.closest(gridAttrSelector("cellEditor"))) return;
+  env.session.actions.clearCellSelection();
+}
+
 /**
  * Builds every pointer/keyboard handler the grid root and cells wire up, plus the imperative
  * scroll-into-view/drag-autoscroll machinery. One instance per `<DataGridRoot>` mount.
@@ -131,600 +413,45 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
     pendingScrollRef.current = null;
     if (scrollRef.current) scrollCellIntoView(scrollRef.current, pending.coord, layout, pending.options);
   }, [layout, scrollRef, storeApi]);
-
-  // A ref, so a drag re-renders only the selection subscribers. `anchor` is the press row of a marker or checkbox drag:
-  // with `pendingOffAnchor` the drag waits until the pointer leaves it, and it decides whether the click after is swallowed.
-  const dragRef = useRef<{ pointerId: number; mode: "range" | "row" | "column"; anchor?: number | undefined; pendingOffAnchor?: boolean | undefined; leftAnchor?: boolean | undefined; swallowClick?: boolean | undefined; armed?: { before: RowRangeGesture | null; armed: RowRangeGesture | null } | undefined } | null>(null);
-  const rafRef = useRef<number | null>(null);
   const pendingActionFrameRef = useRef<number | null>(null);
-  const lastPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
-
-  // Active-cell click deferred to native `click` — pointerdown alone can't distinguish it from a drag.
-  const pendingActiveClickRef = useRef<ViewCoord | null>(null);
-  // Pointer capture retargets the click onto the cell, so the anchor is only known at pointerdown.
-  const linkPressRef = useRef<ViewCoord | null>(null);
-  // Coord a single click just resolved, so the following dblclick (same gesture) doesn't re-resolve it.
-  const resolvedByClickRef = useRef<ViewCoord | null>(null);
-
-  // Released explicitly at drag end: Chromium under Playwright can skip the implicit release, and the stale capture
-  // swallows the next gesture's click, such as an option in a Select popup opened right after.
-  const captureElementRef = useRef<Element | null>(null);
-
-  const stopAutoScrollLoop = useCallback(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-  }, []);
-
-  // Self-scheduling rAF re-enters through a ref: a direct self-reference and a hoisted
-  // declaration both bail the React Compiler (use-before-declare / PruneHoistedContexts).
-  const dragFrameRef = useRef<(() => void) | null>(null);
-  const runDragFrame = useCallback(() => {
-    const scrollElement = scrollRef.current;
-    const pointer = lastPointerRef.current;
-    const drag = dragRef.current;
-    if (!scrollElement || !pointer || !drag) {
-      rafRef.current = null;
-      return;
-    }
-    const rect = scrollElement.getBoundingClientRect();
-
-    // auto-scroll the container by a fixed step per frame while the pointer sits beyond an edge
-    let scrolled = false;
-    const verticalStep = pointer.clientY < rect.top + AUTO_SCROLL_ZONE ? -AUTO_SCROLL_STEP : pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE ? AUTO_SCROLL_STEP : 0;
-    if (verticalStep !== 0) {
-      scrollContentBy(scrollElement, verticalStep);
-      scrolled = true;
-    }
-    // Which physical edge means "scroll toward the inline start" depends on direction; the step is
-    // then applied in the container's own scrollLeft convention.
-    const direction = layoutRef.current.direction ?? "ltr";
-    const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
-    if (inlineStep !== 0) {
-      applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);
-      scrolled = true;
-    }
-
-    // Once edge auto-scroll engages, the pressed element will unmount out of the rendered window;
-    // the browser releases the capture on unmount and cancels a touch pointer with it. Hand the
-    // capture to the scroll element, which outlives the drag.
-    if (scrolled && captureElementRef.current && captureElementRef.current !== scrollElement) {
-      safeSetPointerCapture(scrollElement, drag.pointerId);
-      captureElementRef.current = scrollElement;
-    }
-
-    const state = storeApi.getState();
-    const rowCount = state.viewIndex.length;
-    const coord = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
-    const clamped = {
-      col: Math.max(0, Math.min(coord.col, Math.max(0, state.visibleColumns.length - 1))),
-      row: Math.max(0, Math.min(coord.row, Math.max(0, rowCount - 1))),
-    };
-
-    if (drag.pendingOffAnchor) {
-      if (clamped.row === drag.anchor) {
-        rafRef.current = requestAnimationFrame(() => dragFrameRef.current?.());
-        return;
-      }
-      drag.pendingOffAnchor = false;
-      drag.leftAnchor = true;
-    }
-
-    if (drag.mode === "range") actions.extendToAt(clamped);
-    else if (drag.mode === "row") {
-      if (state.enableRangeSelection) actions.checkRowRangeAt(clamped.row);
-    }
-    else actions.selectColumnAt(clamped.col, { extendFromLast: true });
-
-    rafRef.current = requestAnimationFrame(() => dragFrameRef.current?.());
-  }, [actions, scrollRef, storeApi]);
-  useEffect(() => {
-    dragFrameRef.current = runDragFrame;
-  }, [runDragFrame]);
-
-  // pointermove/pointerup are attached to `document` only for the lifetime of an active drag —
-  // beginDrag attaches them, endDrag tears them down immediately, instead of a permanent
-  // always-on subscription.
-  const documentListenersRef = useRef<(() => void) | null>(null);
-
-  // Pointer capture retargets the click that follows a drag onto the pressed control; a range drag
-  // must not also toggle it.
-  const swallowNextClick = useCallback(() => {
-    const swallow = (event: MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-    };
-    document.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
-  }, []);
-
-  const endDrag = useCallback(() => {
-    const pointerId = dragRef.current?.pointerId;
-    // jsdom and older DOMs lack pointer capture methods, so the type marks them optional
-    const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined }) | null;
-    if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
-      captureEl.releasePointerCapture?.(pointerId);
-    }
-    captureElementRef.current = null;
-    dragRef.current = null;
-    lastPointerRef.current = null;
-    getInternalActions(storeApi)._setSelectionPress(false);
-    stopAutoScrollLoop();
-    documentListenersRef.current?.();
-    documentListenersRef.current = null;
-  }, [stopAutoScrollLoop, storeApi]);
-
-  const beginDrag = useCallback(
-    (mode: "range" | "row" | "column", pointerId: number, captureElement?: Element, anchor?: number, pendingOffAnchor?: boolean) => {
-      dragRef.current = { pointerId, mode, anchor, pendingOffAnchor };
-      captureElementRef.current = captureElement ?? null;
-      if (rafRef.current === null) rafRef.current = requestAnimationFrame(runDragFrame);
-
-      if (!documentListenersRef.current) {
-        // an armed checkbox press that never wrote a row leaves the earlier anchor in place
-        const abandonDrag = () => {
-          const armed = dragRef.current?.armed;
-          if (armed && storeApi.getState().rowRangeGesture === armed.armed) storeApi.setState({ rowRangeGesture: armed.before });
-          endDrag();
-        };
-        const onLostCapture = (event: PointerEvent) => {
-          if (dragRef.current?.pointerId === event.pointerId && event.target === captureElementRef.current) abandonDrag();
-        };
-        const onMove = (event: PointerEvent) => {
-          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY };
-          // Pointer capture still fires `click` on the pressed cell after a drag, even one that ends back there.
-          const pending = pendingActiveClickRef.current;
-          const linkPress = linkPressRef.current;
-          const scrollElement = scrollRef.current;
-          if ((pending || linkPress) && scrollElement) {
-            const coord = pointerToCell(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length);
-            if (pending && (coord?.col !== pending.col || coord.row !== pending.row)) pendingActiveClickRef.current = null;
-            if (linkPress && (coord?.col !== linkPress.col || coord.row !== linkPress.row)) linkPressRef.current = null;
-          }
-          // the frame loop kills itself when no move has arrived yet (slow press-then-drag) —
-          // restart it here or a drag whose first move lands after frame 1 never paints (user QA).
-          if (rafRef.current === null) rafRef.current = requestAnimationFrame(runDragFrame);
-        };
-        const onUp = (event: PointerEvent) => {
-          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          // With the capture on the scroll element, the post-drag click never reaches the pressed cell,
-          // so the pending active-cell press resolves here at the pointerup coordinate.
-          const scrollElement = scrollRef.current;
-          if (event.type === "pointercancel" || (scrollElement && captureElementRef.current === scrollElement)) linkPressRef.current = null;
-          if (scrollElement && captureElementRef.current === scrollElement) {
-            const pending = pendingActiveClickRef.current;
-            pendingActiveClickRef.current = null;
-            if (event.type !== "pointercancel" && pending && event.detail < 2) {
-              const coord = pointerToCell(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length);
-              if (coord?.col === pending.col && coord.row === pending.row) {
-                const state = storeApi.getState();
-                if (!state.readOnly && hasActivateCell(state, pending)) {
-                  getInternalActions(storeApi)._activateCellAt(pending);
-                  resolvedByClickRef.current = pending;
-                }
-              }
-            }
-          }
-          const drag = dragRef.current;
-          if (event.type === "pointerup" && drag.mode === "row" && drag.swallowClick) swallowNextClick();
-          else if (event.type === "pointerup" && drag.mode === "row" && drag.anchor !== undefined && scrollElement) {
-            const endRow = pointerToCell(event.clientX, event.clientY, scrollElement, layoutRef.current, storeApi.getState().viewIndex.length)?.row;
-            if (endRow !== drag.anchor || drag.leftAnchor) swallowNextClick();
-          }
-          if (event.type === "pointercancel") abandonDrag();
-          else endDrag();
-        };
-        document.addEventListener("pointermove", onMove);
-        document.addEventListener("pointerup", onUp);
-        document.addEventListener("pointercancel", onUp);
-        document.addEventListener("lostpointercapture", onLostCapture);
-        window.addEventListener("blur", abandonDrag);
-        documentListenersRef.current = () => {
-          document.removeEventListener("pointermove", onMove);
-          document.removeEventListener("pointerup", onUp);
-          document.removeEventListener("pointercancel", onUp);
-          document.removeEventListener("lostpointercapture", onLostCapture);
-          window.removeEventListener("blur", abandonDrag);
-        };
-      }
-    },
-    [actions, runDragFrame, endDrag, scrollRef, storeApi, swallowNextClick],
-  );
-
-  // safety net: tear down a still-active drag's listeners/rAF if the component unmounts mid-drag
-  useEffect(() => () => documentListenersRef.current?.(), []);
+  const { session, beginDrag, endDrag, stopAutoScrollLoop } = useDragSession({ scrollRef, layoutRef, storeApi, actions });
   useEffect(
     () => () => {
       if (pendingActionFrameRef.current !== null) cancelAnimationFrame(pendingActionFrameRef.current);
     },
     [],
   );
-
-  const scrollActiveCellIntoView = useCallback(
-    (coord: ViewCoord, options?: ScrollCellOptions) => {
-      const scrollElement = scrollRef.current;
-      if (!scrollElement) return;
-      pendingScrollRef.current = null;
-      // A reveal or page change in this tick has a new geometry, but the old content height would clamp the scroll: wait for its commit.
-      if (!options?.withDetail && storeApi.getState().rowGeometry !== layoutRef.current.rowGeometry) {
-        pendingScrollRef.current = { coord, options };
-        return;
-      }
-      // A detail that opened in this commit is in the store geometry before the layout ref catches up.
-      scrollCellIntoView(scrollElement, coord, options?.withDetail ? { ...layoutRef.current, rowGeometry: storeApi.getState().rowGeometry } : layoutRef.current, options);
-    },
-    [scrollRef, storeApi],
-  );
-
+  const scrollActiveCellIntoView = useCallback((coord: ViewCoord, scrollOptions?: ScrollCellOptions) => revealCell({ scrollRef, layoutRef, pendingScrollRef, storeApi }, coord, scrollOptions), [scrollRef, storeApi]);
   const markSelectionPointer = useCallback(
     (pointer: SelectionPointer) => {
       if (storeApi.getState().selectionPointer !== pointer) storeApi.setState({ selectionPointer: pointer });
     },
     [storeApi],
   );
-
   const onKeyDown = useGridKeyDown({ scrollRef, keymap, isMacRef, layoutRef, pendingActionFrameRef, markSelectionPointer, scrollActiveCellIntoView });
-
   const pressedCoordRef = useRef<ViewCoord | null>(null);
   const beginTouchPress = useTouchPress(swallowNextClick);
-
-  const openContextMenuFromPress = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      const target = event.target as Element; // a pointer event always targets an Element
-      const { clientX, clientY } = event;
-      return () => {
-        markSelectionPointer("touch");
-        if (target.isConnected) target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }));
-      };
-    },
-    [markSelectionPointer],
+  const env: PressEnv = useMemo(
+    () => ({ session, isMacRef, pressedCoordRef, beginDrag, beginTouchPress, markSelectionPointer, scrollActiveCellIntoView }),
+    [session, beginDrag, beginTouchPress, markSelectionPointer, scrollActiveCellIntoView],
   );
-
-  const editCellAt = useCallback(
-    (coord: ViewCoord) => {
-      const state = storeApi.getState();
-      if (state.readOnly) return;
-      pendingActiveClickRef.current = null;
-      actions.selectCellAt(coord);
-      // this gesture's first click can have resolved the action via onCellClick already.
-      const alreadyResolved = resolvedByClickRef.current?.col === coord.col && resolvedByClickRef.current?.row === coord.row;
-      resolvedByClickRef.current = null;
-      if (alreadyResolved) return;
-      // checkbox has no edit mode; direct-toggle instead of entering edit mode.
-      if (hasActivateCell(state, coord)) getInternalActions(storeApi)._activateCellAt(coord);
-      else actions.startEditingAt(coord);
-    },
-    [actions, storeApi],
-  );
-
-  const onCellTouchPress = useCallback(
-    (coord: ViewCoord, event: ReactPointerEvent<HTMLElement>) => {
-      const ownsClick = fromInteractiveContent(event);
-      const hitsCheckbox = pointerHitsCheckboxBox(event);
-      beginTouchPress(event, {
-        tapKey: `${coord.row}:${coord.col}`,
-        onTap: (doubleTap) => {
-          markSelectionPointer("touch");
-          if (ownsClick) {
-            actions.selectCellAt(coord);
-            return;
-          }
-          if (doubleTap && !hitsCheckbox) {
-            editCellAt(coord);
-            resolvedByClickRef.current = coord;
-            return;
-          }
-          actions.selectCellAt(coord);
-          const state = storeApi.getState();
-          if (hitsCheckbox && !state.readOnly && hasActivateCell(state, coord)) getInternalActions(storeApi)._activateCellAt(coord);
-        },
-        onLongPress: openContextMenuFromPress(event),
-      });
-    },
-    [actions, beginTouchPress, editCellAt, markSelectionPointer, openContextMenuFromPress, storeApi],
-  );
-
-  const onCellPointerDown = useCallback(
-    (coord: ViewCoord, event: ReactPointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
-      // React bubbles portaled events through the React tree, so a press in a cell's popup editor reaches this handler; the editor owns it.
-      if (isCellEditorEvent(event)) return;
-      // The toggle's own click opens or closes the row; the press only arms the long press.
-      if (event.pointerType === "touch" && (event.target as Element).closest(EXPAND_TOGGLE_SELECTOR)) {
-        beginTouchPress(event, { tapKey: "toggle", onTap: () => {}, onLongPress: openContextMenuFromPress(event) });
-        return;
-      }
-      pressedCoordRef.current = coord;
-      if (event.pointerType === "touch") {
-        onCellTouchPress(coord, event);
-        return;
-      }
-      markSelectionPointer(event.pointerType === "pen" ? "pen" : "mouse");
-      // A capture would retarget the click to the cell, so a control in the cell only selects it.
-      const ownsClick = fromInteractiveContent(event);
-      if (!ownsClick) getInternalActions(storeApi)._setSelectionPress(true);
-      const state = storeApi.getState();
-      const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      linkPressRef.current = !ownsClick && isMultiKey && (event.target as Element | null)?.closest("a") ? coord : null; // a pointer event always targets an Element
-
-      // Excel activation model: a click NEVER starts editing — it only
-      // selects; dblclick/Enter/F2/typing edit. Only checkbox cells resolve a stationary
-      // click into a direct toggle (a control, not an editor).
-      const wasActive =
-        !event.shiftKey &&
-        !isMultiKey &&
-        state.activeCell !== null &&
-        state.activeCell.col === coord.col &&
-        state.activeCell.row === coord.row &&
-        !state.editing;
-
-      if (event.shiftKey) {
-        actions.extendToAt(coord);
-      } else if (isMultiKey) {
-        actions.pushRangeAt(coord);
-      } else {
-        actions.selectCellAt(coord);
-      }
-      if (ownsClick) {
-        pendingActiveClickRef.current = null;
-        return;
-      }
-
-      const plainPress = !event.shiftKey && !isMultiKey && !state.editing;
-      if ((wasActive || (plainPress && pointerHitsCheckboxBox(event))) && !state.readOnly && hasActivateCell(state, coord)) {
-        // Resolved on the cell's native `click` — pointerdown can't yet tell a click from a drag.
-        pendingActiveClickRef.current = coord;
-      }
-
-      safeSetPointerCapture(event.currentTarget, event.pointerId);
-      beginDrag("range", event.pointerId, event.currentTarget);
-    },
-    [actions, beginDrag, beginTouchPress, markSelectionPointer, onCellTouchPress, openContextMenuFromPress, storeApi],
-  );
-
-  const onCellClick = useCallback(
-    (coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => {
-      const pressed = pressedCoordRef.current;
-      pressedCoordRef.current = null;
-      if (
-        (!pressed || pressed.col !== coord.col || pressed.row !== coord.row) &&
-        !storeApi.getState().editing &&
-        !isCellEditorEvent(event)
-      ) {
-        actions.selectCellAt(coord);
-      }
-      const linkPress = linkPressRef.current;
-      linkPressRef.current = null;
-      const pending = pendingActiveClickRef.current;
-      pendingActiveClickRef.current = null;
-      const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      if (linkPress && isMultiKey && event.detail < 2 && !storeApi.getState().editing) {
-        dispatchGridAction({
-          action: "openLink",
-          actions,
-          storeApi,
-          scrollRef,
-          scrollCellIntoView: scrollActiveCellIntoView,
-          preventDefault: () => event.preventDefault(),
-        });
-        return;
-      }
-      if (!pending || pending.col !== coord.col || pending.row !== coord.row) return;
-      // detail >= 2 is a dblclick's second click — onCellDoubleClick resolves that case instead.
-      if (event.detail >= 2) return;
-      const state = storeApi.getState();
-      // Excel model: only checkbox cells act on a stationary click; text/number/etc. never edit here.
-      if (hasActivateCell(state, coord)) {
-        getInternalActions(storeApi)._activateCellAt(coord);
-        resolvedByClickRef.current = coord;
-      }
-    },
-    [actions, scrollActiveCellIntoView, scrollRef, storeApi],
-  );
-
-  const onCellDoubleClick = useCallback(
-    (coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => {
-      if (isCellEditorEvent(event)) return;
-      editCellAt(coord);
-    },
-    [editCellAt],
-  );
-
-  const onHeaderPointerDown = useCallback(
-    (columnIndex: number, event: ReactPointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
-      const state = storeApi.getState();
-      const selects = state.enableColumnSelection && state.headerClickBehavior === "select";
-      if (event.pointerType === "touch") {
-        // iOS fires no native contextmenu, so the long press opens the header menu in every click behavior.
-        beginTouchPress(event, {
-          tapKey: `h:${columnIndex}`,
-          onTap: () => {
-            if (!selects) return;
-            markSelectionPointer("touch");
-            actions.selectColumnAt(columnIndex);
-          },
-          onLongPress: openContextMenuFromPress(event),
-        });
-        return;
-      }
-      if (!selects) return;
-      getInternalActions(storeApi)._setSelectionPress(true);
-      const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      if (event.shiftKey) {
-        actions.selectColumnAt(columnIndex, { extendFromLast: true });
-      } else if (isMultiKey) {
-        actions.selectColumnAt(columnIndex, { additive: true });
-      } else {
-        actions.selectColumnAt(columnIndex);
-      }
-      safeSetPointerCapture(event.currentTarget, event.pointerId);
-      beginDrag("column", event.pointerId, event.currentTarget);
-    },
-    [actions, beginDrag, beginTouchPress, markSelectionPointer, openContextMenuFromPress, storeApi],
-  );
-
-  const onGroupHeaderPointerDown = useCallback(
-    (start: number, end: number, event: ReactPointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
-      const state = storeApi.getState();
-      if (!state.enableColumnSelection) return;
-      const last = end - 1;
-      if (event.pointerType === "touch") {
-        beginTouchPress(event, {
-          tapKey: `g:${start}:${end}`,
-          onTap: () => {
-            markSelectionPointer("touch");
-            actions.selectColumnAt(start);
-            if (last > start) actions.selectColumnAt(last, { extendFromLast: true });
-          },
-        });
-        return;
-      }
-      const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      const anchor = state.lastHighlightedCol;
-      if (event.shiftKey && anchor !== null) {
-        actions.selectColumnAt(anchor < start ? last : start, { extendFromLast: true });
-        return;
-      }
-      if (isMultiKey) actions.selectColumnAt(start, { additive: true });
-      else actions.selectColumnAt(start);
-      if (last > start) actions.selectColumnAt(last, { extendFromLast: true });
-    },
-    [actions, beginTouchPress, markSelectionPointer, storeApi],
-  );
-
-  const onMarkerPointerDown = useCallback(
-    (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
-      if (!storeApi.getState().enableRowSelection) return;
-      if (event.pointerType === "touch") {
-        beginTouchPress(event, {
-          tapKey: `m:${viewRowIndex}`,
-          onTap: () => {
-            markSelectionPointer("touch");
-            actions.selectRowAt(viewRowIndex);
-          },
-        });
-        return;
-      }
-      getInternalActions(storeApi)._setSelectionPress(true);
-      const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      // only a plain press swallows the click that follows a drag; a modified press keeps its own click handling
-      const anchor = isMultiKey || event.shiftKey ? undefined : viewRowIndex;
-      if (event.shiftKey) {
-        actions.checkRowRangeAt(viewRowIndex, { commit: isMultiKey });
-      } else if (isMultiKey) {
-        actions.selectRowAt(viewRowIndex, { additive: true });
-      } else {
-        actions.selectRowAt(viewRowIndex);
-      }
-      safeSetPointerCapture(event.currentTarget, event.pointerId);
-      beginDrag("row", event.pointerId, event.currentTarget, anchor, anchor !== undefined);
-    },
-    [actions, beginDrag, beginTouchPress, markSelectionPointer, storeApi],
-  );
-
-  const onMarkerCheckboxPointerDown = useCallback(
-    (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
-      if (!storeApi.getState().enableRowSelection || event.pointerType === "touch") return;
-      if (event.shiftKey) {
-        onMarkerPointerDown(viewRowIndex, event);
-        // the checkbox would toggle on the click after the press and undo the range step
-        if (dragRef.current) dragRef.current.swallowClick = true;
-        return;
-      }
-      // arms the range gesture without writing `selection.rows` — a stationary press+release
-      // still resolves purely via the checkbox's own click->toggle. lastPointerRef stays unseeded,
-      // so runDragFrame's first tick is a no-op; only a real pointermove extends from this anchor.
-      getInternalActions(storeApi)._setSelectionPress(true);
-      const before = storeApi.getState().rowRangeGesture;
-      getInternalActions(storeApi)._armRowDragAnchor(viewRowIndex);
-      const armed = storeApi.getState().rowRangeGesture;
-      safeSetPointerCapture(event.currentTarget, event.pointerId);
-      beginDrag("row", event.pointerId, event.currentTarget, viewRowIndex, true);
-      if (dragRef.current) dragRef.current.armed = { before, armed };
-    },
-    [actions, beginDrag, onMarkerPointerDown, storeApi],
-  );
-
-  const beginSelectionHandleDrag = useCallback(
-    (corner: "start" | "end", event: ReactPointerEvent<HTMLElement>) => {
-      const range = storeApi.getState().selection.current?.range;
-      const scrollElement = scrollRef.current;
-      if (event.button !== 0 || !range || !scrollElement) return;
-      const opposite =
-        corner === "end"
-          ? { col: range.x, row: range.y }
-          : { col: range.x + range.width - 1, row: range.y + range.height - 1 };
-      markSelectionPointer(event.pointerType === "touch" ? "touch" : event.pointerType === "pen" ? "pen" : "mouse");
-      getInternalActions(storeApi)._setSelectionPress(true);
-      actions.selectCellAt(opposite);
-      safeSetPointerCapture(scrollElement, event.pointerId);
-      beginDrag("range", event.pointerId, scrollElement);
-    },
-    [actions, beginDrag, markSelectionPointer, scrollRef, storeApi],
-  );
-
-  const onRootPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      const handle = (event.target as Element).closest<HTMLElement>(gridAttrSelector("selectionHandle")); // a pointer event always targets an Element
-      if (handle && !isForeignEvent(event)) {
-        beginSelectionHandleDrag(handle.getAttribute(GRID_ATTR.selectionHandle) === "start" ? "start" : "end", event);
-        return;
-      }
-      // only fires when the pointerdown wasn't already handled (and stopped) by a cell/header
-      if (event.target !== event.currentTarget) return;
-      // a press inside a portaled popover editor (select/date) is not a click-away, even if it
-      // somehow bubbles here — data-grid-cell-editor is the marker both editors' content carries.
-      const target = event.target as HTMLElement;
-      if (target.closest(gridAttrSelector("cellEditor"))) return;
-      actions.clearCellSelection();
-    },
-    [actions, beginSelectionHandleDrag],
-  );
-
-  const onRootPointerDownCapture = markPortaledPointerDown;
-
+  const onCellPointerDown = useCallback((coord: ViewCoord, event: ReactPointerEvent<HTMLElement>) => cellPointerDown(env, coord, event), [env]);
+  const onCellClick = useCallback((coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => cellClick(env, coord, event), [env]);
+  const onCellDoubleClick = useCallback((coord: ViewCoord, event: ReactMouseEvent<HTMLElement>) => {
+    if (!isCellEditorEvent(event)) editCellAt(env, coord);
+  }, [env]);
+  const onHeaderPointerDown = useCallback((columnIndex: number, event: ReactPointerEvent<HTMLElement>) => headerPointerDown(env, columnIndex, event), [env]);
+  const onGroupHeaderPointerDown = useCallback((start: number, end: number, event: ReactPointerEvent<HTMLElement>) => groupHeaderPointerDown(env, { start, end }, event), [env]);
+  const onMarkerPointerDown = useCallback((viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => markerPointerDown(env, viewRowIndex, event), [env]);
+  const onMarkerCheckboxPointerDown = useCallback((viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => markerCheckboxPointerDown(env, viewRowIndex, event), [env]);
+  const onRootPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => rootPointerDown(env, event), [env]);
   const cancelColumnSelectDrag = useCallback(() => {
-    if (dragRef.current?.mode === "column") endDrag();
-  }, [endDrag]);
-
+    if (session.dragRef.current?.mode === "column") endDrag();
+  }, [session, endDrag]);
   useEffect(() => stopAutoScrollLoop, [stopAutoScrollLoop]);
-
   useClickOutsideClear(scrollRef);
-
   return useMemo(
-    () => ({
-      onKeyDown,
-      onCellPointerDown,
-      onCellClick,
-      onCellDoubleClick,
-      onHeaderPointerDown,
-      onGroupHeaderPointerDown,
-      onMarkerPointerDown,
-      onMarkerCheckboxPointerDown,
-      onRootPointerDown,
-      onRootPointerDownCapture,
-      cancelColumnSelectDrag,
-      scrollCellIntoView: scrollActiveCellIntoView,
-    }),
-    [
-      onKeyDown,
-      onCellPointerDown,
-      onCellClick,
-      onCellDoubleClick,
-      onHeaderPointerDown,
-      onGroupHeaderPointerDown,
-      onMarkerPointerDown,
-      onMarkerCheckboxPointerDown,
-      onRootPointerDown,
-      onRootPointerDownCapture,
-      cancelColumnSelectDrag,
-      scrollActiveCellIntoView,
-    ],
+    () => ({ onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, onRootPointerDownCapture: markPortaledPointerDown, cancelColumnSelectDrag, scrollCellIntoView: scrollActiveCellIntoView }),
+    [onKeyDown, onCellPointerDown, onCellClick, onCellDoubleClick, onHeaderPointerDown, onGroupHeaderPointerDown, onMarkerPointerDown, onMarkerCheckboxPointerDown, onRootPointerDown, cancelColumnSelectDrag, scrollActiveCellIntoView],
   );
 }
