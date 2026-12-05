@@ -25,6 +25,14 @@ Everything in this repo is written in English: code, comments, docs, plans, rese
 changelog, commit messages, and PR text. Write new content in English; translate content found
 in another language.
 
+## Type Safety
+
+Type safety beats performance: the public API and the code behind it stay fully typed, because typed code is cheaper to maintain.
+
+- No `any` and no implicit or undefined types. An erased generic uses one named alias per family (for example `AnyColumnDef`), with a one-line reason.
+- Avoid `as` and `!`. Use a type guard, an assertion function, `satisfies`, a const generic, or a typed helper first. A cast is the last resort and carries a one-line why.
+- A small performance loss from a typed helper or guard is accepted. Raise a perf-test budget with its measured number in its own commit instead of keeping a cast.
+
 ## Code Comments
 
 Write a comment only when the code cannot say it. The code says *what*; the comment says the *why* the code cannot express.
