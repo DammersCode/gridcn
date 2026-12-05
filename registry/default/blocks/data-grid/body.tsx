@@ -415,6 +415,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupLevel={position?.level}
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
+              autoMinHeight={variableGeometry ? rowHeight : undefined}
             />}
             {(detailHeight > 0 || keptHidden) && DetailRow && rowId !== undefined && renderDetail && (
               <DetailRow

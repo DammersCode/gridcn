@@ -35,8 +35,9 @@ export type DataGridFeatureProps<TData> = {
    * The height in px of a data row; tree rows use it too, while group rows and unloaded rows take `rowHeight`. The grid rounds each
    * result to whole px and clamps it to [16, 10,000]; a result that is not a finite number >= 1 takes `rowHeight`. A new function
    * re-reads every row only when the active row or one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
+   * Return `"auto"` to size the row to its cells, as in MUI X: it takes `rowHeight` until it renders, then its measured height.
    */
-  getRowHeight?: ((row: TData, dataRowIndex: number, ctx: RowHeightCtx) => number) | undefined;
+  getRowHeight?: ((row: TData, dataRowIndex: number, ctx: RowHeightCtx) => number | "auto") | undefined;
   /**
    * Whether a group row or tree parent opens by default under `expanded` mode `"rule"`; only `true` opens it, and `ids` flip the answer.
    * `level` counts from 1 and `row` is `undefined` for a group row. With this prop and no `expanded` or `defaultExpanded`, the grid

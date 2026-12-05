@@ -50,13 +50,25 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 }
 ```
 
-The grid does not measure rows. The height comes only from `getRowHeight`. The built-in cell types do not wrap text: a cell shows one line, and a taller row centers it. To show more lines, return the text from `renderCell` with `whitespace-normal` and a `line-clamp` class, as in the sample. No column option wraps text.
+A number sets the height of the row. Return `"auto"` to let the grid measure the row instead, as in MUI X and AG Grid `autoHeight`. The built-in cell types do not wrap text: a cell shows one line, and a taller row centers it. To show more lines, return the text from `renderCell` with `whitespace-normal`, as in the sample. No column option wraps text.
+
+## Measured rows [#auto]
+
+An `"auto"` row takes `rowHeight` until it renders. Then the grid measures its cells and lays the row out at that height, at least `rowHeight`. The grid measures again when the content of the row changes size. It keeps the measure of up to 10,000 rows, so a row that scrolls back in does not jump. This function measures the rows with a note:
+
+```tsx
+type Task = { id: string; title: string; note: string };
+
+const getRowHeight = (task: Task) => (task.note ? "auto" : 36);
+```
+
+A measured row that shares its line with an open [detail row](/docs/rows-pages-menus/master-detail) keeps the height it had before the detail row opened.
 
 {/* props: DataGridSyncProps */}
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `getRowHeight` | `(row: TData, dataRowIndex: number, ctx) => number` | none |
+| `getRowHeight` | `(row: TData, dataRowIndex: number, ctx) => number \| "auto"` | none |
 
 `ctx.rowHeight` is the height of a plain row: `rowHeight`, or the `density` height. Build on it, so a density change resizes every row. See [Density and small screens](/docs/theme-style-language/density-small-screens).
 

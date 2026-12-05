@@ -583,6 +583,11 @@
                "target": "components/data-grid/rows/render-boundary.tsx"
             },
             {
+               "path": "registry/default/blocks/data-grid/rows/auto-row-height.tsx",
+               "type": "registry:component",
+               "target": "components/data-grid/rows/auto-row-height.tsx"
+            },
+            {
                "path": "registry/default/blocks/data-grid/rows/detail-toggle.tsx",
                "type": "registry:component",
                "target": "components/data-grid/rows/detail-toggle.tsx"
