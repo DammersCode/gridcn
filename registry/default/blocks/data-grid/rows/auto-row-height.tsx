@@ -1,31 +1,16 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import type { StoreApi } from "zustand/vanilla";
 import { useDataGridStore, useDataGridStoreApi } from "../store";
 import { getInternalActions } from "../store/internal-actions";
-import type { DataGridStoreState } from "../store/types";
 import { dataIndexAt } from "../store/view-rows";
+import { batchedReports, observeSize } from "./measure-size";
 
 /** Marks a row whose height follows its cells. */
 export const AUTO_HEIGHT_ATTR = "data-grid-auto-height";
 
-const pendingMeasures = new WeakMap<object, Map<string, number>>();
-
 /** Reports the px of an "auto" row; the reports of one tick reach the store in one write. */
-function reportRowHeight(storeApi: StoreApi<DataGridStoreState>, rowId: string, px: number): void {
-  const pending = pendingMeasures.get(storeApi);
-  if (pending) {
-    pending.set(rowId, px);
-    return;
-  }
-  const batch = new Map([[rowId, px]]);
-  pendingMeasures.set(storeApi, batch);
-  queueMicrotask(() => {
-    pendingMeasures.delete(storeApi);
-    getInternalActions(storeApi)._measureRows(batch);
-  });
-}
+const reportRowHeight = batchedReports((storeApi, reports) => getInternalActions(storeApi)._measureRows(reports));
 
 /**
  * Sizes a data row whose `getRowHeight` returns "auto" to its cells: the row takes its content
@@ -53,10 +38,9 @@ export function AutoRowHeight({ row, rowId, viewRowIndex, minHeight }: { row: un
     // shortcut: a row that shares its track with an open detail row has a fixed height and keeps its last measure; measure the cells to lift this.
     const report = () => rowElement.offsetHeight > 0 && reportRowHeight(storeApi, rowId, rowElement.offsetHeight);
     report();
-    const observer = new ResizeObserver(report);
-    observer.observe(rowElement);
+    const unobserve = observeSize(storeApi, rowElement, report);
     return () => {
-      observer.disconnect();
+      unobserve();
       style.alignSelf = "";
       style.minHeight = "";
       rowElement.removeAttribute(AUTO_HEIGHT_ATTR);

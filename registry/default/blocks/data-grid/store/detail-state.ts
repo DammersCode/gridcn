@@ -13,6 +13,7 @@ import { sampleDiffers } from "./row-samples";
 import { treeRowLabel } from "./tree-label";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps, RowHeightCtx } from "./types";
 import { dataIndexAt } from "./view-rows";
+import { batchedReports } from "../rows/measure-size";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -273,22 +274,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
   };
 }
 
-const pendingMeasures = new WeakMap<object, Map<string, number>>();
-
 /** Reports the content height of an "auto" detail row; the reports of one tick reach the store in one write. */
-export function reportDetailHeight(storeApi: StoreApi<DataGridStoreState>, rowId: string, px: number): void {
-  let pending = pendingMeasures.get(storeApi);
-  if (pending) {
-    pending.set(rowId, px);
-    return;
-  }
-  pending = new Map([[rowId, px]]);
-  pendingMeasures.set(storeApi, pending);
-  queueMicrotask(() => {
-    pendingMeasures.delete(storeApi);
-    getInternalActions(storeApi)._measureDetails(pending);
-  });
-}
+export const reportDetailHeight = batchedReports((storeApi, reports) => getInternalActions(storeApi)._measureDetails(reports));
 
 type FocusState = Pick<DataGridStoreState, "detailExpanded" | "activeCell">;
 type FocusStore = { getState(): FocusState };

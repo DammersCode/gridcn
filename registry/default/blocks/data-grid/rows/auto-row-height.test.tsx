@@ -7,11 +7,12 @@ import { detailRows } from "../detail-rows";
 type Row = { id: string; a: string };
 const rows: Row[] = Array.from({ length: 3 }, (_, i) => ({ id: `r${i}`, a: `a${i}` }));
 const columns: ColumnDef<Row, unknown>[] = [{ id: "a", header: "A", accessorKey: "a" }];
+const observed: [object, Element][] = [];
 
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 800 });
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("ResizeObserver", class { observe(target: Element) { observed.push([this, target]); } unobserve() {} disconnect() {} });
 });
 afterEach(() => cleanup());
 
@@ -42,5 +43,13 @@ describe("AutoRowHeight", () => {
     expect(container.querySelector("[data-grid-detail]")).not.toBeNull();
     expect(container.querySelector('[role="row"] > span[hidden]')).toBeNull();
     expect(autoRows(container)).toBe(0);
+  });
+
+  it("observes every auto row with one ResizeObserver per grid", () => {
+    observed.length = 0;
+    const { container } = render(<Grid getRowHeight={() => "auto"} />);
+    const rowObservers = new Set(observed.filter(([, target]) => target.hasAttribute(AUTO_HEIGHT_ATTR)).map(([observer]) => observer));
+    expect(autoRows(container)).toBe(3);
+    expect(rowObservers.size).toBe(1);
   });
 });
