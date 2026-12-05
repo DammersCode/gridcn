@@ -91,7 +91,7 @@ export const DEFAULT_KEYMAP: Keymap = {
  * Every built-in action name — the `DEFAULT_KEYMAP` keys plus `typeToReplace`, which has no default
  * binding (the implicit printable-key fallback) but is still shadowable by a `commands` entry.
  */
-export const BUILTIN_ACTIONS: readonly GridAction[] = [...(Object.keys(DEFAULT_KEYMAP) as GridAction[]), "typeToReplace"];
+export const BUILTIN_ACTIONS: readonly GridAction[] = [...(Object.keys(DEFAULT_KEYMAP) as GridAction[]), "typeToReplace"]; // Object.keys returns string[] for a keyed record
 const BUILTIN_ACTION_SET: ReadonlySet<string> = new Set(BUILTIN_ACTIONS);
 
 /** Whether `name` is one of {@link BUILTIN_ACTIONS}. */
@@ -109,7 +109,7 @@ export function keymapContentEqual(a: Keymap | undefined, b: Keymap | undefined)
   const kb = b ? Object.keys(b) : [];
   if (ka.length !== kb.length) return false;
   for (let i = 0; i < ka.length; i++) {
-    const key = at(ka, i) as GridAction;
+    const key = at(ka, i) as GridAction; // the keymap keys are GridActions
     if (key !== kb[i]) return false;
     const ba = a?.[key] ?? [];
     const bb = b?.[key] ?? [];

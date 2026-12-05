@@ -90,7 +90,7 @@ export function runValidatePending(
     return error ? { error } : { value };
   }
 
-  const result = validate["~standard"].validate(value) as StandardSchemaV1Result<unknown> | PromiseLike<StandardSchemaV1Result<unknown>>;
+  const result = validate["~standard"].validate(value) as StandardSchemaV1Result<unknown> | PromiseLike<StandardSchemaV1Result<unknown>>; // Standard Schema validate returns a result or a PromiseLike of one
   if (isThenable<StandardSchemaV1Result<unknown>>(result)) return Promise.resolve(result);
   return resolveSchemaResult(result);
 }

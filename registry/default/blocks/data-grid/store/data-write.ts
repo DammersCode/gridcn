@@ -432,7 +432,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const onValidationError = s.onValidationError;
     if (!onValidationError || s.readOnly) return;
     const shown = rejected.map((cell) => (cell.message === UNPARSEABLE_MESSAGE ? { ...cell, message: s.labels.grid.editorTextRejected } : cell));
-    emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown })]);
+    emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown })]); // source is the write source the error event names
   };
 
   type HeldBulk = GateSlot & { generation: number };
@@ -1298,19 +1298,19 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           const message = cellErrors.get(key);
           if (message !== undefined) {
             if (cellErrors === s.cellErrors) cellErrors = new Map(cellErrors);
-            (cellErrors as Map<string, string>).delete(key);
-            (cellErrors as Map<string, string>).set(cellErrorKey(newId, columnId), message);
+            (cellErrors as Map<string, string>).delete(key); // state exposes these collections readonly; this write path owns the live one
+            (cellErrors as Map<string, string>).set(cellErrorKey(newId, columnId), message); // same owned collection
           }
           const flashKey = flashCellKey(oldId, columnId);
           if (flashingCells.has(flashKey)) {
             if (flashingCells === s.flashingCells) flashingCells = new Set(flashingCells);
-            (flashingCells as Set<string>).delete(flashKey);
+            (flashingCells as Set<string>).delete(flashKey); // same owned collection
           }
         }
         if (hiddenCheckedRowIds.has(oldId)) {
           if (hiddenCheckedRowIds === s.hiddenCheckedRowIds) hiddenCheckedRowIds = new Set(hiddenCheckedRowIds);
-          (hiddenCheckedRowIds as Set<string>).delete(oldId);
-          (hiddenCheckedRowIds as Set<string>).add(newId);
+          (hiddenCheckedRowIds as Set<string>).delete(oldId); // same owned collection
+          (hiddenCheckedRowIds as Set<string>).add(newId); // same owned collection
         }
       }
       const expanded = s.getParentId && renamed.length > 0 ? renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) : s.expanded;
@@ -1325,7 +1325,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const swapped = plan.map(({ newId, row, index }): DataOp<unknown> => ({ type: "update", rowId: newId, row, prev: s.data[index] }));
       cellErrors = applyRowValidation(s, cellErrors, nextData, swapped);
       const cells = columnIds.map((columnId) => ({ columnId, value: undefined, prev: undefined }));
-      const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>);
+      const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>); // the ops keep their shape with new cells, over erased rows
       writeThenEmit(ctx, s, nextData, change, () =>
         set(withChecks(s, {
           data: nextData,

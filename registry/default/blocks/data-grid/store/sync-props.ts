@@ -97,7 +97,7 @@ const checkboxBases = new WeakMap<CellType, { base: CellType; yes: string; no: s
 
 /** `cellTypes` with the built-in `checkbox` showing `labels.toolbar.filterValueTrue` and `filterValueFalse` in grouping, tree labels, filter values, and display export; its `toText` stays `true` and `false` for the clipboard. The same object when the texts did not change. */
 export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: DataGridStoreState["labels"]): Record<string, CellType> {
-  const current = cellTypes["checkbox"] as CellType;
+  const current = cellTypes["checkbox"] as CellType; // the built-in checkbox type is always in the registry
   const known = checkboxBases.get(current);
   const base = known?.base ?? current;
   if (base !== defaultCellTypes.checkbox) return cellTypes;
@@ -228,7 +228,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout, rowHeights } = deps;
   return {
     syncConfig(props: InternalSyncProps): void {
-      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined;
+      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined; // the prop is the consumer's rule, stored under the sync memory's type
       if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, warnStoreOnce);
       if (props.commands && !memory.warnedCommandShadow && process.env.NODE_ENV !== "production") {
         const shadowed = Object.keys(props.commands).filter((name) => isBuiltInAction(name));
@@ -268,10 +268,11 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         memory.lastCommandsProp = props.commands;
       }
       if (process.env.NODE_ENV !== "production") {
-        const keymap = (nextKeymap ?? get().keymap) as Record<string, readonly unknown[] | undefined>;
+        const keymap = (nextKeymap ?? get().keymap) as Record<string, readonly unknown[] | undefined>; // keymap values are binding lists; only their presence is read
         const commands = nextCommands ?? get().commands;
         warnUnknownKeymapActions(keymap, commands, pluginWarnOnce);
         if (commands && !memory.warnedMovedCommands) {
+          // Object.keys loses the key union of ADDON_COMMAND_KEYS
           const unbound = (Object.keys(ADDON_COMMAND_KEYS) as (keyof typeof ADDON_COMMAND_KEYS)[]).filter((name) => name in commands && !props.keymap?.[name as keyof Keymap] && !keymap[name]?.length);
           if (unbound.length > 0) {
             memory.warnedMovedCommands = true;
@@ -589,6 +590,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         let nextStaleRowIds = s.staleRowIds;
         if (dataWrite.staleRows.size > 0) {
           if (serverSpecChanged(s, { sortState: nextSortState, filterState: nextFilterState, filterJoin: nextFilterJoin, searchText: nextSearchText })) nextStaleRowIds = clearStaleRows(dataWrite).staleRowIds;
+          // getRowId is stored row-erased; the prune takes unknown rows
           else if (foreignData) nextStaleRowIds = staleStateAfterPrune(dataWrite, s.staleRowIds, pruneStaleRows(dataWrite, nextData, nextGetRowId as (row: unknown, index: number) => string));
         }
         const staleChanged = nextStaleRowIds !== s.staleRowIds;

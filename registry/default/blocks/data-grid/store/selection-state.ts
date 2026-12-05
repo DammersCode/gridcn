@@ -31,7 +31,7 @@ type SelectionStateSource = {
   visibleColumns: readonly AnyColumnDef[];
 };
 
-const frozen = <T extends object>(value: T): T => Object.freeze(value) as T;
+const frozen = <T extends object>(value: T): T => Object.freeze(value) as T; // Object.freeze returns Readonly<T>
 
 /** The shared empty {@link SelectionState}: the cleared / no-selection value. Frozen, so a consumer cannot corrupt the shared default. */
 export const EMPTY_SELECTION_STATE: SelectionState = frozen({ anchor: null, range: null, rangeStack: frozen([]), rowIds: frozen([]), columnIds: frozen([]) });
@@ -163,7 +163,7 @@ export function resolveSelectionState(
       warn();
       return null;
     }
-    const r = ref as CellRef;
+    const r = ref as CellRef; // ref is a cell ref in this branch
     const row = resolveRow(r.rowId);
     const col = resolveCol(r.columnId);
     if (row === -1 || col === -1) {

@@ -29,7 +29,7 @@ function cellNodeToText(cell: Element): string {
     if (node.nodeType === Node.TEXT_NODE) {
       out += node.textContent ?? "";
     } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const el = node as Element;
+      const el = node as Element; // nodeType ELEMENT_NODE was just checked
       if (el.tagName === "BR") {
         out += "\n";
       } else if (BLOCK_TAGS.has(el.tagName) && out !== "") {

@@ -401,7 +401,7 @@ export const numberCellType: CellType<unknown, number | null, NumberOptions> = {
     const format = columnFormat(options);
     if (format && isDecimalText(value)) {
       const formatter = formatterOf(format, options);
-      const rounded = options?.decimals === undefined ? value : (roundDecimalText(value, options.decimals) as Intl.StringNumericLiteral);
+      const rounded = options?.decimals === undefined ? value : (roundDecimalText(value, options.decimals) as Intl.StringNumericLiteral); // roundDecimalText returns a numeric string, which Intl accepts as a literal
       return formatter ? formatter.format(rounded) : numberCellType.toText(value, options);
     }
     if (!format || typeof value !== "number") return numberCellType.toText(value, options);

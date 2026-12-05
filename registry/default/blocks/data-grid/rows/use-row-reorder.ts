@@ -119,6 +119,7 @@ export function useRowReorder(args: {
   }, []);
 
   const teardown = useCallback(() => {
+    // jsdom and older DOMs lack pointer capture methods, so the type marks them optional
     const captureEl = captureRef.current?.el as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined; style?: CSSStyleDeclaration | undefined }) | null;
     const captureId = captureRef.current?.pointerId;
     if (captureEl && captureId !== undefined && captureEl.hasPointerCapture?.(captureId)) {

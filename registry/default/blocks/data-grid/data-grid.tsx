@@ -307,10 +307,10 @@ export function useDataGridApi<TData = unknown>(ref?: Ref<DataGridApi<TData>>): 
  */
 export function createDataGridHooks<TData>() {
   return {
-    useDataGridApi: useDataGridApi as (ref?: Ref<DataGridApi<TData>>) => DataGridApi<TData>,
-    useDataGridRow: useDataGridRow as (viewRowIndex: number) => TData | undefined,
-    useDataGridVisibleColumns: useDataGridVisibleColumns as () => readonly ColumnDefOf<TData>[],
-    useDataGridAllColumns: useDataGridAllColumns as () => readonly ColumnDefOf<TData>[],
+    useDataGridApi: useDataGridApi as (ref?: Ref<DataGridApi<TData>>) => DataGridApi<TData>, // fixes TData on the plain hooks, which are generic over the erased row type
+    useDataGridRow: useDataGridRow as (viewRowIndex: number) => TData | undefined, // same TData fix
+    useDataGridVisibleColumns: useDataGridVisibleColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
+    useDataGridAllColumns: useDataGridAllColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
     useDataGridSelector: createDataGridSelector<TData>(),
   };
 }
@@ -328,6 +328,7 @@ export function DataGrid<TData>(props: DataGridProps<TData>): ReactNode {
   const providerProps: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rest)) (ROOT_PROP_KEYS.has(key) ? rootProps : providerProps)[key] = value;
   return (
+    // props are split by key at runtime; each record holds that component's props
     <DataGridProvider {...(providerProps as DataGridProviderProps<TData>)}>
       {toolbar}
       <DataGridRoot {...(rootProps as DataGridRootProps<TData>)}>

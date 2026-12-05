@@ -175,9 +175,9 @@ export const isColumnLayoutObject = (layout: unknown): layout is Partial<ColumnL
 export function sanitizeColumnLayout(layout: Partial<ColumnLayout>): { [K in keyof ColumnLayout]?: ColumnLayout[K] | undefined } {
   const record = (value: unknown) => (typeof value === "object" && value !== null && !Array.isArray(value) ? value : undefined);
   return {
-    widths: record(layout.widths) as ColumnLayout["widths"] | undefined,
+    widths: record(layout.widths) as ColumnLayout["widths"] | undefined, // record() proves a plain object; the entries are the persisted ColumnLayout's
     order: layout.order === null || Array.isArray(layout.order) ? layout.order : undefined,
-    pins: record(layout.pins) as ColumnLayout["pins"] | undefined,
+    pins: record(layout.pins) as ColumnLayout["pins"] | undefined, // same persisted shape
     hidden: Array.isArray(layout.hidden) ? layout.hidden : undefined,
   };
 }

@@ -17,7 +17,7 @@ export function useClickOutsideClear(scrollRef: RefObject<HTMLElement | null>): 
     let deferredClear: ReturnType<typeof setTimeout> | undefined;
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
-      const target = event.target as Element | null;
+      const target = event.target as Element | null; // a DOM event target is an Element or null
       if (!target || !(target instanceof Element)) return;
       if (scrollRef.current?.contains(target)) return;
       if (target.closest(KEEP_RANGE_SURFACES)) return;

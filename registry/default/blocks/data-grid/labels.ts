@@ -744,22 +744,22 @@ export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in 
       if (value !== undefined && key !== "__proto__") result[key] = value;
     }
   }
-  return result as T;
+  return result as T; // the merge keeps the shape of T
 }
 
 /** Pure deep merge for label overrides: plain objects merge recursively, everything else (functions, arrays, primitives) replaces the base value wholesale. An `undefined` override value keeps the base. */
 export function deepMergeLabels<T>(base: T, override: DeepPartialLabels<T> | undefined): T {
   if (!override) return base;
-  if (!isPlainObject(base) || !isPlainObject(override)) return (override as T) ?? base;
+  if (!isPlainObject(base) || !isPlainObject(override)) return (override as T) ?? base; // a non-plain-object override stands in for T
 
-  const overrideRecord = override as Record<string, unknown>;
+  const overrideRecord = override as Record<string, unknown>; // isPlainObject proved a record
   const result: Record<string, unknown> = { ...base };
   for (const key of Object.keys(overrideRecord)) {
     const overrideValue = overrideRecord[key];
     // a `__proto__` key of parsed JSON would replace the prototype of the result
     if (overrideValue === undefined || key === "__proto__") continue;
-    const baseValue = (base as Record<string, unknown>)[key];
+    const baseValue = (base as Record<string, unknown>)[key]; // same record, indexed by key
     result[key] = isPlainObject(baseValue) && isPlainObject(overrideValue) ? deepMergeLabels(baseValue, overrideValue) : overrideValue;
   }
-  return result as T;
+  return result as T; // the merge keeps the shape of T
 }

@@ -145,7 +145,7 @@ export function keepsFocusOutsideGrid(cell: Element): boolean {
 // bubble through the DOM, and the portaled popovers (date/select/long-text) bubble up the React
 // tree from outside the cell's div.
 function isEditorEvent(event: { currentTarget: Element; target: EventTarget | null }): boolean {
-  const el = event.target as HTMLElement | null;
+  const el = event.target as HTMLElement | null; // a DOM event target inside the grid root is an HTMLElement
   return isCellEditorEvent(event) || (el !== null && el.closest("input, textarea, select, [contenteditable]") !== null);
 }
 
@@ -325,6 +325,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   }, []);
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
   const internalActions = getInternalActions(storeApi);
+  // the column and cell type reach the render boundary with their row and value types erased
   const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined, storeApi.getState().labels), editSession);
   const commit = useCallback(
     (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
@@ -444,6 +445,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       onContextMenu={isPinnedRow || isSkeleton ? undefined : onContextMenu}
       onFocus={isEditing ? onEditorFocus : isPinnedRow || isSkeleton ? undefined : onControlFocus}
     >
+      {/* the cell type registry erases its value type */}
       {tree && TreeLead && <TreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {detail && !isSkeleton && DetailToggle && <DetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {isEditing ? (

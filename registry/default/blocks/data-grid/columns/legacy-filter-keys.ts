@@ -25,10 +25,10 @@ export function withLogicalFilter(column: AnyColumnDef): AnyColumnDef {
   if (cached) return cached;
   const filter: Record<string, unknown> = { ...column.filter };
   for (const key of legacyKeys) {
-    const member = MEMBERS[key as keyof typeof MEMBERS];
+    const member = MEMBERS[key as keyof typeof MEMBERS]; // key is a legacy member name here
     filter[member] ??= fieldOf(column, key);
   }
-  const next = { ...column, filter } as AnyColumnDef;
+  const next = { ...column, filter } as AnyColumnDef; // the spread keeps every column field and replaces only filter
   migrated.set(column, next);
   return next;
 }

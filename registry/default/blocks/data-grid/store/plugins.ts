@@ -132,7 +132,7 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   const mounts: ResolvedPluginMount[] = [];
   const observers: PluginDataChangeObserver[] = [];
   const cellMenuItems: ResolvedPlugins["cellMenuItems"][number][] = [];
-  const bands = { top: [] as ResolvedBandSegment[], bottom: [] as ResolvedBandSegment[] };
+  const bands = { top: [] as ResolvedBandSegment[], bottom: [] as ResolvedBandSegment[] }; // empty-array literals need their element type
   for (const plugin of unique) {
     if (plugin.Overlay) overlays.push({ name: plugin.name, Overlay: plugin.Overlay });
     if (plugin.Mount) mounts.push({ name: plugin.name, Mount: plugin.Mount });
@@ -258,7 +258,7 @@ export function mergePluginKeymaps(
           `plugin "${plugin.name}"'s binding for "${name}" repeats a key that another action, the default keymap, or the consumer's keymap already binds; the colliding binding is dropped`,
         );
       }
-      if (kept.length > 0 || given.length === 0) merged[name as GridAction] = kept;
+      if (kept.length > 0 || given.length === 0) merged[name as GridAction] = kept; // name comes from the keymap keys, which are GridActions
       if (takesSearchKey && merged.focusSearch) {
         const keptSignatures = new Set(kept.map((binding) => bindingSignature(binding)));
         const searchKeys = merged.focusSearch.filter((binding) => !keptSignatures.has(bindingSignature(binding)));

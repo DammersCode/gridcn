@@ -300,7 +300,7 @@ const columnsByLocale = new WeakMap<AnyColumnDef, { key: string; resolved: AnyCo
 /** The option a column needs before it takes the grid locale: `null` when it needs none, `undefined` when it never takes it. */
 function localeTriggerOf(type: string | undefined, cellTypes: Record<string, CellType> | undefined): "format" | null | undefined {
   if (type === undefined) return undefined;
-  return type === "date" || (cellTypes?.[type] as { [FOLLOWS_GRID_LOCALE]?: unknown } | undefined)?.[FOLLOWS_GRID_LOCALE] === true ? null : LOCALE_FORMAT_KEYS.get(type);
+  return type === "date" || (cellTypes?.[type] as { [FOLLOWS_GRID_LOCALE]?: unknown } | undefined)?.[FOLLOWS_GRID_LOCALE] === true ? null : LOCALE_FORMAT_KEYS.get(type); // the cell type registry erases its value type; the flag is a symbol-keyed marker
 }
 
 /**
@@ -320,7 +320,7 @@ export function withGridLocale(columns: readonly AnyColumnDef[], locale: string,
 function resolveColumnLocale(source: AnyColumnDef, locale: string, cellTypes: Record<string, CellType> | undefined, warnOnce?: WarnOnce): AnyColumnDef {
   warnLegacyFilterKeys(source, warnOnce);
   const column = withLogicalFilter(withLogicalPin(source, warnOnce));
-  const options = column.options as LocaleOptions | undefined;
+  const options = column.options as LocaleOptions | undefined; // column options are cell-type specific; the locale fields are read here
   const injected = options?.[GRID_LOCALE] === true;
   if (options?.locale !== undefined && !injected) return column;
   const trigger = localeTriggerOf(column.type, cellTypes);
@@ -332,7 +332,7 @@ function resolveColumnLocale(source: AnyColumnDef, locale: string, cellTypes: Re
   const own: LocaleOptions = { ...options };
   delete own.locale;
   delete own[GRID_LOCALE];
-  const resolved = { ...column, options: wanted ? { ...own, locale, [GRID_LOCALE]: true } : own } as AnyColumnDef;
+  const resolved = { ...column, options: wanted ? { ...own, locale, [GRID_LOCALE]: true } : own } as AnyColumnDef; // the spread keeps every column field and replaces only options
   columnsByLocale.set(column, { key, resolved });
   return resolved;
 }
@@ -625,7 +625,7 @@ export function isColumnReadOnly(column: AnyColumnDef, row: unknown, state: obje
   try {
     return readOnly.call(column, row);
   } catch (error) {
-    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error);
+    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error); // dataWrite is optional state typed as an object here
     return true;
   }
 }

@@ -15,7 +15,7 @@ const isKey = (key: unknown): key is GroupKey =>
   key === null || typeof key === "boolean" || (typeof key === "string" && key.length <= MAX_KEY_LENGTH) || (typeof key === "number" && Number.isFinite(key));
 
 function readAggregates(raw: unknown): Readonly<Record<string, unknown>> {
-  const out = Object.create(null) as Record<string, unknown>;
+  const out = Object.create(null) as Record<string, unknown>; // Object.create(null) is typed any; the record has no prototype keys
   if (typeof raw !== "object" || raw === null) return out;
   for (const id of Object.keys(raw).filter((key) => key !== "__proto__")) {
     const value = fieldOf(raw, id);

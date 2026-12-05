@@ -86,9 +86,9 @@ const EMPTY_BY_MODE = { collapsed: COLLAPSED, expanded: EXPANDED, rule: RULE } a
 /** An {@link ExpandedState} from untrusted input: a bad mode reads as collapsed, ids are unique strings, at most {@link MAX_EXPANDED_IDS}. `onCut` runs when ids were cut, `onBadDepth` when a bad depth read as collapsed. */
 export function normalizeExpanded(value: unknown, onCut?: () => void, onBadDepth?: (depth: unknown) => void): ExpandedState {
   if (value === null || typeof value !== "object") return COLLAPSED;
-  const { ids } = value as { ids?: unknown };
-  const mode = modeOf(value as { mode?: unknown; depth?: unknown }, onBadDepth);
-  if (!Array.isArray(ids) || ids.length === 0) return mode.mode === "depth" ? ({ ...mode, ids: [] } as ExpandedState) : EMPTY_BY_MODE[mode.mode];
+  const { ids } = value as { ids?: unknown }; // a persisted value is a consumer-supplied shape, read through narrow views
+  const mode = modeOf(value as { mode?: unknown; depth?: unknown }, onBadDepth); // same narrow view
+  if (!Array.isArray(ids) || ids.length === 0) return mode.mode === "depth" ? ({ ...mode, ids: [] } as ExpandedState) : EMPTY_BY_MODE[mode.mode]; // ids and mode are validated just above
   const unique = new Set<string>();
   for (const id of ids) {
     if (typeof id !== "string") continue;
@@ -98,7 +98,7 @@ export function normalizeExpanded(value: unknown, onCut?: () => void, onBadDepth
     }
     unique.add(id);
   }
-  return { ...mode, ids: [...unique] } as ExpandedState;
+  return { ...mode, ids: [...unique] } as ExpandedState; // ids are validated strings
 }
 
 /** {@link normalizeExpanded} for detail rows, which open by id only: `"depth"` and `"rule"` read as collapsed, and `onMode` runs. */

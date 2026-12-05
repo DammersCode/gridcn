@@ -29,10 +29,10 @@ declare const viewIndexBrand: unique symbol;
 export type ViewIndex = number & { readonly [viewIndexBrand]: true };
 
 /** Marks `index` as a view row position for an `At` action. */
-export const viewIndex = (index: number): ViewIndex => index as ViewIndex;
+export const viewIndex = (index: number): ViewIndex => index as ViewIndex; // the brand exists only in the type
 
 /** Marks each of `indexes` as a view row position for an `At` action. */
-export const viewIndexes = (indexes: readonly number[]): readonly ViewIndex[] => indexes as readonly ViewIndex[];
+export const viewIndexes = (indexes: readonly number[]): readonly ViewIndex[] => indexes as readonly ViewIndex[]; // the brand exists only in the type
 
 /** Cell coordinate in view-index: 0-based view row (sorted/filtered, not a data index) and 0-based visible-column index (marker columns excluded). It reshuffles under sort and filter — never persist it or compare it across a reorder; address cells by {@link CellRef} instead. */
 export type ViewCoord = { col: number; row: number };

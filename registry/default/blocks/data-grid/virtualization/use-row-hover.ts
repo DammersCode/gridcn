@@ -63,7 +63,7 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowGeometr
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
       pointer = { x: event.clientX, y: event.clientY };
-      if (!store.getSnapshot().isScrolling) setHovered(rowOf(event.target as Element | null));
+      if (!store.getSnapshot().isScrolling) setHovered(rowOf(event.target as Element | null)); // a DOM event target inside the grid root is an Element
     };
 
     const onPointerLeave = () => {

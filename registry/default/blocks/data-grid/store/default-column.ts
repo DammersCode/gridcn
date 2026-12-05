@@ -8,13 +8,13 @@ function sameFields(a: object, b: object): boolean {
 
 /** `columns` with `defaults` under each column field by field; the result keeps its identity while the columns and the default fields stay the same. */
 export function withDefaultColumn<T extends object>(columns: readonly T[], defaults: object | undefined): readonly T[] {
-  if (!defaults || !Array.isArray(columns as unknown)) return columns;
+  if (!defaults || !Array.isArray(columns as unknown)) return columns; // the widening keeps the runtime isArray check from narrowing the consumer value away
   const cached = merged.get(columns);
-  if (cached && sameFields(cached.defaults, defaults)) return cached.columns as readonly T[];
+  if (cached && sameFields(cached.defaults, defaults)) return cached.columns as readonly T[]; // the cache holds columns of any T, keyed by the same array
   const next = columns.map((column) => {
     const out: Record<string, unknown> = { ...defaults };
     for (const [key, value] of Object.entries(column)) if (value !== undefined) out[key] = value;
-    return out as T;
+    return out as T; // the merged object is the column with the default fields filled in
   });
   merged.set(columns, { defaults, columns: next });
   return next;

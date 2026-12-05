@@ -67,7 +67,7 @@ const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
 const SCROLL_SHADOW = `var(--grid-scroll-shadow, ${PIN_SHADOW})`;
 const SHADOW_SIZE = "var(--grid-shadow-size, 8px)";
 const shadowColor = (pinned: boolean) => (pinned ? PIN_SHADOW : SCROLL_SHADOW);
-const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties;
+const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties; // CSS custom properties are not in CSSProperties
 
 /**
  * The scroll container: a plain `overflow:auto` div (real scroll element, native scrollbar) with
@@ -419,6 +419,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
 
   const renderedRowsRef = useRef<RenderedRows | null>(null);
   const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
+  // the class-name callbacks are stored row-erased at the row-generic boundary
   const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef, enableCellErrorBoundary);
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const contextValue = useMemo(

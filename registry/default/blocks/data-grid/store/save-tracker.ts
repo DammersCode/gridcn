@@ -112,7 +112,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
       if (index === undefined) continue;
       let target: unknown = s.data[index];
       if (answer !== "mine") {
-        const merged = (answer as { row: unknown }).row;
+        const merged = (answer as { row: unknown }).row; // an onSave answer is consumer-shaped; its row field is read here
         let mergedId: string | undefined;
         try {
           mergedId = merged === undefined || merged === null ? undefined : s.getRowId(merged, index);
@@ -178,7 +178,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
   };
   const normalizeResolution = (answer: unknown): SaveResolution<unknown> => {
     if (answer === "mine") return "mine";
-    if (typeof answer === "object" && answer !== null && (answer as { row?: unknown }).row != null) return answer as { row: unknown };
+    if (typeof answer === "object" && answer !== null && (answer as { row?: unknown }).row != null) return answer as { row: unknown }; // the row field is checked non-null in the same expression
     return "theirs";
   };
   ctx.trackWrite = (change, result, controller) => {
@@ -390,7 +390,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
 
   return {
     renameRow(oldId, newId) {
-      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts, conflictRounds] as Map<string, unknown>[]) {
+      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts, conflictRounds] as Map<string, unknown>[]) { // the maps hold different value types; only delete(key) is used
         if (!map.has(oldId)) continue;
         map.set(newId, map.get(oldId));
         map.delete(oldId);

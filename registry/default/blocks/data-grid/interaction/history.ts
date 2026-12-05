@@ -352,7 +352,7 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
         const next: Record<string, unknown> = { ...row };
         for (const key of patch.unset) delete next[key];
         for (const [key, value] of patch.set) next[key] = value;
-        return next as TData;
+        return next as TData; // next is the patched copy of row, still a TData
       };
       const rewriteOp = (op: DataOp<TData>): DataOp<TData> | null => {
         const swap = bySource.get(op.rowId);

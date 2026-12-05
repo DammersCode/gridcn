@@ -57,7 +57,7 @@ function denseSource(accessor: CellAccessor, rows: readonly number[]): Source {
 }
 
 function aggregatesOf(rows: readonly number[], input: Pick<GroupBuildInput, "aggregates" | "rowAt" | "onReducerError">, source: Source): Record<string, unknown> {
-  const out = Object.create(null) as Record<string, unknown>;
+  const out = Object.create(null) as Record<string, unknown>; // Object.create(null) is typed any; the record has no prototype keys
   for (const { columnId, reducer } of input.aggregates ?? []) {
     try {
       out[columnId] = aggregateRows(reducer, rows, source(columnId), input.rowAt);

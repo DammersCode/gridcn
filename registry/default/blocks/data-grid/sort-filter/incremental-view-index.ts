@@ -74,7 +74,7 @@ export function makeViewComparator(accessor: CellAccessor, sorts: readonly SortS
   // Resolved once per column here, not per comparison.
   const columns = sorts.map((sort) => ({
     columnId: sort.columnId,
-    dir: (sort.direction === "asc" ? 1 : -1) as 1 | -1,
+    dir: (sort.direction === "asc" ? 1 : -1) as 1 | -1, // a conditional of number literals widens to number
     custom: accessor.compare?.(sort.columnId),
   }));
   return (a, b) => {

@@ -81,11 +81,11 @@ export function distributeFlexWidths(
   let active = flexIndices.slice();
   let remainingLeftover = totalLeftover;
   while (active.length > 0 && remainingLeftover > 1e-9) {
-    const totalFlex = active.reduce((sum, i) => sum + (flexes[i] as number), 0);
+    const totalFlex = active.reduce((sum, i) => sum + (flexes[i] as number), 0); // i indexes active, so flexes[i] exists (noUncheckedIndexedAccess)
     const stillActive: number[] = [];
     let clampedAway = 0;
     for (const i of active) {
-      const share = (remainingLeftover * (flexes[i] as number)) / totalFlex;
+      const share = (remainingLeftover * (flexes[i] as number)) / totalFlex; // same in-range index
       const uncapped = at(exact, i) + share;
       // whole px: the fraction of a cap goes to the other flex columns, so rounding never passes a cap or grows a fixed column
       const capped = Math.min(uncapped, Math.floor(at(maxWidths, i)));

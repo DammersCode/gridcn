@@ -107,7 +107,7 @@ export function useDataGridKeymap(): Keymap {
 
 function withoutDeadBindings(keymap: Keymap): Keymap {
   const live: Keymap = {};
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) {
+  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // Object.entries loses the key union of the keymap record
     if (bindings) live[action] = bindings.filter(bindingCanMatch);
   }
   return live;
@@ -294,7 +294,7 @@ export function useDataGridViewStale(): boolean {
  * sound because these columns always originated from the same consumer-typed `columns` prop.
  */
 export function useDataGridVisibleColumns<TData = unknown>(): readonly ColumnDefOf<TData>[] {
-  return useDataGridStore(useShallow((s) => s.visibleColumns)) as readonly ColumnDefOf<TData>[];
+  return useDataGridStore(useShallow((s) => s.visibleColumns)) as readonly ColumnDefOf<TData>[]; // the store holds columns row-erased; the hook fixes TData
 }
 
 /**
@@ -303,7 +303,7 @@ export function useDataGridVisibleColumns<TData = unknown>(): readonly ColumnDef
  * which excludes hidden columns. Same optional `TData` typed-narrowing as `useDataGridVisibleColumns`.
  */
 export function useDataGridAllColumns<TData = unknown>(): readonly ColumnDefOf<TData>[] {
-  return useDataGridStore(
+  return useDataGridStore( // same row-erased columns
     useShallow((s) => {
       const orderedIds = completeColumnOrder(s.columns, s.columnOrder, s.columnGroupModel);
       const byId = new Map(s.columns.map((c) => [c.id, c] as const));
@@ -394,7 +394,7 @@ export function useDataGridIsSearchMatch(coord: ViewCoord): boolean {
 
 /** The data row at a given view (display) row index; re-renders only when that row's identity changes. Annotate `TData` with the grid's row type (or let the return type infer it). */
 export function useDataGridRow<TData = unknown>(viewRowIndex: number): TData | undefined {
-  return useDataGridStore((s) => {
+  return useDataGridStore((s) => { // the store holds rows as unknown; the hook fixes TData
     const dataRowIndex = dataIndexAt(s, viewRowIndex);
     return dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
   }) as TData | undefined;
@@ -408,7 +408,7 @@ export function useDataGridRowId(viewRowIndex: number): string | undefined {
 /** The row id at `viewRow`: the group id for a group row, the placeholder id for a hole, `undefined` for a missing row. */
 function rowIdOrHoleAt(s: DataGridStoreState, viewRow: number): string | undefined {
   const dataRowIndex = dataIndexAt(s, viewRow);
-  if (dataRowIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined;
+  if (dataRowIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined; // the view index holds the key of this row
   const row = s.data[dataRowIndex];
   return row === undefined ? holeRowId(dataRowIndex) : s.getRowId(row, dataRowIndex);
 }
@@ -710,6 +710,7 @@ export function useDataGridSelectedRows(): DataGridSelectedRows {
   const storeApi = useDataGridStoreApi();
   // Value writes keep the row ids, so `data` is read at compute time and is not a dependency.
   return useMemo(
+    // only the rows slice of the selection is read here
     () => readSelectedRows({ selection: { rows } as DataGridStoreState["selection"], hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld, treeChecks, checkSubtree: storeApi.getState().checkSubtree }),
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [rows, hiddenCheckedRowIds, allMatching, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, rowIdentityVersion, serverHeld, treeChecks, storeApi],

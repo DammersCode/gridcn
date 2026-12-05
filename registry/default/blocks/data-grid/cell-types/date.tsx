@@ -34,7 +34,7 @@ function LazyCalendar(props: ComponentProps<(typeof import("./date-calendar"))["
 
 /** Calendar-validity probe for an ISO-shaped `yyyy-mm-dd`: UTC so no time-zone can shift a day; `setUTCFullYear` (unlike the `Date.UTC` constructor) maps 0-99 to themselves, so `0026-01-01` stays 0026. */
 function isRealIsoDate(iso: string): boolean {
-  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
+  const [year, month, day] = iso.split("-").map(Number) as [number, number, number]; // a validated ISO date splits into exactly three numbers
   const probe = new Date(0);
   probe.setUTCFullYear(year, month - 1, day);
   return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
@@ -131,7 +131,7 @@ function readLocaleDate(written: string, locale: string): string | null | undefi
     const order = datePartOrder(locale);
     if (first.length === 4) return isoFromParts(Number(first), Number(second), Number(third));
     if (order[0] === "year") return null;
-    const values = Object.fromEntries(order.map((part, index) => [part, itemAt([first, second, third], index)])) as Record<DatePart, string>;
+    const values = Object.fromEntries(order.map((part, index) => [part, itemAt([first, second, third], index)])) as Record<DatePart, string>; // order lists each date part once, so every key is filled
     return isoFromParts(expandYear(values.year), Number(values.month), Number(values.day));
   }
   const words = written.toLowerCase().match(/\p{L}+/gu) ?? [];

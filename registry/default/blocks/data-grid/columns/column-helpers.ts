@@ -135,7 +135,7 @@ export function getCellValue<TData, const TCol extends AccessorLike<TData>>(
   row: TData,
   column: TCol,
 ): InferredValue<TData, TCol> {
-  if (column.accessorFn) return column.accessorFn(row) as InferredValue<TData, TCol>;
+  if (column.accessorFn) return column.accessorFn(row) as InferredValue<TData, TCol>; // accessorFn returns the column's inferred value type
   // row as Record: AccessorKeyOf<TData> degrades to a bare `string` when TData=unknown (the
   // erasure-boundary case, see types.ts), which TS can no longer prove indexes `row` — sound because
   // a real (non-unknown) TData's accessorKey is still `keyof TData & string`, indexable directly.
@@ -154,7 +154,7 @@ export function setCellValue<TData, const TCol extends AccessorLike<TData>>(
 ): TData {
   // value as never: TCol's setValue is typed per-column, but TS can't unify it with InferredValue<TData, TCol> at this generic call site — safe by TCol's own constraint.
   if (column.setValue) {
-    const next = column.setValue(row, value as never);
+    const next = column.setValue(row, value as never); // the store passes an unchecked cell value to the column's typed setValue
     if (isPromise(next)) refusePromise(next, `setValue of column "${column.id}" returned a promise, so the grid writes nothing. Return the new row synchronously, and save it in onSave.`);
     return next;
   }

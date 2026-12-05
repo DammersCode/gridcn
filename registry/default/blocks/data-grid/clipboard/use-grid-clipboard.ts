@@ -471,7 +471,7 @@ function clipboardOrigin(event: ClipboardEvent): Element | null {
 function clipboardTarget(event: ClipboardEvent, root: Element): Element | null {
   const origin = clipboardOrigin(event);
   if (origin !== null && closestGridRoot(origin) !== null) return event.composedPath().includes(root) ? origin : null;
-  const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
+  const active = (root.getRootNode() as Document | ShadowRoot).activeElement; // the root node of an attached element is a Document or ShadowRoot
   return active !== null && isOwnEvent({ target: active }, root) ? active : null;
 }
 
@@ -569,7 +569,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
     const root = rootRef.current;
     if (!root) return;
     const handlers = { copy: onCopy, cut: onCut, paste: onPaste };
-    const inside = (event: Event) => handlers[event.type as keyof typeof handlers](event as ClipboardEvent, root);
+    const inside = (event: Event) => handlers[event.type as keyof typeof handlers](event as ClipboardEvent, root); // handlers is keyed by the registered event types, so the event is a ClipboardEvent
     const outside = (event: Event) => {
       if (!event.composedPath().includes(root)) inside(event);
     };

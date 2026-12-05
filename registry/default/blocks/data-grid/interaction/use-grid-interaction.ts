@@ -241,6 +241,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   const endDrag = useCallback(() => {
     const pointerId = dragRef.current?.pointerId;
+    // jsdom and older DOMs lack pointer capture methods, so the type marks them optional
     const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined }) | null;
     if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
       captureEl.releasePointerCapture?.(pointerId);
@@ -371,7 +372,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   const openContextMenuFromPress = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
-      const target = event.target as Element;
+      const target = event.target as Element; // a DOM event target inside the grid root is an Element
       const { clientX, clientY } = event;
       return () => {
         markSelectionPointer("touch");
@@ -446,7 +447,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
       if (!ownsClick) getInternalActions(storeApi)._setSelectionPress(true);
       const state = storeApi.getState();
       const isMultiKey = isMacRef.current ? event.metaKey : event.ctrlKey;
-      linkPressRef.current = !ownsClick && isMultiKey && (event.target as HTMLElement | null)?.closest("a") ? coord : null;
+      linkPressRef.current = !ownsClick && isMultiKey && (event.target as HTMLElement | null)?.closest("a") ? coord : null; // a DOM event target inside the grid root is an HTMLElement
 
       // Excel activation model: a click NEVER starts editing — it only
       // selects; dblclick/Enter/F2/typing edit. Only checkbox cells resolve a stationary
@@ -670,7 +671,7 @@ export function useGridInteraction(options: UseGridInteractionOptions): GridInte
 
   const onRootPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
-      const handle = (event.target as HTMLElement).closest<HTMLElement>(gridAttrSelector("selectionHandle"));
+      const handle = (event.target as HTMLElement).closest<HTMLElement>(gridAttrSelector("selectionHandle")); // a DOM event target inside the grid root is an HTMLElement
       if (handle && !isForeignEvent(event)) {
         beginSelectionHandleDrag(handle.getAttribute(GRID_ATTR.selectionHandle) === "start" ? "start" : "end", event);
         return;

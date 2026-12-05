@@ -183,7 +183,7 @@ function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Int8Array, touche
       continue;
     }
     if (!exact(i) && desired[i] === inherited) continue;
-    decisions.set(id, exact(i) ? 2 : (desired[i] as 0 | 1));
+    decisions.set(id, exact(i) ? 2 : (desired[i] as 0 | 1)); // desired[i] is 0 or 1 here; the bounds exclude undefined
     if (m.server) {
       const ancestors: string[] = [];
       for (let a = p; a >= 0; a = (m.parent[a] ?? -1)) {
@@ -364,7 +364,7 @@ function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "g
     const decisions = new Map([...rule.decisions].filter(([id]) => m.idx.has(id)));
     if (decisions.size !== rule.decisions.size) carried = { ...rule, decisions };
   }
-  const target = { ...s, ...next, treeChecks: carried as TreeChecks };
+  const target = { ...s, ...next, treeChecks: carried as TreeChecks }; // carried is the rule's own tree-check state
   if (!m.server && !hiddenCheckedRowsActive(s)) {
     const patch = write(target, (model, own, desired) => {
       for (let i = 0; i < model.n; i++) if (own[i] && !model.kept[i]) desired[i] = 0;

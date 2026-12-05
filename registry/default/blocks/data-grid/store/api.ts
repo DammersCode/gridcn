@@ -55,7 +55,7 @@ export function apiHandleOf<TData>(storeApi: StoreApi<DataGridStoreState>): Data
     api = buildApiHandle(storeApi);
     handles.set(storeApi, api);
   }
-  return api as DataGridApi<TData>;
+  return api as DataGridApi<TData>; // the handle is built row-erased and read back at the caller's TData
 }
 
 function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unknown> {

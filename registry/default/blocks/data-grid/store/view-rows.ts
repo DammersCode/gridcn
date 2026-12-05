@@ -75,7 +75,7 @@ export function rowIdAtViewRow(
   viewRow: number,
 ): string | undefined {
   const dataIndex = dataIndexOf(s.viewIndex, viewRow);
-  if (dataIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined;
+  if (dataIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined; // the view index holds the key of this row
   const row = s.data[dataIndex];
   return row === undefined ? undefined : s.getRowId(row, dataIndex);
 }
