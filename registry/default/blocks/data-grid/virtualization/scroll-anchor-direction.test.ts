@@ -15,7 +15,7 @@ function scroller(scrollTop: number): HTMLDivElement {
 
 afterEach(() => document.body.replaceChildren());
 
-// TanStack Virtual skips size compensation on a backward scroll so a scrollTop write never fights the scroll; this store writes none while scrolling, in either direction
+// guard: a scrollTop write during a scroll fights the scroll, so an anchor moves the content by offset in either direction
 describe("an anchor during a scroll", () => {
   it.each([["up", 4000, 3900], ["down", 4000, 4100]])("moves the content without a scrollTop write while the user scrolls %s", (_, from, to) => {
     const el = scroller(from);

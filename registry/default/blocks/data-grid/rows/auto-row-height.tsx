@@ -25,7 +25,7 @@ function reportRowHeight(storeApi: StoreApi<DataGridStoreState>, rowId: string, 
 }
 
 /**
- * Sizes a data row whose `getRowHeight` returns "auto" to its cells, as MUI X and AG Grid `autoHeight` do: the row takes its content
+ * Sizes a data row whose `getRowHeight` returns "auto" to its cells: the row takes its content
  * height, at least `minHeight`, and each change of it reaches the row geometry. It renders a hidden span in the row to find the row element.
  */
 export function AutoRowHeight({ row, rowId, viewRowIndex, minHeight }: { row: unknown; rowId: string; viewRowIndex: number; minHeight: number }): ReactNode {
