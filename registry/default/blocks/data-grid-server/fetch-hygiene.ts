@@ -105,6 +105,20 @@ export function distanceToCentre(range: RowRange, centre: number): number {
   return Math.abs((range.start + range.end) / 2 - centre);
 }
 
+/** The index of the range nearest to `centre`; the first one wins a tie. `0` for no ranges. */
+export function nearestTo(ranges: readonly RowRange[], centre: number): number {
+  let nearest = 0;
+  let best = Number.NaN;
+  ranges.forEach((range, index) => {
+    const distance = distanceToCentre(range, centre);
+    if (index === 0 || distance < best) {
+      nearest = index;
+      best = distance;
+    }
+  });
+  return nearest;
+}
+
 export type EvictionPick = {
   /** A whole block of the result. */
   block: RowRange;

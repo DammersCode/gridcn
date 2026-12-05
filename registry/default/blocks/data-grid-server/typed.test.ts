@@ -19,8 +19,13 @@ describe("data-grid-server typed helpers", () => {
     for (const value of [null, undefined, 1, "x", true]) expect(isRecord(value)).toBe(false);
   });
 
-  it("isThenable is true for a promise only among these values", () => {
+  it("isThenable is true for a promise and any value with a callable then", () => {
     expect(isThenable(Promise.resolve(1))).toBe(true);
-    for (const value of [null, undefined, 1, "x", true, {}, () => {}]) expect(isThenable(value)).toBe(false);
+    // oxlint-disable-next-line unicorn/no-thenable
+    expect(isThenable({ then: () => {} })).toBe(true);
+    // oxlint-disable-next-line unicorn/no-thenable
+    expect(isThenable(Object.assign(() => {}, { then: () => {} }))).toBe(true);
+    // oxlint-disable-next-line unicorn/no-thenable
+    for (const value of [null, undefined, 1, "x", true, {}, () => {}, { then: 1 }]) expect(isThenable(value)).toBe(false);
   });
 });

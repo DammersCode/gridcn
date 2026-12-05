@@ -623,7 +623,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       if (handledChanges.current.has(change)) return;
       handledChanges.current.add(change);
       trackDeletes(deleted.current, change);
-      // a change from plain JS may come without ops
+      // a change from plain JS may come without `ops`
       const { ops = [] } = change;
       if (ops.some((op) => op.type !== "update")) dropPrefetch();
       // `next` is the grid's snapshot and can predate a page that landed since; replaying the operations on the latest rows keeps it.
@@ -687,11 +687,9 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       ...(onSave ? { onSave } : {}),
       sortMode: "server",
       filterMode: "server",
-      // the result type keeps a mutable array for compatibility; the grid never writes it
-      sortState: spec.sorts as SortSpec[],
+      sortState: spec.sorts as SortSpec[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onSortChange,
-      // the result type keeps a mutable array for compatibility; the grid never writes it
-      filterState: spec.filters as FilterNode[],
+      filterState: spec.filters as FilterNode[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onFilterChange,
       filterJoin: spec.filterJoin ?? "and",
       onFilterJoinChange,

@@ -48,20 +48,10 @@ export type UseDataGridServerRowsGroupOptions<TData = unknown> = {
 type Flight<TData> = { list: GroupList<TData>; block: number; controller: AbortController; ids: ReadonlySet<string> | null; mark: number };
 type Failure = { listId: string; error: unknown; seq: number };
 type Engine<TData> = {
-  store: GroupStore<TData> | null;
-  view: ViewState<TData> | null;
-  flight: Map<string, Flight<TData>>;
-  failed: Map<string, Failure>;
-  stale: Set<string>;
-  window: RowRange | null;
-  reason: FetchReason;
-  tick: number;
-  idIndex: Map<string, { list: RowsList<TData>; offset: number }> | null;
-  landed: { list: GroupList<TData>; start: number; end: number }[];
-  cancelFrame: (() => void) | null;
-  pumpTimer: ReturnType<typeof setTimeout> | null;
-  warned: Set<string>;
-  holding: boolean;
+  store: GroupStore<TData> | null; view: ViewState<TData> | null; window: RowRange | null; reason: FetchReason; tick: number; holding: boolean;
+  flight: Map<string, Flight<TData>>; failed: Map<string, Failure>; stale: Set<string>; warned: Set<string>;
+  idIndex: Map<string, { list: RowsList<TData>; offset: number }> | null; landed: { list: GroupList<TData>; start: number; end: number }[];
+  cancelFrame: (() => void) | null; pumpTimer: ReturnType<typeof setTimeout> | null;
   /** The open parents after the closes that failures sent since `expanded` last changed, so two failures in one tick both close. */
   closing: ExpandedState | null;
   /** Rows a user wrote while the view was held; the answers asked for before the write keep the written values. */
@@ -70,25 +60,7 @@ type Engine<TData> = {
   displaced: Map<string, TData>;
 };
 function createEngine<TData>(): Engine<TData> {
-  return {
-    store: null,
-    view: null,
-    flight: new Map(),
-    failed: new Map(),
-    stale: new Set(),
-    window: null,
-    reason: "load",
-    tick: 0,
-    idIndex: null,
-    landed: [],
-    cancelFrame: null,
-    pumpTimer: null,
-    warned: new Set(),
-    holding: false,
-    closing: null,
-    heldEdits: new Set(),
-    displaced: new Map(),
-  };
+  return { store: null, view: null, flight: new Map(), failed: new Map(), stale: new Set(), window: null, reason: "load", tick: 0, idIndex: null, landed: [], cancelFrame: null, pumpTimer: null, warned: new Set(), holding: false, closing: null, heldEdits: new Set(), displaced: new Map() };
 }
 /** `laidFor` is the `groupBy` of the layout, so a held view keeps the group columns it shows. */
 type ViewState<TData> = Omit<GroupView<TData>, "data"> & { data: readonly (TData | undefined)[]; loading: boolean; groupCount: number | null; pivotHold?: PivotHold | undefined; laidFor?: readonly string[] | undefined; held?: true | undefined };
@@ -744,19 +716,16 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
 
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
-      // group rows and unloaded rows are `undefined`; getRowId gives them hole ids
-      data: view.data as readonly TData[],
+      data: view.data as readonly TData[], // group rows and unloaded rows are `undefined`; getRowId gives them hole ids
       getRowId,
       onDataChange,
       ...(onSave ? { onSave } : {}),
       onRenderedRowsChange,
       sortMode: "server",
       filterMode: "server",
-      // the result type keeps a mutable array for compatibility; the grid never writes it
-      sortState: spec.sorts as UseDataGridServerRowsScrollProviderProps<TData>["sortState"],
+      sortState: spec.sorts as UseDataGridServerRowsScrollProviderProps<TData>["sortState"], // the result type keeps a mutable array for compatibility; the grid never writes it
       onSortChange,
-      // the result type keeps a mutable array for compatibility; the grid never writes it
-      filterState: spec.filters as UseDataGridServerRowsScrollProviderProps<TData>["filterState"],
+      filterState: spec.filters as UseDataGridServerRowsScrollProviderProps<TData>["filterState"], // the result type keeps a mutable array for compatibility; the grid never writes it
       onFilterChange,
       filterJoin: spec.filterJoin ?? "and",
       onFilterJoinChange,

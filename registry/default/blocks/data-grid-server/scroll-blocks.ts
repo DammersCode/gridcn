@@ -9,7 +9,7 @@ import { readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, 
 import { emittedWhenSame, pruneIds, stashGuardedRows, trackDeletes, unionIds, useRefreshGuard, writeBlocks, type ProtectedRows } from "./refresh-guard";
 import { cursorKey, MAX_SEEN_CURSORS, needsNextBlock, skeletonCount, startsSequence, stepSequence } from "./scroll-sequence";
 import { chunkAligned, chunkRange, expandRange, mergeRanges, rangeSize, subtractRanges, sumRangeSizes } from "./range-math";
-import { DEFAULT_MAX_LOADED_ROWS, MAX_SEQUENTIAL_REVALIDATE_BLOCKS, distanceToCentre, dueWanted, keepRange, rangesIntersect, readFetchLimits, trackWanted, type FetchLimits } from "./fetch-hygiene";
+import { DEFAULT_MAX_LOADED_ROWS, MAX_SEQUENTIAL_REVALIDATE_BLOCKS, dueWanted, nearestTo, keepRange, rangesIntersect, readFetchLimits, trackWanted, type FetchLimits } from "./fetch-hygiene";
 import { readScrollSeed } from "./scroll-seed";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, abortRequestsExcept, busy, commitOnFrame, createCore, forgetDisplacedWhenIdle, freshSequence, oldestMark, positiveInteger, rangeKey, resetQueues, runPumps, unacknowledgedWithoutSave, type Core, type Guard } from "./scroll-core";
 import { evictedBlocksIn, evictSequenceRows, sequenceLoaded, shiftBlocks } from "./sequence-eviction";
@@ -516,8 +516,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
         setError(failure);
         reportLoadFailure(live.current.gridStores, live.current.options.onError, failure, () => live.current.retry());
       };
-      // the core keeps cursors untyped; each one is the app's own TCursor from an earlier answer
-      const request: ServerRowsRequest<TCursor> = { spec: live.current.spec, start: range.start, end: range.end, cursor: cursor as TCursor | undefined, reason: core.reason, signal: controller.signal };
+      const request: ServerRowsRequest<TCursor> = { spec: live.current.spec, start: range.start, end: range.end, cursor: cursor as TCursor | undefined, reason: core.reason, signal: controller.signal }; // the core keeps the app's TCursor untyped
       let landed = false;
       // A landed sequential block re-checks the rendered window once its request has settled, so the chain goes on while the window stays near the end.
       const afterSettle = () => {
@@ -585,18 +584,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     }
     if (core.kind !== "random" || core.count === null) return;
     while (core.inFlight.size < maxConcurrentFetches && core.owed.length > 0) {
-      const [first] = core.owed;
-      if (first === undefined) break;
-      let nearest = 0;
-      let best = distanceToCentre(first, centre);
-      core.owed.forEach((block, index) => {
-        const distance = distanceToCentre(block, centre);
-        if (distance < best) {
-          best = distance;
-          nearest = index;
-        }
-      });
-      const [next] = core.owed.splice(nearest, 1);
+      const [next] = core.owed.splice(nearestTo(core.owed, centre), 1);
       if (next !== undefined) runFetch(next);
     }
     if (core.owed.length > 0) return;
@@ -982,19 +970,16 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const plugins = useMountedPlugins(guardPlugins, options.plugins);
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
-      // unloaded rows are `undefined`; getRowId gives them hole ids
-      data: (held?.rows ?? rows) as readonly TData[],
+      data: (held?.rows ?? rows) as readonly TData[], // unloaded rows are `undefined`; getRowId gives them hole ids
       getRowId,
       onDataChange,
       ...(onSave ? { onSave } : {}),
       onRenderedRowsChange,
       sortMode: "server",
       filterMode: "server",
-      // the result type keeps a mutable array for compatibility; the grid never writes it
-      sortState: spec.sorts as SortSpec[],
+      sortState: spec.sorts as SortSpec[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onSortChange,
-      // the result type keeps a mutable array for compatibility; the grid never writes it
-      filterState: spec.filters as FilterNode[],
+      filterState: spec.filters as FilterNode[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onFilterChange, onFilterJoinChange, filterJoin: spec.filterJoin ?? "and",
       searchText: spec.searchText,
       onSearchTextChange,

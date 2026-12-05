@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueWanted, keepRange, pickEvictions, pruneViewed, readFetchLimits, readRevalidateInterval, trackWanted, unloadRangesOf, type Wanted } from "./fetch-hygiene";
+import { dueWanted, keepRange, nearestTo, pickEvictions, pruneViewed, readFetchLimits, readRevalidateInterval, trackWanted, unloadRangesOf, type Wanted } from "./fetch-hygiene";
 
 describe("readFetchLimits", () => {
   it("returns the defaults for no options", () => {
@@ -177,5 +177,13 @@ describe("pruneViewed", () => {
     const viewed = new Map([[0, 1], [1, 2], [2, 3], [5, 4], [9, 5]]);
     pruneViewed(viewed, [{ start: 10, end: 20 }], { start: 50, end: 60 }, 10);
     expect([...viewed.keys()]).toEqual([1, 5]);
+  });
+});
+
+describe("nearestTo", () => {
+  it("picks the range nearest to the centre, the first one on a tie, and 0 for none", () => {
+    expect(nearestTo([{ start: 0, end: 10 }, { start: 40, end: 50 }, { start: 20, end: 30 }], 27)).toBe(2);
+    expect(nearestTo([{ start: 0, end: 10 }, { start: 10, end: 20 }], 10)).toBe(0);
+    expect(nearestTo([], 5)).toBe(0);
   });
 });
