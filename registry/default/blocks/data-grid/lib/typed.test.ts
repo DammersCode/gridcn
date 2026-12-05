@@ -15,7 +15,7 @@ describe("at", () => {
     expect(at(new Int32Array([7]), 0)).toBe(7);
   });
 
-  it("throws out of range", () => {
+  it("reads a negative index from the end and throws out of range", () => {
     expect(() => at([1], 1)).toThrow(RangeError);
     expect(at([1, 2], -1)).toBe(2);
     expect(() => at([1], -2)).toThrow(RangeError);
