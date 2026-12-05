@@ -9,6 +9,10 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added the `warnDevOnce` export to `data-grid-sdk` and the SDK helpers docs page, which lists the exports that had no page.
+- Changed the development warnings of `getRow` with a number, `autosizeColumns` with unknown ids, and the copy, paste, delete, fill, export, `record()`, and replace cut-offs: each prints once for each distinct text. Add-on warnings carry the `[data-grid]` prefix.
+- Changed the `unsupported` query errors: the message names the fix, such as answering the request in your own handler.
+- Fixed the calendar of the date cell: Firefox below 153 starts the week by a region table, not on Sunday.
 - Changed the development warning for an edit on controlled `data` without `onDataChange` or `onSave`: it says that the grid reverts the edit, and it names `onDataChange`, `defaultData`, and `readOnly` as the fixes.
 - Changed `sortState`, `defaultSortState`, `filterState`, and `defaultFilterState` to take readonly arrays, such as an `as const` list. `onSortChange` and `onFilterChange` still hand a mutable array.
 - Added the `checkedRowIds`, `defaultCheckedRowIds`, and `onCheckedRowIdsChange` props: they control and report the checked rows by row id, the checks that a filter hides included.

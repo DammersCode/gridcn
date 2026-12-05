@@ -62,7 +62,7 @@ function refuseOversizedText(storeApi: PasteStore | undefined, text: string | un
 }
 
 function warnPasteTruncated(kept: number, rows: number, max: number): void {
-  warnDevOnce(`paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
+  if (process.env.NODE_ENV !== "production") warnDevOnce(`paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
 }
 
 /** Serializes a copy scope for the clipboard; a copy over `maxWriteCells` cells keeps the first rows and reads `labels.grid.clipboardTruncated`. */

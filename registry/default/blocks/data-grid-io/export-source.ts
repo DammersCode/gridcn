@@ -212,7 +212,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
     void Promise.resolve(iterator?.return?.()).catch(() => {});
   }
 
-  if (truncated) warnDevOnce(`export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`);
+  if (truncated && process.env.NODE_ENV !== "production") warnDevOnce(`export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`);
   return { rowCount, truncated };
 }
 

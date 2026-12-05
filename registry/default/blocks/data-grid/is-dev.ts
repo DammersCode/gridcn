@@ -29,8 +29,7 @@ export function createWarnOnce(): (key: string, message: string | (() => string)
 const warnedTexts = new Set<string>();
 
 /** A dev warning that prints once for each distinct text. */
-export function warnDevOnce(message: string): void {
-  if (warnedTexts.has(message)) return;
+export const warnDevOnce = (message: string): void => {
+  if (!warnedTexts.has(message)) warnDev(message);
   warnedTexts.add(message);
-  warnDev(message);
-}
+};

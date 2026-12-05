@@ -6,8 +6,6 @@ import { getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn, warnViewIndexIds } from "./data-write";
 import { readSelectedRows } from "./selected-rows";
 import { dataIndexAt } from "./view-rows";
-// file-local declaration, so the literal below typechecks in consumers without @types/node
-declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const handles = new WeakMap<StoreApi<DataGridStoreState>, DataGridApi<unknown>>();
 const wrappers = new WeakMap<StoreApi<DataGridStoreState>, DataGridStoreWrapper>();

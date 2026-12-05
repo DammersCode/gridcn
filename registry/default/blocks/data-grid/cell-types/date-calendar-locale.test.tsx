@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildDefaultLabels } from "../label-defaults";
-import DateCalendar from "./date-calendar";
+import DateCalendar, { firstWeekdayOfRegion } from "./date-calendar";
 import DateTimeCalendar from "@/registry/default/blocks/data-grid-date-time/date-time-calendar";
 import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/data-grid-date-time";
 import { DataGridProvider } from "../store";
@@ -57,5 +57,11 @@ describe.each([
     );
     await waitFor(() => expect(screen.getByRole("grid").getAttribute("aria-label")).toBe("Dezember 2026"));
     expect(screen.getByRole("button", { name: "Nächster Monat" })).toBeTruthy();
+  });
+});
+
+describe("firstWeekdayOfRegion", () => {
+  it("starts the week on Sunday, Monday, or Saturday by region", () => {
+    expect([firstWeekdayOfRegion("US"), firstWeekdayOfRegion("DE"), firstWeekdayOfRegion("EG"), firstWeekdayOfRegion(undefined)]).toEqual([0, 1, 6, 1]);
   });
 });

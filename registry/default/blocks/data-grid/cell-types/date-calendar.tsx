@@ -5,11 +5,21 @@ import type { DataGridGridLabels } from "../labels";
 
 type CalendarLabels = Pick<DataGridGridLabels, "calendarPreviousMonth" | "calendarNextMonth" | "calendarDay">;
 
-/** The first weekday of `locale`, 0 for Sunday; `undefined` where the engine has no week info. */
-function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined {
+const SUNDAY_REGIONS = new Set("AG AS AU BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW".split(" "));
+const SATURDAY_REGIONS = new Set("AE AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY".split(" "));
+
+/** The first weekday of a region from the CLDR table, for engines without week info (Firefox below 153). */
+export function firstWeekdayOfRegion(region: string | undefined): 0 | 1 | 6 {
+  if (region !== undefined && SUNDAY_REGIONS.has(region)) return 0;
+  return region !== undefined && SATURDAY_REGIONS.has(region) ? 6 : 1;
+}
+
+/** The first weekday of `locale`, 0 for Sunday. */
+function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+  // the lib typings lack getWeekInfo and weekInfo
   const tag = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined };
   const firstDay = (tag.getWeekInfo?.() ?? tag.weekInfo)?.firstDay;
-  return firstDay === undefined ? undefined : ((firstDay % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6);
+  return firstDay === undefined ? firstWeekdayOfRegion(tag.maximize().region) : ((firstDay % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6);
 }
 
 /** The calendar with its month, weekday, and day names from Intl in `localeTag`, and its button names from `labels`. */

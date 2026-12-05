@@ -1,4 +1,4 @@
-import { cdp, page, userEvent } from "vitest/browser";
+import { cdp, page, server, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
@@ -39,8 +39,12 @@ async function openEditor() {
   await userEvent.dblClick(cell);
 }
 
+// Firefox ignores clipboardData on an untrusted event, so a synthetic paste carries no text there.
+const transfer = new DataTransfer();
+const syntheticClipboard = new ClipboardEvent("paste", { clipboardData: transfer }).clipboardData === transfer;
+
 describe("lookup editor", () => {
-  it("keeps the labels the editor listed when an inline fetchOptions changes identity", async () => {
+  it.skipIf(!syntheticClipboard)("keeps the labels the editor listed when an inline fetchOptions changes identity", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onDataChange = vi.fn();
     const data: Row[] = [{ id: "r1", customer: acme }];
@@ -72,7 +76,7 @@ describe("lookup editor", () => {
     expect(identityWarnings).toHaveLength(0);
   });
 
-  it("keeps the labels the editor listed under a labelCacheKey", async () => {
+  it.skipIf(!syntheticClipboard)("keeps the labels the editor listed under a labelCacheKey", async () => {
     const { onDataChange } = await setup(makeOptions({ labelCacheKey: "t1" }));
     await openEditor();
     await expect.element(page.getByRole("option", { name: "Globex" })).toBeVisible();
@@ -313,7 +317,7 @@ describe("lookup editor", () => {
   });
 });
 
-describe("lookup editor in forced-colors mode", () => {
+describe.skipIf(server.browser !== "chromium")("lookup editor in forced-colors mode", () => {
   afterEach(async () => {
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "none" }] });
   });
