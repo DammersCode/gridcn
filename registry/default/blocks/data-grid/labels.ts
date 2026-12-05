@@ -7,6 +7,7 @@
 
 import type { GridAction } from "./types";
 import { buildDefaultLabels } from "./label-defaults";
+import { isRecord } from "./lib/typed";
 
 /** Toolbar add-on strings: quick-search, filter menu, columns menu. */
 export type DataGridToolbarLabels = {
@@ -731,10 +732,6 @@ export type DeepPartialLabels<T = DataGridLabels> = {
     | undefined;
 };
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Merges label layers left to right, skipping `undefined` values: a flat label set, or the base of a deep merge. */
 export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in keyof T]?: T[K] | undefined } | undefined)[]): T {
   const result: Record<string, unknown> = {};
@@ -750,16 +747,16 @@ export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in 
 /** Pure deep merge for label overrides: plain objects merge recursively, everything else (functions, arrays, primitives) replaces the base value wholesale. An `undefined` override value keeps the base. */
 export function deepMergeLabels<T>(base: T, override: DeepPartialLabels<T> | undefined): T {
   if (!override) return base;
-  if (!isPlainObject(base) || !isPlainObject(override)) return (override as T) ?? base; // a non-plain-object override stands in for T
+  if (!isRecord(base) || !isRecord(override)) return (override as T) ?? base; // a non-plain-object override stands in for T
 
-  const overrideRecord = override as Record<string, unknown>; // isPlainObject proved a record
+  const overrideRecord: Record<string, unknown> = override;
   const result: Record<string, unknown> = { ...base };
   for (const key of Object.keys(overrideRecord)) {
     const overrideValue = overrideRecord[key];
     // a `__proto__` key of parsed JSON would replace the prototype of the result
     if (overrideValue === undefined || key === "__proto__") continue;
-    const baseValue = (base as Record<string, unknown>)[key]; // same record, indexed by key
-    result[key] = isPlainObject(baseValue) && isPlainObject(overrideValue) ? deepMergeLabels(baseValue, overrideValue) : overrideValue;
+    const baseValue = base[key];
+    result[key] = isRecord(baseValue) && isRecord(overrideValue) ? deepMergeLabels(baseValue, overrideValue) : overrideValue;
   }
   return result as T; // the merge keeps the shape of T
 }
