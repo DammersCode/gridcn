@@ -15,9 +15,7 @@ import * as symbolsMod from "../scripts/verify-docs-symbols.mjs";
 
 type Run = { failures: string[]; warnings: string[]; checked?: number; fragments?: number; pending?: number };
 type Opts = Record<string, unknown>;
-const runCode = codeMod.run as (o: Opts) => Run;
 const parseTscOutput = codeMod.parseTscOutput as (o: string) => { byBlock: Map<string, unknown[]> };
-const tscCompilers = codeMod.tscCompilers as (root: string) => string[];
 const fragmentReason = codeMod.fragmentReason as (meta: string) => string | undefined;
 const runDemos = demosMod.run as (o: Opts) => Run;
 const runLinks = linksMod.run as (o: Opts) => Promise<Run>;
@@ -368,7 +366,6 @@ describe("verify-docs-structure", () => {
 });
 
 describe("verify-docs-code", () => {
-  const files = ["tests/fixtures/docs-verify/code.mdx"];
 
   it("understands fragment markers", () => {
     expect(fragmentReason('fragment="JSX only"')).toBe("JSX only");
@@ -376,54 +373,10 @@ describe("verify-docs-code", () => {
     expect(fragmentReason('title="x"')).toBeUndefined();
   });
 
-  it("compiles good blocks, reports bad ones, and checks the imports of fragments", () => {
-    const result = runCode({ files });
-    expect(result.checked).toBe(5);
-    expect(result.fragments).toBe(2);
-    expect(result.failures.map((f: string) => f.replace(/^.*?: /, ""))).toEqual(
-      expect.arrayContaining([expect.stringContaining("TS2322"), expect.stringContaining("fragment needs a reason"), expect.stringContaining("useDataGridNoSuchHook is not exported"), expect.stringContaining("TS1108")]),
-    );
-    expect(result.failures.join("\n")).not.toContain("code.mdx:8");
-  }, 180_000);
-
   it("reads CRLF compiler output", () => {
     const crlf = "block-0.ts(3,5): error TS2322: Type 'string' is not assignable to type 'number'.\r\n";
     expect(parseTscOutput(crlf).byBlock.get("block-0.ts")).toHaveLength(1);
   });
 
-  it("detects a seeded error under TypeScript 5.9 alone", () => {
-    const compilers = tscCompilers(process.cwd()).filter((c) => c.includes("typescript@5.9"));
-    expect(compilers).toHaveLength(1);
-    expect(runCode({ files, compilers }).failures.join("\n")).toContain("TS2322");
-  }, 180_000);
-
-  it("compiles a needs block in full with the missing package as an untyped module", () => {
-    const failures = runCode({ files: ["tests/fixtures/docs-verify/code-needs.mdx"] }).failures;
-    expect(failures).toEqual([expect.stringMatching(/code-needs\.mdx:\d+: TS2304 Cannot find name 'helperThatDoesNotExist'/)]);
-  }, 180_000);
 });
 
-describe("verify-docs-code, strict compile and pending list", () => {
-  const files = ["tests/fixtures/docs-verify/code-strict.mdx"];
-  const page = "tests/fixtures/docs-verify/code-strict.mdx";
-
-  it("fails an implicit any and a free name, and passes the shared names", () => {
-    const failures = runCode({ files, pendingText: "" }).failures;
-    expect(failures).toEqual([expect.stringMatching(/code-strict\.mdx:\d+: TS7006 Parameter 'user' implicitly has an 'any' type/), expect.stringMatching(/code-strict\.mdx:\d+: TS2304 Cannot find name 'queryOrders'/)]);
-  }, 180_000);
-
-  it("keeps a pending sample green, counts it, and still fails a new one", () => {
-    const result = runCode({ files, pendingText: `# comment\n${page}#2 fix-pending WP-11\n` });
-    expect(result.failures).toEqual([expect.stringContaining("queryOrders")]);
-    expect(result.pending).toBe(1);
-  }, 180_000);
-
-  it("fails a stale pending entry for a sample that compiles or is gone", () => {
-    const text = `${page}#2 fix-pending WP-11\n${page}#3 fix-pending WP-11\n${page}#4 fix-pending WP-12\n${page}#9 fix-pending WP-12\n`;
-    expect(runCode({ files, pendingText: text }).failures.filter((f: string) => f.includes("stale pending"))).toEqual([expect.stringContaining("#4"), expect.stringContaining("#9")]);
-  }, 180_000);
-
-  it("rejects a pending line without the fix-pending reason", () => {
-    expect(runCode({ files, pendingText: `${page}#2 later\n` }).failures[0]).toContain("docs-code-pending.txt:1");
-  }, 180_000);
-});

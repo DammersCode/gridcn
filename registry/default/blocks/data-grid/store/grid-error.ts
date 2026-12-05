@@ -47,7 +47,7 @@ type ErrorSink = { getState(): object };
  * code. A throw or a rejection of `onError` goes to `reportError`.
  */
 export function emitGridError(store: ErrorSink | null | undefined, input: GridErrorInput, fallback?: () => void): void {
-  const onError = (store?.getState() as { onError?: ((event: GridErrorEvent) => void) | undefined } | undefined)?.onError;
+  const onError = (store?.getState() as { onError?: ((event: GridErrorEvent) => void) | undefined } | undefined)?.onError; // state is read as the one optional field this path needs
   if (!onError) {
     if (fallback) fallback();
     else if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] ${input.code}: ${input.message}`, input.error);

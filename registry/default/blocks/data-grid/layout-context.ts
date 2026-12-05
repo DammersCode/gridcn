@@ -10,6 +10,7 @@ import { markerWidth } from "./rows/marker-width";
 import type { GridInteractionHandlers } from "./interaction/use-grid-interaction";
 import type { GridDirection } from "./virtualization/direction";
 import type { RenderedRows } from "./rows/use-class-name-revision";
+import { at } from "./lib/typed";
 
 /** Cumulative left edge (px) of each column's track within the full grid template. */
 function trackLefts(widths: number[]): number[] {
@@ -17,7 +18,7 @@ function trackLefts(widths: number[]): number[] {
   let acc = 0;
   for (let i = 0; i < widths.length; i++) {
     lefts.push(acc);
-    acc += widths[i]!; // i < widths.length by loop condition
+    acc += at(widths, i);
   }
   return lefts;
 }
@@ -25,7 +26,7 @@ function trackLefts(widths: number[]): number[] {
 /** Cumulative right edge (px) of each column's track within the full grid template. */
 function trackRights(widths: number[], lefts: number[]): number[] {
   // lefts is trackLefts(widths)'s output: same length as widths by construction
-  return widths.map((w, i) => lefts[i]! + w);
+  return widths.map((w, i) => at(lefts, i) + w);
 }
 
 /**
@@ -65,14 +66,14 @@ function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: numbe
   const pinRights = pinRightOffsets(widths, pins);
   const pinShareRights = pinRightOffsets(shares, pins);
   // shares, lefts, and shareLefts have one entry per column
-  const tracks = widths.map((width, i) => length(width, shares[i]!));
+  const tracks = widths.map((width, i) => length(width, at(shares, i)));
   return {
     template: (markerWidth > 0 ? [`${markerWidth}px`, ...tracks] : tracks).join(" "),
     css: {
-      trackLefts: lefts.map((left, i) => length(left + markerWidth, shareLefts[i]!)),
-      trackRights: lefts.map((left, i) => length(left + markerWidth + widths[i]!, shareLefts[i]! + shares[i]!)),
-      pinLefts: pinLefts.map((left, i) => length(left + markerWidth, pinShareLefts[i]!)),
-      pinRights: pinRights.map((right, i) => length(right, pinShareRights[i]!)),
+      trackLefts: lefts.map((left, i) => length(left + markerWidth, at(shareLefts, i))),
+      trackRights: lefts.map((left, i) => length(left + markerWidth + at(widths, i), at(shareLefts, i) + at(shares, i))),
+      pinLefts: pinLefts.map((left, i) => length(left + markerWidth, at(pinShareLefts, i))),
+      pinRights: pinRights.map((right, i) => length(right, at(pinShareRights, i))),
       // the shares sum to 1
       contentWidth: length(total, 1),
     },

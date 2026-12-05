@@ -23,6 +23,14 @@ export type DataGridTreeFeature = { readonly [treeFeature]: true };
 /** The value of the `detail` prop: `detailRows` from `detail-rows.ts`. Opaque: only the grid reads its members. */
 export type DataGridDetailFeature = { readonly [detailFeature]: true };
 
+/** Seals the members of a feature into the opaque value of its prop. */
+export function sealFeature(feature: TreeFeature): DataGridTreeFeature;
+export function sealFeature(feature: DetailFeature): DataGridDetailFeature;
+export function sealFeature(feature: TreeFeature | DetailFeature): DataGridTreeFeature | DataGridDetailFeature {
+  // the brand is type-only: the prop value is the feature object itself
+  return feature as unknown as DataGridTreeFeature & DataGridDetailFeature;
+}
+
 /** What the grid reads from {@link DataGridTreeFeature}. */
 export type TreeFeature = TreeViewFeature & { Lead: (props: DataGridTreeLeadProps) => ReactNode };
 

@@ -2,6 +2,7 @@ import type { GroupKey, ServerPivotLayout } from "./group-types";
 import type { ServerAggregate } from "./server-spec";
 import { groupKeyText } from "./store/group-state";
 import type { ColumnDef, ColumnGroupDef, SortSpec } from "./types";
+import { at } from "./lib/typed";
 
 /** Most generated columns a pivot grid holds. */
 export const MAX_PIVOT_COLUMNS = 200;
@@ -56,7 +57,7 @@ export function buildPivotColumns<TData>(pivot: ServerPivotLayout, sourceColumns
   const groups = new Map<string, ColumnGroupDef & { children: string[] }>();
   const columns = pivot.columns.slice(0, MAX_PIVOT_COLUMNS).map((descriptor, pivotIndex): PivotColumnDef<TData> => {
     const key = descriptor.path[0] ?? null;
-    const value = pivot.values[descriptor.valueIndex]!;
+    const value = at(pivot.values, descriptor.valueIndex);
     const source = byId.get(value.columnId);
     const keyText = groupKeyText(key);
     const keyLabel = keyText === "" ? labels.empty : keyText;

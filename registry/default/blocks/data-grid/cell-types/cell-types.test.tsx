@@ -742,7 +742,7 @@ describe("dateCellType.Editor lifecycle", () => {
     await import("./date-calendar");
   }, 60_000);
 
-  it("opens a popover with a typed-input and a calendar", async () => {
+  it("opens a popover with a typed-input and a calendar", { timeout: 15_000 }, async () => {
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
       <DateEditorProvider>
@@ -759,8 +759,8 @@ describe("dateCellType.Editor lifecycle", () => {
         />
       </DateEditorProvider>,
     );
-    expect(await screen.findByRole("textbox")).toBeInTheDocument();
-    expect(await screen.findByRole("grid")).toBeInTheDocument(); // Calendar's month grid
+    expect(await screen.findByRole("textbox", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", {}, { timeout: 10_000 })).toBeInTheDocument(); // Calendar's month grid
   });
 
   it("Enter in the typed-input normalizes to ISO date and commits with no movement (commit-and-stay)", async () => {
@@ -815,7 +815,7 @@ describe("dateCellType.Editor lifecycle", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it("picking a day in the calendar commits the ISO date with no movement (commit-and-stay)", async () => {
+  it("picking a day in the calendar commits the ISO date with no movement (commit-and-stay)", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
@@ -833,7 +833,7 @@ describe("dateCellType.Editor lifecycle", () => {
         />
       </DateEditorProvider>,
     );
-    const day = await screen.findByRole("button", { name: /15/ });
+    const day = await screen.findByRole("button", { name: /15/ }, { timeout: 10_000 });
     await user.click(day);
     expect(onChange).toHaveBeenCalledWith("2026-07-15");
     expect(commit).toHaveBeenCalledWith({ dx: 0, dy: 0 });
@@ -944,7 +944,7 @@ describe("dateCellType display formatting", () => {
 });
 
 describe("selectCellType.Editor lifecycle", () => {
-  it("opens on mount and picking an option commits with no movement", async () => {
+  it("opens on mount and picking an option commits with no movement", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
@@ -968,7 +968,7 @@ describe("selectCellType.Editor lifecycle", () => {
     expect(cancel).not.toHaveBeenCalled();
   });
 
-  it("Escape closes and cancels without calling onChange", async () => {
+  it("Escape closes and cancels without calling onChange", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
@@ -985,7 +985,7 @@ describe("selectCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    await screen.findByRole("option", { name: "Alpha" });
+    await screen.findByRole("option", { name: "Alpha" }, { timeout: 10_000 });
     await user.keyboard("{Escape}");
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();

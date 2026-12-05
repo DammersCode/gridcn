@@ -25,6 +25,14 @@ Everything in this repo is written in English: code, comments, docs, plans, rese
 changelog, commit messages, and PR text. Write new content in English; translate content found
 in another language.
 
+## Type Safety
+
+Type safety beats performance: the public API and the code behind it stay fully typed, because typed code is cheaper to maintain.
+
+- No `any` and no implicit or undefined types. An erased generic uses one named alias per family (for example `AnyColumnDef`), with a one-line reason.
+- Avoid `as` and `!`. Use a type guard, an assertion function, `satisfies`, a const generic, or a typed helper first. A cast is the last resort and carries a one-line why.
+- A small performance loss from a typed helper or guard is accepted. Raise a perf-test budget with its measured number in its own commit instead of keeping a cast.
+
 ## Code Comments
 
 Write a comment only when the code cannot say it. The code says *what*; the comment says the *why* the code cannot express.
@@ -220,7 +228,7 @@ All green before committing — a red gate gets fixed, not committed around. Run
 4. `npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project conformance --coverage`
 5. `npx vitest run --project browser --bail=1` (about 2 minutes; `--bail=1` stops a failure cascade early)
 
-Fast check while you work: `npx vitest run <file> --project unit` for a unit file, `npx vitest run <file> --project browser` for a browser file. Run the full gates before you commit.
+Fast check while you work: `npx vitest run <file> --project unit` for a unit file, `npx vitest run <file> --project browser` for a browser file. `pnpm test:changed` runs only the unit tests that depend on your uncommitted changes. `pnpm gates:fast` runs types, lint and the unit project side by side (no coverage, so it is not the commit gate). Run the full gates before you commit.
 
 Browser runs share one port. Take the lock before a `--project browser` or `browser-compiled` run: loop `mkdir R:/repos/danny/.review-browser-lock` until it succeeds, run, then `rmdir` it, also on failure. Use `--maxWorkers=3` under load.
 

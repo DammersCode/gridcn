@@ -2,6 +2,7 @@ import type { CompactSelectionLike } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import type { DataGridStoreState } from "./types";
 import { dataIndexOf, forEachDataIndex } from "./view-rows";
+import { at } from "../lib/typed";
 
 /** Whether cell and column selections leave the checked rows alone. */
 export function keepsCheckedRows(s: Pick<DataGridStoreState, "checkedRowsLifetime">): boolean {
@@ -97,8 +98,8 @@ export function carryCheckedRows(input: {
     const runs = rows.runs();
     let run = 0;
     for (let viewRow = 0; viewRow < prevViewIndex.length; viewRow++) {
-      while (run < runs.length && runs[run]![1] <= viewRow) run++;
-      const wasChecked = run < runs.length && runs[run]![0] <= viewRow;
+      while (run < runs.length && at(runs, run)[1] <= viewRow) run++;
+      const wasChecked = run < runs.length && at(runs, run)[0] <= viewRow;
       const prevDataRow = dataIndexOf(prevViewIndex, viewRow);
       const record = prevDataRow === undefined ? undefined : prevData[prevDataRow];
       if (prevDataRow === undefined || record === undefined) continue;
@@ -139,7 +140,7 @@ export function carryCheckedRows(input: {
       if (windowMode) remember(id);
       continue;
     }
-    const nextViewRow = viewRowOfDataRow[nextDataRow]!;
+    const nextViewRow = viewRowOfDataRow[nextDataRow] ?? -1;
     if (nextViewRow >= 0) found.push(nextViewRow);
     else remember(id);
   }
@@ -150,7 +151,7 @@ export function carryCheckedRows(input: {
       const record = prevData[prevDataRow];
       if (record === undefined) {
         // A checked unloaded row stays checked at its index; a page load fills the same index.
-        const nextViewRow = windowMode && prevDataRow < nextData.length ? viewRowOfDataRow[prevDataRow]! : -1;
+        const nextViewRow = windowMode && prevDataRow < nextData.length ? (viewRowOfDataRow[prevDataRow] ?? -1) : -1;
         if (nextViewRow >= 0) found.push(nextViewRow);
         continue;
       }
@@ -160,7 +161,7 @@ export function carryCheckedRows(input: {
         if (windowMode) remember(id);
         continue;
       }
-      const nextViewRow = viewRowOfDataRow[nextDataRow]!;
+      const nextViewRow = viewRowOfDataRow[nextDataRow] ?? -1;
       if (nextViewRow >= 0) found.push(nextViewRow);
       else remember(id);
     }

@@ -64,7 +64,7 @@ const INTERACTIVE_CONTENT =
 /** Whether an event starts on interactive content inside a cell or header cell, which owns its own gestures. */
 export function fromInteractiveContent(event: { target: EventTarget | null; currentTarget: EventTarget }): boolean {
   const target = event.target instanceof Element ? event.target.closest(INTERACTIVE_CONTENT) : null;
-  return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target);
+  return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target); // currentTarget is the element the handler is bound to
 }
 
 export const EXPAND_TOGGLE_SELECTOR = "[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]";
@@ -89,7 +89,7 @@ function isHostedControl(target: HTMLElement): boolean {
 
 /** A key from an editor (inline, or a portaled popup) belongs to that edit even after its own handler ended it; a focused header trigger or control in a cell keeps only Enter and Space for its click. */
 export function isFromEditorInput(event: ReactKeyboardEvent<HTMLElement>): boolean {
-  const target = event.target as HTMLElement | null;
+  const target = event.target as HTMLElement | null; // the focused element; an SVG one reads isContentEditable as undefined, so false
   return (
     target !== null &&
     target !== event.currentTarget &&

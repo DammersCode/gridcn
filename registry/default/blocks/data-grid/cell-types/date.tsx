@@ -20,6 +20,7 @@ import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { compareIsoDates } from "../sort-filter/builtin-compare";
 import { lazyPart } from "./lazy-part";
+import { at as itemAt, invariant, isDefined } from "../lib/typed";
 
 const IMPLIED_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 // react-day-picker and date-fns load on the first calendar open, not with every grid
@@ -33,7 +34,7 @@ function LazyCalendar(props: ComponentProps<(typeof import("./date-calendar"))["
 
 /** Calendar-validity probe for an ISO-shaped `yyyy-mm-dd`: UTC so no time-zone can shift a day; `setUTCFullYear` (unlike the `Date.UTC` constructor) maps 0-99 to themselves, so `0026-01-01` stays 0026. */
 function isRealIsoDate(iso: string): boolean {
-  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
+  const [year, month, day] = iso.split("-").map(Number) as [number, number, number]; // a validated ISO date splits into exactly three numbers
   const probe = new Date(0);
   probe.setUTCFullYear(year, month - 1, day);
   return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
@@ -69,7 +70,7 @@ function inputNamesDate(input: string, year: number, month: number, day: number)
   if (!take((n) => n === day)) return false;
   const namedMonths = new Set((input.toLowerCase().match(/[a-z]+/g) ?? []).map((word) => word.slice(0, 3)).filter((prefix) => MONTH_NAME_PREFIXES.includes(prefix)));
   if (namedMonths.size > 1) return false;
-  return take((n) => n === month) || namedMonths.has(MONTH_NAME_PREFIXES[month - 1]!);
+  return take((n) => n === month) || namedMonths.has(itemAt(MONTH_NAME_PREFIXES, month - 1));
 }
 
 type DatePart = "year" | "month" | "day";
@@ -126,21 +127,21 @@ function isoFromParts(year: number | null, month: number, day: number): string |
 function readLocaleDate(written: string, locale: string): string | null | undefined {
   const numeric = NUMERIC_DATE_RE.exec(written);
   if (numeric) {
-    const [first, second, third] = [numeric[1]!, numeric[2]!, numeric[3]!];
+    const [first, second, third] = [itemAt(numeric, 1), itemAt(numeric, 2), itemAt(numeric, 3)];
     const order = datePartOrder(locale);
     if (first.length === 4) return isoFromParts(Number(first), Number(second), Number(third));
     if (order[0] === "year") return null;
-    const values = Object.fromEntries(order.map((part, index) => [part, [first, second, third][index]!])) as Record<DatePart, string>;
+    const values = Object.fromEntries(order.map((part, index) => [part, itemAt([first, second, third], index)])) as Record<DatePart, string>; // order lists each date part once, so every key is filled
     return isoFromParts(expandYear(values.year), Number(values.month), Number(values.day));
   }
   const words = written.toLowerCase().match(/\p{L}+/gu) ?? [];
   const table = monthNames(locale);
-  const named = words.map((word) => table.get(word)).filter((month): month is number => month !== undefined);
+  const named = words.map((word) => table.get(word)).filter(isDefined);
   const numbers = written.match(/\d+/g) ?? [];
   if (named.length !== 1 || numbers.length !== 2) return undefined;
   const yearText = numbers.find((number) => number.length === 4);
   const dayText = numbers.find((number) => number.length <= 2);
-  return yearText && dayText ? isoFromParts(Number(yearText), named[0]!, Number(dayText)) : undefined;
+  return yearText && dayText ? isoFromParts(Number(yearText), itemAt(named, 0), Number(dayText)) : undefined;
 }
 
 // anchored time grammar: hh:mm[:ss[.f]] [AM|PM] [Z | [GMT|UTC]+hh[:]mm] [(zone name)]; the lookbehind keeps whitespace runs linear
@@ -242,7 +243,8 @@ function DateEditor({
   rejectionCount,
   initialText,
 }: CellEditorProps<unknown, string | null, GridCellTypes["date"]["options"]>) {
-  const store = use(DataGridStoreContext)!;
+  const store = use(DataGridStoreContext);
+  invariant(store, "The date editor renders inside a data grid.");
   const labels = useStore(store, (state) => state.labels);
   const gridLocale = useStore(store, (state) => state.locale);
   const rejectDraft = useRejectDraft();

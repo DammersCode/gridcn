@@ -112,7 +112,7 @@ export { pageOfFullRow, pageUnitsOf } from "./store/view-paging";
 export { viewShapeOf } from "./store/view-shape";
 export { measureColumnAutosizeWidth } from "./columns/measure-column-text";
 export { groupPathOf, type ColumnGroupModel } from "./columns/column-groups";
-export { createWarnOnce, isDev } from "./is-dev";
+export { createWarnOnce, isDev, warnDevOnce } from "./is-dev";
 export { isThenable } from "./store/async-gate";
 export { keepsCheckedRows } from "./store/hidden-checked-rows";
 export { isComposingKey } from "./interaction/is-composing-key";

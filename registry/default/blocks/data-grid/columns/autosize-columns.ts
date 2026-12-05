@@ -120,15 +120,17 @@ export function computeAutosizeWidths(
   if (options?.columnIds) {
     const byId = new Map(columns.map((column) => [column.id, column] as const));
     targets = [];
+    const unknownIds: string[] = [];
     for (const id of options.columnIds) {
       const column = byId.get(id);
       if (!column) {
-        if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] autosizeColumns: unknown column id "${id}"`);
+        unknownIds.push(id);
         continue;
       }
       if (hiddenColumns.includes(id) || !enableColumnResize || column.resizable === false) continue;
       targets.push(column);
     }
+    if (unknownIds.length > 0 && process.env.NODE_ENV !== "production") console.warn(`[data-grid] autosizeColumns: unknown column ids "${unknownIds.join('", "')}"`);
   } else {
     targets = visibleColumns.filter((column) => enableColumnResize && column.resizable !== false);
   }
@@ -145,7 +147,6 @@ export function computeAutosizeWidths(
   }
 
   const sortedColumnIds = new Set(sortState.map((spec) => spec.columnId));
-  const textFallback = cellTypes["text"]!;
   const pivotState = state.pivot ? { viewIndex, groupLayout: groupLayoutOfView(viewIndex), cellTypes, locale: state.locale ?? "en-US", pivot: state.pivot, groupBy: state.groupBy } : null;
   // Under pivot the label of a pivot row at any depth sits in the `groupBy` column, the one visible column that is not generated.
   const keyColumnId = pivotState ? visibleColumns.find((column) => !isPivotColumn(column))?.id : undefined;
@@ -162,7 +163,8 @@ export function computeAutosizeWidths(
   const result: [string, number][] = [];
   let chipMetrics: ChipMetrics | undefined;
   for (const column of targets) {
-    const cellType = cellTypes[column.type ?? "text"] ?? textFallback;
+    const cellType = cellTypes[column.type ?? "text"] ?? cellTypes["text"];
+    if (!cellType) continue;
     const cellTexts = new Set<string>();
     const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, (chipMetrics ??= fonts.chip())) : null;
     let chipWidth = 0;

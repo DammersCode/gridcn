@@ -1,15 +1,27 @@
 import type { DataChange } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import { invertChange } from "./history";
+import { fieldOf } from "../lib/typed";
 
 /** What {@link buildRollback} reads from the store. */
 export type RollbackSource<TData> = { data: readonly unknown[]; getRowId: (row: TData, index: number) => string; columns: readonly { id: string }[] };
+
+function rowsById<TData>(s: RollbackSource<TData>): Map<string, TData> {
+  const rowById = new Map<string, TData>();
+  // the store holds rows as unknown; getRowId and the change share the caller's row type
+  (s.data as readonly TData[]).forEach((row, i) => {
+    if (row === undefined) return;
+    const id = s.getRowId(row, i);
+    if (!rowById.has(id)) rowById.set(id, row);
+  });
+  return rowById;
+}
 
 function shallowEqualRows(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => Object.is((a as never)[k], (b as never)[k]));
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.is(fieldOf(a, k), fieldOf(b, k)));
 }
 
 /**
@@ -18,12 +30,7 @@ function shallowEqualRows(a: unknown, b: unknown): boolean {
  * The result names `change` in `reverts`.
  */
 export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSource<TData>): DataChange<TData> {
-  const rowById = new Map<string, TData>();
-  (s.data as readonly TData[]).forEach((row, i) => {
-    if (row === undefined) return;
-    const id = s.getRowId(row, i);
-    if (!rowById.has(id)) rowById.set(id, row);
-  });
+  const rowById = rowsById(s);
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
   const working = new Map<string, TData>();
   const ops: DataChange<TData>["ops"] = [];
@@ -59,8 +66,8 @@ export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSourc
     for (const cell of [...op.cells].reverse()) {
       const column = columnsById.get(cell.columnId);
       // shortcut: reference check, not `isEqual`; a `data` rebuilt between the write and the rollback skips this cell's revert; compare with the cell type's `isEqual` when a rebuilt `data` must revert.
-      if (!column || !Object.is(getCellValue(row, column as never), cell.value)) continue;
-      row = setCellValue<TData, never>(row, column as never, cell.prev as never);
+      if (!column || !Object.is(getCellValue(row, column as never), cell.value)) continue; // the rollback path erases the column's row and value types
+      row = setCellValue<TData, never>(row, column as never, cell.prev as never); // same erased column and value types
       cells.push({ columnId: cell.columnId, value: cell.prev, prev: cell.value });
     }
     if (cells.length > 0) {
@@ -78,12 +85,7 @@ export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSourc
  */
 export function rebaseOntoCurrent<TData>(change: DataChange<TData>, s: RollbackSource<TData>): DataChange<TData> {
   if (!change.ops.some((op) => op.type === "update" && op.cells)) return change;
-  const rowById = new Map<string, TData>();
-  (s.data as readonly TData[]).forEach((row, i) => {
-    if (row === undefined) return;
-    const id = s.getRowId(row, i);
-    if (!rowById.has(id)) rowById.set(id, row);
-  });
+  const rowById = rowsById(s);
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
   const working = new Map<string, TData>();
   const ops: DataChange<TData>["ops"] = [];
@@ -103,8 +105,8 @@ export function rebaseOntoCurrent<TData>(change: DataChange<TData>, s: RollbackS
     for (const cell of op.cells) {
       const column = columnsById.get(cell.columnId);
       if (!column) continue;
-      cells.push({ columnId: cell.columnId, value: cell.value, prev: getCellValue(row, column as never) });
-      row = setCellValue<TData, never>(row, column as never, cell.value as never);
+      cells.push({ columnId: cell.columnId, value: cell.value, prev: getCellValue(row, column as never) }); // same erased column type
+      row = setCellValue<TData, never>(row, column as never, cell.value as never); // same erased column and value types
     }
     if (cells.length === 0) continue;
     working.set(op.rowId, row);

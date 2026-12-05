@@ -1,7 +1,7 @@
 import type { GridAction, Keymap } from "../types";
 import type { DataGridPlugin, GridCommand } from "../types";
 import type { PluginCellMenuCtx, PluginMenuItem } from "../plugin-menu-types";
-import { BUILTIN_ACTIONS, DEFAULT_KEYMAP } from "../keyboard";
+import { DEFAULT_KEYMAP } from "../keyboard";
 import { bindingSignature } from "../keyboard/match-keymap";
 import { reportCallbackErrorOnce } from "./write-ack";
 import type {
@@ -11,6 +11,8 @@ import type {
   ResolvedPlugins,
   PluginDataChangeObserver,
 } from "./types";
+import { at } from "../lib/typed";
+import { isBuiltInAction } from "../keyboard/default-keymap";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -37,8 +39,8 @@ export function pluginsListEqual(a: readonly DataGridPlugin[] | undefined, b: re
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    const pa = a[i]!;
-    const pb = b[i]!;
+    const pa = at(a, i);
+    const pb = at(b, i);
     if (pa.name !== pb.name || pa.Overlay !== pb.Overlay || pa.rowBands !== pb.rowBands || pa.onDataChange !== pb.onDataChange) {
       return false;
     }
@@ -130,7 +132,7 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   const mounts: ResolvedPluginMount[] = [];
   const observers: PluginDataChangeObserver[] = [];
   const cellMenuItems: ResolvedPlugins["cellMenuItems"][number][] = [];
-  const bands = { top: [] as ResolvedBandSegment[], bottom: [] as ResolvedBandSegment[] };
+  const bands = { top: [] as ResolvedBandSegment[], bottom: [] as ResolvedBandSegment[] }; // empty-array literals need their element type
   for (const plugin of unique) {
     if (plugin.Overlay) overlays.push({ name: plugin.name, Overlay: plugin.Overlay });
     if (plugin.Mount) mounts.push({ name: plugin.name, Mount: plugin.Mount });
@@ -174,7 +176,7 @@ export function mergePluginCommands(
   for (const plugin of plugins) {
     if (!plugin.commands) continue;
     for (const [name, command] of Object.entries(plugin.commands)) {
-      if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
+      if (isBuiltInAction(name)) {
         if (process.env.NODE_ENV !== "production") warn(
           `cmd-builtin:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s command "${name}" names a built-in action and is dropped — plugins cannot replace core behavior`,
@@ -227,7 +229,7 @@ export function mergePluginKeymaps(
   for (const plugin of plugins) {
     const entries = { ...commandKeys(plugin.commands), ...plugin.keymap };
     for (const [name, bindings] of Object.entries(entries)) {
-      if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
+      if (isBuiltInAction(name)) {
         if (process.env.NODE_ENV !== "production") warn(
           `keymap-unpluggable:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s keymap binds "${name}", which is a built-in action; the entry is dropped — a plugin keymap binds the plugin's own commands`,
@@ -256,7 +258,7 @@ export function mergePluginKeymaps(
           `plugin "${plugin.name}"'s binding for "${name}" repeats a key that another action, the default keymap, or the consumer's keymap already binds; the colliding binding is dropped`,
         );
       }
-      if (kept.length > 0 || given.length === 0) merged[name as GridAction] = kept;
+      if (kept.length > 0 || given.length === 0) merged[name as GridAction] = kept; // name comes from the keymap keys, which are GridActions
       if (takesSearchKey && merged.focusSearch) {
         const keptSignatures = new Set(kept.map((binding) => bindingSignature(binding)));
         const searchKeys = merged.focusSearch.filter((binding) => !keptSignatures.has(bindingSignature(binding)));

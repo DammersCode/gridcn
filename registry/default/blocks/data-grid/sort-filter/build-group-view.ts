@@ -3,6 +3,7 @@ import type { AggregateReducer, GroupKey, GroupLayout, GroupNode, GroupPathSegme
 import { groupIdOf, groupKeyOf, groupKeyText, type OpenTest } from "../store/group-state";
 import type { CellAccessor } from "./build-view-index";
 import { sortCollator } from "./sort-collator";
+import { at } from "../lib/typed";
 
 export type GroupAggregateSpec = { columnId: string; reducer: AggregateReducer<unknown> };
 
@@ -56,7 +57,7 @@ function denseSource(accessor: CellAccessor, rows: readonly number[]): Source {
 }
 
 function aggregatesOf(rows: readonly number[], input: Pick<GroupBuildInput, "aggregates" | "rowAt" | "onReducerError">, source: Source): Record<string, unknown> {
-  const out = Object.create(null) as Record<string, unknown>;
+  const out = Object.create(null) as Record<string, unknown>; // Object.create(null) is typed any; the record has no prototype keys
   for (const { columnId, reducer } of input.aggregates ?? []) {
     try {
       out[columnId] = aggregateRows(reducer, rows, source(columnId), input.rowAt);
@@ -75,7 +76,7 @@ function orderedGroups(groups: Map<string, { key: GroupKey; rows: number[] }>, c
   const compare = input.accessor.compare?.(columnId);
   const collator = sortCollator();
   rest.sort(([textA, a], [textB, b]) => {
-    const raw = compare ? compare(a.rows[0]!, b.rows[0]!) : collator.compare(textA, textB);
+    const raw = compare ? compare(at(a.rows, 0), at(b.rows, 0)) : collator.compare(textA, textB);
     const result = Number.isFinite(raw) ? raw : 0;
     if (result !== 0) return direction * result;
     return textA < textB ? -1 : textA > textB ? 1 : 0;
@@ -85,7 +86,7 @@ function orderedGroups(groups: Map<string, { key: GroupKey; rows: number[] }>, c
 }
 
 function bucketLevel(rows: readonly number[], level: number, path: readonly GroupPathSegment[], input: GroupBuildInput, source: Source): GroupBucket[] {
-  const columnId = input.groupBy[level]!;
+  const columnId = at(input.groupBy, level);
   const value = source(columnId);
   const groups = new Map<string, { key: GroupKey; rows: number[] }>();
   for (const row of rows) {
@@ -104,7 +105,7 @@ function bucketLevel(rows: readonly number[], level: number, path: readonly Grou
       depth: level,
       columnId,
       key,
-      label: key === null ? "" : (input.labelOf?.(columnId, key, members[0]!) ?? groupKeyText(key)),
+      label: key === null ? "" : (input.labelOf?.(columnId, key, at(members, 0)) ?? groupKeyText(key)),
       count: members.length,
       childCount: children ? children.length : members.length,
       aggregates: aggregatesOf(members, input, source),

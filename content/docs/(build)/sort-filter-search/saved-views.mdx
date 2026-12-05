@@ -35,7 +35,7 @@ const columns = defineColumns<Order>()([
 
 function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
-    <DataGridProvider data={rows} columns={columns}>
+    <DataGridProvider defaultData={rows} columns={columns}>
       <DataGridToolbar>
         <DataGridViews storage="orders-views" />
       </DataGridToolbar>

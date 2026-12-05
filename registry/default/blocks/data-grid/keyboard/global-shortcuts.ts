@@ -45,16 +45,17 @@ const DEFAULT_GLOBAL_ACTIONS: readonly string[] = ["undo", "redo"];
 /** A stable content key of a config: every defined flag with its value, so `undo={false}` and `undo={true}` differ. */
 export function globalShortcutsConfigKey(config?: GlobalShortcutsConfig): string {
   if (!config) return "";
-  const flags = config as Record<string, boolean | undefined>;
+  const flags: Record<string, boolean | undefined> = config;
   return Object.keys(flags).filter((name) => flags[name] !== undefined).sort().map((name) => `${name}=${flags[name]}`).join("|");
 }
 
 /** The enabled actions of a config: the default set minus every `false` flag, plus every `true` flag. */
 export function enabledGlobalActions(config?: GlobalShortcutsConfig): readonly GlobalShortcutAction[] {
-  const flags = (config ?? {}) as Partial<Record<GlobalShortcutAction, boolean>>;
-  const kept = DEFAULT_GLOBAL_ACTIONS.filter((action) => flags[action as GlobalShortcutAction] !== false) as GlobalShortcutAction[];
-  const added = (Object.keys(flags) as GlobalShortcutAction[]).filter((action) => flags[action] === true && !kept.includes(action));
-  return [...kept, ...added];
+  const flags: Partial<Record<string, boolean>> = config ?? {};
+  const kept = DEFAULT_GLOBAL_ACTIONS.filter((action) => flags[action] !== false);
+  const added = Object.keys(flags).filter((action) => flags[action] === true && !kept.includes(action));
+  // undo and redo name actions only once the history add-on augments GridActions
+  return [...kept, ...added] as GlobalShortcutAction[];
 }
 
 /** Minimal event shape for {@link resolveGlobalShortcut} — the matcher's `KeymapEvent` plus `isComposing`, `keyCode`, and `defaultPrevented`. */

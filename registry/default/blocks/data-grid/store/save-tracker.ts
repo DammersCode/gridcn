@@ -7,6 +7,7 @@ import { emitGridError } from "./grid-error";
 import { callIsolated, EMPTY_SAVE_STATUS, MAX_CONFLICT_ROUNDS, readRejections, refusedOps, reportCallbackError, reportCallbackErrorOnce, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -111,7 +112,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
       if (index === undefined) continue;
       let target: unknown = s.data[index];
       if (answer !== "mine") {
-        const merged = (answer as { row: unknown }).row;
+        const merged = (answer as { row: unknown }).row; // an onSave answer is consumer-shaped; its row field is read here
         let mergedId: string | undefined;
         try {
           mergedId = merged === undefined || merged === null ? undefined : s.getRowId(merged, index);
@@ -177,7 +178,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
   };
   const normalizeResolution = (answer: unknown): SaveResolution<unknown> => {
     if (answer === "mine") return "mine";
-    if (typeof answer === "object" && answer !== null && (answer as { row?: unknown }).row != null) return answer as { row: unknown };
+    if (typeof answer === "object" && answer !== null && (answer as { row?: unknown }).row != null) return answer as { row: unknown }; // the row field is checked non-null in the same expression
     return "theirs";
   };
   ctx.trackWrite = (change, result, controller) => {
@@ -215,7 +216,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         publishSaveStatus();
         return;
       }
-      const originOf = new Map(ids.map((id, i) => [id, rowIds[i]!] as const));
+      const originOf = new Map(ids.map((id, i) => [id, at(rowIds, i)] as const));
       const view = () => {
         const retarget = write.alias.size > 0;
         const rejected = retarget ? rejectedAtSettle.map((entry) => ({ ...entry, rowId: liveId(entry.rowId) })) : rejectedAtSettle;
@@ -318,7 +319,8 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
         for (const rowId of refusedRows) if (!pendingByRow.has(rowId)) dropChains(rowId);
         for (const { rowId } of rejected) {
           if (latestWriteOfRow.get(rowId) !== seq) continue;
-          if (failedRows.size >= MAX_FAILED_ROWS) failedRows.delete(failedRows.values().next().value!);
+          const oldest = failedRows.values().next();
+          if (failedRows.size >= MAX_FAILED_ROWS && !oldest.done) failedRows.delete(oldest.value);
           failedRows.add(rowId);
         }
         const liveIds = new Set(rowIds.map(liveId));
@@ -388,7 +390,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
 
   return {
     renameRow(oldId, newId) {
-      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts, conflictRounds] as Map<string, unknown>[]) {
+      for (const map of [pendingByRow, latestWriteOfRow, resolvingRows, conflictAborts, conflictRounds] as Map<string, unknown>[]) { // the maps hold different value types; a value only moves to the new key
         if (!map.has(oldId)) continue;
         map.set(newId, map.get(oldId));
         map.delete(oldId);

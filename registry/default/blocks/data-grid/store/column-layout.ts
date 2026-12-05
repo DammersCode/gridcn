@@ -4,6 +4,7 @@ import { repairGroupOrder, type ColumnGroupModel } from "../columns/column-group
 import { readColumnPin } from "../columns/column-pin";
 import type { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef } from "./types";
+import { isRecord } from "../lib/typed";
 
 type WarnOnce = ReturnType<typeof createWarnOnce>;
 
@@ -136,7 +137,6 @@ export function normalizeColumnLayout(
   groups?: ColumnGroupModel | null,
   warnOnce?: WarnOnce,
 ): { columns: readonly AnyColumnDef[]; columnWidths: Record<string, number>; columnOrder: string[] | null; hiddenColumns: string[] } {
-  const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
   const stringList = (value: unknown): string[] | null => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : null);
   const pins = isRecord(parts.pins) ? parts.pins : null;
   const nextColumns = pins
@@ -173,11 +173,10 @@ export const isColumnLayoutObject = (layout: unknown): layout is Partial<ColumnL
 
 /** A stored layout with every wrong-shaped part set to `undefined`, so the caller's `??` fallbacks keep the current state. */
 export function sanitizeColumnLayout(layout: Partial<ColumnLayout>): { [K in keyof ColumnLayout]?: ColumnLayout[K] | undefined } {
-  const record = (value: unknown) => (typeof value === "object" && value !== null && !Array.isArray(value) ? value : undefined);
   return {
-    widths: record(layout.widths) as ColumnLayout["widths"] | undefined,
+    widths: isRecord(layout.widths) ? layout.widths : undefined,
     order: layout.order === null || Array.isArray(layout.order) ? layout.order : undefined,
-    pins: record(layout.pins) as ColumnLayout["pins"] | undefined,
+    pins: isRecord(layout.pins) ? layout.pins : undefined,
     hidden: Array.isArray(layout.hidden) ? layout.hidden : undefined,
   };
 }

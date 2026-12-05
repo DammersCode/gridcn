@@ -22,6 +22,7 @@ A term row links to the page that explains it.
 | all matching | The whole result as the target of a bulk action. `selectAllMatching()` turns it on and the status bar offers it. | [Select server rows](/docs/rows-live-data/select-server-rows) |
 | anchor | The cell where a selection started. | [Selection model](/docs/concepts/selection-model) |
 | anonymous comment | A comment with no `author`. It comes from a write with no `currentUser`. Anyone can edit and delete it by default. | [Add comments to cells](/docs/rows-pages-menus/add-comments#client-only) |
+| auto row | A row for which `getRowHeight` returns `"auto"`. It takes `rowHeight` until it renders, then the grid measures its cells and keeps that height, at least `rowHeight`. With `"auto"` detail rows, these are the only rows the grid measures. | [Variable row heights](/docs/theme-style-language/variable-row-heights#auto) |
 | band | A fixed strip of rows above or below the body, such as pinned rows. A group row never enters a band. | [Pinned rows](/docs/rows-pages-menus/pinned-rows) |
 | blank operand | The empty value (`""`, `["", ""]`, `[]`) of a filter row that the user has not filled in. The query layer gives it the meaning the grid gives it. | [Query layer reference](/docs/contracts/query-layer-reference#operators) |
 | block | The fixed-size slice of rows that scroll mode requests. | [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling) |
@@ -209,6 +210,8 @@ A word in this table names a term from the first table.
 | `row window` | virtualization | [Virtualization](/docs/performance/virtualization) |
 | `visible window` | rendered rows | [Column and viewport events](/docs/events-state/column-viewport-events#onrenderedrowschange) |
 | `row metrics` | row geometry | [Virtualization](/docs/performance/virtualization) |
+| `measured row` | auto row | [Variable row heights](/docs/theme-style-language/variable-row-heights#auto) |
+| `dynamic row` | auto row | [Variable row heights](/docs/theme-style-language/variable-row-heights#auto) |
 | `expansion row` | detail row | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `addon` | add-on | [Add-ons A to Z](/docs/fit-features/add-ons-a-z) |
 | `fixed release` | pinned release | [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn) |
@@ -579,6 +582,7 @@ A search word in this table opens the page that answers it.
 | `grid shows nothing` | [Fix install problems](/docs/terms-help/fix-install-problems) |
 | `group answer` | [Group server rows](/docs/data-modes/group-server-rows) |
 | `group by` | [Row grouping](/docs/rows-pages-menus/row-grouping) |
+| `group id helpers` | [SDK helpers](/docs/types-hooks/sdk-helpers) |
 | `group rows` | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | `grouped server rows` | [Group server rows](/docs/data-modes/group-server-rows) |
 | `grouping` | [Row grouping](/docs/rows-pages-menus/row-grouping) |
@@ -672,6 +676,7 @@ A search word in this table opens the page that answers it.
 | `max rows` | [Row limits](/docs/performance/row-limits) |
 | `memory limit` | [Tune row retention](/docs/scroll-mode/tune-row-retention) |
 | `menu ids` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
+| `mergeLabelLayers` | [SDK helpers](/docs/types-hooks/sdk-helpers) |
 | `migrate to 2.0` | [Migrate to 2.0](/docs/support-upgrades/migrate-2-0) |
 | `migrate to server rows` | [Move from client rows to server rows](/docs/data-modes/move-to-server-rows) |
 | `migration` | [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn) |
@@ -768,6 +773,7 @@ A search word in this table opens the page that answers it.
 | `pivot cell` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
 | `pivot column` | [Pivot](/docs/rows-pages-menus/pivot) |
 | `pivot table` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
+| `pivot view type` | [SDK helpers](/docs/types-hooks/sdk-helpers) |
 | `pivotCells` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
 | `pivotColumns` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
 | `pivotOmitted` | [Pivot server rows](/docs/data-modes/pivot-server-rows) |
@@ -885,6 +891,7 @@ A search word in this table opens the page that answers it.
 | `rows per page` | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `rtl` | [Labels and i18n](/docs/theme-style-language/labels-i18n) |
 | `rtl grid` | [Right-to-left example](/docs/style-examples/right-left-example) |
+| `safeFromText` | [SDK helpers](/docs/types-hooks/sdk-helpers) |
 | `save changes` | [Save edits](/docs/save-server/save-edits) |
 | `save column layout` | [Column and viewport events](/docs/events-state/column-viewport-events) |
 | `save column widths` | [Save a column layout](/docs/columns/column-layout) |
@@ -899,6 +906,7 @@ A search word in this table opens the page that answers it.
 | `scroll height limit` | [Scroll scaling](/docs/performance/scroll-scaling) |
 | `scroll to cell` | [Store hooks](/docs/types-hooks/store-hooks) |
 | `scroll to row` | [Store hooks](/docs/types-hooks/store-hooks) |
+| `sdk exports` | [SDK helpers](/docs/types-hooks/sdk-helpers) |
 | `search all columns` | [Quick search](/docs/sort-filter-search/quick-search) |
 | `search and replace` | [Find and replace](/docs/sort-filter-search/find-replace) |
 | `search box` | [Quick search](/docs/sort-filter-search/quick-search) |

@@ -153,7 +153,7 @@ export type SharedKeymapBinding = {
  */
 export function sharedKeymapBindings(keymap: Keymap, isMac: boolean = isMacPlatform()): SharedKeymapBinding[] {
   const bySignature = new Map<string, { binding: string; actions: GridAction[]; consumerInvolved: boolean }>();
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) {
+  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // Object.entries loses the key union of the keymap record
     if (!bindings) continue;
     for (const binding of bindings) {
       const signature = bindingSignature(binding, !isMac);

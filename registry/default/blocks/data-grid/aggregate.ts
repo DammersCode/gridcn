@@ -17,7 +17,7 @@ function readNumber(reducer: string, value: unknown): number | undefined {
 
 /** Reduces the `value` of each of `rows` like {@link aggregateValues}, without building an array for a named reducer. */
 export function aggregateRows<TData = unknown>(reducer: AggregateReducer<TData>, rows: readonly number[], value: (row: number) => unknown, rowAt?: (row: number) => unknown): unknown {
-  if (typeof reducer === "function") return reducer(rows.map((row) => value(row)), rows.map((row) => rowAt?.(row) as TData));
+  if (typeof reducer === "function") return reducer(rows.map((row) => value(row)), rows.map((row) => rowAt?.(row) as TData)); // the store's rows are erased; without rowAt the entries are undefined, which TData does not show
   let counted = 0;
   let total = 0;
   let min = Infinity;

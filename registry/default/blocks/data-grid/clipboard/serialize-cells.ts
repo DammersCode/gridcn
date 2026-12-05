@@ -1,3 +1,5 @@
+import { at } from "../lib/typed";
+
 const NEEDS_QUOTING = /[\t\n\r"]/;
 
 /** Escapes a single TSV field per Excel quoting rules (quote wrap + doubled internal quotes). */
@@ -15,7 +17,7 @@ const PLAIN_NUMBER_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 // text that already starts with quotes before a formula gets one more, so the import strips exactly one
 function needsFormulaGuard(value: string): boolean {
   const text = value.replace(/^'+/, "");
-  return text !== "" && FORMULA_LEAD_CHARS.has(text[0]!) && !PLAIN_NUMBER_RE.test(text);
+  return text !== "" && FORMULA_LEAD_CHARS.has(at(text, 0)) && !PLAIN_NUMBER_RE.test(text);
 }
 
 /**

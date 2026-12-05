@@ -9,6 +9,7 @@ import { aggregateSpecs, reducerErrorReporter, warnerOf } from "./group-view";
 import { parentIdOf, treeFeatureOf, treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState, UpdateCellsReorder } from "./types";
 import { registerGroupLayout } from "./view-rows";
+import { invariant, at as itemAt } from "../lib/typed";
 
 /**
  * The sorts that decide where a row sits: the sorts the grid applies, then the group columns. A write to one of them leaves the view stale.
@@ -32,7 +33,7 @@ export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknow
   if (layout.pivot) {
     if (!layout.pivot.values.some((value) => writtenIds.has(value.columnId))) return {};
     const touched = touchedRows ?? rowsOf(s, nextData, written);
-    const replaced = refreshPivotCells(layout.tree as GroupTree, layout.pivot, touched, textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite));
+    const replaced = refreshPivotCells(layout.tree as GroupTree, layout.pivot, touched, textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite)); // same row-erased tree
     if (replaced.size === 0) return {};
     const next = { ...layout, rows: layout.rows.map((node) => replaced.get(node.id) ?? node) };
     registerGroupLayout(s.viewIndex, next);
@@ -41,6 +42,7 @@ export function refreshedGroups(s: DataGridStoreState, nextData: readonly unknow
   }
   if (!aggregateSpecs(s.columns).some((spec) => writtenIds.has(spec.columnId))) return {};
   const accessor = textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite);
+  // same row-erased tree
   const replaced = refreshGroupAggregates(layout.tree as GroupTree, touchedRows, { accessor, aggregates: aggregateSpecs(s.columns), rowAt: (row) => nextData[row], onReducerError: reducerErrorReporter(warnerOf(s.dataWrite)) });
   const next = { ...layout, rows: layout.rows.map((node) => replaced.get(node.id) ?? node) };
   registerGroupLayout(s.viewIndex, next);
@@ -68,7 +70,7 @@ function rowsOf(s: DataGridStoreState, nextData: readonly unknown[], written: re
 export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly unknown[], filters: readonly FilterNode[]): GroupLayout | null {
   const layout = s.groupLayout;
   const pivot = layout?.pivot;
-  const tree = layout?.tree as GroupTree | undefined;
+  const tree = layout?.tree as GroupTree | undefined; // same row-erased tree
   // A pending rebuild can move rows that the buckets still hold.
   if (!layout || !pivot || !tree || nextData.length <= s.data.length || s.viewStale || (s.dataWrite.deferredRows?.size ?? 0) > 0) return null;
   for (let row = 0; row < s.data.length; row++) if (nextData[row] !== s.data[row]) return null;
@@ -76,7 +78,7 @@ export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly un
   const keep = filters.length === 0 ? null : makeFilterPredicate(accessor, filters);
   const valueCount = pivot.values.length;
   const held = new Set<string>();
-  for (let at = 0; at < pivot.columns.length; at += valueCount) held.add(groupKeyText(pivot.columns[at]!.path[0] ?? null));
+  for (let at = 0; at < pivot.columns.length; at += valueCount) held.add(groupKeyText(itemAt(pivot.columns, at).path[0] ?? null));
   const keyText = (row: number, columnId: string): string => {
     const key = groupKeyOf(accessor.getValue ? accessor.getValue(row, columnId) : accessor.getText(row, columnId));
     return typeof key === "string" ? key : groupKeyText(key);
@@ -100,7 +102,8 @@ export function appendedPivotLayout(s: DataGridStoreState, nextData: readonly un
   if (placed.length === 0) return layout;
   const owners = ownersOf(tree);
   for (const { bucket, row } of placed) {
-    bucket.leaves!.push(row);
+    invariant(bucket.leaves, "A placed row's bucket holds leaves.");
+    bucket.leaves.push(row);
     owners.set(row, bucket);
     for (let at: GroupBucket | null = bucket; at; at = at.parent) at.node = { ...at.node, count: at.node.count + 1 };
   }

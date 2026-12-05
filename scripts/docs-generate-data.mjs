@@ -204,6 +204,7 @@ export const TERM_PAGES = {
   "expanded state": "/docs/rows-pages-menus/row-grouping",
   "tree row": "/docs/rows-pages-menus/tree-data",
   "row geometry": "/docs/performance/virtualization",
+  "auto row": "/docs/theme-style-language/variable-row-heights#auto",
   "detail row": "/docs/rows-pages-menus/master-detail",
   "group path": "/docs/contracts/server-rows-contract#parse-group-path",
   "checked row": "/docs/selection-shortcuts/checked-rows",

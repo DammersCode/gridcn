@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
-import type { ColumnDef, Method } from "./types";
-import type { AnyColumnDef } from "./store/types";
+import type { Method } from "./types";
+import type { AnyColumnDef, ColumnDefOf } from "./store/types";
 import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, FilterSpec, FilterValue } from "./filter-spec";
 
 /**
@@ -23,9 +23,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
   columnId: string;
   /** The column's `options`, typed through `TOptions` (your declared options type) when the cell type is parameterized with it. */
   options?: TOptions | undefined;
-  // `column`'s own validate erases independently (3rd param `any`) — same reasoning as
-  // CellRenderProps.column in types.ts.
-  column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  column: ColumnDefOf<TData, TValue>;
   /** Stash the current draft. Takes effect on the next `commit` — it never writes the store by itself. */
   onChange: (value: TValue) => void;
   /** Validate and apply the last stashed value, close the editor, and move the active cell by the given delta (Enter = {0,1}, blur/click-away = {0,0}). With nothing stashed, it only closes and moves. */

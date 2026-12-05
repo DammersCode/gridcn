@@ -11,6 +11,7 @@ import { resolveColumnValidate } from "../cell-types/capabilities";
 import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type ParsedCellText } from "../cell-types/safe-from-text";
 import { dataIndexAt } from "../store/view-rows";
 import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
+import { at } from "../lib/typed";
 
 /**
  * Repeats the pasted block down and across the target selection when the selection is a whole multiple
@@ -23,9 +24,9 @@ export function tileToSelection(cells: string[][], height: number, width: number
   const tiledWidth = whole ? width : blockWidth;
   const tiledHeight = whole || cells.length === 1 ? Math.max(height, cells.length) : cells.length;
   if (tiledWidth === blockWidth && tiledHeight === cells.length) return cells;
-  const rows = tiledWidth === blockWidth ? cells : cells.map((row) => Array.from({ length: tiledWidth }, (_, c) => row[c % blockWidth]!));
+  const rows = tiledWidth === blockWidth ? cells : cells.map((row) => Array.from({ length: tiledWidth }, (_, c) => at(row, c % blockWidth)));
   const cappedHeight = Math.min(tiledHeight, Math.max(cells.length, Math.floor(maxCells / tiledWidth)));
-  return Array.from({ length: cappedHeight }, (_, r) => rows[r % rows.length]!);
+  return Array.from({ length: cappedHeight }, (_, r) => at(rows, r % rows.length));
 }
 
 /**
@@ -36,7 +37,7 @@ export function tileToSelection(cells: string[][], height: number, width: number
 export function truncatePasteGrid(cells: string[][], maxCells: number): string[][] {
   let total = 0;
   for (let i = 0; i < cells.length; i++) {
-    const row = cells[i]!; // i < cells.length by loop condition
+    const row = at(cells, i);
     if (total + row.length > maxCells) return i === 0 ? [row.slice(0, maxCells)] : cells.slice(0, i);
     total += row.length;
   }
@@ -89,6 +90,7 @@ const KEEPS_OWN_PASTE = Symbol.for("gridcn.keeps-own-paste");
 
 /** The text is the cell's own copy text, and an opted-in type (`dateTime`, whose copy text is the stored text) reads it back to another text: the paste keeps the stored value. */
 function isOwnLossyText(cellType: NonNullable<DataGridStoreState["cellTypes"][string]>, column: DataGridStoreState["visibleColumns"][number], row: unknown, text: string, parsed: ParsedCellText): boolean {
+  // the keeps-own-paste marker is a symbol-keyed flag outside the CellType type
   return (cellType as { [KEEPS_OWN_PASTE]?: unknown })[KEEPS_OWN_PASTE] === true && !isUnparseable(parsed) && !isThenable(parsed.value) && exportText(cellType, parsed.value, column.options) !== text && exportText(cellType, getCellValue<unknown, typeof column>(row, column), column.options) === text;
 }
 
@@ -107,7 +109,7 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
     if (row === undefined) continue;
     const rowId = s.getRowId(row, dataRowIndex);
 
-    const sourceRow = cells[r]!; // r < cells.length by loop condition
+    const sourceRow = at(cells, r);
     for (let c = 0; c < sourceRow.length; c++) {
       const col = target.col + c;
       if (col >= colCount) break;
@@ -118,7 +120,7 @@ export function collectPasteCandidates(s: DataGridStoreState, cells: string[][],
       const cellType = s.cellTypes[column.type ?? "text"];
       if (!cellType) continue;
 
-      const text = sourceRow[c]!; // c < sourceRow.length by loop condition
+      const text = at(sourceRow, c);
       const columnValidate = resolveColumnValidate(column, cellType, s.labels);
       const { processCellFromClipboard } = s;
       let parsed: ParsedCellText;

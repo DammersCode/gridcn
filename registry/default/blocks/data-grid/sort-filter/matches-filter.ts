@@ -131,7 +131,7 @@ export function matchesFilter(text: string, filter: FilterSpec, options: FilterM
   const textLower = fold(text);
   const valueLower = fold(value);
 
-  switch (op as BuiltInFilterOperator) {
+  switch (op as BuiltInFilterOperator) { // custom operators were handled before this switch
     case "contains":
       return textLower.includes(valueLower);
     case "notContains":
@@ -218,7 +218,7 @@ export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOp
 
   const value = typeof filter.value === "string" ? filter.value : "";
 
-  switch (op as BuiltInFilterOperator) {
+  switch (op as BuiltInFilterOperator) { // same built-in operator narrowing
     case "contains": {
       const needle = fold(value);
       return (text) => fold(text).includes(needle);

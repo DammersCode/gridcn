@@ -1,0 +1,72 @@
+---
+title: SDK helpers
+icon: Wrench
+description: Look up the helpers and types of data-grid-sdk that other pages skip, such as safeFromText, pageOfFullRow, mergeLabelLayers, and groupIdOf.
+type: reference
+aliases: ["sdk exports", "safeFromText", "group id helpers", "mergeLabelLayers", "pivot view type"]
+---
+
+`data-grid-sdk` exports the engine pieces that add-ons and plugins build on. Most have their own page. This page lists the rest. The version policy covers every export.
+
+## Cell text parsing [#cell-text]
+
+A cell type parses typed, pasted, and imported text in `fromText`. The [CellType contract](/docs/contracts/cell-type-contract) covers `rejectText` and `parseWithHook`. These helpers wrap the same step for code that parses text itself, such as an add-on.
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `safeFromText` | `(cellType, text, options, validate) => ParsedCellText` | Runs `cellType.fromText`. A throw becomes a rejected cell, and the first throw of each cell type goes to `reportError`. |
+| `ParsedCellText` | `{ value, validate }` | The parsed value, and the validator that decides it. A rejecting validator stands in when `fromText` threw. |
+| `isUnparseable` | `(parsed) => boolean` | True when `safeFromText` caught a throw for this cell. |
+| `isRejectedText` | `(parsed) => boolean` | True when the cell type refused the text on purpose with `rejectText`. |
+| `UnparseableTextError` | `class extends Error` | The error that `rejectText` throws. The grid does not send it to `reportError`. |
+| `settleHookFailure` | `(item) => item` | Turns the settled value of a failed async parse hook into a rejected cell. |
+
+## Paging [#paging]
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `pageUnitsOf` | `(view) => number` | What one page counts: page units when the view has page starts, such as a grouped view, else rows. |
+| `pageOfFullRow` | `(view, row, size) => number` | The 1-based page that shows row `row` of the full view at `size` units per page. |
+
+## Groups [#groups]
+
+A group row has an id that starts with `__group:`. These helpers build and test such ids, and read the `expanded` state of a grid.
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `isGroupRowId` | `(rowId) => boolean` | True when the id names a group row. |
+| `groupIdOf` | `(path) => string` | The id of the group at the end of a path of `{ columnId, key }` steps. A value cannot forge another id. |
+| `groupKeyText` | `(key) => string` | The text that a key adds to a group id. The empty group has none. |
+| `MAX_GROUP_LEVELS` | `4` | The most `groupBy` levels that the grid applies. |
+| `COLLAPSED` | `ExpandedState` | The state with every group, parent, and detail row closed. |
+| `normalizeExpanded` | `(value, onCut?, onBadDepth?) => ExpandedState` | Reads an `ExpandedState` from untrusted input. A bad mode reads as collapsed, and ids are unique strings. |
+| `expandedTest` | `(expanded, rule?) => OpenTest` | A fast test of whether one id is open. Use it for many lookups. |
+| `OpenTest` | `(id, level, row?) => boolean` | The type of that test. `level` is 1-based. |
+
+## Trees and pivots [#trees-pivots]
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `CheckDecision` | `0 \| 1 \| 2` | The check state of a tree row: unchecked, checked, or exact. An exact row is checked itself but acts as unchecked below it. |
+| `TreeChecks` | `{ all, decisions, paths, view, checked, checkedIds, ... }` | The check rule of a tree, evaluated for one view. |
+| `PivotView` | `{ columnId, columns, groupModel, omitted }` | The generated columns of a pivot. `omitted` counts the columns cut by `maxPivotColumns`. |
+
+## Search and labels [#search-labels]
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `useDataGridFocusSearchRegistration` | `(focus) => void` | Registers `focus` as what the `focusSearch` action runs while the caller is mounted. A custom search box calls it. |
+| `useDataGridHasSearch` | `() => boolean` | True while a search box is registered, so the `focusSearch` action does something. |
+| `mergeLabelLayers` | `(...layers) => labels` | Merges label sets left to right and skips `undefined` values. It gives a flat set, not a deep merge. |
+
+## Warnings [#warnings]
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `warnDevOnce` | `(message) => void` | Prints a development warning once for each distinct text. It does nothing in production. |
+
+## Related
+
+- [Exported types](/docs/types-hooks/exported-types): the types of the main module.
+- [Store hooks](/docs/types-hooks/store-hooks): the hooks that read grid state.
+- [CellType contract](/docs/contracts/cell-type-contract): `fromText`, `rejectText`, and `parseWithHook`.

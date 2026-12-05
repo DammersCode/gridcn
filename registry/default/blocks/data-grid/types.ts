@@ -9,6 +9,7 @@ import type { AggregateReducer } from "./group-types";
 import type { CellEditorProps, CellTypeFilter, ColumnFilter } from "./cell-type-types";
 import type { DataGridApi } from "./plugin-types";
 import type { ColumnPin } from "./column-layout-types";
+import type { ColumnDefOf } from "./store/types";
 
 export type { KeyBinding };
 
@@ -28,10 +29,10 @@ declare const viewIndexBrand: unique symbol;
 export type ViewIndex = number & { readonly [viewIndexBrand]: true };
 
 /** Marks `index` as a view row position for an `At` action. */
-export const viewIndex = (index: number): ViewIndex => index as ViewIndex;
+export const viewIndex = (index: number): ViewIndex => index as ViewIndex; // the brand exists only in the type
 
 /** Marks each of `indexes` as a view row position for an `At` action. */
-export const viewIndexes = (indexes: readonly number[]): readonly ViewIndex[] => indexes as readonly ViewIndex[];
+export const viewIndexes = (indexes: readonly number[]): readonly ViewIndex[] => indexes as readonly ViewIndex[]; // the brand exists only in the type
 
 /** Cell coordinate in view-index: 0-based view row (sorted/filtered, not a data index) and 0-based visible-column index (marker columns excluded). It reshuffles under sort and filter — never persist it or compare it across a reorder; address cells by {@link CellRef} instead. */
 export type ViewCoord = { col: number; row: number };
@@ -204,9 +205,7 @@ export type CellRenderProps<TData, TValue, TOptions = unknown> = {
   viewRowIndex: number;
   /** The column's `options`, typed through `TOptions` (your declared options type) when the cell type is parameterized with it. A cell type's `Cell` and `renderCell` receive it. */
   options?: TOptions | undefined;
-  // `any` options keep validate's union from poisoning renderCell's bivariance when TValue erases
-  // to `unknown` at the array boundary.
-  column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  column: ColumnDefOf<TData, TValue>;
   /** True while this cell is the active cell. */
   isActive: boolean;
 };
@@ -219,9 +218,7 @@ export type CellClassNameCtx<TData, TValue> = {
   rowId: string;
   /** The column's id. With `rowId`, addresses this cell stably. */
   columnId: string;
-  // `any` options keep validate's union from poisoning this type's bivariance when TValue erases
-  // to `unknown` at the array boundary.
-  column: ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  column: ColumnDefOf<TData, TValue>;
   /** Display (view-index) row index — the sorted/filtered position, matching what the user sees. */
   viewRowIndex: number;
 };

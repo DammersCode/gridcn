@@ -59,6 +59,7 @@ import { closestGridRoot } from "./interaction/closest-grid-root";
 import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
+import { at } from "./lib/typed";
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
@@ -66,7 +67,7 @@ const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
 const SCROLL_SHADOW = `var(--grid-scroll-shadow, ${PIN_SHADOW})`;
 const SHADOW_SIZE = "var(--grid-shadow-size, 8px)";
 const shadowColor = (pinned: boolean) => (pinned ? PIN_SHADOW : SCROLL_SHADOW);
-const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties;
+const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties; // CSS custom properties are not in CSSProperties
 
 /**
  * The scroll container: a plain `overflow:auto` div (real scroll element, native scrollbar) with
@@ -195,9 +196,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     let pinnedLeftWidth = layout.markerWidth;
     let pinnedRightWidth = 0;
     for (let i = 0; i < widths.length; i++) {
-      // i < widths.length by loop condition, pins is same-length parallel array
-      if (pins[i] === "start") pinnedLeftWidth += widths[i]!;
-      if (pins[i] === "end") pinnedRightWidth += widths[i]!;
+      if (pins[i] === "start") pinnedLeftWidth += at(widths, i);
+      if (pins[i] === "end") pinnedRightWidth += at(widths, i);
     }
     return {
       trackLefts: lefts,
@@ -413,12 +413,13 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // Virtualized columns, in display order, with their real index preserved for grid placement.
   // columnIndices are indices into visibleColumns by useColumnWindow's contract.
   const renderedColumns = useMemo(
-    () => columnIndices.map((index) => ({ column: visibleColumns[index]!, index })),
+    () => columnIndices.map((index) => ({ column: at(visibleColumns, index), index })),
     [columnIndices, visibleColumns],
   );
 
   const renderedRowsRef = useRef<RenderedRows | null>(null);
   const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
+  // the class-name callbacks are stored row-erased at the row-generic boundary
   const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef, enableCellErrorBoundary);
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const contextValue = useMemo(

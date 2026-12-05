@@ -71,7 +71,7 @@ export function useCellEditorDraft<TValue>(props: CellEditorProps<unknown, TValu
   const rejectDraft = useRejectDraft();
   const parseDraft =
     codec.toValue ??
-    ((draft: string) => (cellType ? cellType.fromText(draft, props.options) : draft) as TValue);
+    ((draft: string) => (cellType ? cellType.fromText(draft, props.options) : draft) as TValue); // fromText and the plain draft both stand for the column's TValue
 
   const commitText = (movement?: { dx: number; dy: number }) => {
     if (!guard.tryCommit()) return;

@@ -13,8 +13,9 @@ import { nextAnnouncement } from "../store/announcements";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
-import { createWarnOnce } from "../is-dev";
+import { createWarnOnce, warnDevOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
+import { allSync } from "../lib/typed";
 import { emitGridError } from "../store/grid-error";
 import { reportCallbackError } from "../store/write-ack";
 import { GateRun } from "../store/gate-signal";
@@ -62,7 +63,7 @@ function refuseOversizedText(storeApi: PasteStore | undefined, text: string | un
 }
 
 function warnPasteTruncated(kept: number, rows: number, max: number): void {
-  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
+  if (process.env.NODE_ENV !== "production") warnDevOnce(`paste truncated to ${kept} of ${rows} rows: it covers more cells than maxWriteCells (${max}). Raise maxWriteCells.`);
 }
 
 /** Serializes a copy scope for the clipboard; a copy over `maxWriteCells` cells keeps the first rows and reads `labels.grid.clipboardTruncated`. */
@@ -302,10 +303,12 @@ function growForPaste(
 ): boolean {
   const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
   const run = new GateRun("createRow", (now) => now.readOnly || now.editing !== null);
+  const createRow = s.createRow;
+  if (!createRow) return false;
   const lastIndex = s.data.length - 1;
-  const rows = startCreatedRows(s.createRow!, s.data.length, missing, { signal: run.signal, anchorRowId: lastIndex < 0 ? null : s.getRowId(s.data[lastIndex], lastIndex), position: "below", parentId: null, source: "paste" }, run);
+  const rows = startCreatedRows(createRow, s.data.length, missing, { signal: run.signal, anchorRowId: lastIndex < 0 ? null : s.getRowId(s.data[lastIndex], lastIndex), position: "below", parentId: null, source: "paste" }, run);
   if (!rows) return false;
-  if (!rows.some(isThenable)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
+  if (allSync(rows)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
   latch.gate = "createRow";
   latch.run = run;
   gates?.hold(run);
@@ -468,7 +471,7 @@ function clipboardOrigin(event: ClipboardEvent): Element | null {
 function clipboardTarget(event: ClipboardEvent, root: Element): Element | null {
   const origin = clipboardOrigin(event);
   if (origin !== null && closestGridRoot(origin) !== null) return event.composedPath().includes(root) ? origin : null;
-  const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
+  const active = (root.getRootNode() as Document | ShadowRoot).activeElement; // the root node of an attached element is a Document or ShadowRoot
   return active !== null && isOwnEvent({ target: active }, root) ? active : null;
 }
 
@@ -566,7 +569,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
     const root = rootRef.current;
     if (!root) return;
     const handlers = { copy: onCopy, cut: onCut, paste: onPaste };
-    const inside = (event: Event) => handlers[event.type as keyof typeof handlers](event as ClipboardEvent, root);
+    const inside = (event: Event) => handlers[event.type as keyof typeof handlers](event as ClipboardEvent, root); // handlers is keyed by the registered event types, so the event is a ClipboardEvent
     const outside = (event: Event) => {
       if (!event.composedPath().includes(root)) inside(event);
     };

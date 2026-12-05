@@ -1,5 +1,6 @@
 import { isValidElement } from "react";
 import type { ColumnGroupDef, ColumnPin } from "../types";
+import { fieldOf, at as itemAt } from "../lib/typed";
 
 /** Deepest nesting a group tree keeps; a deeper group is dropped with an issue. */
 export const MAX_GROUP_DEPTH = 8;
@@ -39,14 +40,14 @@ type Frame = { def: ColumnGroupDef; parentId: string | null; depth: number; path
  * model without groups (only its `issues`) when no group keeps a column.
  */
 export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefined, columnIds: readonly string[]): ColumnGroupModel | null {
-  if (!defs || !Array.isArray(defs as unknown) || defs.length === 0) return null;
+  if (!defs || !Array.isArray(defs as unknown) || defs.length === 0) return null; // the widening keeps the runtime shape check from narrowing the consumer value away
   const known = new Set(columnIds);
   const issues: string[] = [];
   const nodes = new Map<string, GroupNode>();
   const paths = new Map<string, readonly string[]>();
   const visited = new Set<object>();
   const stack: Frame[] = [];
-  for (let i = defs.length - 1; i >= 0; i--) stack.push({ def: defs[i]!, parentId: null, depth: 0, path: NO_PATH });
+  for (let i = defs.length - 1; i >= 0; i--) stack.push({ def: itemAt(defs, i), parentId: null, depth: 0, path: NO_PATH });
   let budget = MAX_GROUP_NODES;
   for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
     const { def, parentId, depth, path } = frame;
@@ -54,7 +55,7 @@ export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefine
       issues.push(`columnGroups is larger than ${MAX_GROUP_NODES} entries; the rest is ignored`);
       break;
     }
-    if (typeof def !== "object" || def === null || typeof def.id !== "string" || def.id === "" || !Array.isArray(def.children as unknown)) {
+    if (typeof def !== "object" || def === null || typeof def.id !== "string" || def.id === "" || !Array.isArray(def.children as unknown)) { // same widening for the consumer-supplied children
       issues.push("a columnGroups entry needs a string id and a children array; it is ignored");
       continue;
     }
@@ -89,7 +90,7 @@ export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefine
         frames.push({ def: child, parentId: def.id, depth: depth + 1, path: nextPath });
       }
     }
-    for (let i = frames.length - 1; i >= 0; i--) stack.push(frames[i]!);
+    for (let i = frames.length - 1; i >= 0; i--) stack.push(itemAt(frames, i));
   }
   if (paths.size === 0) return issues.length > 0 ? { groups: new Map(), paths, depth: 0, issues } : null;
   const used = new Set<string>();
@@ -107,10 +108,11 @@ function headerContentEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, i) => headerContentEqual(item, b[i]));
   if (!isValidElement(a) || !isValidElement(b) || a.type !== b.type || a.key !== b.key) return false;
-  const propsA = a.props as Record<string, unknown>;
-  const propsB = b.props as Record<string, unknown>;
+  const propsA = a.props;
+  const propsB = b.props;
+  if (typeof propsA !== "object" || propsA === null || typeof propsB !== "object" || propsB === null) return false;
   const keys = Object.keys(propsA);
-  return keys.length === Object.keys(propsB).length && keys.every((key) => key in propsB && headerContentEqual(propsA[key], propsB[key]));
+  return keys.length === Object.keys(propsB).length && keys.every((key) => key in propsB && headerContentEqual(fieldOf(propsA, key), fieldOf(propsB, key)));
 }
 
 /** Whether two models hold the same structure and the same header content (the store keeps the old model when so). */
@@ -175,7 +177,7 @@ function insertAtUnit(rest: string[], moving: readonly string[], unit: readonly 
   let first = -1;
   let last = -1;
   for (let i = 0; i < rest.length; i++) {
-    if (!unitSet.has(rest[i]!)) continue;
+    if (!unitSet.has(itemAt(rest, i))) continue;
     if (first === -1) first = i;
     last = i;
   }
@@ -204,6 +206,11 @@ export function moveWithinGroups(orderedIds: readonly string[], model: ColumnGro
     unit,
     position,
   );
+}
+
+/** The column a drop indicator sits on for a drop unit: its first column before, its last after; `undefined` for an empty unit. */
+export function dropBoundaryId(unit: readonly string[], position: "before" | "after"): string | undefined {
+  return position === "before" ? unit[0] : unit.at(-1);
 }
 
 /**
@@ -270,7 +277,7 @@ export function computeHeaderRows(
     const row: HeaderSegment[] = [];
     let open: HeaderSegment | null = null;
     for (let index = 0; index < visibleColumns.length; index++) {
-      const column = visibleColumns[index]!;
+      const column = itemAt(visibleColumns, index);
       const groupId = model.paths.get(column.id)?.[level];
       const pin = column.pin === "start" || column.pin === "end" ? column.pin : undefined;
       if (groupId === undefined) {

@@ -94,7 +94,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       if (lastKeyEvent.current === event.nativeEvent) return;
       lastKeyEvent.current = event.nativeEvent;
 
-      const target = event.target as HTMLElement | null;
+      const target = event.target as HTMLElement | null; // a key event targets the focused element; grid focus targets are HTML elements
       const fromEditorInput = isFromEditorInput(event);
 
       const state = storeApi.getState();
@@ -149,7 +149,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
         // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
         const matched = match(offered) ?? (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
         const detailOnActivate =
-          matched === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === " ") && keymap.toggleDetail?.length && offersDetailOnActivate(state) && getInternalActions(storeApi)._detailAt(state.activeCell!.row) !== null;
+          matched === "edit" && (keymapEvent.key === "Enter" || keymapEvent.key === " ") && keymap.toggleDetail?.length && offersDetailOnActivate(state) && state.activeCell !== null && getInternalActions(storeApi)._detailAt(state.activeCell.row) !== null;
         action = detailOnActivate ? "toggleDetail" : matched;
       }
       const cell = target?.closest<HTMLElement>('[role="gridcell"]');
@@ -173,7 +173,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
 
       if (escapeToCell) {
         event.preventDefault();
-        cell!.focus({ preventScroll: true });
+        cell?.focus({ preventScroll: true });
         return;
       }
       if (focusFirst(tabTargets.length > 0 ? tabTargets : enterTargets)) {

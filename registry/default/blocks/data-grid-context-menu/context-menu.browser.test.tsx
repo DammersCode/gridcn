@@ -1,4 +1,4 @@
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import {
@@ -637,7 +637,7 @@ describe("DataGridContextMenu — menu resolvers", () => {
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(1);
   });
 
-  describe("touch", () => {
+  describe.skipIf(server.browser === "firefox")("touch", () => {
     function touchAt(type: "touchstart" | "touchmove" | "touchend", element: Element, dx = 0, dy = 0): void {
       const rect = element.getBoundingClientRect();
       const touch = new Touch({

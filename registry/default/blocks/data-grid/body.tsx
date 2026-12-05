@@ -1,6 +1,9 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CellBoundaryGate } from "./rows/render-boundary";
+import { AUTO_HEIGHT_ATTR } from "./rows/auto-row-height";
+import { getInternalActions } from "./store/internal-actions";
 import {
   useDataGridActions,
   useDataGridInternalActions,
@@ -35,6 +38,7 @@ import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
 import { emitFromListener } from "./store/data-write";
 import { LiveRegion } from "./live-region";
+import { at } from "./lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -77,7 +81,8 @@ function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowInd
   const height = geometry && detail > 0 ? `${geometry.heightOf(viewRowIndex) - detail}px` : "";
   if (el.style.height !== height) {
     el.style.height = height;
-    el.style.alignSelf = height && "start";
+    // a measured "auto" row stays at its content height when its detail closes
+    el.style.alignSelf = height || el.hasAttribute(AUTO_HEIGHT_ATTR) ? "start" : "";
   }
   const ariaRowIndex = String((geometry ? geometry.ariaIndexOf(viewRowIndex) : viewRowIndex + 1) + 1 + ariaRowIndexOffset);
   if (el.getAttribute("aria-rowindex") !== ariaRowIndex) el.setAttribute("aria-rowindex", ariaRowIndex);
@@ -97,7 +102,11 @@ export type DataGridBodyProps = {
   className?: string | undefined;
 };
 
+/** A data row under its own {@link CellBoundaryGate}; without a report scope a throw goes on to the app. */
+const gated = (scope: object | undefined, row: ReactNode): ReactNode => (scope ? <CellBoundaryGate>{row}</CellBoundaryGate> : row);
+
 /** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */
+
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const {
     scrollRef,
@@ -131,6 +140,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
   // Null while the rows are uniform (no getRowHeight, no open detail row in view).
   const variableGeometry = rowGeometry.uniform === null ? rowGeometry : null;
+  // the body renders again with each geometry, which a new getRowHeight lays out
+  const autoMinHeight = variableGeometry && getInternalActions(storeApi)._usesGetRowHeight() ? rowHeight : undefined;
   // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
   // the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
@@ -325,7 +336,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     placedVariableRef.current = variableGeometry !== null;
     for (let i = 0; i < viewRowIndices.length; i++) {
       // i < viewRowIndices.length by loop condition
-      const viewRowIndex = viewRowIndices[i]!;
+      const viewRowIndex = at(viewRowIndices, i);
       const key = rowIds[i] ?? viewRowIndex;
       const el = rowRegistry.elements.get(key);
       if (!el) continue;
@@ -389,7 +400,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           const keptHidden = rowId !== undefined && kept?.hidden.has(rowId) === true;
           return (
             <Fragment key={key}>
-            {kept?.parked.has(viewRowIndex) ? null : <Row
+            {kept?.parked.has(viewRowIndex) ? null : gated(cellErrorScope, <Row
               viewRowIndex={viewRowIndex}
               rowId={rowId}
               renderedColumns={renderedColumns}
@@ -411,7 +422,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
               groupLevel={position?.level}
               groupPosInSet={position?.posInSet}
               groupSetSize={position?.setSize}
-            />}
+              autoMinHeight={autoMinHeight}
+            />)}
             {(detailHeight > 0 || keptHidden) && DetailRow && rowId !== undefined && renderDetail && (
               <DetailRow
                 viewRowIndex={viewRowIndex}

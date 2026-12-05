@@ -3,6 +3,7 @@ import type { AnyColumnDef } from "./types";
 import { expandedTest, laidRuleOf, type OpenTest } from "./group-state";
 import type { ViewShape } from "./view-shape";
 import { dataIndexAt, groupIndexAt, groupLayoutOfView, viewRowOfGroupId } from "./view-rows";
+import { at as itemAt } from "../lib/typed";
 
 /** Where a view row sits in the tree of a grouped view: `level` and `posInSet` count from 1, like `aria-level` and `aria-posinset`. */
 export type GroupPosition = { level: number; posInSet: number; setSize: number };
@@ -74,7 +75,7 @@ function buildIndex(s: PositionState, layout: GroupLayout): GroupIndex {
   const frames: { group: number; left: number; count: number }[] = [];
   let topLevel = 0;
   for (let viewRow = 0; viewRow < view.length; viewRow++) {
-    const entry = view[viewRow]!; // viewRow < length by loop condition
+    const entry = itemAt(view, viewRow);
     const node: GroupNode | undefined = entry < 0 ? rows[-entry - 1] : undefined;
     for (let top = frames.at(-1); top !== undefined && (top.left === 0 || (node !== undefined && node.depth < frames.length)); top = frames.at(-1)) frames.pop();
     const frame = frames.at(-1);
@@ -87,7 +88,7 @@ function buildIndex(s: PositionState, layout: GroupLayout): GroupIndex {
       posInSet[viewRow] = ++topLevel;
     }
     const next = view[viewRow + 1];
-    const deeper = next !== undefined && next < 0 && node !== undefined && rows[-next - 1]!.depth > node.depth;
+    const deeper = next !== undefined && next < 0 && node !== undefined && itemAt(rows, -next - 1).depth > node.depth;
     if (node && node.childCount > 0 && (deeper || (isOpen(node.id, node.depth + 1) && groupRowExpandable(s, node)))) frames.push({ group: -entry - 1, left: node.childCount, count: 0 });
   }
   return { expanded: s.expanded, parent, posInSet, topLevel };
@@ -109,10 +110,10 @@ export function groupPositionAt(s: PositionState, viewRow: number): GroupPositio
   const at = groupIndexAt(s.viewIndex, viewRow);
   if (at === undefined && dataIndexAt(s, viewRow) === undefined) return null;
   const index = indexOfView(s, layout);
-  const parent = index.parent[viewRow]!;
-  const owner = parent < 0 ? undefined : layout.rows[parent]!;
-  const level = at !== undefined ? layout.rows[at]!.depth + 1 : owner ? owner.depth + 2 : 1;
-  return { level, posInSet: index.posInSet[viewRow]!, setSize: owner ? owner.childCount : index.topLevel };
+  const parent = itemAt(index.parent, viewRow);
+  const owner = parent < 0 ? undefined : itemAt(layout.rows, parent);
+  const level = at !== undefined ? itemAt(layout.rows, at).depth + 1 : owner ? owner.depth + 2 : 1;
+  return { level, posInSet: itemAt(index.posInSet, viewRow), setSize: owner ? owner.childCount : index.topLevel };
 }
 
 /** The group row at `viewRow` with its position and open state; `null` for a data row, a hole, or a grid that does not group. */
@@ -140,7 +141,7 @@ function topGroupStarts(view: readonly number[]): readonly number[] | null {
   if (!starts) {
     starts = [];
     for (let row = 0; row < view.length; row++) {
-      const entry = view[row]!;
+      const entry = itemAt(view, row);
       if (entry < 0 && layout.rows[-entry - 1]?.depth === 0) starts.push(row);
     }
     startsByView.set(view, starts);
@@ -156,10 +157,10 @@ function groupParentViewRow(view: ArrayLike<number>, viewRow: number): number {
   const rows = groupLayoutOfView(view)?.rows;
   if (!rows) return -1;
   const own = groupIndexAt(view, viewRow);
-  const depth = own === undefined ? Infinity : rows[own]!.depth;
+  const depth = own === undefined ? Infinity : itemAt(rows, own).depth;
   for (let row = viewRow - 1; row >= 0; row--) {
     const at = groupIndexAt(view, row);
-    if (at !== undefined && rows[at]!.depth < depth) return row;
+    if (at !== undefined && itemAt(rows, at).depth < depth) return row;
   }
   return -1;
 }

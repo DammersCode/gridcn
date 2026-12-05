@@ -7,9 +7,10 @@ import { exportText } from "../cell-types/display-text";
 import { dataIndexAt } from "../store/view-rows";
 import { pivotCellText } from "../store/pivot-view";
 import { cellCap, copyRowCap } from "../store/write-cap";
-
+import { warnDevOnce } from "../is-dev";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
+
 
 /**
  * Copy scope: the primary range if one exists (ignoring the range
@@ -78,7 +79,7 @@ export function serializeRect(s: DataGridStoreState, rect: GridRect): string[][]
 }
 
 function warnCopyTruncated(cells: number, max: number, rows: number): void {
-  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] copy covers ${cells} cells, more than maxWriteCells (${max}); only the first ${rows} rows were copied. Raise maxWriteCells.`);
+  if (process.env.NODE_ENV !== "production") warnDevOnce(`copy covers ${cells} cells, more than maxWriteCells (${max}); only the first ${rows} rows were copied. Raise maxWriteCells.`);
 }
 
 /**
@@ -169,8 +170,9 @@ export function copyScopeCellIds(s: DataGridStoreState, scope: CopyScope): { row
   const rowIds: string[] = [];
   forEachMember(viewRows, (viewRow) => {
     const dataRowIndex = dataIndexAt(s, viewRow);
-    const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
-    if (row !== undefined) rowIds.push(s.getRowId(row, dataRowIndex!));
+    if (dataRowIndex === undefined) return;
+    const row = s.data[dataRowIndex];
+    if (row !== undefined) rowIds.push(s.getRowId(row, dataRowIndex));
   }, maxRows);
   const columnIds = viewCols.flatMap((col) => {
     const column = s.visibleColumns[col];

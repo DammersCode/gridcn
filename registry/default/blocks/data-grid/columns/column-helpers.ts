@@ -1,4 +1,5 @@
 import { isPromise, refusePromise } from "../store/async-gate";
+import type { AnyCellType } from "../store/types";
 import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef, ColumnFilter } from "../types";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -38,7 +39,7 @@ export type TypedTextColumnDef<TData> = Omit<TypedColumnDef<TData, "text">, "typ
 };
 
 /** Custom cell types by name, as `defineColumns<Row, typeof extraTypes>()` takes them; no `GridCellTypes` augmentation needed. */
-export type ExtraCellTypes = Record<string, CellType<any, any, any>>;
+export type ExtraCellTypes = Record<string, AnyCellType>;
 
 /** A column of the custom cell type named `K` in `TExtra`: `options` and the accessor follow that type's options and value. */
 export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends keyof TExtra & string> = Omit<
@@ -51,8 +52,8 @@ export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends 
   accessorKey?: KeysMatching<TData, ExtraValueOf<TExtra[K]>> | undefined;
 };
 
-type ExtraValueOf<T> = T extends CellType<any, infer V, any> ? V : never;
-type ExtraOptionsOf<T> = T extends CellType<any, any, infer O> ? O : never;
+type ExtraValueOf<T> = T extends CellType<infer _TData, infer V, infer _TOptions> ? V : never;
+type ExtraOptionsOf<T> = T extends CellType<infer _TData, infer _TValue, infer O> ? O : never;
 
 /** A `TypedColumnDef` for some cell-type key, used where the specific `K` need not be named. */
 export type AnyTypedColumn<TData, TExtra extends ExtraCellTypes = {}> =
@@ -134,7 +135,7 @@ export function getCellValue<TData, const TCol extends AccessorLike<TData>>(
   row: TData,
   column: TCol,
 ): InferredValue<TData, TCol> {
-  if (column.accessorFn) return column.accessorFn(row) as InferredValue<TData, TCol>;
+  if (column.accessorFn) return column.accessorFn(row) as InferredValue<TData, TCol>; // accessorFn returns the column's inferred value type
   // row as Record: AccessorKeyOf<TData> degrades to a bare `string` when TData=unknown (the
   // erasure-boundary case, see types.ts), which TS can no longer prove indexes `row` — sound because
   // a real (non-unknown) TData's accessorKey is still `keyof TData & string`, indexable directly.
@@ -153,7 +154,7 @@ export function setCellValue<TData, const TCol extends AccessorLike<TData>>(
 ): TData {
   // value as never: TCol's setValue is typed per-column, but TS can't unify it with InferredValue<TData, TCol> at this generic call site — safe by TCol's own constraint.
   if (column.setValue) {
-    const next = column.setValue(row, value as never);
+    const next = column.setValue(row, value as never); // the store passes an unchecked cell value to the column's typed setValue
     if (isPromise(next)) refusePromise(next, `setValue of column "${column.id}" returned a promise, so the grid writes nothing. Return the new row synchronously, and save it in onSave.`);
     return next;
   }

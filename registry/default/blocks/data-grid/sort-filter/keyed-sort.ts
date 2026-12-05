@@ -1,6 +1,7 @@
 import type { SortSpec } from "../types";
 import type { CellAccessor } from "./build-view-index";
 import { sortCollator } from "./sort-collator";
+import { at, getOrThrow } from "../lib/typed";
 
 /** Below this many rows the comparator-chain sort wins on setup cost, so the keyed sort stays out. */
 export const KEYED_SORT_MIN_ROWS = 256;
@@ -40,7 +41,7 @@ function numberKeys(indices: readonly number[], read: (row: number) => unknown, 
   const float = new Float64Array(1);
   const bits = new Uint32Array(float.buffer);
   for (let position = 0; position < count; position++) {
-    const value = read(indices[position]!);
+    const value = read(indices[position] ?? 0);
     if (value === EMPTY_SORT_VALUE) {
       lo[position] = 0xffffffff;
       hi[position] = 0xffffffff;
@@ -48,8 +49,8 @@ function numberKeys(indices: readonly number[], read: (row: number) => unknown, 
     }
     if (typeof value !== "number" || value > NUMBER_LIMIT || value < -NUMBER_LIMIT || value !== value) return null;
     float[0] = value === 0 ? 0 : value;
-    let high = bits[1]!;
-    let low = bits[0]!;
+    let high = bits[1] ?? 0;
+    let low = bits[0] ?? 0;
     if (high & 0x80000000) {
       high = ~high;
       low = ~low;
@@ -101,17 +102,24 @@ function textKeys(
   const rankOfId = new Uint32Array(distinct.length);
   let rank = 0;
   for (let i = 0; i < ordered.length; i++) {
-    if (i > 0 && compare(ordered[i - 1]!, ordered[i]!) !== 0) rank++;
-    rankOfId[idOf.get(ordered[i]!)!] = rank;
+    if (i > 0 && compare(at(ordered, i - 1), at(ordered, i)) !== 0) rank++;
+    rankOfId[getOrThrow(idOf, at(ordered, i))] = rank;
   }
   const emptyKey = ordered.length === 0 ? 0 : rank + 1;
   const lo = ids;
   for (let position = 0; position < count; position++) {
-    const id = ids[position]!;
-    lo[position] = id === EMPTY_ID ? emptyKey : descending ? rank - rankOfId[id]! : rankOfId[id]!;
+    const id = ids[position] ?? 0;
+    lo[position] = id === EMPTY_ID ? emptyKey : descending ? rank - (rankOfId[id] ?? 0) : (rankOfId[id] ?? 0);
   }
   return { lo, hi: null, bytes: emptyKey > 0xffffff ? 4 : emptyKey > 0xffff ? 3 : emptyKey > 0xff ? 2 : 1 };
 }
+
+// Typed-array reads below stay in range by construction; `?? 0` only answers noUncheckedIndexedAccess and never fires.
+const bump = (list: Uint32Array, index: number): number => {
+  const value = list[index] ?? 0;
+  list[index] = value + 1;
+  return value;
+};
 
 type Buffers = { order: Uint32Array; spareOrder: Uint32Array; lo: Uint32Array; spareLo: Uint32Array; hi: Uint32Array; spareHi: Uint32Array };
 
@@ -121,25 +129,26 @@ type Buffers = { order: Uint32Array; spareOrder: Uint32Array; lo: Uint32Array; s
  */
 function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
   let { order, spareOrder, lo, spareLo, hi, spareHi } = buffers;
-  const hasHigh = keys.hi !== null;
+  const highKeys = keys.hi;
+  const hasHigh = highKeys !== null;
   for (let i = 0; i < count; i++) {
-    const row = order[i]!;
-    lo[i] = keys.lo[row]!;
-    if (hasHigh) hi[i] = keys.hi![row]!;
+    const row = order[i] ?? 0;
+    lo[i] = keys.lo[row] ?? 0;
+    if (highKeys) hi[i] = highKeys[row] ?? 0;
   }
   const counts = new Uint32Array(8 * 256);
   for (let i = 0; i < count; i++) {
-    const low = lo[i]!;
-    counts[low & 0xff]!++;
-    counts[256 + ((low >>> 8) & 0xff)]!++;
-    counts[512 + ((low >>> 16) & 0xff)]!++;
-    counts[768 + (low >>> 24)]!++;
+    const low = lo[i] ?? 0;
+    bump(counts, low & 0xff);
+    bump(counts, 256 + ((low >>> 8) & 0xff));
+    bump(counts, 512 + ((low >>> 16) & 0xff));
+    bump(counts, 768 + (low >>> 24));
     if (hasHigh) {
-      const high = hi[i]!;
-      counts[1024 + (high & 0xff)]!++;
-      counts[1280 + ((high >>> 8) & 0xff)]!++;
-      counts[1536 + ((high >>> 16) & 0xff)]!++;
-      counts[1792 + (high >>> 24)]!++;
+      const high = hi[i] ?? 0;
+      bump(counts, 1024 + (high & 0xff));
+      bump(counts, 1280 + ((high >>> 8) & 0xff));
+      bump(counts, 1536 + ((high >>> 16) & 0xff));
+      bump(counts, 1792 + (high >>> 24));
     }
   }
   const offsets = new Uint32Array(256);
@@ -148,7 +157,7 @@ function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
     let single = false;
     let sum = 0;
     for (let bucket = 0; bucket < 256; bucket++) {
-      const size = counts[base + bucket]!;
+      const size = counts[base + bucket] ?? 0;
       if (size === count) single = true;
       offsets[bucket] = sum;
       sum += size;
@@ -158,27 +167,27 @@ function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
     const shift = (pass & 3) * 8;
     if (useHigh) {
       for (let i = 0; i < count; i++) {
-        const high = hi[i]!;
-        const target = offsets[(high >>> shift) & 0xff]!++;
-        spareOrder[target] = order[i]!;
-        spareLo[target] = lo[i]!;
+        const high = hi[i] ?? 0;
+        const target = bump(offsets, (high >>> shift) & 0xff);
+        spareOrder[target] = order[i] ?? 0;
+        spareLo[target] = lo[i] ?? 0;
         spareHi[target] = high;
       }
       [hi, spareHi] = [spareHi, hi];
     } else if (hasHigh) {
       for (let i = 0; i < count; i++) {
-        const low = lo[i]!;
-        const target = offsets[(low >>> shift) & 0xff]!++;
-        spareOrder[target] = order[i]!;
+        const low = lo[i] ?? 0;
+        const target = bump(offsets, (low >>> shift) & 0xff);
+        spareOrder[target] = order[i] ?? 0;
         spareLo[target] = low;
-        spareHi[target] = hi[i]!;
+        spareHi[target] = hi[i] ?? 0;
       }
       [hi, spareHi] = [spareHi, hi];
     } else {
       for (let i = 0; i < count; i++) {
-        const low = lo[i]!;
-        const target = offsets[(low >>> shift) & 0xff]!++;
-        spareOrder[target] = order[i]!;
+        const low = lo[i] ?? 0;
+        const target = bump(offsets, (low >>> shift) & 0xff);
+        spareOrder[target] = order[i] ?? 0;
         spareLo[target] = low;
       }
     }
@@ -199,7 +208,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
     return textKeys(
       indices.length,
       (position) => {
-        const text = accessor.getText(indices[position]!, sort.columnId);
+        const text = accessor.getText(indices[position] ?? 0, sort.columnId);
         return text === "" ? null : text;
       },
       sortCollator().compare,
@@ -212,7 +221,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
     return textKeys(
       indices.length,
       (position) => {
-        const value = reader.read(indices[position]!);
+        const value = reader.read(indices[position] ?? 0);
         if (value === EMPTY_SORT_VALUE) return null;
         return typeof value === "string" ? value : undefined;
       },
@@ -224,7 +233,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
   return textKeys(
     indices.length,
     (position) => {
-      const text = accessor.getText(indices[position]!, sort.columnId);
+      const text = accessor.getText(indices[position] ?? 0, sort.columnId);
       return text === "" ? null : text;
     },
     sortCollator().compare,
@@ -258,8 +267,8 @@ export function sortByKeys(indices: readonly number[], accessor: CellAccessor, s
     hi: new Uint32Array(keys.some((column) => column.hi) ? count : 0),
     spareHi: new Uint32Array(keys.some((column) => column.hi) ? count : 0),
   };
-  for (let i = keys.length - 1; i >= 0; i--) buffers = radixStage(buffers, keys[i]!, count);
+  for (let i = keys.length - 1; i >= 0; i--) buffers = radixStage(buffers, at(keys, i), count);
   const result = new Array<number>(count);
-  for (let i = 0; i < count; i++) result[i] = indices[buffers.order[i]!]!;
+  for (let i = 0; i < count; i++) result[i] = indices[buffers.order[i] ?? 0] ?? 0;
   return result;
 }

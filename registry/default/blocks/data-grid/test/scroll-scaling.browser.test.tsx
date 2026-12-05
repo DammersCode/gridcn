@@ -1,4 +1,4 @@
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
@@ -209,7 +209,8 @@ describe("scroll scaling above 15,000,000 px", () => {
     expect(fullyVisible(700_000)).toBe(true);
   });
 
-  it("keeps the uncapped scroll range with enableScrollScaling={false}", async () => {
+  // Firefox gives the 36M px spacer a height of 0, so it has no uncapped range (see row-limits).
+  it.skipIf(server.browser === "firefox")("keeps the uncapped scroll range with enableScrollScaling={false}", async () => {
     await mount(1_000_000, { enableScrollScaling: false });
     expect(gridElement().scrollHeight).toBeGreaterThan(CAP_PX);
   });

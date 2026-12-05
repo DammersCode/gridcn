@@ -351,7 +351,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     const groups = found.slice(0, size).map((entry) => {
       const count = countOf(entry.count) ?? 0;
       // A stored text instant past the millisecond would answer a key that matches none of its rows.
-      if (plan.level.time && typeof entry.key === "string" && isSubMillisecond(entry.key.trim())) throw new QueryError("unsupported", ["spec", "groupBy", plan.level.id]);
+      if (plan.level.time && typeof entry.key === "string" && isSubMillisecond(entry.key.trim())) throw new QueryError("unsupported", ["spec", "groupBy", plan.level.id], "a stored text time has finer than millisecond precision; store the column as a timestamp, or group by another column");
       const key = groupKeyValue(entry.key, plan.level);
       if (typeof key === "string" && key.length > groupKeyCap) throw new QueryError("limit-exceeded", ["spec", "groupBy", plan.level.id]);
       const group: GroupsAnswer["groups"][number] = { key, childCount: plan.nextLevel ? (countOf(entry.childCount) ?? 0) : count, totalRowCount: count };
@@ -397,7 +397,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
       const as = keyTextAlias.get(column);
       return as === undefined ? [] : [{ column, as }];
     });
-    if (keyText.length > 0 && capabilities.exactInstantKeys === false) throw new QueryError("unsupported", ["spec", "sorts"]);
+    if (keyText.length > 0 && capabilities.exactInstantKeys === false) throw new QueryError("unsupported", ["spec", "sorts"], "the adapter cannot sort a time column exactly; sort by another column, or use an adapter with exactInstantKeys");
     if ((cursorBytes(terms.map((term) => term.column), resolved) ?? Infinity) > resolved.maxCursorBytes) throw new QueryError("limit-exceeded", ["spec", "sorts"]);
     const ctx = { terms, hash: planHash(parsed), limits: resolved, nonNull };
     const sent = isRecord(input) && Object.hasOwn(input, "cursor") ? input["cursor"] : undefined;

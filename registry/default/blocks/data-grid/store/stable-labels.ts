@@ -16,7 +16,7 @@ function readPath(root: unknown, path: readonly string[]): unknown {
 }
 
 function forward(source: unknown, latest: { current: unknown }, path: readonly string[]): unknown {
-  if (typeof source === "function") return (...args: unknown[]) => (readPath(latest.current, path) as (...a: unknown[]) => unknown)(...args);
+  if (typeof source === "function") return (...args: unknown[]) => (readPath(latest.current, path) as (...a: unknown[]) => unknown)(...args); // the label path resolves to a function at the call site
   if (!isTree(source)) return source;
   return Object.fromEntries(Object.entries(source).map(([key, value]) => [key, forward(value, latest, [...path, key])]));
 }
@@ -31,12 +31,12 @@ function publish(box: { current: unknown }, value: unknown): void {
  */
 export function useStableLabels<T>(labels: T): T {
   const [latest] = useState<{ current: unknown }>(() => ({ current: labels }));
-  const [held, setHeld] = useState(() => ({ source: labels as unknown, stable: forward(labels, latest, []) }));
+  const [held, setHeld] = useState(() => ({ source: labels as unknown, stable: forward(labels, latest, []) })); // labels are consumer data, held opaque
   useLayoutEffect(() => {
     publish(latest, labels);
   });
-  if (sameShape(held.source, labels)) return held.stable as T;
-  const next = { source: labels as unknown, stable: forward(labels, latest, []) };
+  if (sameShape(held.source, labels)) return held.stable as T; // the stable copy mirrors the shape of the labels T
+  const next = { source: labels as unknown, stable: forward(labels, latest, []) }; // labels are consumer data, held opaque
   setHeld(next);
-  return next.stable as T;
+  return next.stable as T; // the stable copy mirrors the shape of the labels T
 }

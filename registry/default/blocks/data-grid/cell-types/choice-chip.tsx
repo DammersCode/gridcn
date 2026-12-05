@@ -14,7 +14,7 @@ export function ChoiceChip({ label, color, className }: { label: string; color?:
   return (
     <span
       data-slot="choice-chip"
-      style={color ? ({ "--choice-color": color } as CSSProperties) : undefined}
+      style={color ? ({ "--choice-color": color } as CSSProperties) : undefined} // CSS custom properties are not in CSSProperties
       className={cn(
         CHOICE_CHIP_CLASS,
         color

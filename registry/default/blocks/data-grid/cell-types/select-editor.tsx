@@ -61,6 +61,7 @@ export default function SelectEditor({ value, choices, onChange, commit, cancel,
       <SelectContent data-grid-cell-editor="" role="dialog" aria-label={columnLabelText(column)}>
         {choices.map((choice) => (
           <SelectItem key={choice.value} value={choice.value}>
+            {/* CSS custom properties are not in CSSProperties */}
             {choice.color && <span aria-hidden className="size-2 shrink-0 self-center rounded-full bg-(--choice-color)" style={{ "--choice-color": choice.color } as CSSProperties} />}
             {choice.label}
           </SelectItem>

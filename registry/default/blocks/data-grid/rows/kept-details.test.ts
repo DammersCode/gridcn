@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nextKept, type Kept } from "./kept-details";
+import { Activity } from "react";
+import { nextKept, ReactActivity, type Kept } from "./kept-details";
 
 const empty: Kept = { order: [], shown: new Set() };
 const all = () => true;
@@ -38,5 +39,11 @@ describe("nextKept", () => {
   it("returns the same object when nothing changed", () => {
     const one = nextKept(empty, new Set(["a"]), 2, all);
     expect(nextKept(one, new Set(["a"]), 2, all)).toBe(one);
+  });
+});
+
+describe("ReactActivity", () => {
+  it("is React's Activity on a React that has it", () => {
+    expect(ReactActivity).toBe(Activity);
   });
 });

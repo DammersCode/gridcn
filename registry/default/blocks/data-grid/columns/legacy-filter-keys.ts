@@ -1,5 +1,6 @@
 import { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef } from "../store/types";
+import { fieldOf } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -18,17 +19,16 @@ export function warnLegacyFilterKeys(column: AnyColumnDef, warnOnce: ReturnType<
 
 /** Returns the column with flat `filterOperators`, `filterMatch`, and `filterCompare` moved into `filter` where that member is absent; other columns pass through by identity. */
 export function withLogicalFilter(column: AnyColumnDef): AnyColumnDef {
-  const flat = column as unknown as Record<string, unknown>;
-  const legacyKeys = Object.keys(MEMBERS).filter((key) => flat[key] !== undefined);
+  const legacyKeys = Object.keys(MEMBERS).filter((key) => fieldOf(column, key) !== undefined);
   if (legacyKeys.length === 0) return column;
   const cached = migrated.get(column);
   if (cached) return cached;
   const filter: Record<string, unknown> = { ...column.filter };
   for (const key of legacyKeys) {
-    const member = MEMBERS[key as keyof typeof MEMBERS];
-    filter[member] ??= flat[key];
+    const member = MEMBERS[key as keyof typeof MEMBERS]; // key is a legacy member name here
+    filter[member] ??= fieldOf(column, key);
   }
-  const next = { ...column, filter } as AnyColumnDef;
+  const next = { ...column, filter } as AnyColumnDef; // the spread keeps every column field and replaces only filter
   migrated.set(column, next);
   return next;
 }

@@ -1,4 +1,5 @@
 import { viewShapeOfView } from "./view-shape";
+import { at } from "../lib/typed";
 
 /** What one page of a paged view counts: page units while the view has page starts, else rows. */
 export function pageUnitsOf(view: readonly number[]): number {
@@ -26,7 +27,7 @@ export function pageOfFullRow(view: readonly number[], row: number, size: number
   let high = starts.length - 1;
   while (low < high) {
     const mid = (low + high + 1) >> 1;
-    if (starts[mid]! <= row) low = mid;
+    if (at(starts, mid) <= row) low = mid;
     else high = mid - 1;
   }
   return Math.floor(low / size) + 1;

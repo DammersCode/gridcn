@@ -33,7 +33,7 @@ export type SaveContext = {
 
 /** Hands a throw of a consumer callback to the page (`reportError`), or to `console.error` where the platform has none. */
 export function reportCallbackError(message: string, error: unknown): void {
-  const report = (globalThis as { reportError?: ((error: unknown) => void) | undefined }).reportError;
+  const report = (globalThis as { reportError?: ((error: unknown) => void) | undefined }).reportError; // reportError is missing from older lib typings
   if (typeof report === "function") report(error);
   else console.error(`[data-grid] ${message}`, error);
 }
@@ -84,14 +84,14 @@ export type Isolated<T> = [T] extends [never] ? undefined : T extends PromiseLik
 export function callIsolated<T>(message: string, call: () => T): Isolated<T> {
   try {
     const result = call();
-    if (!isThenable(result)) return result as Isolated<T>;
-    return Promise.resolve(result).then(undefined, (error: unknown) => {
+    if (!isThenable(result)) return result as Isolated<T>; // a non-thenable result is already the Isolated value
+    return Promise.resolve(result).then(undefined, (error: unknown) => { // the rejection handler returns the same Isolated type
       reportCallbackError(message, error);
       return undefined;
     }) as Isolated<T>;
   } catch (error) {
     reportCallbackError(message, error);
-    return undefined as Isolated<T>;
+    return undefined as Isolated<T>; // undefined stands for the Isolated void case
   }
 }
 
@@ -168,9 +168,9 @@ export function readRejections(change: DataChange<unknown>, ack: SaveAck, error:
   }
   if (!Array.isArray(rejected)) return [];
   const out: SaveRejection[] = [];
-  for (const entry of rejected as readonly unknown[]) {
-    if (typeof entry !== "object" || entry === null || typeof (entry as SaveRejection).rowId !== "string") continue;
-    const { rowId, columnId, message, current, keep } = entry as SaveRejection;
+  for (const entry of rejected as readonly unknown[]) { // rejected entries are consumer-shaped; checked structurally below
+    if (typeof entry !== "object" || entry === null || typeof (entry as SaveRejection).rowId !== "string") continue; // same consumer-shaped entry
+    const { rowId, columnId, message, current, keep } = entry as SaveRejection; // the entry passed the structural check above
     out.push({
       rowId,
       ...(typeof columnId === "string" ? { columnId } : {}),

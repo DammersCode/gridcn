@@ -159,7 +159,7 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
   const limits = resolveLimits(options.limits);
   const { byId } = mapOf(options.columns);
   const key = [...byId.values()].find((column) => column.primaryKey);
-  if (!key) throw new QueryError("unsupported", ["ops"]);
+  if (!key) throw new QueryError("unsupported", ["ops"], "a change names rows by key; mark one column primaryKey in the column map");
   if (!isRecord(input) || !Array.isArray(input["ops"])) throw new QueryError("invalid-request", ["ops"]);
   const ops: unknown[] = input["ops"];
   if (ops.length > limits.maxChangeOps) throw new QueryError("limit-exceeded", ["ops"]);
