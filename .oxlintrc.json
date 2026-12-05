@@ -80,7 +80,6 @@
         "registry/default/blocks/data-grid/cell-types/date-calendar.tsx",
         "registry/default/blocks/data-grid/cell-types/date.tsx",
         "registry/default/blocks/data-grid/cell-types/number.tsx",
-        "registry/default/blocks/data-grid/cell-types/select-editor.tsx",
         "registry/default/blocks/data-grid/cell-types/select.tsx",
         "registry/default/blocks/data-grid/cell.tsx",
         "registry/default/blocks/data-grid/clipboard/parse-clipboard.ts",
