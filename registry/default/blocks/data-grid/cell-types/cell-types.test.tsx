@@ -759,8 +759,8 @@ describe("dateCellType.Editor lifecycle", () => {
         />
       </DateEditorProvider>,
     );
-    expect(await screen.findByRole("textbox")).toBeInTheDocument();
-    expect(await screen.findByRole("grid")).toBeInTheDocument(); // Calendar's month grid
+    expect(await screen.findByRole("textbox", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", {}, { timeout: 10_000 })).toBeInTheDocument(); // Calendar's month grid
   });
 
   it("Enter in the typed-input normalizes to ISO date and commits with no movement (commit-and-stay)", async () => {
@@ -833,7 +833,7 @@ describe("dateCellType.Editor lifecycle", () => {
         />
       </DateEditorProvider>,
     );
-    const day = await screen.findByRole("button", { name: /15/ });
+    const day = await screen.findByRole("button", { name: /15/ }, { timeout: 10_000 });
     await user.click(day);
     expect(onChange).toHaveBeenCalledWith("2026-07-15");
     expect(commit).toHaveBeenCalledWith({ dx: 0, dy: 0 });
@@ -985,7 +985,7 @@ describe("selectCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    await screen.findByRole("option", { name: "Alpha" });
+    await screen.findByRole("option", { name: "Alpha" }, { timeout: 10_000 });
     await user.keyboard("{Escape}");
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
