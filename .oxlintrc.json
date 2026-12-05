@@ -66,7 +66,7 @@
       ],
       "rules": { "gridcn/optional-undefined": "error" }
     },
-    // The core has no non-null assertion, no `any` outside the two erasure aliases in store/types.ts, and no new type assertion.
+    // The core has no non-null assertion and no `any` outside the two erasure aliases in store/types.ts; no file outside the list below may gain a type assertion.
     {
       "files": ["registry/default/blocks/data-grid/**/*.ts", "registry/default/blocks/data-grid/**/*.tsx"],
       "rules": { "typescript/no-non-null-assertion": "error", "typescript/no-explicit-any": "error", "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }] }
