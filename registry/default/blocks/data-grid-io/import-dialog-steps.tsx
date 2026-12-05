@@ -16,7 +16,6 @@ import type { ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 import type { CsvDelimiter } from "./parse-import-file";
 import { Dropzone, DropzoneEmptyState, type DropzoneAccept, type DropzoneRejection } from "@/registry/default/blocks/dropzone/dropzone";
 
-type IoLabels = DataGridLabels["io"];
 type SelectItems<TValue extends string> = { value: TValue; label: string }[];
 
 /** Mapping-select value for a source column that maps to no grid column. */
@@ -32,20 +31,20 @@ export type ImportFileZoneProps = {
   acceptedTypesLabel: string;
   maxFileBytes: number;
   onDrop: (acceptedFiles: File[], rejections: DropzoneRejection[]) => void;
-  io: IoLabels;
+  labels: DataGridLabels;
 };
 
-export function ImportFileZone({ hidden, preview, accept, acceptedTypesLabel, maxFileBytes, onDrop, io }: ImportFileZoneProps): ReactNode {
+export function ImportFileZone({ hidden, preview, accept, acceptedTypesLabel, maxFileBytes, onDrop, labels }: ImportFileZoneProps): ReactNode {
   if (hidden) return null;
   return preview ? (
-    <Dropzone compact accept={accept} accessibleDescription={acceptedTypesLabel} maxFiles={1} maxSize={maxFileBytes} onDrop={onDrop} aria-label={io.chooseFile}>
+    <Dropzone compact accept={accept} accessibleDescription={acceptedTypesLabel} maxFiles={1} maxSize={maxFileBytes} onDrop={onDrop} aria-label={labels.io.chooseFile}>
       <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-sm text-foreground">{preview.fileName}</span>
-      <span className="shrink-0 text-xs text-muted-foreground">{io.replaceFile}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{labels.io.replaceFile}</span>
     </Dropzone>
   ) : (
-    <Dropzone accept={accept} accessibleDescription={acceptedTypesLabel} maxFiles={1} maxSize={maxFileBytes} onDrop={onDrop} aria-label={io.chooseFile}>
-      <DropzoneEmptyState title={io.chooseFile} description={io.emptyDropzoneCaption(io.maxFileSize(maxFileBytes))} />
+    <Dropzone accept={accept} accessibleDescription={acceptedTypesLabel} maxFiles={1} maxSize={maxFileBytes} onDrop={onDrop} aria-label={labels.io.chooseFile}>
+      <DropzoneEmptyState title={labels.io.chooseFile} description={labels.io.emptyDropzoneCaption(labels.io.maxFileSize(maxFileBytes))} />
     </Dropzone>
   );
 }
@@ -58,25 +57,25 @@ export type ImportAlertsProps = {
   buildError: ImportErrorKey | "importBuildFailed" | "checkFailed" | null;
   mergeFailed: boolean;
   mergeMessage: string | null;
-  io: IoLabels;
+  labels: DataGridLabels;
 };
 
-export function ImportAlerts({ importBlock, unsupportedDrop, error, rejectedCount, buildError, mergeFailed, mergeMessage, io }: ImportAlertsProps): ReactNode {
+export function ImportAlerts({ importBlock, unsupportedDrop, error, rejectedCount, buildError, mergeFailed, mergeMessage, labels }: ImportAlertsProps): ReactNode {
   return (
     <>
-      {importBlock && <p role="alert" className="text-sm text-destructive">{io[importBlock]}</p>}
+      {importBlock && <p role="alert" className="text-sm text-destructive">{labels.io[importBlock]}</p>}
 
-      {unsupportedDrop && <p role="alert" className="text-sm text-destructive">{io.errorUnsupportedFile}</p>}
+      {unsupportedDrop && <p role="alert" className="text-sm text-destructive">{labels.io.errorUnsupportedFile}</p>}
 
-      {error && <p role="alert" className="text-sm text-destructive">{io[error]}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{labels.io[error]}</p>}
 
-      {rejectedCount > 0 && <p role="alert" className="text-sm text-destructive">{io.importRejectedCells(rejectedCount)}</p>}
+      {rejectedCount > 0 && <p role="alert" className="text-sm text-destructive">{labels.io.importRejectedCells(rejectedCount)}</p>}
 
-      {buildError && <p role="alert" className="text-sm text-destructive">{io[buildError]}</p>}
+      {buildError && <p role="alert" className="text-sm text-destructive">{labels.io[buildError]}</p>}
 
       {mergeFailed && (
         <p role="alert" className="text-sm text-destructive">
-          {mergeMessage ? io.importFailedWithMessage(mergeMessage) : io.importMergeFailed}
+          {mergeMessage ? labels.io.importFailedWithMessage(mergeMessage) : labels.io.importMergeFailed}
         </p>
       )}
     </>
@@ -89,20 +88,20 @@ export type CheckStepTableProps = {
   summary?: ImportCheckSummary | undefined;
   columns: readonly Parameters<typeof columnLabelText>[0][];
   locale: string;
-  io: IoLabels;
+  labels: DataGridLabels;
 };
 
-export function CheckStepTable({ refusals, more, summary, columns, locale, io }: CheckStepTableProps): ReactNode {
+export function CheckStepTable({ refusals, more, summary, columns, locale, labels }: CheckStepTableProps): ReactNode {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <p className="text-sm font-medium text-foreground">{io.checkSummary({ refused: refusals.length + more, ...summary })}</p>
+      <p className="text-sm font-medium text-foreground">{labels.io.checkSummary({ refused: refusals.length + more, ...summary })}</p>
       <div className="min-w-0 overflow-hidden rounded-md border border-border">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>{io.checkRowHeading}</TableHead>
-              <TableHead>{io.checkColumnHeading}</TableHead>
-              <TableHead>{io.checkMessageHeading}</TableHead>
+              <TableHead>{labels.io.checkRowHeading}</TableHead>
+              <TableHead>{labels.io.checkColumnHeading}</TableHead>
+              <TableHead>{labels.io.checkMessageHeading}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -120,7 +119,7 @@ export function CheckStepTable({ refusals, more, summary, columns, locale, io }:
         </Table>
       </div>
       {refusals.length + more > CHECK_STEP_ROWS && (
-        <span className="text-xs text-muted-foreground">{io.checkAndMore(refusals.length + more - CHECK_STEP_ROWS)}</span>
+        <span className="text-xs text-muted-foreground">{labels.io.checkAndMore(refusals.length + more - CHECK_STEP_ROWS)}</span>
       )}
     </div>
   );
@@ -133,27 +132,27 @@ export type ImportOptionsRowProps = {
   setHasHeaderRow: (hasHeaderRow: boolean) => void;
   setDelimiter: (delimiter: CsvDelimiter) => Promise<void>;
   setSheetName: (sheetName: string) => Promise<void>;
-  io: IoLabels;
+  labels: DataGridLabels;
 };
 
-export function ImportOptionsRow({ preview, headerRowId, delimiterItems, setHasHeaderRow, setDelimiter, setSheetName, io }: ImportOptionsRowProps): ReactNode {
+export function ImportOptionsRow({ preview, headerRowId, delimiterItems, setHasHeaderRow, setDelimiter, setSheetName, labels }: ImportOptionsRowProps): ReactNode {
   return (
     <div className="flex items-center gap-4">
       <div className="flex items-center gap-2">
         <Checkbox id={headerRowId} checked={preview.hasHeaderRow} onCheckedChange={(checked) => setHasHeaderRow(checked === true)} />
-        <Label htmlFor={headerRowId}>{io.hasHeaderRow}</Label>
+        <Label htmlFor={headerRowId}>{labels.io.hasHeaderRow}</Label>
       </div>
       {preview.delimiter !== undefined && (
         <label className="flex items-center gap-2 text-sm text-foreground">
-          {io.delimiter}
+          {labels.io.delimiter}
           <Select items={delimiterItems} value={preview.delimiter} onValueChange={(value) => {
             const item = delimiterItems.find((option) => option.value === value);
             if (item) void setDelimiter(item.value);
           }}>
-            <SelectTrigger className="w-36" size="sm" aria-label={io.delimiter}>
+            <SelectTrigger className="w-36" size="sm" aria-label={labels.io.delimiter}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent role="dialog" aria-label={io.delimiter}>
+            <SelectContent role="dialog" aria-label={labels.io.delimiter}>
               {delimiterItems.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
                   {item.label}
@@ -165,14 +164,14 @@ export function ImportOptionsRow({ preview, headerRowId, delimiterItems, setHasH
       )}
       {preview.sheetNames !== undefined && preview.sheetNames.length > 1 && (
         <label className="flex items-center gap-2 text-sm text-foreground">
-          {io.sheet}
+          {labels.io.sheet}
           <Select value={preview.sheetName ?? preview.sheetNames[0]} onValueChange={(value) => {
             if (typeof value === "string") void setSheetName(value);
           }}>
-            <SelectTrigger className="w-40" size="sm" aria-label={io.sheet}>
+            <SelectTrigger className="w-40" size="sm" aria-label={labels.io.sheet}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent role="dialog" aria-label={io.sheet}>
+            <SelectContent role="dialog" aria-label={labels.io.sheet}>
               {preview.sheetNames.map((name) => (
                 <SelectItem key={name} value={name} title={name}>
                   {name}
@@ -193,10 +192,10 @@ type MappingHeadCellProps = {
   mappingId: string;
   mappingItems: SelectItems<string>;
   setMapping: (importColumnIndex: number, gridColumnId: string | null) => void;
-  io: IoLabels;
+  labels: DataGridLabels;
 };
 
-function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappingItems, setMapping, io }: MappingHeadCellProps): ReactNode {
+function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappingItems, setMapping, labels }: MappingHeadCellProps): ReactNode {
   const currentGridColumnId = mapping[importColumnIndex]?.gridColumnId ?? null;
   // one source per grid column: a column mapped elsewhere is disabled
   const takenElsewhere = new Set(
@@ -217,10 +216,10 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
             setMapping(importColumnIndex, value === SKIP_VALUE || value === null ? null : value)
           }
         >
-          <SelectTrigger className="w-full" size="sm" aria-label={io.mapColumnAriaLabel(header)}>
+          <SelectTrigger className="w-full" size="sm" aria-label={labels.io.mapColumnAriaLabel(header)}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent role="dialog" aria-label={io.mapColumnAriaLabel(header)}>
+          <SelectContent role="dialog" aria-label={labels.io.mapColumnAriaLabel(header)}>
             {mappingItems.map((item) => (
               <SelectItem key={item.value} value={item.value} disabled={takenElsewhere.has(item.value)}>
                 {item.label}
@@ -235,7 +234,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
             size="icon"
             className="size-7 shrink-0"
             id={`${mappingId}-skip-${importColumnIndex}`}
-            aria-label={io.skipColumnQuick}
+            aria-label={labels.io.skipColumnQuick}
             aria-labelledby={`${mappingId}-skip-${importColumnIndex} ${mappingId}-header-${importColumnIndex}`}
             onClick={() => setMapping(importColumnIndex, null)}
           >
@@ -253,17 +252,17 @@ export type ImportMappingPreviewProps = Omit<MappingHeadCellProps, "header" | "i
   importRowCount: number;
 };
 
-export function ImportMappingPreview({ preview, previewRows, importRowCount, mappingId, mappingItems, setMapping, io }: ImportMappingPreviewProps): ReactNode {
+export function ImportMappingPreview({ preview, previewRows, importRowCount, mappingId, mappingItems, setMapping, labels }: ImportMappingPreviewProps): ReactNode {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-sm font-medium text-foreground">{io.mapColumns}</span>
+      <span className="text-sm font-medium text-foreground">{labels.io.mapColumns}</span>
       <div className="min-w-0 overflow-hidden rounded-md border border-border">
         {/* fixed layout gives every column an identical track — keeps selects and preview cells aligned */}
         <Table className="table-fixed" style={{ minWidth: `${preview.importHeaders.length * 9}rem` }}>
           <TableHeader>
             <TableRow className="hover:bg-transparent has-aria-expanded:bg-transparent">
               {preview.importHeaders.map((header, importColumnIndex) => (
-                <MappingHeadCell key={importColumnIndex} header={header} importColumnIndex={importColumnIndex} mapping={preview.mapping} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} io={io} />
+                <MappingHeadCell key={importColumnIndex} header={header} importColumnIndex={importColumnIndex} mapping={preview.mapping} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} labels={labels} />
               ))}
             </TableRow>
           </TableHeader>
@@ -281,10 +280,10 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
         </Table>
       </div>
       {preview.importHeaders.length > 1 && (
-        <span className="text-xs text-muted-foreground">{io.mapColumnsHint}</span>
+        <span className="text-xs text-muted-foreground">{labels.io.mapColumnsHint}</span>
       )}
       <span className="text-xs text-muted-foreground">
-        {io.previewTruncated(previewRows.length, importRowCount)}
+        {labels.io.previewTruncated(previewRows.length, importRowCount)}
       </span>
     </div>
   );
@@ -300,28 +299,28 @@ export type ImportFooterProps = {
   confirmDisabled: boolean;
   isValidating: boolean;
   rejectedCount: number;
-  io: IoLabels;
+  labels: DataGridLabels;
 };
 
-export function ImportFooter({ checking, onBack, onImportAnyway, onCancel, onConfirm, confirmButtonRef, confirmDisabled, isValidating, rejectedCount, io }: ImportFooterProps): ReactNode {
+export function ImportFooter({ checking, onBack, onImportAnyway, onCancel, onConfirm, confirmButtonRef, confirmDisabled, isValidating, rejectedCount, labels }: ImportFooterProps): ReactNode {
   return (
     <DialogFooter>
       {checking ? (
         <Fragment key="check">
           <Button type="button" variant="outline" onClick={onBack} autoFocus>
-            {io.back}
+            {labels.io.back}
           </Button>
           <Button type="button" onClick={onImportAnyway} disabled={isValidating}>
-            {io.importAnyway}
+            {labels.io.importAnyway}
           </Button>
         </Fragment>
       ) : (
         <Fragment key="confirm">
           <Button type="button" variant="outline" onClick={onCancel}>
-            {rejectedCount > 0 ? io.close : io.cancel}
+            {rejectedCount > 0 ? labels.io.close : labels.io.cancel}
           </Button>
           <Button ref={confirmButtonRef} type="button" onClick={onConfirm} disabled={confirmDisabled}>
-            {io.import}
+            {labels.io.import}
           </Button>
         </Fragment>
       )}

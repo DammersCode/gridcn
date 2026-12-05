@@ -132,7 +132,8 @@ export function FindReplacePanel({ panelStore }: PanelProps): ReactNode {
 
 function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: boolean }): ReactNode {
   const api = useDataGridApi();
-  const labels = useDataGridLabels().findReplace;
+  const gridLabels = useDataGridLabels();
+  const labels = gridLabels.findReplace;
   const readOnly = useDataGridReadOnly();
   const serverHeld = useDataGridSelector<unknown, boolean>((state) => state.serverHeld);
   const instanceId = useDataGridInstanceId();
@@ -310,7 +311,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const resultHasRows = resultScope && typeof totalRowCount === "number" && totalRowCount > 0;
   const canStep = hasMatches || (resultHasRows && find.trim() !== "" && searchedText === find);
   const noResults = status === null && find.trim() !== "" && searchedText === find && !hasMatches && !resultHasRows;
-  const statusText = statusTextOf({ labels, status, find, searchedText, resultScope, totalRowCount, hasMatches, cursor, matchCount: matches.length, capped });
+  const statusText = statusTextOf({ labels: gridLabels, status, find, searchedText, resultScope, totalRowCount, hasMatches, cursor, matchCount: matches.length, capped });
 
   // Not the Popover primitive: the panel docks to the grid corner without a trigger and keeps its own focus and Escape rules.
   return (
@@ -328,7 +329,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       className={cn("flex w-80 flex-col gap-1 rounded-lg bg-popover p-2 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10", panelStore.getOptions().className)}
     >
       <FindRow
-        labels={labels}
+        labels={gridLabels}
         readOnly={readOnly}
         showReplace={showReplace}
         replaceRowId={replaceRowId}
@@ -346,7 +347,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       />
       {showReplace && (
         <ReplaceRow
-          labels={labels}
+          labels={gridLabels}
           readOnly={readOnly}
           replaceRowId={replaceRowId}
           replacement={replacement}

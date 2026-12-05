@@ -375,13 +375,13 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
         </DialogHeader>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <ImportFileZone hidden={checkStep !== null} preview={preview} accept={accept} acceptedTypesLabel={acceptedTypesLabel} maxFileBytes={maxFileBytes} onDrop={onDropFiles} io={labels.io} />
-          <ImportAlerts importBlock={importBlock} unsupportedDrop={unsupportedDrop} error={error} rejectedCount={rejectedCount} buildError={buildError} mergeFailed={mergeFailed} mergeMessage={mergeMessage} io={labels.io} />
-          {checkStep && <CheckStepTable refusals={checkStep.refusals} more={checkStep.more} summary={checkStep.summary} columns={allColumns} locale={locale} io={labels.io} />}
+          <ImportFileZone hidden={checkStep !== null} preview={preview} accept={accept} acceptedTypesLabel={acceptedTypesLabel} maxFileBytes={maxFileBytes} onDrop={onDropFiles} labels={labels} />
+          <ImportAlerts importBlock={importBlock} unsupportedDrop={unsupportedDrop} error={error} rejectedCount={rejectedCount} buildError={buildError} mergeFailed={mergeFailed} mergeMessage={mergeMessage} labels={labels} />
+          {checkStep && <CheckStepTable refusals={checkStep.refusals} more={checkStep.more} summary={checkStep.summary} columns={allColumns} locale={locale} labels={labels} />}
           {preview && !checkStep && (
             <>
-              <ImportOptionsRow preview={preview} headerRowId={headerRowId} delimiterItems={delimiterItems} setHasHeaderRow={setHasHeaderRow} setDelimiter={setDelimiter} setSheetName={setSheetName} io={labels.io} />
-              <ImportMappingPreview preview={preview} previewRows={previewRows} importRowCount={importRows.length} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} io={labels.io} />
+              <ImportOptionsRow preview={preview} headerRowId={headerRowId} delimiterItems={delimiterItems} setHasHeaderRow={setHasHeaderRow} setDelimiter={setDelimiter} setSheetName={setSheetName} labels={labels} />
+              <ImportMappingPreview preview={preview} previewRows={previewRows} importRowCount={importRows.length} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} labels={labels} />
             </>
           )}
         </div>
@@ -396,7 +396,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           confirmDisabled={!preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || rejectedCount > 0}
           isValidating={isValidating}
           rejectedCount={rejectedCount}
-          io={labels.io}
+          labels={labels}
         />
         <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.io.close} />}>
           <X />
