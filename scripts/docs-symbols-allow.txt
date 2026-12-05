@@ -1,6 +1,6 @@
 # Names that are not gridcn symbols but appear in docs prose. Names separated by spaces, reason after #.
 # Internal exports that docs name for another reason. A "page.mdx: names" line allows them on that page only.
-selectRow selectColumn # keymap action names
+selectRow selectColumn selectLine # keymap action names
 selectCell extendTo pushRange extendSelection # store actions on api.actions
 formatValue # DataGridStatusBar prop
 clampRectToWindow splitRectByPinZones # members of OverlayPluginCtx
