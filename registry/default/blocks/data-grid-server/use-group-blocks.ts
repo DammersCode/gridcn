@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { COLLAPSED, holeRowId, normalizeExpanded, pivotSorts, type ExpandedRuleCtx, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isolatedRule, openTestOf, type OpenDefaults } from "./open-rule";
-import { blockOf, createGroupStore, evictBlock, evictPivotCells, isTreeStore, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
+import { blockOf, createGroupStore, evictBlock, evictPivotCells, isTreeStore, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold, type RowsList } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
 import { assertRowIdsNotReserved, readGroupsAnswer } from "./read-groups-answer";
@@ -56,7 +56,7 @@ type Engine<TData> = {
   window: RowRange | null;
   reason: FetchReason;
   tick: number;
-  idIndex: Map<string, { list: GroupList<TData>; offset: number }> | null;
+  idIndex: Map<string, { list: RowsList<TData>; offset: number }> | null;
   landed: { list: GroupList<TData>; start: number; end: number }[];
   cancelFrame: (() => void) | null;
   pumpTimer: ReturnType<typeof setTimeout> | null;
@@ -91,10 +91,10 @@ function createEngine<TData>(): Engine<TData> {
   };
 }
 /** `laidFor` is the `groupBy` of the layout, so a held view keeps the group columns it shows. */
-type ViewState<TData> = GroupView<TData> & { loading: boolean; groupCount: number | null; pivotHold?: PivotHold | undefined; laidFor?: readonly string[] | undefined; held?: true | undefined };
+type ViewState<TData> = Omit<GroupView<TData>, "data"> & { data: readonly (TData | undefined)[]; loading: boolean; groupCount: number | null; pivotHold?: PivotHold | undefined; laidFor?: readonly string[] | undefined; held?: true | undefined };
 
 // One frozen empty array, so a layout with no rows keeps the reference the grid already holds.
-const NO_ROWS = Object.freeze([]) as never[];
+const NO_ROWS: readonly never[] = Object.freeze([]);
 const emptyView = <TData,>(): ViewState<TData> => ({ data: NO_ROWS, slots: [], owners: [], offsets: [], leafCount: 0, holes: 0, loading: false, groupCount: null });
 
 const pivotOf = <TData,>(store: GroupStore<TData>) => (store.pivot?.layout ? { pivotHold: store.pivot } : null);
@@ -118,23 +118,24 @@ function pivotPageSizes(options: readonly number[] = DEFAULT_PAGE_SIZES): readon
 
 /** The pivot column when `spec.pivot` can be sent: 1 pivot column outside 1 to 4 `groupBy` columns, and at least 1 aggregate. */
 function pivotColumnOf(spec: ServerSpec): string | null {
-  const ids = spec.pivot?.columnIds;
-  const levels = spec.groupBy?.length ?? 0;
-  if (ids?.length !== 1 || levels < 1 || levels > MAX_PIVOT_LEVELS || !spec.aggregates?.length || spec.groupBy!.includes(ids[0]!)) return null;
-  return ids[0]!;
+  const ids = spec.pivot?.columnIds ?? NO_GROUPS;
+  const groupBy = spec.groupBy ?? NO_GROUPS;
+  const [only] = ids;
+  if (ids.length !== 1 || only === undefined || groupBy.length < 1 || groupBy.length > MAX_PIVOT_LEVELS || !spec.aggregates?.length || groupBy.includes(only)) return null;
+  return only;
 }
 
 /** The spec a request carries: under pivot only the `groupBy` and pivot sorts, and no `pivot` that cannot be sent. */
 function requestSpecOf(spec: ServerSpec, pivot: string | null): ServerSpec {
   if (pivot === null) return spec.pivot ? withoutPivot(spec) : spec;
-  const sorts = pivotSorts(spec.sorts, spec.groupBy!, [pivot]);
+  const sorts = pivotSorts(spec.sorts, spec.groupBy ?? NO_GROUPS, [pivot]);
   return sorts === spec.sorts ? spec : { ...spec, sorts };
 }
 
 /** Whether the options opt in to grouping; read once per hook, so the choice holds for its life. */
 export function groupsEnabled(options: { spec?: { groupBy?: unknown } | undefined; defaultSpec?: unknown; expanded?: unknown; defaultExpanded?: unknown; onExpandedChange?: unknown; hasChildren?: unknown; getParentId?: unknown }): boolean {
   const seed = options.defaultSpec;
-  const seeded = typeof seed === "object" && seed !== null && (seed as { groupBy?: unknown }).groupBy !== undefined;
+  const seeded = typeof seed === "object" && seed !== null && "groupBy" in seed && seed.groupBy !== undefined;
   return options.spec?.groupBy !== undefined || seeded || options.expanded !== undefined || options.defaultExpanded !== undefined || options.onExpandedChange !== undefined || treeEnabled(options);
 }
 
@@ -209,7 +210,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
   const overscan = () => positiveInteger(live.current.options.overscan, DEFAULT_OVERSCAN, 0);
   const idOf = (row: TData, index: number) => live.current.options.getRowId(row, index);
 
-  const syncError = () => setError(getEngine().failed.size > 0 ? [...getEngine().failed.values()].at(-1)!.error : null);
+  const syncError = () => setError([...getEngine().failed.values()].at(-1)?.error ?? null);
 
   const hold = (loading: boolean) => setView((prev) => (prev.loading === loading && prev.held ? prev : { ...prev, loading, held: true }));
 
@@ -219,7 +220,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     return [...wantedBlocks(store)].some(([key, entry]) => engine.flight.has(key) || (!entry.list.blocks.has(entry.block) && !engine.failed.has(key)));
   };
 
-  const publish = (emitted?: readonly unknown[]) => {
+  const publish = (emitted?: readonly TData[]) => {
     const store = getEngine().store;
     if (!store && getEngine().holding) return hold(true);
     if (!store) {
@@ -245,7 +246,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     // Group rows are `undefined`, so a landing that only fills groups keeps the array and the grid sees no data change.
     const shown = engine.view?.data ?? NO_ROWS;
     // The grid's own array keeps a late copy of it out of the grid.
-    const data = sameRows(shown, laid.data) ? shown : emitted && sameRows(emitted, laid.data) ? (emitted as typeof laid.data) : laid.data;
+    const data = sameRows(shown, laid.data) ? shown : emitted && sameRows(emitted, laid.data) ? emitted : laid.data;
     const next = { ...laid, data, loading: engine.flight.size > 0, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store), laidFor: store.groupBy } satisfies ViewState<TData>;
     engine.view = next;
     // The old view stays until the rows under the window answer; a failed top block keeps it next to the error bar.
@@ -293,7 +294,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
   const evictOverCap = (store: GroupStore<TData>) => {
     const cap = live.current.options.maxLoadedRows;
     const limit = typeof cap === "number" && !Number.isNaN(cap) ? Math.max(cap, store.blockSize) : DEFAULT_MAX_LOADED_ROWS;
-    const loaded: { list: GroupList<TData>; block: number; stamp: number }[] = [];
+    const loaded: { list: RowsList<TData>; block: number; stamp: number }[] = [];
     for (const list of store.lists.values()) if (list.kind === "rows") for (const entry of list.blocks) loaded.push({ list, block: entry[0], stamp: entry[1] });
     let rows = loaded.length * store.blockSize;
     if (rows <= limit) return;
@@ -303,7 +304,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     for (const { list, block, stamp } of loaded) {
       if (rows <= limit || stamp >= getEngine().tick - 1) break;
       const start = block * store.blockSize;
-      const held = protectedIds && list.entries.slice(start, start + store.blockSize).some((row) => row !== undefined && protectedIds.has(idOf(row as TData, start)));
+      const held = protectedIds && list.entries.slice(start, start + store.blockSize).some((row) => row !== undefined && protectedIds.has(idOf(row, start)));
       // A tree shows several lists in view at once; evicting one of them would refetch it in a loop.
       if (held || shown?.has(`${list.id}|${block}`)) continue;
       evictBlock(store, list, block);
@@ -341,7 +342,8 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
   };
 
   const land = (key: string, flight: Flight<TData>, answer: unknown, range: RowRange) => {
-    const store = getEngine().store!;
+    const store = getEngine().store;
+    if (!store) return;
     const { list } = flight;
     getEngine().flight.delete(key);
     getEngine().stale.delete(key);
@@ -403,8 +405,10 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     const from = Math.max(0, range.start - overscan());
     const to = Math.min(laid.data.length, range.end + overscan());
     for (let row = from; row < to; row++) {
-      const list = laid.owners[row]!;
-      const block = blockOf(laid.offsets[row]!, store.blockSize);
+      const list = laid.owners[row];
+      const offset = laid.offsets[row];
+      if (list === undefined || offset === undefined) continue;
+      const block = blockOf(offset, store.blockSize);
       const key = `${list.id}|${block}`;
       if (!found.has(key)) found.set(key, { list, block, distance: Math.abs(row - middle) });
     }
@@ -474,7 +478,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     if (engine.store && saving) {
       for (const list of engine.store.lists.values()) {
         if (list.kind !== "rows") continue;
-        list.entries.forEach((row, offset) => row !== undefined && saving.has(idOf(row as TData, offset)) && engine.displaced.set(idOf(row as TData, offset), row as TData));
+        list.entries.forEach((row, offset) => row !== undefined && saving.has(idOf(row, offset)) && engine.displaced.set(idOf(row, offset), row));
       }
     }
     engine.store = null;
@@ -565,8 +569,9 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     const laid = engine.view;
     if (!store || !laid) return;
     for (let row = Math.max(0, range.start); row < Math.min(range.end, laid.data.length); row++) {
-      const list = laid.owners[row]!;
-      if (list.kind === "rows") evictBlock(store, list, blockOf(laid.offsets[row]!, store.blockSize));
+      const list = laid.owners[row];
+      const offset = laid.offsets[row];
+      if (list?.kind === "rows" && offset !== undefined) evictBlock(store, list, blockOf(offset, store.blockSize));
     }
     engine.idIndex = null;
     publish();
@@ -588,14 +593,15 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
       if (!prev.held) return prev;
       const groupRows = new Set(prev.slots.map((slot) => slot.viewRow));
       const data = prev.data.map((row, index) => {
-        const op = row === undefined || groupRows.has(index) ? undefined : updates.get(idOf(row, index));
-        return op ? (rowOf ? rowOf(op, row as TData) : op.row) : row;
+        if (row === undefined || groupRows.has(index)) return row;
+        const op = updates.get(idOf(row, index));
+        return op ? (rowOf ? rowOf(op, row) : op.row) : row;
       });
       return { ...prev, data };
     });
   };
 
-  const applyUpdates = (change: DataChange<TData>, next?: readonly unknown[]) => {
+  const applyUpdates = (change: DataChange<TData>, next?: readonly TData[]) => {
     const engine = getEngine();
     if (engine.holding) holdUpdates(change);
     const store = engine.store;
@@ -611,7 +617,8 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
       }
       const at = index.get(op.rowId);
       if (!at) continue;
-      at.list.entries[at.offset] = rowOf ? rowOf(op, at.list.entries[at.offset] as TData) : op.row;
+      const prev = at.list.entries[at.offset];
+      at.list.entries[at.offset] = rowOf && prev !== undefined ? rowOf(op, prev) : op.row;
       written = true;
     }
     if (written) publish(next);
@@ -799,21 +806,21 @@ function noop() {}
 const noopFlag = (_immediate: boolean) => {};
 const noopReason = (_reason: FetchReason) => {};
 const noopReport = (_report: SaveRefreshReport) => {};
-function noopChange<TData>(_change: DataChange<TData>, _next?: readonly unknown[]) {}
+function noopChange<TData>(_change: DataChange<TData>, _next?: readonly TData[]) {}
 const noopRange = (_range: RowRange) => {};
 const noopRetry = (_listId?: string) => {};
 
-function firstViewRow<TData>(view: GroupView<TData>, list: GroupList<TData>, offset: number): number {
+function firstViewRow<TData>(view: Pick<GroupView<TData>, "owners" | "offsets">, list: GroupList<TData>, offset: number): number {
   for (let row = 0; row < view.owners.length; row++) if (view.owners[row] === list && view.offsets[row] === offset) return row;
   return -1;
 }
 
 function indexRows<TData>(store: GroupStore<TData>, idOf: (row: TData, index: number) => string) {
-  const index = new Map<string, { list: GroupList<TData>; offset: number }>();
+  const index = new Map<string, { list: RowsList<TData>; offset: number }>();
   for (const list of store.lists.values()) {
     if (list.kind !== "rows") continue;
     list.entries.forEach((row, offset) => {
-      if (row !== undefined) index.set(idOf(row as TData, offset), { list, offset });
+      if (row !== undefined) index.set(idOf(row, offset), { list, offset });
     });
   }
   return index;
