@@ -1602,6 +1602,11 @@
          ],
          "files": [
             {
+               "path": "registry/default/blocks/data-grid-pinned-rows/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-pinned-rows/typed.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows.ts",
                "type": "registry:component",
                "target": "components/data-grid-pinned-rows/data-grid-pinned-rows.ts"
@@ -1661,6 +1666,11 @@
             "popover"
          ],
          "files": [
+            {
+               "path": "registry/default/blocks/data-grid-lookup/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-lookup/typed.ts"
+            },
             {
                "path": "registry/default/blocks/data-grid-lookup/data-grid-lookup.ts",
                "type": "registry:component",
@@ -1853,6 +1863,11 @@
             "DammersCode/gridcn/use-debounce"
          ],
          "files": [
+            {
+               "path": "registry/default/blocks/data-grid-toolbar/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-toolbar/typed.ts"
+            },
             {
                "path": "registry/default/blocks/data-grid-toolbar/data-grid-toolbar.ts",
                "type": "registry:component",
@@ -2177,6 +2192,11 @@
             "label"
          ],
          "files": [
+            {
+               "path": "registry/default/blocks/data-grid-io/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-io/typed.ts"
+            },
             {
                "path": "registry/default/blocks/data-grid-io/data-grid-io.ts",
                "type": "registry:component",
@@ -2587,6 +2607,11 @@
          ],
          "files": [
             {
+               "path": "registry/default/blocks/data-grid-views/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-views/typed.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-views/data-grid-views.ts",
                "type": "registry:component",
                "target": "components/data-grid-views/data-grid-views.ts"
@@ -2662,6 +2687,11 @@
          ],
          "files": [
             {
+               "path": "registry/default/blocks/data-grid-status-bar/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-status-bar/typed.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-status-bar/data-grid-status-bar.ts",
                "type": "registry:component",
                "target": "components/data-grid-status-bar/data-grid-status-bar.ts"
@@ -2704,6 +2734,11 @@
             "DammersCode/gridcn/data-grid-pagination"
          ],
          "files": [
+            {
+               "path": "registry/default/blocks/data-grid-find-replace/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-find-replace/typed.ts"
+            },
             {
                "path": "registry/default/blocks/data-grid-find-replace/data-grid-find-replace.ts",
                "type": "registry:component",
@@ -4247,6 +4282,11 @@
             "separator"
          ],
          "files": [
+            {
+               "path": "registry/default/blocks/data-grid-comments/typed.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-comments/typed.ts"
+            },
             {
                "path": "registry/default/blocks/data-grid-comments/data-grid-comments.ts",
                "type": "registry:component",

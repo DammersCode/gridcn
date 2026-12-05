@@ -325,6 +325,7 @@ export const MESSAGES = [
       { text: "The saved views are in an unknown format", file: "registry/default/blocks/data-grid-views/use-data-grid-views.ts", find: "The saved views are in an unknown format", fix: "`useDataGridViews` reports it through `error` and `onError` when `load` resolves a value it cannot read. Return the document that `save` received.", page: "/docs/sort-filter-search/saved-views#storage" },
       { text: "The saved views are too large to store", file: "registry/default/blocks/data-grid-views/use-data-grid-views.ts", find: "The saved views are too large to store", fix: "`useDataGridViews` reports it through `error` and `onError` and skips that save. Delete views until the document is smaller.", page: "/docs/sort-filter-search/saved-views#storage" },
       { text: "unknown sheet \"<name>\"", file: "registry/default/blocks/data-grid-io/parse-import-file.ts", find: 'unknown sheet "${sheetName}"', fix: "Pass the name of a sheet that the file has.", page: "/docs/add-options/import-export/import-options" },
+      { text: "[data-grid-io] mapColumn returned a promise, so applyImportOptions has no mapping. Call resolveImportMapping, which awaits it.", file: "registry/default/blocks/data-grid-io/match-import-column.ts", find: "so applyImportOptions has no mapping", fix: "Call `resolveImportMapping` when `mapColumn` can return a promise, and await its answer.", page: "/docs/add-options/import-export/import-options" },
       { text: "[data-grid-io] invalid xlsx sheet name: <name>", file: "registry/default/blocks/data-grid-io/export-grid.ts", find: "invalid xlsx sheet name", fix: "Pass a `sheetName` of 1 to 31 characters, without an apostrophe at either end, other than `History`, and without `\\ / ? * [ ] :`.", page: "/docs/add-options/import-export/export-options" },
       { text: "[data-grid-io] an export source batch must be an array", file: "registry/default/blocks/data-grid-io/export-source.ts", find: "an export source batch must be an array", fix: "Return an array of rows, or yield arrays of rows, from the export source.", page: "/docs/import-export/export-whole-result" },
       { text: "[data-grid-io] an export source returned only empty batches", file: "registry/default/blocks/data-grid-io/export-source.ts", find: "an export source returned only empty batches", fix: "End the source when it has no more rows. Do not yield endless empty batches.", page: "/docs/import-export/export-whole-result" },
@@ -662,6 +663,14 @@ const CODE = "throws an internal code that the import dialog maps to a label in 
 
 /** Call sites that print or throw a message without a row. `line` is a fragment of the call line. */
 export const OMITTED = [
+  ...[
+    ["data-grid-comments/comment-engine.ts", 'throw new RangeError("[data-grid-comments] a remote dispatch'],
+    ["data-grid-history/use-data-grid-state.ts", 'throw new Error("[data-grid-history] getRowId was removed'],
+    ["data-grid-io/export-grid.ts", 'throw new TypeError("[data-grid-io] a text export built a cell'],
+    ["data-grid-status-bar/use-data-grid-selection-stats.ts", 'throw new TypeError("[data-grid-status-bar] the grid has no text cell'],
+    ["data-grid-toolbar/filter-menu.tsx", 'throw new RangeError("[data-grid-toolbar] a filter node has no'],
+  ].map(([file, line]) => ({ file: `${B}/${file}`, line, reason: "an internal invariant that narrows a type: a throw is a bug, never a user message" })),
+  ...["fill", "find-replace", "io", "status-bar", "toolbar"].map((name) => ({ file: `${B}/data-grid-${name}/typed.ts`, line: "throw new RangeError(", reason: "an internal bounds check: a miss is a bug, never a user message" })),
   { file: `${B}/data-grid/store/write-ack.ts`, line: "reportCallbackError(message, error)", reason: FORWARD },
   ...["store/data-write.ts"].map((file) => ({ file: `${B}/data-grid/${file}`, line: 'reportCallbackError("a callback threw during the write, so the write is cancelled:"', reason: "prints the message of the verdict-hold row above" })),
   { file: `${B}/data-grid/store/async-gate.ts`, line: "throw new TypeError(`[data-grid] ${message}`);", reason: "forwards the setValue and clearValue messages" },

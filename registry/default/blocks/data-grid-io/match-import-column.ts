@@ -91,7 +91,7 @@ export function applyImportOptions(
   options: { defaultSkipColumns?: readonly (string | number)[] | undefined; mapColumn?: ((header: string, index: number) => string | null | undefined) | undefined } = {},
 ): (string | null)[] {
   const mapping = resolveImportMapping(importHeaders, gridColumns, options);
-  if (!Array.isArray(mapping)) throw new TypeError("[data-grid-io] mapColumn returned a promise; call resolveImportMapping, which awaits it");
+  if (!Array.isArray(mapping)) throw new TypeError("[data-grid-io] mapColumn returned a promise, so applyImportOptions has no mapping. Call resolveImportMapping, which awaits it.");
   return mapping;
 }
 
