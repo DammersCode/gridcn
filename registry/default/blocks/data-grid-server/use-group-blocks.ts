@@ -45,33 +45,51 @@ export type UseDataGridServerRowsGroupOptions<TData = unknown> = {
 } & ServerPivotOptions &
   UseDataGridServerRowsTreeOptions<TData>;
 
-type Flight = { list: GroupList<never>; block: number; controller: AbortController; ids: ReadonlySet<string> | null; mark: number };
+type Flight<TData> = { list: GroupList<TData>; block: number; controller: AbortController; ids: ReadonlySet<string> | null; mark: number };
 type Failure = { listId: string; error: unknown; seq: number };
-function createEngine<TData>() {
+type Engine<TData> = {
+  store: GroupStore<TData> | null;
+  view: ViewState<TData> | null;
+  flight: Map<string, Flight<TData>>;
+  failed: Map<string, Failure>;
+  stale: Set<string>;
+  window: RowRange | null;
+  reason: FetchReason;
+  tick: number;
+  idIndex: Map<string, { list: GroupList<TData>; offset: number }> | null;
+  landed: { list: GroupList<TData>; start: number; end: number }[];
+  cancelFrame: (() => void) | null;
+  pumpTimer: ReturnType<typeof setTimeout> | null;
+  warned: Set<string>;
+  holding: boolean;
+  /** The open parents after the closes that failures sent since `expanded` last changed, so two failures in one tick both close. */
+  closing: ExpandedState | null;
+  /** Rows a user wrote while the view was held; the answers asked for before the write keep the written values. */
+  heldEdits: Set<string>;
+  /** Local copies of rows that were saving when the store was dropped; an answer asked for before the save settles keeps them. */
+  displaced: Map<string, TData>;
+};
+function createEngine<TData>(): Engine<TData> {
   return {
-    store: null as GroupStore<TData> | null,
-    view: null as ViewState<TData> | null,
-    flight: new Map<string, Flight>(),
-    failed: new Map<string, Failure>(),
-    stale: new Set<string>(),
-    window: null as RowRange | null,
-    reason: "load" as FetchReason,
+    store: null,
+    view: null,
+    flight: new Map(),
+    failed: new Map(),
+    stale: new Set(),
+    window: null,
+    reason: "load",
     tick: 0,
-    idIndex: null as Map<string, { list: GroupList<TData>; offset: number }> | null,
-    landed: [] as { list: GroupList<TData>; start: number; end: number }[],
-    cancelFrame: null as (() => void) | null,
-    pumpTimer: null as ReturnType<typeof setTimeout> | null,
-    warned: new Set<string>(),
+    idIndex: null,
+    landed: [],
+    cancelFrame: null,
+    pumpTimer: null,
+    warned: new Set(),
     holding: false,
-    /** The open parents after the closes that failures sent since `expanded` last changed, so two failures in one tick both close. */
-    closing: null as ExpandedState | null,
-    /** Rows a user wrote while the view was held; the answers asked for before the write keep the written values. */
-    heldEdits: new Set<string>(),
-    /** Local copies of rows that were saving when the store was dropped; an answer asked for before the save settles keeps them. */
-    displaced: new Map<string, unknown>(),
+    closing: null,
+    heldEdits: new Set(),
+    displaced: new Map(),
   };
 }
-type Engine<TData> = ReturnType<typeof createEngine<TData>>;
 /** `laidFor` is the `groupBy` of the layout, so a held view keeps the group columns it shows. */
 type ViewState<TData> = GroupView<TData> & { loading: boolean; groupCount: number | null; pivotHold?: PivotHold | undefined; laidFor?: readonly string[] | undefined; held?: true | undefined };
 
@@ -292,7 +310,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   };
 
   /** Writes a validated answer into its list; returns the failure instead of throwing, so `land` keeps one try block. */
-  const writeAnswer = (store: GroupStore<TData>, list: GroupList<TData>, flight: Flight, answer: unknown, range: RowRange): Error | null => {
+  const writeAnswer = (store: GroupStore<TData>, list: GroupList<TData>, flight: Flight<TData>, answer: unknown, range: RowRange): Error | null => {
     const stamp = ++getEngine().tick;
     if (list.kind === "groups") {
       const { pivot: columnId, spec: { aggregates = [] } } = live.current;
@@ -311,7 +329,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (shifted) return shifted;
     const { displaced } = getEngine();
     const pushed = overlayPushed(read.rows as TData[], flight.mark, range.start, idOf);
-    const rows = displaced.size === 0 || guarded === null ? pushed : pushed.map((row, index) => (row !== undefined && guarded.has(idOf(row, range.start + index)) ? ((displaced.get(idOf(row, range.start + index)) as TData | undefined) ?? row) : row));
+    const rows = displaced.size === 0 || guarded === null ? pushed : pushed.map((row, index) => (row !== undefined && guarded.has(idOf(row, range.start + index)) ? (displaced.get(idOf(row, range.start + index)) ?? row) : row));
     const keep = (existing: TData, offset: number) => guarded?.has(idOf(existing, offset)) === true;
     if (store.tree) landTreeBlock(store, list, { block: flight.block, rows, start: range.start, total: count, stamp, keep, warn, getParentId: live.current.options.getParentId });
     else landRows(store, list, flight.block, rows, count, stamp, keep);
@@ -319,9 +337,9 @@ export function useGroupBlocks<TData, TCursor = never>(
     return null;
   };
 
-  const land = (key: string, flight: Flight, answer: unknown, range: RowRange) => {
+  const land = (key: string, flight: Flight<TData>, answer: unknown, range: RowRange) => {
     const store = getEngine().store!;
-    const list = flight.list as unknown as GroupList<TData>;
+    const { list } = flight;
     getEngine().flight.delete(key);
     getEngine().stale.delete(key);
     let failure: unknown = null;
@@ -354,7 +372,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     // A tree list asks for a whole block: a write that moved a row in grows the list past its last count.
     const range = { start, end: list.count === null || getEngine().store?.tree ? start + size : Math.max(start, Math.min(start + size, list.count)) };
     const controller = new AbortController();
-    const flight: Flight = { list: list as unknown as GroupList<never>, block, controller, ids: savingRows(), mark: saveMark() };
+    const flight: Flight<TData> = { list, block, controller, ids: savingRows(), mark: saveMark() };
     getEngine().flight.set(key, flight);
     const where = getEngine().store?.tree ? { tree: { parentId: list.parentId ?? null } } : { groupPath: list.path, childKind: list.kind };
     const base: ServerRowsRequest<TCursor> = { spec: live.current.requestSpec, ...range, cursor: undefined, reason: getEngine().reason, signal: controller.signal, ...where };
@@ -453,7 +471,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     if (engine.store && saving) {
       for (const list of engine.store.lists.values()) {
         if (list.kind !== "rows") continue;
-        list.entries.forEach((row, offset) => row !== undefined && saving.has(idOf(row as TData, offset)) && engine.displaced.set(idOf(row as TData, offset), row));
+        list.entries.forEach((row, offset) => row !== undefined && saving.has(idOf(row as TData, offset)) && engine.displaced.set(idOf(row as TData, offset), row as TData));
       }
     }
     engine.store = null;
@@ -492,7 +510,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   };
 
   const loading = view.loading;
-  const apiRef = useRef({ seedStore: noop, pump: noop, pumpSoon: noopFlag, publish: noop, reset: noop, refreshFor: noopReason, refreshForSaves: noopReport, staleGroupBlocks: noop, retry: noopRetry, applyUpdates: noopChange, evictRange: noopRange });
+  const apiRef = useRef({ seedStore: noop, pump: noop, pumpSoon: noopFlag, publish: noop, reset: noop, refreshFor: noopReason, refreshForSaves: noopReport, staleGroupBlocks: noop, retry: noopRetry, applyUpdates: noopChange<TData>, evictRange: noopRange });
   const { request: requestReshape, cancel: cancelReshape } = useReshape({ delay: active ? options.reshapeDelayMs : false, ordered: spec.sorts.length + spec.filters.length > 0, run: () => apiRef.current.refreshFor("refresh"), busy: loading, resetKey: requestKey, warn });
   const restartClock = useRevalidation({ interval: active ? options.revalidateIntervalMs : undefined, onTick: () => apiRef.current.refreshFor("refresh"), busy: loading, resetKey: requestKey });
 
@@ -598,7 +616,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   };
 
   useLayoutEffect(() => {
-    apiRef.current = { seedStore, pump, pumpSoon, publish, reset, refreshFor, refreshForSaves, staleGroupBlocks, retry: retryFailed, applyUpdates: applyUpdates as (change: DataChange<never>, next?: readonly unknown[]) => void, evictRange };
+    apiRef.current = { seedStore, pump, pumpSoon, publish, reset, refreshFor, refreshForSaves, staleGroupBlocks, retry: retryFailed, applyUpdates, evictRange };
   });
 
   const onRenderedRowsChange = useCallback(
@@ -697,7 +715,7 @@ export function useGroupBlocks<TData, TCursor = never>(
     (next: readonly TData[], change: DataChange<TData>) => {
       if (handledChanges.current.has(change)) return;
       handledChanges.current.add(change);
-      apiRef.current.applyUpdates(change as DataChange<never>, next);
+      apiRef.current.applyUpdates(change, next);
       const onChange = live.current.options.onDataChange;
       if (onChange) isolate("onDataChange", () => onChange(next, change));
     },
@@ -778,7 +796,7 @@ function noop() {}
 const noopFlag = (_immediate: boolean) => {};
 const noopReason = (_reason: FetchReason) => {};
 const noopReport = (_report: SaveRefreshReport) => {};
-const noopChange = (_change: DataChange<never>, _next?: readonly unknown[]) => {};
+function noopChange<TData>(_change: DataChange<TData>, _next?: readonly unknown[]) {}
 const noopRange = (_range: RowRange) => {};
 const noopRetry = (_listId?: string) => {};
 
