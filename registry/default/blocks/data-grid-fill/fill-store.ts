@@ -19,6 +19,7 @@ export type FillStoreOptions = Pick<UseFillHandleOptions, "processFill" | "detec
   enableFill?: boolean | undefined;
 };
 
+/** The state and actions of the fill handle store. */
 export type FillStoreState = {
   /** The hook's latest options; a store field, so the overlay and mount update when a compiled consumer changes them. */
   options: FillStoreOptions;
@@ -33,6 +34,7 @@ export type FillStoreState = {
   setFillShortcuts(shortcuts: { fillDown: (series?: boolean) => void; fillRight: (series?: boolean) => void } | null): void;
 };
 
+/** The store API of the fill handle. */
 export type FillStoreApi = StoreApi<FillStoreState>;
 
 /** One store instance per `useDataGridFill()` call, mirroring core's one-store-per-grid pattern and `data-grid-presence`'s own local store. */

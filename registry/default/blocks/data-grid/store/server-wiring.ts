@@ -1,9 +1,11 @@
-import { fieldOf } from "../lib/typed";
+import { fieldOf, isRecord } from "../lib/typed";
 import { createWarnOnce } from "../is-dev";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type AnyFn = (...args: never[]) => unknown;
+const isFn = <F extends AnyFn>(value: unknown): value is F => typeof value === "function";
+/** A save handler of any change and context type, as the server hooks hold it. */
 export type SaveFn = (change: never, ctx: never) => unknown;
 
 /** What a server hook registers for the `data` array it hands out: its own provider props, and a wrapper that tracks a provider `onSave`. */
@@ -88,7 +90,7 @@ export function applyServerWiring<T extends object>(props: T): T {
       );
     return props;
   }
-  const given = props as Record<string, unknown>; // same untyped props bag
+  const given: Record<string, unknown> = isRecord(props) ? props : {};
   const own = wiring.props;
   // the hook's `data` without any other value of its spread, such as a read-only preview, joins nothing
   const spread = Object.keys(own).some((key) => key !== "data" && own[key] !== undefined && given[key] === own[key]);
@@ -101,13 +103,13 @@ export function applyServerWiring<T extends object>(props: T): T {
   };
   for (const [key, state] of OBSERVERS) {
     if (state && given[state] !== own[state]) continue;
-    const hook = own[key] as AnyFn | undefined; // hook and provider props are looked up by key
-    const provider = given[key] as AnyFn | undefined; // same keyed lookup
+    const hook = isFn(own[key]) ? own[key] : undefined;
+    const provider = isFn(given[key]) ? given[key] : undefined;
     if (hook)
       set(key, provider && provider !== hook ? runBoth(hook, provider) : hook);
   }
-  const hookPlugins = own["plugins"] as readonly unknown[] | undefined; // same keyed lookup
-  const providerPlugins = given["plugins"] as readonly unknown[] | undefined; // same keyed lookup
+  const hookPlugins = Array.isArray(own["plugins"]) ? own["plugins"] : undefined;
+  const providerPlugins = Array.isArray(given["plugins"]) ? given["plugins"] : undefined;
   if (hookPlugins)
     set(
       "plugins",
@@ -115,8 +117,8 @@ export function applyServerWiring<T extends object>(props: T): T {
         ? mergePlugins(hookPlugins, providerPlugins)
         : hookPlugins,
     );
-  const hookSave = own["onSave"] as SaveFn | undefined; // same keyed lookup
-  const providerSave = given["onSave"] as SaveFn | undefined; // same keyed lookup
+  const hookSave = isFn<SaveFn>(own["onSave"]) ? own["onSave"] : undefined;
+  const providerSave = isFn<SaveFn>(given["onSave"]) ? given["onSave"] : undefined;
   if (providerSave && providerSave !== hookSave) {
     let wrapped = savesCache.get(wiring);
     if (!wrapped) savesCache.set(wiring, (wrapped = new WeakMap()));

@@ -24,6 +24,7 @@ const MAX_MEASURED = 10_000;
 const DETAIL_EXPANDED_CUT_MESSAGE = "detailExpanded holds more than 10,000 row ids, so the grid keeps the first 10,000. Pass fewer ids, or use mode \"expanded\" and list the closed rows.";
 const DETAIL_EXPANDED_FULL_MESSAGE = "detailExpanded holds 10,000 row ids, so toggleDetail changed nothing. The ids of removed rows stay in it: pass setDetailExpanded the ids of rows in data, or use mode \"expanded\" and list the closed rows.";
 
+/** The state of the detail rows: which are open and how tall they are. */
 export type DetailRowsState = {
   /** The open detail rows by row id, normalized from `detailExpanded` or `defaultDetailExpanded`; ids of rows not in `data` stay and are ignored. */
   detailExpanded: ExpandedState;
@@ -34,6 +35,7 @@ export type DetailRowsState = {
 /** The detail row a view row can open: its row id, whether it is open, and its px. */
 export type DetailAt = { rowId: string; open: boolean; height: number };
 
+/** The sync props that size and enable the detail feature. */
 export type DetailProps = Pick<InternalSyncProps, "detailHeight" | "hasDetail">;
 export type Inputs = Pick<DataGridStoreState, "data" | "getRowId" | "dataWrite" | "detailExpanded">;
 export type Warn = (key: string, message: () => string) => void;

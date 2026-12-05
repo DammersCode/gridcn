@@ -1,5 +1,6 @@
 import { type ColumnMap, type ColumnOperator, mapOf } from "./column-map";
 
+/** The name of a filter operator that the grid ships with. */
 export type BuiltInOperatorName =
   | "contains" | "notContains" | "equals" | "notEquals" | "startsWith" | "endsWith" | "empty" | "notEmpty"
   | "gt" | "gte" | "lt" | "lte" | "isBetween" | "isAnyOf" | "isNoneOf";

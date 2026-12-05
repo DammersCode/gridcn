@@ -5,6 +5,7 @@ import type { CellAccessor } from "./index";
 import type { CellType } from "../types";
 import type { AnyColumnDef } from "../store/types";
 
+/** The grid state that the set filter needs to list the values of a column. */
 export type SetFilterValuesInput = {
   columns: readonly AnyColumnDef[];
   data: readonly unknown[];
@@ -42,7 +43,8 @@ export function setFilterValuesOf(state: SetFilterValuesInput): (columnId: strin
   let accessor: CellAccessor | undefined;
   return (columnId) => {
     if (cache.has(columnId)) return cache.get(columnId);
-    const choices = (state.columns.find((c) => c.id === columnId)?.options as { choices?: Parameters<typeof resolveSelectChoices>[0] | undefined } | undefined)?.choices; // same cell-type specific options
+    const options = state.columns.find((c) => c.id === columnId)?.options;
+    const choices = isRecord(options) ? options["choices"] : undefined;
     let allowed: Set<string> | undefined;
     if (Array.isArray(choices) && choices.length > 0) {
       allowed = new Set(resolveSelectChoices(choices).map((choice) => choice.value.toLowerCase()));

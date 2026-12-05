@@ -36,6 +36,7 @@ export type TreeChecks = {
 /** The decisions of a check rule, without its evaluation. */
 export type CheckRule = Pick<TreeChecks, "all" | "decisions" | "paths">;
 
+/** The checked state of a tree: which rows are checked and which are partly checked. */
 export type TreeCheckState = {
   /** The check rule of a tree; `null` for the empty rule, on a flat grid, and on a server tree without `checkSubtree`. */
   treeChecks: TreeChecks | null;

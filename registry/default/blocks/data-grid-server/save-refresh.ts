@@ -45,6 +45,7 @@ type SaveState<TData> = {
   maxWait: ReturnType<typeof setTimeout> | null;
 };
 
+/** When the grid reloads after a save: never, after each save, after the saves settle, or by a function of the report. */
 export type SaveRefreshPolicy = false | "each" | "settled" | ((report: SaveRefreshReport) => boolean);
 
 export type SaveRefreshOptions<TData> = {

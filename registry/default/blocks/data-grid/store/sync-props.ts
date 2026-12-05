@@ -138,12 +138,12 @@ function mergeConfigSlots({ get, api, memory, deps }: ConfigEnv, props: Internal
 
 function warnConfigKeymap({ get, memory, deps }: ConfigEnv, props: InternalSyncProps, merge: ConfigMerge): void {
   if (process.env.NODE_ENV === "production") return;
-  const keymap = (merge.nextKeymap ?? get().keymap) as Record<string, readonly unknown[] | undefined>; // keymap values are binding lists; only their presence is read
+  const keymap = merge.nextKeymap ?? get().keymap;
   const commands = merge.nextCommands ?? get().commands;
   warnUnknownKeymapActions(keymap, commands, deps.pluginWarnOnce);
   if (!commands || memory.warnedMovedCommands) return;
   // Object.keys loses the key union of ADDON_COMMAND_KEYS
-  const unbound = (Object.keys(ADDON_COMMAND_KEYS) as (keyof typeof ADDON_COMMAND_KEYS)[]).filter((name) => name in commands && !props.keymap?.[name as keyof Keymap] && !keymap[name]?.length);
+  const unbound = (Object.keys(ADDON_COMMAND_KEYS) as (keyof typeof ADDON_COMMAND_KEYS)[]).filter((name) => name in commands && !props.keymap?.[name as keyof Keymap] && !keymap[name as keyof Keymap]?.length);
   if (unbound.length === 0) return;
   memory.warnedMovedCommands = true;
   warnDev(`commands ${unbound.join(", ")} have no key: the add-on that binds the key is not mounted; bind the action in the keymap, for example keymap={{ ${unbound[0]}: ["${ADDON_COMMAND_KEYS[at(unbound, 0)]}"] }}`);

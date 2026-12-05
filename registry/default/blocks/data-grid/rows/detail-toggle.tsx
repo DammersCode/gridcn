@@ -7,6 +7,7 @@ import type { CellType } from "../types";
 import { ExpandToggle } from "./expand-toggle";
 import { detailCellId, type DetailCellMeta } from "./detail-cell-meta";
 
+/** The props of the toggle that opens and closes a row's detail. */
 export type DataGridDetailToggleProps = { rowId: string; detail: DetailCellMeta; value: unknown; column: AnyColumnDef; cellType: CellType | undefined };
 
 /** The open/close button of a detail row, in front of the toggle column's cell content; the cell carries `aria-expanded`. */

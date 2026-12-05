@@ -5,8 +5,10 @@ import type { CellAccessor } from "./build-view-index";
 import { sortCollator } from "./sort-collator";
 import { at } from "../lib/typed";
 
+/** A column and the reducer that aggregates its values in each group. */
 export type GroupAggregateSpec = { columnId: string; reducer: AggregateReducer<unknown> };
 
+/** The input of a group view build: the leaf rows, the group columns and the aggregates. */
 export type GroupBuildInput = {
   /** Data indices after the filters and the sorts that are not on a group column, in leaf order. */
   leaves: readonly number[];
@@ -27,6 +29,7 @@ export type GroupBucket = { node: GroupNode; parent: GroupBucket | null; groups:
 /** `pivot` holds the held set of a client pivot: its innermost groups never lay out their rows. */
 export type GroupTree = { roots: GroupBucket[]; leafCount: number; owners?: Map<number, GroupBucket> | undefined; leavesInOrder?: number[] | undefined; pivot?: ServerPivotLayout | undefined };
 
+/** A built group view: the view index and its group layout. */
 export type GroupedView = { viewIndex: number[]; layout: GroupLayout };
 
 /** Gives the reader of one column: a function from a data index to the raw value. */

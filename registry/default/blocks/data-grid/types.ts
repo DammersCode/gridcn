@@ -21,6 +21,7 @@ export type { AutosizeOptions, ColumnGroupDef, ColumnLayout, ColumnPin } from ".
 
 // `keyof unknown & string` is `never`, so the erased `ColumnDef<unknown, ...>` needs this case,
 // else `accessorKey` collapses to an uninhabited `undefined` field.
+/** The keys of a row type that a column `accessorKey` may name; any string for an untyped row. */
 export type AccessorKeyOf<TData> = unknown extends TData ? string : keyof TData & string;
 
 declare const viewIndexBrand: unique symbol;

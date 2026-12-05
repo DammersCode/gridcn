@@ -11,6 +11,7 @@ export type StandardSchemaV1<Input = unknown, Output = Input> = {
   readonly "~standard": StandardSchemaV1Props<Input, Output>;
 };
 
+/** The `~standard` member of a Standard Schema v1 validator. */
 export interface StandardSchemaV1Props<Input = unknown, Output = Input> {
   /** The version number of the standard. */
   readonly version: 1;
@@ -25,6 +26,7 @@ export interface StandardSchemaV1Props<Input = unknown, Output = Input> {
 /** Result of one `"~standard".validate()` call: `issues` set means failure, never thrown. */
 export type StandardSchemaV1Result<Output> = StandardSchemaV1SuccessResult<Output> | StandardSchemaV1FailureResult;
 
+/** The result of a Standard Schema v1 validation that passed. */
 export interface StandardSchemaV1SuccessResult<Output> {
   /** The typed output value. */
   readonly value: Output;
@@ -32,6 +34,7 @@ export interface StandardSchemaV1SuccessResult<Output> {
   readonly issues?: undefined;
 }
 
+/** The result of a Standard Schema v1 validation that failed, with its issues. */
 export interface StandardSchemaV1FailureResult {
   /** The issues of failed validation. */
   readonly issues: ReadonlyArray<StandardSchemaV1Issue>;
@@ -45,11 +48,13 @@ export interface StandardSchemaV1Issue {
   readonly path?: ReadonlyArray<PropertyKey | StandardSchemaV1PathSegment> | undefined;
 }
 
+/** One key in the path of a Standard Schema v1 issue. */
 export interface StandardSchemaV1PathSegment {
   /** The key representing a path segment. */
   readonly key: PropertyKey;
 }
 
+/** The input and output types that a Standard Schema v1 validator carries. */
 export interface StandardSchemaV1Types<Input = unknown, Output = Input> {
   /** The input type of the schema. */
   readonly input: Input;

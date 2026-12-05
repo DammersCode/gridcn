@@ -1,4 +1,5 @@
 import { displayText, exportText, reportTextThrow } from "../cell-types/display-text";
+import { isRecord } from "../lib/typed";
 import { toSafeText } from "../cell-types/safe-text";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
 import type { CellType } from "../types";
@@ -102,8 +103,9 @@ const aggregateOptions = new WeakMap<AnyColumnDef, { locale: string; options: un
 function aggregateOptionsOf(column: AnyColumnDef, locale: string): unknown {
   const cached = aggregateOptions.get(column);
   if (cached?.locale === locale) return cached.options;
-  const own = (column.options ?? {}) as { format?: unknown; decimals?: unknown; locale?: string | undefined }; // column options are cell-type specific; the format fields are read here
-  const options = own.format === undefined && own.decimals === undefined ? { ...own, format: DEFAULT_AGGREGATE_FORMAT, locale: own.locale ?? locale } : column.options;
+  const own = isRecord(column.options) ? column.options : {};
+  const ownLocale = own["locale"];
+  const options = own["format"] === undefined && own["decimals"] === undefined ? { ...own, format: DEFAULT_AGGREGATE_FORMAT, locale: typeof ownLocale === "string" ? ownLocale : locale } : column.options;
   aggregateOptions.set(column, { locale, options });
   return options;
 }
@@ -121,6 +123,7 @@ export function aggregateText(column: AnyColumnDef, value: unknown, cellTypes: R
   }
 }
 
+/** The store fields that the text of a pivot or group cell is read from. */
 export type PivotTextState = { readonly viewIndex: ArrayLike<number>; readonly groupLayout: GroupLayout | null; readonly cellTypes: Readonly<Record<string, CellType | undefined>>; readonly locale: string };
 
 /**
