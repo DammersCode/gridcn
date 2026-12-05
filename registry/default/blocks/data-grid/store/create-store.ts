@@ -147,7 +147,7 @@ const VIEW_STALE_ANNOUNCEMENT_INTERVAL_MS = 30_000;
 const sizedColumnOf = (s: Pick<DataGridStoreState, "columns" | "pivot">, id: string): AnyColumnDef | undefined =>
   s.columns.find((c) => c.id === id) ?? s.pivot?.columns.find((c) => c.id === id);
 
-const UNKNOWN_COLUMN_MESSAGE ="a sort or filter names an unknown column (its id is not in `columns`), so the grid ignores it";
+const UNKNOWN_COLUMN_MESSAGE = "a sort or filter names an unknown column (its id is not in `columns`), so the grid ignores it";
 
 /** Creates one grid's vanilla store instance. */
 export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGridStoreState> {
@@ -661,7 +661,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       normalizeColumnLayout,
       rowHeights,
     });
-    // Built on the first write, so a grid that only shows rows never compiles the write paths at mount.
+    // Built on the first call, so a grid that never writes, checks, groups or searches skips building these actions at mount.
     const writes = lazy(() => createDataWriteActions(set, get, {
       ctx: dataWrite,
       applyRowValidation: rowValidation.apply,
@@ -672,7 +672,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       endEditSession,
       renameRowKeys: (oldId, newId) => { rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
     }));
-    const lazyWrites = lazyWriteActions(writes, streamQueue.hold);
+    const lazyWrites = lazyWriteActions(writes, (patches, options, verdict) => streamQueue.hold(patches, options, verdict));
     const checks = lazy(() => createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }));
     const groups = lazy(() => createGroupActions({ set, get, dataWrite, followView, memory }));
     const searches = lazy(() => createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }));

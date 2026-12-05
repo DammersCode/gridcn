@@ -1,3 +1,4 @@
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./data-write", async (importOriginal) => {
@@ -23,8 +24,12 @@ const { createGroupActions } = await import("./group-actions");
 const { createSearchActions } = await import("./search-actions");
 const { createDataGridStore } = await import("./create-store");
 const { getInternalActions } = await import("./internal-actions");
+const { DataGrid } = await import("../data-grid");
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 function mount() {
   const props = {
@@ -76,5 +81,24 @@ describe("action factories of features a grid has not used", () => {
     expect(store.getState().selection.rows.hasIndex(1)).toBe(true);
     actions.setSearch("B");
     expect(store.getState().searchText).toBe("B");
+  });
+
+  it("are not built by a dispose before the first write, and a write after the re-arm builds the write cluster once", () => {
+    const store = mount();
+    expect(() => getInternalActions(store)._disposeWrites()).not.toThrow();
+    expect(createDataWriteActions).not.toHaveBeenCalled();
+    getInternalActions(store)._armWrites();
+    store.getState().actions.commitCellValueAt({ row: 0, col: 0 }, "Z");
+    expect(createDataWriteActions).toHaveBeenCalledTimes(1);
+    expect(store.getState().dataWrite.trackWrite).not.toBeNull();
+    expect(store.getState().dataWrite.abortConflicts).not.toBeNull();
+  });
+
+  it("are not built when a rendered grid mounts", () => {
+    render(<DataGrid aria-label="Rows" data={[{ id: "a", name: "A" }]} columns={[{ id: "name", header: "Name", accessorKey: "name" }]} getRowId={(row: { id: string; name: string }) => row.id} />);
+    expect(createDataWriteActions).not.toHaveBeenCalled();
+    expect(createCheckActions).not.toHaveBeenCalled();
+    expect(createGroupActions).not.toHaveBeenCalled();
+    expect(createSearchActions).not.toHaveBeenCalled();
   });
 });

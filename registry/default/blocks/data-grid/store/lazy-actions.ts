@@ -2,6 +2,7 @@ import type { createCheckActions } from "./check-actions";
 import type { DataWriteActions } from "./data-write";
 import type { createGroupActions } from "./group-actions";
 import type { createSearchActions } from "./search-actions";
+import type { createStreamQueue } from "./stream-queue";
 import type { DataGridActions, DataGridInternalActions } from "./types";
 
 /** `make()` on the first call, the same value after. */
@@ -14,8 +15,11 @@ type WriteSeams = Pick<DataGridInternalActions, "_deleteCellsById" | "_skipRowAc
 /** The public write actions: the write cluster without its internal seams, plus `commitCellEdit`. */
 type PublicWriteActions = Omit<DataWriteActions, keyof WriteSeams | "_commitActivation"> & Pick<DataGridActions, "commitCellEdit">;
 
+/** The stream queue step that `updateCells` hands its verdict to. */
+type HoldUpdates = ReturnType<typeof createStreamQueue>["hold"];
+
 /** Write actions that build the write cluster on their first call; `updateCells` hands its result to `hold`. */
-export function lazyWriteActions(writes: () => DataWriteActions, hold: (patches: Parameters<DataGridActions["updateCells"]>[0], options: Parameters<DataGridActions["updateCells"]>[1], result: ReturnType<DataGridActions["updateCells"]>) => ReturnType<DataGridActions["updateCells"]>): { actions: PublicWriteActions; seams: WriteSeams } {
+export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdates): { actions: PublicWriteActions; seams: WriteSeams } {
   return {
     actions: {
       commitCellValue: (...args) => writes().commitCellValue(...args),
