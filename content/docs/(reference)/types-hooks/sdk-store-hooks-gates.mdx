@@ -49,7 +49,7 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `ResolvedPluginOverlay` | The overlay of one plugin: its component and its name. |
 | `ResolvedBandSegment` | One band segment of the row bands: the rows of one plugin and its painter. |
 | `PluginDataChangeObserver` | The `onDataChange` of a plugin. It runs after the store write. |
-| `pluginCellMenuItems` | Returns the cell menu items of the plugins in plugin order. A throwing plugin adds none. |
+| `useDataGridPluginCellMenuItems` | Returns `(ctx) => items`, the cell menu items of the plugins in plugin order. A throwing plugin adds none. |
 
 ## Server hooks [#server]
 
