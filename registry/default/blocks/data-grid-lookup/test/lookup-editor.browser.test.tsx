@@ -40,8 +40,7 @@ async function openEditor() {
 }
 
 // Firefox ignores clipboardData on an untrusted event, so a synthetic paste carries no text there.
-const transfer = new DataTransfer();
-const syntheticClipboard = new ClipboardEvent("paste", { clipboardData: transfer }).clipboardData === transfer;
+const syntheticClipboard = server.browser !== "firefox";
 
 describe("lookup editor", () => {
   it.skipIf(!syntheticClipboard)("keeps the labels the editor listed when an inline fetchOptions changes identity", async () => {

@@ -67,8 +67,8 @@ function charge(ctx: Ctx, text: string, path: Path, max = ctx.limits.maxValueLen
 function assertTextTest(column: PlanColumn, like: boolean, caseSensitive: boolean, text: string, ctx: Ctx, path: Path, valuePath: Path): void {
   const caps = ctx.capabilities;
   if (!caps) return;
-  if (like && column.native !== undefined && caps.nativeLike === false) throw new QueryError("unsupported", path);
-  if (like ? caseSensitive && caps.caseSensitiveLike === false : !caseSensitive && caps.caseInsensitiveText === "like-only") throw new QueryError("unsupported", path);
+  if (like && column.native !== undefined && caps.nativeLike === false) throw new QueryError("unsupported", path, "the adapter cannot run LIKE on a native column; use another operator, or answer the request in your own handler");
+  if (like ? caseSensitive && caps.caseSensitiveLike === false : !caseSensitive && caps.caseInsensitiveText === "like-only") throw new QueryError("unsupported", path, "the adapter cannot match this case rule; change the operator or its case option, or answer the request in your own handler");
   if (like && !caps.likeEscape && /[%_]/.test(text)) throw new QueryError("unsupported-value", valuePath);
 }
 
@@ -112,7 +112,7 @@ function parsePivot(spec: Raw, groupingOf: () => GroupRequest | null, ctx: Ctx):
   const column = typeof id === "string" ? ctx.map.byId.get(id) : undefined;
   if (!column || column.serverOnly || !column.sortable) throw new QueryError("unknown-column", path);
   // Phase 1 reads a stored instant at millisecond precision, so a finer stored instant matches no key.
-  if (column.keepBlankText || column.time) throw new QueryError("unsupported", path);
+  if (column.keepBlankText || column.time) throw new QueryError("unsupported", path, "a pivot cannot use a time or keepBlankText column; pivot on another column");
   const grouping = groupingOf();
   if (!grouping) throw new QueryError("invalid-request", ["spec", "groupBy"]);
   if (grouping.childKind === "rows") throw new QueryError("unsupported", ["childKind"], "a pivot answers groups; request childKind groups");
@@ -160,7 +160,7 @@ function parseGroupRequest(input: Raw, spec: Raw, ctx: Ctx): GroupRequest | null
     const column = typeof id === "string" ? ctx.map.byId.get(id) : undefined;
     if (!column || column.serverOnly || !column.sortable) throw new QueryError("unknown-column", path);
     if (levels.includes(column)) throw new QueryError("invalid-request", path);
-    if (column.keepBlankText || (column.time && ctx.capabilities?.exactInstantKeys === false)) throw new QueryError("unsupported", path);
+    if (column.keepBlankText || (column.time && ctx.capabilities?.exactInstantKeys === false)) throw new QueryError("unsupported", path, "the adapter cannot group by this column exactly; group by another column, or answer the request in your own handler");
     levels.push(column);
   });
   const segments: unknown = isAbsent(rawPath) ? [] : rawPath;
@@ -187,7 +187,7 @@ function parseGroupAggregates(value: unknown, ctx: Ctx, computed: boolean): Grou
     const column = typeof entry["columnId"] === "string" ? ctx.map.byId.get(entry["columnId"]) : undefined;
     if (!column || column.serverOnly) throw new QueryError("unknown-column", [...path, "columnId"]);
     if (column.aggregate === undefined || entry["reducer"] !== column.aggregate || seen.has(column)) throw new QueryError("invalid-request", path);
-    if (computed && foldsBlankAggregate(column, column.aggregate, ctx)) throw new QueryError("unsupported", path);
+    if (computed && foldsBlankAggregate(column, column.aggregate, ctx)) throw new QueryError("unsupported", path, "the adapter folds blank text in this aggregate; use sum, avg, or a native column, or answer the request in your own handler");
     seen.add(column);
     return { column, reducer: column.aggregate };
   });
@@ -294,7 +294,7 @@ function parseAggregates(input: Raw, ctx: Ctx): AggregatesPlan {
     }
     columns = [...seen];
   }
-  if (columns.some((column) => foldsBlankAggregate(column, column.aggregate!, ctx))) throw new QueryError("unsupported", requested === undefined || requested === null ? [] : ["columnIds"]);
+  if (columns.some((column) => foldsBlankAggregate(column, column.aggregate!, ctx))) throw new QueryError("unsupported", requested === undefined || requested === null ? [] : ["columnIds"], "the adapter folds blank text in an aggregate; drop the text column from the request, or answer it in your own handler");
   return { kind: "aggregates", where, columns: columns.map((column) => ({ column, reducer: column.aggregate! })) };
 }
 

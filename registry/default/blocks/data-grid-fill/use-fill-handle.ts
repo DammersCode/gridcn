@@ -408,7 +408,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       const cells = source.width * source.height + strip.width * strip.height;
       const max = s.maxWriteCells ?? Infinity;
       if (cells > max) {
-        if (process.env.NODE_ENV !== "production") warnDevOnce(`fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`);
+        if (process.env.NODE_ENV !== "production") warnDevOnce(`fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`, "[data-grid-fill]");
         announce("tooManyCells", cells);
         return;
       }

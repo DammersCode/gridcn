@@ -287,7 +287,7 @@ function cappedExportPlan(state: DataGridReadState, scope: ExportScope, rawMaxRo
   const maxRows = rawMaxRows === undefined ? undefined : normalizeLimit(rawMaxRows, Number.POSITIVE_INFINITY);
   const columns = resolveExportColumns(state, columnIds);
   const plan = exportRowPlan(state, scope);
-  if (maxRows !== undefined && plan.rows.length > maxRows && process.env.NODE_ENV !== "production") warnDevOnce(`export truncated to ${maxRows} of ${plan.rows.length} rows (${cap})`);
+  if (maxRows !== undefined && plan.rows.length > maxRows && process.env.NODE_ENV !== "production") warnDevOnce(`export truncated to ${maxRows} of ${plan.rows.length} rows (${cap})`, "[data-grid-io]");
   return { columns, plan: maxRows === undefined ? plan : { ...plan, rows: plan.rows.slice(0, maxRows) } };
 }
 

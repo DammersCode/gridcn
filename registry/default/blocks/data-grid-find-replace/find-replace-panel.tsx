@@ -397,7 +397,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
             return;
           }
           if (!isUsablePlan(result, limit)) {
-            if (process.env.NODE_ENV !== "production") warnDevOnce("processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled");
+            if (process.env.NODE_ENV !== "production") warnDevOnce("processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled", "[data-grid-find-replace]");
             setStatus({ kind: "cancelled" });
             return;
           }

@@ -5,13 +5,15 @@ import type { DataGridGridLabels } from "../labels";
 
 type CalendarLabels = Pick<DataGridGridLabels, "calendarPreviousMonth" | "calendarNextMonth" | "calendarDay">;
 
-const SUNDAY_REGIONS = new Set("AG AS AU BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW".split(" "));
-const SATURDAY_REGIONS = new Set("AE AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY".split(" "));
+export const SUNDAY_REGIONS = new Set("AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW".split(" "));
+export const SATURDAY_REGIONS = new Set("AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY".split(" "));
 
-/** The first weekday of a region from the CLDR table, for engines without week info (Firefox below 153). */
-export function firstWeekdayOfRegion(region: string | undefined): 0 | 1 | 6 {
-  if (region !== undefined && SUNDAY_REGIONS.has(region)) return 0;
-  return region !== undefined && SATURDAY_REGIONS.has(region) ? 6 : 1;
+/** The first weekday of a region from the CLDR table (V8 data), for engines without week info; every other region starts on Monday, and MV on Friday. */
+export function firstWeekdayOfRegion(region: string | undefined): 0 | 1 | 5 | 6 {
+  if (region === undefined) return 1;
+  if (SUNDAY_REGIONS.has(region)) return 0;
+  if (SATURDAY_REGIONS.has(region)) return 6;
+  return region === "MV" ? 5 : 1;
 }
 
 /** The first weekday of `locale`, 0 for Sunday. */

@@ -130,7 +130,7 @@ export function computeAutosizeWidths(
       if (hiddenColumns.includes(id) || !enableColumnResize || column.resizable === false) continue;
       targets.push(column);
     }
-    if (unknownIds.length > 0 && process.env.NODE_ENV !== "production") console.warn(`[data-grid] autosizeColumns: unknown column id "${unknownIds.join('", "')}"`);
+    if (unknownIds.length > 0 && process.env.NODE_ENV !== "production") console.warn(`[data-grid] autosizeColumns: unknown column ids "${unknownIds.join('", "')}"`);
   } else {
     targets = visibleColumns.filter((column) => enableColumnResize && column.resizable !== false);
   }

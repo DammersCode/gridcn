@@ -74,7 +74,7 @@ export function parseSelection(input: unknown, options: ParseSelectionOptions): 
   const { capabilities } = options;
   if (values.length > (capabilities?.maxBoundIds ?? Infinity)) throw new QueryError("limit-exceeded", ["selection", listName]);
   // An excluded uuid stays excluded in any case only through a folded comparison.
-  if (mode === "allMatching" && values.length > 0 && key.native === "uuid" && capabilities?.caseInsensitiveText === "like-only") throw new QueryError("unsupported", ["selection", listName]);
+  if (mode === "allMatching" && values.length > 0 && key.native === "uuid" && capabilities?.caseInsensitiveText === "like-only") throw new QueryError("unsupported", ["selection", listName], "the adapter cannot compare uuid ids by case; send ids in lower case, or answer the selection in your own handler");
   const spec = mode === "allMatching" ? specFields(selection["spec"]) : {};
   const start = input["start"] ?? 0;
   const end = input["end"] ?? (typeof start === "number" ? start + limits.maxPageSize : undefined);

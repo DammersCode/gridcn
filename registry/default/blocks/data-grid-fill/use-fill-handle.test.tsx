@@ -726,7 +726,7 @@ describe("useFillHandle staleness guard — async fill held against a real store
     act(() => result.current.fill.fillDown());
     expect(processFill).not.toHaveBeenCalled();
     expect(onDataChange).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith("[data-grid] fill changed nothing: it covers 3 cells, more than maxWriteCells (2). Select fewer cells, or raise maxWriteCells.");
+    expect(warn).toHaveBeenCalledWith("[data-grid-fill] fill changed nothing: it covers 3 cells, more than maxWriteCells (2). Select fewer cells, or raise maxWriteCells.");
     expect(result.current.storeApi.getState().liveAnnouncement).toMatchObject({ kind: "tooManyCells", count: 3 });
 
     act(() => result.current.actions.extendToAt({ col: 1, row: 1 }));
