@@ -44,7 +44,7 @@ export type DataGridApi<TData> = {
 /**
  * The store state as plugins and the `api.store` handle see it: every state field except most of
  * the consumer's `on*` event callbacks and the core's internal slots (the `*Controlled` flags, the gesture
- * and pointer slots, the engine slots). Eleven `on*` callbacks stay: `onSave`, `onSaveRejected`,
+ * and pointer slots, the engine slots, the resolved `plugins` list). Eleven `on*` callbacks stay: `onSave`, `onSaveRejected`,
  * `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`, `onPageChange`, `onPageSizeChange`,
  * `onGroupByChange`, `onPivotChange`, `onExpandedChange`, and `onDetailExpandedChange`. The callback
  * props without the `on` prefix stay too, such as `createRow`, `validateRow`, and `processPaste`. State reads return the
@@ -71,6 +71,7 @@ export type DataGridReadState = Omit<
   | "onCellClick"
   | "onCellKeyDown"
   | "onRenderedRowsChange"
+  | "plugins"
   | DataGridInternalStateKey
 >;
 

@@ -12,6 +12,8 @@ import { nextAnnouncement } from "./store/announcements";
 import type { GateTracker } from "./store/gate-signal";
 import { DataGridStoreContext } from "./store/store-context";
 import { gateTrackerOf } from "./store/internal-actions";
+import { pluginCellMenuItems } from "./store/plugins";
+import type { PluginCellMenuCtx, PluginMenuItem } from "./plugin-menu-types";
 import type { CellErrorEntry, LiveAnnouncementKind } from "./store/types";
 
 export { setServerReshapeHandler };
@@ -39,7 +41,6 @@ export {
 } from "./virtualization/direction";
 
 export { rowOperationTargets } from "./store/row-operation-targets";
-export { pluginCellMenuItems } from "./store/plugins";
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./store/resolved-plugins";
 export { GRID_LAYER, cellLayer, type GridLayer } from "./layers";
 export { hasAnyPin } from "./overlays";
@@ -169,6 +170,12 @@ export function useDataGridPivotWidthsWriter(): (widths: Readonly<Record<string,
 /** Returns a stable `commitChange` that also merges `flags` into `cellErrors` in the same write; flags of rows the change did not leave in the data drop. */
 export function useDataGridFlaggedCommit(): (change: DataChange<unknown>, flags: readonly CellErrorEntry[]) => void {
   return useDataGridInternalActions()._commitChange;
+}
+
+/** Returns a stable function that collects the plugins' cell menu items for a cell, in plugin order; a throwing plugin adds none. */
+export function useDataGridPluginCellMenuItems(): (ctx: PluginCellMenuCtx) => PluginMenuItem[] {
+  const store = useDataGridStoreApiRaw();
+  return useCallback((ctx) => pluginCellMenuItems(store.getState().plugins, ctx), [store]);
 }
 
 export { matchKeymap } from "./keyboard";

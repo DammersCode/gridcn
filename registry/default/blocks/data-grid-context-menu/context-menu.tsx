@@ -8,7 +8,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, pluginCellMenuItems, rowAtViewRow, rowIdAtViewRow, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, rowAtViewRow, rowIdAtViewRow, useDataGridPluginCellMenuItems, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { resolveContextMenuTarget, type ContextMenuTarget } from "./resolve-context-menu-target";
 import { isCellInSelection } from "./selection-queries";
 import {
@@ -63,6 +63,7 @@ function CellMenuContent(props: {
   const canDuplicateRow = useHasDuplicateRow();
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
+  const pluginCellMenuItems = useDataGridPluginCellMenuItems();
   const targets = useRowOperationTargets(target.row);
   const defaultSpecs = useDefaultCellMenuItems({
     row: target.row,
@@ -75,7 +76,7 @@ function CellMenuContent(props: {
     onClipboardFailed,
   });
   const targetRowIds = targets.rowIds ?? rowIdsOfViewRows(storeApi.getState(), targets.rows);
-  const pluginItems = pluginCellMenuItems(storeApi.getState().plugins, { rowId: target.rowId, viewRowIndex: target.row, columnId: target.columnId, targetRowIds, actions });
+  const pluginItems = pluginCellMenuItems({ rowId: target.rowId, viewRowIndex: target.row, columnId: target.columnId, targetRowIds, actions });
   const withPlugins: GridMenuItemSpec[] = pluginItems.length > 0 ? [...defaultSpecs, { id: "sep-plugins", separator: true }, ...pluginItems] : defaultSpecs;
   const specs = getCellMenuItems
     ? getCellMenuItems({ rowId: target.rowId, viewRowIndex: target.row, columnId: target.columnId, canInsertRow, canDuplicateRow, targetRowIds, actions }, withPlugins)
