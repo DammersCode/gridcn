@@ -22,7 +22,8 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   // false in the server render and in hydration, which must not read the cache of this browser
   const hydrated = useSyncExternalStore(subscribeNothing, onClient, onServer);
   const [fontsReady, setFontsReady] = useState(false);
-  const [cellFocused, setCellFocused] = useState(false);
+  // open while the cell has focus, until Escape
+  const [tipOpen, setTipOpen] = useState(false);
   const gridLabels = useOptionalDataGridLabels();
   const grid = useOptionalDataGridStoreApi();
   const gridLocale = useSyncExternalStore(grid?.subscribe ?? subscribeNothing, () => grid?.getState().locale, () => grid?.getState().locale);
@@ -71,9 +72,9 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   useEffect(() => {
     const cell = boxRef.current?.closest<HTMLElement>('[role="gridcell"]');
     if (!cell) return undefined;
-    const sync = (event: FocusEvent) => setCellFocused(event.type === "focusin" && event.target === cell);
+    const sync = (event: FocusEvent) => setTipOpen(event.type === "focusin" && event.target === cell);
     // chips that mount in a focused cell, such as after the editor closes
-    setCellFocused(cell.ownerDocument.activeElement === cell);
+    setTipOpen(cell.ownerDocument.activeElement === cell);
     cell.addEventListener("focusin", sync);
     cell.addEventListener("focusout", sync);
     return () => {
@@ -93,7 +94,7 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
 
   if (values.length === 0) return null;
   const overflow = (
-    <span aria-hidden data-slot="chip-overflow" title={hiddenLabels || undefined} className={cn("shrink-0 text-muted-foreground", CHOICE_CHIP_OVERFLOW_CLASS, measuring && "invisible")}>
+    <span aria-hidden data-slot="chip-overflow" title={tipOpen ? undefined : hiddenLabels || undefined} className={cn("shrink-0 text-muted-foreground", CHOICE_CHIP_OVERFLOW_CLASS, measuring && "invisible")}>
       {measuring ? widest : moreCount(hidden.length)}
     </span>
   );
@@ -106,8 +107,8 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
           return <ChoiceChip key={i} label={choice?.label ?? entry} color={choice?.color} className={shown.length > 1 ? "shrink-0" : undefined} />;
         })}
         {(measuring ? widest !== "" : hidden.length > 0) &&
-          (cellFocused && !measuring && hiddenLabels ? (
-            <Tooltip open>
+          (tipOpen && !measuring && hiddenLabels ? (
+            <Tooltip open onOpenChange={(open, { reason }) => !open && reason === "escape-key" && setTipOpen(false)}>
               <TooltipTrigger render={overflow} />
               <TooltipContent>{hiddenLabels}</TooltipContent>
             </Tooltip>

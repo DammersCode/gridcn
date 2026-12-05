@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { MultiSelectChips } from "../multi-select-chips";
 
@@ -44,5 +44,17 @@ describe("MultiSelectChips hidden chips", () => {
     const { cell } = mountInCell();
     act(() => cell.focus());
     expect(cell.querySelector('[data-slot="chip-overflow"]')?.textContent).toBe("+2");
+  });
+
+  it("closes the tooltip on Escape until the cell takes focus again, and drops the title while it shows", async () => {
+    const { cell } = mountInCell();
+    act(() => cell.focus());
+    expect(cell.querySelector('[data-slot="chip-overflow"]')?.hasAttribute("title")).toBe(false);
+    fireEvent.keyDown(cell, { key: "Escape" });
+    await act(async () => {});
+    expect(tooltip()).toBeNull();
+    act(() => cell.blur());
+    act(() => cell.focus());
+    expect(tooltip()?.textContent).toContain("B, C");
   });
 });
