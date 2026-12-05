@@ -170,11 +170,13 @@ export function parseUuid(text: string): string | null {
 }
 
 const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+const MAX_ZONE_FORMATS = 64;
 
 function zoneFormat(timeZone: string): Intl.DateTimeFormat {
   let format = zoneFormats.get(timeZone);
   if (!format) {
     format = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    if (zoneFormats.size >= MAX_ZONE_FORMATS) zoneFormats.clear();
     zoneFormats.set(timeZone, format);
   }
   return format;

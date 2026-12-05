@@ -114,9 +114,8 @@ function decidedOf(rule: Rule): boolean {
   return false;
 }
 
-function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: boolean): TreeChecks {
-  const dec = decisionsOf(m, rule);
-  const own = ownStates(m, rule, dec);
+// Bit 1 checked, bit 2 unchecked, so 3 is mixed.
+function aggregateOf(m: Model, rule: Rule, own: Int8Array): { agg: Uint8Array; remembered: string[] } {
   const agg = new Uint8Array(m.n);
   for (const i of m.order) if (m.kept[i]) agg[i] = own[i] ? 1 : 2;
   const remembered: string[] = [];
@@ -131,6 +130,10 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
     const p = (m.parent[i] ?? -1);
     if (m.kept[i] && p >= 0) agg[p] = (agg[p] ?? 0) | (agg[i] ?? 0);
   }
+  return { agg, remembered };
+}
+
+function collectKept(m: Model, agg: Uint8Array, own: Int8Array) {
   const checked: number[] = [];
   const checkedIds: string[] = [];
   const mixedIds: string[] = [];
@@ -147,6 +150,14 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
       if (m.server?.expandable[i] && !m.server.expanded[i]) unloaded = true;
     } else if (agg[i] === 3 && own[i] && m.server) mixedIds.push(id);
   }
+  return { checked, checkedIds, mixedIds, allKept, unloaded };
+}
+
+function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: boolean): TreeChecks {
+  const dec = decisionsOf(m, rule);
+  const own = ownStates(m, rule, dec);
+  const { agg, remembered } = aggregateOf(m, rule, own);
+  const { checked, checkedIds, mixedIds, allKept, unloaded } = collectKept(m, agg, own);
   if (remembers && !m.server) {
     for (let i = 0; i < m.n; i++) {
       const id = own[i] && !m.kept[i] ? m.id(i) : undefined;

@@ -119,4 +119,13 @@ describe("createLocalStorageViewsStorage", () => {
     expect(await storage.load(ctx)).toEqual(newer);
     stop();
   });
+  it("keeps the unsaved documents of the 64 most recent keys only", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    for (let i = 0; i <= 64; i++) expect(() => createLocalStorageViewsStorage(`cap-${i}`).save(doc)).toThrow();
+    expect(await createLocalStorageViewsStorage("cap-0").load(ctx)).toBeUndefined();
+    expect(await createLocalStorageViewsStorage("cap-1").load(ctx)).toEqual(doc);
+    expect(await createLocalStorageViewsStorage("cap-64").load(ctx)).toEqual(doc);
+  });
 });

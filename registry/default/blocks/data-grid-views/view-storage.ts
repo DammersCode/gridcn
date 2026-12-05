@@ -34,6 +34,14 @@ function readStorage(): Storage | undefined {
 }
 
 const memoryByKey = new Map<string, DataGridViewsDocument>();
+const MAX_UNSAVED_DOCUMENTS = 64;
+
+function keepUnsaved(key: string, next: DataGridViewsDocument): void {
+  memoryByKey.delete(key);
+  const oldest = memoryByKey.keys().next();
+  if (memoryByKey.size >= MAX_UNSAVED_DOCUMENTS && !oldest.done) memoryByKey.delete(oldest.value);
+  memoryByKey.set(key, next);
+}
 // The storage event reaches other tabs only, so a save tells the subscribers of its key on this page itself.
 const pageListenersByKey = new Map<string, Set<() => void>>();
 
@@ -93,7 +101,7 @@ export function createLocalStorageViewsStorage(key = DEFAULT_VIEWS_KEY): DataGri
         store.setItem(key, JSON.stringify(next));
         memoryByKey.delete(key);
       } catch (cause) {
-        memoryByKey.set(key, next);
+        keepUnsaved(key, next);
         throw cause;
       } finally {
         notifyPage(key);

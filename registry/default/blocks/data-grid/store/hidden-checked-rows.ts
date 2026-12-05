@@ -59,12 +59,7 @@ export type CarriedCheckedRows = {
   capped: boolean;
 };
 
-/**
- * Carries the checked rows into a rebuilt view by row id. A checked row that left the view moves
- * into `hidden`; a hidden row that is back in the view returns to the row channel; a row that is
- * gone from the data drops out. Returns `rows` and `hidden` themselves when nothing moved.
- */
-export function carryCheckedRows(input: {
+type CarryCheckedRowsInput = {
   rows: CompactSelectionLike;
   hidden: ReadonlySet<string>;
   prevData: readonly unknown[];
@@ -81,8 +76,17 @@ export function carryCheckedRows(input: {
   windowMode: boolean;
   /** "All matching" is on: `rows` are the checked rows and `hidden` holds the excluded ids. */
   allMatching: boolean;
-}): CarriedCheckedRows {
-  const { rows, hidden, prevData, prevViewIndex, prevGetRowId, nextData, nextGetRowId, nextViewIndex, resolveNextRowIds, sameRecords, windowMode, allMatching } = input;
+};
+
+type NextRows = { dataRowById: ReadonlyMap<string, number>; viewRowOfDataRow: Int32Array };
+
+/**
+ * Carries the checked rows into a rebuilt view by row id. A checked row that left the view moves
+ * into `hidden`; a hidden row that is back in the view returns to the row channel; a row that is
+ * gone from the data drops out. Returns `rows` and `hidden` themselves when nothing moved.
+ */
+export function carryCheckedRows(input: CarryCheckedRowsInput): CarriedCheckedRows {
+  const { rows, hidden, prevData, prevViewIndex, nextData, nextViewIndex, resolveNextRowIds, sameRecords, windowMode, allMatching } = input;
   const unchanged: CarriedCheckedRows = { rows, hidden, allMatching, lazy: false, capped: false };
   if (!allMatching && rows.length === 0 && hidden.size === 0) return unchanged;
   if ((prevData === nextData || sameRecords) && prevViewIndex === nextViewIndex) return unchanged;
@@ -92,41 +96,44 @@ export function carryCheckedRows(input: {
   forEachDataIndex(nextViewIndex, (dataIndex, viewRow) => {
     viewRowOfDataRow[dataIndex] = viewRow;
   });
+  return allMatching ? carryAllMatching(input) : carryChecked(input, { dataRowById, viewRowOfDataRow });
+}
 
-  if (allMatching) {
-    const excluded = new Set(hidden);
-    const runs = rows.runs();
-    let run = 0;
-    for (let viewRow = 0; viewRow < prevViewIndex.length; viewRow++) {
-      while (run < runs.length && at(runs, run)[1] <= viewRow) run++;
-      const wasChecked = run < runs.length && at(runs, run)[0] <= viewRow;
-      const prevDataRow = dataIndexOf(prevViewIndex, viewRow);
-      const record = prevDataRow === undefined ? undefined : prevData[prevDataRow];
-      if (prevDataRow === undefined || record === undefined) continue;
-      const id = prevGetRowId(record, prevDataRow);
-      if (wasChecked) excluded.delete(id);
-      else excluded.add(id);
-      if (excluded.size > MAX_HIDDEN_CHECKED_ROWS) {
-        return { rows: CompactSelection.empty(), hidden: NO_HIDDEN_CHECKED_ROWS, allMatching: false, lazy: false, capped: true };
-      }
+function carryAllMatching({ rows, hidden, prevData, prevViewIndex, prevGetRowId, nextData, nextGetRowId, nextViewIndex }: CarryCheckedRowsInput): CarriedCheckedRows {
+  const excluded = new Set(hidden);
+  const runs = rows.runs();
+  let run = 0;
+  for (let viewRow = 0; viewRow < prevViewIndex.length; viewRow++) {
+    while (run < runs.length && at(runs, run)[1] <= viewRow) run++;
+    const wasChecked = run < runs.length && at(runs, run)[0] <= viewRow;
+    const prevDataRow = dataIndexOf(prevViewIndex, viewRow);
+    const record = prevDataRow === undefined ? undefined : prevData[prevDataRow];
+    if (prevDataRow === undefined || record === undefined) continue;
+    const id = prevGetRowId(record, prevDataRow);
+    if (wasChecked) excluded.delete(id);
+    else excluded.add(id);
+    if (excluded.size > MAX_HIDDEN_CHECKED_ROWS) {
+      return { rows: CompactSelection.empty(), hidden: NO_HIDDEN_CHECKED_ROWS, allMatching: false, lazy: false, capped: true };
     }
-    const checked: number[] = [];
-    for (let viewRow = 0; viewRow < nextViewIndex.length; viewRow++) {
-      const nextDataRow = dataIndexOf(nextViewIndex, viewRow);
-      if (nextDataRow === undefined) continue;
-      const record = nextData[nextDataRow];
-      if (record === undefined || !excluded.has(nextGetRowId(record, nextDataRow))) checked.push(viewRow);
-    }
-    const nextRows = CompactSelection.fromArray(checked);
-    return {
-      rows: rows.equals(nextRows) ? rows : nextRows,
-      hidden: sameIds(hidden, excluded) ? hidden : excluded,
-      allMatching: true,
-      lazy: false,
-      capped: false,
-    };
   }
+  const checked: number[] = [];
+  for (let viewRow = 0; viewRow < nextViewIndex.length; viewRow++) {
+    const nextDataRow = dataIndexOf(nextViewIndex, viewRow);
+    if (nextDataRow === undefined) continue;
+    const record = nextData[nextDataRow];
+    if (record === undefined || !excluded.has(nextGetRowId(record, nextDataRow))) checked.push(viewRow);
+  }
+  const nextRows = CompactSelection.fromArray(checked);
+  return {
+    rows: rows.equals(nextRows) ? rows : nextRows,
+    hidden: sameIds(hidden, excluded) ? hidden : excluded,
+    allMatching: true,
+    lazy: false,
+    capped: false,
+  };
+}
 
+function carryChecked({ rows, hidden, prevData, prevViewIndex, prevGetRowId, nextData, windowMode }: CarryCheckedRowsInput, { dataRowById, viewRowOfDataRow }: NextRows): CarriedCheckedRows {
   const found: number[] = [];
   const nextHidden = new Set<string>();
   let capped = false;
@@ -134,36 +141,29 @@ export function carryCheckedRows(input: {
     if (nextHidden.size < MAX_HIDDEN_CHECKED_ROWS || nextHidden.has(id)) nextHidden.add(id);
     else capped = true;
   };
-  for (const id of hidden) {
+  const carryId = (id: string): void => {
     const nextDataRow = dataRowById.get(id);
     if (nextDataRow === undefined) {
       if (windowMode) remember(id);
-      continue;
+      return;
     }
     const nextViewRow = viewRowOfDataRow[nextDataRow] ?? -1;
     if (nextViewRow >= 0) found.push(nextViewRow);
     else remember(id);
-  }
+  };
+  for (const id of hidden) carryId(id);
   for (const [runStart, runEnd] of rows.runs()) {
     for (let viewRow = runStart; viewRow < runEnd; viewRow++) {
       const prevDataRow = dataIndexOf(prevViewIndex, viewRow);
       if (prevDataRow === undefined) continue;
       const record = prevData[prevDataRow];
-      if (record === undefined) {
-        // A checked unloaded row stays checked at its index; a page load fills the same index.
-        const nextViewRow = windowMode && prevDataRow < nextData.length ? (viewRowOfDataRow[prevDataRow] ?? -1) : -1;
-        if (nextViewRow >= 0) found.push(nextViewRow);
+      if (record !== undefined) {
+        carryId(prevGetRowId(record, prevDataRow));
         continue;
       }
-      const id = prevGetRowId(record, prevDataRow);
-      const nextDataRow = dataRowById.get(id);
-      if (nextDataRow === undefined) {
-        if (windowMode) remember(id);
-        continue;
-      }
-      const nextViewRow = viewRowOfDataRow[nextDataRow] ?? -1;
+      // A checked unloaded row stays checked at its index; a page load fills the same index.
+      const nextViewRow = windowMode && prevDataRow < nextData.length ? (viewRowOfDataRow[prevDataRow] ?? -1) : -1;
       if (nextViewRow >= 0) found.push(nextViewRow);
-      else remember(id);
     }
   }
   const nextRows = CompactSelection.fromArray(found);
