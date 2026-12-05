@@ -12,9 +12,12 @@ export const MAX_SPEC_SEARCH_LENGTH = 500;
 const orRoots = new WeakMap<readonly FilterNode[], FilterNode[]>();
 
 /** The tree to evaluate for a root join: `"or"` over two or more entries is one `or` group, any other input is returned as is. The wrapper keeps its identity per list. */
+export function withRootJoin(filters: FilterNode[], join: FilterJoinOperator | undefined): FilterNode[];
+export function withRootJoin(filters: readonly FilterNode[], join: FilterJoinOperator | undefined): readonly FilterNode[];
 export function withRootJoin(filters: readonly FilterNode[], join: FilterJoinOperator | undefined): readonly FilterNode[] {
   if (join !== "or" || filters.length < 2) return filters;
   let wrapped = orRoots.get(filters);
+  // the public FilterGroup.filters is mutable; the wrapper never writes to it, and a copy would break the per-list identity
   if (!wrapped) orRoots.set(filters, (wrapped = [{ join: "or", filters: filters as FilterNode[] }]));
   return wrapped;
 }
@@ -25,7 +28,7 @@ export function isFilterGroup(node: FilterNode): node is FilterGroup {
 }
 
 /** The children of a group; a controlled `filterState` can carry a non-array, which reads as empty. */
-export function groupChildren(group: FilterGroup): readonly FilterNode[] {
+export function groupChildren(group: FilterGroup): FilterNode[] {
   return Array.isArray(group.filters) ? group.filters : [];
 }
 
@@ -52,7 +55,7 @@ export function countFilterSpecs(nodes: readonly FilterNode[]): number {
  * Keeps the rows `keep` accepts at every level and drops groups left empty. Returns the input array
  * itself when nothing changes, so a stable tree stays a stable reference. With `dropLossyNegated`, a negated group that loses any descendant goes whole, because fewer terms inside a negation match other rows.
  */
-export function pruneFilterSpecs(nodes: readonly FilterNode[], keep: (spec: FilterSpec) => boolean, dropLossyNegated = false): FilterNode[] {
+export function pruneFilterSpecs(nodes: FilterNode[], keep: (spec: FilterSpec) => boolean, dropLossyNegated = false): FilterNode[] {
   let changed = false;
   const next: FilterNode[] = [];
   for (const node of nodes) {
@@ -69,5 +72,5 @@ export function pruneFilterSpecs(nodes: readonly FilterNode[], keep: (spec: Filt
       changed = true;
     } else next.push(node);
   }
-  return changed ? next : (nodes as FilterNode[]);
+  return changed ? next : nodes;
 }

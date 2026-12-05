@@ -117,10 +117,14 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
  */
 export function makeFilterNodeTest(accessor: CellAccessor, node: FilterNode): (row: number) => boolean {
   if (!isFilterGroup(node)) return makeFilterTest(accessor, node);
-  const tests = groupChildren(node).map((child) => makeFilterNodeTest(accessor, child));
+  return makeGroupTest(accessor, groupChildren(node), node.join, node.not === true);
+}
+
+function makeGroupTest(accessor: CellAccessor, children: readonly FilterNode[], join: FilterJoinOperator, not: boolean): (row: number) => boolean {
+  const tests = children.map((child) => makeFilterNodeTest(accessor, child));
   if (tests.length === 0) return () => true;
-  const match = tests.length === 1 ? at(tests, 0) : node.join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
-  return node.not === true ? (row) => !match(row) : match;
+  const match = tests.length === 1 ? at(tests, 0) : join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
+  return not ? (row) => !match(row) : match;
 }
 
 /** What {@link createFilterTreeMatcher} reads: the cell text of a row, and the matcher options of a column. */
@@ -141,7 +145,7 @@ export function createFilterTreeMatcher<T>(filters: readonly FilterNode[], { get
     customFilterMatch: (columnId) => optionsOf?.(columnId)?.custom,
     filterMatchCase: (columnId) => optionsOf?.(columnId)?.matchCase === true,
   };
-  const test = makeFilterNodeTest(accessor, { join: "and", filters: filters as FilterNode[] });
+  const test = makeGroupTest(accessor, filters, "and", false);
   return (row) => {
     current = row;
     return test(0);

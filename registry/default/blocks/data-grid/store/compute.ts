@@ -353,12 +353,12 @@ export function genFilterId(): string {
  * `filterId` never jitters when `_syncProps` runs again with the same logical filters. Returns the
  * input array itself when nothing is missing, so a stable prop reference stays a stable sync input.
  */
-export function withFilterIds(nodes: readonly FilterNode[], warn?: (key: string, message: string) => void): FilterNode[] {
+export function withFilterIds(nodes: FilterNode[], warn?: (key: string, message: string) => void): FilterNode[] {
   return fillFilterIds(nodes, 0, warn);
 }
 
 /** A group nested deeper than `MAX_FILTER_GROUP_DEPTH` drops with its rows, which also bounds every later tree walk on untrusted state. */
-function fillFilterIds(nodes: readonly FilterNode[], depth: number, warn?: (key: string, message: string) => void): FilterNode[] {
+function fillFilterIds(nodes: FilterNode[], depth: number, warn?: (key: string, message: string) => void): FilterNode[] {
   let changed = false;
   const next: FilterNode[] = [];
   for (const node of nodes) {
@@ -384,7 +384,7 @@ function fillFilterIds(nodes: readonly FilterNode[], depth: number, warn?: (key:
     }
   }
   // the input is never mutated in place by the store (every update builds a new array)
-  return changed ? next : (nodes as FilterNode[]);
+  return changed ? next : nodes;
 }
 
 /** True when `a`/`b` have the same length and every element is `===`-equal at each position. */
@@ -415,7 +415,7 @@ export function computeViewIndex(
   allColumns: readonly AnyColumnDef[],
   sortState: SortSpec[],
   filterState: readonly FilterNode[],
-  prevViewIndex?: readonly number[],
+  prevViewIndex?: number[],
   cellTypes?: Record<string, CellType>,
   window: ViewWindow = null,
   sortLocale?: string,
@@ -427,7 +427,7 @@ export function computeViewIndex(
   if (grouped) return windowView(grouped, window, prevViewIndex);
   const next = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, { sorts: sortState, filters: filterState }));
   const prevFull = prevViewIndex ? fullViewOf(prevViewIndex) : undefined;
-  const full = prevFull && !viewShapeOfView(prevFull) && sameElements(next, prevFull) ? (prevFull as number[]) : next;
+  const full = prevFull && !viewShapeOfView(prevFull) && sameElements(next, prevFull) ? prevFull : next;
   return windowView(full, window, prevViewIndex);
 }
 
@@ -438,8 +438,8 @@ const FULL_VIEW = new WeakMap<readonly number[], number[]>();
 const PAGE_START = new WeakMap<readonly number[], number>();
 
 /** The whole sorted and filtered list behind a paged `viewIndex`; a view without a window is its own full list. */
-export function fullViewOf(viewIndex: readonly number[]): number[] {
-  return FULL_VIEW.get(viewIndex) ?? (viewIndex as number[]);
+export function fullViewOf<V extends readonly number[]>(viewIndex: V): V | number[] {
+  return FULL_VIEW.get(viewIndex) ?? viewIndex;
 }
 
 /** Where a paged `viewIndex` starts in its full list; 0 for a view without a window. */
@@ -467,13 +467,13 @@ export function usablePageSize(size: number | null | undefined): number | null {
 }
 
 /** Slices `full` to the window and remembers the full list; keeps `prev` when it already shows the same rows of the same list. */
-export function windowView(full: number[], window: ViewWindow, prev?: readonly number[]): number[] {
+export function windowView(full: number[], window: ViewWindow, prev?: number[]): number[] {
   if (window === null) return full;
   const size = Math.max(1, Math.floor(window.pageSize));
   const span = groupedPageSpan(full, window.page, size);
   const start = span ? span.start : (effectivePage(window.page, full.length, size) - 1) * size;
   const slice = full.slice(start, span ? span.end : start + size);
-  if (prev && FULL_VIEW.get(prev) === full && sameElements(slice, prev)) return prev as number[];
+  if (prev && FULL_VIEW.get(prev) === full && sameElements(slice, prev)) return prev;
   FULL_VIEW.set(slice, full);
   PAGE_START.set(slice, start);
   carryViewShape(full, slice, start);
@@ -501,7 +501,7 @@ export function incrementalViewIndex(
   allColumns: readonly AnyColumnDef[],
   sortState: SortSpec[],
   filterState: readonly FilterNode[],
-  prevViewIndex: readonly number[],
+  prevViewIndex: number[],
   touchedRows: readonly number[],
   cellTypes?: Record<string, CellType>,
   sortLocale?: string,

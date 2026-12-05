@@ -127,7 +127,7 @@ export function lowerBound(view: readonly number[], row: number, compare: (a: nu
  * binary-search invariant, exactly as for the default text comparator.
  */
 export function updateViewIndex(
-  prevViewIndex: readonly number[],
+  prevViewIndex: number[],
   touchedRows: readonly number[],
   accessor: CellAccessor,
   opts: ViewIndexOptions,
@@ -142,7 +142,7 @@ export function updateViewIndex(
   const compare = makeViewComparator(accessor, opts.sorts);
   const positions = locateRows(prevViewIndex, rows);
 
-  if (everyRowStaysPut(prevViewIndex, rows, positions, survives, compare)) return { viewIndex: prevViewIndex as number[], bail: null };
+  if (everyRowStaysPut(prevViewIndex, rows, positions, survives, compare)) return { viewIndex: prevViewIndex, bail: null };
   if (rows.length === 1 && positions[0] !== -1 && survives(viewAt(rows, 0))) {
     return { viewIndex: moveRow(prevViewIndex, viewAt(positions, 0), compare), bail: null };
   }
@@ -256,5 +256,6 @@ function mergeRows(
     from = at;
   }
   parts.push(rest.slice(from));
-  return ([] as number[]).concat(...parts);
+  const joined: number[] = [];
+  return joined.concat(...parts);
 }

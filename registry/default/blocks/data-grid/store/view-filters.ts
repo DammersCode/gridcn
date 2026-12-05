@@ -40,7 +40,7 @@ function withSearch(filters: FilterNode[], search: ViewSearch): FilterNode[] {
 /** The filters a view rebuild applies: none in `"server"` mode, where the consumer's rows arrive pre-filtered, plus the quick search under `searchMode="filter"`. */
 export function viewFilters(mode: "client" | "server", filters: FilterNode[], join?: FilterJoinOperator, search?: ViewSearch | null): FilterNode[] {
   if (mode === "server") return NO_FILTERS;
-  const joined = withRootJoin(filters, join) as FilterNode[];
+  const joined = withRootJoin(filters, join);
   return search ? withSearch(joined, search) : joined;
 }
 
