@@ -421,7 +421,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       if (isCellEditorEvent(event)) return;
       interaction.onCellClick(coord, event);
       // A tree or detail toggle press opens or closes the row; the consumer never sees it as a cell click.
-      if ((event.target as Element).closest(EXPAND_TOGGLE_SELECTOR)) return;
+      if (event.target instanceof Element && event.target.closest(EXPAND_TOGGLE_SELECTOR)) return;
       // A notification next to the select or toggle, read at click time so a new callback re-renders no cell.
       // Skeleton and pinned cells never attach this handler, so `row` and `value` are real.
       const { onCellClick } = storeApi.getState();

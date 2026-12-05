@@ -46,7 +46,7 @@ import type {
   InternalSyncProps,
   SelectionChangeDetails,
 } from "./types";
-import { at } from "../lib/typed";
+import { at, fieldOf } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -300,7 +300,8 @@ const columnsByLocale = new WeakMap<AnyColumnDef, { key: string; resolved: AnyCo
 /** The option a column needs before it takes the grid locale: `null` when it needs none, `undefined` when it never takes it. */
 function localeTriggerOf(type: string | undefined, cellTypes: Record<string, CellType> | undefined): "format" | null | undefined {
   if (type === undefined) return undefined;
-  return type === "date" || (cellTypes?.[type] as { [FOLLOWS_GRID_LOCALE]?: unknown } | undefined)?.[FOLLOWS_GRID_LOCALE] === true ? null : LOCALE_FORMAT_KEYS.get(type); // the cell type registry erases its value type; the flag is a symbol-keyed marker
+  const cellType = cellTypes?.[type];
+  return type === "date" || (cellType !== undefined && fieldOf(cellType, FOLLOWS_GRID_LOCALE) === true) ? null : LOCALE_FORMAT_KEYS.get(type);
 }
 
 /**
@@ -627,7 +628,8 @@ export function isColumnReadOnly(column: AnyColumnDef, row: unknown, state: obje
   try {
     return readOnly.call(column, row);
   } catch (error) {
-    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error); // dataWrite is optional state typed as an object here
+    const grid = fieldOf(state, "dataWrite");
+    reportColumnOnce(typeof grid === "object" && grid !== null ? grid : undefined, readOnly, column.id, "readOnly", error);
     return true;
   }
 }

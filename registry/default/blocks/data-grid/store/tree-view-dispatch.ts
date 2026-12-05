@@ -24,7 +24,7 @@ export type TreeInput = {
   warn: (key: string, message: string) => void;
 };
 
-type TreeGroupingState = Partial<Pick<DataGridStoreState, "checkSubtree">> & Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "filterMode" | "searchMode" | "searchText" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
+export type TreeGroupingState = Partial<Pick<DataGridStoreState, "checkSubtree">> & Pick<DataGridStoreState, "getParentId" | "getRowId" | "filterState" | "filterMode" | "searchMode" | "searchText" | "totalRowCount" | "expanded" | "expandedRule" | "dataWrite" | "groupMode" | "serverGroupLayout">;
 
 /** The tree a rebuild applies; `null` without `getParentId`, and for a window of a larger result that no server tree lays out. */
 export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message: string) => void) {

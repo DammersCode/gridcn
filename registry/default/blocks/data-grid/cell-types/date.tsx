@@ -20,7 +20,7 @@ import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { compareIsoDates } from "../sort-filter/builtin-compare";
 import { lazyPart } from "./lazy-part";
-import { at as itemAt, invariant, isDefined } from "../lib/typed";
+import { at as itemAt, fieldOf, invariant, isDefined } from "../lib/typed";
 
 const IMPLIED_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 // react-day-picker and date-fns load on the first calendar open, not with every grid
@@ -227,7 +227,7 @@ function getDateFormatter(locale: string, format: Intl.DateTimeFormatOptions): I
 function formatDateDisplay(value: string | null, options?: GridCellTypes["date"]["options"]): string {
   const text = toSafeText(value);
   // a locale alone implies the medium date style
-  const displayFormat = options?.displayFormat ?? (options?.locale && !(options as Record<symbol, unknown>)[GRID_LOCALE] ? IMPLIED_DATE_FORMAT : undefined);
+  const displayFormat = options?.displayFormat ?? (options?.locale && !fieldOf(options, GRID_LOCALE) ? IMPLIED_DATE_FORMAT : undefined);
   if (!displayFormat) return text;
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!parts) return text;

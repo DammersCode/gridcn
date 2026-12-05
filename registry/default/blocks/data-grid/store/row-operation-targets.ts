@@ -3,7 +3,7 @@ import { keepsCheckedRows, onlyHiddenRowsChecked } from "./hidden-checked-rows";
 import type { DataGridStoreState, RowActionSkipReason } from "./types";
 import { dataIndexOf } from "./view-rows";
 
-type TargetSource = Pick<DataGridStoreState, "checkedRowsLifetime" | "selection" | "hiddenCheckedRowIds" | "allMatching"> &
+export type TargetSource = Pick<DataGridStoreState, "checkedRowsLifetime" | "selection" | "hiddenCheckedRowIds" | "allMatching"> &
   Partial<Pick<DataGridStoreState, "treeChecks" | "viewIndex" | "data" | "getRowId">>;
 
 export type RowOperationTargets =

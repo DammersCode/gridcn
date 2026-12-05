@@ -1,3 +1,4 @@
+import { fieldOf } from "../lib/typed";
 import { callIsolated } from "./write-ack";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -39,7 +40,10 @@ export type GridErrorEvent = {
 /** A {@link GridErrorEvent} before delivery. `message` is the display text; take it from `labels` so a translated grid shows translated text. */
 export type GridErrorInput = GridErrorEvent;
 
-type ErrorSink = { getState(): object };
+/** What {@link emitGridError} reads: a grid store, or any object whose state holds an optional `onError` handler. */
+export type ErrorSink = { getState(): object };
+
+const isErrorHandler = (value: unknown): value is (event: GridErrorEvent) => void => typeof value === "function";
 
 /**
  * Sends `input` to the grid's `onError` on a microtask, or runs `fallback` when the grid has none. Without a store
@@ -47,8 +51,8 @@ type ErrorSink = { getState(): object };
  * code. A throw or a rejection of `onError` goes to `reportError`.
  */
 export function emitGridError(store: ErrorSink | null | undefined, input: GridErrorInput, fallback?: () => void): void {
-  const onError = (store?.getState() as { onError?: ((event: GridErrorEvent) => void) | undefined } | undefined)?.onError; // state is read as the one optional field this path needs
-  if (!onError) {
+  const onError = store ? fieldOf(store.getState(), "onError") : undefined;
+  if (!isErrorHandler(onError)) {
     if (fallback) fallback();
     else if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] ${input.code}: ${input.message}`, input.error);
     return;

@@ -34,12 +34,12 @@ export type DetailRowsState = {
 /** The detail row a view row can open: its row id, whether it is open, and its px. */
 export type DetailAt = { rowId: string; open: boolean; height: number };
 
-type DetailProps = Pick<InternalSyncProps, "detailHeight" | "hasDetail">;
-type Inputs = Pick<DataGridStoreState, "data" | "getRowId" | "dataWrite" | "detailExpanded">;
-type Warn = (key: string, message: () => string) => void;
+export type DetailProps = Pick<InternalSyncProps, "detailHeight" | "hasDetail">;
+export type Inputs = Pick<DataGridStoreState, "data" | "getRowId" | "dataWrite" | "detailExpanded">;
+export type Warn = (key: string, message: () => string) => void;
 
 /** Px of each open detail row by data index; for open ids also the row object it was read from. Null while none is open. */
-type OpenRows = { px: ReadonlyMap<number, number>; byId: ReadonlyMap<string, { row: unknown; px: number }> } | null;
+export type OpenRows = { px: ReadonlyMap<number, number>; byId: ReadonlyMap<string, { row: unknown; px: number }> } | null;
 
 function sameOpen(a: OpenRows, b: OpenRows): boolean {
   if (a === b) return true;
@@ -281,8 +281,8 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
 /** Reports the content height of an "auto" detail row; the reports of one tick reach the store in one write. */
 export const reportDetailHeight = batchedReports((storeApi, reports) => getInternalActions(storeApi)._measureDetails(reports));
 
-type FocusState = Pick<DataGridStoreState, "detailExpanded" | "activeCell">;
-type FocusStore = { getState(): FocusState };
+export type FocusState = Pick<DataGridStoreState, "detailExpanded" | "activeCell">;
+export type FocusStore = { getState(): FocusState };
 type FocusRequest = { rowId: string } & FocusState;
 
 const detailFocusRequests = new WeakMap<object, FocusRequest>();

@@ -7,7 +7,7 @@ import { emitGridError } from "./grid-error";
 import { callIsolated, EMPTY_SAVE_STATUS, MAX_CONFLICT_ROUNDS, readRejections, refusedOps, reportCallbackError, reportCallbackErrorOnce, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";
 import type { DataGridStoreState } from "./types";
-import { at } from "../lib/typed";
+import { at, fieldOf } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -138,10 +138,10 @@ function currentRowOps(env: TrackerEnv, s: DataGridStoreState, currentRows: Read
 }
 
 /** The row a merge answer keeps, or `undefined` when the server's row is taken. */
-function mergeTargetOf(env: TrackerEnv, s: DataGridStoreState, merge: { rowId: string; index: number; answer: Exclude<SaveResolution<unknown>, "theirs" | undefined> }): { row: unknown } | undefined {
+function mergeTargetOf(env: TrackerEnv, s: DataGridStoreState, merge: { rowId: string; index: number; answer: Exclude<SaveResolution<unknown>, "theirs" | void> }): { row: unknown } | undefined {
   const { rowId, index, answer } = merge;
   if (answer === "mine") return { row: s.data[index] };
-  const merged = (answer as { row: unknown }).row; // an onSave answer is consumer-shaped; its row field is read here
+  const merged = answer.row;
   let mergedId: string | undefined;
   try {
     mergedId = merged === undefined || merged === null ? undefined : s.getRowId(merged, index);
@@ -213,7 +213,8 @@ function markKeptCells(s: DataGridStoreState, change: DataChange<unknown>, kept:
 
 function normalizeResolution(answer: unknown): SaveResolution<unknown> {
   if (answer === "mine") return "mine";
-  if (typeof answer === "object" && answer !== null && (answer as { row?: unknown }).row != null) return answer as { row: unknown }; // the row field is checked non-null in the same expression
+  const row = typeof answer === "object" && answer !== null ? fieldOf(answer, "row") : undefined;
+  if (row != null) return { row };
   return "theirs";
 }
 
@@ -465,7 +466,8 @@ function trackWrite(env: TrackerEnv, change: DataChange<unknown>, result: Promis
 }
 
 function renameRow(env: TrackerEnv, oldId: string, newId: string): void {
-  for (const map of [env.pendingByRow, env.latestWriteOfRow, env.resolvingRows, env.conflictAborts, env.conflictRounds] as Map<string, unknown>[]) { // the maps hold different value types; a value only moves to the new key
+  const rowMaps: readonly Map<string, unknown>[] = [env.pendingByRow, env.latestWriteOfRow, env.resolvingRows, env.conflictAborts, env.conflictRounds];
+  for (const map of rowMaps) {
     if (!map.has(oldId)) continue;
     map.set(newId, map.get(oldId));
     map.delete(oldId);

@@ -121,7 +121,7 @@ export function aggregateText(column: AnyColumnDef, value: unknown, cellTypes: R
   }
 }
 
-type PivotTextState = { readonly viewIndex: ArrayLike<number>; readonly groupLayout: GroupLayout | null; readonly cellTypes: Readonly<Record<string, CellType | undefined>>; readonly locale: string };
+export type PivotTextState = { readonly viewIndex: ArrayLike<number>; readonly groupLayout: GroupLayout | null; readonly cellTypes: Readonly<Record<string, CellType | undefined>>; readonly locale: string };
 
 /**
  * The text of a pivot row in `column`, which copy, export, print, find, and autosize read: for a generated column the shown text

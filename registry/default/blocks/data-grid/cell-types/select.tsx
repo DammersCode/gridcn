@@ -10,7 +10,7 @@ import { SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
 import { defaultCompareText } from "../sort-filter/default-compare-text";
 import { sortCollator } from "../sort-filter/sort-collator";
 
-type Choice = { value: string; label: string; color?: string | undefined };
+export type Choice = { value: string; label: string; color?: string | undefined };
 type ChoiceInput = GridCellTypes["select"]["options"]["choices"];
 /** `readsBack`: the choices whose trimmed label finds the same choice again, so copy can write the label. `textByValue`: the copy text of each value. */
 type ChoiceIndex = { byValue: Map<string, Choice>; byLowerLabel: Map<string, Choice>; readsBack: Set<Choice>; textByValue: Map<string, string> };
@@ -139,7 +139,7 @@ function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTyp
     };
     // the loaded editor is modal, so a press on another cell or a Tab out ends the edit before it opens
     const onFocusOut = (event: FocusEvent) => {
-      if (!cell.contains(event.relatedTarget as Node | null)) cancel(); // relatedTarget on a focus event is a Node or null
+      if (!cell.contains(event.relatedTarget instanceof Node ? event.relatedTarget : null)) cancel();
     };
     cell.addEventListener("keydown", onKeyDown);
     cell.addEventListener("focusout", onFocusOut);

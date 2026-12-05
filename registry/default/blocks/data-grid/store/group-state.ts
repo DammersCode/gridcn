@@ -1,3 +1,4 @@
+import { fieldOf } from "../lib/typed";
 import { toSafeText } from "../cell-types/safe-text";
 import type { ExpandedRule, ExpandedState, GroupKey, GroupPathSegment } from "../group-types";
 import type { AnyColumnDef } from "./types";
@@ -71,8 +72,9 @@ export function sameGroupBy(a: readonly string[], b: readonly string[]): boolean
 }
 
 /** The mode part of an untrusted expanded state: a bad mode or depth reads as collapsed, depth `Infinity` as expanded. */
-function modeOf(value: { mode?: unknown; depth?: unknown }, onBadDepth?: (depth: unknown) => void): { mode: "collapsed" | "expanded" | "rule" } | { mode: "depth"; depth: number } {
-  const { mode, depth } = value;
+function modeOf(value: object, onBadDepth?: (depth: unknown) => void): { mode: "collapsed" | "expanded" | "rule" } | { mode: "depth"; depth: number } {
+  const mode = fieldOf(value, "mode");
+  const depth = fieldOf(value, "depth");
   if (mode === "expanded" || mode === "rule") return { mode };
   if (mode !== "depth") return { mode: "collapsed" };
   if (depth === Infinity) return { mode: "expanded" };
@@ -86,8 +88,8 @@ const EMPTY_BY_MODE = { collapsed: COLLAPSED, expanded: EXPANDED, rule: RULE } a
 /** An {@link ExpandedState} from untrusted input: a bad mode reads as collapsed, ids are unique strings, at most {@link MAX_EXPANDED_IDS}. `onCut` runs when ids were cut, `onBadDepth` when a bad depth read as collapsed. */
 export function normalizeExpanded(value: unknown, onCut?: () => void, onBadDepth?: (depth: unknown) => void): ExpandedState {
   if (value === null || typeof value !== "object") return COLLAPSED;
-  const { ids } = value as { ids?: unknown }; // a persisted value is a consumer-supplied shape, read through narrow views
-  const mode = modeOf(value as { mode?: unknown; depth?: unknown }, onBadDepth); // same narrow view
+  const ids = fieldOf(value, "ids");
+  const mode = modeOf(value, onBadDepth);
   if (!Array.isArray(ids) || ids.length === 0) return mode.mode === "depth" ? ({ ...mode, ids: [] } as ExpandedState) : EMPTY_BY_MODE[mode.mode]; // ids and mode are validated just above
   const unique = new Set<string>();
   for (const id of ids) {

@@ -11,7 +11,7 @@ import { resolveColumnValidate } from "../cell-types/capabilities";
 import { isUnparseable, parseWithHook, safeFromText, settleHookFailure, type ParsedCellText } from "../cell-types/safe-from-text";
 import { dataIndexAt } from "../store/view-rows";
 import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
-import { at } from "../lib/typed";
+import { at, fieldOf } from "../lib/typed";
 
 /**
  * Repeats the pasted block down and across the target selection when the selection is a whole multiple
@@ -90,8 +90,7 @@ const KEEPS_OWN_PASTE = Symbol.for("gridcn.keeps-own-paste");
 
 /** The text is the cell's own copy text, and an opted-in type (`dateTime`, whose copy text is the stored text) reads it back to another text: the paste keeps the stored value. */
 function isOwnLossyText(cellType: NonNullable<DataGridStoreState["cellTypes"][string]>, column: DataGridStoreState["visibleColumns"][number], row: unknown, text: string, parsed: ParsedCellText): boolean {
-  // the keeps-own-paste marker is a symbol-keyed flag outside the CellType type
-  return (cellType as { [KEEPS_OWN_PASTE]?: unknown })[KEEPS_OWN_PASTE] === true && !isUnparseable(parsed) && !isThenable(parsed.value) && exportText(cellType, parsed.value, column.options) !== text && exportText(cellType, getCellValue<unknown, typeof column>(row, column), column.options) === text;
+  return fieldOf(cellType, KEEPS_OWN_PASTE) === true && !isUnparseable(parsed) && !isThenable(parsed.value) && exportText(cellType, parsed.value, column.options) !== text && exportText(cellType, getCellValue<unknown, typeof column>(row, column), column.options) === text;
 }
 
 export function collectPasteCandidates(s: DataGridStoreState, cells: string[][], target: ViewCoord, warnOnce = pageWarnOnce, run = new GateRun("processCellFromClipboard")): { candidates: BulkCandidate[]; pending: number } {

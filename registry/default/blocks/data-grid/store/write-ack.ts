@@ -33,8 +33,7 @@ export type SaveContext = {
 
 /** Hands a throw of a consumer callback to the page (`reportError`), or to `console.error` where the platform has none. */
 export function reportCallbackError(message: string, error: unknown): void {
-  const report = (globalThis as { reportError?: ((error: unknown) => void) | undefined }).reportError; // reportError is missing from older lib typings
-  if (typeof report === "function") report(error);
+  if (typeof reportError === "function") reportError(error);
   else console.error(`[data-grid] ${message}`, error);
 }
 

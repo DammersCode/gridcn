@@ -28,7 +28,7 @@ export function viewRowOfGroupId(view: readonly number[], groupId: string): numb
   return at === -1 ? -1 : view.indexOf(-at - 1);
 }
 
-type ViewRowsState = { readonly viewIndex: ArrayLike<number>; readonly data: readonly unknown[] };
+export type ViewRowsState = { readonly viewIndex: ArrayLike<number>; readonly data: readonly unknown[] };
 
 /** What a view row shows: a data row, a group row (an entry below 0), or a hole (out of range or an unloaded row). */
 export type ViewEntry =

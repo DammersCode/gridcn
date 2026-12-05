@@ -1,3 +1,4 @@
+import { isThenable } from "../store/async-gate";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -36,7 +37,8 @@ function collatorsFor(locale: string, prop: LocaleProp = "sortLocale"): Collator
     if (process.env.NODE_ENV !== "production") warnOnce(locale, `[data-grid] ${prop} "${locale}" is not a valid language tag. The grid sorts with "${DEFAULT_SORT_LOCALE}".`);
     built = collatorsFor(DEFAULT_SORT_LOCALE);
   }
-  if (cache.size >= MAX_CACHED_LOCALES) cache.delete(cache.keys().next().value as string); // the cache is non-empty here, so keys().next().value is a string
+  const oldest = cache.size >= MAX_CACHED_LOCALES ? cache.keys().next() : undefined;
+  if (oldest && !oldest.done) cache.delete(oldest.value);
   cache.set(locale, built);
   return built;
 }
@@ -49,7 +51,7 @@ export function withSortLocale<T>(locale: string | undefined, run: () => T): T {
   activeLocale = locale ?? DEFAULT_SORT_LOCALE;
   try {
     const result = run();
-    if (process.env.NODE_ENV !== "production" && !warnedThenable && typeof (result as { then?: unknown } | null)?.then === "function") { // a thenable has an unknown-typed then
+    if (process.env.NODE_ENV !== "production" && !warnedThenable && isThenable(result)) {
       warnedThenable = true;
       console.warn("[data-grid] withSortLocale received a promise. The sort locale scope ends when the callback returns, so work after an await sorts with the default locale. Pass a synchronous callback.");
     }

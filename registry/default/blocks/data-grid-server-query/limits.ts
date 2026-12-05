@@ -76,7 +76,7 @@ export const DEFAULT_LIMITS = {
   maxCursorBytes: 2048,
 } satisfies ResolvedQueryLimits;
 
-type ResolvedQueryLimits = { [K in keyof QueryLimits]-?: Exclude<QueryLimits[K], undefined> };
+export type ResolvedQueryLimits = { [K in keyof QueryLimits]-?: Exclude<QueryLimits[K], undefined> };
 
 /** Every query limit with a value, as `resolveLimits` returns them. */
 export type ResolvedLimits = Readonly<ResolvedQueryLimits>;

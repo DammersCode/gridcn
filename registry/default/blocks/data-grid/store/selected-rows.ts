@@ -43,9 +43,11 @@ export type DataGridSelectedRows =
       spec: ServerSpec;
     };
 
-type Source = Partial<Pick<DataGridStoreState, "checkSubtree" | "treeChecks">> & Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type RowsSelection = { selection: Pick<DataGridStoreState["selection"], "rows"> };
 
-type CountSource = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type Source = Partial<Pick<DataGridStoreState, "checkSubtree" | "treeChecks">> & RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+
+type CountSource = RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
 
 const excludedOutsideViewCache = new WeakMap<ReadonlySet<string>, { data: readonly unknown[]; viewIndex: readonly number[]; count: number }>();
 
