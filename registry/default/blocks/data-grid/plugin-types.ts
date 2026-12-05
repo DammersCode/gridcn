@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import type { CellRef, DataChange, GridAction, GridCommand, Keymap, Method, SelectionState } from "./types";
+import type { CellRef, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState } from "./types";
 import type { DataGridActions, DataGridInternalStateKey, DataGridStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
@@ -44,7 +44,7 @@ export type DataGridApi<TData> = {
 /**
  * The store state as plugins and the `api.store` handle see it: every state field except most of
  * the consumer's `on*` event callbacks and the core's internal slots (the `*Controlled` flags, the gesture
- * and pointer slots, the engine slots). Eleven `on*` callbacks stay: `onSave`, `onSaveRejected`,
+ * and pointer slots, the engine slots, the resolved `plugins` list). Eleven `on*` callbacks stay: `onSave`, `onSaveRejected`,
  * `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`, `onPageChange`, `onPageSizeChange`,
  * `onGroupByChange`, `onPivotChange`, `onExpandedChange`, and `onDetailExpandedChange`. The callback
  * props without the `on` prefix stay too, such as `createRow`, `validateRow`, and `processPaste`. State reads return the
@@ -71,6 +71,7 @@ export type DataGridReadState = Omit<
   | "onCellClick"
   | "onCellKeyDown"
   | "onRenderedRowsChange"
+  | "plugins"
   | DataGridInternalStateKey
 >;
 
@@ -104,7 +105,7 @@ export type DataGridPlugin<TData = unknown> = {
   /** Row-band contribution: which rows land in which band plus the painter. */
   rowBands?: PluginRowBands | undefined;
   /** Observes every data change after the store write and the consumer's `onDataChange`; a throw goes to `reportError` and does not stop the others. */
-  onDataChange?: Method<(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
+  onDataChange?: BivariantMethod<(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
   /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
   commands?: Record<string, GridCommand<TData>> | undefined;
   /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */

@@ -503,9 +503,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       onContextMenu={isPinnedRow || isSkeleton ? undefined : onContextMenu}
       onFocus={isEditing ? onEditorFocus : isPinnedRow || isSkeleton ? undefined : onControlFocus}
     >
-      {/* the cell type registry erases its value type */}
-      {tree && TreeLead && <TreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
-      {detail && !isSkeleton && DetailToggle && <DetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
+      {tree && TreeLead && <TreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType} />}
+      {detail && !isSkeleton && DetailToggle && <DetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType} />}
       {isEditing ? (
         shown
       ) : (

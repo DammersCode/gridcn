@@ -33,11 +33,8 @@ function usePaginationBarContext(part: string): PaginationBarContextValue {
   return ctx;
 }
 
-/** Props for {@link DataGridPaginationBar}. */
-type BarControls = Omit<DataGridPaginationControls, "pageSizeOptions">;
-
 /** The props of `DataGridPaginationBar`: every pager control, or none to read them from the grid. */
-export type DataGridPaginationBarProps = (BarControls | { [K in keyof BarControls]?: never }) & {
+export type DataGridPaginationBarProps = (Omit<DataGridPaginationControls, "pageSizeOptions"> | { [K in Exclude<keyof DataGridPaginationControls, "pageSizeOptions">]?: never }) & {
   /** Page sizes the select offers. Default: the controls' own list (10, 25, 50, 100 inside a provider). */
   pageSizeOptions?: readonly number[] | undefined;
   className?: string | undefined;

@@ -84,7 +84,7 @@ describe("select choice colours in the browser", () => {
     await userEvent.dblClick(cellAt(0, "status"));
     await expect.element(page.getByRole("option", { name: "Done" })).toBeVisible();
     const dotOf = (name: string) => q('[role="option"]').find((option) => option.textContent === name)!.querySelector<HTMLElement>("[aria-hidden]:not(svg)");
-    expect(dotOf("Done")?.style.getPropertyValue("--choice-color")).toBe("var(--chart-2)");
+    expect(dotOf("Done")?.style.backgroundColor).toBe("var(--chart-2)");
     expect(getComputedStyle(dotOf("Done")!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     expect(dotOf("Later")).toBeNull();
   });

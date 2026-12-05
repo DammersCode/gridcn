@@ -304,7 +304,7 @@ export type OnCellContextMenu<TData> = (ctx: CellClickCtx<TData, unknown>, event
 type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TValue>): string | undefined };
 
 /** `F` with a method's bivariant parameter check, for an optional member that also takes `undefined` (the holder trick above). */
-export type Method<F extends (...args: never[]) => unknown> = { fn(...args: Parameters<F>): ReturnType<F> }["fn"];
+export type BivariantMethod<F extends (...args: never[]) => unknown> = { fn(...args: Parameters<F>): ReturnType<F> }["fn"];
 
 /**
  * A cell type implements rendering plus the value pipeline that powers copy, paste, fill,
@@ -330,30 +330,30 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   /** Serialize for clipboard/export; quick search uses it when the type declares no `toSearchText`. Filter never uses it — it matches the raw value. */
   toText(value: TValue, options?: TOptions): string;
   /** Optional display-only rendering (e.g. locale-formatted dates); the grid calls it without `this`, so do not use `this` in it or in `toText`. The cell renders `toDisplayText ?? toText`. Clipboard copy and export use `toText`; export with `text: "display"`, print, header filter set values, and the status bar read `toDisplayText ?? toText`, and so does autosize for a value without {@link CellType.chips}. */
-  toDisplayText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
+  toDisplayText?: BivariantMethod<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * For a cell that shows `ChoiceChip`s on one line: the labels of its chips and, when the cell hides values, the widest `+N` text it can
    * reserve beside them. Autosize then fits the chips; `null` measures the value as text. A column with `renderCell` is measured as text.
    * Autosize measures chips styled as `ChoiceChip`, in a row with `CHOICE_CHIP_ROW_CLASS`, and a `+N` with `CHOICE_CHIP_OVERFLOW_CLASS`;
    * a `cellClassName` that widens the text is not measured. A type that copies a type with `chips` and draws no chips must remove `chips`.
    */
-  chips?: Method<(value: TValue, options?: TOptions) => { labels: readonly string[]; overflow?: string | undefined } | null> | undefined;
+  chips?: BivariantMethod<(value: TValue, options?: TOptions) => { labels: readonly string[]; overflow?: string | undefined } | null> | undefined;
   /** Parse from paste/import/typing. Call `rejectText()` for text it cannot parse: the cell keeps its value on paste, fill, import, and replace, and the grid reports the text. Return `clearValue()`'s result only to empty the cell on purpose. */
   fromText(text: string, options?: TOptions): TValue;
   /** Runs once per column before a paste calls `fromText`, with the column's distinct texts. A promise holds the paste as the `resolveTexts` gate. */
-  resolveTexts?: Method<(texts: readonly string[], options: TOptions | undefined, ctx: GateContext) => Promise<void> | void> | undefined;
+  resolveTexts?: BivariantMethod<(texts: readonly string[], options: TOptions | undefined, ctx: GateContext) => Promise<void> | void> | undefined;
   clearValue(options?: TOptions): TValue;
   isEmpty(value: TValue): boolean;
   /** Sort comparator for this type, given the column's `options`; when absent, sorting falls back to a numeric-aware locale collation of the raw `String(value)` — not of `toText` output. */
-  compare?: Method<(a: TValue, b: TValue, options?: TOptions) => number> | undefined;
+  compare?: BivariantMethod<(a: TValue, b: TValue, options?: TOptions) => number> | undefined;
   /** Whether two values of this type are the same cell content; a write of an equal value is a no-op (no change, no history entry, no `onDataChange`). Default `Object.is`. A throw counts as unequal. */
-  isEqual?: Method<(a: TValue, b: TValue, options?: TOptions) => boolean> | undefined;
+  isEqual?: BivariantMethod<(a: TValue, b: TValue, options?: TOptions) => boolean> | undefined;
   /** Text alignment of the default `Cell` rendering, in reading direction: `"end"` is the right in a left-to-right grid. Default `"start"`. */
   align?: "start" | "center" | "end" | undefined;
   /** Tabular-nums cell rendering for the end-aligned digits; number and date declare it. */
   numeric?: boolean | undefined;
   /** The quick-search text for a stored value; the default is `toText`. select declares the choice label. */
-  toSearchText?: Method<(value: TValue, options?: TOptions) => string> | undefined;
+  toSearchText?: BivariantMethod<(value: TValue, options?: TOptions) => string> | undefined;
   /**
    * Validation for every column of this type; same shape as {@link ColumnDef.validate}. Every
    * validation path (commit, paste, fill, updateCells, import) runs the function form first, then
@@ -373,7 +373,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
    * mailto only) before it renders or opens; a type cannot widen the allow-list. `url` declares
    * it; the `openLink` action (alt+Enter), Ctrl+click (Cmd+click on macOS), and middle-click open the safe href.
    */
-  href?: Method<(value: TValue, options?: TOptions) => string | null> | undefined;
+  href?: BivariantMethod<(value: TValue, options?: TOptions) => string | null> | undefined;
   /** Filter capabilities for this type; each member falls back to the name-derived default when absent. */
   filter?: CellTypeFilter<TOptions> | undefined;
 };
@@ -400,7 +400,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    */
   accessorFn?: ((row: TData) => TValue) | undefined;
   /** Immutable write-back; defaults to spreading `accessorKey`. Required for writability when `accessorKey` is absent. */
-  setValue?: Method<(row: TData, value: TValue) => TData> | undefined;
+  setValue?: BivariantMethod<(row: TData, value: TValue) => TData> | undefined;
   /**
    * Cell type registry key; default "text". A column without a `type` sorts with the numeric-aware
    * text compare that ignores case and accents, instead of the `text` type's `compare`.
@@ -476,9 +476,9 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * Display-only override that keeps the column's type pipeline; method-shorthand for the same bivariance reason as `validate`.
    * `props` is a {@link CellRenderProps}: `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
    */
-  renderCell?: Method<(props: CellRenderProps<TData, TValue>) => ReactNode> | undefined;
+  renderCell?: BivariantMethod<(props: CellRenderProps<TData, TValue>) => ReactNode> | undefined;
   /** {@link OnCellKeyDown} for the cells of this column and its header: runs before the grid's own, and its `false` stops the grid. Like every column function, it compares by identity, so define it where `columns` stays stable. */
-  onCellKeyDown?: Method<OnCellKeyDown<TData>> | undefined;
+  onCellKeyDown?: BivariantMethod<OnCellKeyDown<TData>> | undefined;
   /**
    * Per-column cell class, merged via `cn()` after the built-in cell classes so it wins on
    * conflicting utilities. A plain string applies to every cell in the
@@ -628,7 +628,7 @@ export type GridCommand<TData = unknown> = {
   /** Runs the command when a bound key fires. */
   run(ctx: GridCommandCtx<TData>): void;
   /** Gate: return `false` and the command does not apply. Outside an edit, the key runs the built-in action of the same name; a key in the grid also reaches the next action bound to it. Without one, the grid calls no `preventDefault` and no `run`. */
-  when?: Method<(ctx: GridCommandCtx<TData>) => boolean> | undefined;
+  when?: BivariantMethod<(ctx: GridCommandCtx<TData>) => boolean> | undefined;
   /**
    * When the command dispatches: `"grid"` (default) while no edit session is open; `"editing"`
    * while an edit session is open; `"always"` in both cases. The grid keeps its built-in bindings.

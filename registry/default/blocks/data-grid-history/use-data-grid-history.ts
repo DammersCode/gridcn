@@ -57,7 +57,7 @@ export type HistorySkip = {
 function findMissingRows<TData>(
   change: DataChange<TData>,
   data: readonly unknown[],
-  getRowId: (row: never, index: number) => string,
+  getRowId: (row: unknown, index: number) => string,
 ): { missing: string[]; hasHoles: boolean } {
   const needed = new Set<string>();
   for (const op of change.ops) if (op.type !== "insert") needed.add(op.rowId);
@@ -65,8 +65,7 @@ function findMissingRows<TData>(
   for (let i = 0; i < data.length; i++) {
     const row = data[i];
     if (!(i in data) || row === undefined) hasHoles = true;
-    // getRowId is row-generic; the row comes from the same data
-    else if (needed.size > 0) needed.delete(getRowId(row as never, i));
+    else if (needed.size > 0) needed.delete(getRowId(row, i));
   }
   return { missing: [...needed], hasHoles };
 }

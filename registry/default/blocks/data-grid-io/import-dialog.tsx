@@ -333,8 +333,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     };
     const built = build<TData>({
       columns: allColumns,
-      // The store erases TData; the cast re-widens cellTypes to this dialog's TData.
-      cellTypes: state.cellTypes as never,
+      cellTypes: state.cellTypes,
       createRow,
       signal: abortController.signal,
       processImportRows,

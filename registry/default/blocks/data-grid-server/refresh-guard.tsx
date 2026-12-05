@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper } from "@/registry/default/blocks/data-grid/data-grid";
+import type { BivariantMethod, DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper } from "@/registry/default/blocks/data-grid/data-grid";
 import { reportCallbackErrorOnce, rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { fieldOf } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
@@ -235,8 +235,7 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
         let next = row;
         for (const [columnId, value] of cells) {
           const column = byId.get(columnId);
-          // the store's columns are erased over TData, and a pushed value has the column's own type
-          if (column) next = setCellValue(next, column as never, value as never);
+          if (column) next = writeStoreCell(next, column, value);
         }
         return next;
       });
@@ -246,7 +245,12 @@ export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: Ref
   return { plugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setSaveStartListener, setSavesSettledListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows };
 }
 
-type WritableColumn = { id: string; accessorKey?: unknown; setValue?: unknown };
+type WritableColumn = { id: string; accessorKey?: string | undefined; setValue?: BivariantMethod<(row: unknown, value: never) => unknown> | undefined };
+
+/** `setCellValue` with a store column: the store erases the row type of its columns. */
+function writeStoreCell<TRow>(row: TRow, column: WritableColumn, value: unknown): TRow {
+  return setCellValue<unknown, WritableColumn>(row, column, value) as TRow; // a store column writes rows of the data it reads
+}
 type UpdateOp<TData> = Extract<DataChange<TData>["ops"][number], { type: "update" }>;
 
 // an array row is a row too, so this checks objects, not records
@@ -261,8 +265,7 @@ function writeCells<TData>(row: TData, cells: NonNullable<UpdateOp<TData>["cells
     const column = byId.get(cell.columnId);
     if (!column || (!column.setValue && !column.accessorKey)) return null;
     try {
-      // an erased column of the store: the cell value has the column's own type
-      row = setCellValue(row, column as never, cell.value as never);
+      row = writeStoreCell(row, column, cell.value);
     } catch (error) {
       reportCallbackErrorOnce(grid ?? column, `setValue ${column.id}`, "a column setValue threw, so the whole changed row is written:", error);
       return null;
@@ -287,8 +290,7 @@ export function rowOfUpdate<TData>(change: DataChange<TData>, columns: readonly 
       let row = current;
       for (const cell of cells) {
         const column = byId.get(cell.columnId);
-        // an erased column of the store: the cell value has the column's own type
-        if (column) row = setCellValue(row, column as never, cell.value as never);
+        if (column) row = writeStoreCell(row, column, cell.value);
       }
       return row;
     }

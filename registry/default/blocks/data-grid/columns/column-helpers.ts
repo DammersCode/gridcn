@@ -76,7 +76,7 @@ type ExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly u
  * literals. An unknown key turns this into a required argument, so the call fails to compile and
  * the missing argument's type names the key.
  */
-type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = [ExcessColumnKeys<TData, TExtra, T>] extends [never]
+export type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = [ExcessColumnKeys<TData, TExtra, T>] extends [never]
   ? []
   : [unknownColumnKey: `unknown column key: ${ExcessColumnKeys<TData, TExtra, T> & string}`];
 
@@ -153,7 +153,6 @@ export function setCellValue<TData, const TCol extends AccessorLike<TData>>(
   column: TCol,
   value: InferredValue<TData, TCol>,
 ): TData {
-  // value as never: TCol's setValue is typed per-column, but TS can't unify it with InferredValue<TData, TCol> at this generic call site — safe by TCol's own constraint.
   if (column.setValue) {
     const next = column.setValue(row, value as never); // the store passes an unchecked cell value to the column's typed setValue
     if (isPromise(next)) refusePromise(next, `setValue of column "${column.id}" returned a promise, so the grid writes nothing. Return the new row synchronously, and save it in onSave.`);

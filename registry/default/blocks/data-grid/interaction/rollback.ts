@@ -66,8 +66,8 @@ export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSourc
     for (const cell of [...op.cells].reverse()) {
       const column = columnsById.get(cell.columnId);
       // shortcut: reference check, not `isEqual`; a `data` rebuilt between the write and the rollback skips this cell's revert; compare with the cell type's `isEqual` when a rebuilt `data` must revert.
-      if (!column || !Object.is(getCellValue(row, column as never), cell.value)) continue; // the rollback path erases the column's row and value types
-      row = setCellValue<TData, never>(row, column as never, cell.prev as never); // same erased column and value types
+      if (!column || !Object.is(getCellValue(row, column), cell.value)) continue;
+      row = setCellValue(row, column, cell.prev);
       cells.push({ columnId: cell.columnId, value: cell.prev, prev: cell.value });
     }
     if (cells.length > 0) {
@@ -105,8 +105,8 @@ export function rebaseOntoCurrent<TData>(change: DataChange<TData>, s: RollbackS
     for (const cell of op.cells) {
       const column = columnsById.get(cell.columnId);
       if (!column) continue;
-      cells.push({ columnId: cell.columnId, value: cell.value, prev: getCellValue(row, column as never) }); // same erased column type
-      row = setCellValue<TData, never>(row, column as never, cell.value as never); // same erased column and value types
+      cells.push({ columnId: cell.columnId, value: cell.value, prev: getCellValue(row, column) });
+      row = setCellValue(row, column, cell.value);
     }
     if (cells.length === 0) continue;
     working.set(op.rowId, row);

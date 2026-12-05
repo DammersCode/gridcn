@@ -99,7 +99,8 @@ export type QueryExecutor<TWhere, TOrder> = {
 
 /** The options of one {@link GridQuery} call: `signal`, and `context` when the factory takes one. */
 export type QueryCallOptions<TContext = never> = { signal?: AbortSignal | undefined } & ([TContext] extends [never] ? { context?: undefined } : { context: TContext });
-export type CallArgs<TContext> = [TContext] extends [never] ? [opts?: QueryCallOptions] : [opts: QueryCallOptions<TContext>];
+/** The rest arguments of a query call: optional options without a context type, required options with one. */
+export type GridQueryCallArgs<TContext> = [TContext] extends [never] ? [opts?: QueryCallOptions] : [opts: QueryCallOptions<TContext>];
 
 /** The answer `useDataGridServerRows` reads. A cursor factory answers `nextCursor` and no `totalRowCount`. */
 export type RowsAnswer<TRow, TCursor = never> = { rows: TRow[]; totalRowCount?: number | null | undefined; hasMore?: boolean | undefined } & ([TCursor] extends [never] ? unknown : { nextCursor?: TCursor | null | undefined });
@@ -157,16 +158,16 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
    * factory answers `{ rows, hasMore, nextCursor }`: a request with `cursor` resumes after that cursor's row, one without
    * reads from `start`; a cursor of another filter or order is `bad-cursor`, and a grouped request `unsupported`.
    */
-  fetchRows(input: unknown, ...opts: CallArgs<TContext>): Promise<RowsAnswer<TRow, TCursor> | GroupsAnswer>;
-  filterValues(input: unknown, ...opts: CallArgs<TContext>): Promise<ValuesAnswer>;
-  aggregates(input: unknown, ...opts: CallArgs<TContext>): Promise<AggregatesAnswer>;
-  parse(input: unknown, ...opts: CallArgs<TContext>): RowsPlan;
+  fetchRows(input: unknown, ...opts: GridQueryCallArgs<TContext>): Promise<RowsAnswer<TRow, TCursor> | GroupsAnswer>;
+  filterValues(input: unknown, ...opts: GridQueryCallArgs<TContext>): Promise<ValuesAnswer>;
+  aggregates(input: unknown, ...opts: GridQueryCallArgs<TContext>): Promise<AggregatesAnswer>;
+  parse(input: unknown, ...opts: GridQueryCallArgs<TContext>): RowsPlan;
   /** The filter of a plan from `parse`, with `rowScope` applied, in the ORM's own type. */
   where(plan: RowsPlan): TWhere;
   /** The order of a plan from `parse`, in the ORM's own type. */
   orderBy(plan: RowsPlan): TOrder;
   /** Applies the column map and `rowScope` to the `DataChange` of `onSave`; each `where` is in the ORM's own type. */
-  validateChange(input: unknown, ...opts: CallArgs<TContext>): ValidatedChange<TWhere>;
+  validateChange(input: unknown, ...opts: GridQueryCallArgs<TContext>): ValidatedChange<TWhere>;
   /**
    * The save route of `onSave`: validates the `DataChange`, hands the writes to `apply`, and answers the refusals; a row id
    * with a write that matched no row answers one `not-found` in place of its other refusals. `apply` runs even when every
@@ -176,21 +177,21 @@ export interface GridQuery<TRow, TContext = never, TWhere = unknown, TOrder = un
    * @example
    * export const POST = async (req: Request) => handleGridRequest(req, usersQuery.save(applyUserWrites), { context: await session(req) });
    */
-  save(apply: ApplyChange<TWhere, TContext>): ((input: unknown, ...opts: CallArgs<TContext>) => Promise<SaveAnswer>) & { readonly maxBodyBytes: number };
+  save(apply: ApplyChange<TWhere, TContext>): ((input: unknown, ...opts: GridQueryCallArgs<TContext>) => Promise<SaveAnswer>) & { readonly maxBodyBytes: number };
   /**
    * Counts the rows of the grid's `DataGridSelectedRows` within `rowScope`; `include` also answers one page of their ids or rows.
    * `maxBodyBytes` (40 bytes per `maxSelectionIds` entry plus twice `maxTreeStringBytes`, about 8.1 MiB) is the body cap `handleGridRequest` reads when the route passes none.
    */
-  selection: ((input: unknown, ...opts: CallArgs<TContext>) => Promise<SelectionAnswer<TRow>>) & { readonly maxBodyBytes: number };
+  selection: ((input: unknown, ...opts: GridQueryCallArgs<TContext>) => Promise<SelectionAnswer<TRow>>) & { readonly maxBodyBytes: number };
   /** The plan of a selection with `rowScope` applied, for `where` and `orderBy`: the filter of a bulk write over the selected rows. */
-  selectionPlan(input: unknown, ...opts: CallArgs<TContext>): RowsPlan;
+  selectionPlan(input: unknown, ...opts: GridQueryCallArgs<TContext>): RowsPlan;
   /**
    * `parseImportRows` with the factory's columns, `limits`, and `rowScope`, for an import route. `rows` are keyed by field like the
    * inserts of `validateChange`, hold each value in the form the ORM writes (a `Date` for a Drizzle `timestamp` column), and carry
    * the `rowScope` values. A client value for the primary key or a scoped field, or for an alias id of either, is skipped, so the
    * database assigns the key. With `rowScope`, a call without `context` throws.
    */
-  parseImportRows(input: unknown, ...opts: CallArgs<TContext>): ParsedImportRows;
+  parseImportRows(input: unknown, ...opts: GridQueryCallArgs<TContext>): ParsedImportRows;
   capabilities: AdapterCapabilities;
 }
 
@@ -497,7 +498,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
         async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<SaveAnswer> => {
           const change = validate(input, callOptions);
           alive(callOptions?.signal);
-          // the call arrived as CallArgs<TContext>, whose deferred conditional TS cannot match to QueryCallOptions<TContext>
+          // the call arrived as GridQueryCallArgs<TContext>, whose deferred conditional TS cannot match to QueryCallOptions<TContext>
           return saveAnswer(change, await apply(change, (callOptions ?? {}) as QueryCallOptions<TContext>));
         },
         { maxBodyBytes: resolveLimits(limits).maxChangeBytes },

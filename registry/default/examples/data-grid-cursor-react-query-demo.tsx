@@ -16,12 +16,14 @@ const columns = defineColumns<DemoRow>()([
 
 const getRowId = (row: DemoRow) => row.id;
 
+const NO_CURSOR: string | undefined = undefined;
+
 /** A keyset source through `useInfiniteQuery`: each page's `next` cursor is the next `pageParam`. */
 function useCursorRows(limit: number) {
   const server = useMemo(() => createRemoteServer(), []);
   return useInfiniteQuery({
     queryKey: ["cursor-rows", limit],
-    initialPageParam: undefined as string | undefined, // widening: TanStack infers the cursor type from this value
+    initialPageParam: NO_CURSOR,
     queryFn: ({ pageParam, signal }) => server.fetchAfter({ after: pageParam, limit, signal }),
     getNextPageParam: (last) => last.next ?? undefined,
   });

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, useDataGridStoreProps, type ColumnDef, type DataGridApi, type DataGridProps, type DataGridSyncProps, type DataGridDetailFeature, type DataGridTreeFeature, type DetailRenderCtx, type OverlayPluginCtx, type RowTrack } from "./data-grid";
-import { emitGridError, type ExpandedState, type LiveAnnouncementKind, type ResolvedPlugins, type useDataGridAnnounce } from "./data-grid-sdk";
+import { emitGridError, type ExpandedState, type LiveAnnouncementKind, type useDataGridAnnounce } from "./data-grid-sdk";
 import type { DataGridStoreState } from "./store";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
@@ -123,7 +123,8 @@ export function featureTypesHaveNames(api: DataGridApi<Row>) {
   void api.store.getState().rowRangeGesture;
   // @ts-expect-error the plugin read state hides the controlled flags
   void api.store.getState().sortControlled;
-  api.store.getState().plugins satisfies ResolvedPlugins;
+  // @ts-expect-error the plugin read state hides the resolved plugin list
+  void api.store.getState().plugins;
   api.store.getState().onExpandedChange satisfies ((next: ExpandedState) => void) | undefined;
 }
 

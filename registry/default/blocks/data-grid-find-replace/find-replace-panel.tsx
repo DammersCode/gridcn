@@ -76,21 +76,19 @@ type Status = { kind: "replaced"; replaced: number; skipped: number; more: boole
 
 
 /** True when a row the plan writes is gone or is another object since the plan was built. */
-function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: never, index: number) => string }, after: { data: readonly unknown[]; getRowId: (row: never, index: number) => string }, plan: ReplacePlan): boolean {
+function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: unknown, index: number) => string }, after: { data: readonly unknown[]; getRowId: (row: unknown, index: number) => string }, plan: ReplacePlan): boolean {
   const ids = new Set(plan.patches.map((patch) => patch.rowId));
   const rowsBefore = new Map<string, unknown>();
   before.data.forEach((row, index) => {
     if (row === undefined) return;
-    // getRowId is row-generic; the row comes from the same data
-    const id = before.getRowId(row as never, index);
+    const id = before.getRowId(row, index);
     if (ids.has(id)) rowsBefore.set(id, row);
   });
   let seen = 0;
   for (let index = 0; index < after.data.length; index++) {
     const row = after.data[index];
     if (row === undefined) continue;
-    // getRowId is row-generic; the row comes from the same data
-    const id = after.getRowId(row as never, index);
+    const id = after.getRowId(row, index);
     if (!rowsBefore.has(id)) continue;
     seen++;
     if (rowsBefore.get(id) !== row) return true;

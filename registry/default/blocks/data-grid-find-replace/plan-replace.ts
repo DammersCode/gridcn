@@ -214,8 +214,7 @@ export function parseReturnedPatches(
   if (wanted.size > 0) {
     state.data.forEach((row, index) => {
       if (row === undefined) return;
-      // getRowId is row-generic; the row comes from state.data
-      const id = state.getRowId(row as never, index);
+      const id = state.getRowId(row, index);
       if (wanted.has(id) && !rows.has(id)) rows.set(id, row);
     });
   }

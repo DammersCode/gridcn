@@ -1,6 +1,8 @@
 /** Public entry point — the only module consumers/docs should import from. */
 export { useDataGridFill, type UseDataGridFillOptions, type UseDataGridFillResult, type ProcessFillContext } from "./use-data-grid-fill";
 export { detectSeries, type SeriesDescriptor } from "./fill";
+export type { FillStoreApi, FillStoreOptions, FillStoreState } from "./fill-store";
+export type { UseFillHandleOptions } from "./use-fill-handle";
 
 // Relative on purpose: the shadcn CLI rewrites import paths, never augmentation module names.
 declare module "../data-grid/types" {
