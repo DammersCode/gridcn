@@ -18,7 +18,7 @@
   "files": [
     {
       "path": "registry/default/blocks/data-grid-context-menu/data-grid-context-menu.ts",
-      "content": "/** Public entry point — the only module consumers/docs should import from. */\r\n\r\nexport { DataGridContextMenu, type DataGridContextMenuProps } from \"./context-menu\";\r\nexport { DataGridHeaderDropdown, type DataGridHeaderDropdownProps } from \"./header-dropdown\";\r\nexport { useDataGridRowOps } from \"./has-row-op\";\r\nexport type {\r\n  BuiltInMenuItemId,\r\n  CellMenuItemsCtx,\r\n  CellMenuItemsResolver,\r\n  GridMenuItemSpec,\r\n  HeaderMenuItemsCtx,\r\n  HeaderMenuItemsResolver,\r\n  MenuItemId,\r\n} from \"./menu-items\";\r\n",
+      "content": "/** Public entry point — the only module consumers/docs import from. */\r\n\r\nexport { DataGridContextMenu, type DataGridContextMenuProps } from \"./context-menu\";\r\nexport { DataGridHeaderDropdown, type DataGridHeaderDropdownProps } from \"./header-dropdown\";\r\nexport { useDataGridRowOps } from \"./has-row-op\";\r\nexport type {\r\n  BuiltInMenuItemId,\r\n  CellMenuItemsCtx,\r\n  CellMenuItemsResolver,\r\n  GridMenuItemSpec,\r\n  HeaderMenuItemsCtx,\r\n  HeaderMenuItemsResolver,\r\n  MenuItemId,\r\n} from \"./menu-items\";\r\n",
       "type": "registry:component",
       "target": "components/data-grid-context-menu/data-grid-context-menu.ts"
     },

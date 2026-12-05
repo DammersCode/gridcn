@@ -20,7 +20,7 @@
   "files": [
     {
       "path": "registry/default/blocks/data-grid-sort-list/data-grid-sort-list.ts",
-      "content": "/** Public entry point — the only module consumers/docs should import from. */\r\n\r\nexport { DataGridSortList, type DataGridSortListProps } from \"./sort-list\";\r\n",
+      "content": "/** Public entry point — the only module consumers/docs import from. */\r\n\r\nexport { DataGridSortList, type DataGridSortListProps } from \"./sort-list\";\r\n",
       "type": "registry:component",
       "target": "components/data-grid-sort-list/data-grid-sort-list.ts"
     },
