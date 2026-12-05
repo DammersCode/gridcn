@@ -5,6 +5,7 @@ import { useDataGridApi, useDataGridScrollToCellAt } from "@/registry/default/bl
 import { reportCallbackError, viewEntryAt } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useStashedPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { matchPast, nextHoleRow, type WalkDirection } from "./result-walk";
+import { at } from "./typed";
 
 const WAIT_LIMIT_MS = 15_000;
 
@@ -93,12 +94,13 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
       const matches = s.searchMatches;
       const atEdge = matches.length === 0 || (direction === 1 ? cursor >= matches.length - 1 : cursor <= 0);
       if (!atEdge) return false;
-      const origin = matches.length > 0 ? matches[cursor]!.row : direction === 1 ? -1 : s.viewIndex.length;
-      const paged = s.pageSize === null && typeof s.totalRowCount === "number" && pagerRef.current !== null;
+      const origin = matches.length > 0 ? at(matches, cursor).row : direction === 1 ? -1 : s.viewIndex.length;
+      const pager = pagerRef.current;
+      const paged = s.pageSize === null && typeof s.totalRowCount === "number" && pager !== null;
       let wait: Wait;
       if (paged) {
-        const page = pagerRef.current!.page + direction;
-        if (page < 1 || page > pagerRef.current!.pageCount) return false;
+        const page = pager.page + direction;
+        if (page < 1 || page > pager.pageCount) return false;
         wait = { direction, origin: direction === 1 ? -1 : Number.MAX_SAFE_INTEGER, hole: -1, page, data: s.data };
       } else {
         const hole = nextHoleRow(s, origin, direction);

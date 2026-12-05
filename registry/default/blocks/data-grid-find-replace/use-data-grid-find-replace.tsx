@@ -36,7 +36,7 @@ export type UseDataGridFindReplaceResult = {
 
 function createPanelStore(): PanelStore {
   const listeners = new Set<() => void>();
-  let state = { open: false, mode: "replace" as "find" | "replace", openCount: 0 };
+  let state: { open: boolean; mode: "find" | "replace"; openCount: number } = { open: false, mode: "replace", openCount: 0 };
   let options: PanelOptions = {};
   return {
     getOptions: () => options,

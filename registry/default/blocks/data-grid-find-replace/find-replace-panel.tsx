@@ -46,6 +46,7 @@ import {
   pageUnitsOf,
   reportCallbackError,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at, isRecord } from "./typed";
 import { useFindResultWalk } from "./use-find-result-walk";
 import { MAX_REPLACE_INPUT_LENGTH, parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplaceOptions, type ReplacePlan } from "./plan-replace";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -79,6 +80,7 @@ function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: 
   const rowsBefore = new Map<string, unknown>();
   before.data.forEach((row, index) => {
     if (row === undefined) return;
+    // getRowId is row-generic; the row comes from the same data
     const id = before.getRowId(row as never, index);
     if (ids.has(id)) rowsBefore.set(id, row);
   });
@@ -86,6 +88,7 @@ function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: 
   for (let index = 0; index < after.data.length; index++) {
     const row = after.data[index];
     if (row === undefined) continue;
+    // getRowId is row-generic; the row comes from the same data
     const id = after.getRowId(row as never, index);
     if (!rowsBefore.has(id)) continue;
     seen++;
@@ -105,10 +108,10 @@ function writeReplace<T>(updateCells: (patches: ReplacePlan["patches"], options:
 }
 
 function isUsablePlan(plan: unknown, limit: number): plan is ReplacePlan {
-  if (typeof plan !== "object" || plan === null) return false;
-  const { patches } = plan as { patches?: unknown };
+  if (!isRecord(plan)) return false;
+  const patches = plan["patches"];
   if (!Array.isArray(patches) || patches.length > limit) return false;
-  return patches.every((patch: unknown) => typeof patch === "object" && patch !== null && typeof (patch as { rowId?: unknown }).rowId === "string" && typeof (patch as { columnId?: unknown }).columnId === "string");
+  return patches.every((patch: unknown) => isRecord(patch) && typeof patch["rowId"] === "string" && typeof patch["columnId"] === "string");
 }
 
 export function FindReplacePanel({ panelStore }: PanelProps): ReactNode {
@@ -166,7 +169,8 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const replacedRef = useRef<Map<string, Set<string>>>(new Map());
   const [opener] = useState(() => {
     const grid = document.querySelector(`[${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`);
-    return grid !== null && grid.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const active = document.activeElement;
+    return grid !== null && active instanceof HTMLElement && grid.contains(active) ? active : null;
   });
 
   useEffect(() => {
@@ -231,7 +235,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       if (list.length === 0) return;
       const wrapped = ((index % list.length) + list.length) % list.length;
       setCursor(wrapped);
-      let match = list[wrapped]!;
+      let match = at(list, wrapped);
       setCursorHit(match.rowId === undefined ? null : { rowId: match.rowId, columnId: match.columnId });
       // Opening the parents keeps the order of the hits, so the same index names the same hit.
       if (match.row < 0 && match.rowId !== undefined) {
