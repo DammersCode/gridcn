@@ -433,6 +433,11 @@
           "target": "components/data-grid/interaction/focus-is-free.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/lib/typed.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/lib/typed.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/is-dev.ts",
           "type": "registry:component",
           "target": "components/data-grid/is-dev.ts"
