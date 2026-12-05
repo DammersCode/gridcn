@@ -10,7 +10,7 @@ import {
   type FilterNode,
   type Keymap,
 } from "../types";
-import { BUILTIN_ACTIONS, keymapContentEqual, validateKeymap, validateSharedBindings } from "../keyboard";
+import { keymapContentEqual, validateKeymap, validateSharedBindings } from "../keyboard";
 import { warnUnknownKeymapActions } from "../keyboard/validate-action-names";
 import { CompactSelection } from "../selection/compact-selection";
 import { buildColumnGroupModel, columnGroupModelsEqual, type ColumnGroupModel } from "../columns/column-groups";
@@ -63,7 +63,7 @@ import { clearStaleRows, pruneStaleRows, serverSpecChanged, staleStateAfterPrune
 import { mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList, warnPluginComponentRemounts } from "./plugins";
 import { resolveSelectionState, selectionStatesEqual, type ResolveWarnFlag } from "./selection-state";
 import { pivotWidthsOf, withoutGeneratedWidths, type PivotView } from "./pivot-view";
-import type { AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
+import type { AnyCellType, AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
 import { syncInputsEqual, treeSyncInputs } from "./types";
 import { viewFilters, viewSearchOf } from "./view-filters";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
@@ -72,6 +72,8 @@ import type { RowValidation } from "./row-validation";
 import type { RowIndexCache } from "./row-index";
 import type { RowHeights } from "./row-heights";
 import { resolveMaxWriteCells } from "./write-cap";
+import { at } from "../lib/typed";
+import { isBuiltInAction } from "../keyboard/default-keymap";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -81,8 +83,9 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
  * the consumer provides only custom types.
  */
 export function resolveCellTypes(provided: Record<string, CellType | null> | undefined): Record<string, CellType> {
-  if (provided === undefined) return defaultCellTypes as unknown as Record<string, CellType>;
-  const out: Record<string, CellType> = { ...(defaultCellTypes as unknown as Record<string, CellType>) };
+  const defaults: Record<string, AnyCellType> = defaultCellTypes;
+  if (provided === undefined) return defaults;
+  const out: Record<string, CellType> = { ...defaults };
   for (const [key, value] of Object.entries(provided)) {
     if (value === null) delete out[key];
     else out[key] = value;
@@ -94,10 +97,10 @@ const checkboxBases = new WeakMap<CellType, { base: CellType; yes: string; no: s
 
 /** `cellTypes` with the built-in `checkbox` showing `labels.toolbar.filterValueTrue` and `filterValueFalse` in grouping, tree labels, filter values, and display export; its `toText` stays `true` and `false` for the clipboard. The same object when the texts did not change. */
 export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: DataGridStoreState["labels"]): Record<string, CellType> {
-  const current = cellTypes["checkbox"] as CellType;
+  const current = cellTypes["checkbox"] as CellType; // the built-in checkbox type is always in the registry
   const known = checkboxBases.get(current);
   const base = known?.base ?? current;
-  if (base !== (defaultCellTypes["checkbox"] as unknown as CellType)) return cellTypes;
+  if (base !== defaultCellTypes.checkbox) return cellTypes;
   const { filterValueTrue: yes, filterValueFalse: no } = labels.toolbar;
   if (known?.yes === yes && known.no === no) return cellTypes;
   const checkbox: CellType = { ...base, toDisplayText: (value) => (value ? yes : no) };
@@ -225,10 +228,10 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const { dataWrite, rowIndexCache, rowValidation, followView, announceChecked, mergeLabels, pluginWarnOnce, warnStoreOnce, warnHiddenCheckedIgnored, warnedControlledSelection, warnGroupIssues, completeColumnOrder, computeColumnLayout, computeVisibleColumns, pivotOf, normalizeColumnLayout, rowHeights } = deps;
   return {
     syncConfig(props: InternalSyncProps): void {
-      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined;
+      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined; // the prop is the consumer's rule, stored under the sync memory's type
       if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, warnStoreOnce);
       if (props.commands && !memory.warnedCommandShadow && process.env.NODE_ENV !== "production") {
-        const shadowed = Object.keys(props.commands).filter((name) => (BUILTIN_ACTIONS as readonly string[]).includes(name));
+        const shadowed = Object.keys(props.commands).filter((name) => isBuiltInAction(name));
         if (shadowed.length > 0) {
           memory.warnedCommandShadow = true;
           warnDev(`commands shadows built-in action(s) ${shadowed.join(", ")}; the command wins, and the built-in runs only where its when returns false`);
@@ -265,14 +268,15 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         memory.lastCommandsProp = props.commands;
       }
       if (process.env.NODE_ENV !== "production") {
-        const keymap = (nextKeymap ?? get().keymap) as Record<string, readonly unknown[] | undefined>;
+        const keymap = (nextKeymap ?? get().keymap) as Record<string, readonly unknown[] | undefined>; // keymap values are binding lists; only their presence is read
         const commands = nextCommands ?? get().commands;
         warnUnknownKeymapActions(keymap, commands, pluginWarnOnce);
         if (commands && !memory.warnedMovedCommands) {
+          // Object.keys loses the key union of ADDON_COMMAND_KEYS
           const unbound = (Object.keys(ADDON_COMMAND_KEYS) as (keyof typeof ADDON_COMMAND_KEYS)[]).filter((name) => name in commands && !props.keymap?.[name as keyof Keymap] && !keymap[name]?.length);
           if (unbound.length > 0) {
             memory.warnedMovedCommands = true;
-            warnDev(`commands ${unbound.join(", ")} have no key: the add-on that binds the key is not mounted; bind the action in the keymap, for example keymap={{ ${unbound[0]}: ["${ADDON_COMMAND_KEYS[unbound[0]!]}"] }}`);
+            warnDev(`commands ${unbound.join(", ")} have no key: the add-on that binds the key is not mounted; bind the action in the keymap, for example keymap={{ ${unbound[0]}: ["${ADDON_COMMAND_KEYS[at(unbound, 0)]}"] }}`);
           }
         }
       }
@@ -364,8 +368,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
     syncProps(rawProps: InternalSyncProps): void {
       const props = rawProps.getRowId ? { ...rawProps, getRowId: holeSafeRowId(rawProps.getRowId) } : rawProps;
       set((s) => {
-        // Widens each typed CellType to the untyped registry shape.
-        const propsCellTypes = props.cellTypes as unknown as ProvidedCellTypes;
+        const propsCellTypes: ProvidedCellTypes = props.cellTypes;
         const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : withCheckboxLabels(resolveCellTypes(propsCellTypes), s.labels);
         memory.lastPropsCellTypes = propsCellTypes;
         // A defined controlled prop is the source of truth; otherwise the store keeps its own state.
@@ -587,6 +590,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
         let nextStaleRowIds = s.staleRowIds;
         if (dataWrite.staleRows.size > 0) {
           if (serverSpecChanged(s, { sortState: nextSortState, filterState: nextFilterState, filterJoin: nextFilterJoin, searchText: nextSearchText })) nextStaleRowIds = clearStaleRows(dataWrite).staleRowIds;
+          // getRowId is stored row-erased; the prune takes unknown rows
           else if (foreignData) nextStaleRowIds = staleStateAfterPrune(dataWrite, s.staleRowIds, pruneStaleRows(dataWrite, nextData, nextGetRowId as (row: unknown, index: number) => string));
         }
         const staleChanged = nextStaleRowIds !== s.staleRowIds;

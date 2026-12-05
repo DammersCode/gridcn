@@ -13,6 +13,7 @@ import { sampleDiffers } from "./row-samples";
 import { treeRowLabel } from "./tree-label";
 import type { DataGridActions, DataGridStoreState, InternalSyncProps, RowHeightCtx } from "./types";
 import { dataIndexAt } from "./view-rows";
+import { at as itemAt } from "../lib/typed";
 import { batchedReports } from "../rows/measure-size";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -99,7 +100,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
     if (mode === "collapsed") {
       if (ids.length === 0) return false;
       const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
-      const at = (k: number) => index.get(ids[k]!);
+      const at = (k: number) => index.get(itemAt(ids, k));
       const activeAt = s.data[activeDataIndex] === undefined ? -1 : ids.indexOf(s.getRowId(s.data[activeDataIndex], activeDataIndex));
       return sampleDiffers(ids.length, (k) => s.data[at(k) ?? -1] !== undefined, (k) => {
         const d = at(k);
@@ -203,7 +204,10 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
         measured.set(id, next);
         changed = true;
       }
-      while (measured.size > MAX_MEASURED) measured.delete(measured.keys().next().value!);
+      for (const oldest of measured.keys()) {
+        if (measured.size <= MAX_MEASURED) break;
+        measured.delete(oldest);
+      }
       if (changed) stale = true;
       return changed;
     },

@@ -21,7 +21,7 @@ function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
   // the lib typings lack getWeekInfo and weekInfo
   const tag = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined };
   const firstDay = (tag.getWeekInfo?.() ?? tag.weekInfo)?.firstDay;
-  return firstDay === undefined ? firstWeekdayOfRegion(tag.maximize().region) : ((firstDay % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6);
+  return firstDay === undefined ? firstWeekdayOfRegion(tag.maximize().region) : ((firstDay % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6); // firstDay % 7 is always 0 to 6
 }
 
 /** The calendar with its month, weekday, and day names from Intl in `localeTag`, and its button names from `labels`. */

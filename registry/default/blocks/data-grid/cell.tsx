@@ -20,7 +20,7 @@ import { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector } from "./data-attribut
 import type { CellType, ViewCoord } from "./types";
 import { safeClass, type CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
-import { useDataGridCellTypes, useDataGridStoreApi, type AnyColumnDef } from "./store";
+import { useDataGridCellTypes, useDataGridStoreApi, type AnyCellType, type AnyColumnDef } from "./store";
 import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
@@ -151,8 +151,8 @@ export function keepsFocusOutsideGrid(cell: Element): boolean {
 // bubble through the DOM, and the portaled popovers (date/select/long-text) bubble up the React
 // tree from outside the cell's div.
 function isEditorEvent(event: { currentTarget: Element; target: EventTarget | null }): boolean {
-  const el = event.target as HTMLElement | null;
-  return isCellEditorEvent(event) || (el !== null && el.closest("input, textarea, select, [contenteditable]") !== null);
+  const el = event.target;
+  return isCellEditorEvent(event) || (el instanceof Element && el.closest("input, textarea, select, [contenteditable]") !== null);
 }
 
 // The grid scroller clips the inline error line: flip it above the cell at the bottom edge and
@@ -298,7 +298,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   );
 
   const cellTypesRegistry = useDataGridCellTypes();
-  const cellType = cellTypesRegistry[column.type ?? "text"] ?? cellTypesRegistry["text"] ?? defaultCellTypes.text;
+  const textFallback: AnyCellType = defaultCellTypes.text;
+  const cellType: CellType = cellTypesRegistry[column.type ?? "text"] ?? cellTypesRegistry["text"] ?? textFallback;
   const align = cellType.align ?? "start";
   const isNumberOrDate = cellType.numeric === true;
 
@@ -331,6 +332,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   }, []);
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
   const internalActions = getInternalActions(storeApi);
+  // the column and cell type reach the render boundary with their row and value types erased
   const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined, storeApi.getState().labels), editSession);
   const commit = useCallback(
     (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
@@ -351,21 +353,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
 
   let content: ReactNode;
   if (isEditing) {
-    const Editor = cellType.Editor as unknown as (p: {
-      value: unknown;
-      initialText?: string | undefined;
-      row: unknown;
-      rowId: string;
-      columnId: string;
-      column: AnyColumnDef;
-      options: unknown;
-      onChange: (v: unknown) => void;
-      commit: (movement?: { dx: number; dy: number }) => void;
-      commitValue: (value: unknown, movement?: { dx: number; dy: number }) => void;
-      cancel: () => void;
-      pending?: boolean | undefined;
-      rejectionCount?: number | undefined;
-    }) => ReactNode;
+    const Editor = cellType.Editor;
     content = (
       <EditingCellTypeContext value={cellType}>
       <Editor
@@ -389,16 +377,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   } else if (column.renderCell) {
     content = <RenderFunction render={column.renderCell} ctx={{ value, row, rowId, columnId: column.id, viewRowIndex: viewRowIndex, column, options: column.options, isActive }} />;
   } else {
-    const Cell = cellType.Cell as unknown as (p: {
-      value: unknown;
-      row: unknown;
-      rowId: string;
-      columnId: string;
-      viewRowIndex: number;
-      column: AnyColumnDef;
-      options: unknown;
-      isActive: boolean;
-    }) => ReactNode;
+    const Cell = cellType.Cell;
     content = <Cell value={value} row={row} rowId={rowId} columnId={column.id} viewRowIndex={viewRowIndex} column={column} options={column.options} isActive={isActive} />;
   }
   const shown = isSkeleton ? (
@@ -475,6 +454,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       onContextMenu={isPinnedRow || isSkeleton ? undefined : onContextMenu}
       onFocus={isEditing ? onEditorFocus : isPinnedRow || isSkeleton ? undefined : onControlFocus}
     >
+      {/* the cell type registry erases its value type */}
       {tree && TreeLead && <TreeLead rowId={rowId} tree={tree} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {detail && !isSkeleton && DetailToggle && <DetailToggle rowId={rowId} detail={detail} value={value} column={column} cellType={cellType as CellType | undefined} />}
       {isEditing ? (

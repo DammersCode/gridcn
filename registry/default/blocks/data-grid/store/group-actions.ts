@@ -68,7 +68,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
   };
 
   const reopen = (s: DataGridStoreState, expanded: ExpandedState): Partial<DataGridStoreState> => {
-    const tree = s.groupLayout?.tree as GroupTree | undefined;
+    const tree = s.groupLayout?.tree as GroupTree | undefined; // the layout holds its tree row-erased; GroupTree is its shape
     if (!tree) {
       const treeView = reflattenTreeView(fullViewOf(s.viewIndex), expandedTest(expanded, laidRuleOf(s.expandedRule)));
       return treeView ? { expanded, ...patchFor(s, windowView(treeView, viewWindowOf(s), s.viewIndex)) } : { expanded };

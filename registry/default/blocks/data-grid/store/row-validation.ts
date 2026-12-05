@@ -116,7 +116,7 @@ export function createRowValidation({ getStore, rowIndexCache, gates, reportScop
         verdict,
       );
     }
-    const merged = next as Map<string, string> | null;
+    const merged = next as Map<string, string> | null; // next is the error map or null after the branches above
     if (merged) store.setState({ cellErrors: merged });
   };
   const holdRowVerdict = (rowId: string, run: GateRun, verdict: PromiseLike<RowVerdict>): void => {

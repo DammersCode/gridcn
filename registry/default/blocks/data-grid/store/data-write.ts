@@ -57,6 +57,7 @@ import { dataIndexAt, viewEntryAt } from "./view-rows";
 import { createRowInserts } from "./row-inserts";
 import { followActiveRow, viewReordersRows } from "./follow-active-row";
 import type { CarryRowsInput } from "./view-follow";
+import { allSync, at as itemAt, isDefined } from "../lib/typed";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
@@ -271,7 +272,7 @@ export function movesPivotRows(s: DataGridStoreState, ops: readonly DataOp<unkno
  * stays `true` only while pushed stale rows remain, mirroring `setColumnHidden`. The caller owns
  * `activeCell` (it follows or clears the cursor itself).
  */
-export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> {
+export function rebuildRowOpView(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> & Pick<DataGridStoreState, "viewIndex"> {
   const viewIndex = viewIndexOf(s, nextData);
   const staleRowIds = s.dataWrite.staleRows.size > 0 ? staleStateAfterPrune(s.dataWrite, s.staleRowIds, pruneStaleRows(s.dataWrite, nextData, s.getRowId)) : s.staleRowIds;
   return {
@@ -400,7 +401,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const rowIndex = ctx.rowIndexCache.resolve(s.data, s.getRowId);
     const dataRows = new Set<number>();
     for (const { patchIndex } of rejected) {
-      const dataRowIndex = rowIndex.get(patches[patchIndex]!.rowId);
+      const dataRowIndex = rowIndex.get(itemAt(patches, patchIndex).rowId);
       if (dataRowIndex !== undefined) dataRows.add(dataRowIndex);
     }
     const viewRowOf = new Map<number, number>();
@@ -415,7 +416,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const event: GridValidationErrorEvent = {
       source: batchSource === "replace" || batchSource === "edit" ? batchSource : "stream",
       rejected: rejected.map(({ patchIndex, message }) => {
-        const { rowId, columnId, value } = patches[patchIndex]!;
+        const { rowId, columnId, value } = itemAt(patches, patchIndex);
         const dataRowIndex = rowIndex.get(rowId);
         const viewRowIndex = dataRowIndex === undefined ? undefined : viewRowOf.get(dataRowIndex);
         return { rowId, columnId, viewRowIndex: viewRowIndex ?? -1, value, message };
@@ -431,7 +432,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const onValidationError = s.onValidationError;
     if (!onValidationError || s.readOnly) return;
     const shown = rejected.map((cell) => (cell.message === UNPARSEABLE_MESSAGE ? { ...cell, message: s.labels.grid.editorTextRejected } : cell));
-    emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown })]);
+    emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown })]); // source is the write source the error event names
   };
 
   type HeldBulk = GateSlot & { generation: number };
@@ -491,7 +492,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     ctx.lastEmittedData = batch.nextData;
     pruneRowValidationKeys(batch.nextData, s.getRowId);
     const view = rebuildRowOpView(s, batch.nextData);
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, batch.nextData, s.getRowId);
+    const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, batch.nextData, s.getRowId);
     const survivingEdit = "editing" in editRemap ? editRemap.editing : s.editing;
     const cursor = survivingEdit
       ? { selection: selectCellPure(survivingEdit.coord), activeCell: survivingEdit.coord }
@@ -637,7 +638,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const copies = startDuplicateCopies(s, dataRowIndexes, run);
     if (copies === "threw") return skippedBy("duplicateRows", "gate-threw");
     if (!copies) return skippedBy("duplicateRows", "nothing-to-do");
-    if (Array.from(copies.values()).some((copy) => isThenable(copy))) {
+    if (!allSync(Array.from(copies.values()))) {
       holdDuplicateCopies(s, run, copies);
       return OK;
     }
@@ -668,8 +669,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const { markers } = s.labels;
     const total = movableRowCount(s);
     return plan.sources.length === 1
-      ? markers.reorderAnnouncement(plan.sources[0]! + 1, plan.targets[0]! + 1, total)
-      : markers.reorderRowsAnnouncement(plan.sources.length, plan.targets[0]! + 1, total);
+      ? markers.reorderAnnouncement(itemAt(plan.sources, 0) + 1, itemAt(plan.targets, 0) + 1, total)
+      : markers.reorderRowsAnnouncement(plan.sources.length, itemAt(plan.targets, 0) + 1, total);
   };
 
   /** The rows a move plans over: the shown page on a paged grid, else every data row. */
@@ -701,16 +702,16 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       }
     }
     const nextData = new Array<unknown>(data.length);
-    for (let i = 0; i < data.length; i++) nextData[newIndexOf[i]!] = data[i];
+    for (let i = 0; i < data.length; i++) nextData[itemAt(newIndexOf, i)] = data[i];
     const neighborId = (index: number): string | undefined => (nextData[index] === undefined ? undefined : getRowId(nextData[index], index));
     const ops = plan.sources.map<DataOp<unknown>>((from, i) => {
-      const to = plan.targets[i]!;
+      const to = itemAt(plan.targets, i);
       const beforeRowId = neighborId(to + 1);
       const afterRowId = neighborId(to - 1);
       return {
         type: "move",
-        rowId: getRowId(data[from]!, from),
-        row: data[from]!,
+        rowId: getRowId(itemAt(data, from), from),
+        row: itemAt(data, from),
         from,
         to,
         ...(beforeRowId !== undefined && { beforeRowId }),
@@ -781,7 +782,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         const verdict = accepted.length === 0 ? null : updateCellsCore(accepted, { ...options, skipValidation: true }, warnings);
         emitStreamRejections(patches, rejected, options?.source);
         if (!verdict) return { applied: 0, skipped: invalid, pending: false };
-        const remapped = verdict.skipped.map((skip) => ({ ...skip, patchIndex: acceptedIndexes[skip.patchIndex]! }));
+        const remapped = verdict.skipped.map((skip) => ({ ...skip, patchIndex: itemAt(acceptedIndexes, skip.patchIndex) }));
         return { ...verdict, skipped: [...invalid, ...remapped].sort((a, b) => a.patchIndex - b.patchIndex) };
       };
       if (validated instanceof Promise) {
@@ -898,13 +899,13 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const view = rebuildRowOpView(s, nextData);
     if (!movesRows) {
       writeThenEmit(ctx, s, nextData, change, () =>
-        set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex!, s.visibleColumns, nextData, s.getRowId, true) }),
+        set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true) }),
       );
       return;
     }
-    const editRemap = remapEditing(s, view.viewIndex!, s.visibleColumns, nextData, s.getRowId);
-    const followed = followActiveRow(s, nextData, view.viewIndex!);
-    const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex!, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
+    const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId);
+    const followed = followActiveRow(s, nextData, view.viewIndex);
+    const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
     const base = editRemap.selection ?? followed.selection;
     writeThenEmit(ctx, s, nextData, withMoveNeighbors(change, nextData, s.getRowId), () =>
       set({
@@ -1105,7 +1106,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       if (updates.length === 0) return rejected ? emitBulkRejections(source, rejected) : undefined;
       const grown = appended?.length ? withAppendedRows(s, appended) : null;
       const edits = computeRowEditsBatch(grown ?? s, updates);
-      const batch = grown ? foldAppendedRows(grown, appended!.length, edits) : edits;
+      const batch = grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits;
       if (!batch) return;
       if (grown) ctx.rowIndexCache.invalidate();
       else ctx.rowIndexCache.rebase(batch.nextData);
@@ -1189,20 +1190,20 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const anchorRow = anchor === undefined ? undefined : s.data[anchor];
       // An anchor at level 1 shows at the top, also when its parent id names no row, itself, or a cycle.
       const nested = anchorRow !== undefined && treeViewActive(s) && (viewPositionAt(s, viewRowIndex)?.level ?? 1) > 1;
-      const parentId = nested && s.getParentId ? parentIdOf(s.getParentId, anchorRow, anchor!, warnerOf(s.dataWrite)) || null : null;
-      const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined ? null : s.getRowId(anchorRow, anchor!), position, parentId, source: "insert" as const };
+      const parentId = nested && s.getParentId && anchor !== undefined ? parentIdOf(s.getParentId, anchorRow, anchor, warnerOf(s.dataWrite)) || null : null;
+      const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined || anchor === undefined ? null : s.getRowId(anchorRow, anchor), position, parentId, source: "insert" as const };
       const rows = startCreatedRows(s.createRow, dataRowIndex, count, gateCtx, run);
       if (!rows) return skippedBy("insertRows", "gate-threw");
-      if (rows.some((row) => isThenable(row))) {
-        holdInsertedRows(s, run, viewRowIndex, position, rows);
+      if (allSync(rows)) {
+        commitInsertedRows(s, viewRowIndex, position, rows);
         return OK;
       }
-      commitInsertedRows(s, viewRowIndex, position, rows);
+      holdInsertedRows(s, run, viewRowIndex, position, rows);
       return OK;
     },
     deleteRowsAt(viewRowIndexes) {
       const s = get();
-      return requestDelete(viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter((i): i is number => i !== undefined));
+      return requestDelete(viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter(isDefined));
     },
     deleteRows(rowIds, options) {
       const s = get();
@@ -1215,7 +1216,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         const ops: DataOp<unknown>[] = [];
         const seen = new Set<string>();
         for (let i = 0; i < Math.min(rowIds.length, MAX_STREAM_PATCHES); i++) {
-          const rowId = rowIds[i]!;
+          const rowId = itemAt(rowIds, i);
           const index = dataRowIndexByRowId.get(rowId);
           const row = index === undefined ? undefined : s.data[index];
           if (index === undefined || row === undefined || seen.has(rowId)) continue;
@@ -1225,7 +1226,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         get().actions.commitChange({ source: "stream", ops });
         return OK;
       }
-      return requestDelete(rowIds.map((rowId) => dataRowIndexByRowId.get(rowId)).filter((i): i is number => i !== undefined));
+      return requestDelete(rowIds.map((rowId) => dataRowIndexByRowId.get(rowId)).filter(isDefined));
     },
     duplicateRows(rowIds) {
       const s = get();
@@ -1235,7 +1236,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     },
     duplicateRowsAt(viewRowIndexes) {
       const s = get();
-      const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter((i): i is number => i !== undefined);
+      const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter(isDefined);
       return duplicateDataRows(dataRowIndexes, dataRowIndexes.length === 0 && viewRowIndexes.length > 0 && s.groupLayout !== null);
     },
     reorderRows(rows, to) {
@@ -1286,9 +1287,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       for (const { index, row } of plan) nextData[index] = row;
       const renamed = plan.filter((entry) => entry.newId !== entry.oldId);
       const columnIds = s.columns.map((column) => column.id);
-      let cellErrors = s.cellErrors;
-      let flashingCells = s.flashingCells;
-      let hiddenCheckedRowIds = s.hiddenCheckedRowIds;
+      let cellErrors = s.cellErrors, ownErrors: Map<string, string> | undefined;
+      let flashingCells = s.flashingCells, ownFlashing: Set<string> | undefined;
+      let hiddenCheckedRowIds = s.hiddenCheckedRowIds, ownHidden: Set<string> | undefined;
       for (const { oldId, newId } of renamed) {
         saveTracker.renameRow(oldId, newId);
         renameRowKeys(oldId, newId);
@@ -1296,26 +1297,26 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           const key = cellErrorKey(oldId, columnId);
           const message = cellErrors.get(key);
           if (message !== undefined) {
-            if (cellErrors === s.cellErrors) cellErrors = new Map(cellErrors);
-            (cellErrors as Map<string, string>).delete(key);
-            (cellErrors as Map<string, string>).set(cellErrorKey(newId, columnId), message);
+            cellErrors = ownErrors ??= new Map(cellErrors); // copied on the first write, so the state map stays untouched
+            ownErrors.delete(key);
+            ownErrors.set(cellErrorKey(newId, columnId), message);
           }
           const flashKey = flashCellKey(oldId, columnId);
           if (flashingCells.has(flashKey)) {
-            if (flashingCells === s.flashingCells) flashingCells = new Set(flashingCells);
-            (flashingCells as Set<string>).delete(flashKey);
+            flashingCells = ownFlashing ??= new Set(flashingCells);
+            ownFlashing.delete(flashKey);
           }
         }
         if (hiddenCheckedRowIds.has(oldId)) {
-          if (hiddenCheckedRowIds === s.hiddenCheckedRowIds) hiddenCheckedRowIds = new Set(hiddenCheckedRowIds);
-          (hiddenCheckedRowIds as Set<string>).delete(oldId);
-          (hiddenCheckedRowIds as Set<string>).add(newId);
+          hiddenCheckedRowIds = ownHidden ??= new Set(hiddenCheckedRowIds);
+          ownHidden.delete(oldId);
+          ownHidden.add(newId);
         }
       }
       const expanded = s.getParentId && renamed.length > 0 ? renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) : s.expanded;
       // A new id orphans the rows that name the old one and adopts the rows that name the new one.
       const reshapesTree = renamed.length > 0 && treeViewActive(s);
-      const editingSwap = s.editing ? renamed.find((entry) => entry.oldId === s.editing!.rowId) : undefined;
+      const editingSwap = renamed.find((entry) => entry.oldId === s.editing?.rowId);
       const editing = editingSwap && s.editing ? { ...s.editing, rowId: editingSwap.newId } : s.editing;
       const change: DataChange<unknown> = { source: "id-swap", ops: plan.map(({ oldId, row, index }) => ({ type: "update" as const, rowId: oldId, row, prev: s.data[index] })) };
       ctx.rowIndexCache.invalidate();
@@ -1324,7 +1325,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const swapped = plan.map(({ newId, row, index }): DataOp<unknown> => ({ type: "update", rowId: newId, row, prev: s.data[index] }));
       cellErrors = applyRowValidation(s, cellErrors, nextData, swapped);
       const cells = columnIds.map((columnId) => ({ columnId, value: undefined, prev: undefined }));
-      const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>);
+      const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>); // each operation keeps its shape with new cells, over erased rows
       writeThenEmit(ctx, s, nextData, change, () =>
         set(withChecks(s, {
           data: nextData,

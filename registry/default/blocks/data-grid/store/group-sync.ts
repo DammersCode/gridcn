@@ -26,6 +26,7 @@ export type GroupSyncMemory = {
 };
 
 export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expanded" | "pivot" | "isExpandedByDefault">): GroupSyncMemory {
+  // consumer props are stored row-erased at the row-generic boundary
   return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [], rule: init.isExpandedByDefault as ExpandedRule | undefined };
 }
 
@@ -39,7 +40,7 @@ export function isolatedExpandedRule(read: () => ExpandedRule | undefined, scope
     const rule = read();
     if (!rule) return false;
     try {
-      const open = rule(ctx) as unknown;
+      const open = rule(ctx) as unknown; // the consumer's rule may return anything; it is checked at runtime
       if (process.env.NODE_ENV !== "production" && !warned && isPromise(open)) {
         warned = true;
         warn("isExpandedByDefault returned a promise, so the row stays closed. Return true or false directly.");

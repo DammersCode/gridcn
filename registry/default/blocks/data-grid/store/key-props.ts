@@ -1,4 +1,5 @@
-import type { CellRef, ColumnDef, DataGridApi, GridAction } from "../types";
+import type { CellRef, DataGridApi, GridAction } from "../types";
+import type { ColumnDefOf } from "./types";
 
 /** The ctx of `onCellKeyDown`. */
 export type DataGridKeyDownCtx<TData = unknown> = {
@@ -9,7 +10,7 @@ export type DataGridKeyDownCtx<TData = unknown> = {
   /** The active cell, or `null` for a key on a header or without an active cell. */
   cell: CellRef | null;
   /** The column of the focused header, else of the active cell; `null` without one. */
-  column: ColumnDef<TData, unknown, any> | null; // eslint-disable-line @typescript-eslint/no-explicit-any
+  column: ColumnDefOf<TData> | null;
   /** The data row of the active cell; `undefined` on a header, a group row, or an unloaded row. */
   row: TData | undefined;
   /** Whether an edit session is open. */

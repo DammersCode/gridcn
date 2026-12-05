@@ -2,6 +2,7 @@ import type { ServerTreeLayout } from "../group-types";
 import type { RowIndexCache } from "./row-index";
 import { treeViewShape } from "./tree-shape";
 import { registerViewShape } from "./view-shape";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -23,9 +24,9 @@ function invalidReason(layout: ServerTreeLayout, length: number): string | null 
   const { level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status, failure = childCount } = layout;
   if ([level, posInSet, setSize, expandable, expanded, parentViewRow, childCount, status, failure].some((array) => array?.length !== length)) return "every array needs one entry per row of data";
   for (let row = 0; row < length; row++) {
-    const parent = parentViewRow[row]!;
-    const depth = level[row]!;
-    if (depth < 1 || posInSet[row]! < 1 || posInSet[row]! > setSize[row]!) return "level and posInSet count from 1, and posInSet stays within setSize";
+    const parent = at(parentViewRow, row);
+    const depth = at(level, row);
+    if (depth < 1 || at(posInSet, row) < 1 || at(posInSet, row) > at(setSize, row)) return "level and posInSet count from 1, and posInSet stays within setSize";
     if (depth === 1 ? parent !== -1 : parent < 0 || parent >= row || level[parent] !== depth - 1) return "a child row needs a parent row above it, one level up";
   }
   return null;
@@ -65,7 +66,7 @@ export function serverTreeRowHasChildren(full: readonly number[], rowId: string)
 export function serverTreeRowOf(full: readonly number[], rowId: string): { level: number; dataIndex: number } | null {
   const built = builtByView.get(full);
   const row = built?.idToIndex.get(rowId);
-  return built && row !== undefined ? { level: built.layout.level[row]!, dataIndex: row } : null;
+  return built && row !== undefined ? { level: at(built.layout.level, row), dataIndex: row } : null;
 }
 
 /** The children of the row `rowId` of the server tree view `full`, -1 while unknown; `null` when `full` is no server tree view. */
@@ -73,7 +74,7 @@ export function serverTreeChildCount(full: readonly number[], rowId: string): nu
   const built = builtByView.get(full);
   if (!built) return null;
   const row = built.idToIndex.get(rowId);
-  return row === undefined ? 0 : built.layout.childCount[row]!;
+  return row === undefined ? 0 : at(built.layout.childCount, row);
 }
 
 /** Asks again for the failed list of the open parent `rowId` of the server tree view `full`; `false` when it is no such parent. */

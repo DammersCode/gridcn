@@ -22,7 +22,7 @@ const serverListsValues = (state: Pick<SetFilterValuesInput, "filterMode" | "fet
  * 64 and the number of static `choices`; `undefined` for a column without `choices`.
  */
 export function setFilterListBound(state: Pick<SetFilterValuesInput, "filterMode" | "fetchFilterValues">, column: { id?: string | undefined; options?: unknown } | undefined): number | undefined {
-  const choices = (column?.options as { choices?: unknown } | undefined)?.choices;
+  const choices = (column?.options as { choices?: unknown } | undefined)?.choices; // column options are cell-type specific; a select type keeps choices
   if (serverListsValues(state) || !Array.isArray(choices) || choices.length === 0) return undefined;
   return Math.max(choices.length, MIN_CHOICE_LIST_BOUND);
 }
@@ -40,7 +40,7 @@ export function setFilterValuesOf(state: SetFilterValuesInput): (columnId: strin
   let accessor: CellAccessor | undefined;
   return (columnId) => {
     if (cache.has(columnId)) return cache.get(columnId);
-    const choices = (state.columns.find((c) => c.id === columnId)?.options as { choices?: Parameters<typeof resolveSelectChoices>[0] | undefined } | undefined)?.choices;
+    const choices = (state.columns.find((c) => c.id === columnId)?.options as { choices?: Parameters<typeof resolveSelectChoices>[0] | undefined } | undefined)?.choices; // same cell-type specific options
     let allowed: Set<string> | undefined;
     if (Array.isArray(choices) && choices.length > 0) {
       allowed = new Set(resolveSelectChoices(choices).map((choice) => choice.value.toLowerCase()));

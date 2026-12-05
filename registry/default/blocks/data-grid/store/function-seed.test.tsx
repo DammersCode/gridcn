@@ -1,10 +1,11 @@
 import { render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { DataGridProvider, useDataGridStoreApi } from ".";
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState } from "./types";
+import { plainSeed } from "./function-seed";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 
 type Row = { id: string; name: string; age: number };
@@ -99,5 +100,13 @@ describe("function seeds for the page, the page size, and the selection", () => 
     render(grid.tree);
     expect({ size: grid.state().pageSize, page: grid.state().page }).toEqual({ size: 2, page: 3 });
     expect(grid.state().selection.rows.toArray()).toEqual([0]);
+  });
+});
+
+describe("seed types", () => {
+  it("plainSeed reads the value type of a seed prop without the function form", () => {
+    const seed = (): readonly string[] | (() => readonly string[] | null | undefined) | undefined => ["a"];
+    expectTypeOf(plainSeed(seed())).toEqualTypeOf<readonly string[] | undefined>();
+    expect(plainSeed(() => ["a"])).toBeUndefined();
   });
 });

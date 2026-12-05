@@ -52,7 +52,7 @@ export function pivotViewOf(
   const built = buildPivotColumns(held, sources, labels);
   const view: PivotView = {
     columnId: held.columnId,
-    columns: built.columns as PivotColumnDef<unknown>[],
+    columns: built.columns as PivotColumnDef<unknown>[], // pivot columns are row-erased in the view
     groupModel: buildColumnGroupModel(built.groups, built.columns.map((column) => column.id)),
     omitted: Math.max(0, held.omitted) + Math.max(0, held.columns.length - built.columns.length),
   };
@@ -75,7 +75,7 @@ export function pivotVisibleColumns(view: PivotView, columns: readonly AnyColumn
 
 /** Whether `column` is a generated column. */
 export function isPivotColumn(column: AnyColumnDef | undefined): column is PivotColumnDef<unknown> {
-  return column !== undefined && typeof (column as Partial<PivotColumnDef<unknown>>).pivotIndex === "number";
+  return column !== undefined && "pivotIndex" in column && typeof column.pivotIndex === "number";
 }
 
 /**
@@ -102,7 +102,7 @@ const aggregateOptions = new WeakMap<AnyColumnDef, { locale: string; options: un
 function aggregateOptionsOf(column: AnyColumnDef, locale: string): unknown {
   const cached = aggregateOptions.get(column);
   if (cached?.locale === locale) return cached.options;
-  const own = (column.options ?? {}) as { format?: unknown; decimals?: unknown; locale?: string | undefined };
+  const own = (column.options ?? {}) as { format?: unknown; decimals?: unknown; locale?: string | undefined }; // column options are cell-type specific; the format fields are read here
   const options = own.format === undefined && own.decimals === undefined ? { ...own, format: DEFAULT_AGGREGATE_FORMAT, locale: own.locale ?? locale } : column.options;
   aggregateOptions.set(column, { locale, options });
   return options;
@@ -114,7 +114,7 @@ export function aggregateText(column: AnyColumnDef, value: unknown, cellTypes: R
   const cellType = cellTypes[column.type ?? "text"];
   try {
     const options = column.type === "number" && (typeof value === "number" || typeof value === "string") ? aggregateOptionsOf(column, locale) : column.options;
-    return toSafeText(cellType ? displayText(cellType as Parameters<typeof displayText>[0], value, options) : value);
+    return toSafeText(cellType ? displayText(cellType as Parameters<typeof displayText>[0], value, options) : value); // the cell type registry erases its value type
   } catch (error) {
     if (cellType) reportTextThrow(cellType.toDisplayText ?? cellType.toText, error);
     return toSafeText(value);
@@ -137,7 +137,7 @@ export function pivotCellText(s: PivotTextState & { readonly pivot: PivotView | 
     const value = pivotCellOf(node, column);
     if (text === "display") return aggregateText(column, value, s.cellTypes, s.locale);
     const cellType = s.cellTypes[column.type ?? "text"];
-    return value === null ? "" : cellType ? exportText(cellType as Parameters<typeof exportText>[0], value, column.options) : toSafeText(value);
+    return value === null ? "" : cellType ? exportText(cellType as Parameters<typeof exportText>[0], value, column.options) : toSafeText(value); // same erased cell type
   }
   return column.id === (s.groupBy?.[0] ?? node.columnId) ? node.label : "";
 }

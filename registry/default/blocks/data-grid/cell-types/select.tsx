@@ -24,7 +24,7 @@ export function resolveSelectChoices(input: ChoiceInput | undefined): readonly C
   if (resolved) return resolved;
   resolved = input.some((choice) => typeof choice === "string")
     ? input.map((choice) => (typeof choice === "string" ? { value: choice, label: choice } : choice))
-    : (input as readonly Choice[]);
+    : (input as readonly Choice[]); // no string choices, so the input is already Choice[]
   resolvedChoices.set(input, resolved);
   return resolved;
 }
@@ -139,7 +139,7 @@ function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTyp
     };
     // the loaded editor is modal, so a press on another cell or a Tab out ends the edit before it opens
     const onFocusOut = (event: FocusEvent) => {
-      if (!cell.contains(event.relatedTarget as Node | null)) cancel();
+      if (!cell.contains(event.relatedTarget as Node | null)) cancel(); // relatedTarget on a focus event is a Node or null
     };
     cell.addEventListener("keydown", onKeyDown);
     cell.addEventListener("focusout", onFocusOut);

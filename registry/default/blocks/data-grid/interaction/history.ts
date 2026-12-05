@@ -1,5 +1,6 @@
 import type { DataChange, DataOp } from "../types";
 import { defaultGetRowId } from "../store/types";
+import { at as itemAt } from "../lib/typed";
 
 /** Inverts a single operation: update swaps row/prev, insert becomes delete, delete becomes insert. */
 function invertOp<TData>(op: DataOp<TData>): DataOp<TData> {
@@ -74,7 +75,7 @@ export function applyChangeWith<TData>(
   const idByIndex = new Array<string>(data.length);
   let hasDuplicateId = false;
   for (let i = 0; i < data.length; i++) {
-    const id = getRowId(data[i]!, i);
+    const id = getRowId(itemAt(data, i), i);
     idByIndex[i] = id;
     if (indexById.has(id)) hasDuplicateId = true;
     else indexById.set(id, i);
@@ -93,7 +94,7 @@ export function applyChangeWith<TData>(
       }
       const idx = indexById.get(op.rowId);
       if (idx === undefined) continue;
-      if (op.type === "update") updateById.set(op.rowId, rowOfUpdate ? rowOfUpdate(op, data[idx]!) : op.row);
+      if (op.type === "update") updateById.set(op.rowId, rowOfUpdate ? rowOfUpdate(op, itemAt(data, idx)) : op.row);
       else if (op.type === "delete") deleteIndices.add(idx);
       // a move is a delete + insert of the same row: the insert lands at the row's post-move slot
       else {
@@ -105,15 +106,15 @@ export function applyChangeWith<TData>(
     postDelete = [];
     for (let i = 0; i < data.length; i++) {
       if (deleteIndices.has(i)) continue;
-      const id = idByIndex[i]!;
+      const id = itemAt(idByIndex, i);
       const updated = updateById.get(id);
-      postDelete.push(updated !== undefined ? updated : data[i]!);
+      postDelete.push(updated !== undefined ? updated : itemAt(data, i));
     }
   } else {
     // Duplicate row ids are invalid, but this path preserves the legacy first-occurrence scan.
     const indicesById = new Map<string, number[]>();
     for (let i = 0; i < data.length; i++) {
-      const id = idByIndex[i]!;
+      const id = itemAt(idByIndex, i);
       const indices = indicesById.get(id);
       if (indices) indices.push(i);
       else indicesById.set(id, [i]);
@@ -132,14 +133,14 @@ export function applyChangeWith<TData>(
 
     const updateByIndex = new Map<number, TData>();
     for (const idOps of opsById.values()) {
-      const indices = indicesById.get(idOps[0]!.rowId);
+      const indices = indicesById.get(itemAt(idOps, 0).rowId);
       if (!indices) continue;
       let next = 0;
       for (const op of idOps) {
         if (next >= indices.length) break;
-        const target = indices[next]!;
+        const target = itemAt(indices, next);
         if (op.type === "update") {
-          updateByIndex.set(target, rowOfUpdate ? rowOfUpdate(op, data[target]!) : op.row);
+          updateByIndex.set(target, rowOfUpdate ? rowOfUpdate(op, itemAt(data, target)) : op.row);
         } else {
           deleteIndices.add(target);
           if (op.type === "move") inserts.push({ type: "insert", rowId: op.rowId, row: op.row, index: op.to });
@@ -151,7 +152,7 @@ export function applyChangeWith<TData>(
     postDelete = [];
     for (let i = 0; i < data.length; i++) {
       if (deleteIndices.has(i)) continue;
-      postDelete.push(updateByIndex.get(i) ?? data[i]!);
+      postDelete.push(updateByIndex.get(i) ?? itemAt(data, i));
     }
   }
 
@@ -165,7 +166,7 @@ export function applyChangeWith<TData>(
   for (let i = 1; i <= total; i++) bit[i] = i & -i;
   const insertAt = new Int32Array(total).fill(-1);
   const addFree = (pos: number) => {
-    for (let i = pos + 1; i <= total; i += i & -i) bit[i]!--;
+    for (let i = pos + 1; i <= total; i += i & -i) bit[i] = (bit[i] ?? 0) - 1;
   };
   const findFreeSlot = (rank: number): number => {
     let idx = 0;
@@ -173,9 +174,9 @@ export function applyChangeWith<TData>(
     let mask = 1 << Math.floor(Math.log2(total));
     while (mask !== 0) {
       const next = idx + mask;
-      if (next <= total && bit[next]! < target) {
+      if (next <= total && itemAt(bit, next) < target) {
         idx = next;
-        target -= bit[next]!;
+        target -= itemAt(bit, next);
       }
       mask >>= 1;
     }
@@ -183,7 +184,7 @@ export function applyChangeWith<TData>(
   };
 
   for (let q = sorted.length - 1; q >= 0; q--) {
-    const at = Math.min(sorted[q]!.index, postDelete.length + q);
+    const at = Math.min(itemAt(sorted, q).index, postDelete.length + q);
     const pos = findFreeSlot(at + 1);
     insertAt[pos] = q;
     addFree(pos);
@@ -192,8 +193,8 @@ export function applyChangeWith<TData>(
   const out = new Array<TData>(total);
   let original = 0;
   for (let pos = 0; pos < total; pos++) {
-    const q = insertAt[pos]!;
-    out[pos] = q === -1 ? postDelete[original++]! : sorted[q]!.row;
+    const q = itemAt(insertAt, pos);
+    out[pos] = q === -1 ? itemAt(postDelete, original++) : itemAt(sorted, q).row;
   }
   return out;
 }
@@ -351,7 +352,7 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
         const next: Record<string, unknown> = { ...row };
         for (const key of patch.unset) delete next[key];
         for (const [key, value] of patch.set) next[key] = value;
-        return next as TData;
+        return next as TData; // next is the patched copy of row, still a TData
       };
       const rewriteOp = (op: DataOp<TData>): DataOp<TData> | null => {
         const swap = bySource.get(op.rowId);

@@ -3,6 +3,7 @@ import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from ".
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type FilterMatcherOptions, type ScopedFilterMatcherOptions } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -69,6 +70,8 @@ export const SEARCH_TEST: unique symbol = Symbol("searchTest");
 /** A filter spec that tests a row's quick-search text in one column. */
 export type SearchFilterSpec = FilterSpec & { readonly [SEARCH_TEST]: (text: string) => boolean };
 
+const isSearchFilter = (filter: FilterSpec): filter is SearchFilterSpec => SEARCH_TEST in filter;
+
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
 
@@ -79,7 +82,7 @@ const warnedUnwiredOperators = new Set<string>();
  * incremental path build through this so a custom predicate can never desync between them.
  */
 export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row: number) => boolean {
-  const searchTest = (filter as Partial<SearchFilterSpec>)[SEARCH_TEST];
+  const searchTest = isSearchFilter(filter) ? filter[SEARCH_TEST] : undefined;
   if (searchTest) {
     const readSearchText = searchTextReader(accessor);
     return (row: number) => searchTest(readSearchText(row, filter.columnId));
@@ -98,6 +101,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
       );
     }
   }
+  // custom matchers and accessors are stored row-erased at the row-generic boundary
   const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
   if (numberTest && getValue) {
@@ -116,10 +120,14 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
  */
 export function makeFilterNodeTest(accessor: CellAccessor, node: FilterNode): (row: number) => boolean {
   if (!isFilterGroup(node)) return makeFilterTest(accessor, node);
-  const tests = groupChildren(node).map((child) => makeFilterNodeTest(accessor, child));
+  return makeGroupTest(accessor, groupChildren(node), node.join, node.not === true);
+}
+
+function makeGroupTest(accessor: CellAccessor, children: readonly FilterNode[], join: FilterJoinOperator, not: boolean): (row: number) => boolean {
+  const tests = children.map((child) => makeFilterNodeTest(accessor, child));
   if (tests.length === 0) return () => true;
-  const match = tests.length === 1 ? tests[0]! : node.join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
-  return node.not === true ? (row) => !match(row) : match;
+  const match = tests.length === 1 ? at(tests, 0) : join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
+  return not ? (row) => !match(row) : match;
 }
 
 /** What {@link createFilterTreeMatcher} reads: the cell text of a row, and the matcher options of a column. */
@@ -140,7 +148,7 @@ export function createFilterTreeMatcher<T>(filters: readonly FilterNode[], { get
     customFilterMatch: (columnId) => optionsOf?.(columnId)?.custom,
     filterMatchCase: (columnId) => optionsOf?.(columnId)?.matchCase === true,
   };
-  const test = makeFilterNodeTest(accessor, { join: "and", filters: filters as FilterNode[] });
+  const test = makeGroupTest(accessor, Array.isArray(filters) ? filters : [], "and", false);
   return (row) => {
     current = row;
     return test(0);
@@ -246,8 +254,9 @@ export function sortRows(indices: readonly number[], rowCount: number, accessor:
 
     // Empty sorts last in both directions; only the non-empty order flips.
     return (a: number, b: number) => {
-      const textA = keys[a]!;
-      const textB = keys[b]!;
+      // every compared row has a key; `?? ""` only answers noUncheckedIndexedAccess in this per-comparison path
+      const textA = keys[a] ?? "";
+      const textB = keys[b] ?? "";
       if (textA === "") return textB === "" ? 0 : 1;
       if (textB === "") return -1;
       return dir * collator.compare(textA, textB);

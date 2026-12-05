@@ -42,6 +42,7 @@ export function resolveFilterOperators<TData = unknown, TValue = unknown, TOptio
   cellType: CellType<TData, TValue, TOptions> | undefined,
 ): readonly FilterOperator[] {
   const declared = column.filter?.operators ?? cellType?.filter?.operators;
+  // the every() guard proves strings, but the narrowing does not reach the array type
   if (declared) return declared.every((operator) => typeof operator === "string") ? (declared as readonly FilterOperator[]) : declared.map((operator) => (typeof operator === "string" ? operator : operator.id));
   return operatorsForColumnType(column.type);
 }
@@ -67,7 +68,7 @@ export function resolveFilterMatch(
   if (!column) return undefined;
   const owner = column.filter?.match ? column.filter : typeOf(column, cellTypes)?.filter;
   if (!owner?.match) return undefined;
-  if (SET_FILTER_OPERATORS.includes(operator as BuiltInFilterOperator) && !owner.operators?.includes(operator as BuiltInFilterOperator)) return undefined;
+  if (SET_FILTER_OPERATORS.includes(operator as BuiltInFilterOperator) && !owner.operators?.includes(operator as BuiltInFilterOperator)) return undefined; // custom operators are plain strings; this is the built-in subset check
   const { match } = owner;
   // reports on the grid or on `match` itself, since this wrapper is new for each view build
   return (value, filter) => {
@@ -139,7 +140,7 @@ export function resolveColumnValidate<TData = unknown, TValue = unknown, TOption
   if (!many) return base;
   const cached = manyValidates.get(column);
   if (cached && cached.base === base && cached.many === many) return cached.bound;
-  const bound = withValidateMany(base, many as ValidateMany);
+  const bound = withValidateMany(base, many as ValidateMany); // the many-validator is stored with its value type erased
   manyValidates.set(column, { base, many, bound });
   return bound;
 }
@@ -148,7 +149,7 @@ const manyValidates = new WeakMap<AnyColumnDef, { base: CellValidate; many: unkn
 
 function resolveBaseValidate<TData, TValue, TOptions>(column: AnyColumnDef, cellType?: CellType<TData, TValue, TOptions>, labels?: DataGridLabels): CellValidate {
   const typeValidate = cellType?.validate;
-  if (typeof typeValidate !== "function") return column.validate ?? (typeValidate as CellValidate);
+  if (typeof typeValidate !== "function") return column.validate ?? (typeValidate as CellValidate); // the cell type registry erases its value type
   const cached = boundTypeValidates.get(column);
   if (cached?.source === typeValidate && cached.columnSource === column.validate && cached.labels === labels) return cached.bound;
   // validation always receives the cell's own value, so the TValue-narrowed function takes the unknown-input form

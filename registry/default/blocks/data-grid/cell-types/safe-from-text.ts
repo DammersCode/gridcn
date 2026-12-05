@@ -1,7 +1,7 @@
 import { isThenable } from "../store/async-gate";
 import { reportCallbackErrorOnce } from "../store/write-ack";
 import type { CellValidate } from "../validation/validate-cell";
-import type { CellType } from "../types";
+import type { AnyCellType } from "../store/types";
 
 /** The message of a refusal without `rejectText(message)`; the grid reports `labels.grid.editorTextRejected` in its place. */
 export const UNPARSEABLE_MESSAGE = "The text could not be parsed";
@@ -51,7 +51,7 @@ function rejectionOf(error: UnparseableTextError): CellValidate {
  * The first throw of each cell type goes to `reportError`; a {@link rejectText} refusal does not.
  */
 export function safeFromText(
-  cellType: CellType<any, any, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  cellType: AnyCellType,
   text: string,
   options: unknown,
   validate: CellValidate,
@@ -66,12 +66,12 @@ export function safeFromText(
 
 /** True when {@link safeFromText} caught a throw for this cell. */
 export function isUnparseable(parsed: ParsedCellText): boolean {
-  return rejectionValidators.has(parsed.validate as object);
+  return parsed.validate !== undefined && rejectionValidators.has(parsed.validate);
 }
 
 /** True when the cell type rejected the text on purpose with {@link UnparseableTextError}. */
 export function isRejectedText(parsed: ParsedCellText): boolean {
-  return deliberateRejections.has(parsed.validate as object);
+  return parsed.validate !== undefined && deliberateRejections.has(parsed.validate);
 }
 
 const HOOK_FAILED = Symbol("hookFailed");

@@ -92,7 +92,7 @@ export function matchKeymap(
 ): GridAction | null {
   let best: { action: GridAction; specificity: number; consumer: boolean } | null = null;
 
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) {
+  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // same Object.entries key loss
     if (!bindings) continue;
     if (include && !include(action)) continue;
     for (const raw of bindings) {

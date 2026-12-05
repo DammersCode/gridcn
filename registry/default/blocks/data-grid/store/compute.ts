@@ -46,6 +46,7 @@ import type {
   InternalSyncProps,
   SelectionChangeDetails,
 } from "./types";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -86,7 +87,7 @@ export function visibleColumnsMoved(oldColumns: readonly AnyColumnDef[], nextCol
   if (oldColumns === nextColumns) return false;
   if (nextColumns.length < oldColumns.length) return true;
   for (let i = 0; i < oldColumns.length; i++) {
-    if (oldColumns[i]!.id !== nextColumns[i]!.id) return true;
+    if (at(oldColumns, i).id !== at(nextColumns, i).id) return true;
   }
   return false;
 }
@@ -175,7 +176,8 @@ export function remapRowChannel(
   });
   const found: number[] = [];
   for (let viewRow = 0; viewRow < nextViewIndex.length && found.length < wanted.size; viewRow++) {
-    if (wanted.has(recordKeyAt(nextViewIndex, viewRow)!)) found.push(viewRow);
+    const key = recordKeyAt(nextViewIndex, viewRow);
+    if (key !== undefined && wanted.has(key)) found.push(viewRow);
   }
   const next = CompactSelection.fromArray(found);
   return rows.equals(next) ? rows : next;
@@ -298,7 +300,7 @@ const columnsByLocale = new WeakMap<AnyColumnDef, { key: string; resolved: AnyCo
 /** The option a column needs before it takes the grid locale: `null` when it needs none, `undefined` when it never takes it. */
 function localeTriggerOf(type: string | undefined, cellTypes: Record<string, CellType> | undefined): "format" | null | undefined {
   if (type === undefined) return undefined;
-  return type === "date" || (cellTypes?.[type] as { [FOLLOWS_GRID_LOCALE]?: unknown } | undefined)?.[FOLLOWS_GRID_LOCALE] === true ? null : LOCALE_FORMAT_KEYS.get(type);
+  return type === "date" || (cellTypes?.[type] as { [FOLLOWS_GRID_LOCALE]?: unknown } | undefined)?.[FOLLOWS_GRID_LOCALE] === true ? null : LOCALE_FORMAT_KEYS.get(type); // the cell type registry erases its value type; the flag is a symbol-keyed marker
 }
 
 /**
@@ -318,7 +320,7 @@ export function withGridLocale(columns: readonly AnyColumnDef[], locale: string,
 function resolveColumnLocale(source: AnyColumnDef, locale: string, cellTypes: Record<string, CellType> | undefined, warnOnce?: WarnOnce): AnyColumnDef {
   warnLegacyFilterKeys(source, warnOnce);
   const column = withLogicalFilter(withLogicalPin(source, warnOnce));
-  const options = column.options as LocaleOptions | undefined;
+  const options = column.options as LocaleOptions | undefined; // column options are cell-type specific; the locale fields are read here
   const injected = options?.[GRID_LOCALE] === true;
   if (options?.locale !== undefined && !injected) return column;
   const trigger = localeTriggerOf(column.type, cellTypes);
@@ -330,7 +332,7 @@ function resolveColumnLocale(source: AnyColumnDef, locale: string, cellTypes: Re
   const own: LocaleOptions = { ...options };
   delete own.locale;
   delete own[GRID_LOCALE];
-  const resolved = { ...column, options: wanted ? { ...own, locale, [GRID_LOCALE]: true } : own } as AnyColumnDef;
+  const resolved = { ...column, options: wanted ? { ...own, locale, [GRID_LOCALE]: true } : own } as AnyColumnDef; // the spread keeps every column field and replaces only options
   columnsByLocale.set(column, { key, resolved });
   return resolved;
 }
@@ -351,12 +353,12 @@ export function genFilterId(): string {
  * `filterId` never jitters when `_syncProps` runs again with the same logical filters. Returns the
  * input array itself when nothing is missing, so a stable prop reference stays a stable sync input.
  */
-export function withFilterIds(nodes: readonly FilterNode[], warn?: (key: string, message: string) => void): FilterNode[] {
+export function withFilterIds(nodes: FilterNode[], warn?: (key: string, message: string) => void): FilterNode[] {
   return fillFilterIds(nodes, 0, warn);
 }
 
 /** A group nested deeper than `MAX_FILTER_GROUP_DEPTH` drops with its rows, which also bounds every later tree walk on untrusted state. */
-function fillFilterIds(nodes: readonly FilterNode[], depth: number, warn?: (key: string, message: string) => void): FilterNode[] {
+function fillFilterIds(nodes: FilterNode[], depth: number, warn?: (key: string, message: string) => void): FilterNode[] {
   let changed = false;
   const next: FilterNode[] = [];
   for (const node of nodes) {
@@ -382,7 +384,7 @@ function fillFilterIds(nodes: readonly FilterNode[], depth: number, warn?: (key:
     }
   }
   // the input is never mutated in place by the store (every update builds a new array)
-  return changed ? next : (nodes as FilterNode[]);
+  return changed ? next : nodes;
 }
 
 /** True when `a`/`b` have the same length and every element is `===`-equal at each position. */
@@ -413,7 +415,7 @@ export function computeViewIndex(
   allColumns: readonly AnyColumnDef[],
   sortState: SortSpec[],
   filterState: readonly FilterNode[],
-  prevViewIndex?: readonly number[],
+  prevViewIndex?: number[],
   cellTypes?: Record<string, CellType>,
   window: ViewWindow = null,
   sortLocale?: string,
@@ -425,7 +427,7 @@ export function computeViewIndex(
   if (grouped) return windowView(grouped, window, prevViewIndex);
   const next = withSortLocale(sortLocale, () => buildViewIndex(data.length, accessor, { sorts: sortState, filters: filterState }));
   const prevFull = prevViewIndex ? fullViewOf(prevViewIndex) : undefined;
-  const full = prevFull && !viewShapeOfView(prevFull) && sameElements(next, prevFull) ? (prevFull as number[]) : next;
+  const full = prevFull && !viewShapeOfView(prevFull) && sameElements(next, prevFull) ? prevFull : next;
   return windowView(full, window, prevViewIndex);
 }
 
@@ -436,8 +438,10 @@ const FULL_VIEW = new WeakMap<readonly number[], number[]>();
 const PAGE_START = new WeakMap<readonly number[], number>();
 
 /** The whole sorted and filtered list behind a paged `viewIndex`; a view without a window is its own full list. */
-export function fullViewOf(viewIndex: readonly number[]): number[] {
-  return FULL_VIEW.get(viewIndex) ?? (viewIndex as number[]);
+export function fullViewOf(viewIndex: number[]): number[];
+export function fullViewOf(viewIndex: readonly number[]): readonly number[];
+export function fullViewOf(viewIndex: readonly number[]): readonly number[] {
+  return FULL_VIEW.get(viewIndex) ?? viewIndex;
 }
 
 /** Where a paged `viewIndex` starts in its full list; 0 for a view without a window. */
@@ -465,13 +469,13 @@ export function usablePageSize(size: number | null | undefined): number | null {
 }
 
 /** Slices `full` to the window and remembers the full list; keeps `prev` when it already shows the same rows of the same list. */
-export function windowView(full: number[], window: ViewWindow, prev?: readonly number[]): number[] {
+export function windowView(full: number[], window: ViewWindow, prev?: number[]): number[] {
   if (window === null) return full;
   const size = Math.max(1, Math.floor(window.pageSize));
   const span = groupedPageSpan(full, window.page, size);
   const start = span ? span.start : (effectivePage(window.page, full.length, size) - 1) * size;
   const slice = full.slice(start, span ? span.end : start + size);
-  if (prev && FULL_VIEW.get(prev) === full && sameElements(slice, prev)) return prev as number[];
+  if (prev && FULL_VIEW.get(prev) === full && sameElements(slice, prev)) return prev;
   FULL_VIEW.set(slice, full);
   PAGE_START.set(slice, start);
   carryViewShape(full, slice, start);
@@ -499,7 +503,7 @@ export function incrementalViewIndex(
   allColumns: readonly AnyColumnDef[],
   sortState: SortSpec[],
   filterState: readonly FilterNode[],
-  prevViewIndex: readonly number[],
+  prevViewIndex: number[],
   touchedRows: readonly number[],
   cellTypes?: Record<string, CellType>,
   sortLocale?: string,
@@ -623,7 +627,7 @@ export function isColumnReadOnly(column: AnyColumnDef, row: unknown, state: obje
   try {
     return readOnly.call(column, row);
   } catch (error) {
-    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error);
+    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error); // dataWrite is optional state typed as an object here
     return true;
   }
 }
@@ -650,15 +654,15 @@ export function reorderColumnIds(
   targetId: string,
   position: "before" | "after",
   groups?: ColumnGroupModel | null,
-): string[] {
-  if (id === targetId) return orderedIds as string[];
+): readonly string[] {
+  if (id === targetId) return orderedIds;
   const byId = new Map(columns.map((c) => [c.id, c] as const));
-  if (pinZone(byId.get(id)) !== pinZone(byId.get(targetId))) return orderedIds as string[];
-  if (groups) return moveWithinGroups(orderedIds, groups, id, targetId, position) ?? (orderedIds as string[]);
+  if (pinZone(byId.get(id)) !== pinZone(byId.get(targetId))) return orderedIds;
+  if (groups) return moveWithinGroups(orderedIds, groups, id, targetId, position) ?? orderedIds;
 
   const withoutId = orderedIds.filter((c) => c !== id);
   const targetIndex = withoutId.indexOf(targetId);
-  if (targetIndex === -1) return orderedIds as string[];
+  if (targetIndex === -1) return orderedIds;
   const insertAt = position === "before" ? targetIndex : targetIndex + 1;
   return [...withoutId.slice(0, insertAt), id, ...withoutId.slice(insertAt)];
 }
@@ -675,12 +679,12 @@ export function reorderGroupBlock(
   groupId: string,
   targetId: string,
   position: "before" | "after",
-): string[] {
+): readonly string[] {
   const byId = new Map(columns.map((c) => [c.id, c] as const));
   const zone = pinZone(byId.get(targetId));
   const members = orderedIds.filter((id) => groups.paths.get(id)?.includes(groupId));
-  if (members.length === 0 || members.some((id) => pinZone(byId.get(id)) !== zone)) return orderedIds as string[];
-  return moveGroupBlock(orderedIds, groups, groupId, targetId, position) ?? (orderedIds as string[]);
+  if (members.length === 0 || members.some((id) => pinZone(byId.get(id)) !== zone)) return orderedIds;
+  return moveGroupBlock(orderedIds, groups, groupId, targetId, position) ?? orderedIds;
 }
 
 /**
@@ -725,8 +729,9 @@ export function getSelectedRowIds(s: DataGridStoreState): string[] {
     const checked = s.selection.rows.hasIndex(viewRow);
     if (checks ? checked || !inRange(viewRow) : !checked && !inRange(viewRow)) continue;
     const dataRowIndex = dataIndexOf(s.viewIndex, viewRow);
-    const row = dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
-    if (row !== undefined) out.push(s.getRowId(row, dataRowIndex!));
+    if (dataRowIndex === undefined) continue;
+    const row = s.data[dataRowIndex];
+    if (row !== undefined) out.push(s.getRowId(row, dataRowIndex));
   }
   return out;
 }

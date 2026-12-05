@@ -85,7 +85,7 @@ import { resolveEditTarget, writableEditTarget } from "./commit";
 import { apiHandleOf } from "./api";
 import { isThenable, warnAsyncSlots } from "./async-gate";
 import { createRowValidation } from "./row-validation";
-import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, withCheckboxLabels, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
+import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, withCheckboxLabels, type SyncMemory } from "./sync-props";
 import { createGateTracker, EMPTY_GATES_PENDING, holdInSlot, supersede, type GateRun, type GateSlot } from "./gate-signal";
 import { callIsolated, EMPTY_SAVE_STATUS, reportCallbackError } from "./write-ack";
 import {
@@ -158,10 +158,10 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   // storage widens each per-column CellType<TData, TValue, TOptions> to the untyped registry shape; narrowed back per column at lookup.
   const mergeLabels = memoizedMergeLabels();
   const initLabels = mergeLabels(init.labels, initLocale);
-  const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes as unknown as ProvidedCellTypes), initLabels);
+  const initCellTypes = withCheckboxLabels(resolveCellTypes(init.cellTypes), initLabels);
   const initColumns = withGridLocale(init.columns, initLocale, initCellTypes, warnStoreOnce);
   const resizeStartWidths = new Map<string, number | undefined>();
-  const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory;
+  const memory = { groupModel: buildColumnGroupModel(init.columnGroups, init.columns.map((c) => c.id)) } as SyncMemory; // createDataGridStore fills the other fields below (Object.assign, the selection and layout lines)
   const warnGroupIssueOnce = createWarnOnce();
   const warnGroupIssues = (model: ColumnGroupModel | null): void => {
     if (!model || process.env.NODE_ENV === "production") return;
@@ -278,7 +278,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const initSearchMode = init.searchMode === "highlight" ? "highlight" : "filter";
   const initViewFilters = viewFilters(initFilterMode, initFilterState, initFilterJoin, viewSearchOf({ searchMode: initSearchMode, filterMode: initFilterMode, searchText: initSearchText, searchOptions: initSearchOptions, columns: effectiveLayout.columns, hiddenColumns: effectiveLayout.hiddenColumns, groupBy: initGroupBy, pivotColumnIds: initPivotColumnIds }));
   Object.assign(memory, {
-    lastPropsCellTypes: init.cellTypes as unknown as ProvidedCellTypes,
+    lastPropsCellTypes: init.cellTypes,
     lastSyncInputs: {
       data: initData,
       cellTypes: initCellTypes,
@@ -337,7 +337,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const gates = createGateTracker({
     timeoutMs: (name) => {
       const wanted = store.getState().gateTimeoutMs;
-      return typeof wanted === "object" ? (wanted as Partial<Record<typeof name, number>>)[name] : wanted;
+      if (typeof wanted !== "object") return wanted;
+      return name === "import" ? undefined : wanted[name];
     },
     aborted: (gate, reason) => {
       const onGateAborted = store.getState().onGateAborted;
@@ -1055,12 +1056,13 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         const written = unchanged && next.columns.equals(selection.columns) && next.current === selection.current ? selection : { ...next, rows };
         // A plain number click checks only this row, so it cannot leave every unloaded row selected.
         const endsAllMatching = s.allMatching && !additive && !extendFromLast;
-        const tree = treeChecksOf(s)?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
+        const checks = treeChecksOf(s);
+        const tree = checks?.rowClick(s, index, additive, extendFromLast ? (opts.from ?? lastHighlightedRow ?? undefined) : undefined);
         if (tree === null) return;
         set({
           ...tree,
           selection: tree ? { ...written, rows: tree.selection.rows } : written,
-          ...(tree ? treeChecksOf(s)!.announce(s, tree.treeChecks) : announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) })),
+          ...(tree && checks ? checks.announce(s, tree.treeChecks) : announceChecked(s, { selection: written, ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}) })),
           ...(endsAllMatching ? NO_REMEMBERED_ROWS : {}),
           lastHighlightedRow: index,
           rowRangeGesture: extendFromLast
@@ -1214,7 +1216,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       },
       setColumnOrder(id, targetId, position) {
         const { result, order } = planColumnOrder(get(), memory.groupModel, id, targetId, position);
-        if (order) commitLayout({ order });
+        if (order) commitLayout({ order: [...order] });
         return result;
       },
       canSetColumnOrder(id, targetId, position) {

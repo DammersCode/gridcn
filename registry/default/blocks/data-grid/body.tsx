@@ -38,6 +38,7 @@ import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
 import { emitFromListener } from "./store/data-write";
 import { LiveRegion } from "./live-region";
+import { at } from "./lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -335,7 +336,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     placedVariableRef.current = variableGeometry !== null;
     for (let i = 0; i < viewRowIndices.length; i++) {
       // i < viewRowIndices.length by loop condition
-      const viewRowIndex = viewRowIndices[i]!;
+      const viewRowIndex = at(viewRowIndices, i);
       const key = rowIds[i] ?? viewRowIndex;
       const el = rowRegistry.elements.get(key);
       if (!el) continue;

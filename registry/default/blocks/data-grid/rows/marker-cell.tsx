@@ -51,7 +51,7 @@ function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): Reac
   // the compiler would cache the renderMarker call on its inputs and skip the hooks inside it on a state change
   "use no memo";
   const handleRead = { current: false };
-  const markerCtx = { ...ctx } as MarkerCellRenderCtx;
+  const markerCtx = { ...ctx } as MarkerCellRenderCtx; // reorderHandleProps is defined on the copy next, completing the marker context
   Object.defineProperty(markerCtx, "reorderHandleProps", {
     enumerable: true,
     get() {

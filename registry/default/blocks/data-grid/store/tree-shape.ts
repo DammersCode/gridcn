@@ -1,6 +1,7 @@
 import type { TreeView } from "../sort-filter/build-tree-view";
 import { viewRowOfDataIndex } from "./row-index";
 import type { ViewShape } from "./view-shape";
+import { at } from "../lib/typed";
 
 /**
  * The view shape of a flattened tree, for the rows `start..end` of its full view. A page starts at a root, so every parent of a
@@ -21,15 +22,15 @@ export function treeViewShape(tree: TreeView, rowId: (dataIndex: number) => stri
     position(_s, viewRow) {
       if (!inPage(viewRow)) return undefined;
       const row = start + viewRow;
-      const level = tree.level[row]!;
-      if (level > 1 || !paged) return { level, posInSet: tree.posInSet[row]!, setSize: tree.setSize[row]! };
-      return { level, posInSet: tree.posInSet[row]! - tree.posInSet[start]! + 1, setSize: rootStarts().length };
+      const level = at(tree.level, row);
+      if (level > 1 || !paged) return { level, posInSet: at(tree.posInSet, row), setSize: at(tree.setSize, row) };
+      return { level, posInSet: at(tree.posInSet, row) - at(tree.posInSet, start) + 1, setSize: rootStarts().length };
     },
     expandable: (_s, viewRow) => inPage(viewRow) && tree.expandable[start + viewRow] === 1,
     expanded: (_s, viewRow) => inPage(viewRow) && tree.expanded[start + viewRow] === 1,
     parentViewRow(_view, viewRow) {
       if (!inPage(viewRow)) return -1;
-      const parent = tree.parentViewRow[start + viewRow]!;
+      const parent = at(tree.parentViewRow, start + viewRow);
       return parent < start ? -1 : parent - start;
     },
     pageStarts: rootStarts,

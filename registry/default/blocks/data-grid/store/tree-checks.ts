@@ -53,7 +53,7 @@ function modelOf(data: readonly unknown[], view: readonly number[], getRowId: (r
   const kept = new Uint8Array(n);
   const inTree = new Uint8Array(n);
   if (build) {
-    const order = treeLeavesOf(full)!;
+    const order = treeLeavesOf(full) ?? [];
     for (const i of order) inTree[i] = 1;
     let from = 0;
     let to = order.length;
@@ -67,8 +67,7 @@ function modelOf(data: readonly unknown[], view: readonly number[], getRowId: (r
     const { childStart, childList } = build.index;
     const subtree = (row: number, visit: (i: number) => void) => {
       const stack = [row];
-      while (stack.length > 0) {
-        const i = stack.pop()!;
+      for (let i = stack.pop(); i !== undefined; i = stack.pop()) {
         visit(i);
         for (let c = (childStart[i] ?? 0); c < (childStart[i + 1] ?? 0); c++) stack.push((childList[c] ?? 0));
       }
@@ -102,8 +101,7 @@ function ownStates(m: Model, rule: Rule, dec: Int8Array): Int8Array {
   const chain: number[] = [];
   for (let start = 0; start < m.n; start++) {
     for (let i = start; i >= 0 && (own[i] ?? 0) < 0; i = (m.parent[i] ?? -1)) chain.push(i);
-    while (chain.length > 0) {
-      const i = chain.pop()!;
+    for (let i = chain.pop(); i !== undefined; i = chain.pop()) {
       const p = (m.parent[i] ?? -1);
       own[i] = dec[i] ? (dec[i] === 1 ? 0 : 1) : p < 0 || m.flat ? (rule.all ? 1 : 0) : dec[p] === 3 ? 0 : (own[p] ?? 0);
     }
@@ -149,7 +147,12 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
       if (m.server?.expandable[i] && !m.server.expanded[i]) unloaded = true;
     } else if (agg[i] === 3 && own[i] && m.server) mixedIds.push(id);
   }
-  if (remembers && !m.server) for (let i = 0; i < m.n; i++) if (own[i] && !m.kept[i]) remembered.push(m.id(i)!);
+  if (remembers && !m.server) {
+    for (let i = 0; i < m.n; i++) {
+      const id = own[i] && !m.kept[i] ? m.id(i) : undefined;
+      if (id !== undefined) remembered.push(id);
+    }
+  }
   const mixed: number[] = [];
   for (let v = 0; v < view.length; v++) if (agg[(view[v] ?? -1)] === 3) mixed.push(v);
   return {
@@ -180,7 +183,7 @@ function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Int8Array, touche
       continue;
     }
     if (!exact(i) && desired[i] === inherited) continue;
-    decisions.set(id, exact(i) ? 2 : (desired[i] as 0 | 1));
+    decisions.set(id, exact(i) ? 2 : (desired[i] as 0 | 1)); // desired[i] is 0 or 1 here; the bounds exclude undefined
     if (m.server) {
       const ancestors: string[] = [];
       for (let a = p; a >= 0; a = (m.parent[a] ?? -1)) {
@@ -202,7 +205,10 @@ function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Int8Array, touche
 }
 
 function patchOf(s: CheckSource, m: Model, rule: Rule | null): CheckPatch {
-  if (!rule) return null;
+  return rule ? rulePatch(s, m, rule) : null;
+}
+
+function rulePatch(s: CheckSource, m: Model, rule: Rule): NonNullable<CheckPatch> {
   const empty = !rule.all && rule.decisions.size === 0;
   const treeChecks = empty ? null : evaluate(m, rule, s.viewIndex, hiddenCheckedRowsActive(s));
   return { treeChecks, selection: { ...s.selection, rows: rowsOf(treeChecks, s.viewIndex, m) } };
@@ -232,7 +238,7 @@ function seeded(s: CheckSource): Rule | null {
     for (let v = from; v < to; v++) {
       const i = dataIndexOf(s.viewIndex, v);
       const row = i === undefined ? undefined : s.data[i];
-      if (row !== undefined) decisions.set(s.getRowId(row, i!), 1);
+      if (row !== undefined && i !== undefined) decisions.set(s.getRowId(row, i), 1);
     }
   }
   return { all: false, decisions, paths: new Map() };
@@ -358,14 +364,14 @@ function carry(s: CheckSource, next: Pick<CheckSource, "data" | "viewIndex" | "g
     const decisions = new Map([...rule.decisions].filter(([id]) => m.idx.has(id)));
     if (decisions.size !== rule.decisions.size) carried = { ...rule, decisions };
   }
-  const target = { ...s, ...next, treeChecks: carried as TreeChecks };
+  const target = { ...s, ...next, treeChecks: carried as TreeChecks }; // carried is the rule's own tree-check state
   if (!m.server && !hiddenCheckedRowsActive(s)) {
     const patch = write(target, (model, own, desired) => {
       for (let i = 0; i < model.n; i++) if (own[i] && !model.kept[i]) desired[i] = 0;
     }, carried, true, m);
-    return patch === null ? patchOf(target, m, EMPTY_RULE)! : patch!;
+    return patch === null ? rulePatch(target, m, EMPTY_RULE) : patch;
   }
-  return patchOf(target, m, carried)!;
+  return rulePatch(target, m, carried);
 }
 
 /** The checked rows as a value for a bulk action: ids in tree order on the client, the rule itself on a server tree. */

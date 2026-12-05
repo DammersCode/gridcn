@@ -53,15 +53,19 @@ export function buildTreeSiblings(rows: readonly unknown[], accessor: CellAccess
   for (let i = 0; i < n; i++) {
     if (kept[i] === 0) continue;
     const parent = (parentIndex[i] ?? -1);
-    start[(parent === -1 ? n : parent) + 1]!++;
+    const slot = (parent === -1 ? n : parent) + 1;
+    start[slot] = (start[slot] ?? 0) + 1;
     keptRows.push(i);
   }
-  for (let at = 0; at <= n; at++) start[at + 1]! += (start[at] ?? 0);
+  for (let at = 0; at <= n; at++) start[at + 1] = (start[at + 1] ?? 0) + (start[at] ?? 0);
   const fill = start.slice(0, n + 1);
   const list = new Int32Array(keptRows.length);
   for (const row of options.sorts.length > 0 ? sortRows(keptRows, n, accessor, options.sorts) : keptRows) {
     const parent = (parentIndex[row] ?? -1);
-    list[fill[parent === -1 ? n : parent]!++] = row;
+    const group = parent === -1 ? n : parent;
+    const slot = fill[group] ?? 0;
+    fill[group] = slot + 1;
+    list[slot] = row;
   }
   return { start, list, revealed };
 }

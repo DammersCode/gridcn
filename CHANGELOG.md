@@ -9,6 +9,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Changed `ColumnDefOf` to take an optional value type, `ColumnDefOf<TData, TValue>`. The `column` field of the cell render, cell class name, editor, and key-down contexts uses it, with the same shape as before.
+- Added typed helpers to `data-grid-sdk-shared` for add-on code. `at` reads an index like `Array.prototype.at` and throws when it is out of range. `getOrThrow` reads a map key and throws when the key is missing. `invariant` throws when a condition is false and narrows it after the call. `fieldOf` reads a property that the object type does not declare. `isRecord` is true for a non-null object that is not an array. `isDefined` is true for a value that is not `null` or `undefined`. `allSync` is true when no item in a list is a thenable.
 - A throw in a built-in cell type, such as a `url` column `label` function, renders its row again with an error boundary per cell, so a plain row mounts no boundary per cell. React logs such a throw twice. A throw in `renderCell`, an `Editor`, or a cell type of the app stays in its own boundary as before.
 - Added `"auto"` as a result of `getRowHeight`, as in MUI X: the grid measures the cells of the row and lays the row out at that height, at least `rowHeight`. A row measures again when its content changes size.
 - While the user scrolls up, a row that grows at the top edge of the view no longer pushes the rows below it down: the first whole row stays still, as in TanStack Virtual. At rest and on other height changes the first visible row stays still, as before.

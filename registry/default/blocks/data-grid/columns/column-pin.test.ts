@@ -39,6 +39,12 @@ describe("legacy pin values", () => {
     const { columns } = normalizeColumnLayout([column(), { ...column(), id: "b" }], { pins: { a: "left", b: "right" } as never }, []);
     expect(columns.map((c) => c.pin)).toEqual(["start", "end"]);
   });
+
+  it("normalizeColumnLayout ignores an array for pins or widths", () => {
+    const { columns, columnWidths } = normalizeColumnLayout([column("end")], { pins: [] as never, widths: [120] as never }, []);
+    expect(columns[0]?.pin).toBe("end");
+    expect(columnWidths).toEqual({});
+  });
 });
 
 describe("setColumnPin", () => {

@@ -4,6 +4,7 @@ import { toSafeText } from "../cell-types/safe-text";
 import { isStandardSchema, resolveSchemaResult, runValidatePending, type CellValidate, type ValidateResult } from "./validate-cell";
 import { validateContextsFor, type CellValidateContext } from "./validate-context";
 import type { AnyColumnDef } from "../store/types";
+import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -76,7 +77,7 @@ export function runValidateBatch(
   const results = new Array<ValidateResult>(items.length);
 
   for (let i = 0; i < items.length; i++) {
-    const item = items[i]!; // i < items.length by loop condition
+    const item = at(items, i);
     const pending = runValidateOne(item);
     if (pending instanceof Promise) {
       return finishAsync(items, results, i, pending, Math.max(1, concurrency));
@@ -122,7 +123,7 @@ async function finishAsync(
   const slot = async (): Promise<void> => {
     while (next < items.length) {
       const index = next++;
-      const item = items[index]!; // index < items.length, guarded by the while condition
+      const item = at(items, index);
       const pending = runValidateOne(item);
       results[index] = pending instanceof Promise ? await settle(pending) : pending;
     }
@@ -196,7 +197,7 @@ function toResolution(candidates: readonly BulkCandidate[], results: readonly Va
   const warnings: CellErrorEntry[] = [];
   for (let i = 0; i < candidates.length; i++) {
     const result = results[i];
-    const candidate = candidates[i]!; // i < candidates.length by loop condition
+    const candidate = at(candidates, i);
     if (result && "error" in result && candidate.warn && !result.thrown) {
       warnings.push({ rowId: candidate.rowId, columnId: candidate.columnId, message: result.error });
       const write: BulkWrite = { viewRowIndex: candidate.viewRowIndex, columnId: candidate.columnId, value: candidate.value };

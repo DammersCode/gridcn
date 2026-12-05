@@ -10,6 +10,7 @@ import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
 import type { DataWriteContext } from "./data-write";
 import type { RowHeightsState } from "./row-heights";
+import { fieldOf } from "../lib/typed";
 import type { DetailFeature, TreeFeature } from "./feature-slots";
 import type { DataGridFeatureProps } from "./feature-props";
 import type { TreeCheckState } from "./checked-rows";
@@ -524,21 +525,13 @@ export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "t
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
- * `ColumnDef` widened to the store's internal row-agnostic shape.
- * `validate`'s own value type erases to `any` (the third param, not `unknown`) — a union of a
- * function and a non-callable Standard Schema can't stay bivariant as a plain property the way a
- * pure method-shorthand function could, so narrow-`TValue` columns need this one documented,
- * single-field cast to widen into this shared type.
+ * `ColumnDef` with `validate`'s value type (`TValidate`) erased, so columns of different value types share one array.
+ * `TValidate` sits in a parameter and in a Standard Schema output, so it is invariant: neither `unknown` nor `never` accepts every column.
  */
-export type AnyColumnDef = ColumnDef<unknown, unknown, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type ColumnDefOf<TData, TValue = unknown> = ColumnDef<TData, TValue, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the one ColumnDef erasure
 
-/**
- * `ColumnDef<TData, unknown, any>` — the same TValidate-erased-to-`any` widening as `AnyColumnDef`
- * (see its doc comment), but keeping `TData` open for call sites that are still generic over the
- * consumer's row type (sync-prop declarations, the public `useDataGridVisibleColumns`/`useDataGridAllColumns`
- * hooks) rather than already erased to `unknown`. Named once here so the widening reason lives in one place.
- */
-export type ColumnDefOf<TData> = ColumnDef<TData, unknown, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** {@link ColumnDefOf} with the row type erased too: the store's row-agnostic column. */
+export type AnyColumnDef = ColumnDefOf<unknown>;
 
 /** The row and column that the clipboard callbacks share. */
 export type ClipboardProcessCtx<TData> = { row: TData; column: ColumnDefOf<TData> };
@@ -556,18 +549,14 @@ export type ClipboardPasteCtx<TData> = ClipboardProcessCtx<TData> & GateContext 
 };
 
 /**
- * `CellType<any, any, any>` — the `cellTypes` registry-prop widening (same single-point `any`
- * erasure as {@link AnyColumnDef}): `Cell`/`Editor` are `FC<...>` (strictly contravariant in their
- * props), so without erasing TData/TValue/TOptions neither the built-ins (concrete TValue) nor a
- * consumer's per-column `CellType<TData, TValue, TOptions>` is cast-free assignable to an
- * erased-to-`unknown` entry type — the registry prop is the one place a spread of the exported
- * `cellTypes` plus a custom type must compile with no cast.
+ * A cell type of any row, value and options type: the entry type of the `cellTypes` registry prop.
+ * `Cell` and `Editor` take `TValue` and `TOptions` as props while `fromText` returns them, so all three are invariant and only `any` accepts every cell type.
  */
-export type AnyCellType = CellType<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type AnyCellType = CellType<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the one CellType erasure
 
 /** Row id used when `getRowId` is omitted: the row's `id` field. */
 export function defaultGetRowId(row: unknown, dataRowIndex?: number): string {
-  const id = (row as { id?: unknown } | null | undefined)?.id;
+  const id = row !== null && typeof row === "object" ? fieldOf(row, "id") : undefined;
   if (typeof id === "string" || typeof id === "number") return String(id);
   const names = row !== null && typeof row === "object" ? Object.keys(row) : [typeof row];
   const keys = names.slice(0, 20).join(", ") + (names.length > 20 ? ` and ${names.length - 20} more` : "");
@@ -575,7 +564,8 @@ export function defaultGetRowId(row: unknown, dataRowIndex?: number): string {
 }
 
 export function toInternalSyncProps<TData>(props: DataGridSyncProps<TData>): InternalSyncProps {
-  return (props.getRowId ? props : { ...props, getRowId: defaultGetRowId }) as unknown as InternalSyncProps;
+  // the row-generic boundary: callbacks that take TData are stored as taking unknown rows
+  return (props.getRowId ? props : { ...props, getRowId: defaultGetRowId }) as InternalSyncProps;
 }
 
 /** Full per-grid interaction + derived state; internally typed over `unknown` rows. */

@@ -3,6 +3,7 @@ import { serverSpecKey, serverSpecOf } from "../server-spec";
 import type { DataOp, FilterJoinOperator, FilterNode, SortSpec } from "../types";
 import type { DataWriteContext } from "./data-write";
 import type { DataGridStoreState } from "./types";
+import { at as itemAt } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -50,16 +51,16 @@ export function markStaleRows(
   let added: string[] | null = null;
   let touched = false;
   for (let i = 0; i < ops.length; i++) {
-    const op = ops[i]!;
+    const op = itemAt(ops, i);
     if (op.type !== "update" || !op.cells) continue;
     const reads = columns !== null && (columns === "all" || op.cells.some((cell) => columns.has(cell.columnId)));
     if (reads) touched = true;
     const known = ctx.staleRows.get(op.rowId);
     if (known) {
       known.row = op.row;
-      known.index = touchedRows[i]!;
+      known.index = itemAt(touchedRows, i);
     } else if (reads) {
-      ctx.staleRows.set(op.rowId, { row: op.row, index: touchedRows[i]! });
+      ctx.staleRows.set(op.rowId, { row: op.row, index: itemAt(touchedRows, i) });
       (added ??= []).push(op.rowId);
     }
   }

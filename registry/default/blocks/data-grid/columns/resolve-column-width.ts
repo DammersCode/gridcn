@@ -1,4 +1,5 @@
 import type { AnyColumnDef } from "../store";
+import { at } from "../lib/typed";
 
 /** Absolute floor for any column width: a runaway drag or a zero/negative `minWidth` can never collapse a column to unusable. */
 export const MIN_COLUMN_WIDTH = 32;
@@ -46,8 +47,7 @@ export function flexShares(baseWidths: number[], flexes: (number | undefined)[],
     if (!isFlex(flex)) continue;
     total += flex;
     count += 1;
-    // the parallel arrays have one entry per column
-    if (Number.isFinite(maxWidths[i])) cap = Math.floor(maxWidths[i]!) - baseWidths[i]!;
+    if (Number.isFinite(maxWidths[i])) cap = Math.floor(at(maxWidths, i)) - at(baseWidths, i);
   }
   if (total === 0 || (count > 1 && Number.isFinite(cap))) return null;
   return { shares: flexes.map((flex) => (isFlex(flex) ? flex / total : 0)), cap };
@@ -79,16 +79,17 @@ export function distributeFlexWidths(
   // positions derived from flexes/baseWidths, so every indexed access here is in-bounds by construction.
   const exact = baseWidths.slice(); // fractional target width per column, refined each pass
   let active = flexIndices.slice();
+  const flexOf = flexes.map((flex) => (isFlex(flex) ? flex : 0));
   let remainingLeftover = totalLeftover;
   while (active.length > 0 && remainingLeftover > 1e-9) {
-    const totalFlex = active.reduce((sum, i) => sum + (flexes[i] as number), 0);
+    const totalFlex = active.reduce((sum, i) => sum + at(flexOf, i), 0);
     const stillActive: number[] = [];
     let clampedAway = 0;
     for (const i of active) {
-      const share = (remainingLeftover * (flexes[i] as number)) / totalFlex;
-      const uncapped = exact[i]! + share;
+      const share = (remainingLeftover * at(flexOf, i)) / totalFlex;
+      const uncapped = at(exact, i) + share;
       // whole px: the fraction of a cap goes to the other flex columns, so rounding never passes a cap or grows a fixed column
-      const capped = Math.min(uncapped, Math.floor(maxWidths[i]!));
+      const capped = Math.min(uncapped, Math.floor(at(maxWidths, i)));
       clampedAway += uncapped - capped;
       exact[i] = capped;
       if (capped < uncapped) continue; // hit its maxWidth — leaves the active set
@@ -106,7 +107,7 @@ export function distributeFlexWidths(
     exactEdge += width;
     const rounded = Math.round(exactEdge) - edge;
     // a column at its cap leaves the pixel free, as distribution did
-    const kept = rounded > maxWidths[i]! ? rounded - 1 : rounded;
+    const kept = rounded > at(maxWidths, i) ? rounded - 1 : rounded;
     edge += kept;
     return kept;
   });

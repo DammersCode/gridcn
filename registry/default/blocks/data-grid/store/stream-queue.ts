@@ -1,4 +1,5 @@
 import type { CellPatch, UpdateCellsOptions, UpdateCellsVerdict } from "./types";
+import { at } from "../lib/typed";
 
 type HeldPatch = { patch: CellPatch; options: UpdateCellsOptions };
 
@@ -13,7 +14,7 @@ export function createStreamQueue(apply: (patches: readonly CellPatch[], options
   const holdQueued = (patches: readonly CellPatch[], options: UpdateCellsOptions, verdict: UpdateCellsVerdict): void => {
     for (const skip of verdict.skipped) {
       if (skip.reason !== "saving") continue;
-      const patch = patches[skip.patchIndex]!;
+      const patch = at(patches, skip.patchIndex);
       let cells = held.get(patch.rowId);
       if (!cells) held.set(patch.rowId, (cells = new Map<string, HeldPatch>()));
       cells.delete(patch.columnId);

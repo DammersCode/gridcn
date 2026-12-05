@@ -75,11 +75,11 @@ const mergePlugins = (own: readonly unknown[], theirs: readonly unknown[]) =>
  * the hook's `onSave` option and stays tracked for `refreshAfterSave`.
  */
 export function applyServerWiring<T extends object>(props: T): T {
-  const data = (props as { data?: unknown }).data;
+  const data = (props as { data?: unknown }).data; // props is the consumer's untyped bag of hook and provider props
   const wiring =
     typeof data === "object" && data !== null ? wirings.get(data) : undefined;
   if (!wiring) {
-    const handler = (props as { onDataChange?: unknown }).onDataChange;
+    const handler = (props as { onDataChange?: unknown }).onDataChange; // same untyped props bag
     if (process.env.NODE_ENV !== "production" && typeof handler === "function" && hookHandlers.has(handler))
       warnOnce(
         "unwired-data",
@@ -87,7 +87,7 @@ export function applyServerWiring<T extends object>(props: T): T {
       );
     return props;
   }
-  const given = props as Record<string, unknown>;
+  const given = props as Record<string, unknown>; // same untyped props bag
   const own = wiring.props;
   // the hook's `data` without any other value of its spread, such as a read-only preview, joins nothing
   const spread = Object.keys(own).some((key) => key !== "data" && own[key] !== undefined && given[key] === own[key]);
@@ -100,13 +100,13 @@ export function applyServerWiring<T extends object>(props: T): T {
   };
   for (const [key, state] of OBSERVERS) {
     if (state && given[state] !== own[state]) continue;
-    const hook = own[key] as AnyFn | undefined;
-    const provider = given[key] as AnyFn | undefined;
+    const hook = own[key] as AnyFn | undefined; // hook and provider props are looked up by key
+    const provider = given[key] as AnyFn | undefined; // same keyed lookup
     if (hook)
       set(key, provider && provider !== hook ? runBoth(hook, provider) : hook);
   }
-  const hookPlugins = own["plugins"] as readonly unknown[] | undefined;
-  const providerPlugins = given["plugins"] as readonly unknown[] | undefined;
+  const hookPlugins = own["plugins"] as readonly unknown[] | undefined; // same keyed lookup
+  const providerPlugins = given["plugins"] as readonly unknown[] | undefined; // same keyed lookup
   if (hookPlugins)
     set(
       "plugins",
@@ -114,8 +114,8 @@ export function applyServerWiring<T extends object>(props: T): T {
         ? mergePlugins(hookPlugins, providerPlugins)
         : hookPlugins,
     );
-  const hookSave = own["onSave"] as SaveFn | undefined;
-  const providerSave = given["onSave"] as SaveFn | undefined;
+  const hookSave = own["onSave"] as SaveFn | undefined; // same keyed lookup
+  const providerSave = given["onSave"] as SaveFn | undefined; // same keyed lookup
   if (providerSave && providerSave !== hookSave) {
     let wrapped = savesCache.get(wiring);
     if (!wrapped) savesCache.set(wiring, (wrapped = new WeakMap()));
@@ -124,5 +124,5 @@ export function applyServerWiring<T extends object>(props: T): T {
       wrapped.set(providerSave, (tracked = wiring.wrapSave(providerSave)));
     set("onSave", tracked);
   } else if (hookSave) set("onSave", hookSave);
-  return (next ?? props) as T;
+  return (next ?? props) as T; // the merged props keep the caller's type
 }

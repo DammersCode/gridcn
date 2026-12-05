@@ -132,7 +132,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const onFocus = useCallback(
     (event: ReactFocusEvent<HTMLDivElement>) => {
       focusedRef.current = true;
-      gridRootRef.current = closestGridRoot(event.currentTarget) as HTMLElement | null;
+      gridRootRef.current = closestGridRoot(event.currentTarget) as HTMLElement | null; // closestGridRoot returns the grid root element
       onFocusWithin?.(rowId, true);
     },
     [onFocusWithin, rowId],

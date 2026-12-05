@@ -136,7 +136,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 
 `ColumnDef<TData, TValue, TValidate>` has `TValidate` set to `TValue` by default. `AnyColumnDef` is `ColumnDef<unknown, unknown, any>`: a column of any row type. `useDataGridVisibleColumns()` and `useDataGridAllColumns()` return arrays of it. Pass a row type, such as `useDataGridVisibleColumns<Order>()`, to get `ColumnDefOf<Order>` instead. With `defineColumns`, you never set `TValidate` yourself.
 
-`ColumnDefOf<TData>` is `ColumnDef<TData, unknown, any>`, the column type of the `columns` prop. Import `StandardSchemaV1` from `@/components/data-grid/data-grid`. `StandardSchemaV1.InferInput<S>` and `StandardSchemaV1.InferOutput<S>` give the input and output types of a schema.
+`ColumnDefOf<TData, TValue>` is `ColumnDef<TData, TValue, any>`, and `TValue` defaults to `unknown`. `ColumnDefOf<TData>` is the column type of the `columns` prop. Import `StandardSchemaV1` from `@/components/data-grid/data-grid`. `StandardSchemaV1.InferInput<S>` and `StandardSchemaV1.InferOutput<S>` give the input and output types of a schema.
 
 `TypedColumnDef<TData, K>` is the column type for cell type `K`. `AnyTypedColumn<TData>` is the union of these types. It is the element type that `defineColumns` takes. `TypedTextColumnDef<TData>` is its `text` branch, where `type` is optional.
 

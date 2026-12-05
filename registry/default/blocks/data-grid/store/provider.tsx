@@ -21,6 +21,7 @@ import { applyFunctionSeeds } from "./function-seed";
 import type { AnyColumnDef, DataGridActions, DataGridProviderProps, DataGridStoreState, DataGridStoreStateOf, DataGridSyncProps, InternalSyncProps } from "./types";
 import type { ViewCellRef, ViewCoord } from "../types";
 import { dataIndexAt } from "./view-rows";
+import { fieldOf } from "../lib/typed";
 
 /** The event payload for a cursor: the record's stable id (the index-derived placeholder id for an unloaded hole) plus its view position. */
 function activeCellEvent(s: DataGridStoreState, coord: ViewCoord): ViewCellRef {
@@ -187,7 +188,7 @@ export function sameLabels(a: unknown, b: unknown): boolean {
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => Object.hasOwn(b, key) && sameLabels((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+  return keys.every((key) => Object.hasOwn(b, key) && sameLabels(fieldOf(a, key), fieldOf(b, key)));
 }
 
 /**
@@ -212,7 +213,7 @@ function useGridStoreCore<TData>(
   // Lazy: an external store means this instance owns nothing, and store creation computes the
   // initial view over the full dataset — it must not run for a shell.
   const [ownedStore] = useState<StoreApi<DataGridStoreState> | null>(() => (externalStore ? null : createDataGridStore(internalInit)));
-  const store = externalStore ?? (ownedStore as StoreApi<DataGridStoreState>);
+  const store = externalStore ?? (ownedStore as StoreApi<DataGridStoreState>); // ownedStore is set whenever no external store is given
   const prevColumns = useRef<readonly AnyColumnDef[] | undefined>(undefined);
   const prevData = useRef<readonly unknown[] | undefined>(undefined);
   const warnedColumnTypes = useRef<Set<string>>(new Set());
@@ -356,7 +357,7 @@ export function useDataGridSelector<TData, TResult>(
   selector: (state: DataGridStoreStateOf<TData>) => TResult,
   eq?: (a: TResult, b: TResult) => boolean,
 ): TResult {
-  return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq);
+  return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq); // the store is row-erased; the selector sees the caller's TData
 }
 
 /**
@@ -370,7 +371,7 @@ export function createDataGridSelector<TData>() {
     selector: (state: DataGridStoreStateOf<TData>) => TResult,
     eq?: (a: TResult, b: TResult) => boolean,
   ): TResult {
-    return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq);
+    return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq); // same row-erased store
   };
 }
 

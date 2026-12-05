@@ -110,6 +110,7 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
     return <DataGrid defaultData={rows} columns={columns} plugins={[fill.plugin, pinnedRows.plugin]} />;
   }
   ```
+  `defaultColumn` sets column fields once for every column, such as `width` or `sortable`; a field on a column replaces the default whole.
   An inline array literal is fine: the grid compares the list entry-wise (same length, same `name`,
   every member identity-equal), so a fresh array with stable members re-resolves nothing.
   `useDataGridState` takes a `plugins` option, and its returned `plugins` holds them, then the

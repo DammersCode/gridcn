@@ -14,6 +14,6 @@ export function builtinKeyPlan(cellType: CellType, options: unknown): KeyPlan | 
   if (compare === compareLocaleText) return { kind: "text" };
   if (compare === compareIsoDates) return { kind: "ranked", compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0) };
   if (compare === compareChecked) return { kind: "number", value: checkedNumber };
-  if (compare === compareSelect) return { kind: "ranked", compare: (a, b) => compareSelect(a, b, options as Parameters<typeof compareSelect>[2]) };
+  if (compare === compareSelect) return { kind: "ranked", compare: (a, b) => compareSelect(a, b, options as Parameters<typeof compareSelect>[2]) }; // the select cell type's options are stored erased
   return undefined;
 }

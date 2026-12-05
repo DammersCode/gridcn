@@ -66,6 +66,15 @@ describe("checkSubtree on a client tree", () => {
     expect(allRowsSelectedState(grid.state())).toBe("indeterminate");
   });
 
+  it("a Shift range steps from the rule its gesture started on, so shrinking it unchecks the rows it left", () => {
+    const grid = make();
+    grid.actions.setRowCheckedAt(0, true);
+    grid.actions.checkRowRangeAt(2);
+    expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
+    grid.actions.checkRowRangeAt(1);
+    expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2", "b", "b1"]);
+  });
+
   it("rowIds of a checked closed parent hold its descendants", () => {
     const grid = make();
     grid.actions.setRowChecked("b", true);

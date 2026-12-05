@@ -55,7 +55,7 @@ export function textAccessorFor(
    */
   const readCell = (column: AnyColumnDef, row: unknown): unknown => {
     const { accessorFn } = column;
-    if (!accessorFn) return column.accessorKey ? (row as Record<string, unknown>)[column.accessorKey] : undefined;
+    if (!accessorFn) return column.accessorKey ? (row as Record<string, unknown>)[column.accessorKey] : undefined; // accessorKey indexes the row as a record when no accessorFn is set
     try {
       return accessorFn.call(column, row);
     } catch (error) {
@@ -178,7 +178,7 @@ export function textAccessorFor(
       const value = rawCellValue(column, row);
       return cellType.isEmpty(value) ? EMPTY_SORT_VALUE : mapValue ? mapValue(value) : value;
     };
-    return { ...rest, read } as SortKeyReader;
+    return { ...rest, read } as SortKeyReader; // rest plus read makes up the sort key reader
   };
 
   accessor.isEmpty = (rowIndex, columnId) => {

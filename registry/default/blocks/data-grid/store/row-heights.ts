@@ -192,8 +192,12 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     const reusable = view === builtView && prev !== undefined && prev === lastGeometry && rows !== null && rows.length > 0 && rows.every((index) => view[index] === index);
     // A typed array, not the Map: per-row Map reads made a toggle about 3x slower at 1M rows. Detail px are whole numbers up to 10,000.
     const detailPx = open && !reusable ? new Uint16Array(s.data.length) : null;
-    if (detailPx) for (const [index, px] of open!.px) detailPx[index] = px;
-    const shownDetail = detailPx ? (viewRow: number) => (view[viewRow]! >= 0 ? detailPx[view[viewRow]!]! : 0) : (viewRow: number) => (view[viewRow]! >= 0 ? (open!.px.get(view[viewRow]!) ?? 0) : 0);
+    if (detailPx && open) for (const [index, px] of open.px) detailPx[index] = px;
+    // `?? -1` and `?? 0` read in range and never fire; `at()` costs a call per row at 1M rows.
+    const dataRowAt = (viewRow: number) => view[viewRow] ?? -1;
+    const shownDetail = detailPx
+      ? (viewRow: number) => (dataRowAt(viewRow) >= 0 ? (detailPx[dataRowAt(viewRow)] ?? 0) : 0)
+      : (viewRow: number) => (dataRowAt(viewRow) >= 0 ? (open?.px.get(dataRowAt(viewRow)) ?? 0) : 0);
     let shows = fn !== undefined || reusable;
     for (let viewRow = 0; !shows && viewRow < view.length; viewRow++) shows = shownDetail(viewRow) > 0;
     // Open rows that the view leaves out keep the uniform layout, and no prefix is built for them.
@@ -205,8 +209,8 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
     builtView = view;
     const cache = heights;
     // The cache holds floored heights; group rows and holes take `rowHeight` as it is in uniform mode.
-    const heightAt = (viewRow: number) => (cache && view[viewRow]! >= 0 ? cache[view[viewRow]!] || undefined : undefined);
-    const reuse = reusable ? { prev: prev!, from: rows!.reduce((a, b) => Math.min(a, b)), to: rows!.reduce((a, b) => Math.max(a, b)) } : undefined;
+    const heightAt = (viewRow: number) => (cache && dataRowAt(viewRow) >= 0 ? cache[dataRowAt(viewRow)] || undefined : undefined);
+    const reuse = reusable && prev && rows ? { prev, from: rows.reduce((a, b) => Math.min(a, b)), to: rows.reduce((a, b) => Math.max(a, b)) } : undefined;
     const rowGeometry = variableGeometry(view.length, heightAt, rowHeight, { detailOf: open ? shownDetail : undefined, reuse });
     // The last open detail closed: no row has its own height or a detail row any more.
     if (reusable && fn === undefined && openDetailCount(rowGeometry) === 0) {

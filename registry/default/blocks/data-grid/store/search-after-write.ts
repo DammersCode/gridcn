@@ -6,6 +6,7 @@ import { createFrameTimer, type FrameTimer } from "./frame-timer";
 import { treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState } from "./types";
 import { groupLayoutOfView } from "./view-rows";
+import { at } from "../lib/typed";
 
 /** Above this many written rows a write scans the whole view again. */
 export const INCREMENTAL_SEARCH_ROW_LIMIT = 1000;
@@ -61,7 +62,7 @@ function incrementalSearch(s: DataGridStoreState, nextData: readonly unknown[], 
   const read = searchTextReader(textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite));
   const fresh: SearchMatch[] = [];
   for (const row of rescanned) {
-    const dataIndex = view[row]!;
+    const dataIndex = at(view, row);
     for (const column of s.visibleColumns) if (isMatch(read(dataIndex, column.id))) fresh.push({ row, columnId: column.id, rowId: s.getRowId(nextData[dataIndex], dataIndex) });
   }
   const rescannedSet = new Set(rescanned);
@@ -104,12 +105,12 @@ function viewRowsOf(view: readonly number[], dataRows: readonly number[]): numbe
     return rows.sort((a, b) => a - b);
   }
   const wanted = new Set(dataRows);
-  for (let row = 0; row < view.length; row++) if (wanted.has(view[row]!)) rows.push(row);
+  for (let row = 0; row < view.length; row++) if (wanted.has(at(view, row))) rows.push(row);
   return rows;
 }
 
 function sameHits(a: readonly SearchMatch[], b: readonly SearchMatch[]): boolean {
-  return a.length === b.length && a.every((m, i) => m.row === b[i]!.row && m.columnId === b[i]!.columnId && m.rowId === b[i]!.rowId);
+  return a.length === b.length && a.every((m, i) => m.row === at(b, i).row && m.columnId === at(b, i).columnId && m.rowId === at(b, i).rowId);
 }
 
 /** Merges two hit lists in view order; their rows never overlap. */
@@ -117,6 +118,6 @@ function mergeByRow(a: readonly SearchMatch[], b: readonly SearchMatch[]): Searc
   const out: SearchMatch[] = [];
   let i = 0;
   let j = 0;
-  while (i < a.length || j < b.length) out.push(j >= b.length || (i < a.length && a[i]!.row < b[j]!.row) ? a[i++]! : b[j++]!);
+  while (i < a.length || j < b.length) out.push(j >= b.length || (i < a.length && at(a, i).row < at(b, j).row) ? at(a, i++) : at(b, j++));
   return out;
 }

@@ -147,7 +147,6 @@ export function computeAutosizeWidths(
   }
 
   const sortedColumnIds = new Set(sortState.map((spec) => spec.columnId));
-  const textFallback = cellTypes["text"]!;
   const pivotState = state.pivot ? { viewIndex, groupLayout: groupLayoutOfView(viewIndex), cellTypes, locale: state.locale ?? "en-US", pivot: state.pivot, groupBy: state.groupBy } : null;
   // Under pivot the label of a pivot row at any depth sits in the `groupBy` column, the one visible column that is not generated.
   const keyColumnId = pivotState ? visibleColumns.find((column) => !isPivotColumn(column))?.id : undefined;
@@ -164,7 +163,8 @@ export function computeAutosizeWidths(
   const result: [string, number][] = [];
   let chipMetrics: ChipMetrics | undefined;
   for (const column of targets) {
-    const cellType = cellTypes[column.type ?? "text"] ?? textFallback;
+    const cellType = cellTypes[column.type ?? "text"] ?? cellTypes["text"];
+    if (!cellType) continue;
     const cellTexts = new Set<string>();
     const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, (chipMetrics ??= fonts.chip())) : null;
     let chipWidth = 0;
