@@ -103,4 +103,25 @@ describe('getRowHeight "auto"', () => {
     await settle();
     expect(rowAt(index).getBoundingClientRect().top).toBeCloseTo(before, 0);
   });
+
+  // guard: a measure that resizes the row it observes in the same frame makes the browser report a ResizeObserver loop
+  it("reports no ResizeObserver loop during a fast scroll down and back up", async () => {
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.message);
+    window.addEventListener("error", onError);
+    try {
+      await mount(Array.from({ length: 2000 }, (_, i) => ({ id: `r${i}`, text: words(5 + (i % 7) * 6) })));
+      const grid = gridElement();
+      for (const step of [900, -900]) {
+        for (let tick = 0; tick < 40; tick++) {
+          grid.scrollTop += step;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      }
+      await settle();
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+    expect(errors.filter((message) => message.includes("ResizeObserver"))).toEqual([]);
+  });
 });
