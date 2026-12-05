@@ -34,12 +34,12 @@ export function definePrismaColumnMap<M extends object>() {
     options: ColumnMapOptions<keyof C & string> = {},
   ): ColumnMap<keyof C & string> => {
     const known = new Set<string>(Object.values(fields));
-    for (const id of Object.keys(columns)) {
-      const name = columns[id]!.field ?? id;
+    for (const [id, spec] of Object.entries<PrismaColumnSpec>(columns)) {
+      const name = spec.field ?? id;
       if (!known.has(name)) throw new Error(`definePrismaColumnMap: column "${id}" names the field "${name}", which the model's scalar fields lack`);
     }
     const map = defineColumnMap(columns, options);
-    nullableIds.set(map, new Set(Object.keys(columns).filter((id) => columns[id]!.nullable === true)));
+    nullableIds.set(map, new Set(Object.entries<PrismaColumnSpec>(columns).flatMap(([id, spec]) => (spec.nullable === true ? [id] : []))));
     return map;
   };
 }

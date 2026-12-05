@@ -21,11 +21,15 @@ import {
   writeValue,
 } from "./render-prisma";
 import { nullableColumnIds } from "./columns";
+import { isRecord } from "./typed";
 
 type Method = (...args: never[]) => unknown;
 
 /** The model delegate of a generated Prisma client, such as `prisma.user`, typed by shape so the adapter imports no client. */
 export type PrismaModelDelegate = { findMany: Method; count: Method; groupBy: Method; aggregate: Method };
+
+/** The calls the adapter makes on a model delegate. */
+export type PrismaModelCalls = Record<keyof PrismaModelDelegate, (args: Record<string, unknown>) => PromiseLike<unknown>>;
 
 /** The options of `createPrismaGridQuery`. */
 export type PrismaGridQueryOptions<TContext = never> = {
@@ -50,9 +54,9 @@ export type PrismaGridQueryOptions<TContext = never> = {
 
 type Row = Record<string, unknown>;
 
-const get = (row: unknown, key: string): unknown => (typeof row === "object" && row !== null && Object.hasOwn(row, key) ? (row as Row)[key] : null);
+const get = (row: unknown, key: string): unknown => (isRecord(row) && Object.hasOwn(row, key) ? row[key] : null);
 const isDecimal = (value: unknown): value is { toFixed(): string } =>
-  typeof value === "object" && value !== null && !(value instanceof Date) && typeof (value as { toFixed?: unknown }).toFixed === "function";
+  typeof value === "object" && value !== null && !(value instanceof Date) && "toFixed" in value && typeof value.toFixed === "function";
 
 /** Trailing zeros up to `scale`, as PostgreSQL returns `numeric(p, s)`; Prisma's `Decimal` drops them. */
 function padToScale(text: string, scale: number | undefined): string {
@@ -156,19 +160,24 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
   const renderer = createPrismaRenderer(provider, nullableColumnIds(columns));
   const pg = provider === "postgresql";
 
+  // a generated delegate types each argument by its model, which no shared Row assigns to (create-prisma-grid-query.type-test.ts)
+  const calls = model as PrismaModelCalls;
   const run = async (method: keyof PrismaModelDelegate, args: Row): Promise<unknown> => {
     for (const key of Object.keys(args)) boundValues(args[key]);
     assertBindBudget(args["where"], provider);
-    return (model as unknown as Record<string, (input: Row) => PromiseLike<unknown>>)[method]!(args);
+    return calls[method](args);
   };
-  const many = async (method: "findMany" | "groupBy", args: Row): Promise<Row[]> => (await run(method, args)) as Row[];
+  const many = async (method: "findMany" | "groupBy", args: Row): Promise<unknown[]> => {
+    const found = await run(method, args);
+    return Array.isArray(found) ? found : [];
+  };
   const where = (node: PrismaNode): PrismaWhere => toWhere(node);
   const select = (fields: readonly PlanColumn[]): Row => {
     const out: Row = {};
     for (const column of fields) own(out, column.field, true);
     return out;
   };
-  const fromRow = (row: Row, projection: readonly PlanColumn[]): Row => {
+  const fromRow = (row: unknown, projection: readonly PlanColumn[]): Row => {
     const out: Row = {};
     for (const column of projection) own(out, column.id, plainValue(column, get(row, column.field)));
     return out;
@@ -273,7 +282,8 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
     const keyAt = new Map<unknown, number>(pivot.keys.map(({ key }, index) => [key, index]));
     const blankKey = keyAt.get(null);
     const keyTests = or(pivot.keys.filter(({ key }) => key !== null).map(({ test }) => renderer.node(test)));
-    const blankKeyTest = blankKey === undefined ? false : renderer.node(pivot.keys[blankKey]!.test);
+    const blankEntry = blankKey === undefined ? undefined : pivot.keys[blankKey];
+    const blankKeyTest = blankEntry === undefined ? false : renderer.node(blankEntry.test);
     const base = renderer.node(plan.where);
     const pageKeys = keys.length > 0 ? oneOf(level, keys) : false;
     const blankLevel = blankOnPage ? renderer.blank(level, false, false, foldsEmptyText(level)) : false;
@@ -288,7 +298,7 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
         row[index * aggregates.length + a] = plainValue(value, get(get(found, `_${reducer}`), value.field));
       });
     };
-    const buckets = async (by: readonly PlanColumn[], groups: PrismaNode, tests: PrismaNode, at: (bucket: Row) => [string, number | undefined]): Promise<void> => {
+    const buckets = async (by: readonly PlanColumn[], groups: PrismaNode, tests: PrismaNode, at: (bucket: unknown) => [string, number | undefined]): Promise<void> => {
       if (groups === false || tests === false) return;
       const found = await many("groupBy", { by: by.map((entry) => entry.field), where: where(and([base, groups, tests])), ...selection });
       for (const bucket of found) put(...at(bucket), bucket);
