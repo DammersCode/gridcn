@@ -139,14 +139,14 @@ export function pickEvictions({ loaded, viewed, keep, blockSize, cap, protectedS
       sizes.set(index, (sizes.get(index) ?? 0) + overlap);
     }
   }
-  const candidates = [...sizes.keys()].filter((index) => !rangesIntersect({ start: index * blockSize, end: (index + 1) * blockSize }, keep));
-  candidates.sort((a, b) => (viewed.get(a) ?? 0) - (viewed.get(b) ?? 0) || a - b);
+  const candidates = [...sizes].filter(([index]) => !rangesIntersect({ start: index * blockSize, end: (index + 1) * blockSize }, keep));
+  candidates.sort(([a], [b]) => (viewed.get(a) ?? 0) - (viewed.get(b) ?? 0) || a - b);
   const picks: EvictionPick[] = [];
-  for (const index of candidates) {
+  for (const [index, size] of candidates) {
     if (total <= cap) break;
     const block = { start: index * blockSize, end: (index + 1) * blockSize };
     const kept = protectedSlots?.(block) ?? [];
-    const freed = sizes.get(index)! - kept.length;
+    const freed = size - kept.length;
     if (freed <= 0) continue;
     picks.push({ block, kept });
     total -= freed;

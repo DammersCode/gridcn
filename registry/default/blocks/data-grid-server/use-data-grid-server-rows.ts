@@ -257,7 +257,8 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const [rawPage, setPage] = useControlled(options.page, () => options.defaultPage ?? 1, options.onPageChange, "onPageChange");
   const maxPage = Math.max(1, Math.ceil(MAX_ROW_COUNT / Math.max(1, pageSize)));
   const wantedPage = Number.isSafeInteger(rawPage) && rawPage >= 1 ? Math.min(rawPage, maxPage) : 1;
-  const live = useRef({ options, spec: EMPTY_SERVER_SPEC, page: wantedPage, pageSize, settledOnce: false, requested: false, error: null as unknown, leftInitial: false });
+  const noError: unknown = null;
+  const live = useRef({ options, spec: EMPTY_SERVER_SPEC, page: wantedPage, pageSize, settledOnce: false, requested: false, error: noError, leftInitial: false });
   const [grouping] = useState(() => groupsEnabled(options));
   const specState = useServerSpec(
     options,
@@ -274,7 +275,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const [initial] = useState(() => {
     if (options.initialAnswer === undefined || isGroupsAnswer(options.initialAnswer)) return null;
     const start = (wantedPage - 1) * pageSize;
-    const read = readAnswer<TData, TCursor>(options.initialAnswer as ServerRowsAnswer<TData, TCursor>, { start, end: start + pageSize }, (_, message) => process.env.NODE_ENV !== "production" && console.warn(`[data-grid-server] ${message}`), options.getRowId);
+    const read = readAnswer<TData, TCursor>(options.initialAnswer, { start, end: start + pageSize }, (_, message) => process.env.NODE_ENV !== "production" && console.warn(`[data-grid-server] ${message}`), options.getRowId);
     const view = `${serverSpecKey(spec)}|${wantedPage}|${pageSize}`;
     return { read, view, key: `${view}|0`, page: wantedPage };
   });
@@ -322,7 +323,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     (read: ReadAnswer<TData, TCursor>, landing: { key: string; view: string; page: number; start: number; guard: ProtectedRows; mark: number }) => {
       live.current.settledOnce = true;
       const cursorAnswer = read.nextCursor !== undefined;
-      if (cursorAnswer) recordCursor(chain.current.cursors, landing.page, read.nextCursor as TCursor | null);
+      if (read.nextCursor !== undefined) recordCursor(chain.current.cursors, landing.page, read.nextCursor);
       const furthest = furthestPage(chain.current.cursors);
       const guarded = unionIds(unionIds(landing.guard, savedSince(landing.mark)), protectedRows());
       const gone = deleted.current.size > 0 ? new Set(deleted.current) : deleted.current;
@@ -386,7 +387,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     adoptedKey.current = null;
     if (adoptedRequest) return;
     if (initial !== null && !live.current.leftInitial && key === initial.key) {
-      if (initial.read.nextCursor !== undefined) recordCursor(chain.current.cursors, initial.page, initial.read.nextCursor as TCursor | null);
+      if (initial.read.nextCursor !== undefined) recordCursor(chain.current.cursors, initial.page, initial.read.nextCursor);
       live.current.settledOnce = true;
       live.current.requested = true;
       return;
@@ -621,10 +622,12 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       if (handledChanges.current.has(change)) return;
       handledChanges.current.add(change);
       trackDeletes(deleted.current, change);
-      if (((change.ops as typeof change.ops | undefined) ?? []).some((op) => op.type !== "update")) dropPrefetch();
+      // a change from plain JS may come without ops
+      const { ops = [] } = change;
+      if (ops.some((op) => op.type !== "update")) dropPrefetch();
       // `next` is the grid's snapshot and can predate a page that landed since; replaying the operations on the latest rows keeps it.
-      setSettled((prev) => ({ ...prev, rows: (change.ops as typeof change.ops | undefined)?.length ? emittedWhenSame(applyChangeWith(prev.rows, change, live.current.options.getRowId, { rowOfUpdate: updateRowOf(change) }), next) : (next as TData[]) }));
-      if (change.source === "stream" && ((change.ops as typeof change.ops | undefined) ?? []).some((op) => op.type === "delete")) requestReshape("soon");
+      setSettled((prev) => ({ ...prev, rows: ops.length ? emittedWhenSame(applyChangeWith(prev.rows, change, live.current.options.getRowId, { rowOfUpdate: updateRowOf(change) }), next) : next }));
+      if (change.source === "stream" && ops.some((op) => op.type === "delete")) requestReshape("soon");
       live.current.options.onDataChange?.(next, change);
     },
     [dropPrefetch, requestReshape, updateRowOf],

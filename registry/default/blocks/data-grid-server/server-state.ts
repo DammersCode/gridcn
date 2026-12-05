@@ -116,7 +116,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   const lateSeed = typeof source.defaultSpec === "function" && source.spec === undefined ? source.defaultSpec : null;
   const latePivot = typeof source.defaultPivot === "function" && source.spec === undefined && source.pivot === undefined ? source.defaultPivot : null;
   const pivotSeed = typeof source.defaultPivot === "function" ? undefined : source.defaultPivot;
-  const [spec, setSpec, seedSpec] = useControlled<ServerSpec>(source.spec, () => specOf({ pivot: pivotSeed, ...(lateSeed ? undefined : (source.defaultSpec as Partial<ServerSpec> | undefined)) }, groups), source.onSpecChange, "onSpecChange");
+  const [spec, setSpec, seedSpec] = useControlled<ServerSpec>(source.spec, () => specOf({ pivot: pivotSeed, ...(typeof source.defaultSpec === "function" ? undefined : source.defaultSpec) }, groups), source.onSpecChange, "onSpecChange");
   const [ready, setReady] = useState(lateSeed === null && latePivot === null);
   const lateSeedRef = useRef({ seed: lateSeed, latePivot, pivotSeed, spec });
   // A function seed runs after mount, on the client only, so the server render and the first client render match.
@@ -164,7 +164,8 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   // Keyed by the ids, so an equal controlled pivot keeps its identity and the grid skips the sync.
   const controlled = useMemo(() => {
     if (controlledKey === undefined) return undefined;
-    const columnIds = JSON.parse(controlledKey) as string[];
+    const parsed: unknown = JSON.parse(controlledKey);
+    const columnIds = Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
     return columnIds.length ? { columnIds } : null;
   }, [controlledKey]);
   // An ungrouped request with `pivot` is refused, so `pivot` waits in the raw spec until `groupBy` returns.
@@ -407,5 +408,6 @@ type WiringSave = Parameters<typeof registerServerWiring>[1]["wrapSave"];
 
 /** Registers during render, not in `useMemo`: the React Compiler drops a memo whose result is unused. */
 export function useRegisteredWiring(props: { data: readonly unknown[] }, wrapSave: unknown) {
+  // the wiring is erased over the row type; each hook passes its own typed wrapSave
   registerServerWiring(props.data, { props, wrapSave: wrapSave as WiringSave });
 }

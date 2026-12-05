@@ -120,7 +120,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     if (coreRef.current === null) coreRef.current = createCore<TData>();
     return coreRef.current;
   }, []);
-  const [seed] = useState(() => readScrollSeed(isGroupsAnswer(options.initialAnswer) ? undefined : (options.initialAnswer as ServerRowsAnswer<TData, TCursor> | undefined), serverSpecKey(spec), positiveInteger(options.blockSize, DEFAULT_BLOCK_SIZE, 1), options.source));
+  const [seed] = useState(() => readScrollSeed(isGroupsAnswer(options.initialAnswer) ? undefined : options.initialAnswer, serverSpecKey(spec), positiveInteger(options.blockSize, DEFAULT_BLOCK_SIZE, 1), options.source));
   const seedRef = useRef(seed);
   const [rows, setRows] = useState<readonly (TData | undefined)[]>(() => seed?.rows ?? []);
   const [count, setCount] = useState<number | null>(() => seed?.count ?? null);

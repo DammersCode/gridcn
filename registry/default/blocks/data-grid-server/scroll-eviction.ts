@@ -16,7 +16,7 @@ export function stampLanded<TData>(core: Core<TData>, start: number, length: num
 }
 
 /** Unloads the target slots of `prev` except protected rows; `cleared` lists the slots that were unloaded. Pure. */
-export function unloadRows<TData>(prev: readonly (TData | undefined)[], targets: readonly RowRange[], protectedIds: ProtectedRows, idOf: (row: TData, index: number) => string): { rows: (TData | undefined)[]; cleared: RowRange[]; kept: RowRange[] } {
+export function unloadRows<TData>(prev: readonly (TData | undefined)[], targets: readonly RowRange[], protectedIds: ProtectedRows, idOf: (row: TData, index: number) => string): { rows: readonly (TData | undefined)[]; cleared: RowRange[]; kept: RowRange[] } {
   let next: (TData | undefined)[] | null = null;
   const kept: RowRange[] = [];
   for (const { start, end } of targets) {
@@ -27,7 +27,7 @@ export function unloadRows<TData>(prev: readonly (TData | undefined)[], targets:
       else (next ??= prev.slice())[index] = undefined;
     }
   }
-  return { rows: next ?? (prev as (TData | undefined)[]), cleared: kept.length === 0 ? targets.slice() : targets.flatMap((target) => subtractRanges(target, kept)), kept };
+  return { rows: next ?? prev, cleared: kept.length === 0 ? targets.slice() : targets.flatMap((target) => subtractRanges(target, kept)), kept };
 }
 
 /**
