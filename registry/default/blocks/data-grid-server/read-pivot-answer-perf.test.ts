@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PIVOT_DESCRIPTORS, readPivotAnswer } from "./read-pivot-answer";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const GROUPS = 200;
 const COLUMNS = 200;
-const CI_FACTOR = ciFactor(2);
 const options = { columnId: "year", values: [{ columnId: "amount", reducer: "sum" }] } as const;
 const noWarn = () => undefined;
 
@@ -25,7 +24,8 @@ describe("readPivotAnswer perf", () => {
     const groups = Array.from({ length: GROUPS }, (_, g) => ({ pivotCells: Array.from({ length: COLUMNS }, (_, c) => (c % 7 === 0 ? null : g * c)) }));
     const answer = { groups, pivotColumns };
     const held = readPivotAnswer(answer, GROUPS, options, noWarn).columns;
-    expect(fastest(() => readPivotAnswer(answer, GROUPS, { ...options, held }, noWarn))).toBeLessThan(3 * CI_FACTOR);
+    // Idle baseline 0.85 ms.
+    expect(fastest(() => readPivotAnswer(answer, GROUPS, { ...options, held }, noWarn))).toBeLessThan(budget({ floor: 3, cap: 9, reference: plainLoopMs() }));
   });
 
   it("rejects 5,001 descriptors within 0.1 ms", () => {
@@ -38,6 +38,7 @@ describe("readPivotAnswer perf", () => {
         // The rejection is the measured path.
       }
     });
-    expect(time).toBeLessThan(0.1 * CI_FACTOR);
+    // Idle baseline 0.0024 ms.
+    expect(time).toBeLessThan(budget({ floor: 0.1, cap: 0.4, k: 0.05, reference: plainLoopMs() }));
   });
 });

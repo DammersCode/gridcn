@@ -178,6 +178,12 @@ describe("resolveLookupLabels", () => {
     expect(resolveLookupLabels(noResultsDe, undefined).retry).toBe("Retry");
   });
 
+  it("reads the load failure text from loadFailed, the key the old error key became", () => {
+    expect(resolveLookupLabels(noResultsDe, undefined).loadFailed).toBe("Could not load options.");
+    expect(resolveLookupLabels({ locale: "en", labels: { lookup: { loadFailed: "Grid text" } } }, undefined).loadFailed).toBe("Grid text");
+    expect(resolveLookupLabels(noResultsDe, { loadFailed: "Column text" }).loadFailed).toBe("Column text");
+  });
+
   it("reads the missing count in the grid locale", () => {
     expect(resolveLookupLabels({ locale: "ar-EG", labels: {} }, undefined).typeMore(3)).toBe("Type ٣ more characters");
   });

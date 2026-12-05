@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createCommentEngine } from "../comment-engine";
-import { DEFAULT_COMMENTS_LABELS } from "../labels";
+import { DEFAULT_COMMENTS_LABELS, resolveCommentsLabels } from "../labels";
 import { commentMenuItems, createMenuItemsResolver } from "../menu-items";
 import type { CellComment, UseDataGridCommentsOptions } from "../types";
 
@@ -62,5 +62,17 @@ describe("menu items", () => {
     const once = resolve(ctx, [{ id: "copy" }]);
     expect(once.map((i) => i.id)).toEqual(["copy", "sep-comments", "comments"]);
     expect(resolve(ctx, once as { id: string }[])).toBe(once);
+  });
+});
+
+describe("renamed failure labels", () => {
+  it("reads the save failure text from saveFailed, the key the old failed key became", () => {
+    expect(resolveCommentsLabels(undefined).saveFailed).toBe(DEFAULT_COMMENTS_LABELS.saveFailed);
+    expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }).saveFailed).toBe("Grid text");
+    expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }, { saveFailed: "Hook text" }).saveFailed).toBe("Hook text");
+  });
+
+  it("reads the load failure text from loadFailed", () => {
+    expect(resolveCommentsLabels(undefined, { loadFailed: "Hook text" }).loadFailed).toBe("Hook text");
   });
 });
