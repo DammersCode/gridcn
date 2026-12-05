@@ -651,7 +651,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
 
   // A save settles in the engine whose plugins wrote it; the refresh it asks for goes to the engine that answers the spec.
   const groupSpec = useMemo(() => ({ ...specState, refreshElsewhere: () => refreshRef.current("save") }), [specState]);
-  const groupPages = useGroupBlocks(options as unknown as Parameters<typeof useGroupBlocks<TData, TCursor>>[0], groupSpec, grouped, { page, pageSize, pageSizeOptions, onPageChange: setPage, onPageSizeChange });
+  const groupPages = useGroupBlocks(options, groupSpec, grouped, { fetchRows: options.fetchRows, pages: { page, pageSize, pageSizeOptions, onPageChange: setPage, onPageSizeChange } });
   useLayoutEffect(() => {
     if (groupPages.groupCount !== null) live.current.settledOnce = true;
     refreshGroups.current = groupPages.result.refresh;

@@ -30,7 +30,7 @@ export function useScrollRows<TData, TCursor = never>(options: Options<TData, TC
   const flatSpec = useMemo(() => (grouped ? { ...specState, ready: false, refreshElsewhere: () => refreshGroups.current() } : specState), [grouped, specState]);
   const groupSpec = useMemo(() => ({ ...specState, refreshElsewhere: () => refreshFlat.current() }), [specState]);
   const flat = useScrollBlocks(options, flatSpec);
-  const groups = useGroupBlocks(options, groupSpec, grouped);
+  const groups = useGroupBlocks(options, groupSpec, grouped, { fetchRows: options.fetchRows });
   useLayoutEffect(() => {
     refreshFlat.current = flat.refresh;
     refreshGroups.current = groups.result.refresh;

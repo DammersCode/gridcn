@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { COLLAPSED, holeRowId, normalizeExpanded, pivotSorts, type ExpandedRule, type ExpandedRuleCtx, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { COLLAPSED, holeRowId, normalizeExpanded, pivotSorts, type ExpandedRuleCtx, type ExpandedState, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isolatedRule, openTestOf, type OpenDefaults } from "./open-rule";
 import { blockOf, createGroupStore, evictBlock, evictPivotCells, isTreeStore, landGroups, landPivotGroups, landRows, layoutView, listFor, treeListId, type GroupList, type GroupStore, type GroupView, type PivotHold } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
 import { assertRowIdsNotReserved, readGroupsAnswer } from "./read-groups-answer";
-import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerRowsRequest, type WithRowId } from "./read-answer";
+import { MAX_ROW_COUNT, readAnswer, type FetchReason, type ServerFetchAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type WithRowId } from "./read-answer";
 import { unionIds, useRefreshGuard } from "./refresh-guard";
 import { groupListsAbove, groupSaveScope } from "./group-save-scope";
-import { useSaveRefresh, type SaveRefreshPolicy, type SaveRefreshReport } from "./save-refresh";
+import { useSaveRefresh, type SaveRefreshReport } from "./save-refresh";
 import { clearOpenFailures, closeFailedParent, dropClosedEmptyLists, layoutTreeView, specHoldsParentsOpen, latestFailures, startRefresh, reopenFailedParents, treeEnabled, treeSaveLists, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
 import { checkTreeAnswer, EMPTY_TREE, landTreeBlock } from "./tree-blocks";
 import type { UseDataGridServerRowsScrollOptions } from "./scroll-blocks";
@@ -138,16 +138,19 @@ export function groupsEnabled(options: { spec?: { groupBy?: unknown } | undefine
   return options.spec?.groupBy !== undefined || seeded || options.expanded !== undefined || options.defaultExpanded !== undefined || options.onExpandedChange !== undefined || treeEnabled(options);
 }
 
+/** What the group engine reads of the scroll or pages options; `fetchRows` comes in `GroupSource`. */
+type GroupBlocksOptions<TData, TCursor> = WithRowId<Omit<UseDataGridServerRowsScrollOptions<TData, TCursor>, "mode" | "fetchRows"> & UseDataGridServerRowsGroupOptions, TData>;
+/** The fetch of the group engine; with `pages` every request carries the page address. */
+type GroupSource<TData, TCursor> =
+  | { fetchRows: (request: ServerRowsRequest<TCursor>) => Promise<ServerFetchAnswer<TData, TCursor>>; pages?: undefined }
+  | { fetchRows: (request: ServerRowsPageRequest<TCursor>) => Promise<ServerFetchAnswer<TData, TCursor>>; pages: GroupPagesConfig };
+
 /**
  * The group engine of scroll mode: one list per open group, loaded by offset in blocks. The core lays the group rows out from the
  * `groupLayout` this hook builds, and `data` holds one entry per view row. Group requests carry offsets, never a cursor.
  */
-export function useGroupBlocks<TData, TCursor = never>(
-  options: WithRowId<UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>,
-  specState: ServerSpecState,
-  active: boolean,
-  pagesIn?: GroupPagesConfig,
-) {
+export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptions<TData, TCursor>, specState: ServerSpecState, active: boolean, source: GroupSource<TData, TCursor>) {
+  const pagesIn = source.pages;
   const { spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot: pivotSpec, onPivotChange } = specState;
   const groupBy = spec.groupBy ?? NO_GROUPS;
   const [treeMode] = useState(() => treeEnabled(options));
@@ -163,8 +166,8 @@ export function useGroupBlocks<TData, TCursor = never>(
   const aggregateKey = JSON.stringify(spec.aggregates ?? []);
   const [rawExpanded, setExpanded] = useControlled(options.expanded, () => options.defaultExpanded ?? (options.isExpandedByDefault ? ({ mode: "rule", ids: [] } satisfies ExpandedState) : COLLAPSED), options.onExpandedChange, "onExpandedChange");
   const expanded = useMemo(() => (normalizeExpanded(rawExpanded).mode === "expanded" ? COLLAPSED : normalizeExpanded(rawExpanded)), [rawExpanded]);
-  const [{ rule, adopt: adoptRule }] = useState(() => isolatedRule(options.isExpandedByDefault as ExpandedRule | undefined));
-  useLayoutEffect(() => adoptRule(options.isExpandedByDefault as ExpandedRule | undefined));
+  const [{ rule, adopt: adoptRule }] = useState(() => isolatedRule(options.isExpandedByDefault));
+  useLayoutEffect(() => adoptRule(options.isExpandedByDefault));
   const [defaults] = useState((): OpenDefaults => ({ key: "", map: new Map() }));
   const [seed] = useState(() => (active && isGroupsAnswer(options.initialAnswer) ? { answer: options.initialAnswer, key: engineKey } : null));
   const [view, setView] = useState<ViewState<TData>>(() => {
@@ -178,9 +181,9 @@ export function useGroupBlocks<TData, TCursor = never>(
 
   const pivotHold = view.pivotHold;
   const isOpen = useMemo(() => openTestOf(defaults, rule, expanded), [defaults, rule, expanded]);
-  const live = useRef({ options, spec, requestSpec, pivot, pivotHold, expanded, isOpen, groupBy, active, pages, engineKey, treeStore, setExpanded });
+  const live = useRef({ options, source, spec, requestSpec, pivot, pivotHold, expanded, isOpen, groupBy, active, pages, engineKey, treeStore, setExpanded });
   useLayoutEffect(() => {
-    live.current = { options, spec, requestSpec, pivot, pivotHold, expanded, isOpen, groupBy, active, pages, engineKey, treeStore, setExpanded };
+    live.current = { options, source, spec, requestSpec, pivot, pivotHold, expanded, isOpen, groupBy, active, pages, engineKey, treeStore, setExpanded };
   });
   const engineRef = useRef<Engine<TData> | null>(null);
   const getEngine = useCallback((): Engine<TData> => {
@@ -376,9 +379,9 @@ export function useGroupBlocks<TData, TCursor = never>(
     getEngine().flight.set(key, flight);
     const where = getEngine().store?.tree ? { tree: { parentId: list.parentId ?? null } } : { groupPath: list.path, childKind: list.kind };
     const base: ServerRowsRequest<TCursor> = { spec: live.current.requestSpec, ...range, cursor: undefined, reason: getEngine().reason, signal: controller.signal, ...where };
-    const request = live.current.pages ? { ...base, page: block + 1, pageSize: size } : base;
+    const { source: fetcher } = live.current;
     const settled = () => getEngine().flight.get(key)?.controller === controller && !controller.signal.aborted;
-    new Promise<unknown>((resolve) => resolve(live.current.options.fetchRows(request))).then(
+    new Promise<unknown>((resolve) => resolve(fetcher.pages ? fetcher.fetchRows({ ...base, page: block + 1, pageSize: size }) : fetcher.fetchRows(base))).then(
       (answer) => settled() && land(key, flight, answer, range),
       (error: unknown) => {
         if (!settled()) return;
@@ -723,7 +726,7 @@ export function useGroupBlocks<TData, TCursor = never>(
   );
 
   const refreshAfterSave = useCallback((report: SaveRefreshReport) => apiRef.current.refreshForSaves(report), []);
-  const { onSave, wrapSave } = useSaveRefresh({ onSave: options.onSave, refreshAfterSave: options.refreshAfterSave as SaveRefreshPolicy | undefined }, refreshAfterSave);
+  const { onSave, wrapSave } = useSaveRefresh({ onSave: options.onSave, refreshAfterSave: options.refreshAfterSave }, refreshAfterSave);
   const paged = pages !== undefined;
   const ownPlugins = useMemo(() => (paged ? [...guardPlugins, ...pagerPlugins] : guardPlugins), [paged, guardPlugins, pagerPlugins]);
   const plugins = useMountedPlugins(ownPlugins, options.plugins);
