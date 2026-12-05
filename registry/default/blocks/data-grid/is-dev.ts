@@ -36,3 +36,8 @@ export function warnDevOnce(message: string, prefix = "[data-grid]"): void {
   warnedTexts.add(text);
   console.warn(text);
 }
+
+/** Test seam: forgets which texts warnDevOnce printed, so each test sees its own first warning. */
+export function resetWarnDevOnce(): void {
+  warnedTexts.clear();
+}
