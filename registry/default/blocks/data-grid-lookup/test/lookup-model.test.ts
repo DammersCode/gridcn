@@ -178,7 +178,7 @@ describe("resolveLookupLabels", () => {
     expect(resolveLookupLabels(noResultsDe, undefined).retry).toBe("Retry");
   });
 
-  it("reads the load failure text from loadFailed, the key the old error key became", () => {
+  it("reads the load failure text from the default, the grid labels, then the column labels", () => {
     expect(resolveLookupLabels(noResultsDe, undefined).loadFailed).toBe("Could not load options.");
     expect(resolveLookupLabels({ locale: "en", labels: { lookup: { loadFailed: "Grid text" } } }, undefined).loadFailed).toBe("Grid text");
     expect(resolveLookupLabels(noResultsDe, { loadFailed: "Column text" }).loadFailed).toBe("Column text");

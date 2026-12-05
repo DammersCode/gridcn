@@ -65,14 +65,15 @@ describe("menu items", () => {
   });
 });
 
-describe("renamed failure labels", () => {
-  it("reads the save failure text from saveFailed, the key the old failed key became", () => {
-    expect(resolveCommentsLabels(undefined).saveFailed).toBe(DEFAULT_COMMENTS_LABELS.saveFailed);
+describe("failure labels", () => {
+  it("reads the save failure text from the default, the grid labels, then the hook labels", () => {
+    expect(resolveCommentsLabels(undefined).saveFailed).toBe("The comment could not be saved.");
     expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }).saveFailed).toBe("Grid text");
     expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }, { saveFailed: "Hook text" }).saveFailed).toBe("Hook text");
   });
 
-  it("reads the load failure text from loadFailed", () => {
+  it("reads the load failure text from the default and the hook labels", () => {
+    expect(resolveCommentsLabels(undefined).loadFailed).toBe("Could not load comments.");
     expect(resolveCommentsLabels(undefined, { loadFailed: "Hook text" }).loadFailed).toBe("Hook text");
   });
 });

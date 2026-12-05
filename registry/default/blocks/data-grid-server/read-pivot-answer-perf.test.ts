@@ -19,7 +19,7 @@ function fastest(fn: () => void, iterations = 5, warmup = 2): number {
 }
 
 describe("readPivotAnswer perf", () => {
-  it("reads and maps 200 groups x 200 cells within 3 ms", () => {
+  it("reads and maps a wide pivot answer within the calibrated budget", () => {
     const pivotColumns = Array.from({ length: COLUMNS }, (_, i) => ({ path: [2000 + i], valueIndex: 0 }));
     const groups = Array.from({ length: GROUPS }, (_, g) => ({ pivotCells: Array.from({ length: COLUMNS }, (_, c) => (c % 7 === 0 ? null : g * c)) }));
     const answer = { groups, pivotColumns };
@@ -28,7 +28,7 @@ describe("readPivotAnswer perf", () => {
     expect(fastest(() => readPivotAnswer(answer, GROUPS, { ...options, held }, noWarn))).toBeLessThan(budget({ floor: 3, cap: 9, reference: plainLoopMs() }));
   });
 
-  it("rejects 5,001 descriptors within 0.1 ms", () => {
+  it("rejects an oversized descriptor list before reading any of it", () => {
     const answer = { groups: [], pivotColumns: Array.from({ length: MAX_PIVOT_DESCRIPTORS + 1 }, (_, i) => ({ path: [i], valueIndex: 0 })) };
     expect(() => readPivotAnswer(answer, 0, options, noWarn)).toThrow(TypeError);
     const time = fastest(() => {
@@ -38,7 +38,7 @@ describe("readPivotAnswer perf", () => {
         // The rejection is the measured path.
       }
     });
-    // Idle baseline 0.0024 ms.
-    expect(time).toBeLessThan(budget({ floor: 0.1, cap: 0.4, k: 0.05, reference: plainLoopMs() }));
+    // Idle baseline 0.0024 ms; reading all 5,001 descriptors first takes 1.7 ms.
+    expect(time).toBeLessThan(budget({ floor: 0.1, cap: 0.3, k: 0.05, reference: plainLoopMs() }));
   });
 });
