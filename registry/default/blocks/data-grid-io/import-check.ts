@@ -1,4 +1,5 @@
 import type { ImportColumnMapping, ImportRejectedCell } from "./build-imported-rows";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Longest refusal message the import check keeps. */
 export const MAX_CHECK_MESSAGE_LENGTH = 200;
@@ -36,7 +37,6 @@ export type ImportCheck = { status: "failed" } | { status: "checked"; refusals: 
 
 const FAILED: ImportCheck = { status: "failed" };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 

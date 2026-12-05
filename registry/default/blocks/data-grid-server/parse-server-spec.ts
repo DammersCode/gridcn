@@ -1,6 +1,6 @@
 import type { FilterGroup, FilterNode, FilterOperator, FilterOperatorInput, FilterSpec, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupKey, GroupPathSegment, ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, isBuiltInOperator } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, isBuiltInOperator, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 
 /** What a request may do with one column. Every field is optional. */
@@ -66,7 +66,7 @@ type Budget = { filters: number; groups: number };
 
 type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown; groupPath?: unknown; childKind?: unknown; key?: unknown; tree?: unknown; parentId?: unknown; reducer?: unknown; columnIds?: unknown };
 
-export const isRecord = (value: unknown): value is Raw & Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isRawSpec = (value: unknown): value is Raw => isRecord(value);
 
 /**
  * Turns an untrusted request body into a bounded, typed {@link ServerSpec}, or throws {@link ServerSpecError}. It checks the
@@ -79,7 +79,7 @@ export const isRecord = (value: unknown): value is Raw & Record<string, unknown>
 export function parseServerSpec(input: unknown, options: ParseServerSpecOptions): ServerSpec {
   const limits = limitsOf(options);
   const rules = columnRules(options.columns);
-  if (!isRecord(input)) throw new ServerSpecError("spec", "must be an object");
+  if (!isRawSpec(input)) throw new ServerSpecError("spec", "must be an object");
   const spec: ServerSpec = {
     sorts: parseSorts(input.sorts, rules, limits),
     filters: parseFilters(input.filters, rules, limits),
@@ -103,13 +103,13 @@ export function parseServerSpec(input: unknown, options: ParseServerSpecOptions)
 export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limits?: ServerSpecLimits | undefined } = {}): { groupPath: GroupPathSegment[]; childKind: "groups" | "rows" } {
   const groupBy = spec.groupBy ?? [];
   const limits = limitsOf(options);
-  const body = isRecord(input) ? input : undefined;
+  const body = isRawSpec(input) ? input : undefined;
   const rawPath = body?.groupPath ?? [];
   if (!Array.isArray(rawPath)) throw new ServerSpecError("groupPath", "must be an array");
   if (rawPath.length > groupBy.length) throw new ServerSpecError("groupPath", "is longer than groupBy");
   const groupPath = rawPath.map((segment: unknown, index): GroupPathSegment => {
     const path = `groupPath[${index}]`;
-    if (!isRecord(segment)) throw new ServerSpecError(path, "must be an object");
+    if (!isRawSpec(segment)) throw new ServerSpecError(path, "must be an object");
     const columnId = groupBy[index];
     if (columnId === undefined || segment.columnId !== columnId) throw new ServerSpecError(`${path}.columnId`, "must follow groupBy in order");
     return { columnId, key: groupKey(segment.key, `${path}.key`, limits) };
@@ -128,9 +128,9 @@ export function parseGroupPath(input: unknown, spec: ServerSpec, options: { limi
  * const parentId = parseTreeParent(body);
  */
 export function parseTreeParent(input: unknown): string | null {
-  const tree = isRecord(input) ? input.tree : undefined;
+  const tree = isRawSpec(input) ? input.tree : undefined;
   if (tree === undefined || tree === null) return null;
-  const parentId = isRecord(tree) ? tree.parentId : undefined;
+  const parentId = isRawSpec(tree) ? tree.parentId : undefined;
   if (parentId === null) return null;
   if (typeof parentId !== "string" || parentId === "") throw new ServerSpecError("tree.parentId", "must be null or a non-empty string");
   if (parentId.length > MAX_PARENT_ID_LENGTH) throw new ServerSpecError("tree.parentId", `is longer than ${MAX_PARENT_ID_LENGTH}`);
@@ -193,7 +193,7 @@ function parseAggregates(value: unknown, grouped: boolean, rules: ReadonlyMap<st
   const seen = new Set<string>();
   return value.map((entry: unknown, index) => {
     const path = `aggregates[${index}]`;
-    if (!isRecord(entry)) throw new ServerSpecError(path, "must be an object");
+    if (!isRawSpec(entry)) throw new ServerSpecError(path, "must be an object");
     const { columnId, column } = knownColumn(entry.columnId, rules, `${path}.columnId`);
     if (column.aggregatable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be aggregated`);
     if (seen.has(columnId)) throw new ServerSpecError(`${path}.columnId`, `repeats "${columnId}"`);
@@ -205,10 +205,10 @@ function parseAggregates(value: unknown, grouped: boolean, rules: ReadonlyMap<st
 }
 
 function parsePivot(value: unknown, groupBy: readonly string[], aggregated: boolean, rules: ReadonlyMap<string, ServerSpecColumnRules>): ServerSpec["pivot"] {
-  const columnIds = isRecord(value) ? value.columnIds : undefined;
-  const empty = Array.isArray(value) ? value.length === 0 : isRecord(value) && (Object.keys(value).length === 0 || (Array.isArray(columnIds) && columnIds.length === 0));
+  const columnIds = isRawSpec(value) ? value.columnIds : undefined;
+  const empty = Array.isArray(value) ? value.length === 0 : isRawSpec(value) && (Object.keys(value).length === 0 || (Array.isArray(columnIds) && columnIds.length === 0));
   if (value === undefined || value === null || empty) return undefined;
-  if (!isRecord(value)) throw new ServerSpecError("pivot", "must be an object");
+  if (!isRawSpec(value)) throw new ServerSpecError("pivot", "must be an object");
   if (groupBy.length === 0 || !aggregated) throw new ServerSpecError("pivot", "needs groupBy and aggregates");
   if (!Array.isArray(columnIds) || columnIds.length !== 1) throw new ServerSpecError("pivot.columnIds", "must hold exactly 1 column id");
   const { columnId, column } = knownColumn(columnIds[0], rules, "pivot.columnIds[0]");
@@ -237,7 +237,7 @@ function parseSorts(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnR
   if (value.length > limits.maxSorts) throw new ServerSpecError("sorts", `holds more than ${limits.maxSorts} entries`);
   return value.map((entry: unknown, index) => {
     const path = `sorts[${index}]`;
-    if (!isRecord(entry)) throw new ServerSpecError(path, "must be an object");
+    if (!isRawSpec(entry)) throw new ServerSpecError(path, "must be an object");
     const { columnId, column } = knownColumn(entry.columnId, rules, `${path}.columnId`);
     if (column.sortable === false) throw new ServerSpecError(`${path}.columnId`, `"${columnId}" cannot be sorted`);
     if (entry.direction !== "asc" && entry.direction !== "desc") throw new ServerSpecError(`${path}.direction`, 'must be "asc" or "desc"');
@@ -261,7 +261,7 @@ function parseNodes(value: unknown, path: string, depth: number, rules: Readonly
   if (!Array.isArray(value)) throw new ServerSpecError(path, "must be an array");
   return value.map((node: unknown, index) => {
     const nodePath = `${path}[${index}]`;
-    if (!isRecord(node)) throw new ServerSpecError(nodePath, "must be an object");
+    if (!isRawSpec(node)) throw new ServerSpecError(nodePath, "must be an object");
     if (Object.hasOwn(node, "filters")) return parseGroup(node, nodePath, depth + 1, rules, limits, budget);
     return parseRow(node, nodePath, rules, limits, budget);
   });

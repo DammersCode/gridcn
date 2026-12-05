@@ -68,7 +68,7 @@ export type PresenceHighlightEntry = ViewRangePresenceHighlight | RowIdPresenceH
 
 const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((id) => typeof id === "string");
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 /**
  * True when `entry` is the rowId-native form — the discriminant used by the plugin to route to the
@@ -77,7 +77,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * instead of being silently misrouted to the rowId path.
  */
 export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdPresenceHighlight {
-  return isRecord(entry) && "rowId" in entry && isNonEmptyString(entry.rowId);
+  return isObject(entry) && "rowId" in entry && isNonEmptyString(entry.rowId);
 }
 
 /**
@@ -87,12 +87,12 @@ export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry i
  * misrouted.
  */
 export function isRowIdRangePresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdRangePresenceHighlight {
-  return isRecord(entry) && "rowIds" in entry && isStringArray(entry.rowIds);
+  return isObject(entry) && "rowIds" in entry && isStringArray(entry.rowIds);
 }
 
 /** A well-formed view-index `range`: all four coordinates finite (catches missing, null, and NaN). */
 function isValidRange(range: unknown): range is GridRect {
-  return isRecord(range) && Number.isFinite(range["x"]) && Number.isFinite(range["y"]) && Number.isFinite(range["width"]) && Number.isFinite(range["height"]);
+  return isObject(range) && Number.isFinite(range["x"]) && Number.isFinite(range["y"]) && Number.isFinite(range["width"]) && Number.isFinite(range["height"]);
 }
 
 /** Dev-only warning, core's `warnDev` pattern with this add-on's own prefix (import-boundary rule: add-ons import only from core's block-root barrel). */
@@ -143,7 +143,7 @@ function safeKey(entry: unknown): string {
 
 /** Returns a fresh, validated copy of a peer entry (only known fields), or the reason it was dropped. A malformed `color` falls back to the primary color; a non-string `label` is removed and a long one truncated. */
 function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
-  if (!isRecord(entry)) return "not an object";
+  if (!isObject(entry)) return "not an object";
   const e = { id: entry["id"], color: entry["color"], label: entry["label"], rowId: entry["rowId"], columnId: entry["columnId"], rowIds: entry["rowIds"], columnIds: entry["columnIds"], range: entry["range"] };
   if (!isBoundedString(e.id, MAX_PRESENCE_ID_LENGTH)) return "missing or oversized id";
   const base = {
@@ -169,7 +169,7 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
 
 /** True when `setPresenceHighlights` keeps `value` and its `color` and `label` have the entry types: use it to check a parsed peer message. */
 export function isPresenceHighlightEntry(value: unknown): value is PresenceHighlightEntry {
-  if (typeof sanitizeEntry(value) === "string" || !isRecord(value)) return false;
+  if (typeof sanitizeEntry(value) === "string" || !isObject(value)) return false;
   const label = value["label"];
   return typeof value["color"] === "string" && (label === undefined || typeof label === "string");
 }
