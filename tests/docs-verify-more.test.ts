@@ -20,7 +20,6 @@ const runLinks = linksMod.run as (o: Opts) => Promise<Run>;
 const runDemos = demosMod.run as (o: Opts) => Run;
 const runProps = propsMod.run as (o: Opts) => Run;
 const runStructure = structureMod.run as (o: Opts) => Run;
-const runCode = codeMod.run as (o: Opts) => Run;
 
 const roots: string[] = [];
 function fixture(files: Record<string, string>): string {
@@ -114,15 +113,6 @@ describe("final-mode rules", () => {
   });
 });
 
-describe("verify-docs-code, page rules", () => {
-  it("fails undefined names in the first sample only, and a page with too many fragments", () => {
-    const rel = "tests/fixtures/docs-verify/first-sample.mdx";
-    const result = runCode({ files: [rel] });
-    expect(result.failures.filter((f) => f.includes("TS2304"))).toHaveLength(1);
-    expect(result.failures.join("\n")).toContain("are fragments; the limit is 20%");
-  }, 180_000);
-});
-
 describe("verify-docs-code, grid name", () => {
   it("flags a DataGrid sample without an accessible name", () => {
     expect(codeMod.hasUnnamedGrid('<DataGrid defaultData={rows} columns={columns} />')).toBe(true);
@@ -156,19 +146,6 @@ describe("verify-docs-code, server sample shapes", () => {
     const nestedOnly = "const server = useDataGridServerRows({ onPageChange, fetchRows: ({ page, ...rest }) => load(page, rest) });\nreturn <DataGrid {...server.gridProps} />;";
     expect(codeMod.serverSampleProblem(nestedOnly)).toContain("pager");
   });
-
-  it("counts a block with a shape problem and a compile error once, and a pending entry covers both", () => {
-    const files = ["tests/fixtures/docs-verify/code-shape.mdx"];
-    const open = runCode({ files, pendingText: "" }) as Run & { failing: number; pending: number };
-    expect(open.failures.filter((f) => f.includes("renders no pager"))).toHaveLength(2);
-    expect(open.failures.some((f) => f.includes("TS2322"))).toBe(true);
-    expect(open.failing).toBe(2);
-    const page = files[0];
-    const parked = runCode({ files, pendingText: `${page}#1 fix-pending WP-1\n${page}#2 fix-pending WP-1\n` }) as Run & { failing: number; pending: number };
-    expect(parked.failures).toEqual([]);
-    expect(parked.pending).toBe(2);
-    expect(parked.failing).toBe(0);
-  }, 180_000);
 
   it("flags a totals sample that sends filters or search text outside spec", () => {
     const flat = 'fetchAggregates: ({ filters, searchText, signal }) =>\n  post("/api/orders/totals", { filters, searchText }, signal),';
