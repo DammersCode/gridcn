@@ -291,7 +291,8 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   );
 
   const cellTypesRegistry = useDataGridCellTypes();
-  const cellType: AnyCellType = cellTypesRegistry[column.type ?? "text"] ?? cellTypesRegistry["text"] ?? defaultCellTypes.text;
+  const textFallback: AnyCellType = defaultCellTypes.text;
+  const cellType: CellType = cellTypesRegistry[column.type ?? "text"] ?? cellTypesRegistry["text"] ?? textFallback;
   const align = cellType.align ?? "start";
   const isNumberOrDate = cellType.numeric === true;
 

@@ -14,7 +14,6 @@ import { matchingRowTotal } from "./matching-total";
 import { checkedTotal } from "./selected-rows";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt } from "./view-rows";
-import { getOrThrow } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -79,7 +78,9 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       if (live && opts.commit && channel) gesture = { ...gesture, base: channel };
       const checks = treeChecksOf(s);
       if (checks) {
-        const base = live && !opts.commit ? getOrThrow(gestureBase, gesture) : checks.base(s);
+        // A live gesture without a stored base reads the current rule, as range() does without one.
+        const stored = gestureBase.get(gesture);
+        const base = live && !opts.commit && stored !== undefined ? stored : checks.base(s);
         const patch = checks.range(s, gesture.anchor, clamped, gesture.checked, base);
         const next = { ...gesture, rows: patch?.selection.rows ?? selection.rows, current: null, edge: clamped };
         gestureBase.set(next, base);
