@@ -6,7 +6,7 @@ import type { createStreamQueue } from "./stream-queue";
 import type { DataGridActions, DataGridInternalActions } from "./types";
 
 /** `make()` on the first call, the same value after. */
-export function lazy<T>(make: () => T): () => T {
+export function buildOnce<T>(make: () => T): () => T {
   let built: { value: T } | undefined;
   return () => (built ??= { value: make() }).value;
 }

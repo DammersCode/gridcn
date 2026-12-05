@@ -135,7 +135,7 @@ import { groupModeOf, groupingOf, heldSetOf, spreadSet, warnerOf, withGroupLayou
 import { leafViewOf } from "./group-readers";
 import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
-import { lazy, lazyCheckActions, lazyGroupActions, lazySearchActions, lazyWriteActions } from "./lazy-actions";
+import { buildOnce, lazyCheckActions, lazyGroupActions, lazySearchActions, lazyWriteActions } from "./lazy-actions";
 import { isRelayoutOnly } from "./relayout-only";
 import { resolveMaxWriteCells } from "./write-cap";
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -662,7 +662,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       rowHeights,
     });
     // Built on the first call, so a grid that never writes, checks, groups or searches skips building these actions at mount.
-    const writes = lazy(() => createDataWriteActions(set, get, {
+    const writes = buildOnce(() => createDataWriteActions(set, get, {
       ctx: dataWrite,
       applyRowValidation: rowValidation.apply,
       pruneRowValidationKeys: rowValidation.prune,
@@ -673,9 +673,9 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       renameRowKeys: (oldId, newId) => { rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
     }));
     const lazyWrites = lazyWriteActions(writes, (patches, options, verdict) => streamQueue.hold(patches, options, verdict));
-    const checks = lazy(() => createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }));
-    const groups = lazy(() => createGroupActions({ set, get, dataWrite, followView, memory }));
-    const searches = lazy(() => createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }));
+    const checks = buildOnce(() => createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }));
+    const groups = buildOnce(() => createGroupActions({ set, get, dataWrite, followView, memory }));
+    const searches = buildOnce(() => createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }));
     const internal: DataGridInternalActions = {
       ...rowHeights.internalActions(set, get),
       ...lazyWrites.seams,
