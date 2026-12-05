@@ -190,7 +190,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
     // a save that fails after unmount has no grid to show it
     if (disposed) return;
     const failed = ctx.error !== undefined;
-    const change = ctx.change!;
+    const change = ctx.change;
+    if (change === undefined) return;
     const { rowId, columnId } = change.kind === "delete" ? change : change.comment;
     const input: GridErrorInput = { code: "comments-save-failed", message: engine.labels().saveFailed, rowIds: [rowId], columnId, error: failed ? ctx.error : null };
     // a throw or a rejection of onCommentSave is a fault of the app, so it outlives production builds
@@ -323,7 +324,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       if (spec.action === "create") {
         verdict = o.canCreate ? o.canCreate({ rowId: spec.rowId, columnId: spec.columnId, user, signal: controller.signal }) : true;
       } else {
-        const comment = prev as CellComment;
+        const comment = prev;
+        if (comment === undefined) return "error";
         if (spec.action === "update" || spec.action === "delete") {
           const gate = spec.action === "update" ? o.canEdit : o.canDelete;
           verdict = gate ? gate({ comment, action: spec.action, user, signal: controller.signal }) : defaultCanModify(comment, user);
@@ -364,7 +366,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       }
       if (!isSafeId(id) || core.confirmed.has(id) || core.tombstones.has(id) || core.pending.has(id)) return rejectBeforeWrite("create", "invalid");
     }
-    const commentId = id as string;
+    if (id === undefined) return rejectBeforeWrite(spec.action, "invalid");
+    const commentId = id;
 
     let text: string | undefined;
     if (spec.text !== undefined) {
@@ -408,15 +411,20 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       record = spec.reuse.record;
       change = spec.reuse.change;
     } else if (spec.action === "create") {
-      record = Object.freeze({ id: commentId, rowId: spec.rowId, columnId: spec.columnId, text: text as string, ...(userNow ? { author: userNow } : {}), createdAt: ts, updatedAt: ts, version: 1, writeId, resolved: false });
+      if (text === undefined) return rejectBeforeWrite("create", "invalid");
+      record = Object.freeze({ id: commentId, rowId: spec.rowId, columnId: spec.columnId, text, ...(userNow ? { author: userNow } : {}), createdAt: ts, updatedAt: ts, version: 1, writeId, resolved: false });
       change = Object.freeze({ kind: "upsert" as const, comment: record, baseVersion: 0 });
     } else if (spec.action === "delete") {
-      record = base as CellComment;
+      if (base === undefined) return rejectBeforeWrite("delete", "invalid");
+      record = base;
       change = Object.freeze({ kind: "delete" as const, id: commentId, rowId: record.rowId, columnId: record.columnId, version: baseVersion + 1, writeId, baseVersion });
     } else {
-      const source = base as CellComment;
-      const next: CellComment = { ...source, updatedAt: ts, version: baseVersion + 1, writeId };
-      if (spec.action === "update") next.text = text as string;
+      if (base === undefined) return rejectBeforeWrite(spec.action, "invalid");
+      const next: CellComment = { ...base, updatedAt: ts, version: baseVersion + 1, writeId };
+      if (spec.action === "update") {
+        if (text === undefined) return rejectBeforeWrite("update", "invalid");
+        next.text = text;
+      }
       else if (spec.action === "resolve") {
         next.resolved = true;
         if (userNow) next.resolvedBy = userNow;
@@ -486,7 +494,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       settle(parseSaveAnswer(result, refreshBounds()));
       return Promise.resolve();
     }
-    return (result as Promise<unknown>).then(
+    return Promise.resolve(result).then(
       (value) => settle(parseSaveAnswer(value, refreshBounds())),
       (error: unknown) => settle({ kind: "throw", error }),
     );
@@ -512,7 +520,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       fetcher.remapRows(map);
       const open = store.ui.getState().open;
       dispatch({ type: "idSwap", map });
-      if (open && map.has(open.rowId)) store.ui.setState({ open: { ...open, rowId: map.get(open.rowId) as string } });
+      const swappedRowId = open ? map.get(open.rowId) : undefined;
+      if (open && swappedRowId !== undefined) store.ui.setState({ open: { ...open, rowId: swappedRowId } });
       return;
     }
     const deleted: string[] = [];
@@ -561,7 +570,8 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       });
       if (process.env.NODE_ENV !== "production" && invalid.length > 0) warnOnce("remote-invalid", `${invalid.length} remote change(s) were dropped (invalid)`);
       const result = dispatch({ type: "remote", changes: valid, invalid, truncated: Math.max(0, list.length - batch.length), now: now() });
-      return result.verdict as ApplyRemoteVerdict;
+      if (result.verdict === undefined) throw new RangeError("[data-grid-comments] a remote dispatch returned no verdict");
+      return result.verdict;
     },
     getComments() {
       return confirmedSnapshot(core).slice(0, bounds.maxComments);
@@ -637,7 +647,7 @@ export function createCommentEngine(config: EngineConfig): CommentEngine {
       store.bumpDrafts();
     },
     setDraft(draft) {
-      putDraft(core, { ...draft, key: draft.key ?? (draft.kind === "new" ? newDraftKey(draft.rowId, draft.columnId) : editDraftKey(draft.commentId as string)) });
+      putDraft(core, { ...draft, key: draft.key ?? (draft.kind === "new" ? newDraftKey(draft.rowId, draft.columnId) : draft.commentId === undefined ? newDraftKey(draft.rowId, draft.columnId) : editDraftKey(draft.commentId)) });
       store.bumpDrafts();
     },
     discardDraft(key) {

@@ -27,7 +27,7 @@ function safeColor(color: string | undefined): string {
 
 function focusableIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>("button, textarea, input, [href], [tabindex]:not([tabindex='-1'])")).filter(
-    (el) => el.getAttribute("aria-disabled") !== "true" && !(el as HTMLButtonElement).disabled,
+    (el) => el.getAttribute("aria-disabled") !== "true" && !("disabled" in el && el.disabled === true),
   );
 }
 

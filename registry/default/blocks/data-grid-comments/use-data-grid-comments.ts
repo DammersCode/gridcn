@@ -59,7 +59,10 @@ function sameComments(a: UseDataGridCommentsOptions["comments"], b: UseDataGridC
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   try {
-    return a.every((record, i) => sameRecord(record, b[i]!));
+    return a.every((record, i) => {
+      const other = b[i];
+      return other !== undefined && sameRecord(record, other);
+    });
   } catch {
     return false;
   }

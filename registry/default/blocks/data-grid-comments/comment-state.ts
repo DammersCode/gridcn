@@ -252,6 +252,11 @@ export function changeAlias(st: CommentsState, change: CommentChange): CommentCh
     const comment = withAlias(st, change.comment);
     return comment === change.comment ? change : Object.freeze({ ...change, comment });
   }
+  return deleteAlias(st, change);
+}
+
+/** {@link changeAlias} for a delete, which keeps the delete type. */
+export function deleteAlias(st: CommentsState, change: Extract<CommentChange, { kind: "delete" }>): Extract<CommentChange, { kind: "delete" }> {
   const rowId = resolveAlias(st, change.rowId);
   return rowId === change.rowId ? change : Object.freeze({ ...change, rowId });
 }
@@ -381,7 +386,7 @@ export function dropCommentUi(st: CommentsState, id: string): void {
 }
 
 export function rebaseDraft(st: CommentsState, p: Pending, confirmed: CellComment): void {
-  const draft = st.drafts.get(editDraftKey(p.change.kind === "upsert" ? p.change.comment.id : (p.change as { id: string }).id));
+  const draft = st.drafts.get(editDraftKey(p.change.kind === "upsert" ? p.change.comment.id : p.change.id));
   if (draft && draft.baseVersion === p.baseVersion && draft.baseWriteId === p.baseWriteId && confirmed.version === p.baseVersion + 1) {
     draft.baseVersion = confirmed.version;
     draft.baseWriteId = confirmed.writeId;

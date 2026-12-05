@@ -1,6 +1,7 @@
 import type { CommentStore } from "./comment-store";
 import type { ReduceResult, CommentEvent } from "./comment-state";
 import type { CellComment, UseDataGridCommentsOptions } from "./types";
+import { isRecord } from "./typed";
 import { validateComment, type Bounds } from "./validate";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -101,7 +102,8 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       failedAt.delete(oldest);
     }
     if (reason !== "limit") return;
-    if (rowIds.length === 1) failedRows.add(rowIds[0] as string);
+    const [only] = rowIds;
+    if (rowIds.length === 1 && only !== undefined) failedRows.add(only);
     else for (const row of rowIds) retryHalf.set(row, Math.max(1, Math.floor(rowIds.length / 2)));
   }
 
@@ -113,7 +115,7 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
     for (const raw of answer) {
       let id: unknown;
       try {
-        id = (raw as { id?: unknown } | null)?.id;
+        id = isRecord(raw) ? raw["id"] : undefined;
       } catch {
         id = undefined;
       }
