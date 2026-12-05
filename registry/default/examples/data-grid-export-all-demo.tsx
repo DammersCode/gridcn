@@ -7,7 +7,7 @@ import { DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagin
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { DataGridExportButton, DataGridImportButton, type ExportSourceContext } from "@/registry/default/blocks/data-grid-io/data-grid-io";
 import { type DemoRow } from "./demo-data";
-import { createRemoteServer, type RemoteFilterNode } from "./fake-remote-server";
+import { createRemoteServer } from "./fake-remote-server";
 
 const columns = defineColumns<DemoRow>()([
   { id: "name", header: "Name", accessorKey: "name", type: "text", width: 120, flex: 1 },
@@ -25,7 +25,7 @@ type Remote = ReturnType<typeof createRemoteServer>;
 function createExportSource(remote: Remote) {
   return async function* exportSource({ spec, signal }: ExportSourceContext): AsyncGenerator<DemoRow[]> {
     for (let start = 0; ; start += BATCH) {
-      const answer = await remote.fetchRange({ start, end: start + BATCH, sorts: spec.sorts, filters: spec.filters as RemoteFilterNode[], search: spec.searchText, signal });
+      const answer = await remote.fetchRange({ start, end: start + BATCH, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
       if (answer.rows.length === 0) return;
       yield answer.rows;
     }
@@ -38,7 +38,7 @@ export default function DataGridExportAllDemo(): ReactNode {
   const server = useDataGridServerRows<DemoRow>({
     defaultPageSize: 25,
     fetchRows: async ({ spec, page, pageSize, signal }) => {
-      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters as RemoteFilterNode[], search: spec.searchText, signal });
+      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
     onSave: async (change) => remote.applyOps(change.ops),
