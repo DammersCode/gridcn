@@ -15,6 +15,7 @@ import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
 import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
+import { allSync } from "../lib/typed";
 import { emitGridError } from "../store/grid-error";
 import { reportCallbackError } from "../store/write-ack";
 import { GateRun } from "../store/gate-signal";
@@ -307,7 +308,7 @@ function growForPaste(
   const lastIndex = s.data.length - 1;
   const rows = startCreatedRows(createRow, s.data.length, missing, { signal: run.signal, anchorRowId: lastIndex < 0 ? null : s.getRowId(s.data[lastIndex], lastIndex), position: "below", parentId: null, source: "paste" }, run);
   if (!rows) return false;
-  if (!rows.some(isThenable)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
+  if (allSync(rows)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
   latch.gate = "createRow";
   latch.run = run;
   gates?.hold(run);

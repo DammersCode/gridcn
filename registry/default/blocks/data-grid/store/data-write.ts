@@ -57,7 +57,7 @@ import { dataIndexAt, viewEntryAt } from "./view-rows";
 import { createRowInserts } from "./row-inserts";
 import { followActiveRow, viewReordersRows } from "./follow-active-row";
 import type { CarryRowsInput } from "./view-follow";
-import { at as itemAt } from "../lib/typed";
+import { allSync, at as itemAt, isDefined } from "../lib/typed";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
@@ -638,7 +638,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     const copies = startDuplicateCopies(s, dataRowIndexes, run);
     if (copies === "threw") return skippedBy("duplicateRows", "gate-threw");
     if (!copies) return skippedBy("duplicateRows", "nothing-to-do");
-    if (Array.from(copies.values()).some((copy) => isThenable(copy))) {
+    if (!allSync(Array.from(copies.values()))) {
       holdDuplicateCopies(s, run, copies);
       return OK;
     }
@@ -1194,16 +1194,16 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const gateCtx = { signal: run.signal, anchorRowId: anchorRow === undefined || anchor === undefined ? null : s.getRowId(anchorRow, anchor), position, parentId, source: "insert" as const };
       const rows = startCreatedRows(s.createRow, dataRowIndex, count, gateCtx, run);
       if (!rows) return skippedBy("insertRows", "gate-threw");
-      if (rows.some((row) => isThenable(row))) {
-        holdInsertedRows(s, run, viewRowIndex, position, rows);
+      if (allSync(rows)) {
+        commitInsertedRows(s, viewRowIndex, position, rows);
         return OK;
       }
-      commitInsertedRows(s, viewRowIndex, position, rows);
+      holdInsertedRows(s, run, viewRowIndex, position, rows);
       return OK;
     },
     deleteRowsAt(viewRowIndexes) {
       const s = get();
-      return requestDelete(viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter((i): i is number => i !== undefined));
+      return requestDelete(viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter(isDefined));
     },
     deleteRows(rowIds, options) {
       const s = get();
@@ -1226,7 +1226,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
         get().actions.commitChange({ source: "stream", ops });
         return OK;
       }
-      return requestDelete(rowIds.map((rowId) => dataRowIndexByRowId.get(rowId)).filter((i): i is number => i !== undefined));
+      return requestDelete(rowIds.map((rowId) => dataRowIndexByRowId.get(rowId)).filter(isDefined));
     },
     duplicateRows(rowIds) {
       const s = get();
@@ -1236,7 +1236,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     },
     duplicateRowsAt(viewRowIndexes) {
       const s = get();
-      const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter((i): i is number => i !== undefined);
+      const dataRowIndexes = viewRowIndexes.map((viewRow) => dataIndexAt(s, viewRow)).filter(isDefined);
       return duplicateDataRows(dataRowIndexes, dataRowIndexes.length === 0 && viewRowIndexes.length > 0 && s.groupLayout !== null);
     },
     reorderRows(rows, to) {

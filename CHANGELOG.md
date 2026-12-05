@@ -10,7 +10,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 ## Unreleased
 
 - Changed `ColumnDefOf` to take an optional value type, `ColumnDefOf<TData, TValue>`. The `column` field of the cell render, cell class name, editor, and key-down contexts uses it, with the same shape as before.
-- Added `at`, `getOrThrow`, `fieldOf`, `invariant`, `isRecord`, `isDefined`, and `allSync` to `data-grid-sdk-shared` for add-on code: typed reads that throw where a non-null assertion would pass `undefined` on.
+- Added typed helpers to `data-grid-sdk-shared` for add-on code. `at` reads an index like `Array.prototype.at` and throws when it is out of range. `getOrThrow` reads a map key and throws when the key is missing. `invariant` throws when a condition is false and narrows it after the call. `fieldOf` reads a property that the object type does not declare. `isRecord` is true for a non-null object that is not an array. `isDefined` is true for a value that is not `null` or `undefined`. `allSync` is true when no item in a list is a thenable.
 - Changed the development warning for an edit on controlled `data` without `onDataChange` or `onSave`: it says that the grid reverts the edit, and it names `onDataChange`, `defaultData`, and `readOnly` as the fixes.
 - Changed `sortState`, `defaultSortState`, `filterState`, and `defaultFilterState` to take readonly arrays, such as an `as const` list. `onSortChange` and `onFilterChange` still hand a mutable array.
 - Added the `checkedRowIds`, `defaultCheckedRowIds`, and `onCheckedRowIdsChange` props: they control and report the checked rows by row id, the checks that a filter hides included.

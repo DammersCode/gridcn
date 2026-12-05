@@ -20,7 +20,7 @@ import { DataGridStoreContext } from "../store/store-context";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { compareIsoDates } from "../sort-filter/builtin-compare";
 import { lazyPart } from "./lazy-part";
-import { at as itemAt, invariant } from "../lib/typed";
+import { at as itemAt, invariant, isDefined } from "../lib/typed";
 
 const IMPLIED_DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 // react-day-picker and date-fns load on the first calendar open, not with every grid
@@ -136,7 +136,7 @@ function readLocaleDate(written: string, locale: string): string | null | undefi
   }
   const words = written.toLowerCase().match(/\p{L}+/gu) ?? [];
   const table = monthNames(locale);
-  const named = words.map((word) => table.get(word)).filter((month): month is number => month !== undefined);
+  const named = words.map((word) => table.get(word)).filter(isDefined);
   const numbers = written.match(/\d+/g) ?? [];
   if (named.length !== 1 || numbers.length !== 2) return undefined;
   const yearText = numbers.find((number) => number.length === 4);

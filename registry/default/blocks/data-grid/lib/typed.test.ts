@@ -17,7 +17,8 @@ describe("at", () => {
 
   it("throws out of range", () => {
     expect(() => at([1], 1)).toThrow(RangeError);
-    expect(() => at([1], -1)).toThrow(RangeError);
+    expect(at([1, 2], -1)).toBe(2);
+    expect(() => at([1], -2)).toThrow(RangeError);
   });
 });
 

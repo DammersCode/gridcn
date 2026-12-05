@@ -4,6 +4,7 @@ import { repairGroupOrder, type ColumnGroupModel } from "../columns/column-group
 import { readColumnPin } from "../columns/column-pin";
 import type { createWarnOnce } from "../is-dev";
 import type { AnyColumnDef } from "./types";
+import { isRecord } from "../lib/typed";
 
 type WarnOnce = ReturnType<typeof createWarnOnce>;
 
@@ -136,7 +137,6 @@ export function normalizeColumnLayout(
   groups?: ColumnGroupModel | null,
   warnOnce?: WarnOnce,
 ): { columns: readonly AnyColumnDef[]; columnWidths: Record<string, number>; columnOrder: string[] | null; hiddenColumns: string[] } {
-  const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
   const stringList = (value: unknown): string[] | null => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : null);
   const pins = isRecord(parts.pins) ? parts.pins : null;
   const nextColumns = pins

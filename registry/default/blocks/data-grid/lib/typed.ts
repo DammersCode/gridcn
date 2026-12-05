@@ -5,17 +5,20 @@ export function invariant(condition: unknown, message: string): asserts conditio
   if (!condition) throw new Error(message);
 }
 
-/** `items[index]` for an index the caller knows is in range; throws instead of returning `undefined`. */
+/** `items.at(index)` for an index the caller knows is in range (a negative index counts from the end); throws instead of returning `undefined`. */
 export function at<T>(items: ArrayLike<T>, index: number): T {
+  const position = index < 0 ? items.length + index : index;
   // range check, not `=== undefined`: an element type may include `undefined`
-  if (!(index >= 0 && index < items.length)) throw new RangeError(`Index ${index} out of range`);
-  return items[index] as T;
+  if (!(position >= 0 && position < items.length)) throw new RangeError(`Index ${index} out of range`);
+  // in range, so the read is a T; noUncheckedIndexedAccess cannot see the check above
+  return items[position] as T;
 }
 
 /** `map.get(key)` for a key the caller knows is present; throws instead of returning `undefined`. */
 export function getOrThrow<K, V>(map: { get(key: K): V | undefined; has(key: K): boolean }, key: K): V {
   const value = map.get(key);
   if (value === undefined && !map.has(key)) throw new RangeError("Missing map key");
+  // present, so `undefined` here is a stored value of V, not a miss
   return value as V;
 }
 
@@ -34,6 +37,7 @@ export function isDefined<T>(value: T | null | undefined): value is T {
 }
 
 /** True when no item is a thenable, so the list needs no `await`. */
-export function allSync<T>(items: readonly (T | PromiseLike<T>)[]): items is readonly T[] {
+// not a type guard: for `unknown[]` its false branch would narrow to `never`
+export function allSync(items: readonly unknown[]): boolean {
   return items.every((item) => !isThenable(item));
 }
