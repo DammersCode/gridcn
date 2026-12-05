@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createCommentEngine } from "../comment-engine";
-import { DEFAULT_COMMENTS_LABELS } from "../labels";
+import { DEFAULT_COMMENTS_LABELS, resolveCommentsLabels } from "../labels";
 import { commentMenuItems, createMenuItemsResolver } from "../menu-items";
 import type { CellComment, UseDataGridCommentsOptions } from "../types";
 
@@ -62,5 +62,18 @@ describe("menu items", () => {
     const once = resolve(ctx, [{ id: "copy" }]);
     expect(once.map((i) => i.id)).toEqual(["copy", "sep-comments", "comments"]);
     expect(resolve(ctx, once as { id: string }[])).toBe(once);
+  });
+});
+
+describe("failure labels", () => {
+  it("reads the save failure text from the default, the grid labels, then the hook labels", () => {
+    expect(resolveCommentsLabels(undefined).saveFailed).toBe("The comment could not be saved.");
+    expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }).saveFailed).toBe("Grid text");
+    expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }, { saveFailed: "Hook text" }).saveFailed).toBe("Hook text");
+  });
+
+  it("reads the load failure text from the default and the hook labels", () => {
+    expect(resolveCommentsLabels(undefined).loadFailed).toBe("Could not load comments.");
+    expect(resolveCommentsLabels(undefined, { loadFailed: "Hook text" }).loadFailed).toBe("Hook text");
   });
 });
