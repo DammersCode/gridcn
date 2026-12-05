@@ -1,4 +1,3 @@
-import { BUILTIN_ACTIONS } from "./default-keymap";
 import { isBuiltInAction } from "./default-keymap";
 
 /** Warns in development, once per name, for a keymap action that is neither a built-in action nor a command. */

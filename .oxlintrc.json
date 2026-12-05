@@ -66,9 +66,14 @@
       ],
       "rules": { "gridcn/optional-undefined": "error" }
     },
+    // The core has no non-null assertion and no `any` outside the two erasure aliases in store/types.ts.
+    {
+      "files": ["registry/default/blocks/data-grid/**/*.ts", "registry/default/blocks/data-grid/**/*.tsx"],
+      "rules": { "typescript/no-non-null-assertion": "error", "typescript/no-explicit-any": "error" }
+    },
     {
       "files": ["registry/**/test/**", "registry/**/*.test.*", "registry/**/*.type-test.*", "registry/**/*.test-helper.*", "registry/**/*.bench.*"],
-      "rules": { "gridcn/optional-undefined": "off" }
+      "rules": { "gridcn/optional-undefined": "off", "typescript/no-non-null-assertion": "off", "typescript/no-explicit-any": "warn" }
     },
     // gridcn blocks and examples compose ui primitives with deliberate classNames (borderless
     // cell inputs, menu padding, truncated values) — they ARE the design system's building

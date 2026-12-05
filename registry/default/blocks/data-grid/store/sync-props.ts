@@ -10,7 +10,7 @@ import {
   type FilterNode,
   type Keymap,
 } from "../types";
-import { BUILTIN_ACTIONS, keymapContentEqual, validateKeymap, validateSharedBindings } from "../keyboard";
+import { keymapContentEqual, validateKeymap, validateSharedBindings } from "../keyboard";
 import { warnUnknownKeymapActions } from "../keyboard/validate-action-names";
 import { CompactSelection } from "../selection/compact-selection";
 import { buildColumnGroupModel, columnGroupModelsEqual, type ColumnGroupModel } from "../columns/column-groups";

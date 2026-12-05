@@ -85,7 +85,7 @@ import { resolveEditTarget, writableEditTarget } from "./commit";
 import { apiHandleOf } from "./api";
 import { isThenable, warnAsyncSlots } from "./async-gate";
 import { createRowValidation } from "./row-validation";
-import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, withCheckboxLabels, type ProvidedCellTypes, type SyncMemory } from "./sync-props";
+import { createSyncPhase, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sortSpecKey, withCheckboxLabels, type SyncMemory } from "./sync-props";
 import { createGateTracker, EMPTY_GATES_PENDING, holdInSlot, supersede, type GateRun, type GateSlot } from "./gate-signal";
 import { callIsolated, EMPTY_SAVE_STATUS, reportCallbackError } from "./write-ack";
 import {

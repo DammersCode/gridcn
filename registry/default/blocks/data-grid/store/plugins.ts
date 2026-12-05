@@ -1,7 +1,7 @@
 import type { GridAction, Keymap } from "../types";
 import type { DataGridPlugin, GridCommand } from "../types";
 import type { PluginCellMenuCtx, PluginMenuItem } from "../plugin-menu-types";
-import { BUILTIN_ACTIONS, DEFAULT_KEYMAP } from "../keyboard";
+import { DEFAULT_KEYMAP } from "../keyboard";
 import { bindingSignature } from "../keyboard/match-keymap";
 import { reportCallbackErrorOnce } from "./write-ack";
 import type {
