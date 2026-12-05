@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDataGridLabels, useOptionalDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS, ChoiceChip } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { chipTextsOf, choiceOf, DEFAULT_LABELS, joinLabels, resolveMultiSelectLabels, labelOf, maxChipsOf, readValues, type MultiSelectOptions } from "./multi-select-model";
@@ -21,6 +22,7 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   // false in the server render and in hydration, which must not read the cache of this browser
   const hydrated = useSyncExternalStore(subscribeNothing, onClient, onServer);
   const [fontsReady, setFontsReady] = useState(false);
+  const [cellFocused, setCellFocused] = useState(false);
   const gridLabels = useOptionalDataGridLabels();
   const grid = useOptionalDataGridStoreApi();
   const gridLocale = useSyncExternalStore(grid?.subscribe ?? subscribeNothing, () => grid?.getState().locale, () => grid?.getState().locale);
@@ -65,6 +67,19 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
     if (size !== null && size !== next.size) setSize(next.size);
   });
 
+  // The cell, not the chip, takes keyboard focus, so a focused cell opens the list of hidden chips.
+  useEffect(() => {
+    const cell = boxRef.current?.closest<HTMLElement>('[role="gridcell"]');
+    if (!cell) return undefined;
+    const sync = (event: FocusEvent) => setCellFocused(event.type === "focusin" && event.target === cell);
+    cell.addEventListener("focusin", sync);
+    cell.addEventListener("focusout", sync);
+    return () => {
+      cell.removeEventListener("focusin", sync);
+      cell.removeEventListener("focusout", sync);
+    };
+  }, [hasValues]);
+
   useEffect(() => {
     if (document.fonts?.status !== "loading") return;
     let live = true;
@@ -75,6 +90,11 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
   }, []);
 
   if (values.length === 0) return null;
+  const overflow = (
+    <span aria-hidden data-slot="chip-overflow" title={hiddenLabels || undefined} className={cn("shrink-0 text-muted-foreground", CHOICE_CHIP_OVERFLOW_CLASS, measuring && "invisible")}>
+      {measuring ? widest : moreCount(hidden.length)}
+    </span>
+  );
   return (
     // An inline box follows a text alignment class of the cell.
     <span ref={boxRef} className="block w-full min-w-0">
@@ -83,11 +103,15 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
           const choice = choiceOf(entry, options);
           return <ChoiceChip key={i} label={choice?.label ?? entry} color={choice?.color} className={shown.length > 1 ? "shrink-0" : undefined} />;
         })}
-        {(measuring ? widest !== "" : hidden.length > 0) && (
-          <span aria-hidden data-slot="chip-overflow" title={hiddenLabels || undefined} className={cn("shrink-0 text-muted-foreground", CHOICE_CHIP_OVERFLOW_CLASS, measuring && "invisible")}>
-            {measuring ? widest : moreCount(hidden.length)}
-          </span>
-        )}
+        {(measuring ? widest !== "" : hidden.length > 0) &&
+          (cellFocused && !measuring && hiddenLabels ? (
+            <Tooltip open>
+              <TooltipTrigger render={overflow} />
+              <TooltipContent>{hiddenLabels}</TooltipContent>
+            </Tooltip>
+          ) : (
+            overflow
+          ))}
         {hidden.length > 0 && <span className="sr-only">{hiddenLabels}</span>}
       </span>
     </span>

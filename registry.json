@@ -1747,7 +1747,8 @@
          "registryDependencies": [
             "DammersCode/gridcn/data-grid",
             "input",
-            "popover"
+            "popover",
+            "tooltip"
          ],
          "files": [
             {
