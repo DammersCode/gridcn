@@ -185,7 +185,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     const pending = core.pending.splice(0);
     if (pending.length === 0) return;
     const batch = pending.map(({ start, rows, guard, mark }) => ({ start, rows: overlayPushed(rows, mark, start, live.current.options.getRowId), guard: unionIds(guard, savedSince(mark)) }));
-    const final = pending[pending.length - 1]!.final === true || core.inFlight.size === 0;
+    const final = pending.at(-1)?.final === true || core.inFlight.size === 0;
     const displaced = core.displaced;
     const memory = { orphans: core.orphans, carried: core.carried };
     const length = core.kind === "sequence" ? core.rowsLength : null;
@@ -479,8 +479,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       // Fewer rows than the scroll position: the grid shows the last rows, so those are the rows the hold waits for.
       const visible = window === null ? null : window.end <= end ? window : { start: Math.max(0, end - (window.end - window.start)), end };
       const rest = force || visible === null ? [] : subtractRanges(visible, [...core.loaded, ...core.empty]);
-      if (rest.some((range) => range.end > range.start)) {
-        if (visible !== window) windowRef.current(visible!);
+      if (visible !== null && rest.some((range) => range.end > range.start)) {
+        if (visible !== window) windowRef.current(visible);
         return;
       }
       // Rows that wait for the next frame commit now, so the frame that drops the held rows shows them.
@@ -516,7 +516,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
         setError(failure);
         reportLoadFailure(live.current.gridStores, live.current.options.onError, failure, () => live.current.retry());
       };
-      const request = { spec: live.current.spec, start: range.start, end: range.end, cursor, reason: core.reason, signal: controller.signal } as ServerRowsRequest<TCursor>;
+      // the core keeps cursors untyped; each one is the app's own TCursor from an earlier answer
+      const request: ServerRowsRequest<TCursor> = { spec: live.current.spec, start: range.start, end: range.end, cursor: cursor as TCursor | undefined, reason: core.reason, signal: controller.signal };
       let landed = false;
       // A landed sequential block re-checks the rendered window once its request has settled, so the chain goes on while the window stays near the end.
       const afterSettle = () => {
@@ -584,11 +585,19 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     }
     if (core.kind !== "random" || core.count === null) return;
     while (core.inFlight.size < maxConcurrentFetches && core.owed.length > 0) {
+      const [first] = core.owed;
+      if (first === undefined) break;
       let nearest = 0;
+      let best = distanceToCentre(first, centre);
       core.owed.forEach((block, index) => {
-        if (distanceToCentre(block, centre) < distanceToCentre(core.owed[nearest]!, centre)) nearest = index;
+        const distance = distanceToCentre(block, centre);
+        if (distance < best) {
+          best = distance;
+          nearest = index;
+        }
       });
-      runFetch(core.owed.splice(nearest, 1)[0]!);
+      const [next] = core.owed.splice(nearest, 1);
+      if (next !== undefined) runFetch(next);
     }
     if (core.owed.length > 0) return;
     const free = maxConcurrentFetches - core.inFlight.size;
@@ -848,13 +857,15 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       runFetch({ start: 0, end: size });
       return;
     }
-    const keep = core.lastWindow ? expandRange(core.lastWindow, { overscan: overscanOf(), blockSize: size, total: core.count! }) : { start: 0, end: Math.min(size, core.count!) };
+    const total = core.count;
+    if (total === null) return;
+    const keep = core.lastWindow ? expandRange(core.lastWindow, { overscan: overscanOf(), blockSize: size, total }) : { start: 0, end: Math.min(size, total) };
     abortRequests();
     resetQueues(core);
     core.failed.clear();
     core.empty = [];
     setError(null);
-    for (const outside of subtractRanges({ start: 0, end: core.count! }, [keep])) evictRange(outside);
+    for (const outside of subtractRanges({ start: 0, end: total }, [keep])) evictRange(outside);
     core.owed = chunkRange(keep, size);
     setLoading(core.owed.length > 0);
     pumpRef.current();
@@ -971,15 +982,18 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const plugins = useMountedPlugins(guardPlugins, options.plugins);
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
-      data: (held?.rows ?? rows) as TData[],
+      // unloaded rows are `undefined`; getRowId gives them hole ids
+      data: (held?.rows ?? rows) as readonly TData[],
       getRowId,
       onDataChange,
       ...(onSave ? { onSave } : {}),
       onRenderedRowsChange,
       sortMode: "server",
       filterMode: "server",
+      // the result type keeps a mutable array for compatibility; the grid never writes it
       sortState: spec.sorts as SortSpec[],
       onSortChange,
+      // the result type keeps a mutable array for compatibility; the grid never writes it
       filterState: spec.filters as FilterNode[],
       onFilterChange, onFilterJoinChange, filterJoin: spec.filterJoin ?? "and",
       searchText: spec.searchText,

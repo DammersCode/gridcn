@@ -247,6 +247,7 @@ export function useDataGridServerRows<TData, TCursor = never>(options: (UseDataG
   // oxlint-disable-next-line react-hooks/rules-of-hooks
   const [pagerWatch] = useState(() => new PagerWatch());
   const resolved = options.getRowId ? options : { ...options, getRowId: defaultGetRowId };
+  // the engines call isExpandedByDefault with rows of TData but type it over unknown rows, so the rule's row type is erased here
   return resolved.mode === "scroll" ? useScrollRows(resolved as WithRowId<UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>) : pagerWatch.attach(usePagesRows(resolved as WithRowId<UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>, pagerWatch));
 }
 
@@ -686,8 +687,10 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       ...(onSave ? { onSave } : {}),
       sortMode: "server",
       filterMode: "server",
+      // the result type keeps a mutable array for compatibility; the grid never writes it
       sortState: spec.sorts as SortSpec[],
       onSortChange,
+      // the result type keeps a mutable array for compatibility; the grid never writes it
       filterState: spec.filters as FilterNode[],
       onFilterChange,
       filterJoin: spec.filterJoin ?? "and",
@@ -710,7 +713,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const control = grouped ? groupPages.result : { retry, refresh, reshape };
   if (waiting ? shownGrouped : grouped) {
     const { gridProps: groupedGrid, providerProps: groupedProvider, rootProps: groupedRoot, totalRowCount, status: groupedStatus, loading: groupedLoading, error: groupedError } = groupPages.result;
-    return { gridProps: groupedGrid, providerProps: groupedProvider, rootProps: groupedRoot, spec, totalRowCount, pager: groupPages.pager, status: groupedStatus, loading: groupedLoading, error: groupedError, retry: control.retry, refresh: control.refresh, reshape: control.reshape } as UseDataGridServerRowsResult<TData>;
+    return { gridProps: groupedGrid, providerProps: groupedProvider, rootProps: groupedRoot, spec, totalRowCount, pager: groupPages.pager, status: groupedStatus, loading: groupedLoading, error: groupedError, retry: control.retry, refresh: control.refresh, reshape: control.reshape };
   }
   return { gridProps, providerProps, rootProps, spec, totalRowCount: shown.totalRowCount, pager, status, loading, error, retry: control.retry, refresh: control.refresh, reshape: control.reshape };
 }
