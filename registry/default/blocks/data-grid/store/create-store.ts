@@ -113,7 +113,7 @@ import {
   selectionStatesEqual,
   type ResolveWarnFlag,
 } from "./selection-state";
-import { treeSyncInputs, type AnyColumnDef, type CellPatch, type DataGridInternalActions, type DataGridStoreState, type InternalSyncProps, type SyncInputs, type UpdateCellsOptions } from "./types";
+import { treeSyncInputs, type AnyColumnDef, type DataGridInternalActions, type DataGridStoreState, type InternalSyncProps, type SyncInputs } from "./types";
 import { createStreamQueue } from "./stream-queue";
 import { planColumnOrder } from "./column-order";
 import { plainSeed } from "./function-seed";
@@ -135,6 +135,7 @@ import { groupModeOf, groupingOf, heldSetOf, spreadSet, warnerOf, withGroupLayou
 import { leafViewOf } from "./group-readers";
 import { pageUnitsOf } from "./view-paging";
 import { createViewFollow } from "./view-follow";
+import { lazy, lazyCheckActions, lazyGroupActions, lazySearchActions, lazyWriteActions } from "./lazy-actions";
 import { isRelayoutOnly } from "./relayout-only";
 import { resolveMaxWriteCells } from "./write-cap";
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -660,7 +661,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       normalizeColumnLayout,
       rowHeights,
     });
-    const dataWriteActions = createDataWriteActions(set, get, {
+    // Built on the first call, so a grid that never writes, checks, groups or searches skips building these actions at mount.
+    const writes = lazy(() => createDataWriteActions(set, get, {
       ctx: dataWrite,
       applyRowValidation: rowValidation.apply,
       pruneRowValidationKeys: rowValidation.prune,
@@ -669,20 +671,14 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
       remapEditing,
       endEditSession,
       renameRowKeys: (oldId, newId) => { rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
-    });
-    const { _deleteCellsById, _commitCellEdit, _closeCellEdit, _commitChange, _skipRowAction, _commitActivation, ...otherWriteActions } = dataWriteActions;
-    const publicWriteActions = {
-      ...otherWriteActions,
-      updateCells: (patches: readonly CellPatch[], options: UpdateCellsOptions) => streamQueue.hold(patches, options, otherWriteActions.updateCells(patches, options)),
-      commitCellEdit: (value: unknown, movement?: { dx: number; dy: number }) => _commitCellEdit(value, movement),
-    };
+    }));
+    const lazyWrites = lazyWriteActions(writes, (patches, options, verdict) => streamQueue.hold(patches, options, verdict));
+    const checks = lazy(() => createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }));
+    const groups = lazy(() => createGroupActions({ set, get, dataWrite, followView, memory }));
+    const searches = lazy(() => createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }));
     const internal: DataGridInternalActions = {
       ...rowHeights.internalActions(set, get),
-      _deleteCellsById,
-      _skipRowAction,
-      _commitCellEdit,
-      _closeCellEdit,
-      _commitChange,
+      ...lazyWrites.seams,
       _activateCellAt(coord) {
         const s = get();
         const target = writableEditTarget(s, coord);
@@ -692,7 +688,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
           const fresh = resolveEditTarget(now, at);
           if (!fresh) return;
           const value = getCellValue<unknown, typeof fresh.column>(fresh.row, fresh.column);
-          const committed = _commitActivation(at, activate(value, fresh.column.options));
+          const committed = writes()._commitActivation(at, activate(value, fresh.column.options));
           const onEditEnd = now.onEditEnd;
           if (!onEditEnd) return;
           const ended = { rowId: now.getRowId(fresh.row, fresh.dataRowIndex), columnId: fresh.column.id, viewRowIndex: at.row, viewColumnIndex: at.col };
@@ -979,7 +975,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
     liveAnnouncement: null,
     announceResults: init.announceResults ?? false,
     actions: {
-      ...createGroupActions({ set, get, dataWrite, followView, memory }),
+      ...lazyGroupActions(groups),
       ...rowHeights.actions(set, get, dataWrite),
       setActiveCell(ref) {
         if (ref === null) {
@@ -1070,7 +1066,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
             : rowGestureAt(s, written, index, additive ? CompactSelection.adopt(selection.rows) : CompactSelection.empty(), additive ? next.rows.hasIndex(index) : true),
         });
       },
-      ...createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce: warnStoreOnce, announceChecked, rowGestureAt, restartRowGesture }),
+      ...lazyCheckActions(checks),
       selectColumnAt(index, opts = {}) {
         const s = get();
         const { lastHighlightedCol, selection, enableColumnSelection, enableMultiRange, enableRangeSelection } = s;
@@ -1321,7 +1317,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         }
         emitAfterWrites(dataWrite, ["onFilterJoinChange", () => s.onFilterJoinChange?.(next)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
       },
-      ...createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }),
+      ...lazySearchActions(searches),
       startEditing(ref, initialText) {
         const coord = resolveRefOrWarn(dataWrite, get(), ref);
         if (coord) get().actions.startEditingAt(coord, initialText);
@@ -1345,7 +1341,7 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
         emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
       },
       // The edit commits, the bulk writers, and the row operations.
-      ...publicWriteActions,
+      ...lazyWrites.actions,
       setCellErrors(errors) {
         if (errors.length === 0) return;
         set({ cellErrors: mergeCellErrors(get().cellErrors, errors) });

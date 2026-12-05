@@ -1,0 +1,86 @@
+import type { createCheckActions } from "./check-actions";
+import type { DataWriteActions } from "./data-write";
+import type { createGroupActions } from "./group-actions";
+import type { createSearchActions } from "./search-actions";
+import type { createStreamQueue } from "./stream-queue";
+import type { DataGridActions, DataGridInternalActions } from "./types";
+
+/** `make()` on the first call, the same value after. */
+export function lazy<T>(make: () => T): () => T {
+  let built: { value: T } | undefined;
+  return () => (built ??= { value: make() }).value;
+}
+
+type WriteSeams = Pick<DataGridInternalActions, "_deleteCellsById" | "_skipRowAction" | "_commitCellEdit" | "_closeCellEdit" | "_commitChange">;
+/** The public write actions: the write cluster without its internal seams, plus `commitCellEdit`. */
+type PublicWriteActions = Omit<DataWriteActions, keyof WriteSeams | "_commitActivation"> & Pick<DataGridActions, "commitCellEdit">;
+
+/** The stream queue step that `updateCells` hands its verdict to. */
+type HoldUpdates = ReturnType<typeof createStreamQueue>["hold"];
+
+/** Write actions that build the write cluster on their first call; `updateCells` hands its result to `hold`. */
+export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdates): { actions: PublicWriteActions; seams: WriteSeams } {
+  return {
+    actions: {
+      commitCellValue: (...args) => writes().commitCellValue(...args),
+      commitCellValueAt: (...args) => writes().commitCellValueAt(...args),
+      deleteSelection: (...args) => writes().deleteSelection(...args),
+      applyCellUpdates: (...args) => writes().applyCellUpdates(...args),
+      updateCells: (patches, options) => hold(patches, options, writes().updateCells(patches, options)),
+      updateRows: (...args) => writes().updateRows(...args),
+      editRows: (...args) => writes().editRows(...args),
+      reconcileView: (...args) => writes().reconcileView(...args),
+      insertRow: (...args) => writes().insertRow(...args),
+      insertRows: (...args) => writes().insertRows(...args),
+      deleteRows: (...args) => writes().deleteRows(...args),
+      deleteRowsAt: (...args) => writes().deleteRowsAt(...args),
+      duplicateRows: (...args) => writes().duplicateRows(...args),
+      duplicateRowsAt: (...args) => writes().duplicateRowsAt(...args),
+      reorderRows: (...args) => writes().reorderRows(...args),
+      moveRowsBy: (...args) => writes().moveRowsBy(...args),
+      commitChange: (...args) => writes().commitChange(...args),
+      clearSaveStatus: (...args) => writes().clearSaveStatus(...args),
+      replaceRowId: (...args) => writes().replaceRowId(...args),
+      replaceRowIds: (...args) => writes().replaceRowIds(...args),
+      commitCellEdit: (value, movement) => writes()._commitCellEdit(value, movement),
+    },
+    seams: {
+      _deleteCellsById: (...args) => writes()._deleteCellsById(...args),
+      _skipRowAction: (...args) => writes()._skipRowAction(...args),
+      _commitCellEdit: (...args) => writes()._commitCellEdit(...args),
+      _closeCellEdit: (...args) => writes()._closeCellEdit(...args),
+      _commitChange: (...args) => writes()._commitChange(...args),
+    },
+  };
+}
+
+/** Check actions that build their factory on the first call. */
+export function lazyCheckActions(checks: () => ReturnType<typeof createCheckActions>): ReturnType<typeof createCheckActions> {
+  return {
+    checkRowRangeAt: (...args) => checks().checkRowRangeAt(...args),
+    setRowChecked: (...args) => checks().setRowChecked(...args),
+    setRowCheckedAt: (...args) => checks().setRowCheckedAt(...args),
+    setAllRowsChecked: (...args) => checks().setAllRowsChecked(...args),
+    selectAllMatching: (...args) => checks().selectAllMatching(...args),
+  };
+}
+
+/** Group and pivot actions that build their factory on the first call. */
+export function lazyGroupActions(groups: () => ReturnType<typeof createGroupActions>): ReturnType<typeof createGroupActions> {
+  return {
+    setGroupBy: (...args) => groups().setGroupBy(...args),
+    toggleGroupBy: (...args) => groups().toggleGroupBy(...args),
+    setPivot: (...args) => groups().setPivot(...args),
+    setExpanded: (...args) => groups().setExpanded(...args),
+    toggleGroup: (...args) => groups().toggleGroup(...args),
+    expandAll: (...args) => groups().expandAll(...args),
+    collapseAll: (...args) => groups().collapseAll(...args),
+    expandToDepth: (...args) => groups().expandToDepth(...args),
+    reveal: (...args) => groups().reveal(...args),
+  };
+}
+
+/** The search action that builds its factory on the first call. */
+export function lazySearchActions(searches: () => ReturnType<typeof createSearchActions>): ReturnType<typeof createSearchActions> {
+  return { setSearch: (...args) => searches().setSearch(...args) };
+}
