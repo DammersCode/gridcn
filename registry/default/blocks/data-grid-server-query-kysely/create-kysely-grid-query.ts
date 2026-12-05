@@ -13,7 +13,8 @@ import {
 /** The `where` and `order` fragment type of the Kysely adapter, for `ApplyChange<KyselyFragment, Session>`. */
 export type KyselyFragment = RawBuilder<unknown>;
 type Fragment = KyselyFragment;
-type Rows = Record<string, unknown>[];
+type Row = Record<string, unknown>;
+type Rows = Row[];
 
 /** The options of `createKyselyGridQuery`. */
 export type KyselyGridQueryOptions<TContext = never> = {
@@ -59,8 +60,9 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
       return sql`${value}`;
     },
   };
-  const renderer = createSqlRenderer(algebra, new Map(Object.entries(options.customOperators ?? {})) as ReadonlyMap<string, CustomHandler>);
-  const run = async (query: Fragment): Promise<Rows> => (await query.execute(db)).rows as Rows;
+  const renderer = createSqlRenderer(algebra, new Map(Object.entries<CustomHandler>(options.customOperators ?? {})));
+  // `sql<R>` names the row type of a raw select, as Kysely's own API does
+  const run = async <R extends Row>(query: RawBuilder<R>): Promise<R[]> => (await query.execute(db)).rows;
   const capabilities = sqlCapabilities(dialect);
   const from = sql`from ${sql.id(...table)}`;
   const aliasList = (items: { alias: string; expr: Fragment }[]): Fragment => sql.join(items.map(({ alias, expr }) => sql`${expr} as ${sql.id(alias)}`));
@@ -78,17 +80,17 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
       orderBy: (plan) => renderer.orderBy(plan.orderBy),
       selectRows: (plan, page) => {
         const list = aliasList([
-          ...plan.projection.map((column) => ({ alias: column.id, expr: sql.id(...table, column.field) as Fragment })),
+          ...plan.projection.map((column) => ({ alias: column.id, expr: sql.id(...table, column.field) })),
           ...(plan.keyText ?? []).map(({ column, as }) => ({ alias: as, expr: renderer.keyText(column) })),
         ]);
-        return run(sql`select ${list} ${from} where ${renderer.predicate(plan.where)} order by ${renderer.orderBy(plan.orderBy)} limit ${sql.val(page.limit)} offset ${sql.val(page.offset)}`);
+        return run(sql<Row>`select ${list} ${from} where ${renderer.predicate(plan.where)} order by ${renderer.orderBy(plan.orderBy)} limit ${sql.val(page.limit)} offset ${sql.val(page.offset)}`);
       },
-      countRows: async (plan) => (await run(sql`select count(*) as ${sql.id("n")} ${from} where ${renderer.predicate(plan.where)}`))[0]?.["n"],
+      countRows: async (plan) => (await run(sql<Row>`select count(*) as ${sql.id("n")} ${from} where ${renderer.predicate(plan.where)}`))[0]?.["n"],
       selectValues: (plan, { limit }) => {
         const { key, value } = renderer.valueKey(plan.column, options.timeZone ?? "UTC");
         return run(
-          sql`select ${value} as ${sql.id("value")}, count(*) as ${sql.id("count")} ${from} where ${renderer.valuesFilter(plan, options.timeZone ?? "UTC")} group by ${key} order by count(*) desc, ${value} asc limit ${sql.val(limit)}`,
-        ) as Promise<{ value: unknown; count: unknown }[]>;
+          sql<{ value: unknown; count: unknown }>`select ${value} as ${sql.id("value")}, count(*) as ${sql.id("count")} ${from} where ${renderer.valuesFilter(plan, options.timeZone ?? "UTC")} group by ${key} order by count(*) desc, ${value} asc limit ${sql.val(limit)}`,
+        );
       },
       selectGroups: async (plan, page) => {
         const key = renderer.groupKey(plan.level);
@@ -99,7 +101,7 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
         const toGroup = (row: Rows[number]) => ({ key: row["k"], count: row["n"], childCount: row["c"], aggregates: Object.fromEntries(plan.aggregates.map(({ column }, index) => [column.id, row[`a${index}`]])) });
         if (!plan.pivot) {
           const rows = await run(
-            sql`select ${key} as ${sql.id("k")}, count(*) as ${sql.id("n")}, ${child} as ${sql.id("c")}${sql.join(aggregateList, sql.raw(""))} ${from} where ${where} group by ${key} order by ${key} ${order} nulls last limit ${sql.val(page.limit)} offset ${sql.val(page.offset)}`,
+            sql<Row>`select ${key} as ${sql.id("k")}, count(*) as ${sql.id("n")}, ${child} as ${sql.id("c")}${sql.join(aggregateList, sql.raw(""))} ${from} where ${where} group by ${key} order by ${key} ${order} nulls last limit ${sql.val(page.limit)} offset ${sql.val(page.offset)}`,
           );
           return rows.map(toGroup);
         }
@@ -107,20 +109,20 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
         const cellList = cells.map((cell, index) => sql`, ${cell} as ${sql.id(`p${index}`)}`);
         const pageCte = sql`with ${sql.id(renderer.pivotPage.name)} as (select ${key} as ${sql.id(renderer.pivotPage.key)} ${from} where ${where} group by ${key} order by ${key} ${order} nulls last limit ${sql.val(page.limit)} offset ${sql.val(page.offset)})`;
         const rows = await run(
-          sql`${pageCte} select ${key} as ${sql.id("k")}, count(*) as ${sql.id("n")}, ${child} as ${sql.id("c")}${sql.join([...aggregateList, ...cellList], sql.raw(""))} ${from} where (${where}) and ${renderer.pageBound(plan.level)} group by ${key} order by ${key} ${order} nulls last`,
+          sql<Row>`${pageCte} select ${key} as ${sql.id("k")}, count(*) as ${sql.id("n")}, ${child} as ${sql.id("c")}${sql.join([...aggregateList, ...cellList], sql.raw(""))} ${from} where (${where}) and ${renderer.pageBound(plan.level)} group by ${key} order by ${key} ${order} nulls last`,
         );
         return rows.map((row) => ({ ...toGroup(row), pivotCells: cells.map((_, index) => row[`p${index}`]) }));
       },
       selectPivotKeys: async (plan, { limit }) => {
         const key = renderer.groupKey(plan.level);
         const order = sql.raw(plan.direction === "asc" ? "asc" : "desc");
-        const rows = await run(sql`select ${key} as ${sql.id("k")}, count(*) over () as ${sql.id("t")} ${from} where ${renderer.predicate(plan.where)} group by ${key} order by ${key} ${order} nulls last limit ${sql.val(limit)}`);
+        const rows = await run(sql<Row>`select ${key} as ${sql.id("k")}, count(*) over () as ${sql.id("t")} ${from} where ${renderer.predicate(plan.where)} group by ${key} order by ${key} ${order} nulls last limit ${sql.val(limit)}`);
         return rows.map((row) => ({ key: row["k"], total: row["t"] }));
       },
-      countGroups: async (plan) => (await run(sql`select ${renderer.keyCount(renderer.groupKey(plan.level))} as ${sql.id("n")} ${from} where ${renderer.predicate(plan.where)}`))[0]?.["n"],
+      countGroups: async (plan) => (await run(sql<Row>`select ${renderer.keyCount(renderer.groupKey(plan.level))} as ${sql.id("n")} ${from} where ${renderer.predicate(plan.where)}`))[0]?.["n"],
       aggregate: async (plan) => {
         const list = aliasList(plan.columns.map(({ column, reducer }, index) => ({ alias: `c${index}`, expr: renderer.aggregate(column, reducer) })));
-        const rows = await run(sql`select ${list} ${from} where ${renderer.predicate(plan.where)}`);
+        const rows = await run(sql<Row>`select ${list} ${from} where ${renderer.predicate(plan.where)}`);
         const row = rows[0] ?? {};
         return Object.fromEntries(plan.columns.map(({ column }, index) => [column.id, row[`c${index}`]]));
       },
