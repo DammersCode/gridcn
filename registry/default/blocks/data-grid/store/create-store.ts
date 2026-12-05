@@ -337,7 +337,8 @@ export function createDataGridStore(rawInit: InternalSyncProps): StoreApi<DataGr
   const gates = createGateTracker({
     timeoutMs: (name) => {
       const wanted = store.getState().gateTimeoutMs;
-      return typeof wanted === "object" ? (wanted as Partial<Record<typeof name, number>>)[name] : wanted;
+      if (typeof wanted !== "object") return wanted;
+      return name === "import" ? undefined : wanted[name];
     },
     aborted: (gate, reason) => {
       const onGateAborted = store.getState().onGateAborted;

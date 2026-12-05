@@ -70,6 +70,8 @@ export const SEARCH_TEST: unique symbol = Symbol("searchTest");
 /** A filter spec that tests a row's quick-search text in one column. */
 export type SearchFilterSpec = FilterSpec & { readonly [SEARCH_TEST]: (text: string) => boolean };
 
+const isSearchFilter = (filter: FilterSpec): filter is SearchFilterSpec => SEARCH_TEST in filter;
+
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
 
@@ -80,7 +82,7 @@ const warnedUnwiredOperators = new Set<string>();
  * incremental path build through this so a custom predicate can never desync between them.
  */
 export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row: number) => boolean {
-  const searchTest = (filter as Partial<SearchFilterSpec>)[SEARCH_TEST];
+  const searchTest = isSearchFilter(filter) ? filter[SEARCH_TEST] : undefined;
   if (searchTest) {
     const readSearchText = searchTextReader(accessor);
     return (row: number) => searchTest(readSearchText(row, filter.columnId));

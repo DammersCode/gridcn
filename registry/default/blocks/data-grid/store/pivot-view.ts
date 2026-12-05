@@ -75,7 +75,7 @@ export function pivotVisibleColumns(view: PivotView, columns: readonly AnyColumn
 
 /** Whether `column` is a generated column. */
 export function isPivotColumn(column: AnyColumnDef | undefined): column is PivotColumnDef<unknown> {
-  return column !== undefined && typeof (column as Partial<PivotColumnDef<unknown>>).pivotIndex === "number";
+  return column !== undefined && "pivotIndex" in column && typeof column.pivotIndex === "number";
 }
 
 /**
