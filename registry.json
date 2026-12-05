@@ -5272,6 +5272,11 @@
       "registryDependencies": [],
       "files": [
         {
+           "path": "registry/default/blocks/data-grid-server-query/typed.ts",
+           "type": "registry:component",
+           "target": "components/data-grid-server-query/typed.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid-server-query/column-map.ts",
           "type": "registry:component",
           "target": "components/data-grid-server-query/column-map.ts"
@@ -5400,6 +5405,11 @@
       ],
       "files": [
         {
+           "path": "registry/default/blocks/data-grid-server-query-drizzle/typed.ts",
+           "type": "registry:component",
+           "target": "components/data-grid-server-query-drizzle/typed.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid-server-query-drizzle/columns.ts",
           "type": "registry:component",
           "target": "components/data-grid-server-query-drizzle/columns.ts"
@@ -5458,6 +5468,11 @@
       ],
       "files": [
         {
+           "path": "registry/default/blocks/data-grid-server-query-prisma/typed.ts",
+           "type": "registry:component",
+           "target": "components/data-grid-server-query-prisma/typed.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid-server-query-prisma/columns.ts",
           "type": "registry:component",
           "target": "components/data-grid-server-query-prisma/columns.ts"
@@ -5492,6 +5507,11 @@
         "DammersCode/gridcn/data-grid-server-query"
       ],
       "files": [
+        {
+           "path": "registry/default/blocks/data-grid-server-query-supabase/typed.ts",
+           "type": "registry:component",
+           "target": "components/data-grid-server-query-supabase/typed.ts"
+        },
         {
           "path": "registry/default/blocks/data-grid-server-query-supabase/create-supabase-grid-query.ts",
           "type": "registry:component",
