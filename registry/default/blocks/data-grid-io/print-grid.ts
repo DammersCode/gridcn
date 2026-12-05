@@ -195,11 +195,11 @@ function openPrintDocument(state: DataGridReadState, options: PrintGridOptions, 
   const tbody = doc.createElement("tbody");
   for (const row of rows) {
     const tr = doc.createElement("tr");
-    for (let i = 0; i < row.length; i++) {
+    for (const [i, cell] of row.entries()) {
       const td = doc.createElement("td");
-      const align = state.cellTypes[state.visibleColumns[i]!.type ?? "text"]?.align;
+      const align = state.cellTypes[state.visibleColumns[i]?.type ?? "text"]?.align;
       if (align) td.style.textAlign = align;
-      td.textContent = cutText(row[i]!);
+      td.textContent = cutText(cell);
       tr.append(td);
     }
     tbody.append(tr);

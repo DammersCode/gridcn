@@ -2,6 +2,7 @@ import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
 import { DEFAULT_LIMITS } from "./limits";
 import { INT_RANGE, decimalToFloat, decimalToString, exceedsDigits, holdsInstant, isIntType, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
 import { type Operand, type Predicate, combine, leaf } from "./plan";
+import { isRecord } from "./typed";
 
 /** Returns equalities on mapped columns (`{ tenantId: ctx.tenantId }`) that every query of the factory ANDs in. */
 export type RowScope<TContext> = (context: TContext) => Readonly<Record<string, unknown>>;
@@ -51,7 +52,7 @@ export function rowScopePredicate(columns: ColumnMap, scope: unknown, maxNumberL
     throw new Error("rowScope: returned a promise; return the scope synchronously from the context of the call");
   }
   const prototype: unknown = typeof scope === "object" && scope !== null ? Object.getPrototypeOf(scope) : undefined;
-  if (typeof scope !== "object" || scope === null || Array.isArray(scope) || (prototype !== Object.prototype && prototype !== null)) {
+  if (!isRecord(scope) || Array.isArray(scope) || (prototype !== Object.prototype && prototype !== null)) {
     throw new Error("rowScope: must return a plain object");
   }
   const keys = Object.keys(scope);
@@ -59,7 +60,7 @@ export function rowScopePredicate(columns: ColumnMap, scope: unknown, maxNumberL
   const items = keys.map((key) => {
     const column = mapOf(columns).byId.get(key);
     if (!column) throw new Error(`rowScope: "${key}" is not in the column map`);
-    return leaf(column, { k: "exact", value: scopeOperand(column, (scope as Record<string, unknown>)[key], maxNumberLength) });
+    return leaf(column, { k: "exact", value: scopeOperand(column, scope[key], maxNumberLength) });
   });
   return combine("and", items);
 }

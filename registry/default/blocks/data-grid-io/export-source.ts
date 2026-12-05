@@ -1,7 +1,6 @@
 import { getCellValue, type AnyColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { warnDevOnce, callIsolated, computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { warnDevOnce, callIsolated, computeVisibleColumns, serverSpecOf, displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
-import { displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -172,6 +171,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
       if (present.length > room) truncated = true;
       else if (skippedRows > maxSkippedRows) throw new RangeError("[data-grid-io] an export source returned too many empty rows");
       const pending: PendingCell[] = [];
+      // source rows are the caller's TData; TCell is string unless the caller set typed
       const rows = present.slice(0, room).map((row) => mapExportRow(state, columns, row as TData, options.text ?? "export", formatCell, typed, inner.signal, pending) as TCell[]);
       if (pending.length > 0) await settlePending(pending, typed, inner.signal);
       rowCount += rows.length;
@@ -326,8 +326,7 @@ export function mapExportRow<TData>(
   pending?: PendingCell[],
 ): ExportCell[] {
   const cells = new Array<ExportCell>(columns.length);
-  for (let index = 0; index < columns.length; index++) {
-    const column = columns[index]!;
+  for (const [index, column] of columns.entries()) {
     const cellType = state.cellTypes[column.type ?? "text"];
     const value = getCellValue<unknown, AnyColumnDef>(row, column);
     const cellText = cellType ? (text === "display" ? displayText(cellType, value, column.options) : cellType.toText(value, column.options)) : "";

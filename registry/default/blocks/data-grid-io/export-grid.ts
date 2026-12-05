@@ -241,7 +241,17 @@ export function buildExportRows(state: DataGridReadState, scope: ExportScope, op
   const { text = "export" } = options;
   const plan = exportRowPlan(state, scope);
   const maxRows = options.maxRows === undefined ? undefined : normalizeLimit(options.maxRows, Number.POSITIVE_INFINITY);
-  return buildPlanRows(state, maxRows === undefined ? plan : { ...plan, rows: plan.rows.slice(0, maxRows) }, text, state.visibleColumns, undefined, false) as string[][];
+  return textRows(buildPlanRows(state, maxRows === undefined ? plan : { ...plan, rows: plan.rows.slice(0, maxRows) }, text, state.visibleColumns, undefined, false));
+}
+
+/** Rows built with `typed` off, whose cells are all text; a non-string comes from a cell type `toText` that breaks its contract. */
+function textRows(rows: ExportCell[][]): string[][] {
+  if (!isTextRows(rows)) throw new TypeError("[data-grid-io] a cell type toText returned a value that is not a string, so the text export stops. Return a string from toText.");
+  return rows;
+}
+
+function isTextRows(rows: ExportCell[][]): rows is string[][] {
+  return rows.every((row) => row.every((cell) => typeof cell === "string"));
 }
 
 function buildRowsAt<TData>(
@@ -252,6 +262,7 @@ function buildRowsAt<TData>(
   formatCell?: FormatExportCellSync<TData>,
   typed = false,
 ): ExportCell[][] {
+  // the store erases TData; formatCell reads the grid's own rows
   return dataIndices.map((dataRowIndex) => mapExportRow(state, columns, state.data[dataRowIndex] as TData, text, formatCell, typed));
 }
 
@@ -271,6 +282,7 @@ async function buildRowsAtAsync<TData>(
     const pending: PendingCell[] = [];
     const slice: ExportCell[][] = [];
     for (const ref of plan.rows.slice(from, from + SLICE_ROWS)) {
+      // the store erases TData; formatCell reads the grid's own rows
       slice.push(plan.pivot ? pivotExportRow(state, columns, ref, "export", typed) : mapExportRow(state, columns, state.data[ref] as TData, "export", formatCell, typed, signal, pending));
     }
     if (pending.length > 0) await settlePending(pending, typed, signal);
@@ -303,7 +315,7 @@ function buildCappedExportRowsAsync<TData>(state: DataGridReadState, scope: Expo
 
 /** Header row text for each exported column: the visible columns, or the columns named by `columnIds`. */
 export function buildExportHeaders(state: DataGridReadState, columnIds?: readonly string[], overrides?: Readonly<Record<string, string>>): string[] {
-  return resolveExportColumns(state, columnIds).map((column) => (overrides && Object.hasOwn(overrides, column.id) ? overrides[column.id]! : exportHeaderText(state, column)));
+  return resolveExportColumns(state, columnIds).map((column) => (overrides && Object.hasOwn(overrides, column.id) ? overrides[column.id] : undefined) ?? exportHeaderText(state, column));
 }
 
 /** A generated column under a key's header group reads `key / value`, so the flat header row keeps the key. */
@@ -352,7 +364,7 @@ function xlsxBlob(bytes: Uint8Array): Blob {
 }
 
 /** Receives the rows of one sheet slice by slice and turns them into the file. */
-type XlsxSink = { add(rows: readonly (readonly ExportCell[])[]): void; finish(): Promise<Blob> };
+type XlsxSink = { add(rows: readonly ExportCell[][]): void; finish(): Promise<Blob> };
 
 async function createXlsxSink(name: string, mode: XlsxWriterMode | undefined): Promise<XlsxSink> {
   if (mode === "stream") {
@@ -361,19 +373,19 @@ async function createXlsxSink(name: string, mode: XlsxWriterMode | undefined): P
     const writer = new XlsxStreamWriter({ name, maxRowsPerSheet: Number.POSITIVE_INFINITY, repeatHeaders: false });
     return {
       add: (rows) => {
-        for (const row of rows) writer.addRow(row as ExportCell[]);
+        for (const row of rows) writer.addRow(row);
       },
       finish: async () => xlsxBlob(await writer.finish()),
     };
   }
-  const table: (readonly ExportCell[])[] = [];
+  const table: ExportCell[][] = [];
   return {
     add: (rows) => {
       for (const row of rows) table.push(row);
     },
     finish: async () => {
       const { writeXlsx } = await import("./xlsx-writer");
-      return xlsxBlob(await writeXlsx({ sheets: [{ name, rows: table as ExportCell[][] }] }));
+      return xlsxBlob(await writeXlsx({ sheets: [{ name, rows: table }] }));
     },
   };
 }
@@ -406,7 +418,7 @@ function xlsxMaxRows(maxRows: number | undefined, includeHeaders: boolean): numb
  * through each column's cell type `toText` like `exportGrid`, then `formatCell`.
  */
 export function buildCsv<TData = unknown>(state: DataGridReadState, options: BuildCsvOptions<TData> = {}): Blob {
-  const rows = buildCappedExportRows(state, options.scope ?? "view", options.maxRows, options, false) as string[][];
+  const rows = textRows(buildCappedExportRows(state, options.scope ?? "view", options.maxRows, options, false));
   return csvBlob(state, rows, options);
 }
 
@@ -417,7 +429,7 @@ function csvBlob(state: DataGridReadState, rows: string[][], options: Pick<Build
 }
 
 async function buildCsvAsync<TData>(state: DataGridReadState, options: ExportGridOptions<TData>, signal: AbortSignal): Promise<Blob> {
-  const rows = (await buildCappedExportRowsAsync(state, options.scope ?? "view", options.maxRows, options, false, signal)) as string[][];
+  const rows = textRows(await buildCappedExportRowsAsync(state, options.scope ?? "view", options.maxRows, options, false, signal));
   return csvBlob(state, rows, options);
 }
 

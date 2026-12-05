@@ -16,6 +16,7 @@ import {
   type DataGridStatusBarLabels,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { forEachDataIndex, fullViewOf, matchingRowTotal, mergeLabelLayers, useDataGridSelector, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_STATUS_CELLS } from "./compute-selection-stats";
 import { useDataGridSelectionStats } from "./use-data-grid-selection-stats";
 
@@ -87,9 +88,9 @@ export function DataGridStatusBar({
     const toDisplayText = cellType?.toDisplayText;
     // A select display text is a choice label, never a number format.
     if (!column || !toDisplayText || toDisplayText === selectCellType.toDisplayText) return null;
-    const options = column.options as { format?: unknown; decimals?: unknown } | undefined;
-    if (toDisplayText === numberCellType.toDisplayText && !options?.format) {
-      const decimals = options?.decimals;
+    const options = isRecord(column.options) ? column.options : undefined;
+    if (toDisplayText === numberCellType.toDisplayText && !options?.["format"]) {
+      const decimals = options?.["decimals"];
       if (decimals === undefined) return null;
       if (typeof decimals === "number" && Number.isInteger(decimals) && decimals >= 0 && decimals <= 20) {
         const rounded = new Intl.NumberFormat(locale, { maximumFractionDigits: decimals });

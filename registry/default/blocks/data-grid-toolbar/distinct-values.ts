@@ -91,11 +91,14 @@ function collectDistinctValues(state: DistinctValuesInput, columnId: string, exc
   return { values: values.map(({ key, text, label, count }) => ({ key, text, label, count })), capped, hasHoles };
 }
 
+// Array.isArray narrows to any[]; this keeps the element type of the declared array
+const isList: (value: unknown) => value is readonly unknown[] = Array.isArray;
+
 /** A throw or a non-array result reads as no entries, so the row counts as one blank. */
 function safeEntriesAt(entriesAt: (row: number) => readonly FilterValue[], row: number): readonly FilterValue[] {
   try {
     const entries = entriesAt(row);
-    return Array.isArray(entries) ? (entries as readonly FilterValue[]) : [];
+    return isList(entries) ? entries : [];
   } catch {
     return [];
   }

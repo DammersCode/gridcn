@@ -78,13 +78,13 @@ export function readImportCheckAnswer(answer: unknown, rowCount: number, columnI
     const rejected = answer["rejected"];
     if (rejected !== undefined && !Array.isArray(rejected)) return FAILED;
     const refusals: ImportCheckRefusal[] = [];
-    const read = Math.min(rejected?.length ?? 0, MAX_CHECK_REFUSALS);
-    for (let i = 0; i < read; i++) {
-      const refusal = readRefusal(rejected![i], rowCount, columnIds);
+    const entries: readonly unknown[] = rejected ?? [];
+    for (const entry of entries.slice(0, MAX_CHECK_REFUSALS)) {
+      const refusal = readRefusal(entry, rowCount, columnIds);
       if (!refusal) return FAILED;
       refusals.push(refusal);
     }
-    return { status: "checked", refusals, more: Math.max((rejected?.length ?? 0) - read, 0), ...(summary && { summary }) };
+    return { status: "checked", refusals, more: Math.max(entries.length - MAX_CHECK_REFUSALS, 0), ...(summary && { summary }) };
   } catch {
     return FAILED;
   }

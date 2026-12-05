@@ -49,7 +49,7 @@ export function useDataGridUrlPagination(options: UseDataGridUrlPaginationOption
   const { prefix, pageSizeOptions } = options;
   useWarnSharedPrefix("useDataGridUrlPagination", prefix);
   const resolvedPageSizeOptions: readonly number[] = pageSizeOptions ?? DEFAULT_PAGE_SIZES;
-  const defaultPageSize = options.defaultPageSize ?? resolvedPageSizeOptions[0]!;
+  const defaultPageSize = options.defaultPageSize ?? resolvedPageSizeOptions[0] ?? DEFAULT_PAGE_SIZES[0];
 
   const [pageParam, setPageParam] = useQueryState(prefixedKey(prefix, "page"), {
     defaultValue: "",

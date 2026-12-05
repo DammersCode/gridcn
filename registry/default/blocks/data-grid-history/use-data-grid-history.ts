@@ -65,6 +65,7 @@ function findMissingRows<TData>(
   for (let i = 0; i < data.length; i++) {
     const row = data[i];
     if (!(i in data) || row === undefined) hasHoles = true;
+    // getRowId is row-generic; the row comes from the same data
     else if (needed.size > 0) needed.delete(getRowId(row as never, i));
   }
   return { missing: [...needed], hasHoles };

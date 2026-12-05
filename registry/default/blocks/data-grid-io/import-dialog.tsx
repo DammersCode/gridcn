@@ -81,7 +81,7 @@ const appendBlockOf = (state: { readOnly: boolean; totalRowCount?: number | null
 /** The label key that explains why import is unavailable: a read-only grid takes no import, and the default append needs a client grid, so a grid without `onImport` that holds a server result gets one. */
 export function useImportBlock(onImport: unknown, open = true): AppendBlock | null {
   const block = useDataGridSelector<unknown, AppendBlock | null>(appendBlockOf);
-  const data = useDataGridSelector<unknown, readonly unknown[]>((s) => s.data as readonly unknown[]);
+  const data = useDataGridSelector<unknown, readonly unknown[]>((s) => s.data);
   const sparse = useMemo(() => open && !onImport && hasUnloadedRows(data), [open, onImport, data]);
   return onImport && block !== "importReadOnly" ? null : (block ?? (sparse ? "importNeedsOnImport" : null));
 }
@@ -314,6 +314,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
     setBuildError(null);
+    // the store erases TData; the clipboard hook reads this grid's rows
     const clipboardParse = state.processCellFromClipboard as ((text: string, ctx: { row: TData; column: unknown; fromText: (text: string) => unknown; signal: AbortSignal }) => unknown) | undefined;
     const cellParser: ProcessCellFromText<TData> | undefined =
       processCellFromText ?? (clipboardParse ? (text, ctx) => clipboardParse(text, { row: ctx.row, column: ctx.column, fromText: ctx.fromText, signal: ctx.signal }) : undefined);
@@ -339,7 +340,8 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       processImportRows,
       processCellFromText: cellParser,
       checkImport,
-      existingRows: onImport ? undefined : (state.data as TData[]),
+      existingRows: onImport ? undefined : state.data,
+      // the store erases TData; validateRow reads this grid's rows
       validateRow: onImport ? (state.validateRow as BuildImportedRowsOptions<TData>["validateRow"]) : undefined,
       getRowId: (row, index) => state.getRowId(row, state.data.length + index),
     });
@@ -449,7 +451,10 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                 {preview.delimiter !== undefined && (
                   <label className="flex items-center gap-2 text-sm text-foreground">
                     {labels.io.delimiter}
-                    <Select items={delimiterItems} value={preview.delimiter} onValueChange={(value) => void setDelimiter(value as CsvDelimiter)}>
+                    <Select items={delimiterItems} value={preview.delimiter} onValueChange={(value) => {
+                      const item = delimiterItems.find((option) => option.value === value);
+                      if (item) void setDelimiter(item.value);
+                    }}>
                       <SelectTrigger className="w-36" size="sm" aria-label={labels.io.delimiter}>
                         <SelectValue />
                       </SelectTrigger>
@@ -466,7 +471,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
                 {preview.sheetNames !== undefined && preview.sheetNames.length > 1 && (
                   <label className="flex items-center gap-2 text-sm text-foreground">
                     {labels.io.sheet}
-                    <Select value={preview.sheetName ?? preview.sheetNames[0]} onValueChange={(value) => void setSheetName(value as string)}>
+                    <Select value={preview.sheetName ?? preview.sheetNames[0]} onValueChange={(value) => {
+                      if (typeof value === "string") void setSheetName(value);
+                    }}>
                       <SelectTrigger className="w-40" size="sm" aria-label={labels.io.sheet}>
                         <SelectValue />
                       </SelectTrigger>

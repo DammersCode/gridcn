@@ -21,7 +21,8 @@ export function useWarnSharedPrefix(hook: "useDataGridUrlState" | "useDataGridUr
       console.warn(`[data-grid-url-state] two ${hook} instances use ${prefix ? `the prefix "${prefix}"` : "no prefix"}; give each grid its own prefix`);
     }
     return () => {
-      const left = (mountedByScope.get(scope) as number) - 1;
+      // Number(): the mount above set this count, so no fallback branch is needed
+      const left = Number(mountedByScope.get(scope)) - 1;
       if (left > 0) mountedByScope.set(scope, left);
       else mountedByScope.delete(scope);
     };

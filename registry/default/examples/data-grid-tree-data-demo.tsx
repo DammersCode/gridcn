@@ -16,13 +16,20 @@ import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type FileRow = { id: string; parent: string | null; name: string; kind: "Folder" | "File"; size: number | null; owner: string };
 
+/** `items[index]`, or a RangeError when it is missing, which would be a bug in this fixed data. */
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new RangeError(`No item at index ${index}`);
+  return item;
+}
+
 const OWNERS = ["Ada", "Grace", "Linus", "Margaret", "Ken"];
 const EXTENSIONS = ["ts", "tsx", "md", "json", "css", "png", "svg", "txt", "yml"];
 
 /** 10 top folders with 10 folders each, 10 more in each of those, and 9 files in every innermost folder: 10,110 rows. */
 function generateFiles(): FileRow[] {
   const rows: FileRow[] = [];
-  const folder = (id: string, parent: string | null, name: string) => rows.push({ id, parent, name, kind: "Folder", size: null, owner: OWNERS[rows.length % OWNERS.length]! });
+  const folder = (id: string, parent: string | null, name: string) => rows.push({ id, parent, name, kind: "Folder", size: null, owner: at(OWNERS, rows.length % OWNERS.length) });
   for (let a = 0; a < 10; a++) {
     const top = `f${a}`;
     folder(top, null, `project-${a + 1}`);
@@ -33,7 +40,7 @@ function generateFiles(): FileRow[] {
         const leaf = `${mid}.${c}`;
         folder(leaf, mid, `part-${c + 1}`);
         for (let d = 0; d < EXTENSIONS.length; d++) {
-          rows.push({ id: `${leaf}.${d}`, parent: leaf, name: `file-${a}${b}${c}${d}.${EXTENSIONS[d]}`, kind: "File", size: ((a * 7919 + b * 104729 + c * 1299709 + d * 15485863) % 90_000) + 120, owner: OWNERS[(a + b + c + d) % OWNERS.length]! });
+          rows.push({ id: `${leaf}.${d}`, parent: leaf, name: `file-${a}${b}${c}${d}.${EXTENSIONS[d]}`, kind: "File", size: ((a * 7919 + b * 104729 + c * 1299709 + d * 15485863) % 90_000) + 120, owner: at(OWNERS, (a + b + c + d) % OWNERS.length) });
         }
       }
     }

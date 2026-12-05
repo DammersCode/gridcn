@@ -18,7 +18,7 @@ const CURSOR_TEXT = /^[A-Za-z0-9_-]+$/;
 // The longest text `INSTANT_KEY` accepts.
 const INSTANT_KEY_LENGTH = 32;
 const INSTANT_KEY = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[-+](\d{2}):?(\d{2}))?$/;
-const NUMBER_TEXT_LENGTH = new Map<string, number>([["int2", 6], ["int4", 11], ["int8", 20], ["float", 24]]);
+const NUMBER_TEXT_LENGTH = new Map<string | undefined, number>([["int2", 6], ["int4", 11], ["int8", 20], ["float", 24]]);
 // BigInt literals need ES2020 targets, and some consumer apps compile lower.
 const FNV_OFFSET = BigInt("0xcbf29ce484222325");
 const FNV_PRIME = BigInt("0x100000001b3");
@@ -30,11 +30,11 @@ const isEpoch = (column: PlanColumn): boolean => column.storage === "epoch-ms" |
 
 /** The most JSON bytes one key of the column takes, or `null` for text with no `maxLength`. */
 function keyBytes(column: PlanColumn, limits: ResolvedLimits): number | null {
-  if (column.kind === "number") return 2 + Math.min(NUMBER_TEXT_LENGTH.get(column.numeric!) ?? Infinity, limits.maxNumberLength);
+  if (column.kind === "number") return 2 + Math.min(NUMBER_TEXT_LENGTH.get(column.numeric) ?? Infinity, limits.maxNumberLength);
   if (column.kind === "checkbox") return 7;
   if (column.kind === "date") return 2 + (column.time ? INSTANT_KEY_LENGTH : 10);
   if (column.native === "uuid") return 38;
-  const longest = column.native === "enum" ? column.choices!.reduce((most, choice) => Math.max(most, choice.length), 0) : column.maxLength;
+  const longest = column.native === "enum" ? (column.choices ?? []).reduce((most, choice) => Math.max(most, choice.length), 0) : column.maxLength;
   // JSON escapes a control character or a lone surrogate as `\uXXXX`: six bytes for one UTF-16 unit.
   return longest === undefined ? null : 2 + 6 * longest;
 }
@@ -60,9 +60,9 @@ export function assertCursorColumns(columns: ColumnMap, limits: ResolvedLimits):
     if (column && keyBytes(column, limits) === null) {
       throw new Error(`cursor paging: the sortable text column "${column.id}" has no \`maxLength\`, so its cursor has no bound: set \`maxLength\`, or set \`sortable: false\``);
     }
-    const bytes = cursorBytes(column ? [column, ...tieBreaker] : tieBreaker, limits)!;
-    if (bytes > limits.maxCursorBytes) {
-      throw new Error(`cursor paging: a cursor of a sort on "${(column ?? tieBreaker[0]!).id}" can reach ${bytes} bytes, over \`maxCursorBytes\` ${limits.maxCursorBytes}: lower \`maxLength\`, or raise \`maxCursorBytes\``);
+    const bytes = cursorBytes(column ? [column, ...tieBreaker] : tieBreaker, limits);
+    if (bytes !== null && bytes > limits.maxCursorBytes) {
+      throw new Error(`cursor paging: a cursor of a sort on "${(column ?? tieBreaker[0]).id}" can reach ${bytes} bytes, over \`maxCursorBytes\` ${limits.maxCursorBytes}: lower \`maxLength\`, or raise \`maxCursorBytes\``);
     }
   }
 }
@@ -99,7 +99,8 @@ export function planHash(plan: Pick<RowsPlan, "where" | "orderBy">): string {
 /** Whether PostgreSQL's `timestamptz` input takes the text: no year 0, an offset within ±15:59. */
 function instantKey(text: string): boolean {
   const match = INSTANT_KEY.exec(text);
-  if (match === null || match[1]!.startsWith("0000") || parseDate(match[1]!) === null) return false;
+  const day = match?.[1];
+  if (match === null || day === undefined || day.startsWith("0000") || parseDate(day) === null) return false;
   const offsetFits = match[5] === undefined || (Number(match[5]) <= 15 && Number(match[6]) <= 59);
   return offsetFits && Number(match[2]) <= 23 && Number(match[3]) <= 59 && Number(match[4]) <= 59;
 }
@@ -116,7 +117,7 @@ function keyFromText(column: PlanColumn, text: string, limits: ResolvedLimits): 
   // A decimal compares as sent: a SQLite TEXT column holds `1.50` and `1.5` as two texts.
   if (column.numeric === "decimal") return { kind: "number", v: text };
   // PostgreSQL throws on a label its enum lacks.
-  if (column.native === "enum") return column.choices!.includes(text) ? operand : null;
+  if (column.native === "enum") return column.choices?.includes(text) ? operand : null;
   return operand;
 }
 

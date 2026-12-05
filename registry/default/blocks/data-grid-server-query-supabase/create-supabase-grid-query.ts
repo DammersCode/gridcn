@@ -8,7 +8,7 @@ import {
   type RowCountMode,
   type RowScope,
 } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type PlanColumn, createGridQuery, likePattern, mapOf, resolveLimits, toSafeText } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { type PlanColumn, createGridQuery, likePattern, mapOf, resolveLimits, toSafeText, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import { type Filter, isTextual, renderFilter, treeText } from "./render-postgrest";
 
 type Method = (...args: never[]) => unknown;
@@ -71,9 +71,12 @@ type Builder = PromiseLike<Result> & {
   range(from: number, to: number): Builder;
   abortSignal(signal: AbortSignal): Builder;
 };
-type Client = {
+type Sendable = PromiseLike<Result> & { abortSignal(signal: AbortSignal): PromiseLike<Result> };
+
+/** The calls the adapter makes on a Supabase or postgrest-js client. */
+export type SupabaseClientCalls = {
   from(relation: string): { select(columns: string, options?: { count?: "exact" | undefined; head?: boolean | undefined }): Builder };
-  rpc(fn: string, args: { plan: GridFunctionPlan }): PromiseLike<Result> & { abortSignal(signal: AbortSignal): PromiseLike<Result> };
+  rpc(fn: string, args: { plan: GridFunctionPlan }): Sendable;
 };
 type Row = Record<string, unknown>;
 
@@ -82,18 +85,20 @@ const DEFAULT_MAX_URL_LENGTH = 8000;
 const RPC_FIX = "set `rpc` to the table's grid function";
 const DEFAULT_MAX_ROWS = 1000;
 
-const get = (row: unknown, key: string): unknown => (typeof row === "object" && row !== null && Object.hasOwn(row, key) ? (row as Row)[key] : null);
+const get = (row: unknown, key: string): unknown => (isRecord(row) && Object.hasOwn(row, key) ? row[key] : null);
 const rowsOf = (data: unknown): unknown[] => (Array.isArray(data) ? data : []);
+// not `rowsOf`: a missing list must reach the core's pivot cell count check
+const cellsOf = (cells: unknown): unknown[] | undefined => (Array.isArray(cells) ? cells : undefined);
 /** JSON numbers lose int8 and decimal digits, so those columns travel as text. */
 const asText = (column: PlanColumn): boolean => column.kind === "number" && (column.numeric === "int8" || column.numeric === "decimal");
 const blankText = (column: PlanColumn): boolean => isTextual(column) && !column.keepBlankText;
 /** The request URL's length; postgrest-js keeps the URL in its builder's `url`, which its types mark protected. */
 function urlLength(builder: Builder): number {
-  const url = (builder as { url?: unknown }).url;
-  if (typeof url !== "object" || url === null || typeof (url as { href?: unknown }).href !== "string") {
+  const url = "url" in builder ? builder.url : undefined;
+  if (typeof url !== "object" || url === null || !("href" in url) || typeof url.href !== "string") {
     throw new Error("createSupabaseGridQuery: the client's query builder has no `url`, so the URL length cannot be checked");
   }
-  return (url as { href: string }).href.length;
+  return url.href.length;
 }
 
 async function read(request: PromiseLike<Result>): Promise<Result> {
@@ -139,7 +144,8 @@ export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
 export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string> {
   const { table, columns, rpc } = options;
-  const client = options.client as unknown as Client;
+  // SupabaseClientLike stays wide so test doubles assign; postgrest-js clients have this shape
+  const client = options.client as SupabaseClientCalls;
   const maxUrlLength = options.maxUrlLength ?? DEFAULT_MAX_URL_LENGTH;
   const timeZone = options.timeZone ?? "UTC";
   if (!Number.isSafeInteger(maxUrlLength) || maxUrlLength <= 0) throw new Error("createSupabaseGridQuery: `maxUrlLength` must be a positive integer");
@@ -160,10 +166,9 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
   const limits = defaultsToRestCap ? { ...options.limits, maxPageSize: Math.min(resolveLimits(options.limits).maxPageSize, maxRows - 1) } : options.limits;
   const maxPageSize = resolveLimits(limits).maxPageSize;
   if (rpc === undefined && maxPageSize + 1 > maxRows) throw new Error(`createSupabaseGridQuery: a page of \`limits.maxPageSize\` (${maxPageSize}) rows plus the look-ahead row exceeds \`maxRows\` (${maxRows}), PostgREST's max-rows, which drops rows without an error. Set \`rpc\` to the table's grid function, or set \`limits.maxPageSize\` to ${maxRows - 1} or less.`);
-  const anchor = mapOf(columns).tieBreaker[0]!.field;
+  const anchor = mapOf(columns).tieBreaker[0].field;
 
-  const withSignal = <B extends { abortSignal(signal: AbortSignal): unknown }>(builder: B, signal: AbortSignal | undefined): PromiseLike<Result> =>
-    (signal ? builder.abortSignal(signal) : builder) as PromiseLike<Result>;
+  const withSignal = (builder: Sendable, signal: AbortSignal | undefined): PromiseLike<Result> => (signal ? builder.abortSignal(signal) : builder);
   const callFunction = async (plan: GridFunctionPlan, signal: AbortSignal | undefined, path: readonly (string | number)[]): Promise<unknown> => {
     if (rpc === undefined) throw new QueryError("unsupported", path, RPC_FIX);
     return (await read(withSignal(client.rpc(rpc, { plan }), signal))).data;
@@ -256,7 +261,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
           count: get(group, "count"),
           childCount: get(group, "childCount"),
           aggregates: byIndex(plan.aggregates, get(group, "aggregates")),
-          ...(plan.pivot ? { pivotCells: get(group, "cells") as unknown[] } : {}),
+          ...(plan.pivot ? { pivotCells: cellsOf(get(group, "cells")) } : {}),
         }));
       },
       selectPivotKeys: async (plan, { limit, signal }) => {

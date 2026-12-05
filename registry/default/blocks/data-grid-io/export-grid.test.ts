@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CompactSelection, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { buildExportHeaders, buildExportRows, buildXlsx, downloadBlob, exportGrid, quoteCsvField, rowsToCsv, type ExportGridOptions } from "./export-grid";
+import { buildCsv, buildExportHeaders, buildExportRows, buildXlsx, downloadBlob, exportGrid, quoteCsvField, rowsToCsv, type ExportGridOptions } from "./export-grid";
 import { parseImportFile } from "./parse-import-file";
 import { listZip, XLSX_TYPE } from "./xlsx-fixtures.test-helper";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -115,6 +115,16 @@ describe("buildExportRows with a throwing cell type", () => {
     const throwing = { ...textCellType, toText: () => { throw new Error("hostile"); } };
     const state = makeState({ cellTypes: { text: throwing as never } });
     expect(() => buildExportRows(state, "view")).toThrow("hostile");
+  });
+});
+
+describe("a cell type toText that returns a number", () => {
+  const message = "[data-grid-io] a cell type toText returned a value that is not a string, so the text export stops. Return a string from toText.";
+  const numeric = { ...textCellType, toText: () => 42 };
+  it("throws from buildExportRows and buildCsv", () => {
+    const state = makeState({ cellTypes: { text: numeric as never } });
+    expect(() => buildExportRows(state, "view")).toThrow(message);
+    expect(() => buildCsv(state)).toThrow(message);
   });
 });
 

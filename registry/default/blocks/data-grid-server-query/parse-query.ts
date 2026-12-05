@@ -52,12 +52,14 @@ export const MAX_FILTER_DEPTH = 2;
 
 type Budget = { nodes: number; leaves: number; listValues: number; bytes: number };
 type Ctx = { map: ReturnType<typeof mapOf>; limits: ResolvedLimits; timeZone: string; budget: Budget; paging: Paging; capabilities?: AdapterCapabilities | undefined };
+/** The part of the context a group key test reads, so a pivot key test needs no column map. */
+type KeyCtx = Pick<Ctx, "limits" | "budget" | "capabilities">;
 type Path = readonly (string | number)[];
 type Raw = Record<string, unknown>;
 
 const encoder = new TextEncoder();
 
-function charge(ctx: Ctx, text: string, path: Path, max = ctx.limits.maxValueLength): void {
+function charge(ctx: KeyCtx, text: string, path: Path, max = ctx.limits.maxValueLength): void {
   if (text.length > max) throw new QueryError("invalid-value", path);
   ctx.budget.bytes += encoder.encode(text).length;
   if (ctx.budget.bytes > ctx.limits.maxTreeStringBytes) throw new QueryError("limit-exceeded", path);
@@ -89,6 +91,7 @@ export function parseQuery<R extends QueryRequestKind>(input: unknown, options: 
   if (options.request === "rows" || options.request === "page") plan = parseRows(input, ctx, options.rowCount ?? "firstBlock", options.request === "page");
   else if (options.request === "values") plan = parseValues(input, ctx);
   else plan = parseAggregates(input, ctx);
+  // each branch builds the plan of its request kind; TS cannot narrow R from `options.request`
   return plan as PlanOf<R>;
 }
 
@@ -130,7 +133,7 @@ function parsePivot(spec: Raw, groupingOf: () => GroupRequest | null, ctx: Ctx):
  * outside `choices`, or a number the limits or the column type cannot hold.
  */
 export function pivotKeyTest(column: PlanColumn, key: unknown, limits: ResolvedLimits): Predicate | null {
-  const ctx = { limits, budget: { nodes: 0, leaves: 0, listValues: 0, bytes: 0 } } as Ctx;
+  const ctx: KeyCtx = { limits, budget: { nodes: 0, leaves: 0, listValues: 0, bytes: 0 } };
   try {
     const test = groupEquality(column, key, ["spec", "pivot", "columnIds", 0], ctx);
     return test === FALSE ? null : test;
@@ -140,7 +143,8 @@ export function pivotKeyTest(column: PlanColumn, key: unknown, limits: ResolvedL
   }
 }
 
-type GroupRequest = { levels: PlanColumn[]; path: Predicate[]; childKind: "groups" | "rows"; aggregates: GroupsPlan["aggregates"] };
+/** `next` is the level a `groups` request reads; a `rows` request has none. */
+type GroupRequest = { levels: PlanColumn[]; path: Predicate[]; childKind: "groups" | "rows"; next: PlanColumn | undefined; aggregates: GroupsPlan["aggregates"] };
 
 const isAbsent = (value: unknown): boolean => value === undefined || value === null;
 
@@ -167,12 +171,14 @@ function parseGroupRequest(input: Raw, spec: Raw, ctx: Ctx): GroupRequest | null
   if (!Array.isArray(segments) || segments.length > levels.length) throw new QueryError("invalid-request", ["groupPath"]);
   const path = segments.map((segment: unknown, index) => {
     const at = ["groupPath", index] as const;
-    if (!isRecord(segment) || segment["columnId"] !== levels[index]!.id) throw new QueryError("invalid-request", [...at, "columnId"]);
-    return groupEquality(levels[index]!, segment["key"], [...at, "key"], ctx);
+    const level = levels[index];
+    if (!isRecord(segment) || level === undefined || segment["columnId"] !== level.id) throw new QueryError("invalid-request", [...at, "columnId"]);
+    return groupEquality(level, segment["key"], [...at, "key"], ctx);
   });
-  const childKind = segments.length < levels.length ? "groups" : "rows";
+  const next = levels[segments.length];
+  const childKind = next ? "groups" : "rows";
   if (!isAbsent(input["childKind"]) && input["childKind"] !== childKind) throw new QueryError("invalid-request", ["childKind"]);
-  return { levels, path, childKind, aggregates: parseGroupAggregates(spec["aggregates"], ctx, childKind === "groups") };
+  return { levels, path, childKind, next, aggregates: parseGroupAggregates(spec["aggregates"], ctx, childKind === "groups") };
 }
 
 /** `computed`: the request reads group rows, so the aggregates run; leaf rows carry none. */
@@ -194,7 +200,7 @@ function parseGroupAggregates(value: unknown, ctx: Ctx, computed: boolean): Grou
 }
 
 /** The test that keeps the rows of one group: the key is the stored value, `null` and `""` the empty group. */
-function groupEquality(column: PlanColumn, key: unknown, path: Path, ctx: Ctx): Predicate {
+function groupEquality(column: PlanColumn, key: unknown, path: Path, ctx: KeyCtx): Predicate {
   if (key === null || key === "") return blank(column, false);
   if (typeof key === "string") charge(ctx, key, path, ctx.limits.maxGroupKeyLength);
   const equal = (value: Operand): Predicate => leaf(column, { k: "eq", value });
@@ -249,8 +255,8 @@ function parseRows(input: Raw, ctx: Ctx, rowCount: RowCountMode, allowGroups: bo
   const resumes = ctx.paging === "cursor" && Object.hasOwn(input, "cursor") && !isAbsent(input["cursor"]);
   const { rowRange, paged } = parseRange(input, ctx, resumes);
   if (ctx.paging === "cursor") return { kind: "rows", where, orderBy: sorts, rowRange, runCount: false, projection: ctx.map.visible };
-  if (grouping?.childKind === "groups") {
-    const level = grouping.levels[grouping.path.length]!;
+  if (grouping?.next) {
+    const level = grouping.next;
     const direction = sorts.find((term) => term.column === level)?.direction ?? "asc";
     const plan: GroupsPlan = { kind: "groups", where, level, nextLevel: grouping.levels[grouping.path.length + 1], direction, rowRange, countRows: grouping.path.length === 0, aggregates: grouping.aggregates };
     if (pivot) plan.pivot = { column: pivot, direction: sorts.find((term) => term.column === pivot)?.direction ?? "asc", keys: [], omitted: 0 };
@@ -282,8 +288,9 @@ function parseAggregates(input: Raw, ctx: Ctx): AggregatesPlan {
   parsePivot(spec, () => parseGroupRequest({}, spec, ctx), ctx);
   const where = parseWhere(spec, ctx);
   const requested = input["columnIds"];
-  let columns: PlanColumn[];
-  if (requested === undefined || requested === null) columns = ctx.map.visible.filter((column) => column.aggregate !== undefined);
+  const withReducer = (column: PlanColumn): AggregatesPlan["columns"] => (column.aggregate === undefined ? [] : [{ column, reducer: column.aggregate }]);
+  let columns: AggregatesPlan["columns"];
+  if (requested === undefined || requested === null) columns = ctx.map.visible.flatMap(withReducer);
   else {
     if (!Array.isArray(requested)) throw new QueryError("invalid-request", ["columnIds"]);
     if (requested.length > ctx.limits.maxColumnIds) throw new QueryError("limit-exceeded", ["columnIds"]);
@@ -292,10 +299,10 @@ function parseAggregates(input: Raw, ctx: Ctx): AggregatesPlan {
       const column = typeof id === "string" ? ctx.map.byId.get(id) : undefined;
       if (column && !column.serverOnly && column.aggregate !== undefined) seen.add(column);
     }
-    columns = [...seen];
+    columns = [...seen].flatMap(withReducer);
   }
-  if (columns.some((column) => foldsBlankAggregate(column, column.aggregate!, ctx))) throw new QueryError("unsupported", requested === undefined || requested === null ? [] : ["columnIds"], "the adapter folds blank text in an aggregate; drop the text column from the request, or answer it in your own handler");
-  return { kind: "aggregates", where, columns: columns.map((column) => ({ column, reducer: column.aggregate! })) };
+  if (columns.some(({ column, reducer }) => foldsBlankAggregate(column, reducer, ctx))) throw new QueryError("unsupported", requested === undefined || requested === null ? [] : ["columnIds"], "the adapter folds blank text in an aggregate; drop the text column from the request, or answer it in your own handler");
+  return { kind: "aggregates", where, columns };
 }
 
 function parseRange(input: Raw, ctx: Ctx, resumes = false): { rowRange: { start: number; end: number }; paged: boolean } {
@@ -432,7 +439,7 @@ function parseCustom(column: PlanColumn, id: string, value: unknown, path: Path,
   }
   if (operator.input === "range") {
     if (!Array.isArray(value) || value.length !== 2 || value.some((entry) => typeof entry !== "string")) throw new QueryError("invalid-value", valuePath);
-    (value as string[]).forEach((entry, index) => charge(ctx, entry, [...valuePath, index]));
+    value.forEach((entry: string, index) => charge(ctx, entry, [...valuePath, index]));
     return leaf(column, { k: "custom", id, value: [value[0], value[1]] });
   }
   if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) throw new QueryError("invalid-value", valuePath);
@@ -537,11 +544,11 @@ function compileCheckbox(column: PlanColumn, op: string, { text, list }: Shaped)
 }
 
 /** Whether exact math on the value would build more digits than `maxNumberLength`; a float never expands. */
-function outgrows(column: PlanColumn, value: Decimal, ctx: Ctx): boolean {
+function outgrows(column: PlanColumn, value: Decimal, ctx: KeyCtx): boolean {
   return column.numeric !== "float" && exceedsDigits(value, ctx.limits.maxNumberLength);
 }
 
-function numberText(column: PlanColumn, raw: string, path: Path, ctx: Ctx): Decimal | null {
+function numberText(column: PlanColumn, raw: string, path: Path, ctx: KeyCtx): Decimal | null {
   const trimmed = raw.trim();
   if (trimmed.length > ctx.limits.maxNumberLength) throw new QueryError("invalid-value", path);
   const parsed = parseDecimal(trimmed);
@@ -654,10 +661,10 @@ function dateBound(column: PlanColumn, raw: string, path: Path): DateBound | nul
 function wholeSeconds(column: PlanColumn, test: Test, path: Path): Test {
   if (column.storage !== "epoch-s") return test;
   const fraction = (value: Operand | undefined): value is Extract<Operand, { kind: "instant" }> => value?.kind === "instant" && !holdsInstant(column, value.v);
-  const round = (value: Operand | undefined, up: boolean): Operand | undefined =>
+  const round = (value: Operand, up: boolean): Operand =>
     fraction(value) ? { kind: "instant", v: new Date((up ? Math.ceil : Math.floor)(Date.parse(value.v) / 1000) * 1000).toISOString() } : value;
-  if (test.k === "cmp") return { ...test, value: round(test.value, test.op === "gte" || test.op === "lt")! };
-  if (test.k === "range") return { ...test, lo: round(test.lo, true), hi: round(test.hi, test.hiExclusive) };
+  if (test.k === "cmp") return { ...test, value: round(test.value, test.op === "gte" || test.op === "lt") };
+  if (test.k === "range") return { ...test, lo: test.lo === undefined ? undefined : round(test.lo, true), hi: test.hi === undefined ? undefined : round(test.hi, test.hiExclusive) };
   if ((test.k === "eq" || test.k === "ne") && fraction(test.value)) throw new QueryError("unsupported-value", path);
   if (test.k === "in" && test.values.some(fraction)) throw new QueryError("unsupported-value", path);
   return test;

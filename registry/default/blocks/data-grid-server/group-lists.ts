@@ -1,25 +1,27 @@
 import { groupIdOf, groupKeyText, type GroupPathSegment, type ServerAggregate, type ServerGroupSlot, type ServerPivotLayout, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_ROW_COUNT } from "./read-answer";
 import type { ReadGroupsAnswer, ServerGroupRow } from "./read-groups-answer";
 import { readPivotAnswer } from "./read-pivot-answer";
 
 /** The children of one group: its groups of the next level, or its rows. The top level has the id `""`; a tree child list has the id `tree:<parentId>`. */
-export type GroupList<TData> = {
+type ListBase = {
   id: string;
   path: readonly GroupPathSegment[];
   /** The parent row of a tree child list. */
   parentId?: string | undefined;
   /** Rows each block of a tree list answered without a total, by block. */
   answered?: Map<number, number> | undefined;
-  kind: "groups" | "rows";
   /** `null` until the server answered the top level. */
   count: number | null;
-  entries: (ServerGroupRow | TData | undefined)[];
   /** Loaded block index to the stamp of the latest report that kept it in view. */
   blocks: Map<number, number>;
   /** Key shifts seen since the lists were last reloaded; the second one fails the block. */
   conflicts: number;
 };
+export type GroupsList = ListBase & { kind: "groups"; entries: (PivotGroupRow | undefined)[] };
+export type RowsList<TData> = ListBase & { kind: "rows"; entries: (TData | undefined)[] };
+export type GroupList<TData> = GroupsList | RowsList<TData>;
 
 /** A group row of a pivot store, with its pivot cells in held order. */
 export type PivotGroupRow = ServerGroupRow & { cells?: Float64Array | undefined };
@@ -47,8 +49,8 @@ export type GroupView<TData> = {
   tree?: ServerTreeLayout | undefined;
 };
 
-/** A store whose lists are tree lists. */
-export type TreeStore<TData> = GroupStore<TData> & { tree: TreeHold<TData> };
+/** A store whose lists are tree lists, so every list holds rows. */
+export type TreeStore<TData> = Omit<GroupStore<TData>, "lists" | "tree"> & { lists: Map<string, RowsList<TData>>; tree: TreeHold<TData> };
 
 export const isTreeStore = <TData>(store: GroupStore<TData>): store is TreeStore<TData> => store.tree !== undefined;
 
@@ -66,13 +68,16 @@ export const MAX_PIVOT_CELLS = 1_000_000;
 
 export const blockOf = (offset: number, blockSize: number) => Math.floor(offset / blockSize);
 
+// A tree store has no groupBy, so its lists are rows lists.
+export function listFor<TData>(store: TreeStore<TData>, path: readonly GroupPathSegment[], count: number | null): RowsList<TData>;
+export function listFor<TData>(store: GroupStore<TData>, path: readonly GroupPathSegment[], count: number | null): GroupList<TData>;
 export function listFor<TData>(store: GroupStore<TData>, path: readonly GroupPathSegment[], count: number | null): GroupList<TData> {
   const id = path.length === 0 ? "" : groupIdOf(path);
-  let list = store.lists.get(id);
-  if (!list) {
-    list = { id, path, kind: path.length < store.groupBy.length ? "groups" : "rows", count, entries: [], blocks: new Map(), conflicts: 0 };
-    store.lists.set(id, list);
-  }
+  const found = store.lists.get(id);
+  if (found) return found;
+  const base = { id, path, count, blocks: new Map<number, number>(), conflicts: 0 };
+  const list: GroupList<TData> = path.length < store.groupBy.length ? { ...base, kind: "groups", entries: [] } : { ...base, kind: "rows", entries: [] };
+  store.lists.set(id, list);
   return list;
 }
 
@@ -84,13 +89,14 @@ function setCount<TData>(list: GroupList<TData>, count: number, blockSize: numbe
 
 /** Writes a block of groups. Returns `"shifted"` when a key now sits at another offset than in a loaded block (the others drop), `"failed"` on a second shift. */
 export function landGroups<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, groups: readonly ServerGroupRow[], groupCount: number, stamp: number): "ok" | "shifted" | "failed" {
+  if (list.kind !== "groups") return "failed";
   const size = store.blockSize;
   const start = block * size;
   const elsewhere = new Map<string, number>();
   for (const other of list.blocks.keys()) {
     if (other === block) continue;
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
-      const entry = list.entries[offset] as ServerGroupRow | undefined;
+      const entry = list.entries[offset];
       if (entry) elsewhere.set(groupKeyText(entry.key), offset);
     }
   }
@@ -107,7 +113,7 @@ export function landGroups<TData>(store: GroupStore<TData>, list: GroupList<TDat
   setCount(list, groupCount, size);
   groups.forEach((group, index) => {
     if (start + index < groupCount) list.entries[start + index] = group;
-    const child = store.lists.get(groupIdOf([...list.path, { columnId: store.groupBy[list.path.length]!, key: group.key }]));
+    const child = store.lists.get(groupIdOf([...list.path, { columnId: at(store.groupBy, list.path.length), key: group.key }]));
     if (child && child.count !== group.childCount) setCount(child, group.childCount, size);
   });
   list.blocks.set(block, stamp);
@@ -116,13 +122,14 @@ export function landGroups<TData>(store: GroupStore<TData>, list: GroupList<TDat
 
 /** Writes a block of rows. `keep` names an existing row that a pending edit or save protects from the answer. */
 export function landRows<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[], count: number | undefined, stamp: number, keep: (existing: TData, offset: number) => boolean) {
+  if (list.kind !== "rows") return;
   const size = store.blockSize;
   if (count !== undefined) setCount(list, count, size);
   const start = block * size;
   rows.forEach((row, index) => {
     const offset = start + index;
     if (list.count !== null && offset >= list.count) return;
-    const existing = list.entries[offset] as TData | undefined;
+    const existing = list.entries[offset];
     if (existing !== undefined && keep(existing, offset)) return;
     list.entries[offset] = row;
   });
@@ -135,7 +142,8 @@ export function landRows<TData>(store: GroupStore<TData>, list: GroupList<TData>
  * because its cells follow the old order. A child list's keys cover its subtree only, so it never sets the held set.
  */
 export function landPivotGroups<TData>(store: GroupStore<TData>, list: GroupList<TData>, block: number, answer: unknown, read: ReadGroupsAnswer, options: { columnId: string; values: readonly ServerAggregate[] }, stamp: number, warn: (kind: string, message: string) => void): "ok" | "shifted" | "failed" {
-  const hold = store.pivot!;
+  const hold = store.pivot;
+  if (!hold) return "failed";
   const top = list.id === "";
   const held = top && (hold.pending || !hold.layout) ? undefined : (hold.layout?.columns ?? []);
   const pivot = readPivotAnswer(answer, read.groups.length, held ? { ...options, held } : options, warn);
@@ -161,7 +169,7 @@ export function evictPivotCells<TData>(store: GroupStore<TData>, keep: (listId: 
     if (list.kind !== "groups") continue;
     for (const [block, stamp] of list.blocks) {
       let cells = 0;
-      for (let offset = block * size; offset < Math.min((block + 1) * size, list.entries.length); offset++) cells += (list.entries[offset] as PivotGroupRow | undefined)?.cells?.length ?? 0;
+      for (let offset = block * size; offset < Math.min((block + 1) * size, list.entries.length); offset++) cells += list.entries[offset]?.cells?.length ?? 0;
       total += cells;
       loaded.push({ list, block, stamp, cells });
     }
@@ -181,8 +189,8 @@ export function evictBlock<TData>(store: GroupStore<TData>, list: GroupList<TDat
   if (!list.blocks.delete(block)) return;
   const start = block * store.blockSize;
   const end = Math.min(start + store.blockSize, list.entries.length);
-  const parent = store.pivot && list.kind === "groups";
-  for (let offset = start; offset < end; offset++) list.entries[offset] = parent ? shellOf(store, list, list.entries[offset] as PivotGroupRow | undefined) : treeParentOf(store, list.entries[offset] as TData | undefined, offset);
+  if (list.kind === "rows") for (let offset = start; offset < end; offset++) list.entries[offset] = treeParentOf(store, list.entries[offset], offset);
+  else for (let offset = start; offset < end; offset++) list.entries[offset] = store.pivot ? shellOf(store, list, list.entries[offset]) : undefined;
   // A closed parent's list no longer shows, so its last eviction drops it.
   if (store.tree && list.parentId !== undefined && list.blocks.size === 0 && !store.tree.isOpen(list.parentId)) store.lists.delete(list.id);
 }
@@ -194,7 +202,7 @@ function treeParentOf<TData>(store: GroupStore<TData>, row: TData | undefined, o
 }
 
 function shellOf<TData>(store: GroupStore<TData>, list: GroupList<TData>, group: PivotGroupRow | undefined): PivotGroupRow | undefined {
-  if (!group || !store.lists.has(groupIdOf([...list.path, { columnId: store.groupBy[list.path.length]!, key: group.key }]))) return undefined;
+  if (!group || !store.lists.has(groupIdOf([...list.path, { columnId: at(store.groupBy, list.path.length), key: group.key }]))) return undefined;
   const { cells: _cells, ...shell } = group;
   return shell;
 }
@@ -220,16 +228,21 @@ export function layoutView<TData>(store: GroupStore<TData>, isOpen: (groupId: st
         capped = true;
         return;
       }
-      const entry = list.entries[offset];
       view.owners.push(list);
       view.offsets.push(offset);
-      if (list.kind === "rows" || entry === undefined) {
-        view.data.push(entry as TData | undefined);
-        if (entry === undefined) view.holes++;
+      if (list.kind === "rows") {
+        const row = list.entries[offset];
+        view.data.push(row);
+        if (row === undefined) view.holes++;
         continue;
       }
-      const group = entry as PivotGroupRow;
-      const path = [...list.path, { columnId: store.groupBy[list.path.length]!, key: group.key }];
+      const group = list.entries[offset];
+      if (group === undefined) {
+        view.data.push(undefined);
+        view.holes++;
+        continue;
+      }
+      const path = [...list.path, { columnId: at(store.groupBy, list.path.length), key: group.key }];
       const id = groupIdOf(path);
       const leaf = pivoted && path.length === store.groupBy.length;
       const open = !leaf && isOpen(id, path.length);

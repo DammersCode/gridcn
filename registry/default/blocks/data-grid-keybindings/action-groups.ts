@@ -102,6 +102,6 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
 };
 
 /** Category for `action`, defaulting to 'other' for anything not in {@link ACTION_CATEGORY} (consumer-added actions). */
-export function categoryForAction(action: GridAction): KeybindingCategory {
+export function categoryForAction(action: GridAction | (string & {})): KeybindingCategory {
   return ACTION_CATEGORY[action] ?? "other";
 }

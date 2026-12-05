@@ -1,6 +1,6 @@
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { expandedTest, reportCallbackErrorOnce, type ExpandedRule, type ExpandedState, type ServerTreeLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type TreeStore } from "./group-lists";
+import { expandedTest, reportCallbackErrorOnce, type ExpandedRule, type ExpandedState, type ServerTreeLayout, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type RowsList, type TreeStore } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -26,13 +26,12 @@ export type UseDataGridServerRowsTreeOptions<TData> =
 /** Whether the options lay the rows out as a tree; read once per hook, so the choice holds for its life. */
 export const treeEnabled = (options: { hasChildren?: unknown; getParentId?: unknown }) => options.hasChildren !== undefined && options.getParentId !== undefined;
 
-export function treeListFor<TData>(store: GroupStore<TData>, parentId: string): GroupList<TData> {
+export function treeListFor<TData>(store: GroupStore<TData>, parentId: string): RowsList<TData> {
   const id = treeListId(parentId);
-  let list = store.lists.get(id);
-  if (!list) {
-    list = { id, path: [], parentId, kind: "rows", count: null, entries: [], blocks: new Map(), conflicts: 0 };
-    store.lists.set(id, list);
-  }
+  const found = store.lists.get(id);
+  if (found?.kind === "rows") return found;
+  const list: RowsList<TData> = { id, path: [], parentId, kind: "rows", count: null, entries: [], blocks: new Map(), conflicts: 0 };
+  store.lists.set(id, list);
   return list;
 }
 
@@ -57,7 +56,7 @@ export type TreeLayoutOptions<TData> = {
   warn: (kind: string, message: string) => void;
 };
 
-type Frame<TData> = { list: GroupList<TData>; offset: number; end: number; parentRow: number; id: string | null; first: number; size: number; refused: number };
+type Frame<TData> = { list: RowsList<TData>; offset: number; end: number; parentRow: number; id: string | null; first: number; size: number; refused: number };
 
 /** Lays the open tree lists out as view rows, depth first without recursion; a row already on its own path is left out. */
 export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayoutOptions<TData>): GroupView<TData> & { tree: ServerTreeLayout } {
@@ -85,8 +84,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
   }
   const refusedUnder = new Map<number, number>();
   let capped = false;
-  while (stack.length > 0) {
-    const frame = stack[stack.length - 1]!;
+  for (let frame = stack.at(-1); frame !== undefined; frame = stack.at(-1)) {
     if (frame.offset >= frame.end) {
       stack.pop();
       if (frame.id !== null) ancestors.delete(frame.id);
@@ -98,7 +96,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
     }
     const { list } = frame;
     const offset = frame.offset++;
-    const row = list.entries[offset] as TData | undefined;
+    const row = list.entries[offset];
     const id = row === undefined ? null : idOf(row, offset);
     if (id !== null && (ancestors.has(id) || placed.has(id))) {
       frame.refused++;
@@ -117,7 +115,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
     posInSet.push(offset + 1 - frame.first - frame.refused);
     setSize.push(frame.size);
     parentViewRow.push(frame.parentRow);
-    if (id === null) {
+    if (row === undefined || id === null) {
       view.holes++;
       expandable.push(0);
       expanded.push(0);
@@ -127,7 +125,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
       continue;
     }
     const childList = store.lists.get(treeListId(id));
-    const hint = childList?.count ?? hintOf(options, row!, warn);
+    const hint = childList?.count ?? hintOf(options, row, warn);
     const count = Math.abs(hint);
     const opens = count > 0 && openable(id, stack.length, warn);
     const shown = opens ? statusOf(treeListId(id)) : undefined;
@@ -144,7 +142,11 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
   }
   if (capped) onCapped?.();
   // A refusal is known only when its frame reaches it: a sibling's subtree can place the row first.
-  if (refusedUnder.size > 0) for (let row = 0; row < setSize.length; row++) setSize[row]! -= refusedUnder.get(parentViewRow[row]!) ?? 0;
+  if (refusedUnder.size > 0)
+    parentViewRow.forEach((parent, row) => {
+      const size = setSize[row];
+      if (size !== undefined) setSize[row] = size - (refusedUnder.get(parent) ?? 0);
+    });
   const tree: ServerTreeLayout = {
     level: Int32Array.from(level),
     posInSet: Int32Array.from(posInSet),
@@ -163,7 +165,7 @@ export function layoutTreeView<TData>(store: TreeStore<TData>, options: TreeLayo
 function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: TreeLayoutOptions<TData>["warn"]): number {
   try {
     const answer = options.hasChildren(row);
-    if (process.env.NODE_ENV !== "production" && typeof (answer as PromiseLike<unknown> | null)?.then === "function") warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
+    if (process.env.NODE_ENV !== "production" && isThenable(answer)) warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
     return answer === true ? -1 : childHint(answer);
   } catch (error) {
     reportCallbackErrorOnce(warn, "hasChildren", "hasChildren threw, so the row shows as a leaf:", error);
@@ -300,27 +302,27 @@ export function landTreeAnswer<TData>(store: GroupStore<TData>, list: GroupList<
 }
 
 /** Clears an open parent kept from an evicted block of another list when it lands in `list`, so its subtree shows once. */
-export function clearKeptElsewhere<TData>(store: TreeStore<TData>, list: GroupList<TData>, rows: readonly (TData | undefined)[], start: number): void {
+export function clearKeptElsewhere<TData>(store: TreeStore<TData>, list: RowsList<TData>, rows: readonly (TData | undefined)[], start: number): void {
   const { idOf } = store.tree;
   const moved = new Set(rows.flatMap((row, index) => (row !== undefined && store.lists.has(treeListId(idOf(row, start + index))) ? [idOf(row, start + index)] : [])));
   if (moved.size === 0) return;
   for (const other of store.lists.values()) {
     if (other === list) continue;
     other.entries.forEach((row, offset) => {
-      if (row !== undefined && !other.blocks.has(blockOf(offset, store.blockSize)) && moved.has(idOf(row as TData, offset))) other.entries[offset] = undefined;
+      if (row !== undefined && !other.blocks.has(blockOf(offset, store.blockSize)) && moved.has(idOf(row, offset))) other.entries[offset] = undefined;
     });
   }
 }
 
 /** Drops the other blocks of `list` when a landed row sits at another offset there; `"failed"` on a second shift since the last reload. */
-export function checkTreeShift<TData>(store: TreeStore<TData>, list: GroupList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
+export function checkTreeShift<TData>(store: TreeStore<TData>, list: RowsList<TData>, block: number, rows: readonly (TData | undefined)[]): "ok" | "failed" {
   const { blockSize: size } = store;
   const { idOf } = store.tree;
   const elsewhere = new Map<string, number>();
   for (const other of list.blocks.keys()) {
     if (other === block) continue;
     for (let offset = other * size; offset < Math.min((other + 1) * size, list.entries.length); offset++) {
-      const row = list.entries[offset] as TData | undefined;
+      const row = list.entries[offset];
       if (row !== undefined) elsewhere.set(idOf(row, offset), offset);
     }
   }
@@ -329,7 +331,7 @@ export function checkTreeShift<TData>(store: TreeStore<TData>, list: GroupList<T
   rows.forEach((row, index) => row !== undefined && landed.set(idOf(row, start + index), start + index));
   // An open parent kept from an evicted block is stale once its id lands at another offset.
   for (let offset = 0; offset < list.entries.length; offset++) {
-    const row = list.entries[offset] as TData | undefined;
+    const row = list.entries[offset];
     if (row === undefined || list.blocks.has(blockOf(offset, size))) continue;
     const at = landed.get(idOf(row, offset));
     if (at !== undefined && at !== offset) list.entries[offset] = undefined;

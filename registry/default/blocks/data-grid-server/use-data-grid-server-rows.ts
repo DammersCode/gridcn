@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_SERVER_SPEC, applyChangeWith, defaultGetRowId, type ExpandedRuleCtx, type ExpandedState, type PivotSpec, type ServerGroupLayout } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isDefined } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type GridErrorEvent, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, type DataGridPaginationControls } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { DEFAULT_PAGE_SIZES, usablePageSize } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
@@ -203,7 +204,7 @@ function recordCursor<TCursor>(cursors: Map<number, TCursor | undefined>, page: 
   if (nextCursor !== null) cursors.set(page + 1, nextCursor);
 }
 
-type Settled<TData> = { key: string; view: string; rows: TData[]; totalRowCount: number | null; hasMore: boolean; error: unknown; chainKey: string; furthestPage: number; cursorSource: boolean };
+type Settled<TData> = { key: string; view: string; rows: readonly TData[]; totalRowCount: number | null; hasMore: boolean; error: unknown; chainKey: string; furthestPage: number; cursorSource: boolean };
 
 const PREFETCH_MAX_AGE = 30_000;
 
@@ -246,6 +247,7 @@ export function useDataGridServerRows<TData, TCursor = never>(options: (UseDataG
   // oxlint-disable-next-line react-hooks/rules-of-hooks
   const [pagerWatch] = useState(() => new PagerWatch());
   const resolved = options.getRowId ? options : { ...options, getRowId: defaultGetRowId };
+  // as: the spread over defaultGetRowId does not narrow getRowId to required, nor resolved to one member of the mode union
   return resolved.mode === "scroll" ? useScrollRows(resolved as WithRowId<UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>) : pagerWatch.attach(usePagesRows(resolved as WithRowId<UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>, pagerWatch));
 }
 
@@ -256,7 +258,8 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const [rawPage, setPage] = useControlled(options.page, () => options.defaultPage ?? 1, options.onPageChange, "onPageChange");
   const maxPage = Math.max(1, Math.ceil(MAX_ROW_COUNT / Math.max(1, pageSize)));
   const wantedPage = Number.isSafeInteger(rawPage) && rawPage >= 1 ? Math.min(rawPage, maxPage) : 1;
-  const live = useRef({ options, spec: EMPTY_SERVER_SPEC, page: wantedPage, pageSize, settledOnce: false, requested: false, error: null as unknown, leftInitial: false });
+  const noError: unknown = null;
+  const live = useRef({ options, spec: EMPTY_SERVER_SPEC, page: wantedPage, pageSize, settledOnce: false, requested: false, error: noError, leftInitial: false });
   const [grouping] = useState(() => groupsEnabled(options));
   const specState = useServerSpec(
     options,
@@ -273,7 +276,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const [initial] = useState(() => {
     if (options.initialAnswer === undefined || isGroupsAnswer(options.initialAnswer)) return null;
     const start = (wantedPage - 1) * pageSize;
-    const read = readAnswer<TData, TCursor>(options.initialAnswer as ServerRowsAnswer<TData, TCursor>, { start, end: start + pageSize }, (_, message) => process.env.NODE_ENV !== "production" && console.warn(`[data-grid-server] ${message}`), options.getRowId);
+    const read = readAnswer<TData, TCursor>(options.initialAnswer, { start, end: start + pageSize }, (_, message) => process.env.NODE_ENV !== "production" && console.warn(`[data-grid-server] ${message}`), options.getRowId);
     const view = `${serverSpecKey(spec)}|${wantedPage}|${pageSize}`;
     return { read, view, key: `${view}|0`, page: wantedPage };
   });
@@ -282,7 +285,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     if (initial === null) return empty;
     const { read } = initial;
     const cursorAnswer = read.nextCursor !== undefined;
-    const rows = read.rows.filter((row) => row !== undefined) as TData[];
+    const rows = read.rows.filter(isDefined);
     // A fresh chain knows only page 1, so only a first-page cursor answer reaches page 2.
     const furthest = cursorAnswer && initial.page === 1 && read.nextCursor !== null ? 2 : 1;
     return { ...empty, key: initial.key, view: initial.view, rows, totalRowCount: read.totalRowCount ?? null, hasMore: cursorAnswer ? read.nextCursor !== null : read.hasMore, chainKey, furthestPage: furthest, cursorSource: cursorAnswer };
@@ -321,11 +324,11 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     (read: ReadAnswer<TData, TCursor>, landing: { key: string; view: string; page: number; start: number; guard: ProtectedRows; mark: number }) => {
       live.current.settledOnce = true;
       const cursorAnswer = read.nextCursor !== undefined;
-      if (cursorAnswer) recordCursor(chain.current.cursors, landing.page, read.nextCursor as TCursor | null);
+      if (read.nextCursor !== undefined) recordCursor(chain.current.cursors, landing.page, read.nextCursor);
       const furthest = furthestPage(chain.current.cursors);
       const guarded = unionIds(unionIds(landing.guard, savedSince(landing.mark)), protectedRows());
       const gone = deleted.current.size > 0 ? new Set(deleted.current) : deleted.current;
-      const answerRows = overlayPushed(read.rows.filter((row) => row !== undefined) as TData[], landing.mark, 0, live.current.options.getRowId);
+      const answerRows = overlayPushed(read.rows.filter(isDefined), landing.mark, 0, live.current.options.getRowId);
       setSettled((prev) => ({
         key: landing.key,
         view: landing.view,
@@ -385,7 +388,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     adoptedKey.current = null;
     if (adoptedRequest) return;
     if (initial !== null && !live.current.leftInitial && key === initial.key) {
-      if (initial.read.nextCursor !== undefined) recordCursor(chain.current.cursors, initial.page, initial.read.nextCursor as TCursor | null);
+      if (initial.read.nextCursor !== undefined) recordCursor(chain.current.cursors, initial.page, initial.read.nextCursor);
       live.current.settledOnce = true;
       live.current.requested = true;
       return;
@@ -467,7 +470,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
         }
         const maxAge = readRevalidateInterval(live.current.options.revalidateIntervalMs).interval ?? PREFETCH_MAX_AGE;
         entry.expiry = setTimeout(dropPrefetch, maxAge);
-        setLanded({ view: ahead, rows: read.rows.filter((row) => row !== undefined) as TData[], read, guard: entry.guard, mark: entry.mark });
+        setLanded({ view: ahead, rows: read.rows.filter(isDefined), read, guard: entry.guard, mark: entry.mark });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -620,10 +623,12 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       if (handledChanges.current.has(change)) return;
       handledChanges.current.add(change);
       trackDeletes(deleted.current, change);
-      if (((change.ops as typeof change.ops | undefined) ?? []).some((op) => op.type !== "update")) dropPrefetch();
+      // a change from plain JS may come without `ops`
+      const { ops = [] } = change;
+      if (ops.some((op) => op.type !== "update")) dropPrefetch();
       // `next` is the grid's snapshot and can predate a page that landed since; replaying the operations on the latest rows keeps it.
-      setSettled((prev) => ({ ...prev, rows: (change.ops as typeof change.ops | undefined)?.length ? emittedWhenSame(applyChangeWith(prev.rows, change, live.current.options.getRowId, { rowOfUpdate: updateRowOf(change) }), next) : (next as TData[]) }));
-      if (change.source === "stream" && ((change.ops as typeof change.ops | undefined) ?? []).some((op) => op.type === "delete")) requestReshape("soon");
+      setSettled((prev) => ({ ...prev, rows: ops.length ? emittedWhenSame(applyChangeWith(prev.rows, change, live.current.options.getRowId, { rowOfUpdate: updateRowOf(change) }), next) : next }));
+      if (change.source === "stream" && ops.some((op) => op.type === "delete")) requestReshape("soon");
       live.current.options.onDataChange?.(next, change);
     },
     [dropPrefetch, requestReshape, updateRowOf],
@@ -651,7 +656,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
 
   // A save settles in the engine whose plugins wrote it; the refresh it asks for goes to the engine that answers the spec.
   const groupSpec = useMemo(() => ({ ...specState, refreshElsewhere: () => refreshRef.current("save") }), [specState]);
-  const groupPages = useGroupBlocks(options as unknown as Parameters<typeof useGroupBlocks<TData, TCursor>>[0], groupSpec, grouped, { page, pageSize, pageSizeOptions, onPageChange: setPage, onPageSizeChange });
+  const groupPages = useGroupBlocks(options, groupSpec, grouped, { fetchRows: options.fetchRows, pages: { page, pageSize, pageSizeOptions, onPageChange: setPage, onPageSizeChange } });
   useLayoutEffect(() => {
     if (groupPages.groupCount !== null) live.current.settledOnce = true;
     refreshGroups.current = groupPages.result.refresh;
@@ -682,9 +687,9 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       ...(onSave ? { onSave } : {}),
       sortMode: "server",
       filterMode: "server",
-      sortState: spec.sorts as SortSpec[],
+      sortState: spec.sorts as SortSpec[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onSortChange,
-      filterState: spec.filters as FilterNode[],
+      filterState: spec.filters as FilterNode[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onFilterChange,
       filterJoin: spec.filterJoin ?? "and",
       onFilterJoinChange,
@@ -706,7 +711,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const control = grouped ? groupPages.result : { retry, refresh, reshape };
   if (waiting ? shownGrouped : grouped) {
     const { gridProps: groupedGrid, providerProps: groupedProvider, rootProps: groupedRoot, totalRowCount, status: groupedStatus, loading: groupedLoading, error: groupedError } = groupPages.result;
-    return { gridProps: groupedGrid, providerProps: groupedProvider, rootProps: groupedRoot, spec, totalRowCount, pager: groupPages.pager, status: groupedStatus, loading: groupedLoading, error: groupedError, retry: control.retry, refresh: control.refresh, reshape: control.reshape } as UseDataGridServerRowsResult<TData>;
+    return { gridProps: groupedGrid, providerProps: groupedProvider, rootProps: groupedRoot, spec, totalRowCount, pager: groupPages.pager, status: groupedStatus, loading: groupedLoading, error: groupedError, retry: control.retry, refresh: control.refresh, reshape: control.reshape };
   }
   return { gridProps, providerProps, rootProps, spec, totalRowCount: shown.totalRowCount, pager, status, loading, error, retry: control.retry, refresh: control.refresh, reshape: control.reshape };
 }

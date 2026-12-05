@@ -199,7 +199,8 @@ function ExportPanel(): ReactNode {
 
 function ExportPreview(props: { typed: boolean; columns: readonly ColumnId[] }): ReactNode {
   const { typed, columns: ids } = props;
-  const sample = INITIAL_ROWS[0]!;
+  const [sample] = INITIAL_ROWS;
+  if (sample === undefined) return null;
   return (
     <p className="text-xs text-muted-foreground">
       Cell types in the first row:{" "}

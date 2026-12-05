@@ -41,6 +41,12 @@ import { emptyValueFor, operatorHasValue, operatorLabel, type CustomOperators } 
 
 import { DataGridFilterValueInput } from "./filter-value-input";
 
+/** The id the store gives every filter node; a node without one is a store bug. */
+function assignedId(node: FilterNode): string {
+  if (node.filterId === undefined) throw new RangeError("[data-grid-toolbar] a filter node has no filterId");
+  return node.filterId;
+}
+
 const NO_CUSTOM_OPERATORS: CustomOperators = new Map();
 
 type SortableModule = typeof import("./sortable");
@@ -267,10 +273,10 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     operatorsFor,
     customFor,
     labels,
-    onUpdate: (filterId, next) => actions.setFilters(updateNode(latest(), filterId, (node) => ({ ...node, ...next }) as FilterNode)),
+    onUpdate: (filterId, next) => actions.setFilters(updateNode(latest(), filterId, (node) => (isFilterGroup(node) ? node : { ...node, ...next }))),
     rootJoin,
-    onNotChange: (groupId, not) => actions.setFilters(updateNode(latest(), groupId, (node) => withNot(node as FilterGroup, not))),
-    onJoinChange: (parentId, join) => (parentId === undefined ? actions.setFilterJoin(join) : actions.setFilters(updateNode(latest(), parentId, (node) => ({ ...node, join }) as FilterNode))),
+    onNotChange: (groupId, not) => actions.setFilters(updateNode(latest(), groupId, (node) => (isFilterGroup(node) ? withNot(node, not) : node))),
+    onJoinChange: (parentId, join) => (parentId === undefined ? actions.setFilterJoin(join) : actions.setFilters(updateNode(latest(), parentId, (node) => (isFilterGroup(node) ? { ...node, join } : node)))),
     onRemove: (filterId) => {
       const current = latest();
       const at = locateNode(current, filterId);
@@ -431,7 +437,7 @@ function FilterList(props: FilterListProps): ReactNode {
       <div role="list" className={cn("flex flex-col gap-2 p-1", className)}>
         {nodes.map((node, index) => {
           const position = { index, total: nodes.length, parentId, join, path, dropEdge: dropEdgeAt(index, slot), ctx };
-          const filterId = node.filterId!; // the store assigns it
+          const filterId = assignedId(node);
           const ordinal = nodes.slice(0, index + 1).filter(isFilterGroup).length;
           const groupPath = path ? `${path}.${ordinal}` : String(ordinal);
           return (
@@ -459,8 +465,8 @@ function ConnectorCell(props: { index: number; join: FilterGroup["join"]; parent
         items={items}
         value={join}
         onValueChange={(value) => {
-          if (value === null) return;
-          ctx.onJoinChange(parentId, value as FilterGroup["join"]);
+          if (value !== "and" && value !== "or") return;
+          ctx.onJoinChange(parentId, value);
         }}
       >
         <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterGroupJoinAriaLabel(index + 1, path)}>
@@ -558,7 +564,7 @@ type FilterGroupBoxProps = NodePosition & { dnd: SortableModule; sortable: Sorta
 function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
   const { dnd, sortable, group, index, join, parentId, path, groupPath, dropEdge, depth, ctx } = props;
   const { labels } = ctx;
-  const filterId = group.filterId!; // the store assigns it
+  const filterId = assignedId(group);
   const { ref, handleRef, isDragSource } = sortable;
   const onGripKeyDown = gripKeyDown(filterId, props);
   const children = Array.isArray(group.filters) ? group.filters : [];
@@ -613,7 +619,7 @@ type FilterRowProps = NodePosition & { sortable: SortableRow; filter: FilterSpec
 function FilterRow(props: FilterRowProps): ReactNode {
   const { sortable, filter, index, join, parentId, path, dropEdge, ctx } = props;
   const { labels, allColumns, filterableColumns, operatorsFor, customFor } = ctx;
-  const filterId = filter.filterId!; // the store assigns it
+  const filterId = assignedId(filter);
   const column = allColumns.find((c) => c.id === filter.columnId);
   const rowColumns = column && !filterableColumns.includes(column) ? [...filterableColumns, column] : filterableColumns;
   const operators = operatorsFor(column);
@@ -665,7 +671,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         value={filter.operator}
         onValueChange={(value) => {
           if (value === null) return;
-          const nextOperator = value as FilterOperator;
+          const nextOperator: FilterOperator = value;
           // each operator family has its own value shape; reset rather than carry a mismatched one
           ctx.onUpdate(filterId, { operator: nextOperator, value: emptyValueFor(nextOperator, custom) });
         }}

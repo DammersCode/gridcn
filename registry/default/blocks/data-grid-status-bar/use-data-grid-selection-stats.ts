@@ -10,6 +10,7 @@ import {
   type AnyColumnDef,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { pivotCellAt, rowAtViewRow, selectionRects, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { computeSelectionStats, EMPTY_SELECTION_STATS, type SelectionStats } from "./compute-selection-stats";
 
 /** Total rect area up to which the walk runs at once; above it, the settle timer defers it. */
@@ -35,11 +36,11 @@ export function useDataGridSelectionStats(): SelectionStats {
   const [stats, setStats] = useState(EMPTY_SELECTION_STATS);
 
   useEffect(() => {
-    const columns = visibleColumns as readonly AnyColumnDef[];
+    const columns: readonly AnyColumnDef[] = visibleColumns;
     const rects = selectionRects(shownSelection, shownViewIndex.length, columns.length);
     // Under checkSubtree the checked rows that have no view row (under a closed parent) follow the view as extra rows.
     const shown = checked?.length ? new Set(shownViewIndex) : null;
-    const extra = shown ? checked!.filter((dataRow) => !shown.has(dataRow)) : [];
+    const extra = shown && checked ? checked.filter((dataRow) => !shown.has(dataRow)) : [];
     const viewIndex = extra.length > 0 ? [...shownViewIndex, ...extra] : shownViewIndex;
     if (extra.length > 0) rects.push({ x: 0, y: shownViewIndex.length, width: columns.length, height: extra.length });
     let area = 0;
@@ -54,18 +55,20 @@ export function useDataGridSelectionStats(): SelectionStats {
           rowCount: viewIndex.length,
           colCount: columns.length,
           valueAt: (viewRow, viewCol) => {
-            const pivotCell = pivotCellAt({ viewIndex, groupLayout }, viewRow, columns[viewCol]);
+            const column = at(columns, viewCol);
+            const pivotCell = pivotCellAt({ viewIndex, groupLayout }, viewRow, column);
             if (pivotCell !== undefined) return pivotCell;
             const row = rowAtViewRow({ viewIndex, data }, viewRow);
             if (row === undefined) return undefined;
-            return getCellValue<unknown, AnyColumnDef>(row, columns[viewCol]!);
+            return getCellValue<unknown, AnyColumnDef>(row, column);
           },
           isEmptyAt: (viewCol, value) => {
-            const column = columns[viewCol]!;
-            const cellType = cellTypes[column.type ?? "text"] ?? cellTypes["text"]!;
+            const column = at(columns, viewCol);
+            const cellType = cellTypes[column.type ?? "text"] ?? cellTypes["text"];
+            if (cellType === undefined) throw new TypeError("[data-grid-status-bar] the grid has no text cell type");
             return cellType.isEmpty(value);
           },
-          columnIdAt: (viewCol) => columns[viewCol]!.id,
+          columnIdAt: (viewCol) => at(columns, viewCol).id,
         });
       // A checked server tree row with unloaded descendants leaves rows out of the walk.
       setStats(unloaded && checked?.length ? { ...result, approximate: true, unloaded: true } : result);

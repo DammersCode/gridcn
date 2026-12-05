@@ -71,9 +71,10 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
     <DropdownMenu
       onOpenChange={(open, details) => {
         if (!open) return;
-        keyboardOpenedRef.current = (details.event?.target as HTMLElement | null)?.hasAttribute(GRID_ATTR.keyboardOpen) ?? false;
-        const focused = document.activeElement as HTMLElement | null;
-        openerRef.current = keyboardOpenedRef.current && focused?.closest("[role='columnheader']") ? focused : null;
+        const target = details.event?.target;
+        keyboardOpenedRef.current = target instanceof Element && target.hasAttribute(GRID_ATTR.keyboardOpen);
+        const focused = document.activeElement;
+        openerRef.current = keyboardOpenedRef.current && focused instanceof HTMLElement && focused.closest("[role='columnheader']") ? focused : null;
       }}
     >
       <DropdownMenuTrigger render={trigger} />

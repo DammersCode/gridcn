@@ -1,5 +1,6 @@
 import { numberCellType, type AnyColumnDef, type CellPatch, type CellRef, type SearchOptions } from "@/registry/default/blocks/data-grid/data-grid";
 import { createTextMatcher, dataIndexOf, fullViewOf, isColumnReadOnly, isUnparseable, reportCallbackErrorOnce, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { fieldOf, at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Longest find or replacement text; longer input is cut. */
 export const MAX_REPLACE_INPUT_LENGTH = 1_000;
@@ -47,7 +48,7 @@ type ColumnPlan = {
 
 /** Options without `format` and `locale` for the built-in number type: a partial replace keeps the stored text's plain grammar. */
 function partialReplaceOptions(cellType: ReplaceState["cellTypes"][string], options: unknown): unknown {
-  return cellType.fromText === numberCellType.fromText ? { ...(options as object), format: undefined, locale: undefined } : options;
+  return cellType.fromText === numberCellType.fromText ? { ...(isRecord(options) ? options : {}), format: undefined, locale: undefined } : options;
 }
 
 function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]): ColumnPlan | null {
@@ -59,7 +60,7 @@ function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]):
   const { accessorFn, accessorKey } = column;
   return {
     column,
-    readValue: accessorFn ? (row) => accessorFn(row) : (row) => (row as Record<string, unknown>)[accessorKey as string],
+    readValue: accessorFn ? (row) => accessorFn(row) : (row) => (typeof row === "object" && row !== null && accessorKey !== undefined ? fieldOf(row, accessorKey) : undefined),
     readText: (value) => {
       if (value == null) return "";
       try {
@@ -83,8 +84,8 @@ function foldText(text: string, matchCase: boolean): { folded: string; sourceAt:
   if (lower.length === text.length) return { folded: lower, sourceAt: null };
   const parts: string[] = [];
   const sourceAt: number[] = [];
-  for (let i = 0; i < text.length; ) {
-    const char = String.fromCodePoint(text.codePointAt(i)!);
+  let i = 0;
+  for (const char of text) {
     const lowered = char.toLowerCase();
     parts.push(lowered);
     for (let k = 0; k < lowered.length; k++) sourceAt.push(i);
@@ -97,19 +98,19 @@ function foldText(text: string, matchCase: boolean): { folded: string; sourceAt:
 function replaceOccurrences(text: string, needle: string, replacement: string, matchCase: boolean): { text: string; found: boolean } | null {
   const target = matchCase ? needle : needle.toLowerCase();
   const { folded, sourceAt } = foldText(text, matchCase);
-  const startsOnChar = (at: number) => at === 0 || at === folded.length || sourceAt![at - 1] !== sourceAt![at];
+  const startsOnChar = (map: readonly number[], hit: number) => hit === 0 || hit === folded.length || map[hit - 1] !== map[hit];
   const spans: [number, number][] = [];
   let projected = text.length;
   for (let from = 0; ; ) {
-    const at = folded.indexOf(target, from);
-    if (at === -1) break;
-    const end = at + target.length;
-    if (sourceAt && !(startsOnChar(at) && startsOnChar(end))) {
-      from = at + 1;
+    const hit = folded.indexOf(target, from);
+    if (hit === -1) break;
+    const end = hit + target.length;
+    if (sourceAt && !(startsOnChar(sourceAt, hit) && startsOnChar(sourceAt, end))) {
+      from = hit + 1;
       continue;
     }
-    const start = sourceAt ? sourceAt[at]! : at;
-    const stop = sourceAt ? (end === folded.length ? text.length : sourceAt[end]!) : end;
+    const start = sourceAt ? at(sourceAt, hit) : hit;
+    const stop = sourceAt ? (end === folded.length ? text.length : at(sourceAt, end)) : end;
     spans.push([start, stop]);
     projected += replacement.length - (stop - start);
     if (projected > MAX_REPLACED_CELL_LENGTH) return null;
@@ -191,7 +192,7 @@ export function planReplace(
     const rowId = state.getRowId(row, dataIndex);
     if (only && only.rowId !== rowId) continue;
     for (let col = 0; col < columns.length; col++) {
-      if (only && only.columnId !== state.visibleColumns[col]!.id) continue;
+      if (only && only.columnId !== state.visibleColumns[col]?.id) continue;
       if (onlySelected && !selectionContainsCell(state.selection, { row: viewRow, col })) continue;
       if (!visit(col, rowId, row)) return plan;
     }
@@ -213,6 +214,7 @@ export function parseReturnedPatches(
   if (wanted.size > 0) {
     state.data.forEach((row, index) => {
       if (row === undefined) return;
+      // getRowId is row-generic; the row comes from state.data
       const id = state.getRowId(row as never, index);
       if (wanted.has(id) && !rows.has(id)) rows.set(id, row);
     });

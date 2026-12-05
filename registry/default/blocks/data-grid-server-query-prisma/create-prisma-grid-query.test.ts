@@ -213,6 +213,11 @@ describe("rows", () => {
     expect(answer.rows[0]).toMatchObject({ id: 1, price: 1.5, big: "9007199254740993", born: "2024-02-29", name: "" });
   });
 
+  it("throws a TypeError when findMany answers a value that is not an array", async () => {
+    const { query } = make("postgresql", { findMany: () => ({ rows: [] }), count: () => 1 });
+    await expect(query.fetchRows(rowsRequest({}), CONTEXT)).rejects.toThrow(new TypeError("createPrismaGridQuery: `findMany` answered a value that is not an array, so the page has no rows. Pass the Prisma model delegate, such as `prisma.order`."));
+  });
+
   it("pads a Decimal to the column's scale, as PostgreSQL returns numeric(p, s), and never rounds", async () => {
     const decimal = (text: string) => ({ toFixed: () => text });
     const { model } = fake({ findMany: () => [{ id: 1, amount: decimal("12.5") }, { id: 2, amount: decimal("3") }, { id: 3, amount: decimal("1.234") }], count: () => 3 });

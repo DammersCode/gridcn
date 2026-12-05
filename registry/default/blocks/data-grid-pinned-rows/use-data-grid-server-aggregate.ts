@@ -4,6 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useStore } from "zustand";
 import { serverSpecKey, type GridErrorEvent, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitGridError, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -67,13 +69,13 @@ function reportChange(onChange: (result: ServerAggregateResult) => void, result:
 }
 
 function sanitizeAnswer(answer: unknown, columnIds: readonly string[], warnDropped: (columnId: string) => void): Record<string, unknown> {
-  if (typeof answer !== "object" || answer === null || Array.isArray(answer)) {
+  if (!isRecord(answer) || Array.isArray(answer)) {
     throw new TypeError("fetchAggregates must resolve an object of { [columnId]: value }");
   }
   const row: [string, unknown][] = [];
   for (const id of columnIds) {
     if (!Object.prototype.hasOwnProperty.call(answer, id)) continue;
-    const value = (answer as Record<string, unknown>)[id];
+    const value = answer[id];
     if (typeof value === "string" && value.length <= MAX_SERVER_AGGREGATE_TEXT) row.push([id, value]);
     else if (typeof value === "string" && !DECIMAL_TEXT.test(value)) row.push([id, value.slice(0, MAX_SERVER_AGGREGATE_TEXT)]);
     else if ((typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean" || value === null) row.push([id, value]);

@@ -37,6 +37,7 @@ import {
   pageStartOf,
   pageUnitsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Props for {@link DataGridSearch}. */
 export type DataGridSearchProps = {
@@ -124,7 +125,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
       if (searchMatches.length === 0) return;
       const wrapped = ((index % searchMatches.length) + searchMatches.length) % searchMatches.length;
       setMatchIndex(wrapped);
-      let match = searchMatches[wrapped]!; // wrapped is modulo'd into [0, searchMatches.length)
+      let match = at(searchMatches, wrapped);
       setActiveHit(match.rowId === undefined ? null : { rowId: match.rowId, columnId: match.columnId });
       // Opening the parents keeps the order of the hits, so the same index names the same hit.
       if (match.row < 0 && match.rowId !== undefined) {

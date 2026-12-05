@@ -19,11 +19,17 @@ import { generateDemoRows, type DemoRow } from "./demo-data";
 
 const STORAGE_KEY = "gridcn-column-layout-demo";
 
+// The grid checks each part of a seeded layout, so any object is safe to pass on.
+function isLayoutObject(value: unknown): value is Partial<ColumnLayout> {
+  return typeof value === "object" && value !== null;
+}
+
 /** Reads the persisted layout from localStorage. */
-function readLayout(): ColumnLayout | undefined {
+function readLayout(): Partial<ColumnLayout> | undefined {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ColumnLayout) : undefined;
+    const parsed: unknown = raw ? JSON.parse(raw) : undefined;
+    return isLayoutObject(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }

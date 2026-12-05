@@ -63,7 +63,8 @@ export function createLocalStorageViewsStorage(key = DEFAULT_VIEWS_KEY): DataGri
       if (text == null) return undefined;
       if (text.length > MAX_DOCUMENT_LENGTH) throw new Error("The stored views are too large to read");
       try {
-        return JSON.parse(text) as unknown;
+        const parsed: unknown = JSON.parse(text);
+        return parsed;
       } catch {
         return undefined;
       }

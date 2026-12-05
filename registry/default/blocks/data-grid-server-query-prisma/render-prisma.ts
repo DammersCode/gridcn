@@ -1,5 +1,5 @@
 import { QueryError } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type Operand, type OrderTerm, type PlanColumn, type Predicate, type Test, escapeLike, isTextual } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { type Operand, type OrderTerm, type PlanColumn, type Predicate, type Test, escapeLike, isTextual, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 
 /** A Prisma `where` input of the model. */
 export type PrismaWhere = Record<string, unknown>;
@@ -47,10 +47,12 @@ function join(key: "AND" | "OR", items: readonly PrismaNode[]): PrismaNode {
       continue;
     }
     const keys = Object.keys(item);
-    if (keys.length === 1 && keys[0] === key && Array.isArray(item[key])) out.push(...(item[key] as PrismaWhere[]));
+    const nested = item[key];
+    if (keys.length === 1 && keys[0] === key && Array.isArray(nested)) out.push(...nested.filter(isRecord));
     else out.push(item);
   }
-  return out.length === 0 ? neutral : out.length === 1 ? out[0]! : own({}, key, out);
+  const [first] = out;
+  return first === undefined ? neutral : out.length === 1 ? first : own({}, key, out);
 }
 
 export const and = (items: readonly PrismaNode[]): PrismaNode => join("AND", items);
@@ -60,7 +62,7 @@ const not = (item: PrismaNode): PrismaNode => (typeof item === "boolean" ? !item
 
 export const toWhere = (node: PrismaNode): PrismaWhere => (node === true ? {} : node === false ? { OR: [] } : node);
 
-const isPlainObject = (value: object): boolean => {
+const isPlainObject = (value: object): value is Record<string, unknown> => {
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 };
@@ -75,7 +77,7 @@ export function boundValues(node: unknown, inOr = false): number {
   if (inOr && keys.length === 0) throw new Error("gridcn Prisma adapter: an empty filter inside OR would match nothing; report this as a gridcn bug");
   let count = 0;
   for (const key of keys) {
-    const value = (node as Record<string, unknown>)[key];
+    const value = node[key];
     if (key === "mode" && typeof value === "string") continue;
     count += boundValues(value, key === "OR");
   }
@@ -117,7 +119,10 @@ export function nativeValue(column: PlanColumn, operand: Operand): unknown {
 /** A validated write value as the Prisma field type takes it: integers as numbers or `BigInt`, dates as `Date`. */
 export function writeValue(column: PlanColumn, value: unknown): unknown {
   if (value === null) return null;
-  if (column.kind === "number" && column.numeric !== "float" && column.numeric !== "decimal") return nativeValue(column, { kind: "bigint", v: BigInt(value as number | string) });
+  if (column.kind === "number" && column.numeric !== "float" && column.numeric !== "decimal") {
+    // `String()` keeps a value of another type failing in `BigInt`, never written raw
+    return nativeValue(column, { kind: "bigint", v: BigInt(typeof value === "number" || typeof value === "bigint" ? value : String(value)) });
+  }
   if (column.kind === "date" && typeof value === "string") return nativeValue(column, { kind: column.time ? "instant" : "date", v: value });
   return value;
 }

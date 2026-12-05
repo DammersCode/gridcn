@@ -13,6 +13,13 @@ import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type FileRow = { id: string; parent: string | null; name: string; kind: "Folder" | "File"; owner: string };
 
+/** `items[index]`, or a RangeError when it is missing, which would be a bug in this fixed data. */
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new RangeError(`No item at index ${index}`);
+  return item;
+}
+
 const OWNERS = ["Ada", "Grace", "Linus", "Margaret", "Ken"];
 const EXTENSIONS = ["ts", "tsx", "md", "json", "css", "png", "svg", "txt", "yml"];
 // Each roadmap file sits under a folder that starts closed.
@@ -21,7 +28,7 @@ const ROADMAPS = new Set(["p1.2.3", "p5.1.0"]);
 /** 8 projects with 5 modules each, 5 parts in each module, and 9 files in every part, plus 2 roadmap files: 2,050 rows. */
 function generateFiles(): FileRow[] {
   const rows: FileRow[] = [];
-  const add = (id: string, parent: string | null, name: string, kind: FileRow["kind"]) => rows.push({ id, parent, name, kind, owner: OWNERS[rows.length % OWNERS.length]! });
+  const add = (id: string, parent: string | null, name: string, kind: FileRow["kind"]) => rows.push({ id, parent, name, kind, owner: at(OWNERS, rows.length % OWNERS.length) });
   for (let a = 0; a < 8; a++) {
     add(`p${a}`, null, `project-${a + 1}`, "Folder");
     for (let b = 0; b < 5; b++) {

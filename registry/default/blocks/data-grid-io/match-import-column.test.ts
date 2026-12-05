@@ -88,6 +88,13 @@ describe("applyImportOptions", () => {
     expect(result).toEqual(["name", null, "age"]);
   });
 
+  it("throws when mapColumn returns a promise", () => {
+    // @ts-expect-error a plain JavaScript caller can still pass a promise-returning mapColumn
+    expect(() => applyImportOptions(["Name"], makeColumns(), { mapColumn: () => Promise.resolve("name") })).toThrow(
+      "[data-grid-io] mapColumn returned a promise, so applyImportOptions has no mapping. Return the column id synchronously.",
+    );
+  });
+
   it("defaultSkipColumns by 0-based index forces a skip", () => {
     const result = applyImportOptions(["Name", "Email", "Age"], makeColumns(), { defaultSkipColumns: [2] });
     expect(result).toEqual(["name", "email", null]);

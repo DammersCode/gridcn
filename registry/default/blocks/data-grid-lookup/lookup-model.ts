@@ -1,4 +1,5 @@
 import { mergeLabelLayers, toSafeText, type DataGridLookupLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** One choice a server offers: `value` is the stored key, `label` the text the user sees. */
 export type LookupOption = { value: string; label: string };
@@ -76,33 +77,37 @@ function clip(text: string): string {
   return text.length > MAX_LOOKUP_TEXT ? text.slice(0, MAX_LOOKUP_TEXT) : text;
 }
 
+/** A stored `{ value, label }` within the text cap, kept as is. */
+function isStoredOption(value: unknown): value is LookupOption {
+  if (!isRecord(value)) return false;
+  const key = value["value"];
+  const label = value["label"];
+  return typeof key === "string" && key !== "" && typeof label === "string" && label !== "" && key.length <= MAX_LOOKUP_TEXT && label.length <= MAX_LOOKUP_TEXT;
+}
+
 /** Reads any stored value as an option: a bare key stays visible as its own label (an unresolved value). */
 export function readLookup(value: unknown): LookupOption | null {
   if (value == null) return null;
-  if (typeof value === "object" && value !== null) {
-    const raw = value as { value?: unknown; label?: unknown };
-    if (typeof raw.value === "string" && raw.value !== "" && typeof raw.label === "string" && raw.label !== "" && raw.value.length <= MAX_LOOKUP_TEXT && raw.label.length <= MAX_LOOKUP_TEXT) {
-      return value as LookupOption;
-    }
-  }
+  if (isStoredOption(value)) return value;
   if (typeof value === "string" || (typeof value === "number" && Number.isFinite(value))) {
     const text = clip(toSafeText(value));
     return text === "" ? null : { value: text, label: text };
   }
-  if (typeof value !== "object") return null;
-  const raw = value as { value?: unknown; label?: unknown };
-  if (typeof raw.value !== "string" && !(typeof raw.value === "number" && Number.isFinite(raw.value))) return null;
-  const key = clip(toSafeText(raw.value));
+  if (!isRecord(value)) return null;
+  const rawValue = value["value"];
+  const rawLabel = value["label"];
+  if (typeof rawValue !== "string" && !(typeof rawValue === "number" && Number.isFinite(rawValue))) return null;
+  const key = clip(toSafeText(rawValue));
   if (key === "") return null;
-  const label = typeof raw.label === "string" && raw.label !== "" ? clip(raw.label) : key;
+  const label = typeof rawLabel === "string" && rawLabel !== "" ? clip(rawLabel) : key;
   return { value: key, label };
 }
 
 /** True when the stored value carries no label of its own. */
 export function isUnresolved(value: unknown): boolean {
   if (readLookup(value) === null) return false;
-  if (typeof value !== "object" || value === null) return true;
-  const label = (value as { label?: unknown }).label;
+  if (!isRecord(value)) return true;
+  const label = value["label"];
   return typeof label !== "string" || label === "";
 }
 
@@ -114,8 +119,9 @@ export function sanitizeOptions(answer: unknown, limit: number | undefined, ceil
   const out: LookupOption[] = [];
   for (const item of answer) {
     if (out.length >= max) break;
-    if (typeof item !== "object" || item === null) continue;
-    const { value, label } = item as { value?: unknown; label?: unknown };
+    if (!isRecord(item)) continue;
+    const value = item["value"];
+    const label = item["label"];
     if ((typeof value !== "string" && !(typeof value === "number" && Number.isFinite(value))) || typeof label !== "string") continue;
     const key = clip(toSafeText(value));
     if (key === "") continue;
@@ -130,7 +136,9 @@ type KnownOptions = { byLabel: Map<string, LookupOption | null>; byValue: Map<st
 const known = new WeakMap<object, KnownOptions>();
 
 function dropOldest<T>(map: Map<string, T>): void {
-  if (map.size > MAX_KNOWN_LABELS) map.delete(map.keys().next().value as string);
+  if (map.size <= MAX_KNOWN_LABELS) return;
+  const oldest = map.keys().next();
+  if (!oldest.done) map.delete(oldest.value);
 }
 
 /** Remembers an option so a copied label pastes back to its key. Bounded: the oldest entry leaves first. */

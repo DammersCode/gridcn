@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeFillTarget, detectSeries, fillDirection, generateFill, rectRelativeTo, type SeriesDescriptor } from "./fill";
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
@@ -472,5 +472,29 @@ describe("rectRelativeTo", () => {
       width: 1,
       height: 2,
     });
+  });
+});
+
+describe("generateFill with a custom detect", () => {
+  const source = [["a"], ["b"]];
+  const down: GridRect = { x: 0, y: 2, width: 1, height: 2 };
+
+  it("extends a series that detect returns", () => {
+    const counting: SeriesDescriptor = { extrapolate: (index) => `n${index}` };
+    expect(generateFill(source, down, "down", { detect: () => counting })).toEqual([["n2"], ["n3"]]);
+  });
+
+  it("tiles when detect returns null", () => {
+    expect(generateFill(source, down, "down", { detect: () => null })).toEqual([["a"], ["b"]]);
+  });
+
+  it("tiles and warns once when detect returns a promise", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const promised = Promise.resolve(null);
+    const detect = (): SeriesDescriptor | null => Object.assign(promised, { extrapolate: () => "x" });
+    expect(generateFill(source, down, "down", { detect })).toEqual([["a"], ["b"]]);
+    expect(generateFill(source, down, "down", { detect })).toEqual([["a"], ["b"]]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

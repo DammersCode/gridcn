@@ -3,6 +3,7 @@ import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
 import { markFileTextCell, markFileTextRow, markStoredValue } from "./cell-origin";
 import { sanitizeFormulaCell } from "@/registry/default/blocks/data-grid/data-grid";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Drops the quote that the formula guard of a CSV export put in front of formula-like text. */
 const unguardFormula = (text: string) => (text.startsWith("'") && sanitizeFormulaCell(text.slice(1)) === text ? text.slice(1) : text);
@@ -113,7 +114,7 @@ export type ImportCsvEncoding = (typeof IMPORT_CSV_ENCODINGS)[number] | Uppercas
 async function readCsvText(file: File, csvEncoding: ImportCsvEncoding | undefined): Promise<string> {
   if (csvEncoding === undefined) return file.text();
   const label = csvEncoding.trim().toLowerCase();
-  if (!(IMPORT_CSV_ENCODINGS as readonly string[]).includes(label)) throw new RangeError(`[data-grid-io] unsupported csvEncoding: ${csvEncoding}`);
+  if (!IMPORT_CSV_ENCODINGS.some((encoding) => encoding === label)) throw new RangeError(`[data-grid-io] unsupported csvEncoding: ${csvEncoding}`);
   return new TextDecoder(label).decode(await file.arrayBuffer());
 }
 
@@ -173,11 +174,18 @@ function countChar(text: string, char: string): number {
  * first: every field boundary is a delimiter, so one row cannot hold more fields than that. `step` then
  * stops the real parser at the first row, column, or cell breach.
  */
+const DELIMITER_GUESSES: readonly CsvDelimiter[] = [",", ";", "\t", "|"];
+
+/** The delimiter Papa guessed, or a comma when it guessed none of ours. */
+function guessedDelimiter(guess: string): CsvDelimiter {
+  return DELIMITER_GUESSES.find((delimiter) => delimiter === guess) ?? ",";
+}
+
 function parseCsvText(papa: typeof Papa, text: string, csvDelimiter: CsvDelimiter | undefined, limits: GridLimits): ParsedImportFile {
   const sample = text.slice(0, CSV_SAMPLE_CHARS);
   const newline = detectNewline(sample);
   const delimiter =
-    csvDelimiter ?? ((papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [",", ";", "	", "|"] }).meta.delimiter as CsvDelimiter | undefined) || ",");
+    csvDelimiter ?? guessedDelimiter(papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [...DELIMITER_GUESSES] }).meta.delimiter);
   if (countChar(text, delimiter) > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
   const rows: string[][] = [];
   let columns = 0;
@@ -344,7 +352,7 @@ function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits,
   forEachCell((row, col, value, numFmt, isError) => {
     if (value === null) return;
     const text = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
-    const cells = grid[row]!;
+    const cells = at(grid, row);
     cells[col] = text;
     if (typeof value === "string") markFileTextCell(cells, col, text);
     else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredValue(cells, col, text, value);
@@ -483,7 +491,7 @@ function readOle2Workbook(bytes: Uint8Array): Uint8Array {
   const directoryView = new DataView(directory.buffer);
   const entries: Ole2Entry[] = [];
   for (let at = 0; at + OLE2_DIRECTORY_ENTRY_BYTES <= directory.length; at += OLE2_DIRECTORY_ENTRY_BYTES) {
-    const type = directory[at + 66]!;
+    const type = directoryView.getUint8(at + 66);
     if (type === 0) continue;
     const nameLength = directoryView.getUint16(at + 64, true);
     let name = "";
@@ -698,16 +706,19 @@ export const INVALID_IMPORT_ROWS_MESSAGE = "invalid-import-rows";
  * strings inside the `maxRows`, `maxColumns`, and `maxCells` bounds. `extraRows` counts rows the caller
  * holds beside `rows` (a header row). Throws {@link INVALID_IMPORT_ROWS_MESSAGE} or the too-many-cells error.
  */
+// Array.isArray narrows to any[]; this keeps the elements unknown
+const isList: (value: unknown) => value is readonly unknown[] = Array.isArray;
+
 export function assertImportRows(rows: unknown, limits: ImportLimits, extraRows = 0): asserts rows is string[][] {
-  if (!Array.isArray(rows)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
+  if (!isList(rows)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
   const { maxRows, maxColumns, maxCells } = resolveImportLimits(limits);
   const bounds: GridLimits = { maxRows, maxColumns, maxCells };
   let columns = 0;
-  for (const row of rows as unknown[]) {
-    if (!Array.isArray(row)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
+  for (const row of rows) {
+    if (!isList(row)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
     if (row.length > columns) columns = row.length;
     if (columns > bounds.maxColumns) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
-    for (const cell of row as unknown[]) if (typeof cell !== "string") throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
+    for (const cell of row) if (typeof cell !== "string") throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
   }
   assertWithinLimits(rows.length + extraRows, columns, bounds);
 }

@@ -89,17 +89,18 @@ export type ColumnMapOptions<Id extends string = string> = {
   tieBreaker?: readonly Id[] | undefined;
 };
 
-declare const columnMapBrand: unique symbol;
+// module-private, so only defineColumnMap builds a ColumnMap; `Id | null` keeps the brand covariant in Id
+const columnMapBrand: unique symbol = Symbol("ColumnMap");
 
 /** The allow-list, the projection, and the semantics of the columns a request may name. */
 export type ColumnMap<Id extends string = string> = {
-  readonly [columnMapBrand]: Id;
+  readonly [columnMapBrand]: Id | null;
   /** Every column, `serverOnly` included, by id. */
   readonly byId: ReadonlyMap<string, PlanColumn>;
   /** The columns the client sees, in map order. */
   readonly visible: readonly PlanColumn[];
   /** The columns that give rows a total order. */
-  readonly tieBreaker: readonly PlanColumn[];
+  readonly tieBreaker: readonly [PlanColumn, ...PlanColumn[]];
 };
 
 export const MAX_SEARCH_COLUMNS = 16;
@@ -184,6 +185,23 @@ function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
   });
 }
 
+function tieBreakerOf(byId: ReadonlyMap<string, PlanColumn>, primaryKey: PlanColumn | undefined, ids: readonly string[]): readonly [PlanColumn, ...PlanColumn[]] {
+  const [firstId, ...restIds] = ids;
+  if (firstId === undefined) {
+    if (primaryKey) return [primaryKey];
+    throw new Error("defineColumnMap: mark one column `primaryKey` or pass `tieBreaker`, so every sort is a total order");
+  }
+  if (primaryKey) throw new Error("defineColumnMap: pass `primaryKey` or `tieBreaker`, not both");
+  const seen = new Set<PlanColumn>();
+  const resolve = (id: string): PlanColumn => {
+    const column = byId.get(id);
+    if (!column || column.serverOnly || seen.has(column)) throw new Error(`defineColumnMap: tieBreaker "${id}" is unknown, serverOnly, or repeated`);
+    seen.add(column);
+    return column;
+  };
+  return [resolve(firstId), ...restIds.map(resolve)];
+}
+
 /**
  * Validates the columns of a table and returns the map every query reads. A column maps to one physical column.
  *
@@ -196,28 +214,18 @@ function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
  */
 export function defineColumnMap<const C extends Record<string, ColumnSpec>>(columns: C, options: ColumnMapOptions<keyof C & string> = {}): ColumnMap<keyof C & string> {
   const byId = new Map<string, PlanColumn>();
-  for (const id of Object.keys(columns)) byId.set(id, resolveColumn(id, columns[id]!));
+  for (const [id, spec] of Object.entries<ColumnSpec>(columns)) byId.set(id, resolveColumn(id, spec));
   if (byId.size === 0) throw new Error("defineColumnMap: the map needs at least one column");
   const primaryKeys = [...byId.values()].filter((column) => column.primaryKey);
   if (primaryKeys.length > 1) throw new Error("defineColumnMap: at most one primaryKey; use `tieBreaker` for a composite key");
-  const tieBreakerIds = options.tieBreaker ?? [];
-  const tieBreaker: PlanColumn[] = [];
-  if (primaryKeys.length === 1 && tieBreakerIds.length === 0) tieBreaker.push(primaryKeys[0]!);
-  else if (tieBreakerIds.length > 0) {
-    if (primaryKeys.length === 1) throw new Error("defineColumnMap: pass `primaryKey` or `tieBreaker`, not both");
-    for (const id of tieBreakerIds) {
-      const column = byId.get(id);
-      if (!column || column.serverOnly || tieBreaker.includes(column)) throw new Error(`defineColumnMap: tieBreaker "${id}" is unknown, serverOnly, or repeated`);
-      tieBreaker.push(column);
-    }
-  } else throw new Error("defineColumnMap: mark one column `primaryKey` or pass `tieBreaker`, so every sort is a total order");
+  const tieBreaker = tieBreakerOf(byId, primaryKeys[0], options.tieBreaker ?? []);
   const searchable = [...byId.values()].filter((column) => column.searchable && !column.serverOnly);
   if (searchable.length > MAX_SEARCH_COLUMNS) throw new Error(`defineColumnMap: at most ${MAX_SEARCH_COLUMNS} searchable columns`);
   const visible = [...byId.values()].filter((column) => !column.serverOnly);
-  return Object.freeze({ byId, visible, tieBreaker }) as unknown as ColumnMap<keyof C & string>;
+  return Object.freeze({ [columnMapBrand]: null, byId, visible, tieBreaker });
 }
 
-/** The internal view of a map; the brand type hides it from callers. */
-export function mapOf(columns: ColumnMap): { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly PlanColumn[] } {
-  return columns as unknown as { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly PlanColumn[] };
+/** The internal view of a map. */
+export function mapOf(columns: ColumnMap): { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly [PlanColumn, ...PlanColumn[]] } {
+  return columns;
 }

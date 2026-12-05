@@ -52,10 +52,9 @@ import {
   useDataGridSortState,
   useDataGridVisibleColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
 import { useTreeRowMenuItems } from "./tree-menu-items";
-import { COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Ids of the built-in menu items. */
 export type BuiltInMenuItemId =
@@ -262,7 +261,7 @@ export function useDefaultCellMenuItems(args: {
       () => onClipboardFailed?.(),
     );
   };
-  const modifier = formatShortcut("mod", undefined, labels.keybindings.keys)[0]!;
+  const [modifier = ""] = formatShortcut("mod", undefined, labels.keybindings.keys);
   const hint = (label: string | ((modifier: string) => string)) => (typeof label === "function" ? label(modifier) : label);
   const clipboardTooltip = clipboardFailed ? hint(labels.contextMenu.clipboardFailed) : undefined;
 
@@ -286,6 +285,7 @@ export function useDefaultCellMenuItems(args: {
     specs.splice(
       specs.findIndex((spec) => spec.id === "clear-contents") + 1,
       0,
+      // fillDown and fillRight join GridAction only where data-grid-fill augments GridActions
       { id: "fill-down", label: labels.contextMenu.fillDown, disabled: readOnly, onClick: () => api.runShortcut("fillDown" as GridAction) },
       { id: "fill-right", label: labels.contextMenu.fillRight, disabled: readOnly, onClick: () => api.runShortcut("fillRight" as GridAction) },
     );

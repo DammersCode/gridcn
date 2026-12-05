@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { Download } from "lucide-react";
 import { useDataGridLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -97,7 +98,7 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
 
   const singleFormat = formats.length === 1 && !source;
   const trigger = (
-    <Button type="button" variant="ghost" size="icon" className={className} aria-label={singleFormat && running ? labels.io.exportCancel : labels.io.exportButtonAriaLabel} aria-busy={running || undefined} onClick={singleFormat ? () => (running ? cancelExport() : runExport(formats[0]!, false)) : undefined}>
+    <Button type="button" variant="ghost" size="icon" className={className} aria-label={singleFormat && running ? labels.io.exportCancel : labels.io.exportButtonAriaLabel} aria-busy={running || undefined} onClick={singleFormat ? () => (running ? cancelExport() : runExport(at(formats, 0), false)) : undefined}>
       <Download />
     </Button>
   );

@@ -44,11 +44,14 @@ export function parseTreeSelection(input: unknown, options: ParseServerSpecOptio
   if (typeof all !== "boolean") throw new ServerSpecError("selection.all", "must be a boolean");
   let total = 0;
   for (const name of LISTS) {
-    const list = selection[name];
+    const list: unknown = selection[name];
     if (!Array.isArray(list)) throw new ServerSpecError(`selection.${name}`, "must be an array");
     total += list.length;
   }
   if (total > MAX_TREE_SELECTION_IDS) throw new ServerSpecError("selection", `holds more than ${MAX_TREE_SELECTION_IDS} ids`);
-  const listOf = (name: (typeof LISTS)[number]) => (selection[name] as unknown[]).map((id, index) => rowId(id, `selection.${name}[${index}]`));
+  const listOf = (name: (typeof LISTS)[number]) => {
+    const list: unknown = selection[name];
+    return Array.isArray(list) ? list.map((id: unknown, index) => rowId(id, `selection.${name}[${index}]`)) : [];
+  };
   return { all, checkedIds: listOf("checkedIds"), uncheckedIds: listOf("uncheckedIds"), exactIds: listOf("exactIds"), mixedIds: listOf("mixedIds"), spec: specOf(selection["spec"], options) };
 }

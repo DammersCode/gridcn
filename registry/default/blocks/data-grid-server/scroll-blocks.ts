@@ -9,7 +9,7 @@ import { readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, 
 import { emittedWhenSame, pruneIds, stashGuardedRows, trackDeletes, unionIds, useRefreshGuard, writeBlocks, type ProtectedRows } from "./refresh-guard";
 import { cursorKey, MAX_SEEN_CURSORS, needsNextBlock, skeletonCount, startsSequence, stepSequence } from "./scroll-sequence";
 import { chunkAligned, chunkRange, expandRange, mergeRanges, rangeSize, subtractRanges, sumRangeSizes } from "./range-math";
-import { DEFAULT_MAX_LOADED_ROWS, MAX_SEQUENTIAL_REVALIDATE_BLOCKS, distanceToCentre, dueWanted, keepRange, rangesIntersect, readFetchLimits, trackWanted, type FetchLimits } from "./fetch-hygiene";
+import { DEFAULT_MAX_LOADED_ROWS, MAX_SEQUENTIAL_REVALIDATE_BLOCKS, dueWanted, nearestTo, keepRange, rangesIntersect, readFetchLimits, trackWanted, type FetchLimits } from "./fetch-hygiene";
 import { readScrollSeed } from "./scroll-seed";
 import { DEFAULT_BLOCK_SIZE, DEFAULT_OVERSCAN, abortRequestsExcept, busy, commitOnFrame, createCore, forgetDisplacedWhenIdle, freshSequence, oldestMark, positiveInteger, rangeKey, resetQueues, runPumps, unacknowledgedWithoutSave, type Core, type Guard } from "./scroll-core";
 import { evictedBlocksIn, evictSequenceRows, sequenceLoaded, shiftBlocks } from "./sequence-eviction";
@@ -120,16 +120,16 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     if (coreRef.current === null) coreRef.current = createCore<TData>();
     return coreRef.current;
   }, []);
-  const [seed] = useState(() => readScrollSeed(isGroupsAnswer(options.initialAnswer) ? undefined : (options.initialAnswer as ServerRowsAnswer<TData, TCursor> | undefined), serverSpecKey(spec), positiveInteger(options.blockSize, DEFAULT_BLOCK_SIZE, 1), options.source));
+  const [seed] = useState(() => readScrollSeed(isGroupsAnswer(options.initialAnswer) ? undefined : options.initialAnswer, serverSpecKey(spec), positiveInteger(options.blockSize, DEFAULT_BLOCK_SIZE, 1), options.source));
   const seedRef = useRef(seed);
-  const [rows, setRows] = useState<(TData | undefined)[]>(() => seed?.rows ?? []);
+  const [rows, setRows] = useState<readonly (TData | undefined)[]>(() => seed?.rows ?? []);
   const [count, setCount] = useState<number | null>(() => seed?.count ?? null);
   const [loadedCount, setLoadedCount] = useState(() => seed?.loadedCount ?? 0);
   const [skeletons, setSkeletons] = useState<number | null>(() => seed?.skeletons ?? null);
   const { plugins: guardPlugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows } = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores });
   const [loading, setLoading] = useState(seed === null);
   const [error, setError] = useState<unknown>(null);
-  const [held, setHeld] = useState<{ rows: (TData | undefined)[]; count: number | null } | null>(null);
+  const [held, setHeld] = useState<{ rows: readonly (TData | undefined)[]; count: number | null } | null>(null);
   const shown = useRef({ rows, count });
   const holding = useRef(false);
   // Rows a user wrote while the old rows were held: the answers asked for before the write keep the written values.
@@ -184,8 +184,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     const core = getCore();
     const pending = core.pending.splice(0);
     if (pending.length === 0) return;
-    const batch = pending.map(({ start, rows, guard, mark }) => ({ start, rows: overlayPushed(rows, mark, start, live.current.options.getRowId as (row: TData | undefined, index: number) => string), guard: unionIds(guard, savedSince(mark)) }));
-    const final = pending[pending.length - 1]!.final === true || core.inFlight.size === 0;
+    const batch = pending.map(({ start, rows, guard, mark }) => ({ start, rows: overlayPushed(rows, mark, start, live.current.options.getRowId), guard: unionIds(guard, savedSince(mark)) }));
+    const final = pending.at(-1)?.final === true || core.inFlight.size === 0;
     const displaced = core.displaced;
     const memory = { orphans: core.orphans, carried: core.carried };
     const length = core.kind === "sequence" ? core.rowsLength : null;
@@ -479,8 +479,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       // Fewer rows than the scroll position: the grid shows the last rows, so those are the rows the hold waits for.
       const visible = window === null ? null : window.end <= end ? window : { start: Math.max(0, end - (window.end - window.start)), end };
       const rest = force || visible === null ? [] : subtractRanges(visible, [...core.loaded, ...core.empty]);
-      if (rest.some((range) => range.end > range.start)) {
-        if (visible !== window) windowRef.current(visible!);
+      if (visible !== null && rest.some((range) => range.end > range.start)) {
+        if (visible !== window) windowRef.current(visible);
         return;
       }
       // Rows that wait for the next frame commit now, so the frame that drops the held rows shows them.
@@ -516,7 +516,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
         setError(failure);
         reportLoadFailure(live.current.gridStores, live.current.options.onError, failure, () => live.current.retry());
       };
-      const request = { spec: live.current.spec, start: range.start, end: range.end, cursor, reason: core.reason, signal: controller.signal } as ServerRowsRequest<TCursor>;
+      const request: ServerRowsRequest<TCursor> = { spec: live.current.spec, start: range.start, end: range.end, cursor: cursor as TCursor | undefined, reason: core.reason, signal: controller.signal }; // the core keeps the app's TCursor untyped
       let landed = false;
       // A landed sequential block re-checks the rendered window once its request has settled, so the chain goes on while the window stays near the end.
       const afterSettle = () => {
@@ -584,11 +584,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     }
     if (core.kind !== "random" || core.count === null) return;
     while (core.inFlight.size < maxConcurrentFetches && core.owed.length > 0) {
-      let nearest = 0;
-      core.owed.forEach((block, index) => {
-        if (distanceToCentre(block, centre) < distanceToCentre(core.owed[nearest]!, centre)) nearest = index;
-      });
-      runFetch(core.owed.splice(nearest, 1)[0]!);
+      const [next] = core.owed.splice(nearestTo(core.owed, centre), 1);
+      if (next !== undefined) runFetch(next);
     }
     if (core.owed.length > 0) return;
     const free = maxConcurrentFetches - core.inFlight.size;
@@ -837,7 +834,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
     }
     commit();
     const size = blockSize();
-    if (core.kind === "sequence") {
+    const total = core.count;
+    if (core.kind === "sequence" || total === null) {
       abortRequests();
       resetQueues(core);
       core.failed.clear();
@@ -848,13 +846,13 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       runFetch({ start: 0, end: size });
       return;
     }
-    const keep = core.lastWindow ? expandRange(core.lastWindow, { overscan: overscanOf(), blockSize: size, total: core.count! }) : { start: 0, end: Math.min(size, core.count!) };
+    const keep = core.lastWindow ? expandRange(core.lastWindow, { overscan: overscanOf(), blockSize: size, total }) : { start: 0, end: Math.min(size, total) };
     abortRequests();
     resetQueues(core);
     core.failed.clear();
     core.empty = [];
     setError(null);
-    for (const outside of subtractRanges({ start: 0, end: core.count! }, [keep])) evictRange(outside);
+    for (const outside of subtractRanges({ start: 0, end: total }, [keep])) evictRange(outside);
     core.owed = chunkRange(keep, size);
     setLoading(core.owed.length > 0);
     pumpRef.current();
@@ -915,7 +913,8 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       const core = getCore();
       commit();
       // `next` is the grid's snapshot and can predate rows a landed block wrote; replaying the operations on the latest rows keeps them.
-      const replay = (prev: (TData | undefined)[]) => (change.ops.length > 0 ? emittedWhenSame(applyChangeWith(prev as TData[], change, getRowId, { rowOfUpdate: updateRowOf(change) }) as (TData | undefined)[], next) : (next.slice() as (TData | undefined)[]));
+      // holes are `undefined`, and getRowId gives them a hole id, so the change applies over them as rows
+      const replay = (prev: readonly (TData | undefined)[]) => (change.ops.length > 0 ? emittedWhenSame<TData | undefined>(applyChangeWith(prev as readonly TData[], change, getRowId, { rowOfUpdate: updateRowOf(change) }), next) : next.slice());
       // A write during the hold changes the held rows only: their indexes mean nothing in the rows of the new spec. A push reaches the
       // answer through the refresh guard; a user write is kept as the local copy of its row, and the answers of the new spec keep it.
       if (holding.current) {
@@ -970,16 +969,16 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   const plugins = useMountedPlugins(guardPlugins, options.plugins);
   const providerProps = useMemo<UseDataGridServerRowsScrollProviderProps<TData>>(
     () => ({
-      data: (held?.rows ?? rows) as TData[],
+      data: (held?.rows ?? rows) as readonly TData[], // unloaded rows are `undefined`; getRowId gives them hole ids
       getRowId,
       onDataChange,
       ...(onSave ? { onSave } : {}),
       onRenderedRowsChange,
       sortMode: "server",
       filterMode: "server",
-      sortState: spec.sorts as SortSpec[],
+      sortState: spec.sorts as SortSpec[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onSortChange,
-      filterState: spec.filters as FilterNode[],
+      filterState: spec.filters as FilterNode[], // the result type keeps a mutable array for compatibility; the grid never writes it
       onFilterChange, onFilterJoinChange, filterJoin: spec.filterJoin ?? "and",
       searchText: spec.searchText,
       onSearchTextChange,

@@ -10,6 +10,7 @@ import {
   type GridErrorEvent,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitGridError, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import {
   MAX_DOCUMENT_LENGTH,
   MAX_VIEW_FILE_LENGTH,
@@ -34,6 +35,14 @@ import {
 } from "./view-state";
 import { createLocalStorageViewsStorage, DEFAULT_VIEWS_KEY, type DataGridViewsStorage } from "./view-storage";
 import { useWarnSharedViewsKey } from "./shared-key";
+
+/** The numeric entries of a widths key this hook wrote with `JSON.stringify`. */
+function parseWidths(json: string): Record<string, number> {
+  const parsed: unknown = JSON.parse(json);
+  const widths: Record<string, number> = {};
+  if (isRecord(parsed)) for (const [id, width] of Object.entries(parsed)) if (typeof width === "number") widths[id] = width;
+  return widths;
+}
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -246,8 +255,12 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
         left = writePivotWidths(Object.fromEntries(waiting));
         const widths = storeApi.getState().columnWidths;
         // the store clamps a width, so the baseline takes the landed widths back from it
-        const landed = [...waiting.keys()].filter((id) => !left.has(id) && widths[id] !== undefined).map((id) => [id, widths[id]!] as const);
-        if (landed.length > 0) setApplied((view) => view && { ...view, pivotWidths: { ...view.pivotWidths, ...Object.fromEntries(landed) } });
+        const landed: Record<string, number> = {};
+        for (const id of waiting.keys()) {
+          const width = widths[id];
+          if (!left.has(id) && width !== undefined) landed[id] = width;
+        }
+        if (Object.keys(landed).length > 0) setApplied((view) => view && { ...view, pivotWidths: { ...view.pivotWidths, ...landed } });
         if (left.size === 0) stopPendingWidths();
       });
     },
@@ -421,7 +434,7 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   const activeView = views.find((v) => v.id === activeViewId) ?? null;
 
   const current = useMemo(
-    () => viewStateOf({ sortState, groupBy, filterState, filterJoin, searchText, searchOptions, columnLayout, pivotColumnIds, pivotWidths: JSON.parse(pivotWidthsKey) as Record<string, number> }),
+    () => viewStateOf({ sortState, groupBy, filterState, filterJoin, searchText, searchOptions, columnLayout, pivotColumnIds, pivotWidths: parseWidths(pivotWidthsKey) }),
     [sortState, groupBy, filterState, filterJoin, searchText, searchOptions, columnLayout, pivotColumnIds, pivotWidthsKey],
   );
   const currentKey = useMemo(() => (activeView ? viewStateKey(current) : null), [activeView, current]);

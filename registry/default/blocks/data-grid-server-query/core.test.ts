@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { operatorsForColumnType } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_FILTER_GROUP_DEPTH } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { operatorsForColumnType, MAX_FILTER_GROUP_DEPTH } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { defineColumnMap } from "./column-map";
 import { assertCustomOperatorHandlers, createGridQuery, type GroupsAnswer, type QueryExecutor, type RowsAnswer } from "./create-grid-query";
 import { defaultOperatorsFor, describeFilterOperators } from "./describe-filter-operators";
@@ -618,6 +617,13 @@ describe("createGridQuery pivot", () => {
   it("throws at creation when the capability is on and the keys query is missing", () => {
     const { executor } = fakeExecutor();
     expect(() => createGridQuery({ columns: pivotColumns, executor: { ...executor, capabilities: { ...executor.capabilities, pivot: true } } })).toThrow(/selectPivotKeys/);
+  });
+
+  it("refuses a pivot when the keys query is removed after creation", async () => {
+    const { executor } = pivotExecutor(["a"], 1, () => [[1]]);
+    const query = createGridQuery({ columns: pivotColumns, executor });
+    delete executor.selectPivotKeys;
+    await expect(query.fetchRows(ask())).rejects.toMatchObject({ code: "unsupported", path: ["spec"] });
   });
 });
 

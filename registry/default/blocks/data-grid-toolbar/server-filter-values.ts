@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDataGridLabels, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitGridError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { columnMatchCase, customOperatorsOf, narrowingFilters } from "./distinct-values";
 import type { SetFilterOption } from "./set-filter-list";
@@ -38,12 +39,13 @@ export function mergeKnownValues(
 
 /** Reads an untrusted provider response: string values only, one entry per lowercase value, at most {@link MAX_SET_FILTER_ENTRIES}. `null` when the shape is wrong. */
 export function sanitizeServerValues(response: unknown, matchCase = false): { options: ServerFilterOption[]; capped: boolean } | null {
-  const values = (response as { values?: unknown } | null)?.values;
+  const values = isRecord(response) ? response["values"] : undefined;
   if (!Array.isArray(values)) return null;
   const byKey = new Map<string, ServerFilterOption>();
   let capped = false;
   for (const entry of values) {
-    const value = (entry as { value?: unknown } | null)?.value;
+    if (!isRecord(entry)) continue;
+    const value = entry["value"];
     if (typeof value !== "string") continue;
     const text = value.slice(0, MAX_LABEL_LENGTH);
     const key = matchCase ? text : text.toLowerCase();
@@ -52,7 +54,8 @@ export function sanitizeServerValues(response: unknown, matchCase = false): { op
       capped = true;
       break;
     }
-    const { label, count } = entry as { label?: unknown; count?: unknown };
+    const label = entry["label"];
+    const count = entry["count"];
     byKey.set(key, {
       key,
       label: typeof label === "string" ? label.slice(0, MAX_LABEL_LENGTH) : text,
@@ -64,7 +67,7 @@ export function sanitizeServerValues(response: unknown, matchCase = false): { op
 }
 
 const hasChoices = (column: AnyColumnDef): boolean => {
-  const choices = (column.options as { choices?: unknown } | undefined)?.choices;
+  const choices = isRecord(column.options) ? column.options["choices"] : undefined;
   return Array.isArray(choices) && choices.length > 0;
 };
 

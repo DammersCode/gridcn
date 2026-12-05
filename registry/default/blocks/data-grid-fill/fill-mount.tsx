@@ -16,9 +16,9 @@ function useInteractionLayoutFromContext(): InteractionLayout {
     // derivation as root.tsx's own interactionLayout memo.
     let pinnedLeftWidth = layout.markerWidth;
     let pinnedRightWidth = 0;
-    for (let i = 0; i < layout.widths.length; i++) {
-      if (layout.pins[i] === "start") pinnedLeftWidth += layout.widths[i]!;
-      if (layout.pins[i] === "end") pinnedRightWidth += layout.widths[i]!;
+    for (const [i, width] of layout.widths.entries()) {
+      if (layout.pins[i] === "start") pinnedLeftWidth += width;
+      if (layout.pins[i] === "end") pinnedRightWidth += width;
     }
     return {
       trackLefts: layout.trackLefts,

@@ -55,16 +55,13 @@ export type Conflict = {
   discardOnly: boolean;
 };
 
-export type Draft = {
-  key: string;
-  kind: "new" | "edit";
-  commentId?: string | undefined;
-  rowId: string;
-  columnId: string;
-  text: string;
-  baseVersion: number;
-  baseWriteId: string | undefined;
-};
+/** A draft without its key: a `"new"` draft has no comment yet, an `"edit"` draft names the comment it edits. */
+export type DraftInput = { rowId: string; columnId: string; text: string; baseVersion: number; baseWriteId: string | undefined } & (
+  | { kind: "new"; commentId?: undefined }
+  | { kind: "edit"; commentId: string }
+);
+
+export type Draft = DraftInput & { key: string };
 
 export type Tombstone = { id: string; rowId: string; columnId: string; version: number; expiresAt: number };
 
@@ -252,6 +249,11 @@ export function changeAlias(st: CommentsState, change: CommentChange): CommentCh
     const comment = withAlias(st, change.comment);
     return comment === change.comment ? change : Object.freeze({ ...change, comment });
   }
+  return deleteAlias(st, change);
+}
+
+/** {@link changeAlias} for a delete, which keeps the delete type. */
+export function deleteAlias(st: CommentsState, change: Extract<CommentChange, { kind: "delete" }>): Extract<CommentChange, { kind: "delete" }> {
   const rowId = resolveAlias(st, change.rowId);
   return rowId === change.rowId ? change : Object.freeze({ ...change, rowId });
 }
@@ -381,7 +383,7 @@ export function dropCommentUi(st: CommentsState, id: string): void {
 }
 
 export function rebaseDraft(st: CommentsState, p: Pending, confirmed: CellComment): void {
-  const draft = st.drafts.get(editDraftKey(p.change.kind === "upsert" ? p.change.comment.id : (p.change as { id: string }).id));
+  const draft = st.drafts.get(editDraftKey(p.change.kind === "upsert" ? p.change.comment.id : p.change.id));
   if (draft && draft.baseVersion === p.baseVersion && draft.baseWriteId === p.baseWriteId && confirmed.version === p.baseVersion + 1) {
     draft.baseVersion = confirmed.version;
     draft.baseWriteId = confirmed.writeId;
