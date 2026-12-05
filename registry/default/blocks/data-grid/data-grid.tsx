@@ -346,11 +346,12 @@ export function DataGrid<TData>(props: DataGridProps<TData>): ReactNode {
   const rootProps: Record<string, unknown> = {};
   const providerProps: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rest)) (ROOT_PROP_KEYS.has(key) ? rootProps : providerProps)[key] = value;
+  const provider = providerProps as DataGridProviderProps<TData>; // the loop above split the props by key: this record holds the provider's
+  const root = rootProps as DataGridRootProps<TData>; // and this one the root's
   return (
-    // props are split by key at runtime; each record holds that component's props
-    <DataGridProvider {...(providerProps as DataGridProviderProps<TData>)}>
+    <DataGridProvider {...provider}>
       {toolbar}
-      <DataGridRoot {...(rootProps as DataGridRootProps<TData>)}>
+      <DataGridRoot {...root}>
         {children ?? (
           <>
             <DataGridHeader renderHeaderCell={renderHeaderCell} />

@@ -185,6 +185,11 @@ export function useRowOperationTargets(row: number) {
   return { ...rowOperationTargets({ checkedRowsLifetime, selection, hiddenCheckedRowIds, allMatching, treeChecks, data, viewIndex, getRowId }, row), subtree: treeChecks !== null };
 }
 
+/** A command name is a `GridAction` once a plugin registers it, as data-grid-fill does for `fillDown`. */
+function isRegisteredAction(name: string, commands: Readonly<Record<string, unknown>> | null): name is GridAction {
+  return commands?.[name] !== undefined;
+}
+
 function viewRowOfId(state: Parameters<typeof rowIdAtViewRow>[0], rowId: string): number {
   for (let viewRow = 0; viewRow < state.viewIndex.length; viewRow++) if (rowIdAtViewRow(state, viewRow) === rowId) return viewRow;
   return -1;
@@ -281,13 +286,14 @@ export function useDefaultCellMenuItems(args: {
     { id: "clear-contents", label: labels.contextMenu.clearContents, icon: <Eraser className="size-4 text-muted-foreground" />, shortcut: keymap.clearContents?.[0], disabled: readOnly, onClick: () => actions.deleteSelection() },
     { id: "sep-rows", separator: true },
   ];
-  if (selectionPointer === "touch" && commands?.["fillDown"] && commands["fillRight"]) {
+  const fillDown: string = "fillDown";
+  const fillRight: string = "fillRight";
+  if (selectionPointer === "touch" && isRegisteredAction(fillDown, commands) && isRegisteredAction(fillRight, commands)) {
     specs.splice(
       specs.findIndex((spec) => spec.id === "clear-contents") + 1,
       0,
-      // fillDown and fillRight join GridAction only where data-grid-fill augments GridActions
-      { id: "fill-down", label: labels.contextMenu.fillDown, disabled: readOnly, onClick: () => api.runShortcut("fillDown" as GridAction) },
-      { id: "fill-right", label: labels.contextMenu.fillRight, disabled: readOnly, onClick: () => api.runShortcut("fillRight" as GridAction) },
+      { id: "fill-down", label: labels.contextMenu.fillDown, disabled: readOnly, onClick: () => api.runShortcut(fillDown) },
+      { id: "fill-right", label: labels.contextMenu.fillRight, disabled: readOnly, onClick: () => api.runShortcut(fillRight) },
     );
   }
   if (canInsertRow && !serverGroups) {
