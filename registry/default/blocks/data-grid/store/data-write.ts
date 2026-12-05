@@ -1325,7 +1325,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       const swapped = plan.map(({ newId, row, index }): DataOp<unknown> => ({ type: "update", rowId: newId, row, prev: s.data[index] }));
       cellErrors = applyRowValidation(s, cellErrors, nextData, swapped);
       const cells = columnIds.map((columnId) => ({ columnId, value: undefined, prev: undefined }));
-      const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>); // the ops keep their shape with new cells, over erased rows
+      const touched = swapped.map((op) => ({ ...op, cells }) as DataOp<unknown>); // each operation keeps its shape with new cells, over erased rows
       writeThenEmit(ctx, s, nextData, change, () =>
         set(withChecks(s, {
           data: nextData,
