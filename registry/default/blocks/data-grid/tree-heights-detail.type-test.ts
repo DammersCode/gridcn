@@ -51,6 +51,7 @@ export function treeAndHeightsInferTheRow() {
     defaultExpanded: open,
     getRowHeight: (row, dataRowIndex) => row.lines * 20 + dataRowIndex,
   });
+  DataGrid({ data: rows, columns, getRowHeight: (row) => (row.lines > 1 ? "auto" : 36) });
   const untyped: Pick<DataGridSyncProps, "getRowHeight"> = { getRowHeight: (row) => (row === null ? 1 : 2) };
   void untyped;
 }
@@ -62,6 +63,8 @@ export function treeAndHeightsRejectMisuse() {
   DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: { other: string }) => row.other });
   // @ts-expect-error getRowHeight returns a number
   DataGrid({ data: rows, columns, getRowHeight: (row: Row) => row.name });
+  // @ts-expect-error getRowHeight returns a number or "auto"
+  DataGrid({ data: rows, columns, getRowHeight: () => "fit" as const });
   // @ts-expect-error treeColumn is one column id
   DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: Row) => row.parent, treeColumn: ["name"] });
 }
