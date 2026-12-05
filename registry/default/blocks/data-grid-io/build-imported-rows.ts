@@ -4,6 +4,7 @@ import { dateCellType, numberCellType } from "@/registry/default/blocks/data-gri
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, UNPARSEABLE_MESSAGE, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { cellOriginOf } from "./cell-origin";
 import { yieldToEventLoop } from "./export-source";
+import { at, isRecord } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -70,7 +71,7 @@ export type BuildImportedRowsOptions<TData> = {
   /** Checked between chunks on the chunked path (above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows, or with `processCellFromText`) and after an async `createRow`; an aborted signal throws `"import-cancelled"`. A small synchronous build ignores it. */
   signal?: AbortSignal | undefined;
   /** The rows the import joins. `unique()` compares each imported value with them and with the other imported rows. The default append passes the grid's `data`. Default `[]`. */
-  existingRows?: readonly TData[] | undefined;
+  existingRows?: readonly unknown[] | undefined;
   /** Runs once per built row after the build parses its cells, like the grid's `validateRow`. A verdict entry for a mapped column clears that cell and lands in `rejected`; an entry for an unmapped column lands in `flagged` with `importColumnIndex` `-1`. A throw or a rejection gives that row no verdict; the first throw and the first rejection per function go to `reportError`. Rows run in chunks, so `signal` cancels between chunks. */
   validateRow?: ((row: TData, rowId: string, ctx: GateContext) => Record<string, string> | null | undefined | Promise<Record<string, string> | null | undefined>) | undefined;
   /** The id `validateRow` receives for built row `index`. Default: `String(index)`. */
@@ -158,11 +159,11 @@ async function validateBuiltRows<TData>(
       }
       try {
         const verdict = validateRow(row, rowId, gateCtx);
-        if (isThenable(verdict)) {
+        if (isThenable<Verdict>(verdict)) {
           const onRejected = (error: unknown) => {
             if (!signal.aborted) reportCallbackErrorOnce(validateRow, "import validateRow rejected", "validateRow rejected during an import, so the row gets no verdict:", error);
           };
-          settling.push(Promise.resolve(verdict as Promise<Verdict>).then((value) => void (verdicts[offset] = value), onRejected));
+          settling.push(Promise.resolve(verdict).then((value) => void (verdicts[offset] = value), onRejected));
         } else verdicts[offset] = verdict;
       } catch (error) {
         reportCallbackErrorOnce(validateRow, "import validateRow threw", "validateRow threw during an import, so the row gets no verdict:", error);
@@ -250,7 +251,7 @@ function finishSmallImport<TData>(
   columnsById: ReadonlyMap<string, ColumnDefOf<TData>>,
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   rows: TData[],
-  existingRows: readonly TData[],
+  existingRows: readonly unknown[],
 ): BuildImportedRowsResult<TData> | Promise<BuildImportedRowsResult<TData>> {
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];
@@ -267,7 +268,7 @@ const READS_STORED_DATE = Symbol.for("gridcn.reads-stored-date");
 /** The text a cell type reads for a stored workbook date, whose UTC fields hold the wall time of the sheet. */
 function storedDateText(cellType: { fromText: unknown }, date: Date): string | undefined {
   if (cellType.fromText === dateCellType.fromText) return date.toISOString().slice(0, 10);
-  return (cellType as { [READS_STORED_DATE]?: unknown })[READS_STORED_DATE] === true ? date.toISOString().slice(0, 23) : undefined;
+  return READS_STORED_DATE in cellType && cellType[READS_STORED_DATE] === true ? date.toISOString().slice(0, 23) : undefined;
 }
 
 /** One resolved mapping entry: the source column index paired with its target column definition. */
@@ -298,7 +299,8 @@ function buildCellsForRange<TData>(
   const items: ValidateBatchItem[] = [];
   const cells: ImportCell<TData>[] = [];
   for (let rowIndex = start; rowIndex < end; rowIndex++) {
-    const sourceRow = dataRows[rowIndex]!; // start/end are within dataRows.length by construction
+    const sourceRow = at(dataRows, rowIndex);
+    const row = at(rows, rowIndex);
     for (const { importColumnIndex, gridColumnId } of activeMappings) {
       const column = columnsById.get(gridColumnId);
       if (!column) continue;
@@ -316,9 +318,10 @@ function buildCellsForRange<TData>(
       // as AnyColumnDef: the SDK takes row-erased columns (accessorFn is contravariant in TData)
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText
-        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, { scope: processCellFromText, aborted: () => signal.aborted })
+        ? parseWithHook("processCellFromText", () => processCellFromText(text, { row, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, { scope: processCellFromText, aborted: () => signal.aborted })
         : safeFromText(cellType, parseText, options, columnValidate);
-      items.push({ validate: parsed.validate as never, value: parsed.value, row: rows[rowIndex] });
+      // as never: the batch takes row-erased validators; this one reads this import's TData
+      items.push({ validate: parsed.validate as never, value: parsed.value, row });
       cells.push({ rowIndex, importColumnIndex, column, cellType, warn: column.validationMode === "warn" });
     }
   }
@@ -338,12 +341,13 @@ const plainOptionsOf = new WeakMap<object, unknown>();
 
 /** The options without `format` and `locale` when the format is currency or percent, or the type is the built-in number, so text that is not the file's own reads in the plain number grammar. */
 function withoutLocaleReading(cellType: { fromText: unknown }, options: unknown): unknown {
-  const own = options as { format?: { style?: unknown } | undefined; locale?: unknown } | undefined;
-  const style = own?.format?.style;
-  const localeNumber = cellType.fromText === numberCellType.fromText && (own?.format !== undefined || own?.locale !== undefined);
+  if (!isRecord(options)) return options;
+  const format = options["format"];
+  const style = isRecord(format) ? format["style"] : undefined;
+  const localeNumber = cellType.fromText === numberCellType.fromText && (format !== undefined || options["locale"] !== undefined);
   if (style !== "currency" && style !== "percent" && !localeNumber) return options;
-  let plain = plainOptionsOf.get(options as object);
-  if (plain === undefined) plainOptionsOf.set(options as object, (plain = { ...(options as object), format: undefined, locale: undefined }));
+  let plain = plainOptionsOf.get(options);
+  if (plain === undefined) plainOptionsOf.set(options, (plain = { ...options, format: undefined, locale: undefined }));
   return plain;
 }
 
@@ -371,7 +375,7 @@ async function buildImportedRowsChunked<TData>(
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>,
   signal: AbortSignal,
-  existingRows: readonly TData[],
+  existingRows: readonly unknown[],
   processCellFromText?: ProcessCellFromText<TData>,
 ): Promise<BuildImportedRowsResult<TData>> {
   const created = startRows(dataRows.length, createRow, signal);
@@ -453,9 +457,9 @@ function writeCells<TData>(
   };
 
   for (let i = 0; i < cells.length; i++) {
-    const cell = cells[i]!; // i < cells.length by loop condition
+    const cell = cells[i];
     const result = results[i];
-    if (!result) continue;
+    if (!cell || !result) continue;
     const isRejected = "error" in result;
     const keepsValue = isRejected && cell.warn && !result.thrown;
     if (isRejected) (keepsValue ? flagged : rejected).push({ rowIndex: cell.rowIndex, importColumnIndex: cell.importColumnIndex, gridColumnId: cell.column.id, message: rejectionMessage(result) });

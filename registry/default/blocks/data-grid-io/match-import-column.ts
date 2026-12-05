@@ -62,9 +62,10 @@ export function matchImportColumns(importHeaders: readonly string[], gridColumns
     const key = header.trim().toLowerCase();
     return byLowerText.get(key) ?? byLowerId.get(key);
   });
-  const claimedExact = exact.map(claim);
+  const claimedExact = exact.map((gridColumnId) => (gridColumnId === undefined ? undefined : claim(gridColumnId)));
   return importHeaders.map((header, index) => {
-    if (exact[index] !== undefined) return claimedExact[index]!;
+    const claimedId = claimedExact[index];
+    if (claimedId !== undefined) return claimedId;
     const loose = looseKey(header);
     return claim(looseText.get(loose) ?? looseId.get(loose));
   });
@@ -89,7 +90,9 @@ export function applyImportOptions(
   gridColumns: readonly ImportTargetColumn[],
   options: { defaultSkipColumns?: readonly (string | number)[] | undefined; mapColumn?: ((header: string, index: number) => string | null | undefined) | undefined } = {},
 ): (string | null)[] {
-  return resolveImportMapping(importHeaders, gridColumns, options) as (string | null)[];
+  const mapping = resolveImportMapping(importHeaders, gridColumns, options);
+  if (!Array.isArray(mapping)) throw new TypeError("[data-grid-io] mapColumn returned a promise; call resolveImportMapping, which awaits it");
+  return mapping;
 }
 
 /** {@link applyImportOptions} for a `mapColumn` that may answer with a promise: a Promise when any column does, else the plain array. */
@@ -115,11 +118,13 @@ export function resolveImportMapping(
   const combine = (resolved: readonly (string | null | undefined)[]) => {
     const claimed = new Set<string>();
     return overridden.map((kept, index) => {
-      const id = resolved[index] === undefined ? kept : resolved[index]!;
+      const answer = resolved[index];
+      const id = answer === undefined ? kept : answer;
       if (id === null || claimed.has(id)) return null;
       claimed.add(id);
       return id;
     });
   };
-  return overrides.some((override) => isThenable(override)) ? Promise.all(overrides).then(combine) : combine(overrides as (string | null | undefined)[]);
+  const settled = overrides.filter((override): override is string | null | undefined => !isThenable(override));
+  return settled.length === overrides.length ? combine(settled) : Promise.all(overrides).then(combine);
 }

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDataGridExport } from "./use-data-grid-export";
 import type { ExportGridOptions, ExportResult } from "./export-grid";
+import { at } from "./typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -97,7 +98,7 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
 
   const singleFormat = formats.length === 1 && !source;
   const trigger = (
-    <Button type="button" variant="ghost" size="icon" className={className} aria-label={singleFormat && running ? labels.io.exportCancel : labels.io.exportButtonAriaLabel} aria-busy={running || undefined} onClick={singleFormat ? () => (running ? cancelExport() : runExport(formats[0]!, false)) : undefined}>
+    <Button type="button" variant="ghost" size="icon" className={className} aria-label={singleFormat && running ? labels.io.exportCancel : labels.io.exportButtonAriaLabel} aria-busy={running || undefined} onClick={singleFormat ? () => (running ? cancelExport() : runExport(at(formats, 0), false)) : undefined}>
       <Download />
     </Button>
   );

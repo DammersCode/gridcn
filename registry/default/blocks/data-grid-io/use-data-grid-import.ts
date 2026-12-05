@@ -16,7 +16,7 @@ import {
   type ParsedImportFile,
   type ResolvedImportLimits,
 } from "./parse-import-file";
-import { resolveImportMapping, type ImportTargetColumn, type ImportDefaults } from "./match-import-column";
+import { applyImportOptions, resolveImportMapping, type ImportTargetColumn, type ImportDefaults } from "./match-import-column";
 import { runImportCheck, type CheckImport, type ImportCheck } from "./import-check";
 import { buildImportedRows, IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type BuildImportedRowsResult, type ImportColumnMapping } from "./build-imported-rows";
 import { DEFAULT_LABELS, type AnyCellType } from "@/registry/default/blocks/data-grid/data-grid";
@@ -151,7 +151,7 @@ const CSV_DELIMITERS: readonly CsvDelimiter[] = [",", ";", "\t", "|"];
 
 /** Keeps only the fields of a custom parse result that the dialog reads, and bounds the lists and strings in them. */
 function sanitizeParsedFile(parsed: ParsedImportFile): ParsedImportFile {
-  const delimiter = CSV_DELIMITERS.includes(parsed.delimiter as CsvDelimiter) ? parsed.delimiter : undefined;
+  const delimiter = CSV_DELIMITERS.find((known) => known === parsed.delimiter);
   const sheetNames = Array.isArray(parsed.sheetNames) ? uniqueSheetNames(parsed.sheetNames) : undefined;
   const sheetName = typeof parsed.sheetName === "string" ? parsed.sheetName.slice(0, MAX_SHEET_NAME_CHARS) : undefined;
   return { rows: parsed.rows, delimiter, sheetNames, sheetName };
@@ -191,10 +191,14 @@ type MappingGate = { signal: AbortSignal; arm: () => void; stop: () => void; abo
 function mappingGate(signal: AbortSignal, gates: GateTracker | null): MappingGate {
   const run = gates?.begin("mapColumn");
   const own = new AbortController();
-  const stop = () => run && gates!.settle(run);
+  const stop = () => {
+    if (run && gates) gates.settle(run);
+  };
   return {
     signal: AbortSignal.any(run ? [signal, own.signal, run.signal] : [signal, own.signal]),
-    arm: () => run && gates!.hold(run),
+    arm: () => {
+      if (run && gates) gates.hold(run);
+    },
     stop,
     abort: () => {
       own.abort();
@@ -230,7 +234,7 @@ function mapImportHeaders(
   options: Pick<ImportDefaults, "defaultSkipColumns" | "mapColumn">,
   gate: MappingGate,
 ): (string | null)[] | Promise<(string | null)[]> {
-  const builtIn = () => resolveImportMapping(importHeaders, gridColumns, { defaultSkipColumns: options.defaultSkipColumns }) as (string | null)[];
+  const builtIn = () => applyImportOptions(importHeaders, gridColumns, { defaultSkipColumns: options.defaultSkipColumns });
   let mapped: ReturnType<typeof resolveImportMapping>;
   try {
     mapped = resolveImportMapping(importHeaders, gridColumns, { ...options, signal: gate.signal });
@@ -516,12 +520,14 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       const { processImportRows, checkImport, columns, cellTypes, ...rest } = buildOptions;
       if (!(columns && cellTypes) && !gridColumns && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] build() found no grid; pass `columns` and `cellTypes` or call it under a DataGridProvider");
       const signal = rest.signal ?? new AbortController().signal;
+      // the store erases TData; the grid's columns read this hook's rows
       const buildColumns = columns ?? ((gridColumns ?? []) as BuildImportedRowsOptions<TData>["columns"]);
       const finish = async (dataRows: string[][]): Promise<ImportBuildResult<TData>> => {
         const built = await buildImportedRows<TData>({
           unreadableMessage: (gridLabels ?? DEFAULT_LABELS).grid.editorTextRejected,
           ...rest,
           columns: buildColumns,
+          // the store erases TData; the grid's cell types read this hook's rows
           cellTypes: (cellTypes ?? gridCellTypes ?? {}) as BuildImportedRowsOptions<TData>["cellTypes"],
           signal: rest.signal,
           dataRows,
