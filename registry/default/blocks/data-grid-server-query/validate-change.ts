@@ -104,7 +104,9 @@ export function keyOperand(column: PlanColumn, rowId: string, limits: Limits): O
     if (cell.value === null) return "shape";
     // The float's shortest text; the canonical decimal of `1e-300` has 300 digits.
     if (column.numeric === "float") return { kind: "number", v: toSafeText(cell.value) };
-    const canonical = decimalToString(parseDecimal(rowId.trim())!);
+    const parsed = parseDecimal(rowId.trim());
+    if (parsed === null) return "shape";
+    const canonical = decimalToString(parsed);
     return column.numeric === "decimal" ? { kind: "number", v: canonical } : { kind: "bigint", v: BigInt(canonical) };
   }
   if (rowId.length > limits.maxValueLength) return column.kind === "checkbox" || column.kind === "date" || column.native === "uuid" ? "shape" : "declined";
@@ -217,7 +219,8 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
       if (!isRecord(row) || !isRecord(prev)) throw new QueryError("invalid-request", [...path, "row"]);
       if (cells !== undefined) {
         if (!Array.isArray(cells)) throw new QueryError("invalid-request", [...path, "cells"]);
-        for (const [at, entry] of (cells as unknown[]).entries()) {
+        const list: readonly unknown[] = cells;
+        for (const [at, entry] of list.entries()) {
           if (!isRecord(entry) || typeof entry["columnId"] !== "string") throw new QueryError("invalid-request", [...path, "cells", at]);
           changes.push([entry["columnId"], entry["value"]]);
         }
@@ -268,8 +271,8 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
       const refusedIds = new Set(refused.map((entry) => entry.columnId));
       const refusedFields = new Map<string, WriteRefusal>();
       for (const entry of refused) {
-        const field = byId.get(entry.columnId!)!.field;
-        if (!refusedFields.has(field)) refusedFields.set(field, entry);
+        const column = entry.columnId === undefined ? undefined : byId.get(entry.columnId);
+        if (column && !refusedFields.has(column.field)) refusedFields.set(column.field, entry);
       }
       const values: Raw = {};
       for (const [columnId, [column, value]] of accepted) {

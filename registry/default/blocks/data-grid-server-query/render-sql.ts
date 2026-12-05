@@ -1,4 +1,4 @@
-import { isTextual, type PlanColumn } from "./column-map";
+import { isTextual, type NumericType, type PlanColumn } from "./column-map";
 import { QueryError } from "./errors";
 import type { AdapterCapabilities } from "./create-grid-query";
 import { LIKE_ESCAPE, escapeLike } from "./like";
@@ -40,10 +40,10 @@ export type SqlAlgebra<S> = {
 /** The handler of a custom filter operator: it gets the column and the filter value. */
 export type CustomHandler = (ctx: { column: PlanColumn; value: unknown }) => unknown;
 
-const CMP_SQL = new Map<string, string>([["gt", " > "], ["gte", " >= "], ["lt", " < "], ["lte", " <= "]]);
-const KEY_SQL = new Map<string, string>([["gt", " > "], ["lt", " < "], ["eq", " = "]]);
+const CMP_SQL: Readonly<Record<"gt" | "gte" | "lt" | "lte", string>> = { gt: " > ", gte: " >= ", lt: " < ", lte: " <= " };
+const KEY_SQL: Readonly<Record<"gt" | "lt" | "eq", string>> = { gt: " > ", lt: " < ", eq: " = " };
 
-const PG_ARRAY_TYPES = new Map<string, string>([["int2", "int2[]"], ["int4", "int4[]"], ["int8", "int8[]"], ["float", "float8[]"], ["decimal", "numeric[]"]]);
+const PG_ARRAY_TYPES: Readonly<Record<NumericType, string>> = { int2: "int2[]", int4: "int4[]", int8: "int8[]", float: "float8[]", decimal: "numeric[]" };
 
 const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.toString() : toSafeText(value.v));
 
@@ -128,7 +128,8 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
       const lhs = folded ? cat(raw("lower("), ref(column), raw(")")) : ref(column);
       return cat(lhs, raw(t.negate ? " NOT IN " : " IN "), raw("(SELECT value FROM json_each("), param(json), raw("))"));
     }
-    const type = column.kind === "number" ? PG_ARRAY_TYPES.get(column.numeric!)! : column.native === "uuid" ? "uuid[]" : "text[]";
+    // every number column has `numeric` (defineColumnMap); numeric[] would take any number
+    const type = column.kind === "number" ? PG_ARRAY_TYPES[column.numeric ?? "decimal"] : column.native === "uuid" ? "uuid[]" : "text[]";
     const lhs = column.native === "enum" ? subject(column) : ref(column);
     const member = cat(lhs, raw(" = ANY("), param(t.values.map(idText)), raw(`::${type})`));
     return t.negate ? cat(raw("NOT "), group(member)) : member;
@@ -149,12 +150,13 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
         return t.negate ? group(cat(col, raw(" IS NULL OR NOT ("), body, raw(")"))) : body;
       }
       case "cmp":
-        return withBlankGuard(column, cat(col, raw(CMP_SQL.get(t.op)!), operand(t.value, column)));
+        return withBlankGuard(column, cat(col, raw(CMP_SQL[t.op]), operand(t.value, column)));
       case "range": {
         const parts: S[] = [];
         if (t.lo) parts.push(cat(col, raw(" >= "), operand(t.lo, column)));
         if (t.hi) parts.push(cat(col, raw(t.hiExclusive ? " < " : " <= "), operand(t.hi, column)));
-        const body = parts.length === 1 ? parts[0]! : group(join(parts, " AND "));
+        const [only] = parts;
+        const body = parts.length === 1 && only !== undefined ? only : group(join(parts, " AND "));
         return withBlankGuard(column, body);
       }
       case "in":
@@ -165,8 +167,8 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
         // The bare column, no `::text` cast and no blank guard, so the comparison follows ORDER BY (a native enum sorts by declaration).
         if (t.op === "null" || !t.value) return cat(col, raw(" IS NULL"));
         // As in `idList`, a SQLite decimal binds as text, so the column's own affinity converts it, never a JS double.
-        if (!pg && column.numeric === "decimal") return cat(col, raw(KEY_SQL.get(t.op)!), param(t.value.v));
-        return cat(col, raw(KEY_SQL.get(t.op)!), operand(t.value, column));
+        if (!pg && column.numeric === "decimal") return cat(col, raw(KEY_SQL[t.op]), param(t.value.v));
+        return cat(col, raw(KEY_SQL[t.op]), operand(t.value, column));
       case "custom": {
         const handler = customHandlers.get(t.id);
         if (!handler) throw new Error(`customOperators: no handler for "${t.id}"`);

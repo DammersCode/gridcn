@@ -97,5 +97,6 @@ export function combine(join: "and" | "or", items: readonly Predicate[]): Predic
     else out.push(item);
   }
   if (out.length === 0) return join === "and" ? TRUE : FALSE;
-  return out.length === 1 ? out[0]! : { t: join, items: out };
+  const [first] = out;
+  return out.length === 1 && first !== undefined ? first : { t: join, items: out };
 }
