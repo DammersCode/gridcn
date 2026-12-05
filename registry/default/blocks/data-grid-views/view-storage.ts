@@ -5,7 +5,7 @@ import { MAX_DOCUMENT_LENGTH, type DataGridViewsDocument } from "./view-state";
  * `undefined` for none. Throw from `load` when the store cannot be read, so the hook keeps the
  * stored views instead of replacing them. `load` gets a signal that aborts on unmount. `save`
  * receives the whole document and is never aborted, so a save started just before unmount still
- * lands. Both may be sync or async. `subscribe` is optional: call `onChange` when another writer changed
+ * lands. Both can be sync or async. `subscribe` is optional: call `onChange` when another writer changed
  * the stored document, and the hook loads it again. Return a function that removes the subscription.
  */
 export type DataGridViewsStorage = {

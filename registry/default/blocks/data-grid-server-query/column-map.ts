@@ -18,7 +18,7 @@ export type OperatorInput = "none" | "single" | "range" | "list";
 /** A custom operator a column accepts next to the 15 built-ins. */
 export type ColumnOperator = { id: string; label: string; input: OperatorInput };
 
-/** What a request may do with one column, and how the column is stored. */
+/** What a request can do with one column, and how the column is stored. */
 export type ColumnSpec = {
   /** Grid cell-type name. `url` and `longText` behave as `text`. A name outside the list needs `kind`. */
   type: ColumnType | (string & {});
@@ -92,7 +92,7 @@ export type ColumnMapOptions<Id extends string = string> = {
 // module-private, so only defineColumnMap builds a ColumnMap; `Id | null` keeps the brand covariant in Id
 const columnMapBrand: unique symbol = Symbol("ColumnMap");
 
-/** The allow-list, the projection, and the semantics of the columns a request may name. */
+/** The allow-list, the projection, and the semantics of the columns a request can name. */
 export type ColumnMap<Id extends string = string> = {
   readonly [columnMapBrand]: Id | null;
   /** Every column, `serverOnly` included, by id. */

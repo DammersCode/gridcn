@@ -4,7 +4,7 @@ import { matchKeymap, parseBinding } from "./match-keymap";
 import { isMacPlatform } from "./platform";
 
 /**
- * An action the global-shortcut layer may resolve and dispatch while DOM focus is OUTSIDE the
+ * An action the global-shortcut layer can resolve and dispatch while DOM focus is OUTSIDE the
  * grid. The layer is action-generic (the gate + `matchKeymap` + the grid's own dispatch path);
  * the default is `undo`/`redo` only. Extension rule for anything added to
  * {@link DataGridGlobalShortcutActions}: every binding of the added action must be mod-prefixed
@@ -15,7 +15,7 @@ import { isMacPlatform } from "./platform";
 export type GlobalShortcutAction = GridAction;
 
 /**
- * Actions the global-shortcut window layer may enable, each a boolean flag. Core lists the
+ * Actions the global-shortcut window layer can enable, each a boolean flag. Core lists the
  * actions it ships; an add-on that owns a `GridAction` (undo/redo, fill) augments this
  * interface via `declare module` to offer its own flag — see `data-grid-history`'s and
  * `data-grid-fill`'s barrels for the augmentation.

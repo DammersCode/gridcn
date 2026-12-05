@@ -6,7 +6,7 @@
  * average ticks gives no warning before an unprecedented one. Instead: any tick whose delta exceeds
  * {@link VELOCITY_TRIGGER_PX} (a real drag, not sub-row jitter) ramps the estimate toward the cap over
  * ~{@link VELOCITY_RAMP_TICKS} ticks, on the theory that once a drag is confirmed fast, ANY subsequent
- * tick could be the hard one — holding near the cap for the gesture's duration is what "must hold near
+ * tick can be the hard one — holding near the cap for the gesture's duration is what "must hold near
  * the MAX of recent deltas, not the mean" means in practice once deltas are this bursty. A small delta
  * WHILE STILL SCROLLING decays the estimate by {@link VELOCITY_DECAY_FACTOR} (gradual, not an instant
  * snap) — a mid-fling pause must not erode the buffer before the next hard jump. The settle commit

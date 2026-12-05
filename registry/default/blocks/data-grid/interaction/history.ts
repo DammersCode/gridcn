@@ -43,7 +43,7 @@ export function invertChange<TData>(change: DataChange<TData>, source: "history"
 /**
  * Applies a change to `data` immutably in O(n + k log(n + k)), returning a new array.
  * Rows are located by id (never by the operation's stored index, which is only a
- * hint for where an insert should land). If an id referenced by an
+ * hint for where an insert lands). If an id referenced by an
  * update/delete operation is no longer present (row was deleted by a later change),
  * that operation is skipped silently rather than throwing.
  *

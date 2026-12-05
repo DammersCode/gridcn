@@ -139,7 +139,7 @@ async function read(request: PromiseLike<Result>): Promise<Result> {
  */
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, string, SupabaseOrder>;
-/** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
+/** A `paging` known only at run time can page by cursor, so the answer's cursor is typed. */
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
 export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string> {
   const { table, columns, rpc } = options;

@@ -158,7 +158,7 @@ function reportSequenceRange<TData, TCursor>(engine: ScrollEngine<TData, TCursor
   engine.pump();
 }
 
-/** Takes the rendered rows: the blocks around them become wanted, and the rest may unload. `immediate` skips the load delay: the user did not move for it. */
+/** Takes the rendered rows: the blocks around them become wanted, and the rest can unload. `immediate` skips the load delay: the user did not move for it. */
 export function reportRange<TData, TCursor>(engine: ScrollEngine<TData, TCursor>, range: RowRange, immediate: boolean): void {
   const { env } = engine;
   const core = coreOf(env);

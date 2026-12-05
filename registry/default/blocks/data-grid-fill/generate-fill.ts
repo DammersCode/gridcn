@@ -50,7 +50,7 @@ function fillCell(
 
 /**
  * Generates fill values for `target` (a rect relative to `source`'s own
- * top-left, i.e. `target.x/y` may be negative for up/left fills or `>=
+ * top-left, i.e. `target.x/y` can be negative for up/left fills or `>=
  * source width/height` for down/right fills) by extending `source` in
  * `direction`. Vertical fills detect a series per source column; horizontal
  * fills detect a series per source row. `forceCopy` or an undetected series

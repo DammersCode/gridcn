@@ -20,7 +20,7 @@ export function predictBlockTarget(rows: readonly number[], over: number, positi
   return boundary - above;
 }
 
-/** Live reorder-drag UI state: the dragged rows and where the drop indicator should render. */
+/** Live reorder-drag UI state: the dragged rows and where the drop indicator renders. */
 export type RowReorderState = {
   /** The pressed row. */
   draggingRow: number;

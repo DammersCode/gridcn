@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 /** px of pointer movement (in the drag-start direction, off the origin header) before a header press commits to reorder-drag. */
 const REORDER_THRESHOLD = 5;
 
-/** Live reorder-drag UI state: the dragged column and where the drop indicator should render. */
+/** Live reorder-drag UI state: the dragged column and where the drop indicator renders. */
 export type ColumnReorderState = {
   draggingId: string;
   /** Column id the drop indicator renders next to, or null before the pointer has crossed into another header. */

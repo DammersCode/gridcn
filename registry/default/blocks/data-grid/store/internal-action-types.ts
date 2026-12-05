@@ -72,7 +72,7 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _armWrites(): void;
   /** Marks the grid unmounted: a late save acknowledgement does nothing. */
   _disposeWrites(): void;
-  /** @internal The grid's async-gate tracker: pending state and abort for every consumer hook that may return a promise. */
+  /** @internal The grid's async-gate tracker: pending state and abort for every consumer hook that can return a promise. */
   _gates(): GateTracker;
   /**
    * @internal The provider subscribes after its `onActiveCellChange` wiring: fires `onEditEnd`

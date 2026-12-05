@@ -242,7 +242,7 @@ function SelectionHandle({
 export type DataGridOverlaysProps = {
   /** Data-space row index of the rows canvas's first grid line — overlays place relative to it. Sits at or below `clampRowStart`. */
   windowStart: number;
-  /** Number of rows currently in view (post sort/filter). May include a disjoint off-window active row appended past the contiguous span — NOT a safe range-overlay clamp bound on its own, see `clampRowStart`/`clampRowEnd`. */
+  /** Number of rows currently in view (post sort/filter). Can include a disjoint off-window active row appended past the contiguous span — NOT a safe range-overlay clamp bound on its own, see `clampRowStart`/`clampRowEnd`. */
   rowCount: number;
   /**
    * True contiguous `[start, end)` rendered row span for clamping range/band overlays — distinct

@@ -11,7 +11,7 @@ import { fieldOf } from "@/registry/default/blocks/data-grid/data-grid-sdk-share
  * a pending delete is gone: the answer's copy is dropped and its slot stays empty. A protected row that the answer lacks, such as a
  * pending insert, returns to its own slot when no answer row sits there; otherwise it is hidden, and a counted source refreshes
  * when no pending insert or delete is left. A pages refresh appends such a row at the page end (the page can exceed `pageSize`
- * by pending inserts); a sequential refresh that ends before a pending insert may drop it until its save settles.
+ * by pending inserts); a sequential refresh that ends before a pending insert can drop it until its save settles.
  * Everything else is replaced, except the cells that a push wrote after the request was sent: those keep the pushed value. A block shows each id once (the first row of a repeated id in an answer wins) and leaves no hole in its
  * loaded range; rows that moved on the server can mix with older rows until the next refresh settles.
  */
@@ -344,7 +344,7 @@ export function pruneIds(ids: Set<string>, stillSaving: ProtectedRows) {
   for (const id of ids) if (!stillSaving?.has(id)) ids.delete(id);
 }
 
-/** The union of two protected sets; either may be `null`. */
+/** The union of two protected sets; either can be `null`. */
 export function unionIds(a: ProtectedRows, b: ProtectedRows): ProtectedRows {
   if (a === null) return b;
   if (b === null || a === b) return a;

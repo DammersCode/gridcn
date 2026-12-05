@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 export { useDataGridFill, type UseDataGridFillOptions, type UseDataGridFillResult, type ProcessFillContext } from "./use-data-grid-fill";
 export { detectSeries, type SeriesDescriptor } from "./fill";
 export type { FillStoreApi, FillStoreOptions, FillStoreState } from "./fill-store";

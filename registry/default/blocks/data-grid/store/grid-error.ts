@@ -3,7 +3,7 @@ import { callIsolated } from "./write-ack";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** The codes the grid and its add-ons send. A plugin may send a code of its own. */
+/** The codes the grid and its add-ons send. A plugin can send a code of its own. */
 export type GridErrorCode =
   | "load-failed"
   | "save-refused"

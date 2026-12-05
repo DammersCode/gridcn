@@ -236,7 +236,7 @@ export function defaultPartCap(maxCells: number): number {
   return maxCells * SMALLEST_CELL_XML_BYTES + PART_OVERHEAD_BYTES;
 }
 
-/** The largest unpacked size any one part of an xlsx may have: an explicit `maxDecompressedBytes`, else {@link defaultPartCap}. */
+/** The largest unpacked size any one part of an xlsx can have: an explicit `maxDecompressedBytes`, else {@link defaultPartCap}. */
 function partCap(limits: ExcelLimits): number {
   return limits.maxDecompressedBytes ?? defaultPartCap(limits.maxCells);
 }
@@ -414,10 +414,10 @@ const OLE2_DEFAULT_MINI_CUTOFF = 4096;
 const OLE2_DIRECTORY_ENTRY_BYTES = 128;
 const UNREADABLE_XLS_MESSAGE = "unreadable-xls";
 
-/** Records a workbook may hold besides its cells: formats, styles, fonts, sheet metadata. */
+/** Records a workbook can hold besides its cells: formats, styles, fonts, sheet metadata. */
 const XLS_RECORD_SLACK = 100_000;
 
-/** The most records an xls workbook may hold: hucre keeps about 300 bytes per record, so half a record per cell of `maxCells` stays near 0.8 GB at the defaults. */
+/** The most records an xls workbook can hold: hucre keeps about 300 bytes per record, so half a record per cell of `maxCells` stays near 0.8 GB at the defaults. */
 function maxXlsRecords(maxCells: number): number {
   return maxCells / 2 + XLS_RECORD_SLACK;
 }

@@ -1,7 +1,7 @@
 import { MAX_GROUP_LEVELS } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { safeDecode } from "./sort-param";
 
-/** Comma-separated column ids, outermost group first, each percent-encoded (ids may contain `,`). */
+/** Comma-separated column ids, outermost group first, each percent-encoded (ids can contain `,`). */
 export function serializeGroupBy(groupBy: readonly string[]): string {
   return groupBy.map(encodeURIComponent).join(",");
 }

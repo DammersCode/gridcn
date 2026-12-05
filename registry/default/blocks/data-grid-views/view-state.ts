@@ -121,7 +121,7 @@ function sortKeys(_key: string, value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-/** A part of a saved view that a restore may apply. */
+/** A part of a saved view that a restore can apply. */
 export type ViewStatePart = "sorts" | "filters" | "search" | "layout";
 
 /** The part of a view state that a view limit cuts. */

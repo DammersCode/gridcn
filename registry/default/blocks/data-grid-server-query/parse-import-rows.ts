@@ -27,7 +27,7 @@ export type ImportRowRefusal = { rowIndex: number; columnId?: string | undefined
 
 /** Options for {@link parseImportRows}. */
 export type ParseImportRowsOptions = {
-  /** The column map that names the keys a row may carry. */
+  /** The column map that names the keys a row can carry. */
   columns: ColumnMap;
   /** Bounds; `maxImportRows`, `maxValueLength`, and `maxNumberLength` apply. */
   limits?: QueryLimits | undefined;

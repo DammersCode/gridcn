@@ -243,7 +243,7 @@ export type DataGridActions = {
    * suppresses an empty batch entirely, and moves the selection to cover the touched view rect.
    * With `rejected` present, fires `onValidationError` (same `source`) after the write settles.
    * `warnings` (cells of `validationMode: "warn"` columns whose value failed validation but is in `updates`) merge into `cellErrors` in the same store write.
-   * `appended` holds new rows that land after the last row in the same change; `updates` may address them by the view index they will have.
+   * `appended` holds new rows that land after the last row in the same change; `updates` can address them by the view index they will have.
    * It needs a view that is the data in order, and with it the grid does not run the column `validate`: pass `rejected` and `warnings` from your own check.
    */
   applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<unknown>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly unknown[]): void;

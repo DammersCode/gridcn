@@ -31,7 +31,7 @@ export function setFilterListBound(state: Pick<SetFilterValuesInput, "filterMode
 }
 
 /**
- * The lowercased values an `isAnyOf` or `isNoneOf` list restored from a link or a saved view may
+ * The lowercased values an `isAnyOf` or `isNoneOf` list restored from a link or a saved view can
  * keep: the column's `choices` plus every loaded data value, so each value the header filter offers
  * survives. Returns `undefined` (check nothing) for a column without choices, when the server lists the values
  * (`filterMode="server"` or `fetchFilterValues`; the server evaluates them), and while no data has loaded. Builds each column's set on

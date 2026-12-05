@@ -29,7 +29,7 @@ export function selectColumn(selection: GridSelection, index: number, opts: Sele
 
 /**
  * Resolves every selected region to a flat list of rects, in the order operations
- * like delete/copy should apply: primary range, range stack, one full-height rect per
+ * like delete/copy apply: primary range, range stack, one full-height rect per
  * run of selected columns, then one full-width rect per run of selected rows.
  */
 export function selectionRects(selection: GridSelection, rowCount: number, colCount: number): GridRect[] {

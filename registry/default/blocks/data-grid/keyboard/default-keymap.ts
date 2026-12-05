@@ -4,7 +4,7 @@ import { at } from "../lib/typed";
 /**
  * Default keyboard bindings. `mod` resolves to Cmd on
  * macOS, Ctrl elsewhere; `ctrl` is the literal physical Ctrl key on every platform (used where
- * Cmd is reserved by the OS, e.g. Ctrl+Space vs. macOS Spotlight). Consumers may
+ * Cmd is reserved by the OS, e.g. Ctrl+Space vs. macOS Spotlight). Consumers can
  * override/extend via the `keymap` prop.
  */
 export const DEFAULT_KEYMAP: Keymap = {

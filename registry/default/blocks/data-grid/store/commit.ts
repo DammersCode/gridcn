@@ -280,7 +280,7 @@ export function resolveEditTarget(
   return { column, dataRowIndex, row, cellType };
 }
 
-/** The edit target at `coord` when an edit or an activation may start there: the grid is writable, and so is the column. */
+/** The edit target at `coord` when an edit or an activation can start there: the grid is writable, and so is the column. */
 export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): ReturnType<typeof resolveEditTarget> {
   if (s.readOnly || s.serverHeld) return null;
   const target = resolveEditTarget(s, coord);

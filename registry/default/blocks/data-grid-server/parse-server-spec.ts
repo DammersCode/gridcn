@@ -3,7 +3,7 @@ import type { GroupKey, GroupPathSegment, ServerAggregate } from "@/registry/def
 import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, isBuiltInOperator, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 
-/** What a request may do with one column. Every field is optional. */
+/** What a request can do with one column. Every field is optional. */
 export type ServerSpecColumnRules = {
   /** `false` rejects a sort on the column. Default `true`. */
   sortable?: boolean | undefined;
@@ -41,9 +41,9 @@ export type ServerSpecLimits = {
   maxGroupAggregates?: number | undefined;
 };
 
-/** The options of `parseServerSpec`: the columns that a request may name, and the limits. */
+/** The options of `parseServerSpec`: the columns that a request can name, and the limits. */
 export type ParseServerSpecOptions = {
-  /** The columns a request may name: a list of ids (no extra rules), or a map from id to its rules. */
+  /** The columns a request can name: a list of ids (no extra rules), or a map from id to its rules. */
   columns: readonly string[] | Readonly<Record<string, ServerSpecColumnRules>>;
   limits?: ServerSpecLimits | undefined;
 };

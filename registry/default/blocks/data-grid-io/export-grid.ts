@@ -266,7 +266,7 @@ function buildRowsAt<TData>(
   return dataIndices.map((dataRowIndex) => mapExportRow(state, columns, state.data[dataRowIndex] as TData, text, formatCell, typed));
 }
 
-/** {@link buildRowsAt} for a `formatCell` that may return promises: each slice of rows settles its promises before the next slice starts. */
+/** {@link buildRowsAt} for a `formatCell` that can return promises: each slice of rows settles its promises before the next slice starts. */
 async function buildRowsAtAsync<TData>(
   state: DataGridReadState,
   plan: ExportRowPlan,

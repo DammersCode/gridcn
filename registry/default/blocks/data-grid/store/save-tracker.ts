@@ -91,7 +91,7 @@ function chainRefusedPrev(env: TrackerEnv, ops: DataOp<unknown>[]): DataOp<unkno
   });
 }
 
-/** The `current` row of a rejection when it may replace its row: its id matches, the change holds no insert of it, and no newer write is pending. */
+/** The `current` row of a rejection when it can replace its row: its id matches, the change holds no insert of it, and no newer write is pending. */
 function usableCurrentRow(env: TrackerEnv, s: DataGridStoreState, entry: SaveRejection, index: number): boolean {
   let currentId: string;
   try {

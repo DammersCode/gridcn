@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 
 export { DataGridViews, type DataGridViewsProps } from "./views-menu";
 export type { DataGridViewsLabels } from "@/registry/default/blocks/data-grid/data-grid";

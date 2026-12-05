@@ -395,7 +395,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
 
   /**
    * Runs the shared fill pipeline: generates the fill text for `strip` (extending `source`), runs
-   * `processFill` (which can rewrite or veto, and may answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
+   * `processFill` (which can rewrite or veto, and can answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
    * the selection to `combineRects(source, strip)`.
    *
    * With an async schema on a filled column the write batch is HELD: the selection still expands

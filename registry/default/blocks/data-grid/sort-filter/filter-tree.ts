@@ -1,6 +1,6 @@
 import type { FilterGroup, FilterJoinOperator, FilterNode, FilterSpec } from "../types";
 
-/** Deepest group nesting a filter tree may have: a group (1) holds at most one more group (2). */
+/** Deepest group nesting a filter tree can have: a group (1) holds at most one more group (2). */
 export const MAX_FILTER_GROUP_DEPTH = 2;
 
 /** Most sort entries that URL state restores and `parseServerSpec` accepts by default. */

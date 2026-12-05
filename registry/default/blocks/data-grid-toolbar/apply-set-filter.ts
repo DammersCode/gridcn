@@ -194,7 +194,7 @@ export type ServerSetFilterPlanInput = {
 };
 
 /**
- * Plans the write for a set filter over a server value list. The list may be partial, so the entry
+ * Plans the write for a set filter over a server value list. The list can be partial, so the entry
  * lists the checked texts (`isAnyOf`), or the unchecked texts when the column already holds one
  * `isNoneOf` entry or allows no `isAnyOf`. Existing values the lists never showed stay.
  */

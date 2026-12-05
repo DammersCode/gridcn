@@ -9,7 +9,7 @@ import { keyOperand } from "./validate-change";
 
 /**
  * A keyset cursor is base64url JSON `[1, planHash, ...keyTexts]`: one text or `null` per order term. It holds only values the
- * client could send as filters, so it carries no signature; the hash only marks a cursor of another filter or order stale.
+ * client can send as filters, so it carries no signature; the hash only marks a cursor of another filter or order stale.
  */
 const VERSION = 1;
 // `[1,"` + 16 hex digits + `"` + `]`.
@@ -50,7 +50,7 @@ export function cursorBytes(keys: readonly PlanColumn[], limits: ResolvedLimits)
   return Math.ceil((json * 4) / 3);
 }
 
-/** Throws at creation when a sort the map allows could build a cursor over `maxCursorBytes`, or one with no bound at all. */
+/** Throws at creation when a sort the map allows can build a cursor over `maxCursorBytes`, or one with no bound at all. */
 export function assertCursorColumns(columns: ColumnMap, limits: ResolvedLimits): void {
   const { visible, tieBreaker } = mapOf(columns);
   for (const column of tieBreaker) {

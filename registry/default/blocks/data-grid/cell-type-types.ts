@@ -36,7 +36,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
    * True while an async Standard Schema `validate` is awaiting its result for THIS commit attempt
    * — editing is still open. Built-in editors set their
    * input `readOnly` (not `disabled` — a disabled input can't receive Escape/blur) while pending;
-   * a custom editor may ignore this or style it differently. Always `false`/`undefined` for the
+   * a custom editor can ignore this or style it differently. Always `false`/`undefined` for the
    * function form and sync schemas.
    */
   pending?: boolean | undefined;

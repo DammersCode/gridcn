@@ -5,7 +5,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The options of `columnsFromDrizzleTable`. */
 export type ColumnsFromDrizzleTableOptions<Id extends string> = {
-  /** The columns the client may see, by the table's property names. Required: no helper maps a whole table. */
+  /** The columns the client can see, by the table's property names. Required: no helper maps a whole table. */
   pick: readonly Id[];
   /** Per-column changes to the generated spec. */
   overrides?: { [K in Id]?: Partial<ColumnSpec> } | undefined;

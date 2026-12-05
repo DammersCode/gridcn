@@ -174,14 +174,14 @@ export function useDataGridHasActiveCell(): boolean {
 }
 
 /**
- * The cell that should be scrolled into view for the current interaction: the far corner of the
+ * The cell to scroll into view for the current interaction: the far corner of the
  * selection range opposite the anchor while a range-extend is in progress, else `activeCell`.
  * Derived fresh from `selection.current` every call (never cached) so it can't go stale the way a
- * separately-written field could — `extendTo` (shift-click/drag) never touched `lastHighlightedRow/Col`,
+ * separately-written field does — `extendTo` (shift-click/drag) never touched `lastHighlightedRow/Col`,
  * only `_moveActiveCell`'s keyboard extend branch did, which silently broke every non-keyboard
  * extend gesture's scroll-follow. Anchor-inside-range is a store invariant (types.ts), so the far
  * corner is always well-defined as "whichever edge the anchor isn't on". Internal focus query —
- * not part of the public API; consumers should not import it.
+ * not part of the public API; consumers must not import it.
  * @internal
  */
 export function getFocusCell(state: DataGridStoreState): ViewCoord | null {
@@ -228,7 +228,7 @@ export function useDataGridGetSelectionValues(): () => unknown[][] {
 /**
  * The resolved row-band segments (every plugin's `rowBands`, in plugin array order); consumed
  * ONLY by {@link DataGridRoot} — reads the segment lengths for its height/aria-rowcount math and
- * calls each segment's `render`. Not part of the public API; consumers should not import it.
+ * calls each segment's `render`. Not part of the public API; consumers must not import it.
  * @internal
  */
 export function useDataGridPluginBands(): ResolvedPlugins["bands"] {
@@ -237,7 +237,7 @@ export function useDataGridPluginBands(): ResolvedPlugins["bands"] {
 
 /**
  * The resolved plugin mounts (the `Mount` components); consumed ONLY by {@link DataGridRoot},
- * which renders them after its children. Not part of the public API; consumers should not import it.
+ * which renders them after its children. Not part of the public API; consumers must not import it.
  * @internal
  */
 export function useDataGridPluginMounts(): ResolvedPlugins["mounts"] {
@@ -246,7 +246,7 @@ export function useDataGridPluginMounts(): ResolvedPlugins["mounts"] {
 
 /**
  * The resolved overlay components; consumed ONLY by {@link DataGridOverlays} — never by row/cell
- * subscriptions. Not part of the public API; consumers should not import it.
+ * subscriptions. Not part of the public API; consumers must not import it.
  * @internal
  */
 export function useDataGridPluginOverlays(): ResolvedPlugins["overlays"] {
@@ -262,7 +262,7 @@ export function useDataGridEditing(): DataGridStoreState["editing"] {
  * Post-commit server-error map, keyed `"rowId:columnId"` — see `cellErrors`' doc
  * comment for the full auto-clear/history/zero-render contract. Reach for this to build a
  * consumer-side summary (an error count badge, a "N cells need attention" banner); a rendering
- * cell itself should use {@link useDataGridCellState}/{@link useDataGridRowCellState} instead,
+ * cell itself uses {@link useDataGridCellState}/{@link useDataGridRowCellState} instead,
  * which read the SAME map but scoped to one cell/row so an unrelated error never re-renders them.
  */
 export function useDataGridCellErrors(): ReadonlyMap<string, string> {

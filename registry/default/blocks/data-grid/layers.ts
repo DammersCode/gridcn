@@ -48,7 +48,7 @@ export const GRID_LAYER = {
 /** A value from {@link GRID_LAYER}. */
 export type GridLayer = (typeof GRID_LAYER)[keyof typeof GRID_LAYER];
 
-/** The stacking rank a body cell should carry, given its pinned and active state. */
+/** The stacking rank a body cell carries, given its pinned and active state. */
 export function cellLayer(pinned: boolean, active: boolean): number {
   if (pinned) return active ? GRID_LAYER.activePinnedCell : GRID_LAYER.pinnedCell;
   return active ? GRID_LAYER.activeCell : GRID_LAYER.cell;

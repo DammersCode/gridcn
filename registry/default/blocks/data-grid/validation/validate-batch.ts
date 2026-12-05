@@ -8,7 +8,7 @@ import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** How many async cell validations may be in flight at once. A 10k-cell paste against a network-backed schema must not open 10k requests. */
+/** How many async cell validations can be in flight at once. A 10k-cell paste against a network-backed schema must not open 10k requests. */
 export const VALIDATE_CONCURRENCY = 32;
 
 /** A column's `validateMany`: one answer per cell of the write, in order; `null` accepts. */

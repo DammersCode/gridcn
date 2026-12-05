@@ -151,7 +151,7 @@ export function touchesViewInputs(
 /**
  * True when no patch can change the position or filter verdict of any row: every sort and filter
  * column reads one plain `accessorKey` field with no `sortCompare`, and no patch writes that column
- * or that field through a plain write (a `setValue` may write any field). A derived (`accessorFn`) or row-comparing column may read any field, so it never qualifies.
+ * or that field through a plain write (a `setValue` can write any field). A derived (`accessorFn`) or row-comparing column can read any field, so it never qualifies.
  */
 export function patchesLeaveViewAlone(
   columns: readonly AnyColumnDef[],

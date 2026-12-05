@@ -114,7 +114,7 @@ export function computeColumnLayout(
 
 /**
  * The parts a layout write-back can supply: `order: null` means "follow the def order" (the
- * store's `columnOrder` state), and the lists may be readonly (the store's `hiddenColumns` state).
+ * store's `columnOrder` state), and the lists can be readonly (the store's `hiddenColumns` state).
  */
 export type ColumnLayoutParts = {
   widths?: Record<string, number> | undefined;

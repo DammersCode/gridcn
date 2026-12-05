@@ -7,7 +7,7 @@ import { anchoredScrollTop } from "./scroll-anchor";
 import { getElementStore, INITIAL_SNAPSHOT, type ScrollSnapshot } from "./use-scroll-snapshot";
 import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
 
-/** Inclusive-exclusive data-row window: rows `[start, end)` should render, plus its px top. */
+/** Inclusive-exclusive data-row window: rows `[start, end)` renders, plus its px top. */
 export type RowWindow = {
   start: number;
   end: number;

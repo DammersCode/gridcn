@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 
 export { useDataGridHistory, type HistorySkip, type RecordedChange, type UseDataGridHistoryOptions, type UseDataGridHistoryResult } from "./use-data-grid-history";
 export { useDataGridState, type UseDataGridStateOptions, type UseDataGridStateResult } from "./use-data-grid-state";
