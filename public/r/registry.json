@@ -873,6 +873,81 @@
           "target": "components/data-grid/store/create-store.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/column-bindings.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/column-bindings.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/view-rebuild.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/view-rebuild.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/edit-start.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/edit-start.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/edit-actions.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/edit-actions.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/row-gestures.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/row-gestures.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/store-kit.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/store-kit.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/init-seed.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/init-seed.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/selection-events.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/selection-events.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/flash-cells.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/flash-cells.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/selection-actions.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/selection-actions.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/column-layout-actions.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/column-layout-actions.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/spec-actions.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/spec-actions.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/store-internals.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/store-internals.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/store-watch.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/store-watch.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/initial-state.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/initial-state.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/row-validation.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/row-validation.ts"
@@ -2438,6 +2513,26 @@
           "path": "registry/default/blocks/data-grid-server/scroll-blocks.ts",
           "type": "registry:component",
           "target": "components/data-grid-server/scroll-blocks.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-server/scroll-engine.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-server/scroll-engine.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-server/scroll-land.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-server/scroll-land.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-server/scroll-fetch.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-server/scroll-fetch.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-server/scroll-refresh.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-server/scroll-refresh.ts"
         },
         {
           "path": "registry/default/blocks/data-grid-server/scroll-sequence.ts",
