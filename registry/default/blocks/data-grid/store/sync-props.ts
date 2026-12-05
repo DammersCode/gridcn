@@ -57,7 +57,7 @@ import { createWarnOnce, warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
 import { freezeForSpec, treeChecksOf } from "./checked-rows";
 import { callIsolated } from "./write-ack";
-import { forgetDeferredRows, resetDeferredRows } from "./data-write";
+import { forgetDeferredRows, resetDeferredRows } from "./deferred-rows";
 import { isLateEcho } from "./echo-sequence";
 import { clearStaleRows, pruneStaleRows, serverSpecChanged, staleStateAfterPrune } from "./server-stale";
 import { mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList, warnPluginComponentRemounts } from "./plugins";
@@ -67,7 +67,7 @@ import type { AnyCellType, AnyColumnDef, DataGridStoreState, InternalSyncProps, 
 import { syncInputsEqual, treeSyncInputs } from "./types";
 import { viewFilters, viewSearchOf } from "./view-filters";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
-import type { DataWriteContext } from "./data-write";
+import type { DataWriteContext } from "./data-write-core";
 import type { RowValidation } from "./row-validation";
 import type { RowIndexCache } from "./row-index";
 import type { RowHeights } from "./row-heights";

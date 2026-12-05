@@ -7,7 +7,7 @@ import { clampIndex } from "./compute";
 import { NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { treeChecksOf, type CheckRule } from "./checked-rows";
 import type { CheckPatch } from "./tree-checks";
-import { warnViewIndexIds, type DataWriteContext } from "./data-write";
+import { warnViewIndexIds, type DataWriteContext } from "./data-write-core";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { nextAnnouncement } from "./announcements";
 import { matchingRowTotal } from "./matching-total";

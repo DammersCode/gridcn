@@ -1,7 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import { freezeForSpec } from "./checked-rows";
 import { computeSearchMatches } from "./compute";
-import { emitAfterWrites, type DataWriteContext } from "./data-write";
+import { emitAfterWrites, type DataWriteContext } from "./data-write-core";
 import { clearStaleRows } from "./server-stale";
 import { endAllMatching, type SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";

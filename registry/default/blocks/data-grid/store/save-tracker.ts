@@ -2,7 +2,7 @@ import { nextAnnouncement } from "./announcements";
 import { isThenable } from "./async-gate";
 import { buildRollback } from "../interaction/rollback";
 import { createWarnOnce, warnDev } from "../is-dev";
-import type { DataWriteContext } from "./data-write";
+import type { DataWriteContext } from "./data-write-core";
 import { emitGridError } from "./grid-error";
 import { callIsolated, EMPTY_SAVE_STATUS, MAX_CONFLICT_ROUNDS, readRejections, refusedOps, reportCallbackError, reportCallbackErrorOnce, SaveTimeoutError, type RowSaveStatus, type SaveAck, type SaveRejection, type SaveResolution } from "./write-ack";
 import type { DataChange, DataOp } from "../types";

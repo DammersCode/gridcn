@@ -36,7 +36,7 @@ import { FLASH_KEYFRAMES } from "./cell";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
-import { emitFromListener } from "./store/data-write";
+import { emitFromListener } from "./store/data-write-core";
 import { LiveRegion } from "./live-region";
 import { at } from "./lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node

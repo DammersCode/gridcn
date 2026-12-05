@@ -8,7 +8,7 @@ import type { ViewCellRef, ViewCoord, AutosizeOptions, CellType, ColumnDef, Colu
 import type { DataGridLabels, DeepPartialLabels } from "../labels";
 import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
-import type { DataWriteContext } from "./data-write";
+import type { DataWriteContext } from "./data-write-core";
 import type { RowHeightsState } from "./row-heights";
 import { fieldOf } from "../lib/typed";
 import type { DetailFeature, TreeFeature } from "./feature-slots";

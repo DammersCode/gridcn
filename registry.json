@@ -893,6 +893,51 @@
                 "target": "components/data-grid/store/data-write.ts"
              },
              {
+                "path": "registry/default/blocks/data-grid/store/data-write-core.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/data-write-core.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/bulk-writes.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/bulk-writes.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/update-cells.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/update-cells.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-deletes.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-deletes.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-duplicates.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-duplicates.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-moves.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-moves.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/cell-commits.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/cell-commits.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/commit-change.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/commit-change.ts"
+             },
+             {
+                "path": "registry/default/blocks/data-grid/store/row-id-swap.ts",
+                "type": "registry:component",
+                "target": "components/data-grid/store/row-id-swap.ts"
+             },
+             {
                 "path": "registry/default/blocks/data-grid/store/deferred-rows.ts",
                 "type": "registry:component",
                 "target": "components/data-grid/store/deferred-rows.ts"

@@ -3,7 +3,7 @@ import { getInternalActions } from "./internal-actions";
 import { reportCallbackErrorOnce } from "./write-ack";
 import type { ExpandedState } from "../group-types";
 import { MAX_ROW_HEIGHT_PX } from "../virtualization/row-geometry";
-import { emitAfterWrites, type DataWriteContext } from "./data-write";
+import { emitAfterWrites, type DataWriteContext } from "./data-write-core";
 import { isExpanded, isGroupRowId, normalizeDetailExpanded, renameExpandedIds, sameExpanded, toggleExpanded } from "./group-state";
 import { plainSeed } from "./function-seed";
 import { rememberEmitted } from "./group-sync";

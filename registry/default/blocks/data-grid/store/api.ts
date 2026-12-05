@@ -3,7 +3,7 @@ import type { DataGridApi, DataGridStoreWrapper } from "../types";
 import type { DataGridStoreState } from "./types";
 import { holeRowId } from "./compute";
 import { getInternalActions } from "./internal-actions";
-import { resolveRefOrWarn } from "./data-write";
+import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
 import { dataIndexAt } from "./view-rows";
