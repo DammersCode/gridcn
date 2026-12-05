@@ -1,3 +1,4 @@
+import { fieldOf } from "../lib/typed";
 import { createWarnOnce } from "../is-dev";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -75,11 +76,11 @@ const mergePlugins = (own: readonly unknown[], theirs: readonly unknown[]) =>
  * the hook's `onSave` option and stays tracked for `refreshAfterSave`.
  */
 export function applyServerWiring<T extends object>(props: T): T {
-  const data = (props as { data?: unknown }).data; // props is the consumer's untyped bag of hook and provider props
+  const data = fieldOf(props, "data");
   const wiring =
     typeof data === "object" && data !== null ? wirings.get(data) : undefined;
   if (!wiring) {
-    const handler = (props as { onDataChange?: unknown }).onDataChange; // same untyped props bag
+    const handler = fieldOf(props, "onDataChange");
     if (process.env.NODE_ENV !== "production" && typeof handler === "function" && hookHandlers.has(handler))
       warnOnce(
         "unwired-data",

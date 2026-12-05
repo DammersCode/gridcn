@@ -46,7 +46,7 @@ import type {
   InternalSyncProps,
   SelectionChangeDetails,
 } from "./types";
-import { at } from "../lib/typed";
+import { at, fieldOf } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -627,7 +627,8 @@ export function isColumnReadOnly(column: AnyColumnDef, row: unknown, state: obje
   try {
     return readOnly.call(column, row);
   } catch (error) {
-    reportColumnOnce((state as { dataWrite?: object | undefined }).dataWrite, readOnly, column.id, "readOnly", error); // dataWrite is optional state typed as an object here
+    const grid = fieldOf(state, "dataWrite");
+    reportColumnOnce(typeof grid === "object" && grid !== null ? grid : undefined, readOnly, column.id, "readOnly", error);
     return true;
   }
 }

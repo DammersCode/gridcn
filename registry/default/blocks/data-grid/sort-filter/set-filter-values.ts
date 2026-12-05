@@ -1,3 +1,4 @@
+import { isRecord } from "../lib/typed";
 import { resolveSelectChoices } from "../cell-types/select";
 import { textAccessorFor } from "../store/compute";
 import type { CellAccessor } from "./index";
@@ -22,7 +23,8 @@ const serverListsValues = (state: Pick<SetFilterValuesInput, "filterMode" | "fet
  * 64 and the number of static `choices`; `undefined` for a column without `choices`.
  */
 export function setFilterListBound(state: Pick<SetFilterValuesInput, "filterMode" | "fetchFilterValues">, column: { id?: string | undefined; options?: unknown } | undefined): number | undefined {
-  const choices = (column?.options as { choices?: unknown } | undefined)?.choices; // column options are cell-type specific; a select type keeps choices
+  const options = column?.options;
+  const choices = isRecord(options) ? options["choices"] : undefined;
   if (serverListsValues(state) || !Array.isArray(choices) || choices.length === 0) return undefined;
   return Math.max(choices.length, MIN_CHOICE_LIST_BOUND);
 }

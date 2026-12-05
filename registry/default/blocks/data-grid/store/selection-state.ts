@@ -17,7 +17,7 @@ import { viewRowOfDataIndex } from "./row-index";
 import { holeRowId, holeRowIndex } from "./compute";
 import { warnDev } from "../is-dev";
 import { dataIndexAt } from "./view-rows";
-import { at } from "../lib/typed";
+import { at, isRecord } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -204,10 +204,8 @@ export function resolveSelectionState(
   const rangeStackRects: GridRect[] = [];
   if (!Array.isArray(value.rangeStack)) warn();
   for (const entry of Array.isArray(value.rangeStack) ? value.rangeStack : []) {
-    // value is a consumer-supplied shape: guard the corners structurally, never by blind cast.
-    const e = entry as { start?: unknown; end?: unknown } | null | undefined;
-    const start = resolveRef(e?.start);
-    const end = resolveRef(e?.end);
+    const start = resolveRef(isRecord(entry) ? entry["start"] : undefined);
+    const end = resolveRef(isRecord(entry) ? entry["end"] : undefined);
     if (start && end) {
       rangeStack.push({ start: { rowId: start.rowId, columnId: start.columnId }, end: { rowId: end.rowId, columnId: end.columnId } });
       rangeStackRects.push(rectFromCorners({ row: start.row, col: start.col }, { row: end.row, col: end.col }));

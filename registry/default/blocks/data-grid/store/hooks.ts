@@ -710,8 +710,7 @@ export function useDataGridSelectedRows(): DataGridSelectedRows {
   const storeApi = useDataGridStoreApi();
   // Value writes keep the row ids, so `data` is read at compute time and is not a dependency.
   return useMemo(
-    // only the rows slice of the selection is read here
-    () => readSelectedRows({ selection: { rows } as DataGridStoreState["selection"], hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld, treeChecks, checkSubtree: storeApi.getState().checkSubtree }),
+    () => readSelectedRows({ selection: { rows }, hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld, treeChecks, checkSubtree: storeApi.getState().checkSubtree }),
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [rows, hiddenCheckedRowIds, allMatching, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, rowIdentityVersion, serverHeld, treeChecks, storeApi],
   );
