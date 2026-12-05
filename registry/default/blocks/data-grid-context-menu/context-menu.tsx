@@ -175,8 +175,10 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
       let next: MenuTarget | null = resolved?.kind === "header" && headerMenu ? resolved : null;
       if (resolved?.kind === "cell") {
         const entry = viewEntryAt(s, resolved.row);
-        if (entry.kind === "group") next = { ...resolved, rowId: rowIdAtViewRow(s, resolved.row)!, group: true };
-        else if (entry.kind === "data") next = { ...resolved, rowId: s.getRowId(s.data[entry.dataIndex]!, entry.dataIndex) };
+        const row = entry.kind === "data" ? s.data[entry.dataIndex] : undefined;
+        const groupRowId = entry.kind === "group" ? rowIdAtViewRow(s, resolved.row) : undefined;
+        if (groupRowId !== undefined) next = { ...resolved, rowId: groupRowId, group: true };
+        else if (entry.kind === "data" && row !== undefined) next = { ...resolved, rowId: s.getRowId(row, entry.dataIndex) };
       }
       targetRef.current = next;
       if (next === null) {

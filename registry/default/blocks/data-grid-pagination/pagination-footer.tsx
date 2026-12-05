@@ -66,7 +66,7 @@ export type DataGridPaginationBarProps = (BarControls | { [K in keyof BarControl
  * Inside a grid that spreads `useDataGridServerRows` `gridProps` (or `useDataGridServerPager` `gridProps`) a bar without controls reads that hook's pager.
  */
 export function DataGridPaginationBar(props: DataGridPaginationBarProps): ReactNode {
-  return props.page === undefined ? <ProviderPaginationBar {...props} /> : <PaginationBarView {...props} controls={{ ...(props as BarControls), pageSizeOptions: props.pageSizeOptions ?? DEFAULT_PAGE_SIZES }} />;
+  return props.page === undefined ? <ProviderPaginationBar {...props} /> : <PaginationBarView {...props} controls={{ ...props, pageSizeOptions: props.pageSizeOptions ?? DEFAULT_PAGE_SIZES }} />;
 }
 
 /** The bar of a grid without controls on the bar: the pager comes from the server hook of the enclosing `DataGridProvider`, else from the grid's own paging. */

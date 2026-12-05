@@ -1,5 +1,6 @@
-import type { ColumnLayout, ColumnPin, BuiltInFilterOperator, FilterNode, FilterOperator, FilterOperatorInput, FilterSpec, SearchOptions, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import type { ColumnLayout, ColumnPin, BuiltInFilterOperator, FilterNode, FilterOperatorInput, FilterSpec, SearchOptions, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_FILTER_GROUP_DEPTH, MAX_PIVOT_COLUMNS, MAX_SPEC_SEARCH_LENGTH, MAX_GROUP_LEVELS, MAX_SPEC_SORTS, countFilterSpecs, isFilterGroup, pruneFilterSpecs } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "./typed";
 
 export const MAX_VIEWS = 50;
 /** Largest stored document, in characters; a save over it is refused so the next load can read it. */
@@ -170,8 +171,8 @@ type RawDocument = { version?: unknown; views?: unknown; defaultViewId?: unknown
 type RawFile = { format?: unknown; version?: unknown; name?: unknown; state?: unknown };
 
 /** Narrows untrusted JSON to a plain object whose fields are all `unknown`. */
-function asRecord<T extends object>(value: unknown): T | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as T) : undefined;
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) && !Array.isArray(value) ? value : undefined;
 }
 
 /** Counts the entries beyond `cap` as dropped, then returns the first `cap`. */
@@ -204,7 +205,7 @@ function sanitizeSorts(raw: unknown, columns: ViewColumns | undefined, tally: Ta
   const sorts: SortSpec[] = [];
   const seen = new Set<string>();
   for (const item of boundedEntries(raw, MAX_LIST_ENTRIES, tally)) {
-    const entry = asRecord<RawSort>(item);
+    const entry: RawSort | undefined = asRecord(item);
     const columnId = entry?.columnId;
     const direction = entry?.direction;
     if (!acceptsColumnId(columnId, columns) || columns?.get(columnId)?.sortable === false || (direction !== "asc" && direction !== "desc") || seen.has(columnId) || sorts.length >= MAX_SORTS) {
@@ -275,7 +276,7 @@ function sanitizeFilterNodes(raw: unknown, depth: number, columns: ViewColumns |
   if (!Array.isArray(raw)) return [];
   const out: FilterNode[] = [];
   for (const item of boundedEntries(raw, MAX_FILTERS * 4, tally)) {
-    const entry = asRecord<RawFilter>(item);
+    const entry: RawFilter | undefined = asRecord(item);
     if (!entry) {
       tally.dropped++;
       continue;
@@ -297,14 +298,14 @@ function sanitizeFilterNodes(raw: unknown, depth: number, columns: ViewColumns |
     }
     const { columnId, operator } = entry;
     const value = sanitizeOperatorValue(operator, columnId, entry.value, columns, tally);
-    if (!acceptsColumnId(columnId, columns) || columns?.get(columnId)?.filterable === false || !value.ok || budget.leaves >= MAX_FILTERS) {
+    if (typeof operator !== "string" || !acceptsColumnId(columnId, columns) || columns?.get(columnId)?.filterable === false || !value.ok || budget.leaves >= MAX_FILTERS) {
       tally.dropped++;
       continue;
     }
     const known = knownChoices(operator, value.value, columns?.get(columnId)?.choices, tally);
     if (known === null) continue;
     budget.leaves++;
-    const spec: FilterSpec = { columnId, operator: operator as FilterOperator };
+    const spec: FilterSpec = { columnId, operator };
     if (known !== undefined) spec.value = known;
     out.push(spec);
   }
@@ -324,15 +325,15 @@ function sanitizeIdList(raw: unknown, columns: ViewColumns | undefined, tally: T
 const acceptsWidth = (width: unknown): width is number => typeof width === "number" && Number.isFinite(width) && width > 0 && width <= MAX_COLUMN_WIDTH;
 
 function sanitizeLayout(raw: unknown, columns: ViewColumns | undefined, tally: Tally): ColumnLayout {
-  const layout = asRecord<RawLayout>(raw) ?? {};
+  const layout: RawLayout = asRecord(raw) ?? {};
   const widths: [string, number][] = [];
   const pins: [string, ColumnPin][] = [];
-  const widthEntries = boundedEntries(Object.entries(asRecord<Record<string, unknown>>(layout.widths) ?? {}), MAX_LAYOUT_ENTRIES, tally);
+  const widthEntries = boundedEntries(Object.entries(asRecord(layout.widths) ?? {}), MAX_LAYOUT_ENTRIES, tally);
   for (const [id, width] of widthEntries) {
     if (acceptsColumnId(id, columns) && acceptsWidth(width)) widths.push([id, width]);
     else tally.dropped++;
   }
-  const pinEntries = boundedEntries(Object.entries(asRecord<Record<string, unknown>>(layout.pins) ?? {}), MAX_LAYOUT_ENTRIES, tally);
+  const pinEntries = boundedEntries(Object.entries(asRecord(layout.pins) ?? {}), MAX_LAYOUT_ENTRIES, tally);
   for (const [id, side] of pinEntries) {
     const pin = side === "start" || side === "left" ? "start" : side === "end" || side === "right" ? "end" : null;
     if (acceptsColumnId(id, columns) && pin) pins.push([id, pin]);
@@ -349,7 +350,7 @@ function sanitizeLayout(raw: unknown, columns: ViewColumns | undefined, tally: T
 /** The generated widths a view keeps: ids with the generated column prefix and at most 2,048 characters (the longest the grid builds), at most 200 entries. */
 export function generatedWidthsOf(raw: unknown, tally: Tally = { dropped: 0 }): Record<string, number> {
   const kept: [string, number][] = [];
-  for (const [id, width] of boundedEntries(Object.entries(asRecord<Record<string, unknown>>(raw) ?? {}), MAX_LAYOUT_ENTRIES, tally)) {
+  for (const [id, width] of boundedEntries(Object.entries(asRecord(raw) ?? {}), MAX_LAYOUT_ENTRIES, tally)) {
     if (kept.length < MAX_PIVOT_COLUMNS && id.startsWith(GENERATED_ID_PREFIX) && id.length <= MAX_GENERATED_ID_LENGTH && acceptsWidth(width)) kept.push([id, width]);
     else tally.dropped++;
   }
@@ -376,10 +377,10 @@ function sanitizePivot(source: RawState, groupBy: readonly string[], columns: Vi
  * bounded. `dropped` counts every rejected or cut entry so the caller can tell the user; text cut to its limit is not counted.
  */
 export function sanitizeViewState(raw: unknown, columns?: ViewColumns): { state: DataGridViewState; dropped: number } {
-  const source = asRecord<RawState>(raw);
+  const source: RawState | undefined = asRecord(raw);
   if (!source) return { state: emptyViewState(), dropped: 0 };
   const tally: Tally = { dropped: 0 };
-  const options = asRecord<RawSearchOptions>(source.searchOptions) ?? {};
+  const options: RawSearchOptions = asRecord(source.searchOptions) ?? {};
   const groupBy = sanitizeGroupBy(source.groupBy, columns, tally);
   return {
     state: {
@@ -402,13 +403,13 @@ export function cleanViewName(raw: unknown): string {
 
 /** Reads a stored document, or `null` when `raw` is not a version 1 document. A view keeps the columns that return later, so ids are not checked against the live columns. */
 export function parseViewDocument(raw: unknown): DataGridViewsDocument | null {
-  const source = asRecord<RawDocument>(raw);
+  const source: RawDocument | undefined = asRecord(raw);
   if (!source || source.version !== 1 || !Array.isArray(source.views)) return null;
   const views: DataGridView[] = [];
   const ids = new Set<string>();
   for (const item of source.views.slice(0, MAX_VIEWS * 2)) {
     if (views.length >= MAX_VIEWS) break;
-    const entry = asRecord<RawView>(item);
+    const entry: RawView | undefined = asRecord(item);
     const id = entry?.id;
     if (typeof id !== "string" || id === "" || id.length > MAX_VIEW_ID_LENGTH || ids.has(id)) continue;
     const name = cleanViewName(entry?.name);
@@ -433,7 +434,7 @@ export function parseViewFile(text: string, columns: ViewColumns): ViewFileResul
   } catch {
     return { ok: false, reason: "invalid" };
   }
-  const file = asRecord<RawFile>(raw);
+  const file: RawFile | undefined = asRecord(raw);
   if (!file || file.format !== FILE_FORMAT || file.version !== 1 || !asRecord(file.state)) return { ok: false, reason: "invalid" };
   const sanitized = sanitizeViewState(file.state, columns);
   const hidden = new Set(sanitized.state.columnLayout.hidden);

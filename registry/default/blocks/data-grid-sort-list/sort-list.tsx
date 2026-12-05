@@ -347,8 +347,8 @@ function SortRow(props: SortRowProps): ReactNode {
       <Select
         value={sort.direction}
         onValueChange={(value) => {
-          if (value === null) return;
-          onUpdate(index, { direction: value as SortSpec["direction"] });
+          if (value !== "asc" && value !== "desc") return;
+          onUpdate(index, { direction: value });
         }}
       >
         <SelectTrigger className="h-8 min-w-0 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.directionAriaLabel}>

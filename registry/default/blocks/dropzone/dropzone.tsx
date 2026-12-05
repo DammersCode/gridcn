@@ -74,7 +74,7 @@ export function filterFiles(files: readonly File[], options: FilterFilesOptions 
 
   if (maxFiles !== undefined && accepted.length > maxFiles) {
     const overflow = accepted.splice(maxFiles);
-    rejections.push(...overflow.map((file) => ({ file, reasons: ["maxFiles"] as DropzoneRejectionReason[] })));
+    rejections.push(...overflow.map((file): DropzoneRejection => ({ file, reasons: ["maxFiles"] })));
   }
 
   return { accepted, rejections };

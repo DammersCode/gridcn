@@ -262,7 +262,7 @@ export function useDefaultCellMenuItems(args: {
       () => onClipboardFailed?.(),
     );
   };
-  const modifier = formatShortcut("mod", undefined, labels.keybindings.keys)[0]!;
+  const [modifier = ""] = formatShortcut("mod", undefined, labels.keybindings.keys);
   const hint = (label: string | ((modifier: string) => string)) => (typeof label === "function" ? label(modifier) : label);
   const clipboardTooltip = clipboardFailed ? hint(labels.contextMenu.clipboardFailed) : undefined;
 
@@ -286,6 +286,7 @@ export function useDefaultCellMenuItems(args: {
     specs.splice(
       specs.findIndex((spec) => spec.id === "clear-contents") + 1,
       0,
+      // fillDown and fillRight join GridAction only where data-grid-fill augments GridActions
       { id: "fill-down", label: labels.contextMenu.fillDown, disabled: readOnly, onClick: () => api.runShortcut("fillDown" as GridAction) },
       { id: "fill-right", label: labels.contextMenu.fillRight, disabled: readOnly, onClick: () => api.runShortcut("fillRight" as GridAction) },
     );

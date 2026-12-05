@@ -13,7 +13,7 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useDataGridKeymap, useDataGridLabels, type DataGridLabels, type GridAction, type GridCommand, type Keymap } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridKeymap, useDataGridLabels, type DataGridLabels, type GridCommand, type Keymap } from "@/registry/default/blocks/data-grid/data-grid";
 import { KEYBINDING_CATEGORIES, categoryForAction, categoryLabel, type KeybindingCategory } from "./action-groups";
 import { labelForAction } from "./action-labels";
 import { BindingChips } from "./binding-label";
@@ -66,7 +66,7 @@ function groupKeymap(keymap: Keymap, labels: DataGridLabels, commands: Record<st
     byCategory.set(category, list);
   };
 
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) {
+  for (const [action, bindings] of Object.entries(keymap)) {
     if (!bindings || bindings.length === 0 || !isWired(action, commands, factories)) continue;
     const command = commands?.[action];
     pushRow(command?.group ?? categoryForAction(action), {

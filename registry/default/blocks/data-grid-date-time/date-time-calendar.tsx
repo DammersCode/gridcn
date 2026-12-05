@@ -6,10 +6,12 @@ import type { DataGridLabels } from "@/registry/default/blocks/data-grid/data-gr
 type CalendarLabels = Pick<DataGridLabels["grid"], "calendarPreviousMonth" | "calendarNextMonth" | "calendarDay">;
 
 // shortcut: a copy of the core's date-calendar.tsx, which the add-on cannot import; share it once data-grid-sdk exports it
+const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
+
 function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined {
-  const tag = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined };
+  const tag: Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined } = new Intl.Locale(locale);
   const firstDay = (tag.getWeekInfo?.() ?? tag.weekInfo)?.firstDay;
-  return firstDay === undefined ? undefined : ((firstDay % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6);
+  return firstDay === undefined ? undefined : WEEKDAYS[firstDay % 7];
 }
 
 /** The calendar with its month, weekday, and day names from Intl in `localeTag`, and its button names from `labels`. */

@@ -12,6 +12,11 @@ import {
   type RowIdRangePresenceHighlight,
 } from "./presence-store";
 
+/** React's CSSProperties has no custom properties; this one carries the presence color. */
+function presenceStyle(style: CSSProperties & { "--presence-color"?: string | undefined }): CSSProperties {
+  return style;
+}
+
 /** Default cap on the rects ONE range entry may paint (per contiguous fragment): a remote selection of scattered rows must not turn the overlay layer into thousands of divs. Override it with `useDataGridPresence({ maxRects })`; excess fragments are dropped and reported via the `onExcessRects` option. */
 export const MAX_RESOLVED_RECTS = 1024;
 
@@ -45,7 +50,7 @@ const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
       data-pinned={pinStyle ? "" : undefined}
       aria-hidden="true"
       className="pointer-events-none border border-[color-mix(in_oklch,var(--presence-color,var(--color-primary))_100%,transparent)] bg-[color-mix(in_oklch,var(--presence-color,var(--color-primary))_12%,transparent)]"
-      style={{
+      style={presenceStyle({
         // positioned: cells are position:relative, so a static overlay would paint below them;
         // out-of-flow when unpinned, so moving it does not re-lay out the canvas grid
         position: "absolute",
@@ -55,7 +60,7 @@ const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
         gridColumnEnd: rect.x + rect.width + colOffset,
         ...tracks,
         ...(pinStyle ? { inset: undefined, ...pinStyle, zIndex: GRID_LAYER.pinnedOverlaySegment } : {}),
-      } as CSSProperties}
+      })}
     />
   ));
 });
@@ -83,13 +88,13 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
       data-pinned={pinStyle ? "" : undefined}
       aria-hidden="true"
       className="pointer-events-none z-20 flex items-start justify-start"
-      style={{
+      style={presenceStyle({
         "--presence-color": safeColor,
         gridColumnStart: rect.x + colOffset,
         gridColumnEnd: rect.x + colOffset + 1,
         ...rowTracks(rect)[0],
         ...pinStyle,
-      } as CSSProperties}
+      })}
     >
       <span
         // Lightness below 0.62 gives white text, above gives black; white stays where relative color syntax is missing.

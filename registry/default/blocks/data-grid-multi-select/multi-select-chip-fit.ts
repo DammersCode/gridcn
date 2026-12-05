@@ -26,7 +26,9 @@ function rememberWidth(key: string, width: number): void {
   widths.delete(key);
   widths.set(key, width);
   // a Map iterates in insertion order, so the first key is the oldest
-  if (widths.size > MAX_CACHED_WIDTHS) widths.delete(widths.keys().next().value!);
+  if (widths.size <= MAX_CACHED_WIDTHS) return;
+  const oldest = widths.keys().next();
+  if (!oldest.done) widths.delete(oldest.value);
 }
 
 export type FitTexts = {
@@ -61,7 +63,10 @@ export function rememberMeasures(columnId: string | undefined, element: Element,
   const font = fontOf(element);
   rememberWidth(font, measured.gap);
   if (texts.more !== "") rememberWidth(moreKey(font, texts.more), measured.overflow);
-  measured.chips.forEach((width, i) => !measured.shortened?.has(i) && rememberWidth(chipKey(font, texts.labels[i]!), width));
+  measured.chips.forEach((width, i) => {
+    const label = texts.labels[i];
+    if (label !== undefined && !measured.shortened?.has(i)) rememberWidth(chipKey(font, label), width);
+  });
   if (columnId !== undefined) columnBoxes.set(columnId, { available: measured.available, size: sizeOf(element), font });
 }
 

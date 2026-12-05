@@ -72,6 +72,7 @@ export const choicesOf = (options: MultiSelectOptions | undefined): readonly Cho
 /** `options` with the `extra` choices whose value `choices` lacks appended, so the app's own choice wins; `options` itself when none is added. */
 export function withChoices<T extends MultiSelectOptions | undefined>(options: T, extra: readonly Choice[]): T {
   const added = extra.filter((choice) => !isKnown(choice.value, options));
+  // as T: the spread keeps every key of T and replaces choices with a value of the same type
   return added.length === 0 ? options : ({ ...options, choices: [...choicesOf(options), ...added] } as T);
 }
 
@@ -95,7 +96,7 @@ function choiceIndexOf(options: MultiSelectOptions | undefined): ChoiceIndex {
 /** The stored values of a raw cell value: anything that is not an array reads as empty. */
 export function readValues(value: unknown): MultiSelectValue {
   if (!Array.isArray(value) || value.length === 0) return EMPTY_VALUE;
-  return value.every((entry) => typeof entry === "string") ? (value as MultiSelectValue) : value.map(toSafeText);
+  return value.every((entry): entry is string => typeof entry === "string") ? value : value.map(toSafeText);
 }
 
 export const choiceOf = (value: string, options: MultiSelectOptions | undefined): Choice | undefined => choiceIndexOf(options).byValue.get(value);

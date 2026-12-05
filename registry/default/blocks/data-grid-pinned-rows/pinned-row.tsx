@@ -33,7 +33,7 @@ const byIdColumns = new WeakMap<object, RenderedColumn["column"]>();
 function readByColumnId(column: RenderedColumn["column"]): RenderedColumn["column"] {
   let derived = byIdColumns.get(column);
   if (!derived) {
-    derived = { ...column, accessorKey: column.id, accessorFn: undefined } as RenderedColumn["column"];
+    derived = { ...column, accessorKey: column.id, accessorFn: undefined };
     byIdColumns.set(column, derived);
   }
   return derived;

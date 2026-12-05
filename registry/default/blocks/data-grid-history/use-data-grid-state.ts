@@ -102,7 +102,11 @@ export function useDataGridState<TData>(
     latestGetRowId.current = getRowId;
   }, [getRowId]);
   // stable identity: the grid rebuilds its row id map on each new getRowId, so an inline one stays fast
-  const wrappedGetRowId = useCallback((row: TData, index: number) => latestGetRowId.current!(row, index), []);
+  const wrappedGetRowId = useCallback((row: TData, index: number) => {
+    const current = latestGetRowId.current;
+    if (current === undefined) throw new Error("[data-grid-history] getRowId was removed while the grid still reads row ids");
+    return current(row, index);
+  }, []);
   const gridGetRowId = getRowId ? wrappedGetRowId : undefined;
 
   const onDataChange = useCallback((next: readonly TData[]) => {
