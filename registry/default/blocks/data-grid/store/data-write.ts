@@ -1287,9 +1287,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       for (const { index, row } of plan) nextData[index] = row;
       const renamed = plan.filter((entry) => entry.newId !== entry.oldId);
       const columnIds = s.columns.map((column) => column.id);
-      let cellErrors = s.cellErrors;
-      let flashingCells = s.flashingCells;
-      let hiddenCheckedRowIds = s.hiddenCheckedRowIds;
+      let cellErrors = s.cellErrors, ownErrors: Map<string, string> | undefined;
+      let flashingCells = s.flashingCells, ownFlashing: Set<string> | undefined;
+      let hiddenCheckedRowIds = s.hiddenCheckedRowIds, ownHidden: Set<string> | undefined;
       for (const { oldId, newId } of renamed) {
         saveTracker.renameRow(oldId, newId);
         renameRowKeys(oldId, newId);
@@ -1297,20 +1297,20 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
           const key = cellErrorKey(oldId, columnId);
           const message = cellErrors.get(key);
           if (message !== undefined) {
-            if (cellErrors === s.cellErrors) cellErrors = new Map(cellErrors);
-            (cellErrors as Map<string, string>).delete(key); // state exposes these collections readonly; this write path owns the live one
-            (cellErrors as Map<string, string>).set(cellErrorKey(newId, columnId), message); // same owned collection
+            cellErrors = ownErrors ??= new Map(cellErrors); // copied on the first write, so the state map stays untouched
+            ownErrors.delete(key);
+            ownErrors.set(cellErrorKey(newId, columnId), message);
           }
           const flashKey = flashCellKey(oldId, columnId);
           if (flashingCells.has(flashKey)) {
-            if (flashingCells === s.flashingCells) flashingCells = new Set(flashingCells);
-            (flashingCells as Set<string>).delete(flashKey); // same owned collection
+            flashingCells = ownFlashing ??= new Set(flashingCells);
+            ownFlashing.delete(flashKey);
           }
         }
         if (hiddenCheckedRowIds.has(oldId)) {
-          if (hiddenCheckedRowIds === s.hiddenCheckedRowIds) hiddenCheckedRowIds = new Set(hiddenCheckedRowIds);
-          (hiddenCheckedRowIds as Set<string>).delete(oldId); // same owned collection
-          (hiddenCheckedRowIds as Set<string>).add(newId); // same owned collection
+          hiddenCheckedRowIds = ownHidden ??= new Set(hiddenCheckedRowIds);
+          ownHidden.delete(oldId);
+          ownHidden.add(newId);
         }
       }
       const expanded = s.getParentId && renamed.length > 0 ? renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) : s.expanded;
