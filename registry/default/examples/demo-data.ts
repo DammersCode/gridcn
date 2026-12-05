@@ -32,6 +32,13 @@ const LAST_NAMES = [
   "Bianchi", "Hartmann", "Ito", "Reyes", "Sorensen", "Qureshi", "Ferraz", "Dubois", "Park", "Svensson",
 ] as const;
 
+/** `items[index]`, or a RangeError when it is missing, which would be a bug in this fixed data. */
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new RangeError(`No item at index ${index}`);
+  return item;
+}
+
 /**
  * Generates `count` deterministic rows of a fictional user directory (seed 42, stable across renders).
  * `score` is the number of logins in the last 30 days.
@@ -41,8 +48,8 @@ export function generateDemoRows(count: number, seed = 42): DemoRow[] {
   const rows: DemoRow[] = [];
   const emailUses = new Map<string, number>();
   for (let i = 0; i < count; i++) {
-    const first = FIRST_NAMES[Math.floor(next() * FIRST_NAMES.length)]!; // fixed non-empty literal arrays
-    const last = LAST_NAMES[Math.floor(next() * LAST_NAMES.length)]!;
+    const first = at(FIRST_NAMES, Math.floor(next() * FIRST_NAMES.length));
+    const last = at(LAST_NAMES, Math.floor(next() * LAST_NAMES.length));
     const handle = `${first}.${last}`.toLowerCase();
     const uses = (emailUses.get(handle) ?? 0) + 1;
     emailUses.set(handle, uses);
@@ -52,7 +59,7 @@ export function generateDemoRows(count: number, seed = 42): DemoRow[] {
       email: `${handle}${uses > 1 ? uses : ""}@example.com`,
       age: Math.floor(next() * 44) + 21,
       active: next() > 0.5,
-      role: ROLES[Math.floor(next() * ROLES.length)]!, // ROLES is a fixed non-empty literal array
+      role: at(ROLES, Math.floor(next() * ROLES.length)),
       joined: `${2020 + Math.floor(next() * 5)}-${String(Math.floor(next() * 12) + 1).padStart(2, "0")}-${String(Math.floor(next() * 28) + 1).padStart(2, "0")}`,
       score: Math.floor(next() * 100),
     });

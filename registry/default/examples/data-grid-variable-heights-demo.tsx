@@ -14,6 +14,13 @@ import {
 
 type Ticket = { id: string; ticket: string; title: string; note: string; status: "Open" | "Waiting" | "Closed" };
 
+/** `items[index]`, or a RangeError when it is missing, which would be a bug in this fixed data. */
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new RangeError(`No item at index ${index}`);
+  return item;
+}
+
 const TITLES = ["Login fails on Safari", "Export misses the last row", "Slow search on 1M rows", "Typo in the invoice footer", "Dark mode contrast", "Paste drops line breaks"];
 const NOTE_LINES = ["Reproduced on the staging build.", "Customer sent a screen recording.", "Waiting for the logs from the support team.", "Fix is in review, needs one more approval."];
 const STATUSES = ["Open", "Waiting", "Closed"] as const;
@@ -25,9 +32,9 @@ function generateTickets(): Ticket[] {
     return {
       id: `t${i}`,
       ticket: `T-${String(i + 1).padStart(5, "0")}`,
-      title: TITLES[i % TITLES.length]!,
-      note: Array.from({ length: lines }, (_, l) => NOTE_LINES[(i + l) % NOTE_LINES.length]!).join("\n"),
-      status: STATUSES[i % STATUSES.length]!,
+      title: at(TITLES, i % TITLES.length),
+      note: Array.from({ length: lines }, (_, l) => at(NOTE_LINES, (i + l) % NOTE_LINES.length)).join("\n"),
+      status: at(STATUSES, i % STATUSES.length),
     };
   });
 }

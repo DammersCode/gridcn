@@ -8,7 +8,7 @@ import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineCol
 import { DataGridToolbar, DataGridSearch, DataGridFilterMenu, DataGridColumnsMenu } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
-import { createRemoteServer, type RemoteFilterNode, type RemoteServer } from "./fake-remote-server";
+import { createRemoteServer, type RemoteServer } from "./fake-remote-server";
 import { DEALERSHIPS, MAKES, REGIONS, generateSales, type SaleRow } from "./sales-data";
 
 const columns = defineColumns<SaleRow>()([
@@ -58,7 +58,7 @@ export default function DataGridServerSideDemo(): ReactNode {
           <Switch checked={live} onCheckedChange={setLive} aria-label="Server pushes" />
           Server pushes
         </label>
-        <Select value={reshapeDelayMs} onValueChange={(value) => setReshapeDelay(value as "off" | "1000")}>
+        <Select value={reshapeDelayMs} onValueChange={(value) => value !== null && setReshapeDelay(value)}>
           <SelectTrigger aria-label="Reshape delay" className="w-40">
             <SelectValue />
           </SelectTrigger>
@@ -117,7 +117,7 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
     reshapeDelayMs,
     onSave: async (change) => remote.applyOps(change.ops),
     fetchRows: async ({ spec, page, pageSize, signal }) => {
-      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters as RemoteFilterNode[], search: spec.searchText, signal });
+      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });
@@ -155,7 +155,7 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
     reshapeDelayMs,
     onSave: async (change) => remote.applyOps(change.ops),
     fetchRows: async ({ spec, start, end, signal }) => {
-      const answer = await remote.fetchRange({ start, end, sorts: spec.sorts, filters: spec.filters as RemoteFilterNode[], search: spec.searchText, signal });
+      const answer = await remote.fetchRange({ start, end, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });

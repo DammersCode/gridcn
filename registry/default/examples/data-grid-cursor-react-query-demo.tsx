@@ -21,7 +21,7 @@ function useCursorRows(limit: number) {
   const server = useMemo(() => createRemoteServer(), []);
   return useInfiniteQuery({
     queryKey: ["cursor-rows", limit],
-    initialPageParam: undefined as string | undefined,
+    initialPageParam: undefined as string | undefined, // widening: TanStack infers the cursor type from this value
     queryFn: ({ pageParam, signal }) => server.fetchAfter({ after: pageParam, limit, signal }),
     getNextPageParam: (last) => last.next ?? undefined,
   });

@@ -40,7 +40,7 @@ function PaginatedSwrGrid(): ReactNode {
   const [pageSize, setPageSize] = useState(25);
 
   const { data, isLoading, mutate } = useSWR(
-    ["rows", page, pageSize] as [string, number, number],
+    ["rows", page, pageSize] satisfies [string, number, number],
     (key): Promise<{ rows: readonly DemoRow[]; total: number }> => server.fetchPage({ page: key[1], pageSize: key[2] }),
     { keepPreviousData: true },
   );
