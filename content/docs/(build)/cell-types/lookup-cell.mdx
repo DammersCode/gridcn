@@ -26,14 +26,18 @@ import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 type Order = { id: string; customer: LookupValue };
 type Customer = { id: string; name: string };
 
+const isCustomer = (value: unknown): value is Customer =>
+  typeof value === "object" && value !== null &&
+  "id" in value && typeof value.id === "string" &&
+  "name" in value && typeof value.name === "string";
+
 const customerOptions: LookupOptions<Order> = {
   fetchOptions: async ({ query, signal }) => {
     const url = `/api/customers?q=${encodeURIComponent(query)}`;
     const res = await fetch(url, { signal });
-    const customers = (await res.json()) as Customer[];
-    return customers.map(
-      (c): LookupOption => ({ value: c.id, label: c.name }),
-    );
+    const body: unknown = await res.json();
+    const customers = Array.isArray(body) ? body.filter(isCustomer) : [];
+    return customers.map((c): LookupOption => ({ value: c.id, label: c.name }));
   },
 };
 
@@ -135,6 +139,11 @@ import type {
 
 type Address = { id: string; country: string; city: LookupValue };
 
+const isOption = (value: unknown): value is LookupOption =>
+  typeof value === "object" && value !== null &&
+  "value" in value && typeof value.value === "string" &&
+  "label" in value && typeof value.label === "string";
+
 async function searchCities(
   query: string,
   country: string,
@@ -142,7 +151,8 @@ async function searchCities(
 ): Promise<LookupOption[]> {
   const params = new URLSearchParams({ q: query, country });
   const res = await fetch(`/api/cities?${params}`, { signal });
-  return (await res.json()) as LookupOption[];
+  const body: unknown = await res.json();
+  return Array.isArray(body) ? body.filter(isOption) : [];
 }
 
 export const cityOptions: LookupOptions<Address> = {

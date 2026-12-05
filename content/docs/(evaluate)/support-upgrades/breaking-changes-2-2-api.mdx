@@ -39,6 +39,7 @@ Most rows here change a default or a name. Code that compiled on 2.1 can compile
 | <span id="enable-fill" />The `disabled` option of `useDataGridFill` | `disabled: true` turns fill off | `enableFill: false` turns fill off, and `disabled` does nothing | Rename the option and flip its value. |
 | <span id="addon-failed-label-keys" />Lookup and comments failure labels | `lookup.error`, `comments.failed`, and the same keys in the column and `useDataGridComments` `labels` | `lookup.loadFailed`, `comments.saveFailed`, and the same keys in the column and `useDataGridComments` `labels` | Rename the keys. |
 | <span id="addon-grid-css-variables" />Comment marker and presence chip variables | `--data-grid-comment-marker-inset`, `--presence-label-foreground` | `--grid-comment-marker-inset`, `--grid-presence-label-foreground` | Rename them in your CSS. |
+| <span id="lookup-options-row-type" />The row type of inline `lookup` column `options` | `request.row` is `any` | `request.row` is `never` | Type the options with your row, as `LookupOptions<Order>`. |
 
 ## Related
 

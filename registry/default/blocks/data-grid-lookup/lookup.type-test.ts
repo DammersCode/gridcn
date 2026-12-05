@@ -15,6 +15,9 @@ export const columns = defineColumns<Order>()([
   { id: "customer", header: "Customer", accessorKey: "customer", type: "lookup", options: customerOptions },
   // @ts-expect-error a lookup column reads a LookupValue field
   { id: "qty", header: "Qty", accessorKey: "qty", type: "lookup", options: customerOptions },
+  { id: "inline", header: "Inline", accessorKey: "customer", type: "lookup", options: { fetchOptions: async ({ query }) => [{ value: query, label: query }] } },
+  // @ts-expect-error an inline `fetchOptions` gets no row type: type the options with `LookupOptions<Order>`
+  { id: "inlineRow", header: "Inline row", accessorKey: "customer", type: "lookup", options: { fetchOptions: async ({ row }) => [{ value: row.country, label: "x" }] } },
 ]);
 
 const untypedRow: LookupOptions = { fetchOptions: async ({ row }) => [{ value: String(row), label: "x" }] };

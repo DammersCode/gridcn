@@ -1,4 +1,4 @@
-import { type Expression, type Kysely, type RawBuilder, sql } from "kysely";
+import { type Expression, type QueryExecutorProvider, type RawBuilder, sql } from "kysely";
 import type { ColumnMap, GridQuery, QueryLimits, RowCountMode, RowScope } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
 import {
   type CustomHandler,
@@ -17,7 +17,8 @@ type Rows = Record<string, unknown>[];
 
 /** The options of `createKyselyGridQuery`. */
 export type KyselyGridQueryOptions<TContext = never> = {
-  db: Kysely<any>;
+  /** A `Kysely` instance or transaction of any database type. */
+  db: QueryExecutorProvider;
   /** The table name; `schema.table` names a table in another schema. */
   table: string;
   dialect: "pg" | "sqlite";

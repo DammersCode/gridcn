@@ -1,4 +1,4 @@
-import type { AnyColumnDef, CellType, ColumnDef, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
+import type { AnyColumnDef, CellType, ColumnDefOf, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, UNPARSEABLE_MESSAGE, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -37,7 +37,7 @@ export type ProcessCellFromText<TData> = (
   ctx: {
     /** The row as `createRow` returned it. */
     row: TData;
-    column: ColumnDef<TData, unknown, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    column: ColumnDefOf<TData>;
     source: "import";
     signal: AbortSignal;
     /** The column's own parser, for the cells you do not change. */
@@ -61,8 +61,7 @@ export type BuildImportedRowsOptions<TData> = {
   /** Data rows only (header row, if any, already excluded by the caller). */
   dataRows: readonly string[][];
   mapping: readonly ImportColumnMapping[];
-  // `any`, not `unknown`: the function-or-schema union of `validate` stays bivariant only as `any`.
-  columns: readonly ColumnDef<TData, unknown, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  columns: readonly ColumnDefOf<TData>[];
   cellTypes: Record<string, CellType<TData, unknown, unknown>>;
   /** Builds a fresh row for import row `index`; required — the dialog never writes to the grid store directly. A promise makes the build a Promise; a rejection rejects it. `ctx.signal` is `options.signal`. */
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
@@ -79,11 +78,10 @@ export type BuildImportedRowsOptions<TData> = {
 };
 
 /** One import cell awaiting its validation verdict: where it goes, and what to write if the value is rejected. */
-type ImportCell = {
+type ImportCell<TData> = {
   rowIndex: number;
   importColumnIndex: number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same TValidate erasure as BuildImportedRowsOptions.columns.
-  column: ColumnDef<any, unknown, any>;
+  column: ColumnDefOf<TData>;
   cellType: ClearsValue;
   warn: boolean;
 };
@@ -122,7 +120,7 @@ const VALIDATE_YIELD_AFTER_MS = 40;
 
 type ClearsValue = { clearValue(options?: unknown): unknown };
 
-function clearedValue(cellType: ClearsValue, column: AnyColumnDef): unknown {
+function clearedValue(cellType: ClearsValue, column: Pick<AnyColumnDef, "options" | "type">): unknown {
   const value = cellType.clearValue(column.options);
   // a native promise only: a foreign thenable is a plain value, and its then must not run
   if (Object.prototype.toString.call(value) !== "[object Promise]") return value;
@@ -150,8 +148,7 @@ async function validateBuiltRows<TData>(
     const end = Math.min(start + CHUNK_SIZE, rows.length);
     const verdicts = new Array<Verdict>(end - start);
     const settling: Promise<void>[] = [];
-    for (let offset = 0; offset < end - start; offset++) {
-      const row = rows[start + offset]!;
+    for (const [offset, row] of rows.slice(start, end).entries()) {
       let rowId: string;
       try {
         rowId = getRowId(row, start + offset);
@@ -177,8 +174,10 @@ async function validateBuiltRows<TData>(
       if (!verdict || typeof verdict !== "object") return;
       const rowIndex = start + offset;
       for (const column of columns) {
-        if (!Object.hasOwn(verdict, column.id) || typeof verdict[column.id] !== "string") continue;
-        const message = verdict[column.id]!.slice(0, MAX_REJECTED_MESSAGE_LENGTH);
+        if (!Object.hasOwn(verdict, column.id)) continue;
+        const text = verdict[column.id];
+        if (typeof text !== "string") continue;
+        const message = text.slice(0, MAX_REJECTED_MESSAGE_LENGTH);
         const importColumnIndex = importIndexOf.get(column.id);
         const cellType = cellTypes[column.type ?? "text"];
         if (importColumnIndex === undefined || !cellType) {
@@ -186,7 +185,7 @@ async function validateBuiltRows<TData>(
           continue;
         }
         // as never: setCellValue is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here
-        rows[rowIndex] = setCellValue(rows[rowIndex] as never, column as never, clearedValue(cellType, column as AnyColumnDef) as never) as TData;
+        rows[rowIndex] = setCellValue(rows[rowIndex] as never, column as never, clearedValue(cellType, column) as never) as TData;
         rejected.push({ rowIndex, importColumnIndex, gridColumnId: column.id, message });
       }
     });
@@ -211,6 +210,8 @@ function startRows<TData>(count: number, createRow: BuildImportedRowsOptions<TDa
   }
 }
 
+const allBuilt = <TData>(created: (TData | Promise<TData>)[]): created is TData[] => !created.some((row) => isThenable(row));
+
 function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImportedRowsResult<TData> | Promise<BuildImportedRowsResult<TData>> {
   const { dataRows, mapping, columns, cellTypes, createRow, signal, processCellFromText, existingRows = [] } = options;
   const columnsById = new Map(columns.map((column) => [column.id, column] as const));
@@ -234,19 +235,19 @@ function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImporte
   }
 
   const created = startRows(dataRows.length, createRow, signal ?? NEVER_ABORTED);
-  if (created.some((row) => isThenable(row))) {
+  if (!allBuilt(created)) {
     return Promise.all(created).then((rows) => {
       if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
       return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, rows, existingRows);
     });
   }
-  return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, created as TData[], existingRows);
+  return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, created, existingRows);
 }
 
 function finishSmallImport<TData>(
   dataRows: readonly string[][],
   activeMappings: readonly ResolvedMapping[],
-  columnsById: ReadonlyMap<string, ColumnDef<TData, unknown, any>>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  columnsById: ReadonlyMap<string, ColumnDefOf<TData>>,
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   rows: TData[],
   existingRows: readonly TData[],
@@ -273,9 +274,13 @@ function storedDateText(cellType: { fromText: unknown }, date: Date): string | u
 type ResolvedMapping = { importColumnIndex: number; gridColumnId: string };
 
 /** Gives each function `validate` the imported cells of its column as the batch, over the rows the import joins. */
-function attachValidateContexts(items: ValidateBatchItem[], cells: readonly ImportCell[], existingRows: readonly unknown[]): void {
-  const contexts = validateContextsFor(existingRows, cells.map((cell) => cell.column as AnyColumnDef), cells.map((cell, i) => ({ columnId: cell.column.id, row: items[i]!.row, value: items[i]!.value })));
-  cells.forEach((cell, i) => (items[i]!.ctx = contexts.get(cell.column.id)));
+function attachValidateContexts<TData>(items: ValidateBatchItem[], cells: readonly ImportCell<TData>[], existingRows: readonly unknown[]): void {
+  // as AnyColumnDef: the SDK takes row-erased columns (accessorFn is contravariant in TData)
+  const contexts = validateContextsFor(existingRows, cells.map((cell) => cell.column as AnyColumnDef), cells.map((cell, i) => ({ columnId: cell.column.id, row: items[i]?.row, value: items[i]?.value })));
+  items.forEach((item, i) => {
+    const cell = cells[i];
+    if (cell) item.ctx = contexts.get(cell.column.id);
+  });
 }
 
 /** Builds `rows[start, end)`'s validation items/cells against the already-created `rows` array. */
@@ -284,14 +289,14 @@ function buildCellsForRange<TData>(
   start: number,
   end: number,
   activeMappings: readonly ResolvedMapping[],
-  columnsById: ReadonlyMap<string, ColumnDef<TData, unknown, any>>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  columnsById: ReadonlyMap<string, ColumnDefOf<TData>>,
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   rows: TData[],
   processCellFromText?: ProcessCellFromText<TData>,
   signal: AbortSignal = NEVER_ABORTED,
-): { items: ValidateBatchItem[]; cells: ImportCell[] } {
+): { items: ValidateBatchItem[]; cells: ImportCell<TData>[] } {
   const items: ValidateBatchItem[] = [];
-  const cells: ImportCell[] = [];
+  const cells: ImportCell<TData>[] = [];
   for (let rowIndex = start; rowIndex < end; rowIndex++) {
     const sourceRow = dataRows[rowIndex]!; // start/end are within dataRows.length by construction
     for (const { importColumnIndex, gridColumnId } of activeMappings) {
@@ -308,7 +313,7 @@ function buildCellsForRange<TData>(
         typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text)
           ? String(origin)
           : (origin instanceof Date && storedDateText(cellType, origin)) || text;
-      // as never: validate is typed against this column's own TData/TValue, which TS can't unify with the generic TData/unknown here — safe since column and row/value are all this same import's TData.
+      // as AnyColumnDef: the SDK takes row-erased columns (accessorFn is contravariant in TData)
       const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText
         ? parseWithHook("processCellFromText", () => processCellFromText(text, { row: rows[rowIndex] as TData, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, { scope: processCellFromText, aborted: () => signal.aborted })
@@ -348,7 +353,7 @@ const NEVER_ABORTED = new AbortController().signal;
 async function settleItemValues(items: ValidateBatchItem[]): Promise<void> {
   const pending: Promise<void>[] = [];
   items.forEach((item, index) => {
-    if (isThenable(item.value)) pending.push(Promise.resolve(item.value).then((value) => void (items[index] = settleHookFailure({ ...items[index]!, value }))));
+    if (isThenable(item.value)) pending.push(Promise.resolve(item.value).then((value) => void (items[index] = settleHookFailure({ ...item, value }))));
   });
   if (pending.length > 0) await Promise.all(pending);
 }
@@ -362,7 +367,7 @@ async function settleItemValues(items: ValidateBatchItem[]): Promise<void> {
 async function buildImportedRowsChunked<TData>(
   dataRows: readonly string[][],
   activeMappings: readonly ResolvedMapping[],
-  columnsById: ReadonlyMap<string, ColumnDef<TData, unknown, any>>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  columnsById: ReadonlyMap<string, ColumnDefOf<TData>>,
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>,
   signal: AbortSignal,
@@ -370,7 +375,7 @@ async function buildImportedRowsChunked<TData>(
   processCellFromText?: ProcessCellFromText<TData>,
 ): Promise<BuildImportedRowsResult<TData>> {
   const created = startRows(dataRows.length, createRow, signal);
-  const rows = created.some((row) => isThenable(row)) ? await Promise.all(created) : (created as TData[]);
+  const rows = allBuilt(created) ? created : await Promise.all(created);
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];
 
@@ -379,7 +384,7 @@ async function buildImportedRowsChunked<TData>(
     const column = columnsById.get(gridColumnId);
     return typeof column?.validate === "function" || column?.validateMany !== undefined;
   });
-  const held: { items: ValidateBatchItem[]; cells: ImportCell[] }[] = [];
+  const held: { items: ValidateBatchItem[]; cells: ImportCell<TData>[] }[] = [];
   for (let start = 0; start < dataRows.length; start += CHUNK_SIZE) {
     if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
     const chunk = buildCellsForRange(dataRows, start, Math.min(start + CHUNK_SIZE, dataRows.length), activeMappings, columnsById, cellTypes, rows, processCellFromText, signal);
@@ -432,7 +437,7 @@ function rejectionMessage(result: ValidateResult): string | undefined {
  */
 function writeCells<TData>(
   rows: TData[],
-  cells: readonly ImportCell[],
+  cells: readonly ImportCell<TData>[],
   items: readonly { value: unknown }[],
   results: readonly ValidateResult[],
   rejected: ImportRejectedCell[],
@@ -454,7 +459,7 @@ function writeCells<TData>(
     const isRejected = "error" in result;
     const keepsValue = isRejected && cell.warn && !result.thrown;
     if (isRejected) (keepsValue ? flagged : rejected).push({ rowIndex: cell.rowIndex, importColumnIndex: cell.importColumnIndex, gridColumnId: cell.column.id, message: rejectionMessage(result) });
-    const value = keepsValue ? items[i]!.value : isRejected ? clearedValue(cell.cellType, cell.column as AnyColumnDef) : result.value;
+    const value = keepsValue ? items[i]?.value : isRejected ? clearedValue(cell.cellType, cell.column) : result.value;
 
     if (cell.rowIndex !== pendingRow) flush();
     pendingRow = cell.rowIndex;

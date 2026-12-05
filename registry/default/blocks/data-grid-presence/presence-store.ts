@@ -66,6 +66,10 @@ export type RowIdRangePresenceHighlight = {
 /** Any coordinate form a highlight entry can take — {@link ViewRangePresenceHighlight} (view-index rect), {@link RowIdPresenceHighlight} (rowId-native single cell), or {@link RowIdRangePresenceHighlight} (rowId-native range), distinguished by `rowId` / `rowIds`. When an entry carries BOTH `rowId` and `rowIds`, the single-cell form wins. */
 export type PresenceHighlightEntry = ViewRangePresenceHighlight | RowIdPresenceHighlight | RowIdRangePresenceHighlight;
 
+const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((id) => typeof id === "string");
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
 /**
  * True when `entry` is the rowId-native form — the discriminant used by the plugin to route to the
  * right resolution path. `rowId` must be a non-empty STRING: a missing/null `rowId` (foreign JSON
@@ -73,8 +77,7 @@ export type PresenceHighlightEntry = ViewRangePresenceHighlight | RowIdPresenceH
  * instead of being silently misrouted to the rowId path.
  */
 export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdPresenceHighlight {
-  const rowId = (entry as Partial<RowIdPresenceHighlight>).rowId;
-  return typeof rowId === "string" && rowId.length > 0;
+  return "rowId" in entry && isNonEmptyString(entry.rowId);
 }
 
 /**
@@ -84,15 +87,12 @@ export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry i
  * misrouted.
  */
 export function isRowIdRangePresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdRangePresenceHighlight {
-  const rowIds = (entry as Partial<RowIdRangePresenceHighlight>).rowIds;
-  return Array.isArray(rowIds) && rowIds.every((id) => typeof id === "string");
+  return "rowIds" in entry && isStringArray(entry.rowIds);
 }
 
 /** A well-formed view-index `range`: all four coordinates finite (catches missing, null, and NaN). */
 function isValidRange(range: unknown): range is GridRect {
-  if (typeof range !== "object" || range === null) return false;
-  const r = range as Partial<GridRect>;
-  return Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.width) && Number.isFinite(r.height);
+  return isRecord(range) && Number.isFinite(range["x"]) && Number.isFinite(range["y"]) && Number.isFinite(range["width"]) && Number.isFinite(range["height"]);
 }
 
 /** Dev-only warning, core's `warnDev` pattern with this add-on's own prefix (import-boundary rule: add-ons import only from core's block-root barrel). */
@@ -143,19 +143,19 @@ function safeKey(entry: unknown): string {
 
 /** Returns a fresh, validated copy of a peer entry (only known fields), or the reason it was dropped. A malformed `color` falls back to the primary color; a non-string `label` is removed and a long one truncated. */
 function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
-  if (!entry || typeof entry !== "object") return "not an object";
-  const e = entry as Partial<Record<"id" | "color" | "label" | "rowId" | "columnId" | "rowIds" | "columnIds" | "range", unknown>>;
+  if (!isRecord(entry)) return "not an object";
+  const e = { id: entry["id"], color: entry["color"], label: entry["label"], rowId: entry["rowId"], columnId: entry["columnId"], rowIds: entry["rowIds"], columnIds: entry["columnIds"], range: entry["range"] };
   if (!isBoundedString(e.id, MAX_PRESENCE_ID_LENGTH)) return "missing or oversized id";
   const base = {
     id: e.id,
     color: isBoundedString(e.color, MAX_PRESENCE_COLOR_LENGTH) ? e.color : "var(--color-primary)",
     ...(typeof e.label === "string" && e.label.length > 0 ? { label: e.label.slice(0, MAX_PRESENCE_LABEL_LENGTH) } : {}),
   };
-  if (isRowIdPresenceHighlight(e as PresenceHighlightEntry)) {
+  if (isNonEmptyString(e.rowId)) {
     if (!isBoundedString(e.rowId, MAX_PRESENCE_ID_LENGTH) || !isBoundedString(e.columnId, MAX_PRESENCE_ID_LENGTH)) return "rowId-native entries need a bounded rowId and columnId";
     return { ...base, rowId: e.rowId, columnId: e.columnId };
   }
-  if (isRowIdRangePresenceHighlight(e as PresenceHighlightEntry)) {
+  if (isStringArray(e.rowIds)) {
     const rowIds = boundedIdList(e.rowIds, MAX_PRESENCE_ID_LENGTH);
     const columnIds = boundedIdList(e.columnIds, MAX_PRESENCE_ID_LENGTH);
     if (!rowIds || !columnIds) return "rowId-native range entries need string arrays rowIds and columnIds";
@@ -165,6 +165,11 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
   if (!isValidRange(e.range)) return "missing or malformed range (need finite x, y, width, height)";
   const { x, y, width, height } = e.range;
   return { ...base, range: { x, y, width, height } };
+}
+
+/** True when `setPresenceHighlights` keeps `value`: use it to check a parsed peer message. */
+export function isPresenceHighlightEntry(value: unknown): value is PresenceHighlightEntry {
+  return typeof sanitizeEntry(value) !== "string";
 }
 
 /**
