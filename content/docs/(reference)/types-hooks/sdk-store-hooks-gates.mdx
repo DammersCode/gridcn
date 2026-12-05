@@ -1,0 +1,61 @@
+---
+title: SDK store, gate, and plugin helpers
+icon: Cable
+description: Look up the data-grid-sdk hooks that read grid state, the gate tracker for async hooks, the read-only store view, and the types that plugins resolve to.
+type: reference
+aliases: ["gate tracker", "sdk hooks", "optional store api", "resolved plugins type", "server wiring"]
+---
+
+These `data-grid-sdk` exports let an add-on read grid state, run a hook of the consumer, and join the server hooks. [Store hooks](/docs/types-hooks/store-hooks) lists the hooks for app code. The version policy covers every export.
+
+## Read grid state [#state]
+
+| Export | Meaning |
+| --- | --- |
+| `useDataGridStoreApi` | Returns the read-only store view of the grid. It has `getState` and `subscribe`, but no `setState`. |
+| `useOptionalDataGridStoreApi` | Returns the same view, or `null` outside a `DataGridProvider`. |
+| `DataGridStoreState` | The type of the grid state that `useDataGridSelector` reads. |
+| `useDataGridInstanceId` | Returns the id of this provider. Two grids on one page get two ids. |
+| `useDataGridColumnFeatureFlags` | Returns the resolved resize, reorder, and pin flags of the grid. |
+| `useDataGridColumnGroupModel` | Returns the checked `columnGroups` model, or `null` when the grid has no groups. |
+| `useOptionalDataGridColumnSource` | Returns the columns and the resolved cell types, or `null` outside a provider. |
+| `useDataGridCommands` | Returns the commands of the grid: yours merged over the ones of the plugins. |
+| `useDataGridSelectionPointer` | Returns the input that wrote the current selection. |
+| `useDataGridInputDebounce` | Returns `inputDebounceMs`: the wait between the last key and the commit of a text input. |
+| `useDataGridIsColumnFiltered` | True while a column has an active filter. A header re-renders only when its own column changes. |
+| `useDataGridSearchMatches` | Returns every cell that matches the search text, up to 1000 hits. |
+| `useDataGridSearchCapped` | True when more than 1000 cells match. |
+| `useDataGridFlaggedCommit` | Returns a stable function that commits a change and merges cell flags in the same write. |
+
+## Gates [#gates]
+
+A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer with a promise. An add-on that runs its own gate holds a run on the tracker.
+
+| Export | Meaning |
+| --- | --- |
+| `useDataGridGateTracker` | Returns the gate tracker of the grid. |
+| `useOptionalDataGridGateTracker` | Returns the tracker, or `null` outside a provider. |
+| `GateTracker` | The async gate runs of one grid: which gates are pending, their time limits, and their aborts. |
+| `GateAbortReason` | Why a run stopped: `timeout`, `changed`, `superseded`, `cancelled`, or `reset`. |
+| `useDataGridMarkGatePending` | Marks a gate as pending in `useDataGridGatePending` while a flag is true. |
+| `isThenable` | True when a gate answered with a promise and not a plain value. |
+
+## Plugin types [#plugins]
+
+| Export | Meaning |
+| --- | --- |
+| `ResolvedPlugins` | The `plugins` prop after the grid resolved it into what the core uses. |
+| `ResolvedPluginMount` | The root mount of one plugin: its component and its name. |
+| `ResolvedPluginOverlay` | The overlay of one plugin: its component and its name. |
+| `ResolvedBandSegment` | One band segment of the row bands: the rows of one plugin and its painter. |
+| `PluginDataChangeObserver` | The `onDataChange` of a plugin. It runs after the store write. |
+| `pluginCellMenuItems` | Returns the cell menu items of the plugins in plugin order. A throwing plugin adds none. |
+
+## Server hooks [#server]
+
+| Export | Meaning |
+| --- | --- |
+| `setServerReshapeHandler` | Sets what `reconcileView()` and `reorder: "immediate"` call on a server grid. `null` removes it. |
+| `registerServerWiring` | Lets the grid find the hook that made a `data` array, so a provider prop joins the handler of the hook. |
+| `ServerWiring` | What a server hook registers for its `data` array: its provider props and a wrapper that tracks `onSave`. |
+| `GridErrorInput` | A `GridErrorEvent` before the grid delivers it. Take `message` from `labels`. |

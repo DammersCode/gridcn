@@ -41,7 +41,7 @@ Most rows here change a default or a name. Code that compiled on 2.1 can compile
 | <span id="addon-grid-css-variables" />Comment marker and presence chip variables | `--data-grid-comment-marker-inset`, `--presence-label-foreground` | `--grid-comment-marker-inset`, `--grid-presence-label-foreground` | Rename them in your CSS. |
 | <span id="lookup-options-row-type" />The row type of inline `lookup` column `options` | `request.row` is `any` | `request.row` is `never` | Type the options with your row, as `LookupOptions<Order>`. |
 | <span id="import-map-column-promise" />`applyImportOptions` when `mapColumn` answers with a promise | Returns the promise as the mapping | Throws and asks for a plain answer | Answer with a value, not a promise. The import dialog still awaits a promised `mapColumn`. |
-| <span id="export-to-text-non-string" />A cell type `toText` that returns a value that is not a string, in `buildExportRows`, `buildCsv`, or the CSV export | Writes the value into the file | Throws a `TypeError` that asks for a string | Return a string from `toText`. |
+| <span id="export-to-text-non-string" />A cell type `toText` that returns a value that is not a string, in `buildExportRows` or the CSV export | Writes the value into the file | Throws a `TypeError` that asks for a string | Return a string from `toText`. |
 
 ## Related
 
