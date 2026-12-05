@@ -11,15 +11,18 @@ aliases: ["server query sdk", "sql renderer", "like escape"]
 | Export | Shape | Meaning |
 | --- | --- | --- |
 | `parseQuery` | `(input, options) => plan` | Checks an untrusted request and returns its plan. A bad request throws a `QueryError`. |
+| `PivotKey` | `{ key, test }` | One generated pivot column of a plan: the key of the column and the test of its rows. |
 | `statusForCode` | `(code) => number` | The HTTP status that `handleGridRequest` answers for a `QueryError` code. |
 | `DEFAULT_LIMITS` | `{ maxFilterNodes, maxPageSize, ... }` | The default of each query limit. |
 | `resolveLimits` | `(limits?) => ResolvedLimits` | Fills the limits you set with the defaults and checks them. |
+| `ResolvedQueryLimits` | `type` | Every query limit with its value set. `ResolvedLimits` is the read-only form of it. |
 | `MAX_FILTER_DEPTH` | `2` | The deepest nesting of filter groups. |
 | `MAX_TOTAL_ROW_COUNT` | `10_000_000` | The largest `totalRowCount` that an answer carries. The grid clamps to the same bound. |
 | `mapOf` | `(columns) => { byId, visible, tieBreaker }` | The lookup tables of a column map. |
 | `isTextual` | `(column) => boolean` | True for a `text` or `select` column. |
 | `isBuiltInOperatorId` | `(id) => boolean` | True when the id names one of the 15 built-in filter operators. |
 | `defaultOperatorsFor` | `(typeName) => operator ids` | The operators that the client offers for a cell type name. |
+| `BuiltInOperatorName` | `type` | The id of a built-in filter operator. |
 | `assertCustomOperatorHandlers` | `(columns, handlers) => void` | Throws when a column declares a custom operator with no handler, or a handler has no operator. |
 | `rowScopePredicate` | `(columns, scope, maxNumberLength?) => predicate` | Turns the result of `rowScope` into a filter. It throws on anything but a plain equality set, so a bad scope never widens the answer. |
 | `serializeValue` | `(value, column) => wire value` | One cell value in its JSON-safe wire form. |

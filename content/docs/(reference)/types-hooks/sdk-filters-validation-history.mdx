@@ -23,6 +23,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `makeFilterPredicate` | Builds a test that says whether a row passes the active filters. |
 | `setFilterListBound` | Returns the list bound of an `isAnyOf` or `isNoneOf` list that was restored from a link or a saved view. |
 | `setFilterValuesOf` | Returns the values that such a restored list can keep, per column. |
+| `SetFilterValuesInput` | What `setFilterValuesOf` reads: the columns, the data, the cell types, and the filter mode. |
 | `createTextMatcher` | Builds the cell text test behind the quick search. Blank text gives `null`. |
 
 ## Filter trees and limits [#trees]
@@ -73,6 +74,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `exportText` | Returns the `toText` of the cell type for copy and export. A throw falls back to the safe text. |
 | `toSafeText` | Turns a value into text and returns an empty string when the conversion throws. |
 | `resolveSelectChoices` | Returns the `{ value, label }` list of a `choices` array. A string becomes a choice with equal value and label. |
+| `Choice` | One choice of a select column: `{ value, label, color? }`. |
 
 ## History and rollback [#history]
 
@@ -83,4 +85,5 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `applyChangeWith` | Applies a change to the rows with options. The consumer barrel does not export it. |
 | `ApplyChangeOptions` | The options of `applyChangeWith`. |
 | `buildRollback` | Builds the inverse of a change. A cell reverts only while it still holds the value of the change. |
+| `RollbackSource` | What `buildRollback` reads from the store: `data`, `getRowId`, and `columns`. |
 | `rebaseOntoCurrent` | Aims an undo or redo change at the rows as they are. An update with cells writes only those cells. |

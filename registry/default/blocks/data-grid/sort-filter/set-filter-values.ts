@@ -4,7 +4,7 @@ import type { CellAccessor } from "./index";
 import type { CellType } from "../types";
 import type { AnyColumnDef } from "../store/types";
 
-type SetFilterValuesInput = {
+export type SetFilterValuesInput = {
   columns: readonly AnyColumnDef[];
   data: readonly unknown[];
   cellTypes: Record<string, CellType>;

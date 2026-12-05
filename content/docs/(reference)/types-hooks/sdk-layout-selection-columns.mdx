@@ -39,6 +39,11 @@ These `data-grid-sdk` exports serve add-ons that draw over the grid or measure i
 | `useDataGridContainer` | Returns the scroll container of the grid, for listeners of your own. |
 | `useDataGridRootContext` | Returns the layout context of `DataGridRoot`. It throws outside a root. |
 | `DataGridRootContextValue` | The type of that context. |
+| `GridInteractionHandlers` | The keyboard, pointer, and edit handlers in `interaction` of that context. |
+| `ScrollCellOptions` | The options of the context handler that scrolls a cell into view. `withDetail` also brings an open detail row into view. |
+| `HeaderSegment` | One group cell of a header row: its group, its column span, its pin side, and its depth. |
+| `RenderedRows` | The rows and columns that the body renders. |
+| `RowClassNameReader` | Reads the class of a row. A memoized row passes `revision` so it reads again when the class changes. |
 | `GridColumnLayout` | The track widths, offsets, and indexes of the visible columns, shared by headers and cells. |
 | `RenderedColumn` | A visible column paired with its real index. |
 
@@ -60,7 +65,10 @@ These `data-grid-sdk` exports serve add-ons that draw over the grid or measure i
 | `shownColumnWidth` | Returns the width that a column shows, flex growth included. |
 | `measureColumnAutosizeWidth` | Measures the width that fits a header and the rendered cells of a column. |
 | `ColumnGroupModel` | The checked shape of the `columnGroups` prop. |
+| `ColumnGroupNode` | One group in that model: its id, its definition, its parent, and its depth. |
 | `groupPathOf` | Returns the ids of the column groups above a column, outermost first. |
 | `setCellValue` | Writes a value onto a row without changing the row. It throws for an `accessorFn` column without `setValue`. |
 | `rowAccessorFor` | Builds the function that reads the text of a cell for search and filters. |
+| `CellAccessor` | What that function returns: the text of a cell for filters, search, and the default sort. |
 | `matchKeymap` | Resolves a keyboard event to an action with a `keymap`, or `null` when no key matches. |
+| `KeymapEvent` | The fields of a keyboard event that `matchKeymap` reads. A DOM event and a React event both fit. |

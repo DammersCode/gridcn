@@ -5,7 +5,7 @@ import { treeColumnIndex } from "../columns/visible-column-index";
 import type { CellType } from "../types";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 
-type TreeLabelState = Pick<DataGridStoreState, "visibleColumns" | "treeColumn" | "cellTypes" | "labels">;
+export type TreeLabelState = Pick<DataGridStoreState, "visibleColumns" | "treeColumn" | "cellTypes" | "labels">;
 
 /** The display text of a tree column value; it names the row in its toggle, its menu item, and announcements. */
 export function treeRowText(value: unknown, column: AnyColumnDef, cellType: CellType | undefined, empty: string): string {

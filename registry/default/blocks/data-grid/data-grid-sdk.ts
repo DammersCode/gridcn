@@ -17,16 +17,16 @@ import type { PluginCellMenuCtx, PluginMenuItem } from "./plugin-menu-types";
 import type { CellErrorEntry, LiveAnnouncementKind } from "./store/types";
 
 export { setServerReshapeHandler };
-export { registerServerWiring, type ServerWiring } from "./store/server-wiring";
+export { registerServerWiring, type SaveFn, type ServerWiring } from "./store/server-wiring";
 import type { DataChange, DataGridStoreWrapper } from "./types";
 
-export type { DataGridReadState, DataGridStoreWrapper } from "./types";
-export type { CheckDecision, TreeChecks } from "./store/checked-rows";
-export type { PivotView } from "./store/pivot-view";
+export type { DataGridReadState, DataGridStoreWrapper, Resolved } from "./types";
+export type { CheckDecision, CheckRule, TreeCheckState, TreeChecks } from "./store/checked-rows";
+export type { PivotTextState, PivotView } from "./store/pivot-view";
 export type { RowGeometry } from "./virtualization/row-geometry";
 export { scrollContentBy } from "./virtualization/use-scroll-snapshot";
-export { emitGridError, type GridErrorInput } from "./store/grid-error";
-export { callIsolated, reportCallbackError, reportCallbackErrorOnce } from "./store/write-ack";
+export { emitGridError, type ErrorSink, type GridErrorInput } from "./store/grid-error";
+export { callIsolated, reportCallbackError, reportCallbackErrorOnce, type Isolated } from "./store/write-ack";
 
 export {
   applyInlineScrollDelta,
@@ -40,14 +40,15 @@ export {
   type GridDirection,
 } from "./virtualization/direction";
 
-export { rowOperationTargets } from "./store/row-operation-targets";
+export { rowOperationTargets, type RowOperationTargets, type TargetSource } from "./store/row-operation-targets";
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./store/resolved-plugins";
 export { GRID_LAYER, cellLayer, type GridLayer } from "./layers";
 export { hasAnyPin } from "./overlays";
 export { OverlayRect, type OverlayRectProps } from "./overlay-rect";
 
 export { safeSetPointerCapture } from "./interaction/safe-set-pointer-capture";
-export { pointerToCoord, type InteractionLayout } from "./interaction/use-grid-interaction";
+export { pointerToCoord, type GridInteractionHandlers, type InteractionLayout } from "./interaction/use-grid-interaction";
+export type { ScrollCellOptions } from "./interaction/pointer-geometry";
 export { useDataGridContainer } from "./interaction/use-data-grid-container";
 export { isOwnEvent } from "./interaction/event-ownership";
 
@@ -91,9 +92,10 @@ export { textAccessorFor as rowAccessorFor } from "./store/compute";
 export { sortCollator, withSortLocale } from "./sort-filter/sort-collator";
 export { isBuiltInOperator } from "./sort-filter/matches-filter";
 export { makeFilterPredicate } from "./sort-filter/incremental-view-index";
-export { setFilterListBound, setFilterValuesOf } from "./sort-filter/set-filter-values";
+export { setFilterListBound, setFilterValuesOf, type SetFilterValuesInput } from "./sort-filter/set-filter-values";
+export type { CellAccessor } from "./sort-filter/build-view-index";
 export { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, countFilterSpecs, forEachFilterSpec, groupChildren, isFilterGroup, pruneFilterSpecs } from "./sort-filter/filter-tree";
-export { compareSelect, resolveSelectChoices } from "./cell-types/select";
+export { compareSelect, resolveSelectChoices, type Choice } from "./cell-types/select";
 export { ChoiceChip, CHOICE_CHIP_ROW_CLASS, CHOICE_CHIP_OVERFLOW_CLASS } from "./cell-types/choice-chip";
 export { toSafeText } from "./cell-types/safe-text";
 export { safeFromText, UNPARSEABLE_MESSAGE, isRejectedText, isUnparseable, rejectText, UnparseableTextError, parseWithHook, settleHookFailure, type ParsedCellText } from "./cell-types/safe-from-text";
@@ -110,9 +112,9 @@ export { combineRects, getSelectedViewRows, selectionContainsCell, selectionRect
 export { computeVisibleColumns, holeRowId, isColumnReadOnly, rowIdAtViewRow, viewRowsMoved, visibleColumnsMoved, fullViewOf, effectivePage, pageStartOf } from "./store/compute";
 export { matchingRowTotal } from "./store/matching-total";
 export { pageOfFullRow, pageUnitsOf } from "./store/view-paging";
-export { viewShapeOf } from "./store/view-shape";
+export { viewShapeOf, type ViewShape, type ViewShapeState } from "./store/view-shape";
 export { measureColumnAutosizeWidth } from "./columns/measure-column-text";
-export { groupPathOf, type ColumnGroupModel } from "./columns/column-groups";
+export { groupPathOf, type ColumnGroupModel, type GroupNode as ColumnGroupNode, type HeaderSegment } from "./columns/column-groups";
 export { createWarnOnce, isDev, warnDevOnce } from "./is-dev";
 export { isThenable } from "./store/async-gate";
 export { keepsCheckedRows } from "./store/hidden-checked-rows";
@@ -178,8 +180,8 @@ export function useDataGridPluginCellMenuItems(): (ctx: PluginCellMenuCtx) => Pl
   return useCallback((ctx) => pluginCellMenuItems(store.getState().plugins, ctx), [store]);
 }
 
-export { matchKeymap } from "./keyboard";
-export type { GateAbortReason, GateRun, GateTracker } from "./store/gate-signal";
+export { matchKeymap, type KeymapEvent } from "./keyboard";
+export type { GateAbortReason, GateRun, GateTracker, GateWatch } from "./store/gate-signal";
 
 /** The grid's gate tracker: an add-on that runs a consumer hook of its own holds a {@link GateRun} on it, so `gateTimeoutMs`, `onGateAborted`, and `useDataGridGatePending` cover that hook. */
 export function useDataGridGateTracker(): GateTracker {
@@ -209,22 +211,41 @@ export { columnLabelText } from "./columns/column-format-helpers";
 export { COLUMN_WIDTH_STEP, shownColumnWidth } from "./columns/column-step";
 export { validateContextsFor } from "./validation/validate-context";
 export { applyChangeWith, createHistory, type ApplyChangeOptions, type History, type HistoryOptions } from "./interaction/history";
-export { buildRollback, rebaseOntoCurrent } from "./interaction/rollback";
+export { buildRollback, rebaseOntoCurrent, type RollbackSource } from "./interaction/rollback";
 export { canonicalLocale, deepMergeLabels, mergeLabelLayers, type DataGridFilterOperatorLabels, type DataGridCommentsLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "./labels";
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";
 export { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector, type GridAttrName, type GridAttr, type GridAttrValue } from "./data-attributes";
 export { EMPTY_SERVER_SPEC, serverSpecOf, type ServerAggregate } from "./server-spec";
-export { defaultGetRowId, type LiveAnnouncementKind } from "./store/types";
-export { dataIndexAt, dataIndexOf, forEachDataIndex, groupIndexAt, groupLayoutOfView, rowAtViewRow, viewEntryAt, type ViewEntry } from "./store/view-rows";
+export { defaultGetRowId, type AutosizeMeasureContext, type InternalSyncProps, type LiveAnnouncementKind } from "./store/types";
+export { dataIndexAt, dataIndexOf, forEachDataIndex, groupIndexAt, groupLayoutOfView, rowAtViewRow, viewEntryAt, type ViewEntry, type ViewRowsState } from "./store/view-rows";
 export { isPivotColumn, pivotCellAt, pivotCellText, pivotWidthsOf } from "./store/pivot-view";
-export { leafCountOf, leafViewOf, groupRowsOf } from "./store/group-readers";
+export { leafCountOf, leafViewOf, groupRowsOf, type GroupedState } from "./store/group-readers";
 export { isolatedExpandedRule } from "./store/group-sync";
 export { isGroupRowId, groupIdOf, groupKeyText, MAX_GROUP_LEVELS, COLLAPSED, expandedTest, normalizeExpanded, type OpenTest } from "./store/group-state";
 export { requestedGroupByOf } from "./store/group-sync";
-export { buildGroupView } from "./sort-filter/build-group-view";
+export { buildGroupView, type GroupAggregateSpec, type GroupBuildInput, type GroupedView } from "./sort-filter/build-group-view";
 export { useDataGridGroupRow } from "./store/hooks";
+export type { GroupPosition, GroupRowMeta } from "./store/group-positions";
 export { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
-export { treeRowLabel } from "./store/tree-label";
+export { treeRowLabel, type TreeLabelState } from "./store/tree-label";
 export { aggregateValues } from "./aggregate";
-export type { AggregateReducer, AggregateSpecs, ExpandedRule, ExpandedRuleCtx, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, GroupLayout, GroupNode, GroupPathSegment, PivotColumnDescriptor, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout, ServerTreeLayout } from "./group-types";
-export { MAX_PIVOT_COLUMNS, pivotColumnId, pivotSorts } from "./pivot-columns";
+export type { AggregateReducer, AggregateSpecs, ExpandedRule, ExpandedRuleCtx, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, GroupLayout, GroupNode, GroupPathSegment, GroupStoreState, PivotColumnDescriptor, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout, ServerTreeLayout } from "./group-types";
+export { MAX_PIVOT_COLUMNS, pivotColumnId, pivotSorts, type PivotColumnDef } from "./pivot-columns";
+export type { RenderedRows, RowClassNameReader } from "./rows/use-class-name-revision";
+export type { AutosizeFonts } from "./columns/autosize-columns";
+export type { DataWriteContext, Emit } from "./store/data-write-core";
+export type { DetailFeature, TreeFeature } from "./store/feature-slots";
+export type { DetailAt, DetailProps, DetailRowsState, FocusState as DetailFocusState, FocusStore as DetailFocusStore, Inputs as DetailRowsInputs, OpenRows as OpenDetailRows, Warn as DetailRowsWarn } from "./store/detail-state";
+export type { DataGridDetailRowProps } from "./rows/detail-row";
+export type { DataGridDetailToggleProps } from "./rows/detail-toggle";
+export type { DataGridTreeLeadProps } from "./rows/tree-lead";
+export type { DataGridDetailShadowMaskProps } from "./virtualization/use-detail-shadow-mask";
+export type { KeptRows } from "./rows/kept-details";
+export type { ChipMetrics } from "./columns/measure-chips";
+export type { CheckPatch, CheckSource } from "./store/tree-checks";
+export type { ServerTreeInput } from "./store/server-tree-view";
+export type { TreeGroupingState, TreeInput } from "./store/tree-view-dispatch";
+export type { EchoSequence } from "./store/echo-sequence";
+export type { FrameTimer } from "./store/frame-timer";
+export type { RowIndexCache } from "./store/row-index";
+export type { RowRangeGesture } from "./selection/row-range-gesture";

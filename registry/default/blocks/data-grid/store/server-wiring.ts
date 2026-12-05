@@ -3,7 +3,7 @@ import { createWarnOnce } from "../is-dev";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type AnyFn = (...args: never[]) => unknown;
-type SaveFn = (change: never, ctx: never) => unknown;
+export type SaveFn = (change: never, ctx: never) => unknown;
 
 /** What a server hook registers for the `data` array it hands out: its own provider props, and a wrapper that tracks a provider `onSave`. */
 export type ServerWiring = {

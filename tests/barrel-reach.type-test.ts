@@ -40,6 +40,7 @@ import type {
   UseDataGridServerRowsScrollProviderProps,
 } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import type { GridQueryCallArgs } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
+import type { BuiltInOperatorName, PivotKey, ResolvedQueryLimits } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import type { UrlSpecPart } from "@/registry/default/blocks/data-grid-url-state/data-grid-url-state";
 import type { ViewStatePart } from "@/registry/default/blocks/data-grid-views/data-grid-views";
 
@@ -90,6 +91,78 @@ export type AddOnBarrelTypes = [
   GridQueryCallArgs<never>,
   UrlSpecPart,
   ViewStatePart,
+];
+
+export type StoreStateTypes = [
+  Sdk.AutosizeFonts,
+  Sdk.AutosizeMeasureContext,
+  Sdk.DataWriteContext,
+  Sdk.DetailFeature,
+  Sdk.DetailRowsState,
+  Sdk.EchoSequence,
+  Sdk.Emit,
+  Sdk.FrameTimer,
+  Sdk.GroupStoreState,
+  Sdk.InternalSyncProps,
+  Sdk.Resolved<{ a?: number }>,
+  Sdk.RowIndexCache,
+  Sdk.RowRangeGesture,
+  Sdk.TreeCheckState,
+  Sdk.TreeFeature,
+  Sdk.CheckPatch,
+  Sdk.CheckRule,
+  Sdk.CheckSource,
+  Sdk.ChipMetrics,
+  Sdk.DataGridDetailRowProps,
+  Sdk.DataGridDetailShadowMaskProps,
+  Sdk.DataGridDetailToggleProps,
+  Sdk.DataGridTreeLeadProps,
+  Sdk.DetailAt,
+  Sdk.DetailFocusState,
+  Sdk.DetailFocusStore,
+  Sdk.DetailProps,
+  Sdk.DetailRowsInputs,
+  Sdk.DetailRowsWarn,
+  Sdk.KeptRows,
+  Sdk.OpenDetailRows,
+  Sdk.ServerTreeInput,
+  Sdk.TreeGroupingState,
+  Sdk.TreeInput,
+];
+
+export type SdkHelperTypes = [
+  BuiltInOperatorName,
+  PivotKey,
+  ResolvedQueryLimits,
+  Sdk.CellAccessor,
+  Sdk.Choice,
+  Sdk.ColumnGroupNode,
+  Sdk.ErrorSink,
+  Sdk.GateWatch,
+  Sdk.GridInteractionHandlers,
+  Sdk.GroupAggregateSpec,
+  Sdk.GroupBuildInput,
+  Sdk.GroupPosition,
+  Sdk.GroupRowMeta,
+  Sdk.GroupedState,
+  Sdk.GroupedView,
+  Sdk.HeaderSegment,
+  Sdk.Isolated<string>,
+  Sdk.KeymapEvent,
+  Sdk.PivotColumnDef<Row>,
+  Sdk.PivotTextState,
+  Sdk.RenderedRows,
+  Sdk.RollbackSource<Row>,
+  Sdk.RowClassNameReader,
+  Sdk.RowOperationTargets,
+  Sdk.SaveFn,
+  Sdk.ScrollCellOptions,
+  Sdk.SetFilterValuesInput,
+  Sdk.TargetSource,
+  Sdk.TreeLabelState,
+  Sdk.ViewRowsState,
+  Sdk.ViewShape,
+  Sdk.ViewShapeState,
 ];
 
 export const accessorKey: AccessorKeyOf<Row> = "name";

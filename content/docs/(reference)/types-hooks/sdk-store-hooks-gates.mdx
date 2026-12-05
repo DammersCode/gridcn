@@ -27,6 +27,29 @@ These `data-grid-sdk` exports let an add-on read grid state, run a hook of the c
 | `useDataGridSearchCapped` | True when more than 1000 cells match. |
 | `useDataGridFlaggedCommit` | Returns a stable function that commits a change and merges cell flags in the same write. |
 
+## State types [#state-types]
+
+`DataGridStoreState` is the full state of a grid. These types name its engine parts. An add-on can read them, but it writes through the actions.
+
+| Export | Meaning |
+| --- | --- |
+| `GroupStoreState` | The grouping part of the state: `groupBy`, `expanded`, and the group layout. |
+| `TreeCheckState` | The tree check part of the state: the check rule of a tree. It is `null` on a flat grid and for an empty rule. |
+| `DetailRowsState` | The open detail rows, and whether `detailExpanded` is controlled. |
+| `InternalSyncProps` | The grid props as the store keeps them. The row type is `unknown` there. |
+| `Resolved` | `Resolved<T>` makes every option of `T` required and removes `undefined`. `searchOptions` uses it. |
+| `TreeFeature` | What the grid reads from the `tree` prop. |
+| `DetailFeature` | What the grid reads from the `detail` prop. |
+| `AutosizeFonts` | The canvas fonts of body cells and header cells. Autosize measures text with them. |
+| `AutosizeMeasureContext` | The fonts and the mounted row window that autosize reads when it runs. |
+| `ChipMetrics` | The fonts and sizes of a chip row, read from the CSS of the grid. |
+| `RowRangeGesture` | The Shift range of a row selection: its anchor, its base, and its last step. |
+| `DataWriteContext` | The shared state of the data writes, such as the echo check and the pending emits. Pass it by reference. |
+| `Emit` | A queued callback of the consumer, and the name that a throw of it is reported under. |
+| `EchoSequence` | The order of the arrays sent to `onDataChange`. It tells a late echo from an array the app chose. |
+| `FrameTimer` | One pending callback for each animation frame. |
+| `RowIndexCache` | The map from row id to data index. It builds the map again when the data changed. |
+
 ## Gates [#gates]
 
 A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer with a promise. An add-on that runs its own gate holds a run on the tracker.
@@ -39,6 +62,9 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `GateAbortReason` | Why a run stopped: `timeout`, `changed`, `superseded`, `cancelled`, or `reset`. |
 | `useDataGridMarkGatePending` | Marks a gate as pending in `useDataGridGatePending` while a flag is true. |
 | `isThenable` | True when a gate answered with a promise and not a plain value. |
+| `GateWatch` | `(now, prev) => boolean`. True when a store change makes the result of a run stale. |
+| `ErrorSink` | What `emitGridError` reads: a store, or any object whose state can hold an `onError` handler. |
+| `Isolated` | What `callIsolated` returns for a callback that returns `T`: `T` or `undefined`, or a promise of it. |
 
 ## Plugin types [#plugins]
 
@@ -58,4 +84,5 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `setServerReshapeHandler` | Sets what `reconcileView()` and `reorder: "immediate"` call on a server grid. `null` removes it. |
 | `registerServerWiring` | Lets the grid find the hook that made a `data` array, so a provider prop joins the handler of the hook. |
 | `ServerWiring` | What a server hook registers for its `data` array: its provider props and a wrapper that tracks `onSave`. |
+| `SaveFn` | The `onSave` shape that a server wiring wraps to track saves. |
 | `GridErrorInput` | A `GridErrorEvent` before the grid delivers it. Take `message` from `labels`. |
