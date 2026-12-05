@@ -4,7 +4,8 @@ import { type QueryLimits, resolveLimits } from "./limits";
 import { decimalToString, holdsInstant, isIntType, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
 import { type CellRead, IMPORT_REFUSAL_MESSAGES, type ImportRefusalCode, readCell, syncNativeValue } from "./parse-import-rows";
 import { type Operand, type Predicate, combine, leaf } from "./plan";
-import { isRecord, toSafeText } from "./safe-text";
+import { toSafeText } from "./safe-text";
+import { isRecord } from "./typed";
 
 const WRITE_REFUSAL_MESSAGES = { ...IMPORT_REFUSAL_MESSAGES, "not-writable": "Not writable", "not-found": "Not found" } as const;
 // The grid refuses every row of a save answer that lists more rejections than this.

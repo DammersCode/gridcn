@@ -1,7 +1,7 @@
 import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
 import type { AdapterCapabilities } from "./create-grid-query";
 import { QueryError } from "./errors";
-import { isRecord } from "./safe-text";
+import { isRecord } from "./typed";
 import { type QueryLimits, type ResolvedLimits, resolveLimits } from "./limits";
 import { parseQuery } from "./parse-query";
 import { FALSE, type Operand, type RowsPlan, combine, leaf } from "./plan";

@@ -2,7 +2,7 @@ import { type ColumnMap, type PlanColumn, isBuiltInOperatorId, isTextual, mapOf 
 import type { AdapterCapabilities } from "./create-grid-query";
 import { ORDERING, TEXT_ONLY } from "./describe-filter-operators";
 import { QueryError } from "./errors";
-import { isRecord } from "./safe-text";
+import { isRecord } from "./typed";
 import { type QueryLimits, type ResolvedLimits, resolveLimits } from "./limits";
 import {
   type Decimal,

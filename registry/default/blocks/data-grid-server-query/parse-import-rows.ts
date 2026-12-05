@@ -1,6 +1,6 @@
 import { mapOf, type ColumnMap, type PlanColumn } from "./column-map";
 import { QueryError } from "./errors";
-import { isRecord } from "./safe-text";
+import { isRecord } from "./typed";
 import { resolveLimits, type QueryLimits } from "./limits";
 import { decimalToString, exceedsDigits, holdsInstant, INT_RANGE, isIntType, isSubMillisecond, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
 
