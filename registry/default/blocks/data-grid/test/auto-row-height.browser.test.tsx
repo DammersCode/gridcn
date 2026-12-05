@@ -82,4 +82,25 @@ describe('getRowHeight "auto"', () => {
       expect(after - before).toBeCloseTo(200, 0);
     }
   });
+
+  it("keeps the row cut by the top edge still when it grows at rest after a scroll up", async () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ id: `r${i}`, text: words(5 + (i % 7) * 6) }));
+    const apiRef = await mount(many);
+    const grid = gridElement();
+    grid.scrollTop = grid.scrollHeight;
+    await settle();
+    grid.scrollTop -= 200;
+    await settle();
+    const edge = grid.querySelector('[role="columnheader"]')!.getBoundingClientRect().bottom;
+    const below = document.elementFromPoint(grid.getBoundingClientRect().left + 20, edge + 1)!.closest<HTMLElement>('[role="row"]')!;
+    const index = Number(below.dataset["gridRowIndex"]) - 1;
+    grid.scrollTop += rowAt(index).getBoundingClientRect().top - edge + 10;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await settle();
+    const before = rowAt(index).getBoundingClientRect().top;
+    expect(before).toBeLessThan(edge);
+    apiRef.current!.actions.updateCells([{ rowId: `r${index}`, columnId: "text", value: words(80) }], { source: "stream" });
+    await settle();
+    expect(rowAt(index).getBoundingClientRect().top).toBeCloseTo(before, 0);
+  });
 });

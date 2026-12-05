@@ -11,7 +11,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 - A throw in a built-in cell type, such as a `url` column `label` function, renders its row again with an error boundary per cell, so a plain row mounts no boundary per cell. React logs such a throw twice. A throw in `renderCell`, an `Editor`, or a cell type of the app stays in its own boundary as before.
 - Added `"auto"` as a result of `getRowHeight`, as in MUI X: the grid measures the cells of the row and lays the row out at that height, at least `rowHeight`. A row measures again when its content changes size.
-- On a scroll up, a row that grows at the top edge of the view no longer pushes the rows below it down: the first whole row stays still, as in TanStack Virtual. Other height changes keep the first visible row still, as before.
+- While the user scrolls up, a row that grows at the top edge of the view no longer pushes the rows below it down: the first whole row stays still, as in TanStack Virtual. At rest and on other height changes the first visible row stays still, as before.
 - Changed the development warning for an edit on controlled `data` without `onDataChange` or `onSave`: it says that the grid reverts the edit, and it names `onDataChange`, `defaultData`, and `readOnly` as the fixes.
 - Changed `sortState`, `defaultSortState`, `filterState`, and `defaultFilterState` to take readonly arrays, such as an `as const` list. `onSortChange` and `onFilterChange` still hand a mutable array.
 - Added the `checkedRowIds`, `defaultCheckedRowIds`, and `onCheckedRowIdsChange` props: they control and report the checked rows by row id, the checks that a filter hides included.
