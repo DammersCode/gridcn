@@ -38,4 +38,8 @@ describe("createFilterTreeMatcher", () => {
     const matcher = createFilterTreeMatcher(filters, { getText: read, optionsOf: () => ({ custom: (text) => text.length <= 5 }) });
     expect(rows.filter(matcher).map((r) => r.city)).toEqual(["Tokyo", "Paris"]);
   });
+
+  it("reads a filters value that is not an array as no filters", () => {
+    expect(rows.filter(createFilterTreeMatcher(null as never, { getText: read })).length).toBe(rows.length);
+  });
 });

@@ -148,7 +148,7 @@ export function createFilterTreeMatcher<T>(filters: readonly FilterNode[], { get
     customFilterMatch: (columnId) => optionsOf?.(columnId)?.custom,
     filterMatchCase: (columnId) => optionsOf?.(columnId)?.matchCase === true,
   };
-  const test = makeGroupTest(accessor, filters, "and", false);
+  const test = makeGroupTest(accessor, Array.isArray(filters) ? filters : [], "and", false);
   return (row) => {
     current = row;
     return test(0);
