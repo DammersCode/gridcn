@@ -61,9 +61,9 @@ export function treeAndHeightsRejectMisuse() {
   DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: Row) => row.lines });
   // @ts-expect-error getParentId reads a Row
   DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: { other: string }) => row.other });
-  // @ts-expect-error getRowHeight returns a number
-  DataGrid({ data: rows, columns, getRowHeight: (row: Row) => row.name });
   // @ts-expect-error getRowHeight returns a number or "auto"
+  DataGrid({ data: rows, columns, getRowHeight: (row: Row) => row.name });
+  // @ts-expect-error getRowHeight rejects a string other than "auto"
   DataGrid({ data: rows, columns, getRowHeight: () => "fit" as const });
   // @ts-expect-error treeColumn is one column id
   DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: Row) => row.parent, treeColumn: ["name"] });

@@ -8,11 +8,12 @@ type Row = { id: string; a: string };
 const rows: Row[] = Array.from({ length: 3 }, (_, i) => ({ id: `r${i}`, a: `a${i}` }));
 const columns: ColumnDef<Row, unknown>[] = [{ id: "a", header: "A", accessorKey: "a" }];
 const observed: [object, Element][] = [];
+const unobserved: Element[] = [];
 
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 800 });
-  vi.stubGlobal("ResizeObserver", class { observe(target: Element) { observed.push([this, target]); } unobserve() {} disconnect() {} });
+  vi.stubGlobal("ResizeObserver", class { observe(target: Element) { observed.push([this, target]); } unobserve(target: Element) { unobserved.push(target); } disconnect() {} });
 });
 afterEach(() => cleanup());
 
@@ -45,11 +46,15 @@ describe("AutoRowHeight", () => {
     expect(autoRows(container)).toBe(0);
   });
 
-  it("observes every auto row with one ResizeObserver per grid", () => {
+  it("observes every auto row with one ResizeObserver per grid, and stops each on unmount", () => {
     observed.length = 0;
-    const { container } = render(<Grid getRowHeight={() => "auto"} />);
-    const rowObservers = new Set(observed.filter(([, target]) => target.hasAttribute(AUTO_HEIGHT_ATTR)).map(([observer]) => observer));
+    unobserved.length = 0;
+    const { container, unmount } = render(<Grid getRowHeight={() => "auto"} />);
+    const rows = observed.filter(([, target]) => target.hasAttribute(AUTO_HEIGHT_ATTR));
     expect(autoRows(container)).toBe(3);
-    expect(rowObservers.size).toBe(1);
+    expect(new Set(rows.map(([observer]) => observer)).size).toBe(1);
+    unmount();
+    expect(new Set(unobserved)).toEqual(new Set(rows.map(([, target]) => target)));
+    expect(unobserved).toHaveLength(3);
   });
 });

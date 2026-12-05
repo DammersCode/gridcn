@@ -50,6 +50,7 @@ describe("MultiSelectChips hidden chips", () => {
     const { cell } = mountInCell();
     act(() => cell.focus());
     expect(cell.querySelector('[data-slot="chip-overflow"]')?.hasAttribute("title")).toBe(false);
+    expect(tooltip()).not.toBeNull();
     fireEvent.keyDown(cell, { key: "Escape" });
     await act(async () => {});
     expect(tooltip()).toBeNull();
